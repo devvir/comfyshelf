@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComfyShelf</title>
+<style>
+:root{--bg:#141414;--panel:#1d1d1d;--panel2:#262626;--line:#333;--ink:#ececec;--muted:#9a9a9a;--acc:#ffb020;--acc2:#4cc2ff;--bad:#ff6b5a;
+--mono:ui-monospace,"JetBrains Mono",Menlo,monospace;--thumb:200px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;min-height:34px}
+button:hover{border-color:#555}button.primary{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
+input,select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:34px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:18px;margin:0 8px 0 0;letter-spacing:-.01em}
+.tabs{display:flex;gap:4px}.tabs button{background:none;border-color:transparent}.tabs button[aria-selected=true]{background:var(--panel2);border-color:var(--line)}
+.sp{flex:1}
+.job{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.bar{width:120px;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);overflow:hidden}
+main.full{grid-template-columns:minmax(0,1fr)}main.full aside{display:none}
+aside{border-right:1px solid var(--line);overflow:auto;padding:12px 14px 40px;background:var(--panel)}
+aside h3{font-size:12px;font-weight:600;color:var(--muted);margin:16px 0 6px;display:flex;justify-content:space-between}
+aside h3 a{color:var(--muted);cursor:pointer;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:3px 9px;font-size:12.5px;cursor:pointer;min-height:28px;white-space:nowrap}
+.chip small{color:var(--muted);margin-left:4px}
+.chip.on{background:var(--acc);color:#111;border-color:var(--acc)}.chip.on small{color:#333}
+.plist{display:grid;gap:4px}
+.pitem{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:6px 8px;cursor:pointer;text-align:left;display:block;width:100%}
+.pitem.on{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.pitem b{font-family:var(--mono);font-size:12.5px}.pitem small{color:var(--muted)}.pitem div{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view{overflow:auto;padding:12px 16px 60px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px;color:var(--muted)}
+.tools label{display:flex;align-items:center;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--thumb),1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.card:hover{border-color:#666}.card.sel{border-color:var(--acc)}
+.card img{width:100%;aspect-ratio:var(--ar,3/4);object-fit:contain;background:#0c0c0c;display:block}
+.cap{padding:6px 8px;font:12px/1.35 var(--mono);color:#cfcfcf}
+.cap .p{color:var(--acc);font-family:system-ui,sans-serif;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap .e{color:var(--bad)}
+.group{margin:18px 0 8px;font-weight:600;display:flex;gap:8px;align-items:baseline}.group small{color:var(--muted);font-weight:400}
+.matrix{border-collapse:collapse}.matrix th{position:sticky;top:-12px;background:var(--bg);font:600 12px var(--mono);color:var(--acc);padding:6px;text-align:left;z-index:1}
+.matrix td{vertical-align:top;padding:4px}.matrix th.r{position:sticky;left:-16px;top:auto;vertical-align:top;padding-top:12px;min-width:90px;max-width:140px;white-space:normal;overflow-wrap:anywhere}
+.matrix .cell{display:grid;gap:4px;width:var(--thumb)}
+.empty{color:var(--muted);padding:40px 0;text-align:center}
+#detail{position:fixed;inset:0 0 0 auto;width:min(980px,100vw);background:var(--panel);border-left:1px solid var(--line);display:none;grid-template-columns:minmax(0,1fr) 340px;z-index:5;box-shadow:-20px 0 40px #0008}
+#detail.open{display:grid}
+#detail .img{background:#0c0c0c;display:grid;place-items:center;overflow:hidden;position:relative}
+#detail .img img{max-width:100%;max-height:100vh;object-fit:contain}
+#detail .nav{position:absolute;top:10px;left:10px;display:flex;gap:6px}
+#detail .meta{overflow:auto;padding:14px 16px 30px;border-left:1px solid var(--line)}
+.kv{display:grid;grid-template-columns:90px minmax(0,1fr);gap:4px 10px;font-size:13px;margin:0 0 12px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-family:var(--mono);overflow-wrap:anywhere}
+.txt{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px;font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 12px}
+.meta h4{margin:14px 0 4px;font-size:12px;color:var(--muted);font-weight:600}
+.row{display:flex;gap:6px;align-items:center}.row input{flex:1}
+table.list{border-collapse:collapse;width:100%;font-size:13px}
+table.list th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:8px 6px;position:sticky;top:-12px;background:var(--bg)}
+table.list td{border-bottom:1px solid #262626;padding:6px;vertical-align:top}
+table.list td.m{font-family:var(--mono);white-space:nowrap}table.list td.t{color:#cfcfcf;max-width:60ch}
+table.list input{width:100%;min-width:140px}
+#log{position:fixed;left:0;right:0;bottom:0;height:42vh;background:#0e0e0e;border-top:1px solid var(--line);display:none;grid-template-rows:auto 1fr;z-index:6}
+#log.open{display:grid}
+#log header{padding:6px 12px}
+#log pre{margin:0;overflow:auto;padding:10px 14px;font:12px/1.5 var(--mono);color:#cfcfcf;white-space:pre-wrap}
+.ok{color:#7fd67f}.warn{color:var(--acc)}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}aside{display:none}main.filters aside{display:block;position:fixed;inset:110px 0 0 0;z-index:4}#detail{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh auto}#detail .meta{border-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ComfyShelf</h1>
+  <nav class="tabs" role="tablist">
+    <button data-tab="gallery" aria-selected="true">Gallery</button>
+    <button data-tab="prompts" aria-selected="false">Prompts</button>
+    <button data-tab="names" aria-selected="false">Model &amp; LoRA names</button>
+  </nav>
+  <span class="sp"></span>
+  <span class="job" id="job"><span id="jobtxt">idle</span><span class="bar"><i id="jobbar"></i></span></span>
+  <button id="bScan">Scan</button>
+  <button id="bPlan">Preview move</button>
+  <button id="bMove" class="primary">Move</button>
+  <button id="bLog">Log</button>
+</header>
+<main id="main">
+  <aside id="filters"></aside>
+  <section id="view"></section>
+</main>
+<div id="detail" role="dialog" aria-label="Image details"></div>
+<div id="log"><header><b>Job log</b><span class="sp"></span><button id="bLogClose">Close</button></header><pre id="logtxt"></pre></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api = async (url, opt) => { const r = await fetch(url, opt); if (!r.ok) throw new Error((await r.text()) || r.status); return r.json(); };
+const num = v => v == null ? 'NA' : (typeof v === 'number' && !Number.isInteger(v) ? String(+v.toFixed(3)) : String(v));
+
+const FIELDS = [['model','Model'],['lora','LoRA'],['steps','Steps (S)'],['cfg','CFG'],['sampler','Sampler'],['scheduler','Scheduler'],['seed','Seed (Z)']];
+const GROUPS = [['', 'none'],['prompt','prompt'],['model','model'],['lora','LoRA'],['cfg','CFG'],['steps','steps'],['seed','seed'],['sampler','sampler'],['scheduler','scheduler']];
+const st = { tab:'gallery', f:{}, q:'', sort:'new', rows:'', cols:'', thumb:200, items:[], total:0, facets:null, sel:-1, meta:'with' };
+try { Object.assign(st, JSON.parse(localStorage.getItem('shelf') || '{}'), { items:[], facets:null, sel:-1 }); } catch (e) {}
+const save = () => { try { localStorage.setItem('shelf', JSON.stringify({ f:st.f, q:st.q, sort:st.sort, rows:st.rows, cols:st.cols, thumb:st.thumb, tab:st.tab, meta:st.meta })); } catch (e) {} };
+
+// ---------------- filters
+async function loadFacets() { st.facets = await api('/api/facets'); drawFilters(); }
+function chipList(key, arr) {
+  const on = new Set((st.f[key] || []).map(String));
+  return `<div class="chips">${arr.map(o => `<button class="chip ${on.has(String(o.value)) ? 'on' : ''}" data-k="${key}" data-v="${esc(o.value)}">${esc(o.label || num(o.value))}<small>${o.count}</small></button>`).join('') || '<small style="color:var(--muted)">nothing yet</small>'}</div>`;
+}
+function drawFilters() {
+  const F = st.facets; if (!F) return;
+  const on = new Set(st.f.prompt || []);
+  let h = `<input id="q" placeholder="Search prompt or path" value="${esc(st.q)}" style="width:100%">
+    <h3>Prompt <a data-clear="prompt">clear</a></h3><div class="plist">${F.prompt.map(p =>
+      `<button class="pitem ${on.has(p.value) ? 'on' : ''}" data-k="prompt" data-v="${esc(p.value)}" title="${esc(p.text)}"><b>${esc(p.label)}</b> <small>${p.count}</small><div>${esc(p.text)}</div></button>`).join('') || '<small style="color:var(--muted)">run a scan</small>'}</div>`;
+  for (const [k, label] of FIELDS) h += `<h3>${label} <a data-clear="${k}">clear</a></h3>` + chipList(k, (F[k] || []).slice(0, 150));
+  h += `<h3>Images</h3><div class="chips">${[['with','with metadata'],['without','without'],['','all']].map(([v,l]) =>
+      `<button class="chip ${st.meta === v ? 'on' : ''}" data-meta="${v}">${l}</button>`).join('')}</div>
+    <p style="color:var(--muted);font-size:12px;margin-top:18px">${F.counts.total || 0} images indexed, ${F.counts.with_meta || 0} with ComfyUI metadata${F.counts.missing ? `, ${F.counts.missing} missing` : ''}.</p>`;
+  $('#filters').innerHTML = h;
+}
+$('#filters').addEventListener('click', e => {
+  const b = e.target.closest('[data-k],[data-clear],[data-meta]'); if (!b) return;
+  if (b.dataset.clear) delete st.f[b.dataset.clear];
+  else if (b.dataset.meta !== undefined) st.meta = b.dataset.meta;
+  else { const k = b.dataset.k, v = b.dataset.v, cur = new Set(st.f[k] || []); cur.has(v) ? cur.delete(v) : cur.add(v); st.f[k] = [...cur]; if (!st.f[k].length) delete st.f[k]; }
+  save(); drawFilters(); loadImages();
+});
+let qt; $('#filters').addEventListener('input', e => { if (e.target.id !== 'q') return; clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; save(); loadImages(); }, 300); });
+
+// ---------------- gallery
+async function loadImages(more) {
+  const p = new URLSearchParams();
+  for (const [k, vs] of Object.entries(st.f)) for (const v of vs) p.append(k, v);
+  if (st.q) p.set('q', st.q); if (st.meta) p.set('meta', st.meta);
+  p.set('sort', st.sort); p.set('limit', 400); p.set('offset', more ? st.items.length : 0);
+  const r = await api('/api/images?' + p);
+  st.items = more ? st.items.concat(r.items) : r.items; st.total = r.total;
+  drawGallery();
+}
+const key = (it, g) => g === 'prompt' ? (it.prompt_alias || (it.prompt_hash || '').slice(0, 8))
+  : g === 'model' ? (it.model_alias || it.model) : g === 'lora' ? (it.loras.map(l => l.alias || l.name).join(' + ') || 'no LoRA')
+  : g ? num(it[g]) : '';
+const sortKeys = (keys, g) => ['cfg','steps','seed'].includes(g) ? keys.sort((a, b) => parseFloat(a) - parseFloat(b)) : keys.sort();
+function card(it) {
+  const i = st.items.indexOf(it);
+  const loras = it.loras.map(l => l.alias || l.name).join('+');
+  const ar = it.width && it.height ? `--ar:${it.width}/${it.height}` : '';
+  return `<div class="card ${i === st.sel ? 'sel' : ''}" data-i="${i}" style="${ar}"><img loading="lazy" src="/thumb/${it.id}" alt="">
+    <div class="cap">${it.has_meta ? `<div class="p">${esc(it.prompt_alias || (it.prompt_hash || '').slice(0, 8))} · ${esc(it.model_alias || it.model)}${loras ? ' | ' + esc(loras) : ''}</div>
+    S=${num(it.steps)} Z=${num(it.seed)} CFG=${num(it.cfg)}<br>${esc(it.sampler)} | ${esc(it.scheduler)}` : `<div class="e">${esc(it.parse_error || 'no metadata')}</div>${esc(it.path)}`}</div></div>`;
+}
+function drawGallery() {
+  const tools = `<div class="tools"><b style="color:var(--ink)">${st.total}</b> images${st.items.length < st.total ? ` (showing ${st.items.length})` : ''}
+    <label>Sort <select id="sort">${[['new','newest'],['old','oldest'],['seed','seed'],['cfg','CFG'],['steps','steps']].map(([v,l]) => `<option value="${v}" ${st.sort===v?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label>Rows <select id="rows">${GROUPS.map(([v,l]) => `<option value="${v}" ${st.rows===v?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label>Columns <select id="cols">${GROUPS.map(([v,l]) => `<option value="${v}" ${st.cols===v?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label>Size <input id="tsize" type="range" min="120" max="420" step="20" value="${st.thumb}" style="width:110px;min-height:0;padding:0"></label></div>`;
+  let body = '';
+  const items = st.items;
+  if (!items.length) body = `<div class="empty">No images match. Clear some filters, or run a scan.</div>`;
+  else if (st.rows && st.cols) {           // comparison matrix
+    const R = sortKeys([...new Set(items.map(i => key(i, st.rows)))], st.rows), C = sortKeys([...new Set(items.map(i => key(i, st.cols)))], st.cols);
+    body = `<div style="overflow:auto"><table class="matrix"><tr><th></th>${C.map(c => `<th>${esc(st.cols)} ${esc(c)}</th>`).join('')}</tr>` +
+      R.map(r => `<tr><th class="r">${esc(st.rows)} ${esc(r)}</th>${C.map(c => `<td><div class="cell">${items.filter(i => key(i, st.rows) === r && key(i, st.cols) === c).map(card).join('')}</div></td>`).join('')}</tr>`).join('') + `</table></div>`;
+  } else if (st.rows || st.cols) {
+    const g = st.rows || st.cols, K = sortKeys([...new Set(items.map(i => key(i, g)))], g);
+    body = K.map(k => { const its = items.filter(i => key(i, g) === k); return `<div class="group">${esc(g)} ${esc(k)} <small>${its.length}</small></div><div class="grid">${its.map(card).join('')}</div>`; }).join('');
+  } else body = `<div class="grid">${items.map(card).join('')}</div>`;
+  if (st.items.length < st.total) body += `<p style="text-align:center"><button id="more">Load more</button></p>`;
+  $('#view').innerHTML = tools + body;
+  $('#view').style.setProperty('--thumb', st.thumb + 'px');
+}
+$('#view').addEventListener('change', e => {
+  if (e.target.id === 'sort') { st.sort = e.target.value; save(); loadImages(); }
+  if (e.target.id === 'rows' || e.target.id === 'cols') { st[e.target.id] = e.target.value; save(); drawGallery(); }
+});
+$('#view').addEventListener('input', e => { if (e.target.id === 'tsize') { st.thumb = +e.target.value; $('#view').style.setProperty('--thumb', st.thumb + 'px'); save(); } });
+$('#view').addEventListener('click', e => {
+  if (e.target.id === 'more') return loadImages(true);
+  const c = e.target.closest('.card'); if (c) openDetail(+c.dataset.i);
+});
+
+// ---------------- detail
+async function openDetail(i) {
+  st.sel = i; const it = st.items[i]; if (!it) return;
+  document.querySelectorAll('.card.sel').forEach(c => c.classList.remove('sel'));
+  document.querySelector(`.card[data-i="${i}"]`)?.classList.add('sel');
+  const d = await api('/api/images/' + it.id);
+  const kv = [['steps (S)', num(d.steps)], ['seed (Z)', num(d.seed)], ['cfg', num(d.cfg)], ['sampler', d.sampler], ['scheduler', d.scheduler], ['denoise', num(d.denoise)],
+    ['model', d.model + (d.model_alias ? ` → ${d.model_alias}` : '')], ['loras', d.loras.map(l => `${l.name}${l.alias ? ' → ' + l.alias : ''} (${num(l.strength)})`).join('\n') || '—'],
+    ['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sorted as', d.target || '—'], ['sha256', d.sha256.slice(0, 16) + '…']];
+  $('#detail').innerHTML = `<div class="img"><img src="/file/${d.id}" alt=""><div class="nav"><button data-nav="-1" title="Previous (←)">←</button><button data-nav="1" title="Next (→)">→</button><button data-nav="0" title="Close (Esc)">Close</button></div></div>
+    <div class="meta"><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    ${d.prompt_hash ? `<h4>Prompt ${esc(d.prompt_hash.slice(0, 8))}: alias (used as folder name)</h4>
+      <div class="row"><input id="palias" value="${esc(d.prompt_alias || '')}" placeholder="${esc(d.prompt_hash.slice(0, 8))}"><button id="psave" data-h="${esc(d.prompt_hash)}">Save</button></div>` : ''}
+    <h4>Positive</h4><div class="txt">${esc(d.positive || d.parse_error || '—')}</div>
+    <h4>Negative</h4><div class="txt">${esc(d.negative || '—')}</div>
+    <h4>Same prompt</h4><div class="row"><button id="sameprompt" ${d.prompt_hash ? '' : 'disabled'}>Show only this prompt</button><a href="/file/${d.id}" target="_blank" rel="noopener" style="color:var(--acc2)">Open full size</a></div>
+    <details><summary style="cursor:pointer;color:var(--muted);margin-top:14px">Full graph (${d.graph ? Object.keys(d.graph).length : 0} nodes)</summary><div class="txt">${esc(JSON.stringify(d.graph, null, 1))}</div></details></div>`;
+  $('#detail').classList.add('open');
+  $('#detail').dataset.h = d.prompt_hash || '';
+}
+$('#detail').addEventListener('click', async e => {
+  const n = e.target.closest('[data-nav]');
+  if (n) { const v = +n.dataset.nav; if (!v) { $('#detail').classList.remove('open'); return; } return openDetail(Math.max(0, Math.min(st.items.length - 1, st.sel + v))); }
+  if (e.target.id === 'psave') { await setPromptAlias(e.target.dataset.h, $('#palias').value); e.target.textContent = 'Saved'; }
+  if (e.target.id === 'sameprompt') { st.f = { prompt: [$('#detail').dataset.h] }; save(); $('#detail').classList.remove('open'); await loadImages(); drawFilters(); }
+});
+document.addEventListener('keydown', e => {
+  if (!$('#detail').classList.contains('open') || e.target.matches('input,textarea,select')) return;
+  if (e.key === 'Escape') $('#detail').classList.remove('open');
+  if (e.key === 'ArrowRight') openDetail(Math.min(st.items.length - 1, st.sel + 1));
+  if (e.key === 'ArrowLeft') openDetail(Math.max(0, st.sel - 1));
+});
+async function setPromptAlias(h, alias) {
+  await api('/api/prompts/' + encodeURIComponent(h), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ alias }) });
+  await loadFacets(); st.items.forEach(i => { if (i.prompt_hash === h) i.prompt_alias = alias.trim() || null; });
+}
+
+// ---------------- prompts + names tabs
+async function drawPrompts() {
+  const ps = await api('/api/prompts');
+  $('#view').innerHTML = `<p style="color:var(--muted);max-width:80ch">The alias becomes the prompt's folder name; file names keep the 8-character hash. After changing aliases, run <b>Move</b> to rename the folders.</p>
+    <table class="list"><tr><th>Hash</th><th>Alias (folder)</th><th>Images</th><th>Positive prompt</th></tr>${ps.map(p => `<tr><td class="m">${esc(p.short)}</td>
+    <td><input data-h="${esc(p.hash)}" value="${esc(p.alias || '')}" placeholder="${esc(p.short)}"></td><td class="m">${p.count}</td><td class="t">${esc(p.text)}</td></tr>`).join('')}</table>`;
+}
+async function drawNames() {
+  const as = await api('/api/aliases');
+  $('#view').innerHTML = `<p style="color:var(--muted);max-width:80ch">Short names used in folder names (<code>model|lora|lora</code>). Leave empty to use the file name without its extension. After changes, run <b>Move</b>.</p>
+    <table class="list"><tr><th>Kind</th><th>File name</th><th>Short name</th></tr>${as.map(a => `<tr><td class="m">${esc(a.kind)}</td><td class="m">${esc(a.name)}</td>
+    <td><input data-kind="${esc(a.kind)}" data-name="${esc(a.name)}" value="${esc(a.alias)}" placeholder="${esc(a.name)}"></td></tr>`).join('')}</table>`;
+}
+$('#view').addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.h) { await setPromptAlias(t.dataset.h, t.value); t.style.borderColor = 'var(--acc)'; }
+  if (t.dataset.kind) { await api('/api/aliases', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: t.dataset.kind, name: t.dataset.name, alias: t.value }) }); t.style.borderColor = 'var(--acc)'; loadFacets(); }
+});
+function showTab(t) {
+  st.tab = t; save();
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  $('#main').classList.toggle('full', t !== 'gallery');
+  if (t === 'gallery') { drawFilters(); loadImages(); } else if (t === 'prompts') drawPrompts(); else drawNames();
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
+
+// ---------------- jobs
+let wasRunning = false, pollT;
+async function poll() {
+  clearTimeout(pollT);
+  let j; try { j = await api('/api/jobs'); } catch (e) { pollT = setTimeout(poll, 3000); return; }
+  const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
+  $('#jobtxt').textContent = j.running ? `${j.name}: ${j.done}/${j.total || '…'}` : j.error ? `${j.name} failed` : j.name ? `${j.name} done` : 'idle';
+  $('#jobbar').style.width = (j.running ? pct : j.name ? 100 : 0) + '%';
+  ['#bScan', '#bPlan', '#bMove'].forEach(s => $(s).disabled = j.running);
+  let txt = j.log.join('\n');
+  if (!j.running && j.result && j.result.plan_preview) txt += '\n\nPLAN (first 300):\n' + j.result.plan_preview.map(m => `${m.src}\n   -> ${m.dst}`).join('\n');
+  $('#logtxt').textContent = txt;
+  if (wasRunning && !j.running) { await loadFacets(); if (st.tab === 'gallery') loadImages(); }
+  wasRunning = j.running;
+  pollT = setTimeout(poll, j.running ? 700 : 3000);
+}
+const run = async (name, dry) => { try { await api(`/api/jobs/${encodeURIComponent(name)}${dry ? '?dry_run=true' : ''}`, { method: 'POST' }); wasRunning = true; if (dry) $('#log').classList.add('open'); setTimeout(poll, 150); } catch (e) { $('#jobtxt').textContent = String(e.message).slice(0, 80); } };
+$('#bScan').onclick = () => run('scan');
+$('#bPlan').onclick = () => run('move', true);
+$('#bMove').onclick = () => { if (confirm('Move indexed images into the sorted folders? (Preview move shows the plan first; every batch can be undone.)')) run('move'); };
+$('#bLog').onclick = () => $('#log').classList.toggle('open');
+$('#bLogClose').onclick = () => $('#log').classList.remove('open');
+
+loadFacets().then(() => showTab(st.tab || 'gallery'));
+poll();
+}
+</script>
+</body>
+</html>

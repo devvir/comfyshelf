@@ -1,0 +1,171 @@
+import json
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+from app import comfymeta, db, mover, naming, scanner
+from tests.samples import CHAR, graph, make_demo, write_png
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+# ---------------------------------------------------------------- parser
+def test_parse_comic_workflow_fixture():
+    g = json.loads((FIX / "api_comic_panel_sdxl_cpu.json").read_text())
+    m = comfymeta.parse_graph(g)
+    assert m["model"] == "juggernautXL"
+    assert [l["short"] for l in m["loras"]] == ["dmd2_sdxl_4step_lora_fp16"]
+    assert (m["seed"], m["steps"], m["cfg"], m["sampler"], m["scheduler"]) == (123456, 8, 1.0, "lcm", "sgm_uniform")
+    assert m["positive"].startswith("photo of a 35 year old man") and m["positive"].endswith("35mm photo")
+    assert m["negative"] == "(ignored at CFG 1)"
+
+
+def test_parse_inpaint_fixture():
+    m = comfymeta.parse_graph(json.loads((FIX / "api_comic_scene_inpaint_sdxl_cpu.json").read_text()))
+    assert m["model"] == "juggernautXL" and m["steps"] == 8
+
+
+def test_sdxl_encoder_same_hash_as_basic():
+    a = comfymeta.parse_graph(graph(scene="x"))
+    b = comfymeta.parse_graph(graph(scene="x", sdxl_encoder=True))
+    c = comfymeta.parse_graph(graph(scene="x", concat=False))
+    assert a["prompt_hash"] == b["prompt_hash"] == c["prompt_hash"]
+    assert comfymeta.parse_graph(graph(scene="y"))["prompt_hash"] != a["prompt_hash"]
+
+
+def test_sdxl_encoder_different_g_l():
+    g = graph()
+    g["14"]["inputs"].pop("text")
+    g["14"] = {"class_type": "CLIPTextEncodeSDXL", "inputs": {"clip": ["1", 1], "text_g": "a man", "text_l": "film grain"}}
+    m = comfymeta.parse_graph(g)
+    assert m["positive_g"] == "a man" and m["positive_l"] == "film grain"
+    assert "g: a man" in m["positive"]
+
+
+def test_advanced_sampler_and_seed_node_and_no_lora():
+    m = comfymeta.parse_graph(graph(loras=(), advanced=True, seed_node=True, seed=42))
+    assert m["seed"] == 42 and m["loras"] == []
+
+
+def test_lora_order_upstream_first():
+    m = comfymeta.parse_graph(graph(loras=("a.safetensors", "sub/b.safetensors")))
+    assert [l["short"] for l in m["loras"]] == ["a", "b"]
+
+
+def test_whitespace_does_not_change_hash():
+    a = comfymeta.parse_graph(graph(scene="in a  cafe"))["prompt_hash"]
+    b = comfymeta.parse_graph(graph(scene="in a cafe "))["prompt_hash"]
+    assert a == b
+
+
+def test_no_sampler():
+    with pytest.raises(comfymeta.ParseError):
+        comfymeta.parse_graph({"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "x"}}})
+
+
+# ---------------------------------------------------------------- naming
+def test_names():
+    row = {"model": "juggernautXL", "loras_json": json.dumps([{"short": "dmd2_sdxl_4step_lora_fp16"}]),
+           "prompt_hash": "abcd1234" + "0" * 56, "steps": 8, "seed": 1234, "cfg": 1.3, "sampler": "lcm", "scheduler": "exponential"}
+    al = {("lora", "dmd2_sdxl_4step_lora_fp16"): "dmd2"}
+    assert naming.model_folder(row, al) == "juggernautXL|dmd2"
+    assert naming.base_name(row) == "abcd1234|S=8|Z=1234|CFG=1.3|lcm|exponential"
+    assert naming.prompt_folder(row, {}) == "abcd1234"
+    assert naming.prompt_folder(row, {row["prompt_hash"]: "cafe-test"}) == "cafe-test"
+    assert naming.fmt_num(1.0) == "1"
+    assert naming.safe("a/b") == "a_b"
+
+
+# ---------------------------------------------------------------- scan + move
+@pytest.fixture
+def lib(tmp_path):
+    root = tmp_path / "images"
+    make_demo(root)
+    db._local.__dict__.clear()
+    db.init(tmp_path / "t.sqlite")
+    old = time.time() - 3600
+    for p in root.rglob("*.png"):
+        os.utime(p, (old, old))
+    return root
+
+
+def test_scan_then_rescan_is_incremental(lib):
+    s1 = scanner.scan([lib], [], log=lambda *_: None)
+    assert s1["new"] == s1["files"] == 29 and s1["errors"] == 1  # the PNG without metadata
+    s2 = scanner.scan([lib], [], log=lambda *_: None)
+    assert s2["unchanged"] == 29 and s2["new"] == 0
+
+
+def test_scan_detects_moved_file_by_hash(lib):
+    scanner.scan([lib], [], log=lambda *_: None)
+    src = lib / "ComfyUI_00001_.png"
+    (lib / "elsewhere").mkdir()
+    src.rename(lib / "elsewhere" / "renamed.png")
+    s = scanner.scan([lib], [], log=lambda *_: None)
+    assert s["moved"] == 1 and s["new"] == 0
+    c = db.connect()
+    assert c.execute("SELECT COUNT(*) FROM images WHERE path LIKE '%renamed.png'").fetchone()[0] == 1
+
+
+def test_scan_marks_missing(lib):
+    scanner.scan([lib], [], log=lambda *_: None)
+    (lib / "ComfyUI_00002_.png").unlink()
+    s = scanner.scan([lib], [], log=lambda *_: None)
+    assert s["missing"] == 1
+
+
+def test_move_sorts_and_is_idempotent(lib):
+    scanner.scan([lib], [], log=lambda *_: None)
+    sorted_dir = lib / "sorted"
+    dry = mover.move(sorted_dir, [lib], 0, dry_run=True, log=lambda *_: None)
+    assert dry["planned"] == 28 and not sorted_dir.exists()
+    res = mover.move(sorted_dir, [lib], 0, log=lambda *_: None)
+    assert res["moved"] == 28 and res["failed"] == 0
+    folders = sorted(p.name for p in sorted_dir.iterdir())
+    assert "juggernautXL_ragnarok|dmd2" in folders and "cyberrealisticXL_v60|dmd2" in folders and "juggernautXL_ragnarok" in folders
+    f = next((sorted_dir / "juggernautXL_ragnarok|dmd2").rglob("*CFG=1.3*"))
+    assert f.name.endswith("_00001.png") and "|S=8|Z=" in f.name and f.name.split("|")[0] == f.parent.name
+    # db paths follow the files
+    c = db.connect()
+    for r in c.execute("SELECT path FROM images WHERE has_meta=1"):
+        assert Path(r["path"]).exists() and "/sorted/" in r["path"]
+    # nothing left to do, and a scan finds everything where the db says
+    assert mover.move(sorted_dir, [lib], 0, log=lambda *_: None)["planned"] == 0
+    s = scanner.scan([lib], [], log=lambda *_: None)
+    assert s["unchanged"] == 29 and s["moved"] == 0
+    # the file without metadata stays put
+    assert (lib / "not_from_comfy.png").exists()
+
+
+def test_prompt_alias_renames_folder(lib):
+    scanner.scan([lib], [], log=lambda *_: None)
+    sorted_dir = lib / "sorted"
+    mover.move(sorted_dir, [lib], 0, log=lambda *_: None)
+    c = db.connect()
+    h = c.execute("SELECT prompt_hash FROM images WHERE positive LIKE '%old town%' LIMIT 1").fetchone()[0]
+    c.execute("UPDATE prompts SET alias='old-town-walk' WHERE hash=?", (h,))
+    c.commit()
+    res = mover.move(sorted_dir, [lib], 0, log=lambda *_: None)
+    assert res["moved"] > 0
+    assert list(sorted_dir.rglob("old-town-walk/*.png"))
+    assert not list(sorted_dir.rglob(h[:8]))  # old folder removed when empty
+    # hash stays in the file names
+    assert all(p.name.startswith(h[:8]) for p in sorted_dir.rglob("old-town-walk/*.png"))
+
+
+def test_min_age_protects_fresh_files(lib):
+    scanner.scan([lib], [], log=lambda *_: None)
+    c = db.connect()
+    c.execute("UPDATE images SET made_at=?", (time.time(),))
+    c.commit()
+    assert mover.move(lib / "sorted", [lib], 120, dry_run=True, log=lambda *_: None)["planned"] == 0
+
+
+def test_undo(lib):
+    scanner.scan([lib], [], log=lambda *_: None)
+    res = mover.move(lib / "sorted", [lib], 0, log=lambda *_: None)
+    u = mover.undo(res["batch"], log=lambda *_: None)
+    assert u["restored"] == 28
+    assert (lib / "ComfyUI_00001_.png").exists()

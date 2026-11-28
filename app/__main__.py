@@ -1,0 +1,47 @@
+"""Command line: python -m app {serve|scan|move|undo}
+
+  serve            web gallery (default in Docker)
+  scan             index new / moved / removed images
+  move [--dry-run] sort indexed images into SORTED_DIR (needs a scan first)
+  undo BATCH       put back the files of one move batch (batch ids are in the move log)
+"""
+import argparse
+import sys
+
+from . import config, db
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="comfyshelf", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd")
+    sub.add_parser("serve")
+    sub.add_parser("scan")
+    m = sub.add_parser("move")
+    m.add_argument("--dry-run", action="store_true")
+    m.add_argument("--scan", action="store_true", help="scan first")
+    u = sub.add_parser("undo")
+    u.add_argument("batch")
+    a = ap.parse_args(argv)
+    s = config.load()
+    db.init(s.db_path)
+    cmd = a.cmd or "serve"
+    if cmd == "serve":
+        import uvicorn
+        uvicorn.run("app.web:app", host="0.0.0.0", port=s.port, log_level="info")
+    elif cmd == "scan":
+        from .scanner import scan
+        scan(s.scan_dirs, s.exclude_names)
+    elif cmd == "move":
+        from .mover import move
+        from .scanner import scan
+        if a.scan:
+            scan(s.scan_dirs, s.exclude_names)
+        move(s.sorted_dir, s.scan_dirs, s.min_age_seconds, dry_run=a.dry_run)
+    elif cmd == "undo":
+        from .mover import undo
+        undo(a.batch)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,7 @@
+.env
+data
+tests
+demo_images
+.git
+__pycache__
+.pytest_cache

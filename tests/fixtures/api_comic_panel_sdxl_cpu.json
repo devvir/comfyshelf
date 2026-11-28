@@ -1,0 +1,277 @@
+{
+ "1": {
+  "class_type": "CheckpointLoaderSimple",
+  "inputs": {
+   "ckpt_name": "juggernautXL.safetensors"
+  }
+ },
+ "2": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "lora_name": "dmd2_sdxl_4step_lora_fp16.safetensors",
+   "strength_model": 1.0
+  }
+ },
+ "3": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "face_ref.png"
+  }
+ },
+ "4": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "outfit_ref.png"
+  }
+ },
+ "5": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "pose_ref.png"
+  }
+ },
+ "6": {
+  "class_type": "IPAdapterUnifiedLoaderFaceID",
+  "inputs": {
+   "model": [
+    "2",
+    0
+   ],
+   "preset": "FACEID PLUS V2",
+   "lora_strength": 0.6,
+   "provider": "CPU"
+  }
+ },
+ "7": {
+  "class_type": "IPAdapterFaceID",
+  "inputs": {
+   "model": [
+    "6",
+    0
+   ],
+   "ipadapter": [
+    "6",
+    1
+   ],
+   "image": [
+    "3",
+    0
+   ],
+   "weight": 0.85,
+   "weight_faceidv2": 1.0,
+   "weight_type": "linear",
+   "combine_embeds": "concat",
+   "start_at": 0.0,
+   "end_at": 1.0,
+   "embeds_scaling": "V only"
+  }
+ },
+ "8": {
+  "class_type": "IPAdapterUnifiedLoader",
+  "inputs": {
+   "model": [
+    "7",
+    0
+   ],
+   "ipadapter": [
+    "6",
+    1
+   ],
+   "preset": "PLUS (high strength)"
+  }
+ },
+ "9": {
+  "class_type": "PrepImageForClipVision",
+  "inputs": {
+   "image": [
+    "4",
+    0
+   ],
+   "interpolation": "LANCZOS",
+   "crop_position": "pad",
+   "sharpening": 0.0
+  }
+ },
+ "10": {
+  "class_type": "IPAdapterAdvanced",
+  "inputs": {
+   "model": [
+    "8",
+    0
+   ],
+   "ipadapter": [
+    "8",
+    1
+   ],
+   "image": [
+    "9",
+    0
+   ],
+   "weight": 0.5,
+   "weight_type": "linear",
+   "combine_embeds": "concat",
+   "start_at": 0.0,
+   "end_at": 0.8,
+   "embeds_scaling": "V only"
+  }
+ },
+ "11": {
+  "class_type": "OpenposePreprocessor",
+  "inputs": {
+   "image": [
+    "5",
+    0
+   ],
+   "detect_hand": "enable",
+   "detect_body": "enable",
+   "detect_face": "enable",
+   "resolution": 1024,
+   "scale_stick_for_xinsr_cn": "enable"
+  }
+ },
+ "12": {
+  "class_type": "PreviewImage",
+  "inputs": {
+   "images": [
+    "11",
+    0
+   ]
+  }
+ },
+ "13": {
+  "class_type": "ControlNetLoader",
+  "inputs": {
+   "control_net_name": "xinsir-openpose-sdxl.safetensors"
+  }
+ },
+ "14": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "1",
+    1
+   ],
+   "text": [
+    "23",
+    0
+   ]
+  }
+ },
+ "15": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "1",
+    1
+   ],
+   "text": "(ignored at CFG 1)"
+  }
+ },
+ "16": {
+  "class_type": "ControlNetApplyAdvanced",
+  "inputs": {
+   "positive": [
+    "14",
+    0
+   ],
+   "negative": [
+    "15",
+    0
+   ],
+   "control_net": [
+    "13",
+    0
+   ],
+   "image": [
+    "11",
+    0
+   ],
+   "vae": [
+    "1",
+    2
+   ],
+   "strength": 0.8,
+   "start_percent": 0.0,
+   "end_percent": 0.8
+  }
+ },
+ "17": {
+  "class_type": "EmptyLatentImage",
+  "inputs": {
+   "width": 896,
+   "height": 1152,
+   "batch_size": 1
+  }
+ },
+ "18": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "10",
+    0
+   ],
+   "positive": [
+    "16",
+    0
+   ],
+   "negative": [
+    "16",
+    1
+   ],
+   "latent_image": [
+    "17",
+    0
+   ],
+   "seed": 123456,
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "sgm_uniform",
+   "denoise": 1.0
+  }
+ },
+ "19": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "18",
+    0
+   ],
+   "vae": [
+    "1",
+    2
+   ]
+  }
+ },
+ "20": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "19",
+    0
+   ],
+   "filename_prefix": "comic/panel"
+  }
+ },
+ "21": {
+  "class_type": "PreviewImage",
+  "inputs": {
+   "images": [
+    "7",
+    1
+   ]
+  }
+ },
+ "23": {
+  "class_type": "StringConcatenate",
+  "inputs": {
+   "string_a": "photo of a 35 year old man, short black hair, short beard, olive green bomber jacket, white t-shirt, dark blue jeans, red sneakers",
+   "string_b": "sitting at a small table in a cozy cafe, warm window light, 35mm photo",
+   "delimiter": ", "
+  }
+ }
+}

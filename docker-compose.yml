@@ -1,0 +1,19 @@
+services:
+  comfyshelf:
+    build: .
+    image: comfyshelf:latest
+    container_name: comfyshelf
+    # run as you, so moved files and new folders stay yours
+    user: "${PUID:-1000}:${PGID:-1000}"
+    env_file: .env
+    environment:
+      # paths inside the container; the host paths are the volumes below
+      SCAN_DIRS: /images
+      APP_DATA_DIR: /data
+    volumes:
+      - ${IMAGES_DIR:?set IMAGES_DIR in .env}:/images
+      - ${DATA_DIR:-./data}:/data
+    # local only: open http://localhost:PORT on this machine
+    ports:
+      - "127.0.0.1:${PORT:-8765}:8765"
+    restart: unless-stopped

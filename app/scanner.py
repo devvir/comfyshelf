@@ -1,0 +1,128 @@
+"""Scan folders recursively and keep the database in step with the files.
+
+Per file:
+  known path, same size and mtime  -> nothing to read
+  otherwise                        -> sha256 of the content
+      sha known at a path that no longer exists -> the file moved: update its path
+      sha known at a path that still exists     -> a copy: new row, metadata copied, no parsing
+      sha unknown                               -> read the PNG metadata, new row
+Rows whose files are gone are marked missing (kept, so a later scan can find them again).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import time
+from pathlib import Path
+from typing import Callable
+
+from . import comfymeta, db
+
+IMAGE_EXT = (".png",)
+Log = Callable[[str], None]
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def walk(roots: list[Path], exclude: list[str]) -> list[Path]:
+    out = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in exclude and not d.startswith(".")]
+            out += [Path(dirpath) / f for f in filenames if f.lower().endswith(IMAGE_EXT)]
+    return out
+
+
+def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | None, str | None]:
+    """(meta, graph_json, width, height, error)."""
+    try:
+        graph, _workflow, w, h = comfymeta.read_png(path)
+    except Exception as e:  # unreadable or not really a PNG
+        return None, None, None, None, f"unreadable: {e}"
+    if graph is None:
+        return None, None, w, h, "no ComfyUI metadata"
+    try:
+        return comfymeta.parse_graph(graph), json.dumps(graph), w, h, None
+    except comfymeta.ParseError as e:
+        return None, json.dumps(graph), w, h, str(e)
+    except Exception as e:  # odd graphs should never stop a scan
+        return None, json.dumps(graph), w, h, f"parser error: {e!r}"
+
+
+def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None) -> dict:
+    c = db.connect()
+    t0 = time.time()
+    files = walk(roots, exclude)
+    stats = dict(files=len(files), unchanged=0, new=0, moved=0, copies=0, changed=0, missing=0, errors=0)
+    log(f"scan: {len(files)} PNG files under {', '.join(map(str, roots))}")
+    seen: set[str] = set()
+    for i, p in enumerate(files, 1):
+        if progress and (i % 25 == 0 or i == len(files)):
+            progress(i, len(files))
+        sp = str(p)
+        seen.add(sp)
+        try:
+            st = p.stat()
+        except FileNotFoundError:
+            continue
+        row = c.execute("SELECT id,sha256,size,mtime_ns,missing FROM images WHERE path=?", (sp,)).fetchone()
+        if row and row["size"] == st.st_size and row["mtime_ns"] == st.st_mtime_ns:
+            if row["missing"]:
+                c.execute("UPDATE images SET missing=0 WHERE id=?", (row["id"],))
+            stats["unchanged"] += 1
+            continue
+        sha = sha256_file(p)
+        now = time.time()
+        if row:  # same path, different content: the file was overwritten
+            if row["sha256"] == sha:
+                c.execute("UPDATE images SET size=?, mtime_ns=?, missing=0, last_seen=? WHERE id=?", (st.st_size, st.st_mtime_ns, now, row["id"]))
+                stats["unchanged"] += 1
+                continue
+            c.execute("DELETE FROM images WHERE id=?", (row["id"],))
+            stats["changed"] += 1
+        same = c.execute("SELECT * FROM images WHERE sha256=? ORDER BY id", (sha,)).fetchall()
+        gone = next((r for r in same if r["path"] not in seen and not Path(r["path"]).exists()), None)
+        if gone:
+            c.execute("UPDATE images SET path=?, size=?, mtime_ns=?, missing=0, last_seen=? WHERE id=?",
+                      (sp, st.st_size, st.st_mtime_ns, now, gone["id"]))
+            stats["moved"] += 1
+        elif same:
+            src = dict(same[0])
+            for k in ("id",):
+                src.pop(k)
+            src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=0, first_seen=now, last_seen=now)
+            cols = ",".join(src)
+            c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
+            stats["copies"] += 1
+        else:
+            meta, graph_json, w, h, err = parse_file(p)
+            vals = db.meta_values(meta)
+            vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=sp, missing=0, width=w, height=h,
+                        made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json)
+            cols = ",".join(vals)
+            c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
+            db.remember_prompt(c, meta)
+            stats["new"] += 1
+            if err:
+                stats["errors"] += 1
+        if i % 200 == 0:
+            c.commit()
+    # files that disappeared (only those under the scanned roots)
+    root_strs = [str(r).rstrip("/") + "/" for r in roots]
+    for r in c.execute("SELECT id,path FROM images WHERE missing=0").fetchall():
+        if r["path"] not in seen and any(r["path"].startswith(rs) for rs in root_strs) and not Path(r["path"]).exists():
+            c.execute("UPDATE images SET missing=1 WHERE id=?", (r["id"],))
+            stats["missing"] += 1
+    c.commit()
+    stats["seconds"] = round(time.time() - t0, 1)
+    log("scan done: " + ", ".join(f"{k}={v}" for k, v in stats.items()))
+    return stats
