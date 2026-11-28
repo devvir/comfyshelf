@@ -200,6 +200,17 @@ def facets(request: Request):
             items = all_[:lim] + [o for o in all_[lim:] if str(o["value"]) in sel]
         else:
             items = all_
+        if key == "prompt":  # an exact prompt selected inside an alias group gets its own entry
+            have = {str(o["value"]) for o in all_}
+            items = list(items)
+            for v in request.query_params.getlist("prompt"):
+                if v in have or v.startswith("alias:"):
+                    continue
+                r = c.execute("""SELECT p.hash, p.alias, p.text, p.negative, COUNT(i.id) n FROM prompts p
+                                 JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0 WHERE p.hash = ? GROUP BY p.hash""", (v,)).fetchone()
+                if r:
+                    items.append({"value": r["hash"], "alias": r["alias"], "label": r["hash"][:8], "count": r["n"], "members": 1,
+                                  "hashes": [r["hash"]], "exact": True, "text": (r["text"] or "")[:TEXT_CUT], "negative": (r["negative"] or "")[:NEG_CUT]})
         out[key] = {"items": items, "total": len(all_)}
     out["unnamed"] = c.execute("""SELECT COUNT(DISTINCT p.hash) FROM prompts p JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
                                   WHERE p.alias IS NULL OR p.alias = ''""").fetchone()[0]

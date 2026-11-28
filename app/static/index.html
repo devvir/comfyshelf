@@ -8,6 +8,14 @@
 :root{--bg:#141414;--panel:#1d1d1d;--panel2:#262626;--line:#333;--ink:#ececec;--muted:#9a9a9a;--acc:#ffb020;--acc2:#4cc2ff;--bad:#ff6b5a;--hash:#8c8c8c;
 --mono:ui-monospace,"JetBrains Mono",Menlo,monospace;--thumb:200px}
 *{box-sizing:border-box;min-width:0}
+/* scrollbars: thin, dark, rounded (standard properties; the -webkit- rules are for Safari) */
+*{scrollbar-width:thin;scrollbar-color:#454545 transparent}
+@supports not (scrollbar-color:auto){
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:#454545;border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#666;background-clip:padding-box}}
+aside,#mlist,#view,#detail .meta,.txt{scrollbar-gutter:stable}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
@@ -80,12 +88,16 @@ a.todo{color:var(--acc)!important;font-weight:600!important}
 .matrix .cell{display:grid;gap:4px;width:var(--thumb)}
 .empty{color:var(--muted);padding:40px 0;text-align:center}
 
-#detail{position:fixed;inset:0 0 0 auto;width:min(980px,100vw);background:var(--panel);border-left:1px solid var(--line);display:none;grid-template-columns:minmax(0,1fr) 340px;z-index:5;box-shadow:-20px 0 40px #0008}
+#detail{position:fixed;inset:0 0 0 auto;width:min(var(--dw,980px),100vw);background:var(--panel);border-left:1px solid var(--line);display:none;grid-template-columns:minmax(0,1fr) 6px var(--mw,340px);z-index:5;box-shadow:-20px 0 40px #0008}
+.split{cursor:col-resize;background:var(--line);border-inline:2px solid var(--panel);touch-action:none}
+.split:hover,.split:focus-visible,.split.drag{background:var(--acc);outline:none}
+#detail .edge{position:absolute;left:-3px;top:0;bottom:0;width:7px;z-index:2;border:0;background:transparent}
+#detail .edge:hover,#detail .edge.drag,#detail .edge:focus-visible{background:var(--acc)}
 #detail.open{display:grid}
 #detail .img{background:#0c0c0c;display:grid;place-items:center;overflow:hidden;position:relative}
 #detail .img img{max-width:100%;max-height:100vh;object-fit:contain}
 #detail .nav{position:absolute;top:10px;left:10px;display:flex;gap:6px}
-#detail .meta{overflow:auto;padding:14px 16px 30px;border-left:1px solid var(--line)}
+#detail .meta{overflow:auto;padding:14px 16px 30px}
 .kv{display:grid;grid-template-columns:90px minmax(0,1fr);gap:4px 10px;font-size:13px;margin:0 0 12px}
 .kv dt{color:var(--muted)}.kv dd{margin:0;font-family:var(--mono);overflow-wrap:anywhere;white-space:pre-line}
 .txt{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px;font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 12px}
@@ -149,15 +161,16 @@ table.list tr.unnamed td.m{color:var(--hash)}
 .warnbox{background:#3a1f1c;border:1px solid #6b2a24;color:#ffcdc6;border-radius:6px;padding:8px 10px;font-size:13px;grid-column:1/-1}
 #comfy{cursor:pointer}#comfy.off{opacity:.6}
 #pv{position:fixed;right:16px;bottom:16px;width:var(--pvw,300px);background:#1b1b1b;border:1px solid #3a3a3a;border-radius:10px;box-shadow:0 12px 32px #000a;z-index:7;display:none;overflow:hidden}
-#pv.open{display:block}#pv.big{--pvw:min(640px,90vw)}
+#pv.open{display:block}
+#pv .grip{position:absolute;left:0;top:0;width:18px;height:18px;cursor:nwse-resize;z-index:1;touch-action:none;border-left:3px solid #666;border-top:3px solid #666;border-top-left-radius:10px}
+#pv .grip:hover,#pv .grip.drag,#pv .grip:focus-visible{border-color:var(--acc);outline:none}
 #pv header{padding:6px 8px 6px 12px;gap:8px;font-size:13px;background:#222}
 #pv header button{min-height:26px;padding:2px 8px}
-#pv .pimg{display:grid;place-items:center;min-height:120px;background:#0c0c0c;cursor:zoom-in}
-#pv.big .pimg{cursor:zoom-out}
+#pv .pimg{display:grid;place-items:center;min-height:120px;background:#0c0c0c}
 #pv img{width:100%;display:block}
 #pv .pmsg{color:var(--muted);font-size:12.5px;padding:14px;text-align:center}
 @media(max-width:800px){#gen .body{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}aside,#resizer{display:none}#detail{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh auto}#detail .meta{border-left:0}}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}aside,#resizer{display:none}#detail{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh auto}#detail .split,#detail .edge{display:none}}
 @media(prefers-reduced-motion:reduce){#view.loading #vbar,.card img{animation:none}}
 </style>
 </head>
@@ -200,8 +213,8 @@ table.list tr.unnamed td.m{color:var(--hash)}
   <div class="body" id="gbody"></div>
   <footer><span class="plan" id="gplan"></span><button id="gcancel">Cancel</button><button id="gsend" class="primary" disabled>Queue</button></footer>
 </div></div>
-<div id="pv" aria-label="Live preview"><header><b>Live preview</b><span id="pvq" style="color:var(--muted)"></span><span class="sp"></span><button id="pvclose" aria-label="Close preview">✕</button></header>
-  <div class="pimg" id="pvimg" title="Click to enlarge"><div class="pmsg">Waiting for ComfyUI…</div></div></div>
+<div id="pv" aria-label="Live preview"><div class="grip" role="separator" aria-label="Resize preview" tabindex="0" title="Drag to resize, double-click to reset"></div><header><b>Live preview</b><span id="pvq" style="color:var(--muted)"></span><span class="sp"></span><button id="pvclose" aria-label="Close preview">✕</button></header>
+  <div class="pimg" id="pvimg"><div class="pmsg">Waiting for ComfyUI…</div></div></div>
 <div id="ctx" role="menu"></div>
 <div id="toast" role="status"></div>
 <div id="log"><header><b>Job log</b><span class="sp"></span><button id="bLogClose">Close</button></header><pre id="logtxt"></pre></div>
@@ -222,8 +235,8 @@ const FIELDS = [['model','Model'],['lora','LoRA'],['steps','Steps (S)'],['cfg','
 const LABELS = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
 const GROUPS = [['', 'none'],['prompt','prompt'],['model','model'],['lora','LoRA'],['cfg','CFG'],['steps','steps'],['seed','seed'],['sampler','sampler'],['scheduler','scheduler']];
 const st = { tab:'gallery', f:{}, q:'', sort:'new', rows:'', cols:'', thumb:200, items:[], total:0, page:0, facets:null, sel:-1, meta:'with', picked:new Set(), cardAnchor:null, modalItems:[] };
-try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of ['f','q','sort','rows','cols','thumb','tab','meta','side']) if (k in s) st[k] = s[k]; } catch (e) {}
-const save = () => { try { localStorage.setItem('shelf', JSON.stringify({ f:st.f, q:st.q, sort:st.sort, rows:st.rows, cols:st.cols, thumb:st.thumb, tab:st.tab, meta:st.meta, side:st.side })); } catch (e) {} };
+try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of ['f','q','sort','rows','cols','thumb','tab','meta','side','dw','mw','pvw']) if (k in s) st[k] = s[k]; } catch (e) {}
+const save = () => { try { localStorage.setItem('shelf', JSON.stringify({ f:st.f, q:st.q, sort:st.sort, rows:st.rows, cols:st.cols, thumb:st.thumb, tab:st.tab, meta:st.meta, side:st.side, dw:st.dw, mw:st.mw, pvw:st.pvw })); } catch (e) {} };
 const filterParams = () => { const p = new URLSearchParams(); for (const [k, vs] of Object.entries(st.f)) for (const v of vs) p.append(k, v); return p; };
 
 // ---------------- requests: only the latest one of each kind counts
@@ -236,7 +249,8 @@ async function fresh(kind, url) {
 }
 
 // ---------------- filters (sidebar)
-const promptLabel = o => o.alias ? `<span class="lbl">${esc(o.label)}</span>` : `<span class="lbl">#${esc(o.label)}</span><span class="tag">unnamed</span>`;
+const promptLabel = o => o.exact ? `<span class="lbl">${esc(o.alias)}</span> <span class="hs">#${esc(o.label)}</span><span class="tag" style="color:var(--acc2);border-color:#1d4a63">exact</span>`
+  : o.alias ? `<span class="lbl">${esc(o.label)}</span>` : `<span class="lbl">#${esc(o.label)}</span><span class="tag">unnamed</span>`;
 const isOn = (k, v) => (st.f[k] || []).map(String).includes(String(v));
 function itemHtml(k, o, wide) {
   const on = isOn(k, o.value) ? ' on' : '';
@@ -544,7 +558,9 @@ $('#view').addEventListener('contextmenu', e => {
     const pv = it.prompt_alias ? 'alias:' + it.prompt_alias : it.prompt_hash;
     E.push({ label: 'New jobs from this image...', run: () => openGen({ image: it.id }) }, '-');
     E.push({ h: 'Show only' },
-      { label: it.prompt_alias ? `Prompt group “${it.prompt_alias}”` : `Prompt #${it.prompt_hash.slice(0, 8)}`, run: only('prompt', pv) },
+      ...(it.prompt_alias ? [{ label: `Prompt group “${it.prompt_alias}”`, run: only('prompt', pv) },
+                             { label: `Exact prompt #${it.prompt_hash.slice(0, 8)}`, run: only('prompt', it.prompt_hash) }]
+                          : [{ label: `Prompt #${it.prompt_hash.slice(0, 8)}`, run: only('prompt', it.prompt_hash) }]),
       { label: `Model ${it.model_alias || it.model}`, run: only('model', it.model) },
       ...(it.loras.length ? it.loras.map(l => ({ label: `LoRA ${l.alias || l.name}`, run: only('lora', l.name) })) : [{ label: 'No LoRA', run: only('lora', '(none)') }]),
       { label: `Seed ${it.seed}`, run: only('seed', it.seed) },
@@ -733,7 +749,6 @@ async function pollPreview() {
 $('#comfy').onclick = () => pvOpen ? closePreview() : (pvClosedByUser = false, openPreview());
 $('#comfy').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#comfy').click(); } };
 $('#pvclose').onclick = closePreview;
-$('#pvimg').onclick = () => $('#pv').classList.toggle('big');
 
 // right-click on a prompt in the filters
 document.addEventListener('contextmenu', e => {
@@ -759,8 +774,8 @@ async function openDetail(i) {
     ['model', d.model + (d.model_alias ? ` → ${d.model_alias}` : '')], ['loras', d.loras.map(l => `${l.name}${l.alias ? ' → ' + l.alias : ''} (${num(l.strength)})`).join('\n') || '—'],
     ['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sorted as', d.target || '—'], ['sha256', d.sha256.slice(0, 16) + '…']];
   const named = !!d.prompt_alias;
-  $('#detail').innerHTML = `<div class="img"><img src="/file/${d.id}" alt=""><div class="nav"><button data-nav="-1" title="Previous (←)">←</button><button data-nav="1" title="Next (→)">→</button><button data-nav="0" title="Close (Esc)">Close</button></div></div>
-    <div class="meta"><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+  $('#detail').innerHTML = `<div class="edge" role="separator" aria-label="Resize panel" tabindex="0" title="Drag to resize, double-click to reset"></div><div class="img"><img src="/file/${d.id}" alt=""><div class="nav"><button data-nav="-1" title="Previous (←)">←</button><button data-nav="1" title="Next (→)">→</button><button data-nav="0" title="Close (Esc)">Close</button></div></div>
+    <div class="split" role="separator" aria-label="Resize details" tabindex="0" title="Drag to resize, double-click to reset"></div><div class="meta"><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     ${d.prompt_hash ? `<h4>Prompt ${named ? `<span class="al">${esc(d.prompt_alias)}</span>` : `<span class="hs">#${esc(d.prompt_hash.slice(0, 8))}</span> <span class="tag">unnamed</span>`}: alias (folder name)</h4>
       <div class="row"><input id="palias" list="aliaslist" value="${esc(d.prompt_alias || '')}" placeholder="name this prompt"><button id="psave" data-h="${esc(d.prompt_hash)}">Save</button></div>` : ''}
     <h4>Positive</h4><div class="txt">${esc(d.positive || d.parse_error || '—')}</div>
@@ -769,6 +784,7 @@ async function openDetail(i) {
     <h4>Show</h4><div class="row" style="flex-wrap:wrap"><button id="sameprompt" ${d.prompt_hash ? '' : 'disabled'}>Only this prompt</button>${named ? `<button id="samealias" data-a="${esc(d.prompt_alias)}">All of “${esc(d.prompt_alias)}”</button>` : ''}<a href="/file/${d.id}" target="_blank" rel="noopener" style="color:var(--acc2)">Open full size</a></div>
     <details id="graphbox"><summary style="cursor:pointer;color:var(--muted);margin-top:14px">Full graph (${d.graph_nodes} nodes)</summary><div class="txt" id="graphtxt">loading…</div></details></div>`;
   $('#detail').classList.add('open');
+  bindDetailHandles();
   $('#detail').dataset.h = d.prompt_hash || '';
   $('#detail').dataset.id = d.id;
   $('#detail').dataset.alias = d.prompt_alias || '';
@@ -840,21 +856,37 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') openDetail(Math.max(0, st.sel - 1));
 });
 
-// ---------------- resizable sidebar
-{
-  const r = $('#resizer');
-  const setSide = w => { st.side = Math.max(200, Math.min(720, Math.round(w))); $('#main').style.setProperty('--side', st.side + 'px'); };
-  setSide(st.side || 300);
-  r.addEventListener('pointerdown', e => {
-    r.setPointerCapture(e.pointerId); r.classList.add('drag');
-    const x0 = e.clientX, w0 = st.side;
-    const mv = ev => setSide(w0 + ev.clientX - x0);
-    const up = () => { r.removeEventListener('pointermove', mv); r.removeEventListener('pointerup', up); r.classList.remove('drag'); save(); };
-    r.addEventListener('pointermove', mv); r.addEventListener('pointerup', up);
+// ---------------- resizable panels (sidebar, image panel and its details column, live preview)
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+function resizable(handle, get, set, reset, sign) {  // sign: +1 when dragging right makes it wider, -1 when dragging left does
+  handle.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId); handle.classList.add('drag');
+    const x0 = e.clientX, w0 = get();
+    const mv = ev => set(w0 + sign * (ev.clientX - x0));
+    const up = () => { ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => handle.removeEventListener(t, i ? up : mv)); handle.classList.remove('drag'); save(); };
+    handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
   });
-  r.addEventListener('dblclick', () => { setSide(300); save(); });
-  r.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { setSide(st.side + (e.key === 'ArrowLeft' ? -20 : 20)); save(); } });
+  handle.addEventListener('dblclick', () => { set(reset); save(); });
+  handle.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); e.stopPropagation();
+    set(get() + sign * (e.key === 'ArrowRight' ? 20 : -20)); save();
+  });
 }
+const setSide = w => { st.side = clamp(w, 200, 720); $('#main').style.setProperty('--side', st.side + 'px'); };
+const setDw = w => { st.dw = clamp(w, 560, innerWidth); $('#detail').style.setProperty('--dw', st.dw + 'px'); setMw(st.mw || 340); };
+const setMw = w => { st.mw = clamp(w, 240, Math.min(st.dw || 980, innerWidth) - 240); $('#detail').style.setProperty('--mw', st.mw + 'px'); };
+const setPvw = w => { st.pvw = clamp(w, 200, Math.min(1400, innerWidth - 32)); $('#pv').style.setProperty('--pvw', st.pvw + 'px'); };
+setSide(st.side || 300); setDw(st.dw || 980); setMw(st.mw || 340); setPvw(st.pvw || 300);
+resizable($('#resizer'), () => st.side, setSide, 300, 1);
+resizable($('#pv .grip'), () => $('#pv').offsetWidth, setPvw, 300, -1);
+function bindDetailHandles() {  // the image panel is redrawn per image, so its handles are bound each time
+  resizable($('#detail .edge'), () => $('#detail').offsetWidth, setDw, 980, -1);
+  resizable($('#detail .split'), () => $('#detail .meta').offsetWidth, setMw, 340, -1);
+}
+addEventListener('resize', () => { setDw(st.dw); setPvw(st.pvw); });
 
 // ---------------- jobs
 let wasRunning = false, pollT, lastFinished = null;

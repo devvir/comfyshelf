@@ -127,3 +127,14 @@ def test_generate_and_preview_endpoints():
             assert c.post("/api/gen/plan", json={**body, "seed_spec": "1-x"}).status_code == 400
     finally:
         srv.shutdown()
+
+
+def test_exact_prompt_inside_a_group_stays_selectable():
+    import app.web as web
+    with TestClient(web.app) as c:
+        hashes = [p["hash"] for p in c.get("/api/prompts").json()]
+        c.put("/api/prompts", json={"hashes": hashes, "alias": "grp"})
+        f = c.get("/api/facets", params={"prompt": [hashes[0]]}).json()["prompt"]["items"]
+        exact = [o for o in f if o.get("exact")]
+        assert len(exact) == 1 and exact[0]["value"] == hashes[0] and exact[0]["alias"] == "grp"
+        assert c.get("/api/images", params={"prompt": [hashes[0]]}).json()["total"] == exact[0]["count"]
