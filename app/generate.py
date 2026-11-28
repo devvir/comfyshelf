@@ -146,7 +146,9 @@ def plan(c, row, req: dict, client: comfy.Client | None = None) -> dict:
                 send.append({"seed": s, "graph": g, "sig": sig})
                 batch_seen.add(sig)
 
-    if mode == "list":
+    if mode == "same":
+        check([meta["seed"] or 0])
+    elif mode == "list":
         seeds = parse_seed_spec(req.get("seed_spec") or "")
         if not seeds:
             raise GenError("no seeds given")

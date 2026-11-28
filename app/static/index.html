@@ -149,10 +149,11 @@ table.list tr.unnamed td.m{color:var(--hash)}
 #gen .form label{color:var(--muted);font-size:13px}
 #gen .form select,#gen .form input[type=number],#gen .form input[type=text]{width:100%}
 #gen .seeds{grid-column:1/-1;display:grid;gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px}
-#gen .seeds label{display:flex;gap:8px;align-items:center;color:var(--ink)}
+#gen .seeds label{display:grid;grid-template-columns:auto 120px auto;gap:8px;align-items:center;justify-content:start;color:var(--ink)}
+#gen .seeds label.nofield span{grid-column:2/-1}
+#gen .seeds label:has(:disabled){color:var(--muted)}
 #gen .seeds input[type=radio]{min-height:0;margin:0}
-#gen .seeds input[type=number]{width:90px}
-#gen .seeds input[type=text]{flex:1}
+#gen .seeds input[type=number],#gen .seeds input[type=text]{width:120px}
 #gen .lora{display:flex;gap:8px;align-items:center;font:12.5px var(--mono);padding:2px 0}
 #gen .note{grid-column:1/-1;color:var(--acc);font-size:12.5px;min-height:1.2em}
 #gen footer{display:flex;gap:10px;align-items:center;justify-content:flex-end}
@@ -214,7 +215,7 @@ table.list tr.unnamed td.m{color:var(--hash)}
 <div id="gen" class="overlay" role="dialog" aria-modal="true" aria-labelledby="gtitle"><div class="box">
   <header><b id="gtitle">New jobs</b><span class="sp"></span><small id="gsub" style="color:var(--muted)"></small></header>
   <div class="body" id="gbody"></div>
-  <footer><span class="plan" id="gplan"></span><button id="gcancel">Cancel</button><button id="gsend" class="primary" disabled>Queue</button></footer>
+  <footer><span class="plan" id="gplan"></span><button id="gcancel">Cancel</button><button id="gsend" class="primary" disabled title="Shift+click: queue at the top">Queue</button></footer>
 </div></div>
 <div id="pv" aria-label="Live preview"><div class="grip" role="separator" aria-label="Resize preview" tabindex="0" title="Drag to resize, double-click to reset"></div><header><b>Live preview</b><span id="pvq" style="color:var(--muted)"></span><span class="sp"></span><button id="pvclose" aria-label="Minimise preview" title="Minimise to the corner">–</button></header>
   <div class="pimg" id="pvimg"><div class="pmsg">Waiting for ComfyUI…</div></div></div>
@@ -239,8 +240,8 @@ const FIELDS = [['model','Model'],['lora','LoRA'],['steps','Steps (S)'],['cfg','
 const LABELS = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
 const GROUPS = [['', 'none'],['prompt','prompt'],['model','model'],['lora','LoRA'],['cfg','CFG'],['steps','steps'],['seed','seed'],['sampler','sampler'],['scheduler','scheduler']];
 const st = { tab:'gallery', f:{}, q:'', sort:'new', rows:'', cols:'', thumb:200, items:[], total:0, page:0, facets:null, sel:-1, meta:'with', picked:new Set(), cardAnchor:null, modalItems:[] };
-try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of ['f','q','sort','rows','cols','thumb','tab','meta','side','dw','mw','pvw','front']) if (k in s) st[k] = s[k]; } catch (e) {}
-const save = () => { try { localStorage.setItem('shelf', JSON.stringify({ f:st.f, q:st.q, sort:st.sort, rows:st.rows, cols:st.cols, thumb:st.thumb, tab:st.tab, meta:st.meta, side:st.side, dw:st.dw, mw:st.mw, pvw:st.pvw, front:st.front })); } catch (e) {} };
+try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of ['f','q','sort','rows','cols','thumb','tab','meta','side','dw','mw','pvw']) if (k in s) st[k] = s[k]; } catch (e) {}
+const save = () => { try { localStorage.setItem('shelf', JSON.stringify({ f:st.f, q:st.q, sort:st.sort, rows:st.rows, cols:st.cols, thumb:st.thumb, tab:st.tab, meta:st.meta, side:st.side, dw:st.dw, mw:st.mw, pvw:st.pvw })); } catch (e) {} };
 const filterParams = () => { const p = new URLSearchParams(); for (const [k, vs] of Object.entries(st.f)) for (const v of vs) p.append(k, v); return p; };
 
 // ---------------- requests: only the latest one of each kind counts
@@ -618,7 +619,7 @@ async function openGen(src) {  // src: {image: id} or {prompt: hash | "alias:nam
   let t;
   try { t = await api('/api/gen/template?' + new URLSearchParams(src)); }
   catch (e) { $('#gbody').innerHTML = `<div class="warnbox">${esc(errText(e))}</div>`; return; }
-  G.t = t;
+  G.t = t; G.seedPicked = false;
   const ok = t.comfy.ok, d2 = t.loras.find(l => l.dmd2);
   $('#gsub').textContent = `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   $('#gbody').innerHTML = `<div>
@@ -629,8 +630,7 @@ async function openGen(src) {  // src: {image: id} or {prompt: hash | "alias:nam
       <label class="lora"><input type="checkbox" id="g_dmd2" ${t.has_dmd2 ? 'checked' : ''} ${t.dmd2_available ? '' : 'disabled'} style="min-height:0"> DMD2 ${d2 ? `<small style="color:var(--muted)">${esc(d2.name)}</small>` : t.dmd2_available ? '' : '<small style="color:var(--muted)">(no DMD2 LoRA in ComfyUI)</small>'}</label>
     </div>
     <div class="form">
-      ${ok ? '' : `<div class="warnbox">${esc(t.comfy.error)}. Nothing can be sent until ComfyUI is reachable.</div>`}
-      <label class="imm" style="grid-column:1/-1;display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="g_front" ${st.front ? 'checked' : ''} style="min-height:0"> <b>Immediate</b> <small style="color:var(--muted)">queue at the top</small></label>
+      ${ok ? '' : `<div class="warnbox">${esc(t.comfy.error)}</div>`}
       <label for="g_model">Model</label><select id="g_model" ${t.can_change_model ? '' : 'disabled title="This workflow does not load a checkpoint"'}>${optList(t.comfy.checkpoints || [], t.model_file)}</select>
       <label for="g_sampler">Sampler</label><select id="g_sampler">${optList(t.comfy.samplers || [], t.sampler)}</select>
       <label for="g_scheduler">Scheduler</label><select id="g_scheduler">${optList(t.comfy.schedulers || [], t.scheduler)}</select>
@@ -638,10 +638,10 @@ async function openGen(src) {  // src: {image: id} or {prompt: hash | "alias:nam
       <label for="g_steps">Steps</label><input id="g_steps" type="number" step="1" min="1" value="${t.steps}">
       <div class="note" id="gnote"></div>
       <div class="seeds" role="radiogroup" aria-label="Seeds">
-        <label><input type="radio" name="gseed" value="next" checked> Next <input type="number" id="g_next" min="1" max="1000" value="10"> seeds after ${t.seed}</label>
-        <label><input type="radio" name="gseed" value="random"> <input type="number" id="g_random" min="1" max="1000" value="10"> random seeds</label>
-        <label><input type="radio" name="gseed" value="list"> Seeds <input type="text" id="g_list" placeholder="e.g. 1-100, 250, 300" value="1-100" autocomplete="off"></label>
-        <small style="color:var(--muted)">A seed whose image already exists, or is already queued, is skipped. "Next" and "random" keep going until they have that many new ones.</small>
+        <label class="nofield"><input type="radio" name="gseed" value="same" id="g_same" disabled> <span>This same seed (${t.seed})</span></label>
+        <label><input type="radio" name="gseed" value="random" id="g_rnd" checked> <input type="number" id="g_random" min="1" max="1000" value="10"> random seeds</label>
+        <label><input type="radio" name="gseed" value="list"> <input type="text" id="g_list" placeholder="1-100, 250" value="1-100" autocomplete="off"> range</label>
+        <small style="color:var(--muted)">Done tasks are skipped</small>
       </div>
     </div>`;
   genPlan();
@@ -651,7 +651,19 @@ function genReq() {
   const mode = document.querySelector('input[name=gseed]:checked').value;
   return { image_id: t.image_id, model: t.can_change_model ? v('g_model') : null, sampler: v('g_sampler'), scheduler: v('g_scheduler'),
     cfg: parseFloat(v('g_cfg')), steps: parseInt(v('g_steps'), 10), dmd2: $('#g_dmd2').checked,
-    seed_mode: mode, seed_spec: v('g_list'), count: parseInt(mode === 'random' ? v('g_random') : v('g_next'), 10) || 1, front: $('#g_front').checked };
+    seed_mode: mode, seed_spec: v('g_list'), count: parseInt(v('g_random'), 10) || 1 };
+}
+// "this same seed" only makes sense once a setting differs from the image; it's picked then, unless a seed option was chosen by hand
+function genChanged() {
+  const t = G.t, r = genReq();
+  return (t.can_change_model && r.model !== t.model_file) || r.sampler !== t.sampler || r.scheduler !== t.scheduler
+    || r.cfg !== t.cfg || r.steps !== t.steps || r.dmd2 !== t.has_dmd2;
+}
+function syncSame() {
+  const ch = genChanged(), same = $('#g_same');
+  if (ch && same.disabled && !G.seedPicked) same.checked = true;
+  same.disabled = !ch;
+  if (!ch && same.checked) $('#g_rnd').checked = true;
 }
 let gT;
 function genPlanSoon() { clearTimeout(gT); $('#gplan').innerHTML = '<small>checking…</small>'; gT = setTimeout(genPlan, 250); }  // Queue stays usable: the server re-checks on submit
@@ -672,40 +684,43 @@ async function genPlan() {
   }
 }
 $('#gbody').addEventListener('change', e => {
-  if (e.target.id === 'g_front') { st.front = e.target.checked; save(); return; }
-  if (e.target.matches('input[type=number],input[type=text]')) return;  // already planned on input; a re-plan on blur would race the Queue click
+  if (e.target.name === 'gseed') G.seedPicked = true;
+  if (e.target.matches('.seeds input[type=number],.seeds input[type=text]')) return;
+  if (e.target.matches('input[type=number],input[type=text]')) { syncSame(); return; }  // already planned on input; a re-plan on blur would race the Queue click
   if (e.target.id === 'g_dmd2') {  // DMD2 needs different sampler settings: suggest them, or go back to the image's own
     const on = e.target.checked, t = G.t;
     const pick = (id, want) => { const el = $('#' + id); if ([...el.options].some(o => o.value === want)) el.value = want; };
     if (on === t.has_dmd2) {
       $('#g_cfg').value = t.cfg; $('#g_steps').value = t.steps; pick('g_sampler', t.sampler); pick('g_scheduler', t.scheduler);
-      $('#gnote').textContent = 'Back to the image’s own sampler settings.';
+      $('#gnote').textContent = 'Image settings restored';
     } else if (on) {
       $('#g_cfg').value = 1; $('#g_steps').value = 8; pick('g_sampler', 'lcm'); pick('g_scheduler', 'sgm_uniform');
-      $('#gnote').textContent = 'Set for DMD2: CFG 1, 8 steps, lcm | sgm_uniform. Change them if you like.';
+      $('#gnote').textContent = 'DMD2 settings: CFG 1, 8 steps, lcm';
     } else {
       $('#g_cfg').value = 5; $('#g_steps').value = 30; pick('g_sampler', 'dpmpp_2m'); pick('g_scheduler', 'karras');
-      $('#gnote').textContent = 'Set for no DMD2: CFG 5, 30 steps, dpmpp_2m | karras. Change them if you like.';
+      $('#gnote').textContent = 'No DMD2: CFG 5, 30 steps, dpmpp_2m';
     }
   }
+  syncSame();
   genPlanSoon();
 });
-$('#gbody').addEventListener('input', e => { if (e.target.matches('input[type=number],input[type=text]')) genPlanSoon(); });
+$('#gbody').addEventListener('input', e => { if (e.target.matches('input[type=number],input[type=text]')) { if (!e.target.closest('.seeds')) syncSame(); genPlanSoon(); } });
 $('#gbody').addEventListener('focusin', e => {  // typing in a seed field picks its option
   const l = e.target.closest('.seeds label');
-  if (l && !e.target.matches('[type=radio]') && !l.querySelector('[type=radio]').checked) { l.querySelector('[type=radio]').checked = true; genPlanSoon(); }
+  if (l && !e.target.matches('[type=radio]') && !l.querySelector('[type=radio]').checked) { l.querySelector('[type=radio]').checked = true; G.seedPicked = true; genPlanSoon(); }
 });
 const closeGen = () => { G.ctl?.abort(); clearTimeout(gT); $('#gen').classList.remove('open'); };
 $('#gcancel').onclick = closeGen;
 $('#gen').addEventListener('click', e => { if (e.target.id === 'gen') closeGen(); });
-$('#gsend').onclick = async () => {
+$('#gsend').onclick = async e => {
+  const front = e.shiftKey;  // like ComfyUI's own Queue button
   $('#gsend').disabled = true;
   try {
-    const r = await api('/api/gen/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(genReq()) });
+    const r = await api('/api/gen/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...genReq(), front }) });
     if (r.error && !r.sent) { $('#gplan').innerHTML = `<span style="color:var(--bad)">${esc(r.error)}</span>`; $('#gsend').disabled = false; return; }
     const skipped = r.skipped_existing + r.skipped_queued;
     closeGen();
-    toast(`Queued ${r.sent} job${r.sent === 1 ? '' : 's'} ${genReq().front ? 'at the front of' : 'in'} ComfyUI${skipped ? `, skipped ${skipped}` : ''}${r.error ? `. Stopped early: ${r.error}` : ''}`);
+    toast(`Queued ${r.sent} job${r.sent === 1 ? '' : 's'}${front ? ' at the top' : ''}${skipped ? `, skipped ${skipped}` : ''}${r.error ? `. Stopped early: ${r.error}` : ''}`);
     pvClosedByUser = false; openPreview(); pollComfy();
   } catch (e) { $('#gplan').innerHTML = `<span style="color:var(--bad)">${esc(errText(e))}</span>`; $('#gsend').disabled = false; }
 };

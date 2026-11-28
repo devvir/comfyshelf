@@ -152,3 +152,11 @@ def test_front_of_queue_keeps_seed_order(env):
     generate.submit(c, row, {"seed_mode": "list", "seed_spec": "900-902", "front": True}, client)
     order = [g["18"]["inputs"]["seed"] for _, g in fc.pending]
     assert order == [900, 901, 902, 501, 502]
+
+
+def test_same_seed_with_other_settings(env):
+    c = db.connect()
+    row = _template()
+    assert generate.plan(c, row, {"seed_mode": "same"})["exist"] == [123456]           # unchanged: already there
+    p = generate.plan(c, row, {"seed_mode": "same", "cfg": 1.5})
+    assert [j["seed"] for j in p["send"]] == [123456]
