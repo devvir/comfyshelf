@@ -77,6 +77,9 @@ def _where(params: dict) -> tuple[str, list]:
     if params.get("q"):
         w.append("(positive LIKE ? OR negative LIKE ? OR path LIKE ?)")
         a += [f"%{params['q']}%"] * 3
+    if params.get("focus"):  # one exact prompt, for the comparison grid
+        w.append("prompt_hash = ?")
+        a.append(params["focus"])
     if params.get("meta") == "with":
         w.append("has_meta = 1")
     elif params.get("meta") == "without":
@@ -109,7 +112,7 @@ def index():
 def images(model: list[str] = Query(None), lora: list[str] = Query(None), prompt: list[str] = Query(None),
            steps: list[str] = Query(None), cfg: list[str] = Query(None), seed: list[str] = Query(None),
            sampler: list[str] = Query(None), scheduler: list[str] = Query(None), q: str = "", meta: str = "",
-           missing: bool = False, sort: str = "new", limit: int = 200, offset: int = 0):
+           missing: bool = False, sort: str = "new", limit: int = 200, offset: int = 0, focus: str = ""):
     c = db.connect()
     w, a = _where(locals())
     order = {"new": "made_at DESC, id DESC", "old": "made_at ASC, id ASC", "seed": "seed, made_at",
@@ -185,6 +188,24 @@ def _group(c, alias: str) -> dict:
     return {"value": "alias:" + alias, "alias": alias, "label": alias, "count": sum(r["n"] for r in rows), "members": len(rows),
             "hashes": [r["hash"] for r in rows], "text": (rows[0]["text"] or "")[:TEXT_CUT] if rows else "",
             "negative": (rows[0]["negative"] or "")[:NEG_CUT] if rows else ""}
+
+
+@app.get("/api/prompt-counts")
+def prompt_counts(model: list[str] = Query(None), lora: list[str] = Query(None), prompt: list[str] = Query(None),
+                  steps: list[str] = Query(None), cfg: list[str] = Query(None), seed: list[str] = Query(None),
+                  sampler: list[str] = Query(None), scheduler: list[str] = Query(None), q: str = "", meta: str = "", missing: bool = False):
+    """Images per exact prompt within the current filters, newest first (the comparison grid's prompt pills)."""
+    c = db.connect()
+    w, a = _where(locals())
+    pal = db.prompt_aliases(c)
+    rows = c.execute(f"""SELECT prompt_hash h, COUNT(*) n, MAX(made_at) last FROM images
+                         WHERE {w} AND prompt_hash IS NOT NULL GROUP BY prompt_hash ORDER BY last DESC""", a).fetchall()
+    texts = {}
+    hs = [r["h"] for r in rows]
+    for i in range(0, len(hs), 500):
+        chunk = hs[i:i + 500]
+        texts.update({t["hash"]: t["x"] for t in c.execute(f"SELECT hash, substr(text, 1, 160) x FROM prompts WHERE hash IN ({','.join('?' * len(chunk))})", chunk)})
+    return [{"hash": r["h"], "count": r["n"], "alias": pal.get(r["h"]), "text": texts.get(r["h"])} for r in rows]
 
 
 @app.get("/api/facets")

@@ -138,3 +138,12 @@ def test_exact_prompt_inside_a_group_stays_selectable():
         exact = [o for o in f if o.get("exact")]
         assert len(exact) == 1 and exact[0]["value"] == hashes[0] and exact[0]["alias"] == "grp"
         assert c.get("/api/images", params={"prompt": [hashes[0]]}).json()["total"] == exact[0]["count"]
+
+
+def test_prompt_counts_and_focus():
+    import app.web as web
+    with TestClient(web.app) as c:
+        pc = c.get("/api/prompt-counts", params={"meta": "with", "q": "man"}).json()
+        assert pc and all(p["count"] >= 1 for p in pc)
+        top = pc[0]
+        assert c.get("/api/images", params={"meta": "with", "q": "man", "focus": top["hash"]}).json()["total"] == top["count"]

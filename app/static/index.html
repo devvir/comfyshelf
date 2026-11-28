@@ -69,6 +69,13 @@ a.todo{color:var(--acc)!important;font-weight:600!important}
 .tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;color:var(--muted)}
 .tools label{display:flex;align-items:center;gap:6px}
 .pager{display:flex;align-items:center;gap:6px;color:var(--muted)}.pager button{min-height:30px;padding:2px 10px}
+.pills{display:flex;align-items:center;gap:6px;margin-top:8px}
+.pills .pscroll{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.pills>button{min-height:28px;padding:0 9px;flex:none}
+.pill{flex:none;min-height:28px;padding:0 10px;border-radius:999px;font:12.5px var(--mono);white-space:nowrap}
+.pill small{color:var(--muted)}
+.pill.one{opacity:.55}
+.pill.on{background:var(--acc);color:#111;border-color:var(--acc);opacity:1}.pill.on small{color:#333}
 .selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:6px 10px;border:1px solid #6a4a10;background:#2a2112;border-radius:6px;color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--thumb),1fr));gap:10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;user-select:none}
@@ -438,10 +445,19 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM
 // ---------------- gallery
 function loadImages(resetPage = true) { if (resetPage) st.page = 0; st.picked.clear(); return fetchPage(); }
 let blurT, imgSeq = 0;
+const gridMode = () => !!(st.rows || st.cols);
 async function fetchPage() {
   const my = ++imgSeq;
   const p = filterParams();
   if (st.q) p.set('q', st.q); if (st.meta) p.set('meta', st.meta);
+  if (gridMode()) {  // the comparison grid shows one exact prompt at a time
+    let pc = null;
+    try { pc = await fresh('pcounts', '/api/prompt-counts?' + p); } catch (e) {}
+    if (my !== imgSeq) return;
+    st.pcounts = pc || [];
+    if (!st.pcounts.some(x => x.hash === st.focus)) st.focus = (st.pcounts.find(x => x.count > 1) || st.pcounts[0] || {}).hash || '';
+    if (st.focus) p.set('focus', st.focus);
+  }
   p.set('sort', st.sort); p.set('limit', PAGE); p.set('offset', st.page * PAGE);
   $('#view').classList.add('loading');
   clearTimeout(blurT); blurT = setTimeout(() => $('#view').classList.add('blur'), 120);  // no flicker on fast answers
@@ -481,10 +497,13 @@ function drawTools() {
     <label>Rows <select id="rows">${GROUPS.map(([v,l]) => `<option value="${v}" ${st.rows===v?'selected':''}>${l}</option>`).join('')}</select></label>
     <label>Columns <select id="cols">${GROUPS.map(([v,l]) => `<option value="${v}" ${st.cols===v?'selected':''}>${l}</option>`).join('')}</select></label>
     <label>Size <input id="tsize" type="range" min="120" max="420" step="20" value="${st.thumb}" style="width:110px;min-height:0;padding:0"></label></div>
+    ${gridMode() && st.pcounts?.length ? `<div class="pills"><button data-pf="-1" aria-label="Previous prompt" title="Previous prompt">‹</button><div class="pscroll">${st.pcounts.map(x =>
+      `<button class="pill${x.hash === st.focus ? ' on' : ''}${x.count === 1 ? ' one' : ''}" data-focus="${esc(x.hash)}" title="${esc((x.alias ? x.alias + ': ' : '') + (x.text || ''))}">${esc(x.hash.slice(0, 8))} <small>(${x.count})</small></button>`).join('')}</div><button data-pf="1" aria-label="Next prompt" title="Next prompt">›</button></div>` : ''}
     ${n ? `<div class="selbar"><b>${n} selected</b><button data-act="name">Name prompts…</button><button data-act="delete" class="danger">Delete…</button><button data-act="unpick">Clear selection</button><small style="color:var(--muted)">Ctrl+click adds · Shift+click a range · right-click for more</small></div>` : ''}`;
 }
 function drawGallery() {
   drawTools();
+  $('#vtools .pill.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   let body = '';
   const items = st.items;
   if (!items.length) body = `<div class="empty">No images match${Object.keys(st.f).length || st.q ? ` this combination of filters.<br><br><button data-act="clearall">Clear all filters</button>` : '. Run a scan.'}</div>`;
@@ -505,11 +524,22 @@ document.addEventListener('load', e => { if (e.target.tagName === 'IMG' && e.tar
 document.addEventListener('error', e => { if (e.target.tagName === 'IMG' && e.target.closest('.card')) e.target.classList.add('ok'); }, true);
 $('#view').addEventListener('change', e => {
   if (e.target.id === 'sort') { st.sort = e.target.value; save(); loadImages(); }
-  if (e.target.id === 'rows' || e.target.id === 'cols') { st[e.target.id] = e.target.value; save(); drawGallery(); }
+  if (e.target.id === 'rows' || e.target.id === 'cols') {
+    const was = gridMode(); st[e.target.id] = e.target.value; save();
+    if (was !== gridMode()) loadImages(); else drawGallery();  // entering or leaving the grid changes what is fetched
+  }
 });
 $('#view').addEventListener('input', e => { if (e.target.id === 'tsize') { st.thumb = +e.target.value; $('#view').style.setProperty('--thumb', st.thumb + 'px'); save(); } });
 const markCards = () => { document.querySelectorAll('.card').forEach(c => c.classList.toggle('picked', st.picked.has(st.items[+c.dataset.i]?.id))); drawTools(); };
 $('#view').addEventListener('click', e => {
+  const fp = e.target.closest('[data-focus]');
+  if (fp) { st.focus = fp.dataset.focus; return loadImages(); }
+  const pf = e.target.closest('[data-pf]');
+  if (pf && st.pcounts?.length) {
+    const i = st.pcounts.findIndex(x => x.hash === st.focus), n = st.pcounts.length;
+    st.focus = st.pcounts[((i < 0 ? 0 : i) + +pf.dataset.pf + n) % n].hash;
+    return loadImages();
+  }
   const pg = e.target.closest('[data-page]');
   if (pg) { st.page += +pg.dataset.page; st.picked.clear(); $('#view').scrollTop = 0; return fetchPage(); }
   const act = e.target.closest('[data-act]');
