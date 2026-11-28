@@ -126,6 +126,37 @@ table.list tr.unnamed td.m{color:var(--hash)}
 #log.open{display:grid}
 #log header{padding:6px 12px}
 #log pre{margin:0;overflow:auto;padding:10px 14px;font:12px/1.5 var(--mono);color:#cfcfcf;white-space:pre-wrap}
+/* new jobs */
+#gen .box{width:min(980px,100%)}
+#gen .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;padding:14px 16px;overflow:auto}
+#gen .src{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:start}
+#gen .src img{width:96px;border-radius:6px;background:#0c0c0c}
+#gen .txt{max-height:150px;overflow:auto;margin:2px 0 10px}
+#gen h4{margin:8px 0 2px;font-size:12px;color:var(--muted);font-weight:600}
+#gen .form{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;align-content:start}
+#gen .form label{color:var(--muted);font-size:13px}
+#gen .form select,#gen .form input[type=number],#gen .form input[type=text]{width:100%}
+#gen .seeds{grid-column:1/-1;display:grid;gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px}
+#gen .seeds label{display:flex;gap:8px;align-items:center;color:var(--ink)}
+#gen .seeds input[type=radio]{min-height:0;margin:0}
+#gen .seeds input[type=number]{width:90px}
+#gen .seeds input[type=text]{flex:1}
+#gen .lora{display:flex;gap:8px;align-items:center;font:12.5px var(--mono);padding:2px 0}
+#gen .note{grid-column:1/-1;color:var(--acc);font-size:12.5px;min-height:1.2em}
+#gen footer{display:flex;gap:10px;align-items:center;justify-content:flex-end}
+#gen .plan{margin-right:auto;color:var(--ink);font-size:13px}
+#gen .plan small{color:var(--muted)}
+.warnbox{background:#3a1f1c;border:1px solid #6b2a24;color:#ffcdc6;border-radius:6px;padding:8px 10px;font-size:13px;grid-column:1/-1}
+#comfy{cursor:pointer}#comfy.off{opacity:.6}
+#pv{position:fixed;right:16px;bottom:16px;width:var(--pvw,300px);background:#1b1b1b;border:1px solid #3a3a3a;border-radius:10px;box-shadow:0 12px 32px #000a;z-index:7;display:none;overflow:hidden}
+#pv.open{display:block}#pv.big{--pvw:min(640px,90vw)}
+#pv header{padding:6px 8px 6px 12px;gap:8px;font-size:13px;background:#222}
+#pv header button{min-height:26px;padding:2px 8px}
+#pv .pimg{display:grid;place-items:center;min-height:120px;background:#0c0c0c;cursor:zoom-in}
+#pv.big .pimg{cursor:zoom-out}
+#pv img{width:100%;display:block}
+#pv .pmsg{color:var(--muted);font-size:12.5px;padding:14px;text-align:center}
+@media(max-width:800px){#gen .body{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}aside,#resizer{display:none}#detail{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh auto}#detail .meta{border-left:0}}
 @media(prefers-reduced-motion:reduce){#view.loading #vbar,.card img{animation:none}}
 </style>
@@ -139,6 +170,7 @@ table.list tr.unnamed td.m{color:var(--hash)}
     <button data-tab="names" aria-selected="false">Model &amp; LoRA names</button>
   </nav>
   <span class="sp"></span>
+  <span class="job off" id="comfy" role="button" tabindex="0" title="ComfyUI queue. Click for the live preview">ComfyUI …</span>
   <span class="job" id="job"><span id="jobtxt">idle</span><span class="bar"><i id="jobbar"></i></span></span>
   <button id="bScan">Scan</button>
   <button id="bPlan">Preview move</button>
@@ -163,6 +195,13 @@ table.list tr.unnamed td.m{color:var(--hash)}
   <footer></footer>
 </div></div>
 <datalist id="aliaslist"></datalist>
+<div id="gen" class="overlay" role="dialog" aria-modal="true" aria-labelledby="gtitle"><div class="box">
+  <header><b id="gtitle">New jobs</b><span class="sp"></span><small id="gsub" style="color:var(--muted)"></small></header>
+  <div class="body" id="gbody"></div>
+  <footer><span class="plan" id="gplan"></span><button id="gcancel">Cancel</button><button id="gsend" class="primary" disabled>Queue</button></footer>
+</div></div>
+<div id="pv" aria-label="Live preview"><header><b>Live preview</b><span id="pvq" style="color:var(--muted)"></span><span class="sp"></span><button id="pvclose" aria-label="Close preview">✕</button></header>
+  <div class="pimg" id="pvimg" title="Click to enlarge"><div class="pmsg">Waiting for ComfyUI…</div></div></div>
 <div id="ctx" role="menu"></div>
 <div id="toast" role="status"></div>
 <div id="log"><header><b>Job log</b><span class="sp"></span><button id="bLogClose">Close</button></header><pre id="logtxt"></pre></div>
@@ -211,7 +250,16 @@ async function loadFacets() {
   if (!F) return;
   st.facets = F;
   $('#aliaslist').innerHTML = F.aliases.map(a => `<option value="${esc(a)}">`).join('');
+  // a selected value without images left (deleted, renamed elsewhere) would only give an empty gallery: drop it
+  const pruned = [];
+  for (const [k, vals] of Object.entries(st.f)) {
+    if (!F[k]) continue;
+    const have = new Set(F[k].items.map(o => String(o.value)));
+    const keep = vals.filter(v => have.has(String(v)));
+    if (keep.length < vals.length) { pruned.push(LABELS[k]); if (keep.length) st.f[k] = keep; else delete st.f[k]; }
+  }
   drawFilters();
+  if (pruned.length) { save(); toast(`${pruned.join(', ')} filter updated: nothing left to show for it`); loadImages(); }
 }
 function section(k) {
   const f = st.facets[k] || { items: [], total: 0 };
@@ -250,9 +298,11 @@ function pick(e, el) {  // file-manager selection: click = only this, ctrl = tog
     if (!add) sel = new Set();
     order.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => sel.add(x));
   } else if (add) { sel.has(v) ? sel.delete(v) : sel.add(v); anchor[k] = v; }
-  else { sel = new Set([v]); anchor[k] = v; }
+  else { sel = sel.size === 1 && sel.has(v) ? new Set() : new Set([v]); anchor[k] = v; }
+  picks.push({ k, before: [...(st.f[k] || [])], t: performance.now() }); picks.splice(0, picks.length - 2);
   setSel(k, [...sel]);
 }
+const picks = [];  // the last two clicks, so a double-click can undo their selection changes
 const inLists = t => t.closest('#filters, #modal');
 document.addEventListener('mousedown', e => { if (e.shiftKey && e.target.closest('[data-list] [data-v], .card')) e.preventDefault(); });
 document.addEventListener('click', e => {
@@ -274,7 +324,11 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('dblclick', e => {
   const it = e.target.closest('[data-list="prompt"] [data-v]');
-  if (it && !e.target.closest('input')) editAlias(it);
+  if (!it || e.target.closest('input')) return;
+  const recent = picks.filter(p => p.k === 'prompt' && performance.now() - p.t < 700);
+  if (recent.length) setSel('prompt', recent[0].before);  // double-click names the prompt, it doesn't toggle the filter
+  picks.length = 0;
+  editAlias(it);
 });
 let qt; $('#filters').addEventListener('input', e => { if (e.target.id !== 'q') return; clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; save(); loadImages(); }, 300); });
 
@@ -414,7 +468,7 @@ function drawGallery() {
   drawTools();
   let body = '';
   const items = st.items;
-  if (!items.length) body = `<div class="empty">No images match. Clear some filters, or run a scan.</div>`;
+  if (!items.length) body = `<div class="empty">No images match${Object.keys(st.f).length || st.q ? ` this combination of filters.<br><br><button data-act="clearall">Clear all filters</button>` : '. Run a scan.'}</div>`;
   else if (st.rows && st.cols) {           // comparison matrix (of this page)
     const R = sortKeys([...new Set(items.map(i => key(i, st.rows)))], st.rows), C = sortKeys([...new Set(items.map(i => key(i, st.cols)))], st.cols);
     body = `<div style="overflow:auto"><table class="matrix"><tr><th></th>${C.map(c => `<th>${esc(st.cols)} ${esc(c)}</th>`).join('')}</tr>` +
@@ -488,6 +542,7 @@ $('#view').addEventListener('contextmenu', e => {
   const E = [];
   if (it.has_meta) {
     const pv = it.prompt_alias ? 'alias:' + it.prompt_alias : it.prompt_hash;
+    E.push({ label: 'New jobs from this image...', run: () => openGen({ image: it.id }) }, '-');
     E.push({ h: 'Show only' },
       { label: it.prompt_alias ? `Prompt group “${it.prompt_alias}”` : `Prompt #${it.prompt_hash.slice(0, 8)}`, run: only('prompt', pv) },
       { label: `Model ${it.model_alias || it.model}`, run: only('model', it.model) },
@@ -502,7 +557,7 @@ $('#view').addEventListener('contextmenu', e => {
     const oldValues = [...new Set(sel.map(x => x.prompt_alias ? 'alias:' + x.prompt_alias : x.prompt_hash))];
     const what = hashes.length > 1 ? `${hashes.length} prompts` : 'prompt';
     E.push({ h: 'Prompt' },
-      { label: aliases.length === 1 && aliases[0] ? `Rename “${aliases[0]}” for this ${what}…` : `Name ${what}…`,
+      { label: aliases.length === 1 && aliases[0] ? `Rename “${aliases[0]}” for this ${what}...` : `Name ${what}...`,
         run: () => aliasDialog(hashes, aliases.length === 1 ? aliases[0] : '', `${n} image${n > 1 ? 's' : ''}, ${hashes.length} prompt${hashes.length > 1 ? 's' : ''}. Each file keeps its own hash in its name.`, oldValues) });
     if (aliases.some(Boolean)) E.push({ label: `Remove alias from ${what}`, run: async () => { await saveAlias(hashes, '', oldValues); toast('Alias removed'); } });
     E.push({ label: 'Copy positive prompt', run: async () => copy((await api('/api/images/' + it.id)).positive || '', 'Prompt') },
@@ -511,11 +566,12 @@ $('#view').addEventListener('contextmenu', e => {
   E.push({ h: n > 1 ? `${n} images` : 'Image' },
     { label: 'Open full size', run: () => window.open('/file/' + it.id, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await api('/api/images/' + it.id)).full_path, 'Path') },
-    { label: n > 1 ? `Delete ${n} images…` : 'Delete image…', danger: true, run: () => doAction('delete', ids) });
+    { label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => doAction('delete', ids) });
   showCtx(e.clientX, e.clientY, E);
 });
 async function doAction(act, ids) {
   if (act === 'unpick') { st.picked.clear(); return markCards(); }
+  if (act === 'clearall') { st.f = {}; st.q = ''; save(); loadFacets(); return loadImages(); }
   if (act === 'name') {
     const sel = st.items.filter(x => ids.includes(x.id) && x.prompt_hash);
     const hashes = [...new Set(sel.map(x => x.prompt_hash))], aliases = [...new Set(sel.map(x => x.prompt_alias || ''))];
@@ -530,6 +586,167 @@ async function doAction(act, ids) {
     loadFacets(); loadImages(false);
   }
 }
+
+// ---------------- new jobs in ComfyUI
+const G = { t: null, ctl: null };
+const errText = e => { try { return JSON.parse(e.message).detail || e.message; } catch (x) { return e.message; } };
+const optList = (arr, cur) => (arr.includes(cur) || cur == null ? arr : [cur, ...arr]).map(v => `<option ${v === cur ? 'selected' : ''} value="${esc(v)}">${esc(v)}</option>`).join('');
+async function openGen(src) {  // src: {image: id} or {prompt: hash | "alias:name"}
+  $('#gbody').innerHTML = '<p style="color:var(--muted)">Loading…</p>'; $('#gplan').textContent = ''; $('#gsend').disabled = true; $('#gsend').textContent = 'Queue';
+  $('#gsub').textContent = '';
+  $('#gen').classList.add('open');
+  let t;
+  try { t = await api('/api/gen/template?' + new URLSearchParams(src)); }
+  catch (e) { $('#gbody').innerHTML = `<div class="warnbox">${esc(errText(e))}</div>`; return; }
+  G.t = t;
+  const ok = t.comfy.ok, d2 = t.loras.find(l => l.dmd2);
+  $('#gsub').textContent = `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
+  $('#gbody').innerHTML = `<div>
+      <div class="src"><img src="/thumb/${t.image_id}" alt=""><div style="font-size:13px;line-height:1.6">${esc(t.model)}<br>seed ${t.seed} · CFG ${num(t.cfg)} · ${t.steps} steps<br>${esc(t.sampler)} | ${esc(t.scheduler)}</div></div>
+      <h4>Positive</h4><div class="txt">${esc(t.positive)}</div>
+      <h4>Negative</h4><div class="txt">${esc(t.negative || '—')}</div>
+      <h4>LoRAs</h4>${t.loras.filter(l => !l.dmd2).map(l => `<div class="lora">${esc(l.name)} <small style="color:var(--muted)">${num(l.strength)}</small></div>`).join('') || '<div class="lora" style="color:var(--muted)">none besides DMD2</div>'}
+      <label class="lora"><input type="checkbox" id="g_dmd2" ${t.has_dmd2 ? 'checked' : ''} ${t.dmd2_available ? '' : 'disabled'} style="min-height:0"> DMD2 ${d2 ? `<small style="color:var(--muted)">${esc(d2.name)}</small>` : t.dmd2_available ? '' : '<small style="color:var(--muted)">(no DMD2 LoRA in ComfyUI)</small>'}</label>
+    </div>
+    <div class="form">
+      ${ok ? '' : `<div class="warnbox">${esc(t.comfy.error)}. Nothing can be sent until ComfyUI is reachable.</div>`}
+      <label for="g_model">Model</label><select id="g_model" ${t.can_change_model ? '' : 'disabled title="This workflow does not load a checkpoint"'}>${optList(t.comfy.checkpoints || [], t.model_file)}</select>
+      <label for="g_sampler">Sampler</label><select id="g_sampler">${optList(t.comfy.samplers || [], t.sampler)}</select>
+      <label for="g_scheduler">Scheduler</label><select id="g_scheduler">${optList(t.comfy.schedulers || [], t.scheduler)}</select>
+      <label for="g_cfg">CFG</label><input id="g_cfg" type="number" step="0.1" min="0" value="${t.cfg}">
+      <label for="g_steps">Steps</label><input id="g_steps" type="number" step="1" min="1" value="${t.steps}">
+      <div class="note" id="gnote"></div>
+      <div class="seeds" role="radiogroup" aria-label="Seeds">
+        <label><input type="radio" name="gseed" value="next" checked> Next <input type="number" id="g_next" min="1" max="1000" value="10"> seeds after ${t.seed}</label>
+        <label><input type="radio" name="gseed" value="random"> <input type="number" id="g_random" min="1" max="1000" value="10"> random seeds</label>
+        <label><input type="radio" name="gseed" value="list"> Seeds <input type="text" id="g_list" placeholder="e.g. 1-100, 250, 300" value="1-100" autocomplete="off"></label>
+        <small style="color:var(--muted)">A seed whose image already exists, or is already queued, is skipped. "Next" and "random" keep going until they have that many new ones.</small>
+      </div>
+    </div>`;
+  genPlan();
+}
+function genReq() {
+  const t = G.t, v = id => $('#' + id).value;
+  const mode = document.querySelector('input[name=gseed]:checked').value;
+  return { image_id: t.image_id, model: t.can_change_model ? v('g_model') : null, sampler: v('g_sampler'), scheduler: v('g_scheduler'),
+    cfg: parseFloat(v('g_cfg')), steps: parseInt(v('g_steps'), 10), dmd2: $('#g_dmd2').checked,
+    seed_mode: mode, seed_spec: v('g_list'), count: parseInt(mode === 'random' ? v('g_random') : v('g_next'), 10) || 1 };
+}
+let gT;
+function genPlanSoon() { clearTimeout(gT); $('#gplan').innerHTML = '<small>checking…</small>'; gT = setTimeout(genPlan, 250); }  // Queue stays usable: the server re-checks on submit
+async function genPlan() {
+  G.ctl?.abort(); const ctl = G.ctl = new AbortController();
+  try {
+    const r = await api('/api/gen/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(genReq()), signal: ctl.signal });
+    if (ctl !== G.ctl) return;
+    const parts = [`<b>${r.send} new job${r.send === 1 ? '' : 's'}</b>`];
+    if (r.exist) parts.push(`${r.exist} already exist${r.exist === 1 ? 's' : ''}`);
+    if (r.queued) parts.push(`${r.queued} already queued`);
+    $('#gplan').innerHTML = parts.join(' · ') + (r.seeds.length ? `<br><small>seeds ${r.seeds.slice(0, 12).join(', ')}${r.send > 12 ? '…' : ''}</small>` : '');
+    $('#gsend').textContent = r.send ? `Queue ${r.send} job${r.send === 1 ? '' : 's'}` : 'Nothing new to queue';
+    $('#gsend').disabled = !r.send || !G.t.comfy.ok;
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    $('#gplan').innerHTML = `<span style="color:var(--bad)">${esc(errText(e))}</span>`; $('#gsend').disabled = true;
+  }
+}
+$('#gbody').addEventListener('change', e => {
+  if (e.target.matches('input[type=number],input[type=text]')) return;  // already planned on input; a re-plan on blur would race the Queue click
+  if (e.target.id === 'g_dmd2') {  // DMD2 needs different sampler settings: suggest them, or go back to the image's own
+    const on = e.target.checked, t = G.t;
+    const pick = (id, want) => { const el = $('#' + id); if ([...el.options].some(o => o.value === want)) el.value = want; };
+    if (on === t.has_dmd2) {
+      $('#g_cfg').value = t.cfg; $('#g_steps').value = t.steps; pick('g_sampler', t.sampler); pick('g_scheduler', t.scheduler);
+      $('#gnote').textContent = 'Back to the image’s own sampler settings.';
+    } else if (on) {
+      $('#g_cfg').value = 1; $('#g_steps').value = 8; pick('g_sampler', 'lcm'); pick('g_scheduler', 'sgm_uniform');
+      $('#gnote').textContent = 'Set for DMD2: CFG 1, 8 steps, lcm | sgm_uniform. Change them if you like.';
+    } else {
+      $('#g_cfg').value = 5; $('#g_steps').value = 30; pick('g_sampler', 'dpmpp_2m'); pick('g_scheduler', 'karras');
+      $('#gnote').textContent = 'Set for no DMD2: CFG 5, 30 steps, dpmpp_2m | karras. Change them if you like.';
+    }
+  }
+  genPlanSoon();
+});
+$('#gbody').addEventListener('input', e => { if (e.target.matches('input[type=number],input[type=text]')) genPlanSoon(); });
+$('#gbody').addEventListener('focusin', e => {  // typing in a seed field picks its option
+  const l = e.target.closest('.seeds label');
+  if (l && !e.target.matches('[type=radio]') && !l.querySelector('[type=radio]').checked) { l.querySelector('[type=radio]').checked = true; genPlanSoon(); }
+});
+const closeGen = () => { G.ctl?.abort(); clearTimeout(gT); $('#gen').classList.remove('open'); };
+$('#gcancel').onclick = closeGen;
+$('#gen').addEventListener('click', e => { if (e.target.id === 'gen') closeGen(); });
+$('#gsend').onclick = async () => {
+  $('#gsend').disabled = true;
+  try {
+    const r = await api('/api/gen/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(genReq()) });
+    if (r.error && !r.sent) { $('#gplan').innerHTML = `<span style="color:var(--bad)">${esc(r.error)}</span>`; $('#gsend').disabled = false; return; }
+    const skipped = r.skipped_existing + r.skipped_queued;
+    closeGen();
+    toast(`Queued ${r.sent} job${r.sent === 1 ? '' : 's'} in ComfyUI${skipped ? `, skipped ${skipped}` : ''}${r.error ? `. Stopped early: ${r.error}` : ''}`);
+    pvClosedByUser = false; openPreview(); pollComfy();
+  } catch (e) { $('#gplan').innerHTML = `<span style="color:var(--bad)">${esc(errText(e))}</span>`; $('#gsend').disabled = false; }
+};
+
+// ---------------- ComfyUI queue + live preview (ComfyUI-bleh's /bleh/last_preview)
+let comfyT, pvOpen = false, pvClosedByUser = false, lastQ = 0, pvTimer = null, pvEtag = null, pvUrl = null;
+async function pollComfy() {
+  clearTimeout(comfyT);
+  let s; try { s = await api('/api/comfy/status'); } catch (e) { s = { ok: false, error: e.message }; }
+  const el = $('#comfy');
+  if (!s.ok) { el.textContent = 'ComfyUI offline'; el.title = s.error || ''; el.classList.add('off'); lastQ = 0; }
+  else {
+    const q = s.running + s.pending;
+    el.classList.remove('off');
+    el.textContent = q ? `ComfyUI: ${q} queued${s.ours ? ` (${s.ours} from here)` : ''}` : 'ComfyUI idle';
+    el.title = `${s.url}. Click for the live preview.` + (s.failed_24h ? `\n${s.failed_24h} job(s) sent from here failed in the last 24 h.` : '');
+    $('#pvq').textContent = q ? `· ${q} queued` : '· idle';
+    if (q && s.ours && !pvOpen && !pvClosedByUser) openPreview();
+    if (q && !lastQ && pvOpen) pollPreview();  // speed up again when work starts
+    lastQ = q;
+  }
+  comfyT = setTimeout(pollComfy, s.ok && lastQ ? 2000 : 6000);
+}
+function openPreview() { pvOpen = true; $('#pv').classList.add('open'); pollPreview(); }
+function closePreview() { pvOpen = false; pvClosedByUser = true; $('#pv').classList.remove('open'); clearTimeout(pvTimer); }
+async function pollPreview() {
+  clearTimeout(pvTimer);
+  if (!pvOpen) return;
+  let next = 5000;
+  try {
+    const r = await fetch('/api/comfy/preview', { headers: pvEtag ? { 'if-none-match': pvEtag } : {}, cache: 'no-store' });
+    next = Math.max(1000, parseInt(r.headers.get('x-refresh-ms'), 10) || 5000);  // bleh says how often a new one can appear
+    if (r.status === 200) {
+      pvEtag = r.headers.get('etag');
+      const b = await r.blob();
+      if (pvUrl) URL.revokeObjectURL(pvUrl);
+      pvUrl = URL.createObjectURL(b);
+      $('#pvimg').innerHTML = `<img src="${pvUrl}" alt="Latest preview">`;
+    } else if (r.status === 204) { $('#pvimg').innerHTML = '<div class="pmsg">No preview yet: one appears while ComfyUI samples.</div>'; next = 1500; }
+    else if (r.status !== 304) {
+      let msg = 'No preview'; try { msg = (await r.json()).detail || msg; } catch (e) {}
+      $('#pvimg').innerHTML = `<div class="pmsg">${esc(msg)}</div>`; next = 15000;
+    }
+  } catch (e) { next = 5000; }
+  pvTimer = setTimeout(pollPreview, lastQ ? next : 10000);
+}
+$('#comfy').onclick = () => pvOpen ? closePreview() : (pvClosedByUser = false, openPreview());
+$('#comfy').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#comfy').click(); } };
+$('#pvclose').onclick = closePreview;
+$('#pvimg').onclick = () => $('#pv').classList.toggle('big');
+
+// right-click on a prompt in the filters
+document.addEventListener('contextmenu', e => {
+  const it = e.target.closest('[data-list="prompt"] [data-v]');
+  if (!it || !inLists(e.target)) return;
+  e.preventDefault();
+  const o = findPrompt(it.dataset.v); if (!o) return;
+  const name = o.alias ? `“${o.alias}”` : `#${o.label}`;
+  showCtx(e.clientX, e.clientY, [{ h: o.alias ? `Prompt group ${name}` : `Prompt ${name}` },
+    { label: 'New jobs from its newest image...', run: () => openGen({ prompt: o.value }) },
+    { label: o.alias ? 'Rename...' : 'Name...', run: () => editAlias(it) },
+    { label: 'Show only this', run: () => { delete anchor.prompt; setSel('prompt', [o.value]); } }]);
+});
 
 // ---------------- detail (prompts and graph only fetched here)
 async function openDetail(i) {
@@ -548,6 +765,7 @@ async function openDetail(i) {
       <div class="row"><input id="palias" list="aliaslist" value="${esc(d.prompt_alias || '')}" placeholder="name this prompt"><button id="psave" data-h="${esc(d.prompt_hash)}">Save</button></div>` : ''}
     <h4>Positive</h4><div class="txt">${esc(d.positive || d.parse_error || '—')}</div>
     <h4>Negative</h4><div class="txt">${esc(d.negative || '—')}</div>
+    <h4>ComfyUI</h4><div class="row"><button id="gennew" class="primary" ${d.has_meta ? '' : 'disabled'}>New jobs from this image...</button></div>
     <h4>Show</h4><div class="row" style="flex-wrap:wrap"><button id="sameprompt" ${d.prompt_hash ? '' : 'disabled'}>Only this prompt</button>${named ? `<button id="samealias" data-a="${esc(d.prompt_alias)}">All of “${esc(d.prompt_alias)}”</button>` : ''}<a href="/file/${d.id}" target="_blank" rel="noopener" style="color:var(--acc2)">Open full size</a></div>
     <details id="graphbox"><summary style="cursor:pointer;color:var(--muted);margin-top:14px">Full graph (${d.graph_nodes} nodes)</summary><div class="txt" id="graphtxt">loading…</div></details></div>`;
   $('#detail').classList.add('open');
@@ -565,6 +783,7 @@ $('#detail').addEventListener('click', async e => {
   if (n) { const v = +n.dataset.nav; if (!v) { $('#detail').classList.remove('open'); return; } return openDetail(Math.max(0, Math.min(st.items.length - 1, st.sel + v))); }
   const D = $('#detail').dataset;
   if (e.target.id === 'psave') { const old = D.alias ? 'alias:' + D.alias : D.h; await saveAlias([D.h], $('#palias').value.trim(), [old]); e.target.textContent = 'Saved'; }
+  if (e.target.id === 'gennew') return openGen({ image: +D.id });
   if (e.target.id === 'samealias') { st.f = { prompt: ['alias:' + e.target.dataset.a] }; save(); $('#detail').classList.remove('open'); loadFacets(); loadImages(); }
   if (e.target.id === 'sameprompt') { st.f = { prompt: [D.h] }; save(); $('#detail').classList.remove('open'); loadFacets(); loadImages(); }
 });
@@ -611,6 +830,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (ctx.classList.contains('open')) return closeCtx();
     if ($('#dlg').classList.contains('open')) return $('#dcancel').click();
+    if ($('#gen').classList.contains('open')) return closeGen();
     if (modalKey && !e.target.matches('.ainput')) return closeModal();
     if ($('#detail').classList.contains('open')) return $('#detail').classList.remove('open');
     if (st.picked.size) { st.picked.clear(); return markCards(); }
@@ -637,18 +857,20 @@ document.addEventListener('keydown', e => {
 }
 
 // ---------------- jobs
-let wasRunning = false, pollT;
+let wasRunning = false, pollT, lastFinished = null;
 async function poll() {
   clearTimeout(pollT);
   let j; try { j = await api('/api/jobs'); } catch (e) { pollT = setTimeout(poll, 3000); return; }
   const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
-  $('#jobtxt').textContent = j.running ? `${j.name}: ${j.done}/${j.total || '…'}` : j.error ? `${j.name} failed` : j.name ? `${j.name} done` : 'idle';
+  $('#jobtxt').textContent = j.running ? `${j.name}: ${j.done}/${j.total || '…'}` : j.error ? `${j.name} failed` : j.name ? `${j.name} done` : 'shelf idle';
   $('#jobbar').style.width = (j.running ? pct : j.name ? 100 : 0) + '%';
   ['#bScan', '#bPlan', '#bMove'].forEach(s => $(s).disabled = j.running);
   let txt = j.log.join('\n');
   if (!j.running && j.result && j.result.plan_preview) txt += '\n\nPLAN (first 300):\n' + j.result.plan_preview.map(m => `${m.src}\n   -> ${m.dst}`).join('\n');
   $('#logtxt').textContent = txt;
-  if (wasRunning && !j.running) { await loadFacets(); if (st.tab === 'gallery') loadImages(false); }
+  // refresh when a job ends, including fast ones started by the server between two polls
+  if (!j.running && (wasRunning || (j.finished && lastFinished !== null && j.finished !== lastFinished))) { await loadFacets(); if (st.tab === 'gallery') loadImages(false); }
+  if (!j.running) lastFinished = j.finished || 0;
   wasRunning = j.running;
   pollT = setTimeout(poll, j.running ? 700 : 3000);
 }
@@ -661,6 +883,7 @@ $('#bLogClose').onclick = () => $('#log').classList.remove('open');
 
 loadFacets().then(() => showTab(st.tab || 'gallery'));
 poll();
+pollComfy();
 }
 </script>
 </body>

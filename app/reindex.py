@@ -7,7 +7,9 @@ from __future__ import annotations
 import json
 from typing import Callable
 
-from . import comfymeta, db
+from . import comfymeta, db, workflow
+
+SIG_VERSION = "1"
 
 
 def reparse_all(log: Callable[[str], None] = print) -> dict:
@@ -18,8 +20,10 @@ def reparse_all(log: Callable[[str], None] = print) -> dict:
     rows = c.execute("SELECT id, prompt_hash, graph_json FROM images WHERE graph_json IS NOT NULL").fetchall()
     for r in rows:
         stats["images"] += 1
+        graph = json.loads(r["graph_json"])
+        c.execute("UPDATE images SET gen_sig=? WHERE id=?", (workflow.signature(graph), r["id"]))
         try:
-            meta = comfymeta.parse_graph(json.loads(r["graph_json"]))
+            meta = comfymeta.parse_graph(graph)
             err = None
         except Exception as e:
             meta, err = None, str(e)
@@ -39,6 +43,7 @@ def reparse_all(log: Callable[[str], None] = print) -> dict:
     # prompts no image refers to any more
     c.execute("DELETE FROM prompts WHERE hash NOT IN (SELECT DISTINCT prompt_hash FROM images WHERE prompt_hash IS NOT NULL)")
     db.set_setting(c, "hash_version", comfymeta.HASH_VERSION)
+    db.set_setting(c, "sig_version", SIG_VERSION)
     c.commit()
     log("reparse done: " + ", ".join(f"{k}={v}" for k, v in stats.items()) + f", aliases carried={len(carried)}")
     return stats
@@ -51,8 +56,15 @@ def migrate(log: Callable[[str], None] = print) -> None:
     current = db.get_setting(c, "hash_version")
     if not has_images:
         db.set_setting(c, "hash_version", comfymeta.HASH_VERSION)
+        db.set_setting(c, "sig_version", SIG_VERSION)
         c.commit()
         return
     if current != str(comfymeta.HASH_VERSION):
         log(f"prompt hash version {current or 1} -> {comfymeta.HASH_VERSION}: re-parsing stored graphs")
         reparse_all(log)
+    elif db.get_setting(c, "sig_version") != SIG_VERSION:
+        log("computing generation signatures from stored graphs")
+        for r in c.execute("SELECT id, graph_json FROM images WHERE graph_json IS NOT NULL").fetchall():
+            c.execute("UPDATE images SET gen_sig=? WHERE id=?", (workflow.signature(json.loads(r["graph_json"])), r["id"]))
+        db.set_setting(c, "sig_version", SIG_VERSION)
+        c.commit()

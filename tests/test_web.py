@@ -89,3 +89,41 @@ def test_delete_moves_to_trash():
         # the scanner ignores the trash folder
         c.post("/api/jobs/scan"); j = _wait(c)
         assert j["result"]["new"] == 0
+
+
+def test_generate_and_preview_endpoints():
+    import app.web as web
+    from app import comfy
+    from tests.fake_comfy import FakeComfy
+    fc = FakeComfy(TMP / "images" / "output", run_seconds=0.05)
+    srv = fc.serve()
+    web.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    try:
+        with TestClient(web.app) as c:
+            assert c.get("/api/comfy/preview").status_code == 204  # enabled, nothing yet
+            it = c.get("/api/images", params={"meta": "with", "limit": 1}).json()["items"][0]
+            t = c.get("/api/gen/template", params={"image": it["id"]}).json()
+            assert t["comfy"]["ok"] and t["seed"] == it["seed"]
+            assert c.get("/api/gen/template", params={"prompt": it["prompt_hash"]}).status_code == 200
+            body = {"image_id": it["id"], "seed_mode": "list", "seed_spec": f"{it['seed']}, 11, 12"}
+            p = c.post("/api/gen/plan", json=body).json()
+            assert p["send"] == 2 and p["exist"] == 1
+            r = c.post("/api/gen/submit", json=body).json()
+            assert r["sent"] == 2
+            assert c.post("/api/gen/plan", json=body).json()["queued"] == 2
+            for _ in range(100):
+                s = c.get("/api/comfy/status").json()
+                if s["ours"] == 0:
+                    break
+                time.sleep(0.05)
+            assert s["ok"]
+            _wait(c)  # the status call started a scan for the finished jobs
+            assert c.post("/api/gen/plan", json=body).json()["exist"] == 3
+            pv = c.get("/api/comfy/preview")
+            assert pv.status_code == 200 and pv.headers["content-type"] == "image/webp" and pv.headers["x-refresh-ms"] == "1000"
+            assert c.get("/api/comfy/preview", headers={"if-none-match": pv.headers["etag"]}).status_code == 304
+            fc.preview_enabled = False
+            assert "publish_last_preview" in c.get("/api/comfy/preview").json()["detail"]
+            assert c.post("/api/gen/plan", json={**body, "seed_spec": "1-x"}).status_code == 400
+    finally:
+        srv.shutdown()

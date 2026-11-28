@@ -16,6 +16,16 @@ sorted/<model>|<lora>|<lora>/<prompt alias or hash>/<hash>|S=<steps>|Z=<seed>|CF
 
 At CFG 1 ComfyUI skips the negative prompt entirely, but it still counts for the hash: two runs that differ only in an unused negative get different hashes. Share an alias between them if you want them in one folder.
 
+## New jobs in ComfyUI
+
+From any image (right-click, or the image panel) or any prompt (right-click in the filters: it uses that prompt's newest image), **New jobs** sends the image's own workflow back to ComfyUI with your changes: model, sampler, scheduler, CFG, steps, DMD2 on or off, and seeds (the next N, N random, or a list like `1-100, 250`). The prompts and the other LoRAs stay as they were.
+
+Nothing is sent twice. Every image stores a fingerprint of its workflow (all node settings except titles and the file name prefix); a job whose fingerprint matches an existing image, a job still queued, or one finished in the last 30 minutes is skipped. "Next" and "random" keep going until they have N new seeds. When jobs sent from here finish, a scan runs so the new images show up.
+
+The header shows ComfyUI's queue; click it for the **live preview**, taken from [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh)'s last-preview endpoint (set `publish_last_preview: true` in its `blehconfig.yaml`). It opens by itself when jobs from here are running.
+
+Requirements: `COMFY_URL` in `.env`, and ComfyUI's output folder inside `IMAGES_DIR`.
+
 ## Run with Docker
 
 ```bash
@@ -24,7 +34,7 @@ mkdir -p data             # so it is owned by you, not root
 docker compose up -d --build
 ```
 
-Open http://localhost:8765.
+Open http://localhost:8765. The container uses host networking, so it reaches a ComfyUI that only listens on 127.0.0.1, while its own page is served on 127.0.0.1 only.
 
 **Updating:** `git pull`. The container runs the code straight from the repo's `app/` folder and the server restarts itself when a file changes; for the page, refresh the browser. Only a change to `requirements.txt` or the Dockerfile needs `docker compose up -d --build`. A restart stops a running scan or move; each file's move and database update happen together, so just press the button again.
 
@@ -64,7 +74,8 @@ python -m app serve        # or: scan, move --dry-run, move, undo BATCH
 |---|---|---|
 | `IMAGES_DIR` | required | host folder mounted at `/images`, scanned recursively |
 | `DATA_DIR` | `./data` | sqlite database and thumbnail cache |
-| `PORT` | `8765` | published on 127.0.0.1 only |
+| `PORT` | `8765` | served on 127.0.0.1 only |
+| `COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI, for new jobs and the live preview |
 | `PUID` / `PGID` | `1000` | the container runs as this user, so files stay yours |
 | `SORTED_SUBDIR` | `sorted` | inside `IMAGES_DIR`, so moves are plain renames |
 | `EXCLUDE_DIRS` | | folder names to skip; hidden folders are always skipped |

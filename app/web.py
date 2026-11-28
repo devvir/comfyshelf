@@ -1,6 +1,7 @@
 """Web server: gallery API, thumbnails, aliases and the scan/move buttons."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -13,11 +14,12 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image
 from pydantic import BaseModel
 
-from . import config, db, jobs, naming, reindex
+from . import comfy, comfymeta, config, db, generate, jobs, naming, reindex
 
 settings = config.load()
 db.init(settings.db_path)
 reindex.migrate()
+comfy_client = comfy.Client(settings.comfy_url)
 
 
 @asynccontextmanager
@@ -387,6 +389,92 @@ def job_state():
     return s | {"log": list(jobs.log_lines)[-120:], "settings": {
         "scan_dirs": [str(p) for p in settings.scan_dirs], "sorted_dir": str(settings.sorted_dir),
         "auto_scan_minutes": settings.auto_scan_minutes, "auto_move": settings.auto_move, "min_age_seconds": settings.min_age_seconds}}
+
+
+# ---------------------------------------------------------------- new jobs in ComfyUI
+class GenIn(BaseModel):
+    image_id: int
+    model: str | None = None
+    cfg: float | None = None
+    steps: int | None = None
+    sampler: str | None = None
+    scheduler: str | None = None
+    dmd2: bool | None = None
+    seed_mode: str = "list"
+    seed_spec: str = ""
+    count: int = 10
+
+
+@app.get("/api/gen/template")
+def gen_template(image: int | None = None, prompt: str | None = None):
+    """Settings of the image a new batch starts from (an image, or the newest image of a prompt / alias group)."""
+    c = db.connect()
+    try:
+        row = generate.template_row(c, image, prompt)
+        return generate.template_info(row, comfy_client)
+    except (generate.GenError, comfymeta.ParseError, ValueError) as e:
+        raise HTTPException(400, str(e))
+
+
+def _gen(body: GenIn, send: bool):
+    c = db.connect()
+    try:
+        row = generate.template_row(c, body.image_id)
+        req = body.model_dump()
+        if send:
+            return generate.submit(c, row, req, comfy_client)
+        p = generate.plan(c, row, req, comfy_client)
+        return {"send": len(p["send"]), "seeds": [j["seed"] for j in p["send"][:30]], "exist": len(p["exist"]),
+                "exist_seeds": p["exist"][:30], "queued": len(p["queued"]), "edits": p["edits"]}
+    except (generate.GenError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e))
+
+
+@app.post("/api/gen/plan")
+def gen_plan(body: GenIn):
+    return _gen(body, False)
+
+
+@app.post("/api/gen/submit")
+def gen_submit(body: GenIn):
+    return _gen(body, True)
+
+
+@app.get("/api/comfy/status")
+def comfy_status():
+    """ComfyUI's queue, and our jobs in it. When some of ours finish, their images get scanned."""
+    try:
+        r = generate.refresh(db.connect(), comfy_client)
+    except comfy.ComfyError as e:
+        return {"ok": False, "error": str(e), "url": comfy_client.url}
+    if r["finished_now"] and not jobs.state["running"]:
+        jobs.start("scan+move" if settings.auto_move else "scan", settings)
+    return {"ok": True, "url": comfy_client.url, **r}
+
+
+@app.get("/api/comfy/preview")
+def comfy_preview(request: Request):
+    """The latest sampler preview, from ComfyUI-bleh's /bleh/last_preview (publish_last_preview must be on)."""
+    try:
+        code, body, headers = comfy_client.get_raw("/bleh/last_preview")
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e))
+    if code == 404:
+        page, _, _ = comfy_client.get_raw("/bleh/last_preview.html")
+        if page == 404:
+            raise HTTPException(404, "ComfyUI-bleh isn't publishing previews: set publish_last_preview: true "
+                                     "in its blehconfig.yaml (in custom_nodes/ComfyUI-bleh) and restart ComfyUI")
+        return Response(status_code=204)  # enabled, nothing generated yet
+    if code != 200:
+        raise HTTPException(502, f"ComfyUI answered {code}")
+    etag = '"' + hashlib.sha1(body).hexdigest()[:16] + '"'
+    refresh = headers.get("x-bleh-animation-duration") or headers.get("X-Bleh-Animation-Duration") or "5000"
+    h = {"ETag": etag, "x-refresh-ms": refresh, "Cache-Control": "no-store"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=h)
+    return Response(body, media_type=headers.get("Content-Type") or headers.get("content-type") or "image/webp", headers=h)
 
 
 @app.get("/favicon.ico")

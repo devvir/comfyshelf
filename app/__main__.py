@@ -33,7 +33,7 @@ def main(argv=None):
     if cmd == "serve":
         import uvicorn
         # reloads itself when a file under app/ changes (the repo's app/ is mounted in Docker)
-        uvicorn.run("app.web:app", host="0.0.0.0", port=s.port, log_level="info",
+        uvicorn.run("app.web:app", host=s.host, port=s.port, log_level="info",
                     reload=True, reload_dirs=[str(Path(__file__).parent)])
     elif cmd == "scan":
         from .scanner import scan

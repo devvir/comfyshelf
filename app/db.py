@@ -50,6 +50,19 @@ CREATE TABLE IF NOT EXISTS aliases (   -- short names for models and LoRAs
 
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 
+CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
+  id         INTEGER PRIMARY KEY,
+  prompt_id  TEXT,                         -- ComfyUI's id
+  gen_sig    TEXT NOT NULL,                -- signature of the graph sent (see workflow.signature)
+  source_id  INTEGER,                      -- image it was made from
+  seed       INTEGER,
+  created    REAL,
+  status     TEXT NOT NULL DEFAULT 'queued',  -- queued | done | error
+  error      TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
+CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
+
 CREATE TABLE IF NOT EXISTS moves (
   id INTEGER PRIMARY KEY, image_id INTEGER, src TEXT, dst TEXT, at REAL, batch TEXT
 );
@@ -69,6 +82,10 @@ def init(path: Path) -> None:
     _path = path
     c = connect()
     c.executescript(SCHEMA)
+    cols = {r["name"] for r in c.execute("PRAGMA table_info(images)")}
+    if "gen_sig" not in cols:  # added with the ComfyUI integration; filled by reindex.migrate()
+        c.execute("ALTER TABLE images ADD COLUMN gen_sig TEXT")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig)")
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
     c.commit()
 

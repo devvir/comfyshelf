@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import comfymeta, db
+from . import comfymeta, db, workflow
 
 IMAGE_EXT = (".png",)
 Log = Callable[[str], None]
@@ -42,20 +42,21 @@ def walk(roots: list[Path], exclude: list[str]) -> list[Path]:
     return out
 
 
-def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | None, str | None]:
-    """(meta, graph_json, width, height, error)."""
+def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | None, str | None, str | None]:
+    """(meta, graph_json, width, height, error, generation signature)."""
     try:
         graph, _workflow, w, h = comfymeta.read_png(path)
     except Exception as e:  # unreadable or not really a PNG
-        return None, None, None, None, f"unreadable: {e}"
+        return None, None, None, None, f"unreadable: {e}", None
     if graph is None:
-        return None, None, w, h, "no ComfyUI metadata"
+        return None, None, w, h, "no ComfyUI metadata", None
+    sig = workflow.signature(graph)
     try:
-        return comfymeta.parse_graph(graph), json.dumps(graph), w, h, None
+        return comfymeta.parse_graph(graph), json.dumps(graph), w, h, None, sig
     except comfymeta.ParseError as e:
-        return None, json.dumps(graph), w, h, str(e)
+        return None, json.dumps(graph), w, h, str(e), sig
     except Exception as e:  # odd graphs should never stop a scan
-        return None, json.dumps(graph), w, h, f"parser error: {e!r}"
+        return None, json.dumps(graph), w, h, f"parser error: {e!r}", sig
 
 
 def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None) -> dict:
@@ -104,10 +105,10 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
             stats["copies"] += 1
         else:
-            meta, graph_json, w, h, err = parse_file(p)
+            meta, graph_json, w, h, err, sig = parse_file(p)
             vals = db.meta_values(meta)
             vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=sp, missing=0, width=w, height=h,
-                        made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json)
+                        made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig)
             cols = ",".join(vals)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
             db.remember_prompt(c, meta)

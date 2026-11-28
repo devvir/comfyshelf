@@ -1,0 +1,142 @@
+import json
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+from app import comfy, db, generate, scanner, workflow
+from tests.fake_comfy import FakeComfy
+from tests.samples import graph, make_demo
+
+
+# ---------------------------------------------------------------- graph edits and signatures
+def test_signature_ignores_titles_and_prefix_but_not_seed():
+    g = graph(seed=5)
+    a = workflow.signature(g)
+    g2 = json.loads(json.dumps(g))
+    g2["20"]["inputs"]["filename_prefix"] = "other"
+    g2["18"]["_meta"] = {"title": "my sampler"}
+    assert workflow.signature(g2) == a
+    assert workflow.signature(workflow.build(g, seed=6)) != a
+    assert workflow.signature(workflow.build(g, seed=5)) == a
+
+
+def test_build_changes_settings():
+    g = workflow.build(graph(), seed=42, model="sdxl_base.safetensors", cfg=4.5, steps=30, sampler="dpmpp_2m", scheduler="karras")
+    ks = g["18"]["inputs"]
+    assert (ks["seed"], ks["cfg"], ks["steps"], ks["sampler_name"], ks["scheduler"]) == (42, 4.5, 30, "dpmpp_2m", "karras")
+    assert g["1"]["inputs"]["ckpt_name"] == "sdxl_base.safetensors"
+
+
+def test_seed_from_a_seed_node():
+    g = workflow.build(graph(seed_node=True, advanced=True), seed=77)
+    assert g["30"]["inputs"]["value"] == 77 and g["18"]["inputs"]["noise_seed"] == ["30", 0]
+
+
+def test_dmd2_off_and_on():
+    g = graph()
+    off = workflow.build(g, dmd2=False)
+    assert "100" not in off and off["6"]["inputs"]["model"] == ["1", 0]   # the chain skips the removed LoRA
+    on = workflow.build(off, dmd2=True, dmd2_lora="dmd2_x.safetensors")
+    new = [k for k, n in on.items() if n["class_type"] == "LoraLoaderModelOnly"]
+    assert len(new) == 1 and on["6"]["inputs"]["model"] == [new[0], 0] and on[new[0]]["inputs"]["model"] == ["1", 0]
+
+
+def test_seed_spec():
+    assert generate.parse_seed_spec("3, 1-2, 2, 10-8") == [3, 1, 2, 8, 9, 10]
+    with pytest.raises(generate.GenError):
+        generate.parse_seed_spec("1-x")
+
+
+# ---------------------------------------------------------------- plan / submit / refresh against a fake ComfyUI
+@pytest.fixture
+def env(tmp_path):
+    root = tmp_path / "images"
+    make_demo(root)
+    old = time.time() - 3600
+    for p in root.rglob("*.png"):
+        os.utime(p, (old, old))
+    db._local.__dict__.clear()
+    db.init(tmp_path / "t.sqlite")
+    scanner.scan([root], [], log=lambda *_: None)
+    fc = FakeComfy(root / "output", run_seconds=0.05)
+    srv = fc.serve()
+    client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    yield root, fc, client
+    srv.shutdown()
+
+
+def _template(seed=123456):
+    c = db.connect()
+    return c.execute("SELECT * FROM images WHERE seed=? AND model='juggernautXL_ragnarok' AND cfg=1.0 AND positive LIKE '%cafe%'", (seed,)).fetchone()
+
+
+def test_plan_skips_seeds_that_exist(env):
+    c = db.connect()
+    row = _template()
+    p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "123456, 987654, 5"})
+    assert p["exist"] == [123456, 987654] and [j["seed"] for j in p["send"]] == [5]
+    # a different cfg makes them new jobs
+    p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "123456, 987654", "cfg": 2.0})
+    assert p["exist"] == [] and len(p["send"]) == 2
+
+
+def test_next_n_keeps_counting_past_existing(env):
+    c = db.connect()
+    row = _template()
+    p = generate.plan(c, row, {"seed_mode": "next", "count": 3})
+    assert [j["seed"] for j in p["send"]] == [123457, 123458, 123459]
+    r = generate.plan(c, row, {"seed_mode": "random", "count": 5})
+    assert len(r["send"]) == 5 and len({j["seed"] for j in r["send"]}) == 5
+
+
+def test_submit_then_queued_then_done_then_scanned(env):
+    root, fc, client = env
+    c = db.connect()
+    row = _template()
+    res = generate.submit(c, row, {"seed_mode": "list", "seed_spec": "1-3, 123456"}, client)
+    assert res["sent"] == 3 and res["skipped_existing"] == 1 and len(fc.received) == 3
+    # the same request again: everything is queued or done already
+    again = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "1-3"})
+    assert again["send"] == [] and sorted(again["queued"]) == [1, 2, 3]
+    for _ in range(100):
+        st = generate.refresh(c, client)
+        if st["ours"] == 0:
+            break
+        time.sleep(0.05)
+    assert c.execute("SELECT COUNT(*) FROM submissions WHERE status='done'").fetchone()[0] == 3
+    s = scanner.scan([root], [], log=lambda *_: None)
+    assert s["new"] == 3
+    # the new images carry the same signatures as the jobs that made them
+    sigs = {r[0] for r in c.execute("SELECT gen_sig FROM submissions")}
+    assert sigs <= {r[0] for r in c.execute("SELECT gen_sig FROM images")}
+    assert generate.plan(c, row, {"seed_mode": "list", "seed_spec": "1-3"})["exist"] == [1, 2, 3]
+
+
+def test_dmd2_off_from_template_and_on_needs_comfy(env):
+    root, fc, client = env
+    c = db.connect()
+    row = _template()
+    p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "9", "dmd2": False, "cfg": 5.0, "steps": 30})
+    g = p["send"][0]["graph"]
+    assert not any("dmd2" in str(n["inputs"].get("lora_name", "")) for n in g.values())
+    norow = c.execute("SELECT * FROM images WHERE lora_names='' AND has_meta=1").fetchone()
+    p = generate.plan(c, norow, {"seed_mode": "list", "seed_spec": "9", "dmd2": True}, client)
+    assert any("dmd2" in str(n["inputs"].get("lora_name", "")) for n in p["send"][0]["graph"].values())
+
+
+def test_comfy_rejection_is_reported(env):
+    root, fc, client = env
+    fc.reject = {"error": {"message": "Prompt outputs failed validation"}, "node_errors": {"1": {"class_type": "CheckpointLoaderSimple", "errors": [{"message": "Value not in list", "details": "ckpt_name: 'x' not in [...]"}]}}}
+    res = generate.submit(db.connect(), _template(), {"seed_mode": "list", "seed_spec": "77"}, client)
+    assert res["sent"] == 0 and "Value not in list" in res["error"]
+
+
+def test_template_info_lists_options(env):
+    root, fc, client = env
+    info = generate.template_info(_template(), client)
+    assert info["comfy"]["ok"] and "karras" in info["comfy"]["schedulers"] and info["has_dmd2"] and info["dmd2_available"]
+    assert info["loras"][0]["dmd2"] and info["can_change_model"]
+    dead = generate.template_info(_template(), comfy.Client("http://127.0.0.1:9"))
+    assert not dead["comfy"]["ok"] and "not reachable" in dead["comfy"]["error"]

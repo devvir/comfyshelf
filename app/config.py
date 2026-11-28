@@ -33,6 +33,9 @@ class Settings:
     # also run the mover after each automatic scan
     auto_move: bool = False
     port: int = 8765
+    host: str = "0.0.0.0"
+    # ComfyUI's address, for sending new jobs
+    comfy_url: str = "http://127.0.0.1:8188"
 
     @property
     def db_path(self) -> Path:
@@ -55,6 +58,8 @@ def load() -> Settings:
         auto_scan_minutes=int(os.environ.get("AUTO_SCAN_MINUTES", "0")),
         auto_move=_bool(os.environ.get("AUTO_MOVE"), False),
         port=int(os.environ.get("APP_PORT", "8765")),
+        host=os.environ.get("APP_HOST", "0.0.0.0"),
+        comfy_url=os.environ.get("COMFY_URL", "http://127.0.0.1:8188"),
     )
     s.data_dir.mkdir(parents=True, exist_ok=True)
     s.thumb_dir.mkdir(parents=True, exist_ok=True)

@@ -6,16 +6,19 @@ services:
     # run as you, so moved files and new folders stay yours
     user: "${PUID:-1000}:${PGID:-1000}"
     env_file: .env
+    # host networking: the container reaches a ComfyUI that only listens on 127.0.0.1,
+    # and the web page itself is only served on 127.0.0.1 (APP_HOST below)
+    network_mode: host
     environment:
       # paths inside the container; the host paths are the volumes below
       SCAN_DIRS: /images
       APP_DATA_DIR: /data
+      APP_HOST: 127.0.0.1
+      APP_PORT: ${PORT:-8765}
+      COMFY_URL: ${COMFY_URL:-http://127.0.0.1:8188}
     volumes:
       # the code runs from the repo: after `git pull` the server reloads by itself
       - ./app:/srv/app:ro
       - ${IMAGES_DIR:?set IMAGES_DIR in .env}:/images
       - ${DATA_DIR:-./data}:/data
-    # local only: open http://localhost:PORT on this machine
-    ports:
-      - "127.0.0.1:${PORT:-8765}:8765"
     restart: unless-stopped
