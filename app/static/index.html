@@ -155,7 +155,7 @@ table.list tr.unnamed td.m{color:var(--hash)}
 #gen .seeds input[type=radio]{min-height:0;margin:0}
 #gen .seeds input[type=number],#gen .seeds input[type=text]{width:120px}
 #gen .lora{display:flex;gap:8px;align-items:center;font:12.5px var(--mono);padding:2px 0}
-#gen .note{grid-column:1/-1;color:var(--acc);font-size:12.5px;min-height:1.2em}
+
 #gen footer{display:flex;gap:10px;align-items:center;justify-content:flex-end}
 #gen .plan{margin-right:auto;color:var(--ink);font-size:13px}
 #gen .plan small{color:var(--muted)}
@@ -642,7 +642,6 @@ async function openGen(src) {  // src: {image: id}, {prompt: hash | "alias:name"
       <label for="g_scheduler">Scheduler</label><select id="g_scheduler">${optList(t.comfy.schedulers || [], t.scheduler)}</select>
       <label for="g_cfg">CFG</label><input id="g_cfg" type="number" step="0.1" min="0" value="${t.cfg}">
       <label for="g_steps">Steps</label><input id="g_steps" type="number" step="1" min="1" value="${t.steps}">
-      <div class="note" id="gnote"></div>
       <div class="seeds" role="radiogroup" aria-label="Seeds">
         <label class="nofield"><input type="radio" name="gseed" value="same" id="g_same" disabled> <span>This same seed (${t.seed})</span></label>
         <label><input type="radio" name="gseed" value="random" id="g_rnd" checked> <input type="number" id="g_random" min="1" max="1000" value="10"> random seeds</label>
@@ -693,20 +692,6 @@ $('#gbody').addEventListener('change', e => {
   if (e.target.name === 'gseed') G.seedPicked = true;
   if (e.target.matches('.seeds input[type=number],.seeds input[type=text]')) return;
   if (e.target.matches('input[type=number],input[type=text]')) { syncSame(); return; }  // already planned on input; a re-plan on blur would race the Queue click
-  if (e.target.id === 'g_dmd2') {  // DMD2 needs different sampler settings: suggest them, or go back to the image's own
-    const on = e.target.checked, t = G.t;
-    const pick = (id, want) => { const el = $('#' + id); if ([...el.options].some(o => o.value === want)) el.value = want; };
-    if (on === t.has_dmd2) {
-      $('#g_cfg').value = t.cfg; $('#g_steps').value = t.steps; pick('g_sampler', t.sampler); pick('g_scheduler', t.scheduler);
-      $('#gnote').textContent = 'Image settings restored';
-    } else if (on) {
-      $('#g_cfg').value = 1; $('#g_steps').value = 8; pick('g_sampler', 'lcm'); pick('g_scheduler', 'sgm_uniform');
-      $('#gnote').textContent = 'DMD2 settings: CFG 1, 8 steps, lcm';
-    } else {
-      $('#g_cfg').value = 5; $('#g_steps').value = 30; pick('g_sampler', 'dpmpp_2m'); pick('g_scheduler', 'karras');
-      $('#gnote').textContent = 'No DMD2: CFG 5, 30 steps, dpmpp_2m';
-    }
-  }
   syncSame();
   genPlanSoon();
 });
