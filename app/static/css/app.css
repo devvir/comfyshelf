@@ -182,3 +182,13 @@ table.list tr.unnamed td.m{color:var(--hash)}
 @media(prefers-reduced-motion:reduce){#view.loading #vbar,.card img{animation:none}}
 .card{scroll-margin:calc(var(--vtools-h,0px) + 8px) calc(var(--dright,0px) + 8px) 8px 8px}
 #ctx button.on{color:var(--acc)}
+/* zoom and pan (side panel image, live preview) */
+.zoomable{position:relative;overflow:hidden;touch-action:none}
+.zoomable img{transform-origin:0 0;-webkit-user-drag:none;user-select:none}
+.zoomable.zoomed{cursor:grab}.zoomable.panning{cursor:grabbing}
+.ztools{position:absolute;top:8px;right:8px;z-index:2;display:flex;gap:2px;align-items:center;padding:3px;border-radius:8px;background:#000b;opacity:0;transition:opacity .15s}
+.zoomable:hover .ztools,.ztools:focus-within{opacity:1}
+.zoomable:not(:has(img)) .ztools{display:none}
+.ztools button{min-height:26px;padding:0 9px;background:none;border-color:transparent}.ztools button:hover{border-color:#555}
+.zpct{font:12px var(--mono);color:#ccc;min-width:34px;text-align:center}
+@media(hover:none){.ztools{opacity:1}}

@@ -8,6 +8,7 @@ import { neighbour } from './gallery/cards.js';
 import { openGen } from './gen.js';
 import { cancelTask, previewUrl } from './comfy.js';
 import { bindDetailHandles } from './layout.js';
+import { zoomable } from './zoom.js';
 
 const D = () => $('#detail').dataset;
 export const detailOpen = () => $('#detail').classList.contains('open');
@@ -25,7 +26,9 @@ function show(html, data) {
   Object.assign(D(), { task: '', id: '', h: '', alias: '', ...data });
   $('#detail').classList.add('open');
   bindDetailHandles();
+  zoomable($('#detail .img'));
 }
+export const detailZoom = () => $('#detail.open .img')?._zoom;
 
 export async function openDetail(i) {
   const it = st.items[i]; if (!it) return;
@@ -77,7 +80,7 @@ export function step(dir) {
 }
 
 $('#detail').addEventListener('dblclick', e => {
-  if (!e.target.closest('.img img')) return;
+  if (!e.target.closest('.img') || e.target.closest('.nav')) return;  // the image, or its box while panning
   if (D().task) openGen({ task: D().task }); else if (D().id) openGen({ image: +D().id });
 });
 $('#detail').addEventListener('click', async e => {

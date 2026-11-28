@@ -1,12 +1,30 @@
 // ComfyUI: queue status in the header, the live preview (ComfyUI-bleh's /bleh/last_preview), cancelling.
-import { $, esc, api, jpost, toast, errText } from './util.js';
+import { $, api, jpost, toast, errText } from './util.js';
 import { showCtx } from './menu.js';
 import { openGen } from './gen.js';
 import { openTaskDetail } from './detail.js';
+import { zoomable } from './zoom.js';
 
 const S = { open: false, closedByUser: false, queued: 0, runningId: null, url: null, etag: null };
 let statusT, previewT;
 export const previewUrl = () => S.url || '/api/comfy/preview';
+const pv = zoomable($('#pvimg'));
+
+// the same <img> gets each new preview, so zoom and pan stay while a task runs
+function pvImage(url) {
+  const box = $('#pvimg');
+  box.querySelector('.pmsg')?.remove();
+  let im = box.querySelector('img');
+  if (!im) { im = document.createElement('img'); im.alt = 'Latest preview'; box.prepend(im); }
+  im.src = url;
+}
+function pvMessage(text) {
+  const box = $('#pvimg');
+  box.querySelector('img')?.remove(); pv.reset();
+  let m = box.querySelector('.pmsg');
+  if (!m) { m = document.createElement('div'); m.className = 'pmsg'; box.prepend(m); }
+  m.textContent = text;
+}
 
 export async function pollComfy() {
   clearTimeout(statusT);
@@ -45,12 +63,12 @@ async function pollPreview() {
       const b = await r.blob();
       if (S.url) URL.revokeObjectURL(S.url);
       S.url = URL.createObjectURL(b);
-      $('#pvimg').innerHTML = `<img src="${S.url}" alt="Latest preview">`;
+      pvImage(S.url);
       if ($('#detail').dataset.task) $('#taskimg')?.setAttribute('src', S.url);  // the side panel shows the running task live
-    } else if (r.status === 204) { $('#pvimg').innerHTML = '<div class="pmsg">No preview yet</div>'; next = 1500; }
+    } else if (r.status === 204) { pvMessage('No preview yet'); next = 1500; }
     else if (r.status !== 304) {
       let msg = 'No preview'; try { msg = (await r.json()).detail || msg; } catch (e) {}
-      $('#pvimg').innerHTML = `<div class="pmsg">${esc(msg)}</div>`; next = 15000;
+      pvMessage(msg); next = 15000;
     }
   } catch (e) { next = 5000; }
   previewT = setTimeout(pollPreview, S.queued ? next : 10000);
