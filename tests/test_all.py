@@ -169,3 +169,43 @@ def test_undo(lib):
     u = mover.undo(res["batch"], log=lambda *_: None)
     assert u["restored"] == 28
     assert (lib / "ComfyUI_00001_.png").exists()
+
+
+# ---------------------------------------------------------------- v2: negative in the hash, alias groups, migration
+def test_negative_is_part_of_hash():
+    a = comfymeta.parse_graph(graph(scene="x", negative="blurry"))["prompt_hash"]
+    b = comfymeta.parse_graph(graph(scene="x", negative="cartoon"))["prompt_hash"]
+    assert a != b
+    # an empty negative hashes like the positive prompt alone
+    assert comfymeta.parse_graph(graph(scene="x", negative=""))["prompt_hash"] == comfymeta.prompt_hash({"text": CHAR + ", x"})
+
+
+def test_several_prompts_share_an_alias_folder(lib):
+    scanner.scan([lib], [], log=lambda *_: None)
+    c = db.connect()
+    hashes = [r[0] for r in c.execute("SELECT hash FROM prompts")]
+    assert len(hashes) == 2
+    c.executemany("UPDATE prompts SET alias='man-variants' WHERE hash=?", [(h,) for h in hashes])
+    c.commit()
+    sorted_dir = lib / "sorted"
+    mover.move(sorted_dir, [lib], 0, log=lambda *_: None)
+    folder = sorted_dir / "juggernautXL_ragnarok|dmd2" / "man-variants"
+    names = [p.name for p in folder.iterdir()]
+    assert {n[:8] for n in names} == {h[:8] for h in hashes}  # both hashes live in one folder
+
+
+def test_migration_from_positive_only_hash(lib):
+    from app import reindex
+    scanner.scan([lib], [], log=lambda *_: None)
+    c = db.connect()
+    real = c.execute("SELECT prompt_hash FROM images WHERE positive LIKE '%old town%' LIMIT 1").fetchone()[0]
+    # pretend this database was written by version 1, with an alias on the old hash
+    c.execute("UPDATE images SET prompt_hash='old' || substr(prompt_hash, 4) WHERE prompt_hash=?", (real,))
+    c.execute("UPDATE prompts SET hash='old' || substr(hash, 4), alias='walk' WHERE hash=?", (real,))
+    db.set_setting(c, "hash_version", 1)
+    c.commit()
+    reindex.migrate(log=lambda *_: None)
+    assert c.execute("SELECT COUNT(*) FROM images WHERE prompt_hash LIKE 'old%'").fetchone()[0] == 0
+    assert c.execute("SELECT alias FROM prompts WHERE hash=?", (real,)).fetchone()[0] == "walk"
+    assert c.execute("SELECT COUNT(*) FROM prompts WHERE hash LIKE 'old%'").fetchone()[0] == 0
+    assert db.get_setting(c, "hash_version") == str(comfymeta.HASH_VERSION)

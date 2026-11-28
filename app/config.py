@@ -27,7 +27,7 @@ class Settings:
     # folder names never scanned (anywhere in the tree)
     exclude_names: list[str] = field(default_factory=list)
     # the mover leaves files younger than this alone (ComfyUI may still be writing them)
-    min_age_seconds: int = 120
+    min_age_seconds: int = 10
     # background scan every N minutes from the web server (0 = off)
     auto_scan_minutes: int = 0
     # also run the mover after each automatic scan
@@ -51,7 +51,7 @@ def load() -> Settings:
         sorted_dir=Path(sorted_dir),
         data_dir=Path(os.environ.get("DATA_DIR_IN_CONTAINER") or os.environ.get("APP_DATA_DIR") or "/data"),
         exclude_names=_list(os.environ.get("EXCLUDE_DIRS"), []),
-        min_age_seconds=int(os.environ.get("MIN_AGE_SECONDS", "120")),
+        min_age_seconds=int(os.environ.get("MIN_AGE_SECONDS", "10")),
         auto_scan_minutes=int(os.environ.get("AUTO_SCAN_MINUTES", "0")),
         auto_move=_bool(os.environ.get("AUTO_MOVE"), False),
         port=int(os.environ.get("APP_PORT", "8765")),

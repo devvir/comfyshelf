@@ -65,7 +65,7 @@ table.list{border-collapse:collapse;width:100%;font-size:13px}
 table.list th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:8px 6px;position:sticky;top:-12px;background:var(--bg)}
 table.list td{border-bottom:1px solid #262626;padding:6px;vertical-align:top}
 table.list td.m{font-family:var(--mono);white-space:nowrap}table.list td.t{color:#cfcfcf;max-width:60ch}
-table.list input{width:100%;min-width:140px}
+table.list input{width:100%;min-width:140px}table.list input[type=checkbox]{width:auto;min-width:0}
 #log{position:fixed;left:0;right:0;bottom:0;height:42vh;background:#0e0e0e;border-top:1px solid var(--line);display:none;grid-template-rows:auto 1fr;z-index:6}
 #log.open{display:grid}
 #log header{padding:6px 12px}
@@ -120,7 +120,7 @@ function drawFilters() {
   const on = new Set(st.f.prompt || []);
   let h = `<input id="q" placeholder="Search prompt or path" value="${esc(st.q)}" style="width:100%">
     <h3>Prompt <a data-clear="prompt">clear</a></h3><div class="plist">${F.prompt.map(p =>
-      `<button class="pitem ${on.has(p.value) ? 'on' : ''}" data-k="prompt" data-v="${esc(p.value)}" title="${esc(p.text)}"><b>${esc(p.label)}</b> <small>${p.count}</small><div>${esc(p.text)}</div></button>`).join('') || '<small style="color:var(--muted)">run a scan</small>'}</div>`;
+      `<button class="pitem ${on.has(p.value) ? 'on' : ''}" data-k="prompt" data-v="${esc(p.value)}" title="${esc(p.text)}"><b>${esc(p.label)}</b> <small>${p.count}${p.members > 1 ? ` · ${p.members} prompts` : ''}</small><div>${esc(p.text)}</div></button>`).join('') || '<small style="color:var(--muted)">run a scan</small>'}</div>`;
   for (const [k, label] of FIELDS) h += `<h3>${label} <a data-clear="${k}">clear</a></h3>` + chipList(k, (F[k] || []).slice(0, 150));
   h += `<h3>Images</h3><div class="chips">${[['with','with metadata'],['without','without'],['','all']].map(([v,l]) =>
       `<button class="chip ${st.meta === v ? 'on' : ''}" data-meta="${v}">${l}</button>`).join('')}</div>
@@ -204,7 +204,7 @@ async function openDetail(i) {
       <div class="row"><input id="palias" value="${esc(d.prompt_alias || '')}" placeholder="${esc(d.prompt_hash.slice(0, 8))}"><button id="psave" data-h="${esc(d.prompt_hash)}">Save</button></div>` : ''}
     <h4>Positive</h4><div class="txt">${esc(d.positive || d.parse_error || '—')}</div>
     <h4>Negative</h4><div class="txt">${esc(d.negative || '—')}</div>
-    <h4>Same prompt</h4><div class="row"><button id="sameprompt" ${d.prompt_hash ? '' : 'disabled'}>Show only this prompt</button><a href="/file/${d.id}" target="_blank" rel="noopener" style="color:var(--acc2)">Open full size</a></div>
+    <h4>Same prompt</h4><div class="row" style="flex-wrap:wrap"><button id="sameprompt" ${d.prompt_hash ? '' : 'disabled'}>Only this prompt</button>${d.prompt_alias ? `<button id="samealias" data-a="${esc(d.prompt_alias)}">All of “${esc(d.prompt_alias)}”</button>` : ''}<a href="/file/${d.id}" target="_blank" rel="noopener" style="color:var(--acc2)">Open full size</a></div>
     <details><summary style="cursor:pointer;color:var(--muted);margin-top:14px">Full graph (${d.graph ? Object.keys(d.graph).length : 0} nodes)</summary><div class="txt">${esc(JSON.stringify(d.graph, null, 1))}</div></details></div>`;
   $('#detail').classList.add('open');
   $('#detail').dataset.h = d.prompt_hash || '';
@@ -213,6 +213,7 @@ $('#detail').addEventListener('click', async e => {
   const n = e.target.closest('[data-nav]');
   if (n) { const v = +n.dataset.nav; if (!v) { $('#detail').classList.remove('open'); return; } return openDetail(Math.max(0, Math.min(st.items.length - 1, st.sel + v))); }
   if (e.target.id === 'psave') { await setPromptAlias(e.target.dataset.h, $('#palias').value); e.target.textContent = 'Saved'; }
+  if (e.target.id === 'samealias') { st.f = { prompt: ['alias:' + e.target.dataset.a] }; save(); $('#detail').classList.remove('open'); await loadImages(); drawFilters(); }
   if (e.target.id === 'sameprompt') { st.f = { prompt: [$('#detail').dataset.h] }; save(); $('#detail').classList.remove('open'); await loadImages(); drawFilters(); }
 });
 document.addEventListener('keydown', e => {
@@ -229,9 +230,20 @@ async function setPromptAlias(h, alias) {
 // ---------------- prompts + names tabs
 async function drawPrompts() {
   const ps = await api('/api/prompts');
-  $('#view').innerHTML = `<p style="color:var(--muted);max-width:80ch">The alias becomes the prompt's folder name; file names keep the 8-character hash. After changing aliases, run <b>Move</b> to rename the folders.</p>
-    <table class="list"><tr><th>Hash</th><th>Alias (folder)</th><th>Images</th><th>Positive prompt</th></tr>${ps.map(p => `<tr><td class="m">${esc(p.short)}</td>
-    <td><input data-h="${esc(p.hash)}" value="${esc(p.alias || '')}" placeholder="${esc(p.short)}"></td><td class="m">${p.count}</td><td class="t">${esc(p.text)}</td></tr>`).join('')}</table>`;
+  $('#view').innerHTML = `<p style="color:var(--muted);max-width:86ch">The hash covers the positive and the negative prompt. The alias becomes the folder name; several prompts can share one alias, so small variations land in the same folder while each file name keeps its own hash. After changing aliases, run <b>Move</b> to rename folders.</p>
+    <div class="tools" id="bulk"><span id="nsel">0 selected</span><input id="balias" placeholder="alias for the selected prompts"><button id="bapply" disabled>Set alias</button><button id="bclear" disabled>Remove alias</button></div>
+    <table class="list"><tr><th><input type="checkbox" id="pall" aria-label="Select all" style="min-height:0"></th><th>Hash</th><th>Alias (folder)</th><th>Images</th><th>Positive</th><th>Negative</th></tr>${ps.map(p => `<tr><td><input type="checkbox" class="psel" value="${esc(p.hash)}" style="min-height:0"></td><td class="m">${esc(p.short)}</td>
+    <td><input data-h="${esc(p.hash)}" value="${esc(p.alias || '')}" placeholder="${esc(p.short)}"></td><td class="m">${p.count}</td><td class="t">${esc(p.text)}</td><td class="t" style="color:var(--muted)">${esc(p.negative || '')}</td></tr>`).join('')}</table>`;
+  const upd = () => { const n = document.querySelectorAll('.psel:checked').length; $('#nsel').textContent = n + ' selected'; $('#bapply').disabled = $('#bclear').disabled = !n; };
+  $('#view').querySelectorAll('.psel').forEach(cb => cb.addEventListener('change', upd));
+  $('#pall').addEventListener('change', e => { document.querySelectorAll('.psel').forEach(cb => cb.checked = e.target.checked); upd(); });
+  const bulk = async alias => {
+    const hashes = [...document.querySelectorAll('.psel:checked')].map(cb => cb.value);
+    await api('/api/prompts', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hashes, alias }) });
+    await loadFacets(); drawPrompts();
+  };
+  $('#bapply').onclick = () => bulk($('#balias').value);
+  $('#bclear').onclick = () => bulk('');
 }
 async function drawNames() {
   const as = await api('/api/aliases');

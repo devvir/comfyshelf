@@ -10,7 +10,9 @@ Index, browse and sort ComfyUI images by the settings that made them.
 sorted/<model>|<lora>|<lora>/<prompt alias or hash>/<hash>|S=<steps>|Z=<seed>|CFG=<cfg>|<sampler>|<scheduler>_00001.png
 ```
 
-`S` = steps, `Z` = seed. The hash is the first 8 characters of the sha256 of the positive prompt. It is in the file name too, so the same prompt can be found across models. Give a prompt an alias (Prompts tab) and its folder takes the alias; give a model or LoRA a short name (Model & LoRA names tab) and folders use it. `dmd2_sdxl_4step_lora` and its `_fp16` version start out as `dmd2`.
+`S` = steps, `Z` = seed. The hash is the first 8 characters of the sha256 of the positive and negative prompt. It is in the file name too, so the same prompt can be found across models. Give a prompt an alias (Prompts tab) and its folder takes the alias. Several prompts can share one alias: small variations then live in one folder, and each file name keeps its own hash. Give a model or LoRA a short name (Model & LoRA names tab) and folders use it. `dmd2_sdxl_4step_lora` and its `_fp16` version start out as `dmd2`.
+
+At CFG 1 ComfyUI skips the negative prompt entirely, but it still counts for the hash: two runs that differ only in an unused negative get different hashes. Share an alias between them if you want them in one folder.
 
 ## Run with Docker
 
@@ -29,6 +31,7 @@ docker compose exec comfyshelf python -m app scan
 docker compose exec comfyshelf python -m app move --dry-run
 docker compose exec comfyshelf python -m app move
 docker compose exec comfyshelf python -m app undo 20261128-102006-6b5efd   # batch id from the move log
+docker compose exec comfyshelf python -m app reparse   # re-read metadata from the stored graphs after a parser update
 ```
 
 ## Run without Docker
@@ -43,9 +46,11 @@ python -m app serve        # or: scan, move --dry-run, move, undo BATCH
 
 **Scanner** (`app/scanner.py`). Walks the folders recursively. A file whose path, size and mtime match the database is skipped without reading it. Anything else gets a sha256: a known hash at a path that no longer exists means the file moved (its row follows it), a known hash whose original still exists is a copy (metadata copied, not re-parsed), an unknown hash is parsed. Rows of files that disappeared are marked missing and found again if they come back.
 
-**Parser** (`app/comfymeta.py`). Assumes one KSampler (or KSamplerAdvanced). From it, follows `model` back through LoRA, IPAdapter and other patch nodes to the checkpoint or UNet loader, collecting LoRAs on the way (upstream first). Follows `positive` and `negative` back through ControlNet and conditioning nodes to the text encoder: `CLIPTextEncode`, or `CLIPTextEncodeSDXL` with `text_g` / `text_l`. Text that comes from other nodes (Concatenate Text, primitives) is resolved. Prompts are hashed after collapsing whitespace; an SDXL encoder with identical g and l hashes the same as the basic encoder.
+**Parser** (`app/comfymeta.py`). Assumes one KSampler (or KSamplerAdvanced). From it, follows `model` back through LoRA, IPAdapter and other patch nodes to the checkpoint or UNet loader, collecting LoRAs on the way (upstream first). Follows `positive` and `negative` back through ControlNet and conditioning nodes to the text encoder: `CLIPTextEncode`, or `CLIPTextEncodeSDXL` with `text_g` / `text_l`. Text that comes from other nodes (Concatenate Text, primitives) is resolved. Prompts are hashed after collapsing whitespace; an SDXL encoder with identical g and l hashes the same as the basic encoder, and an empty negative hashes like no negative.
 
-**Mover** (`app/mover.py`). Works only from the database, so scan first. Skips files younger than `MIN_AGE_SECONDS`, files already in the right place with the right name, and images without ComfyUI metadata. Numbers files in generation order and never overwrites. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes folders left empty inside the sorted tree. Change an alias and run Move again to rename folders.
+**Upgrades.** The database stores each image's graph, so a parser or hash change only needs `reparse`, not a rescan of the files. It runs by itself when the hash format changes (aliases move to the new hashes).
+
+**Mover** (`app/mover.py`). Works only from the database, so scan first. Skips files younger than `MIN_AGE_SECONDS` (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment), files already in the right place with the right name, and images without ComfyUI metadata. Numbers files in generation order and never overwrites. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes folders left empty inside the sorted tree. Change an alias and run Move again to rename folders.
 
 ## Settings (.env)
 
@@ -57,7 +62,7 @@ python -m app serve        # or: scan, move --dry-run, move, undo BATCH
 | `PUID` / `PGID` | `1000` | the container runs as this user, so files stay yours |
 | `SORTED_SUBDIR` | `sorted` | inside `IMAGES_DIR`, so moves are plain renames |
 | `EXCLUDE_DIRS` | | folder names to skip; hidden folders are always skipped |
-| `MIN_AGE_SECONDS` | `120` | the mover leaves newer files alone |
+| `MIN_AGE_SECONDS` | `10` | the mover leaves newer files alone |
 | `AUTO_SCAN_MINUTES` | `0` | periodic scan while running |
 | `AUTO_MOVE` | `false` | run the mover after each automatic scan |
 

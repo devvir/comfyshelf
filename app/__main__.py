@@ -4,6 +4,7 @@
   scan             index new / moved / removed images
   move [--dry-run] sort indexed images into SORTED_DIR (needs a scan first)
   undo BATCH       put back the files of one move batch (batch ids are in the move log)
+  reparse          re-read metadata from the graphs stored in the database (after parser updates)
 """
 import argparse
 import sys
@@ -21,9 +22,12 @@ def main(argv=None):
     m.add_argument("--scan", action="store_true", help="scan first")
     u = sub.add_parser("undo")
     u.add_argument("batch")
+    sub.add_parser("reparse")
     a = ap.parse_args(argv)
     s = config.load()
     db.init(s.db_path)
+    from .reindex import migrate
+    migrate()
     cmd = a.cmd or "serve"
     if cmd == "serve":
         import uvicorn
@@ -37,6 +41,9 @@ def main(argv=None):
         if a.scan:
             scan(s.scan_dirs, s.exclude_names)
         move(s.sorted_dir, s.scan_dirs, s.min_age_seconds, dry_run=a.dry_run)
+    elif cmd == "reparse":
+        from .reindex import reparse_all
+        reparse_all()
     elif cmd == "undo":
         from .mover import undo
         undo(a.batch)

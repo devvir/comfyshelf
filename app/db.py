@@ -36,9 +36,10 @@ CREATE TABLE IF NOT EXISTS prompts (
   hash       TEXT PRIMARY KEY,    -- full sha256; names use the first 8 characters
   text       TEXT,
   negative   TEXT,
-  alias      TEXT,
+  alias      TEXT,                -- several prompts may share one alias (= one folder)
   first_seen REAL
 );
+CREATE INDEX IF NOT EXISTS ix_prompts_alias ON prompts(alias);
 
 CREATE TABLE IF NOT EXISTS aliases (   -- short names for models and LoRAs
   kind  TEXT NOT NULL CHECK (kind IN ('model','lora')),
@@ -46,6 +47,8 @@ CREATE TABLE IF NOT EXISTS aliases (   -- short names for models and LoRAs
   alias TEXT NOT NULL,
   PRIMARY KEY (kind, name)
 );
+
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 
 CREATE TABLE IF NOT EXISTS moves (
   id INTEGER PRIMARY KEY, image_id INTEGER, src TEXT, dst TEXT, at REAL, batch TEXT
@@ -68,6 +71,15 @@ def init(path: Path) -> None:
     c.executescript(SCHEMA)
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
     c.commit()
+
+
+def get_setting(c: sqlite3.Connection, key: str, default: str | None = None) -> str | None:
+    r = c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return r["value"] if r else default
+
+
+def set_setting(c: sqlite3.Connection, key: str, value) -> None:
+    c.execute("INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, str(value)))
 
 
 def connect() -> sqlite3.Connection:

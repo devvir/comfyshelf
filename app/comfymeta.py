@@ -57,20 +57,33 @@ def normalize_text(t: str | None) -> str:
     return re.sub(r"\s+", " ", (t or "")).strip()
 
 
-def prompt_hash(positive: dict) -> str:
-    """Full sha256 hex of the positive prompt.
+HASH_VERSION = 2  # 1: positive only; 2: positive + negative
 
-    Basic node: the text. SDXL node: g and l; when they are equal (or l is empty) it hashes like
-    the basic node, so the same words give the same hash whichever encoder node was used."""
-    g, l = normalize_text(positive.get("g")), normalize_text(positive.get("l"))
-    if "text" in positive:
-        key = normalize_text(positive["text"])
-    elif not l or g == l:
-        key = g
-    elif not g:
-        key = l
-    else:
-        key = f"g: {g}\nl: {l}"
+
+def text_key(d: dict | None) -> str:
+    """Canonical text of one encoder node's input.
+
+    Basic node: the text. SDXL node: g and l; when they are equal (or one is empty) it reads like
+    the basic node, so the same words give the same key whichever encoder node was used."""
+    if not d:
+        return ""
+    if "text" in d:
+        return normalize_text(d["text"])
+    g, l = normalize_text(d.get("g")), normalize_text(d.get("l"))
+    if not l or g == l:
+        return g
+    if not g:
+        return l
+    return f"g: {g}\nl: {l}"
+
+
+def prompt_hash(positive: dict, negative: dict | None = None) -> str:
+    """Full sha256 hex of positive + negative prompt. Whitespace runs count as one space.
+    Without a negative (or an empty one) the hash is the positive prompt's alone."""
+    key = text_key(positive)
+    neg = text_key(negative)
+    if neg:
+        key += "\nnegative: " + neg
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
@@ -220,6 +233,6 @@ def parse_graph(graph: dict) -> dict:
         "positive_g": pos.get("g"),
         "positive_l": pos.get("l"),
         "negative": negative,
-        "prompt_hash": prompt_hash(pos),
+        "prompt_hash": prompt_hash(pos, neg),
         "warnings": warns,
     }

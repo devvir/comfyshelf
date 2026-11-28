@@ -10,10 +10,11 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image
 from pydantic import BaseModel
 
-from . import config, db, jobs, naming
+from . import config, db, jobs, naming, reindex
 
 settings = config.load()
 db.init(settings.db_path)
+reindex.migrate()
 
 
 @asynccontextmanager
@@ -25,8 +26,8 @@ async def lifespan(_app):
 app = FastAPI(title="ComfyShelf", lifespan=lifespan)
 STATIC = Path(__file__).parent / "static"
 
-FILTERS = {  # query param -> column
-    "model": "model", "prompt": "prompt_hash", "steps": "steps", "cfg": "cfg", "seed": "seed",
+FILTERS = {  # query param -> column (prompt is handled separately: hashes or "alias:<name>")
+    "model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed",
     "sampler": "sampler", "scheduler": "scheduler",
 }
 
@@ -50,6 +51,18 @@ def _where(params: dict) -> tuple[str, list]:
                 vals = [float(v) for v in vals]
             w.append(f"{col} IN ({','.join('?' * len(vals))})")
             a += vals
+    pv = params.get("prompt") or []
+    if pv:
+        hashes = [v for v in pv if not v.startswith("alias:")]
+        names = [v[6:] for v in pv if v.startswith("alias:")]
+        parts = []
+        if hashes:
+            parts.append(f"prompt_hash IN ({','.join('?' * len(hashes))})")
+            a += hashes
+        if names:
+            parts.append(f"prompt_hash IN (SELECT hash FROM prompts WHERE alias IN ({','.join('?' * len(names))}))")
+            a += names
+        w.append("(" + " OR ".join(parts) + ")")
     for l in params.get("lora") or []:
         if l == "(none)":
             w.append("(lora_names = '' OR lora_names IS NULL)")
@@ -104,8 +117,6 @@ def facets():
     al, pal = db.aliases(c), db.prompt_aliases(c)
     out = {}
     for key, col in FILTERS.items():
-        if key == "prompt":
-            continue
         rows = c.execute(f"SELECT {col} v, COUNT(*) n FROM images WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {col}").fetchall()
         out[key] = [{"value": r["v"], "count": r["n"], "label": (al.get(("model", r["v"])) if key == "model" else None)} for r in rows]
     lc: dict[str, int] = {}
@@ -118,10 +129,21 @@ def facets():
     out["lora"] = [{"value": k, "count": v, "label": al.get(("lora", k))} for k, v in sorted(lc.items())]
     if none:
         out["lora"].insert(0, {"value": "(none)", "count": none, "label": "no LoRA"})
-    prows = c.execute("""SELECT p.hash, p.alias, p.text, COUNT(i.id) n FROM prompts p
+    prows = c.execute("""SELECT p.hash, p.alias, p.text, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
                          JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
-                         GROUP BY p.hash ORDER BY MAX(i.made_at) DESC""").fetchall()
-    out["prompt"] = [{"value": r["hash"], "count": r["n"], "label": r["alias"] or r["hash"][:8], "text": (r["text"] or "")[:160]} for r in prows]
+                         GROUP BY p.hash ORDER BY last DESC""").fetchall()
+    groups: dict[str, dict] = {}
+    out["prompt"] = []
+    for r in prows:  # prompts sharing an alias are one entry
+        if r["alias"]:
+            g = groups.get(r["alias"])
+            if g is None:
+                g = groups[r["alias"]] = {"value": "alias:" + r["alias"], "count": 0, "label": r["alias"], "text": (r["text"] or "")[:160], "members": 0}
+                out["prompt"].append(g)
+            g["count"] += r["n"]
+            g["members"] += 1
+        else:
+            out["prompt"].append({"value": r["hash"], "count": r["n"], "label": r["hash"][:8], "text": (r["text"] or "")[:160], "members": 1})
     out["counts"] = dict(c.execute("""SELECT COUNT(*) total, SUM(has_meta) with_meta, SUM(missing) missing FROM images""").fetchone())
     return out
 
@@ -177,7 +199,8 @@ def prompts():
     rows = c.execute("""SELECT p.*, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
                         LEFT JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
                         GROUP BY p.hash ORDER BY last DESC""").fetchall()
-    return [{"hash": r["hash"], "short": r["hash"][:8], "alias": r["alias"], "text": r["text"], "negative": r["negative"], "count": r["n"]} for r in rows]
+    return [{"hash": r["hash"], "short": r["hash"][:8], "alias": r["alias"], "text": r["text"], "negative": r["negative"], "count": r["n"]}
+            for r in sorted(rows, key=lambda r: (r["alias"] is None, (r["alias"] or "").lower(), -(r["last"] or 0)))]
 
 
 @app.put("/api/prompts/{h}")
@@ -188,6 +211,23 @@ def set_prompt_alias(h: str, body: AliasIn):
         raise HTTPException(404)
     c.commit()
     return {"hash": h, "alias": alias}
+
+
+class BulkAliasIn(BaseModel):
+    hashes: list[str]
+    alias: str = ""
+
+
+@app.put("/api/prompts")
+def set_prompt_alias_bulk(body: BulkAliasIn):
+    """Give several prompts one alias, so they share a folder (their file names keep their own hashes)."""
+    c = db.connect()
+    alias = naming.safe(body.alias) if body.alias.strip() else None
+    n = 0
+    for h in body.hashes:
+        n += c.execute("UPDATE prompts SET alias=? WHERE hash=?", (alias, h)).rowcount
+    c.commit()
+    return {"updated": n, "alias": alias}
 
 
 class ModelAliasIn(BaseModel):
