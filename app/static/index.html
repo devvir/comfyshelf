@@ -239,8 +239,8 @@ const FIELDS = [['model','Model'],['lora','LoRA'],['steps','Steps (S)'],['cfg','
 const LABELS = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
 const GROUPS = [['', 'none'],['prompt','prompt'],['model','model'],['lora','LoRA'],['cfg','CFG'],['steps','steps'],['seed','seed'],['sampler','sampler'],['scheduler','scheduler']];
 const st = { tab:'gallery', f:{}, q:'', sort:'new', rows:'', cols:'', thumb:200, items:[], total:0, page:0, facets:null, sel:-1, meta:'with', picked:new Set(), cardAnchor:null, modalItems:[] };
-try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of ['f','q','sort','rows','cols','thumb','tab','meta','side','dw','mw','pvw']) if (k in s) st[k] = s[k]; } catch (e) {}
-const save = () => { try { localStorage.setItem('shelf', JSON.stringify({ f:st.f, q:st.q, sort:st.sort, rows:st.rows, cols:st.cols, thumb:st.thumb, tab:st.tab, meta:st.meta, side:st.side, dw:st.dw, mw:st.mw, pvw:st.pvw })); } catch (e) {} };
+try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of ['f','q','sort','rows','cols','thumb','tab','meta','side','dw','mw','pvw','front']) if (k in s) st[k] = s[k]; } catch (e) {}
+const save = () => { try { localStorage.setItem('shelf', JSON.stringify({ f:st.f, q:st.q, sort:st.sort, rows:st.rows, cols:st.cols, thumb:st.thumb, tab:st.tab, meta:st.meta, side:st.side, dw:st.dw, mw:st.mw, pvw:st.pvw, front:st.front })); } catch (e) {} };
 const filterParams = () => { const p = new URLSearchParams(); for (const [k, vs] of Object.entries(st.f)) for (const v of vs) p.append(k, v); return p; };
 
 // ---------------- requests: only the latest one of each kind counts
@@ -630,7 +630,7 @@ async function openGen(src) {  // src: {image: id} or {prompt: hash | "alias:nam
     </div>
     <div class="form">
       ${ok ? '' : `<div class="warnbox">${esc(t.comfy.error)}. Nothing can be sent until ComfyUI is reachable.</div>`}
-      <label class="imm" style="grid-column:1/-1;display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="g_front" style="min-height:0"> <b>Immediate</b> <small style="color:var(--muted)">put these jobs at the front of ComfyUI's queue, after the one running now</small></label>
+      <label class="imm" style="grid-column:1/-1;display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="g_front" ${st.front ? 'checked' : ''} style="min-height:0"> <b>Immediate</b> <small style="color:var(--muted)">queue at the top</small></label>
       <label for="g_model">Model</label><select id="g_model" ${t.can_change_model ? '' : 'disabled title="This workflow does not load a checkpoint"'}>${optList(t.comfy.checkpoints || [], t.model_file)}</select>
       <label for="g_sampler">Sampler</label><select id="g_sampler">${optList(t.comfy.samplers || [], t.sampler)}</select>
       <label for="g_scheduler">Scheduler</label><select id="g_scheduler">${optList(t.comfy.schedulers || [], t.scheduler)}</select>
@@ -672,6 +672,7 @@ async function genPlan() {
   }
 }
 $('#gbody').addEventListener('change', e => {
+  if (e.target.id === 'g_front') { st.front = e.target.checked; save(); return; }
   if (e.target.matches('input[type=number],input[type=text]')) return;  // already planned on input; a re-plan on blur would race the Queue click
   if (e.target.id === 'g_dmd2') {  // DMD2 needs different sampler settings: suggest them, or go back to the image's own
     const on = e.target.checked, t = G.t;
