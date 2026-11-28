@@ -404,7 +404,8 @@ def job_state():
 
 # ---------------------------------------------------------------- new jobs in ComfyUI
 class GenIn(BaseModel):
-    image_id: int
+    image_id: int | None = None
+    task_id: str | None = None  # a ComfyUI task (e.g. the running one) instead of an image
     model: str | None = None
     cfg: float | None = None
     steps: int | None = None
@@ -417,21 +418,30 @@ class GenIn(BaseModel):
     front: bool = False
 
 
+def _template(c, image=None, prompt=None, task=None):
+    if task:
+        return generate.task_row(comfy_client, task)
+    return generate.template_row(c, image, prompt)
+
+
 @app.get("/api/gen/template")
-def gen_template(image: int | None = None, prompt: str | None = None):
-    """Settings of the image a new batch starts from (an image, or the newest image of a prompt / alias group)."""
+def gen_template(image: int | None = None, prompt: str | None = None, task: str | None = None):
+    """Settings a new batch starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task."""
     c = db.connect()
     try:
-        row = generate.template_row(c, image, prompt)
-        return generate.template_info(row, comfy_client)
+        info = generate.template_info(_template(c, image, prompt, task), comfy_client)
+        info["prompt_alias"] = db.prompt_aliases(c).get(info["prompt_hash"])
+        return info
     except (generate.GenError, comfymeta.ParseError, ValueError) as e:
         raise HTTPException(400, str(e))
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e))
 
 
 def _gen(body: GenIn, send: bool):
     c = db.connect()
     try:
-        row = generate.template_row(c, body.image_id)
+        row = _template(c, image=body.image_id, task=body.task_id)
         req = body.model_dump()
         if send:
             return generate.submit(c, row, req, comfy_client)
@@ -464,6 +474,19 @@ def comfy_status():
     if r["finished_now"] and not jobs.state["running"]:
         jobs.start("scan+move" if settings.auto_move else "scan", settings)
     return {"ok": True, "url": comfy_client.url, **r}
+
+
+class TaskIn(BaseModel):
+    prompt_id: str
+
+
+@app.post("/api/comfy/interrupt")
+def comfy_interrupt(body: TaskIn):
+    try:
+        comfy_client.interrupt(body.prompt_id)
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e))
+    return {"ok": True}
 
 
 @app.get("/api/comfy/preview")

@@ -40,6 +40,7 @@ class FakeComfy:
         self.preview: bytes | None = None
         self.lock = threading.Lock()
         self.counter = 0
+        self.interrupted: set[str] = set()
         threading.Thread(target=self._work, daemon=True).start()
 
     def _work(self):
@@ -58,7 +59,15 @@ class FakeComfy:
             buf = io.BytesIO()
             im.resize((112, 144)).save(buf, "WEBP")
             self.preview = buf.getvalue()
-            time.sleep(self.run_seconds)
+            t0 = time.time()
+            while time.time() - t0 < self.run_seconds and pid not in self.interrupted:
+                time.sleep(0.02)
+            if pid in self.interrupted:  # like ComfyUI: an interrupted task ends in the history with an error
+                with self.lock:
+                    self.history[pid] = {"prompt": [0, pid, graph, {}, []], "outputs": {},
+                                         "status": {"status_str": "error", "completed": False, "messages": [["execution_interrupted", {"prompt_id": pid}]]}}
+                    self.running = None
+                continue
             self.counter += 1
             info = PngInfo()
             info.add_text("prompt", json.dumps(graph))
@@ -91,8 +100,8 @@ class FakeComfy:
                     return self._json(200, {node: {"input": {"required": req}}} if node in OPTIONS else {})
                 if p == "/queue":
                     with fake.lock:
-                        run = [[0, fake.running[0], {}, {}, []]] if fake.running else []
-                        pend = [[i + 1, pid, {}, {}, []] for i, (pid, _) in enumerate(fake.pending)]
+                        run = [[0, fake.running[0], fake.running[1], {}, []]] if fake.running else []
+                        pend = [[i + 1, pid, g, {}, []] for i, (pid, g) in enumerate(fake.pending)]
                     return self._json(200, {"queue_running": run, "queue_pending": pend})
                 if p.startswith("/history/"):
                     pid = p.rsplit("/", 1)[1]
@@ -112,9 +121,14 @@ class FakeComfy:
                 self._json(404, {"error": "not found"})
 
             def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
+                if self.path == "/interrupt":
+                    with fake.lock:
+                        if fake.running and fake.running[0] == body.get("prompt_id"):
+                            fake.interrupted.add(fake.running[0])
+                    return self._json(200, {})
                 if self.path != "/prompt":
                     return self._json(404, {})
-                body = json.loads(self.rfile.read(int(self.headers["content-length"])))
                 if fake.reject:
                     return self._json(400, fake.reject)
                 pid = str(uuid.uuid4())

@@ -97,6 +97,27 @@ class Client:
         ids = lambda items: {it[1] for it in items if isinstance(it, list) and len(it) > 1}
         return ids(q.get("queue_running", [])), ids(q.get("queue_pending", []))
 
+    def running(self) -> tuple[str, dict] | None:
+        """(prompt_id, graph) of the task being executed now."""
+        for it in (self.get("/queue") or {}).get("queue_running", []):
+            if isinstance(it, list) and len(it) > 2 and isinstance(it[2], dict):
+                return it[1], it[2]
+        return None
+
+    def graph_of(self, prompt_id: str) -> dict | None:
+        """A task's workflow, while queued or running, or from the history once done."""
+        q = self.get("/queue") or {}
+        for it in q.get("queue_running", []) + q.get("queue_pending", []):
+            if isinstance(it, list) and len(it) > 2 and it[1] == prompt_id:
+                return it[2]
+        h = self.history(prompt_id)
+        p = (h or {}).get("prompt")
+        return p[2] if isinstance(p, list) and len(p) > 2 else None
+
+    def interrupt(self, prompt_id: str) -> None:
+        """Stop this task if it is the one running (ComfyUI ignores the call otherwise)."""
+        self._req("POST", "/interrupt", {"prompt_id": prompt_id})
+
     def history(self, prompt_id: str) -> dict | None:
         return (self.get(f"/history/{prompt_id}") or {}).get(prompt_id)
 

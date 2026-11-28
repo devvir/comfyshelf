@@ -42,6 +42,14 @@ def template_row(c, image_id: int | None = None, prompt: str | None = None):
     return r
 
 
+def task_row(client: comfy.Client, prompt_id: str) -> dict:
+    """A ComfyUI task (running, queued or finished) as a template, like an image row."""
+    graph = client.graph_of(prompt_id)
+    if not graph:
+        raise GenError("that task is no longer in ComfyUI")
+    return {"id": None, "prompt_id": prompt_id, "graph_json": json.dumps(graph)}
+
+
 def dmd2_from_options(opts: dict | None) -> str | None:
     return next((l for l in (opts or {}).get("loras", []) if workflow.DMD2.search(l)), None)
 
@@ -57,10 +65,11 @@ def template_info(row, client: comfy.Client) -> dict:
         opts, err = None, str(e)
     loras = [{"name": l["short"], "file": l["name"], "strength": l.get("strength_model"), "dmd2": bool(workflow.DMD2.search(l["name"]))} for l in meta["loras"]]
     return {
-        "image_id": row["id"], "model_file": meta["model_file"], "model": meta["model"],
+        "image_id": row["id"], "task_id": row["prompt_id"] if isinstance(row, dict) else None, "model_file": meta["model_file"], "model": meta["model"],
         "seed": meta["seed"], "cfg": meta["cfg"], "steps": meta["steps"], "sampler": meta["sampler"], "scheduler": meta["scheduler"],
         "positive": meta["positive"], "negative": meta["negative"], "prompt_hash": meta["prompt_hash"], "loras": loras,
-        "has_dmd2": bool(d2), "can_change_model": workflow.loader_id(graph, sid) is not None,
+        "has_dmd2": bool(d2), "can_change_model": workflow.loader_id(graph, sid) is not None, "denoise": meta["denoise"],
+        "graph_nodes": len(graph),
         "dmd2_available": bool(d2) or bool(dmd2_from_options(opts)),
         "comfy": {"ok": opts is not None, "error": err, "url": client.url, **(opts or {})},
     }
@@ -200,6 +209,7 @@ def refresh(c, client: comfy.Client) -> dict:
     """Update our submissions from ComfyUI's queue and history. Returns queue sizes and how many just finished."""
     running, pending = client.queue()
     in_queue = running | pending
+    running_id = next(iter(running), None)
     finished = 0
     for r in c.execute("SELECT id, prompt_id FROM submissions WHERE status='queued'").fetchall():
         if r["prompt_id"] in in_queue:
@@ -218,4 +228,4 @@ def refresh(c, client: comfy.Client) -> dict:
     c.commit()
     ours = c.execute("SELECT COUNT(*) FROM submissions WHERE status='queued'").fetchone()[0]
     failed = c.execute("SELECT COUNT(*) FROM submissions WHERE status='error' AND created > ?", (time.time() - 86400,)).fetchone()[0]
-    return {"running": len(running), "pending": len(pending), "ours": ours, "finished_now": finished, "failed_24h": failed}
+    return {"running": len(running), "pending": len(pending), "running_id": running_id, "ours": ours, "finished_now": finished, "failed_24h": failed}

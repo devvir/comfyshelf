@@ -161,14 +161,14 @@ table.list tr.unnamed td.m{color:var(--hash)}
 #gen .plan small{color:var(--muted)}
 .warnbox{background:#3a1f1c;border:1px solid #6b2a24;color:#ffcdc6;border-radius:6px;padding:8px 10px;font-size:13px;grid-column:1/-1}
 #comfy{cursor:pointer}#comfy.off{opacity:.6}
-#pv{position:fixed;right:16px;bottom:16px;width:var(--pvw,300px);background:#1b1b1b;border:1px solid #3a3a3a;border-radius:10px;box-shadow:0 12px 32px #000a;z-index:7;display:none;overflow:hidden}
+#pv{position:fixed;right:calc(var(--dright,0px) + 16px);bottom:16px;width:var(--pvw,300px);background:#1b1b1b;border:1px solid #3a3a3a;border-radius:10px;box-shadow:0 12px 32px #000a;z-index:7;display:none;overflow:hidden}
 #pv.open{display:block}
 #pv .grip{position:absolute;left:0;top:0;width:18px;height:18px;cursor:nwse-resize;z-index:1;touch-action:none;border-left:3px solid #666;border-top:3px solid #666;border-top-left-radius:10px}
 #pv .grip:hover,#pv .grip.drag,#pv .grip:focus-visible{border-color:var(--acc);outline:none}
 #pv header{padding:6px 8px 6px 12px;gap:8px;font-size:13px;background:#222}
 #pv header button{min-height:26px;padding:2px 8px}
 #pv .pimg{display:grid;place-items:center;min-height:120px;background:#0c0c0c}
-#pvmin{position:fixed;right:16px;bottom:16px;z-index:7;display:flex;gap:6px;align-items:center;border-radius:999px;padding:4px 14px;min-height:32px;background:#1b1b1b;border:1px solid #3a3a3a;box-shadow:0 6px 18px #0008;font-size:13px}
+#pvmin{position:fixed;right:calc(var(--dright,0px) + 16px);bottom:16px;z-index:7;display:flex;gap:6px;align-items:center;border-radius:999px;padding:4px 14px;min-height:32px;background:#1b1b1b;border:1px solid #3a3a3a;box-shadow:0 6px 18px #0008;font-size:13px}
 #pvmin.busy{border-color:var(--acc);color:var(--acc)}
 #pvmin[hidden]{display:none}
 #pv img{width:100%;display:block}
@@ -213,9 +213,9 @@ table.list tr.unnamed td.m{color:var(--hash)}
 </div></div>
 <datalist id="aliaslist"></datalist>
 <div id="gen" class="overlay" role="dialog" aria-modal="true" aria-labelledby="gtitle"><div class="box">
-  <header><b id="gtitle">New jobs</b><span class="sp"></span><small id="gsub" style="color:var(--muted)"></small></header>
+  <header><b id="gtitle">New task</b><span class="sp"></span><small id="gsub" style="color:var(--muted)"></small></header>
   <div class="body" id="gbody"></div>
-  <footer><span class="plan" id="gplan"></span><button id="gcancel">Cancel</button><button id="gsend" class="primary" disabled title="Shift+click: queue at the top">Queue</button></footer>
+  <footer><span class="plan" id="gplan"></span><button id="gcancel">Close</button><button id="gsend" class="primary" disabled title="Shift+click: queue at the top">Queue</button></footer>
 </div></div>
 <div id="pv" aria-label="Live preview"><div class="grip" role="separator" aria-label="Resize preview" tabindex="0" title="Drag to resize, double-click to reset"></div><header><b>Live preview</b><span id="pvq" style="color:var(--muted)"></span><span class="sp"></span><button id="pvclose" aria-label="Minimise preview" title="Minimise to the corner">–</button></header>
   <div class="pimg" id="pvimg"><div class="pmsg">Waiting for ComfyUI…</div></div></div>
@@ -528,6 +528,12 @@ $('#view').addEventListener('click', e => {
   openDetail(i);
 });
 
+$('#view').addEventListener('dblclick', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const it = st.items[+c.dataset.i];
+  if (it?.has_meta) openGen({ image: it.id });
+});
+
 // ---------------- context menu
 const ctx = $('#ctx');
 function closeCtx() { ctx.classList.remove('open'); }
@@ -561,7 +567,7 @@ $('#view').addEventListener('contextmenu', e => {
   const E = [];
   if (it.has_meta) {
     const pv = it.prompt_alias ? 'alias:' + it.prompt_alias : it.prompt_hash;
-    E.push({ label: 'New jobs from this image...', run: () => openGen({ image: it.id }) }, '-');
+    E.push({ label: 'New task...', run: () => openGen({ image: it.id }) }, '-');
     E.push({ h: 'Show only' },
       ...(it.prompt_alias ? [{ label: `Prompt group “${it.prompt_alias}”`, run: only('prompt', pv) },
                              { label: `Exact prompt #${it.prompt_hash.slice(0, 8)}`, run: only('prompt', it.prompt_hash) }]
@@ -612,7 +618,7 @@ async function doAction(act, ids) {
 const G = { t: null, ctl: null };
 const errText = e => { try { return JSON.parse(e.message).detail || e.message; } catch (x) { return e.message; } };
 const optList = (arr, cur) => (arr.includes(cur) || cur == null ? arr : [cur, ...arr]).map(v => `<option ${v === cur ? 'selected' : ''} value="${esc(v)}">${esc(v)}</option>`).join('');
-async function openGen(src) {  // src: {image: id} or {prompt: hash | "alias:name"}
+async function openGen(src) {  // src: {image: id}, {prompt: hash | "alias:name"} or {task: ComfyUI prompt_id}
   $('#gbody').innerHTML = '<p style="color:var(--muted)">Loading…</p>'; $('#gplan').textContent = ''; $('#gsend').disabled = true; $('#gsend').textContent = 'Queue';
   $('#gsub').textContent = '';
   $('#gen').classList.add('open');
@@ -621,9 +627,9 @@ async function openGen(src) {  // src: {image: id} or {prompt: hash | "alias:nam
   catch (e) { $('#gbody').innerHTML = `<div class="warnbox">${esc(errText(e))}</div>`; return; }
   G.t = t; G.seedPicked = false;
   const ok = t.comfy.ok, d2 = t.loras.find(l => l.dmd2);
-  $('#gsub').textContent = `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
+  $('#gsub').textContent = t.task_id ? 'from the running task' : `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   $('#gbody').innerHTML = `<div>
-      <div class="src"><img src="/thumb/${t.image_id}" alt=""><div style="font-size:13px;line-height:1.6">${esc(t.model)}<br>seed ${t.seed} · CFG ${num(t.cfg)} · ${t.steps} steps<br>${esc(t.sampler)} | ${esc(t.scheduler)}</div></div>
+      <div class="src"><img src="${t.image_id ? '/thumb/' + t.image_id : (pvUrl || '/api/comfy/preview')}" alt=""><div style="font-size:13px;line-height:1.6">${esc(t.model)}<br>seed ${t.seed} · CFG ${num(t.cfg)} · ${t.steps} steps<br>${esc(t.sampler)} | ${esc(t.scheduler)}</div></div>
       <h4>Positive</h4><div class="txt">${esc(t.positive)}</div>
       <h4>Negative</h4><div class="txt">${esc(t.negative || '—')}</div>
       <h4>LoRAs</h4>${t.loras.filter(l => !l.dmd2).map(l => `<div class="lora">${esc(l.name)} <small style="color:var(--muted)">${num(l.strength)}</small></div>`).join('') || '<div class="lora" style="color:var(--muted)">none besides DMD2</div>'}
@@ -649,7 +655,7 @@ async function openGen(src) {  // src: {image: id} or {prompt: hash | "alias:nam
 function genReq() {
   const t = G.t, v = id => $('#' + id).value;
   const mode = document.querySelector('input[name=gseed]:checked').value;
-  return { image_id: t.image_id, model: t.can_change_model ? v('g_model') : null, sampler: v('g_sampler'), scheduler: v('g_scheduler'),
+  return { image_id: t.image_id, task_id: t.task_id, model: t.can_change_model ? v('g_model') : null, sampler: v('g_sampler'), scheduler: v('g_scheduler'),
     cfg: parseFloat(v('g_cfg')), steps: parseInt(v('g_steps'), 10), dmd2: $('#g_dmd2').checked,
     seed_mode: mode, seed_spec: v('g_list'), count: parseInt(v('g_random'), 10) || 1 };
 }
@@ -718,15 +724,15 @@ $('#gsend').onclick = async e => {
   try {
     const r = await api('/api/gen/submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...genReq(), front }) });
     if (r.error && !r.sent) { $('#gplan').innerHTML = `<span style="color:var(--bad)">${esc(r.error)}</span>`; $('#gsend').disabled = false; return; }
-    const skipped = r.skipped_existing + r.skipped_queued;
-    closeGen();
+    const skipped = r.skipped_existing + r.skipped_queued;  // the window stays open for the next variation
     toast(`Queued ${r.sent} job${r.sent === 1 ? '' : 's'}${front ? ' at the top' : ''}${skipped ? `, skipped ${skipped}` : ''}${r.error ? `. Stopped early: ${r.error}` : ''}`);
-    pvClosedByUser = false; openPreview(); pollComfy();
+    if (!pvOpen && !pvClosedByUser) openPreview();
+    pollComfy(); genPlan();
   } catch (e) { $('#gplan').innerHTML = `<span style="color:var(--bad)">${esc(errText(e))}</span>`; $('#gsend').disabled = false; }
 };
 
 // ---------------- ComfyUI queue + live preview (ComfyUI-bleh's /bleh/last_preview)
-let comfyT, pvOpen = false, pvClosedByUser = false, lastQ = 0, pvTimer = null, pvEtag = null, pvUrl = null;
+let comfyT, pvOpen = false, pvClosedByUser = false, lastQ = 0, pvTimer = null, pvEtag = null, pvUrl = null, runningId = null;
 async function pollComfy() {
   clearTimeout(comfyT);
   let s; try { s = await api('/api/comfy/status'); } catch (e) { s = { ok: false, error: e.message }; }
@@ -734,6 +740,7 @@ async function pollComfy() {
   if (!s.ok) { el.textContent = 'ComfyUI offline'; el.title = s.error || ''; el.classList.add('off'); lastQ = 0; }
   else {
     const q = s.running + s.pending;
+    runningId = s.running_id || null;
     el.classList.remove('off');
     el.textContent = q ? `ComfyUI: ${q} queued${s.ours ? ` (${s.ours} from here)` : ''}` : 'ComfyUI idle';
     el.title = `${s.url}. Click for the live preview.` + (s.failed_24h ? `\n${s.failed_24h} job(s) sent from here failed in the last 24 h.` : '');
@@ -761,6 +768,7 @@ async function pollPreview() {
       if (pvUrl) URL.revokeObjectURL(pvUrl);
       pvUrl = URL.createObjectURL(b);
       $('#pvimg').innerHTML = `<img src="${pvUrl}" alt="Latest preview">`;
+      if ($('#detail').dataset.task) $('#taskimg')?.setAttribute('src', pvUrl);  // the side panel shows the running task live
     } else if (r.status === 204) { $('#pvimg').innerHTML = '<div class="pmsg">No preview yet: one appears while ComfyUI samples.</div>'; next = 1500; }
     else if (r.status !== 304) {
       let msg = 'No preview'; try { msg = (await r.json()).detail || msg; } catch (e) {}
@@ -774,6 +782,35 @@ $('#comfy').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preve
 $('#pvclose').onclick = closePreview;
 $('#pvmin').onclick = () => { pvClosedByUser = false; openPreview(); };
 
+async function cancelTask(id) {
+  if (!id) return toast('Nothing running');
+  try { await api('/api/comfy/interrupt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt_id: id }) }); toast('Task cancelled'); pollComfy(); }
+  catch (e) { toast(errText(e)); }
+}
+async function openTaskDetail(id) {  // the running task in the side panel, with its settings, before it has an image
+  if (!id) return toast('Nothing running');
+  let t; try { t = await api('/api/gen/template?task=' + encodeURIComponent(id)); } catch (e) { return toast(errText(e)); }
+  const kv = [['steps (S)', num(t.steps)], ['seed (Z)', num(t.seed)], ['cfg', num(t.cfg)], ['sampler', t.sampler], ['scheduler', t.scheduler], ['denoise', num(t.denoise)],
+    ['model', t.model], ['loras', t.loras.map(l => `${l.name} (${num(l.strength)})`).join('\n') || '—'], ['task', id.slice(0, 8)]];
+  $('#detail').innerHTML = `<div class="edge" role="separator" aria-label="Resize panel" tabindex="0"></div><div class="img"><img id="taskimg" src="${pvUrl || '/api/comfy/preview'}" alt="Running task preview"><div class="nav"><button data-nav="0" title="Close (Esc)">Close</button></div></div>
+    <div class="split" role="separator" aria-label="Resize details" tabindex="0"></div><div class="meta"><h4 style="margin-top:0">Running in ComfyUI</h4><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <h4>Prompt ${t.prompt_alias ? `<span class="al">${esc(t.prompt_alias)}</span>` : `<span class="hs">#${esc(t.prompt_hash.slice(0, 8))}</span>`}</h4>
+    <h4>Positive</h4><div class="txt">${esc(t.positive)}</div><h4>Negative</h4><div class="txt">${esc(t.negative || '—')}</div>
+    <div class="row" style="flex-wrap:wrap"><button id="gennew" class="primary">New task...</button><button id="canceltask" class="danger">Cancel task</button></div></div>`;
+  Object.assign($('#detail').dataset, { task: id, id: '', h: t.prompt_hash || '', alias: t.prompt_alias || '' });
+  $('#detail').classList.add('open');
+  bindDetailHandles();
+}
+$('#pvimg').addEventListener('dblclick', () => runningId ? openGen({ task: runningId }) : toast('Nothing running'));
+$('#pvimg').addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (!runningId) return showCtx(e.clientX, e.clientY, [{ h: 'Nothing running' }]);
+  const id = runningId;
+  showCtx(e.clientX, e.clientY, [{ label: 'New task...', run: () => openGen({ task: id }) },
+    { label: 'Cancel this task', danger: true, run: () => cancelTask(id) },
+    { label: 'Show in side panel', run: () => openTaskDetail(id) }]);
+});
+
 // right-click on a prompt in the filters
 document.addEventListener('contextmenu', e => {
   const it = e.target.closest('[data-list="prompt"] [data-v]');
@@ -782,7 +819,7 @@ document.addEventListener('contextmenu', e => {
   const o = findPrompt(it.dataset.v); if (!o) return;
   const name = o.alias ? `“${o.alias}”` : `#${o.label}`;
   showCtx(e.clientX, e.clientY, [{ h: o.alias ? `Prompt group ${name}` : `Prompt ${name}` },
-    { label: 'New jobs from its newest image...', run: () => openGen({ prompt: o.value }) },
+    { label: 'New task from its newest image...', run: () => openGen({ prompt: o.value }) },
     { label: o.alias ? 'Rename...' : 'Name...', run: () => editAlias(it) },
     { label: 'Show only this', run: () => { delete anchor.prompt; setSel('prompt', [o.value]); } }]);
 });
@@ -804,13 +841,14 @@ async function openDetail(i) {
       <div class="row"><input id="palias" list="aliaslist" value="${esc(d.prompt_alias || '')}" placeholder="name this prompt"><button id="psave" data-h="${esc(d.prompt_hash)}">Save</button></div>` : ''}
     <h4>Positive</h4><div class="txt">${esc(d.positive || d.parse_error || '—')}</div>
     <h4>Negative</h4><div class="txt">${esc(d.negative || '—')}</div>
-    <h4>ComfyUI</h4><div class="row"><button id="gennew" class="primary" ${d.has_meta ? '' : 'disabled'}>New jobs from this image...</button></div>
+    <h4>ComfyUI</h4><div class="row"><button id="gennew" class="primary" ${d.has_meta ? '' : 'disabled'} title="Or double-click the image">New task...</button></div>
     <h4>Show</h4><div class="row" style="flex-wrap:wrap"><button id="sameprompt" ${d.prompt_hash ? '' : 'disabled'}>Only this prompt</button>${named ? `<button id="samealias" data-a="${esc(d.prompt_alias)}">All of “${esc(d.prompt_alias)}”</button>` : ''}<a href="/file/${d.id}" target="_blank" rel="noopener" style="color:var(--acc2)">Open full size</a></div>
     <details id="graphbox"><summary style="cursor:pointer;color:var(--muted);margin-top:14px">Full graph (${d.graph_nodes} nodes)</summary><div class="txt" id="graphtxt">loading…</div></details></div>`;
   $('#detail').classList.add('open');
   bindDetailHandles();
   $('#detail').dataset.h = d.prompt_hash || '';
   $('#detail').dataset.id = d.id;
+  $('#detail').dataset.task = '';
   $('#detail').dataset.alias = d.prompt_alias || '';
   $('#graphbox').addEventListener('toggle', async ev => {
     if (!ev.target.open || ev.target.dataset.done) return;
@@ -818,12 +856,18 @@ async function openDetail(i) {
     $('#graphtxt').textContent = JSON.stringify(await api(`/api/images/${d.id}/graph`), null, 1);
   });
 }
+$('#detail').addEventListener('dblclick', e => {
+  if (!e.target.closest('.img img')) return;
+  const D = $('#detail').dataset;
+  if (D.task) openGen({ task: D.task }); else if (D.id) openGen({ image: +D.id });
+});
 $('#detail').addEventListener('click', async e => {
   const n = e.target.closest('[data-nav]');
   if (n) { const v = +n.dataset.nav; if (!v) { $('#detail').classList.remove('open'); return; } return openDetail(Math.max(0, Math.min(st.items.length - 1, st.sel + v))); }
   const D = $('#detail').dataset;
   if (e.target.id === 'psave') { const old = D.alias ? 'alias:' + D.alias : D.h; await saveAlias([D.h], $('#palias').value.trim(), [old]); e.target.textContent = 'Saved'; }
-  if (e.target.id === 'gennew') return openGen({ image: +D.id });
+  if (e.target.id === 'gennew') return D.task ? openGen({ task: D.task }) : openGen({ image: +D.id });
+  if (e.target.id === 'canceltask') { await cancelTask(D.task); return; }
   if (e.target.id === 'samealias') { st.f = { prompt: ['alias:' + e.target.dataset.a] }; save(); $('#detail').classList.remove('open'); loadFacets(); loadImages(); }
   if (e.target.id === 'sameprompt') { st.f = { prompt: [D.h] }; save(); $('#detail').classList.remove('open'); loadFacets(); loadImages(); }
 });
@@ -875,7 +919,7 @@ document.addEventListener('keydown', e => {
     if ($('#detail').classList.contains('open')) return $('#detail').classList.remove('open');
     if (st.picked.size) { st.picked.clear(); return markCards(); }
   }
-  if (!$('#detail').classList.contains('open')) return;
+  if (!$('#detail').classList.contains('open') || $('#detail').dataset.task) return;
   if (e.key === 'ArrowRight') openDetail(Math.min(st.items.length - 1, st.sel + 1));
   if (e.key === 'ArrowLeft') openDetail(Math.max(0, st.sel - 1));
 });
@@ -910,7 +954,13 @@ function bindDetailHandles() {  // the image panel is redrawn per image, so its 
   resizable($('#detail .edge'), () => $('#detail').offsetWidth, setDw, 980, -1);
   resizable($('#detail .split'), () => $('#detail .meta').offsetWidth, setMw, 340, -1);
 }
-addEventListener('resize', () => { setDw(st.dw); setPvw(st.pvw); });
+addEventListener('resize', () => { setDw(st.dw); setPvw(st.pvw); dockLeftOfDetail(); });
+// the live preview sits left of the side panel while it is open, so it never covers its buttons
+function dockLeftOfDetail() {
+  const open = $('#detail').classList.contains('open') && innerWidth > 800;
+  document.documentElement.style.setProperty('--dright', open ? $('#detail').offsetWidth + 'px' : '0px');
+}
+new MutationObserver(dockLeftOfDetail).observe($('#detail'), { attributes: true, attributeFilter: ['class', 'style'] });
 
 // ---------------- jobs
 let wasRunning = false, pollT, lastFinished = null;

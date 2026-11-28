@@ -160,3 +160,29 @@ def test_same_seed_with_other_settings(env):
     assert generate.plan(c, row, {"seed_mode": "same"})["exist"] == [123456]           # unchanged: already there
     p = generate.plan(c, row, {"seed_mode": "same", "cfg": 1.5})
     assert [j["seed"] for j in p["send"]] == [123456]
+
+
+def test_running_task_as_template_and_cancel(env):
+    root, fc, client = env
+    c = db.connect()
+    fc.run_seconds = 3
+    generate.submit(c, _template(), {"seed_mode": "list", "seed_spec": "4000"}, client)
+    for _ in range(50):
+        if client.running():
+            break
+        time.sleep(0.05)
+    pid, g = client.running()
+    row = generate.task_row(client, pid)
+    info = generate.template_info(row, client)
+    assert info["seed"] == 4000 and info["task_id"] == pid and info["image_id"] is None
+    p = generate.plan(c, row, {"seed_mode": "same", "cfg": 2.5})
+    assert [j["seed"] for j in p["send"]] == [4000]
+    client.interrupt(pid)
+    for _ in range(100):
+        if client.running() is None:
+            break
+        time.sleep(0.05)
+    assert client.running() is None
+    generate.refresh(c, client)
+    assert c.execute("SELECT status FROM submissions WHERE prompt_id=?", (pid,)).fetchone()[0] == "error"
+    assert generate.task_row(client, pid)["graph_json"]  # still readable from the history
