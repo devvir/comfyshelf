@@ -8,6 +8,7 @@
 """
 import argparse
 import sys
+from pathlib import Path
 
 from . import config, db
 
@@ -31,7 +32,9 @@ def main(argv=None):
     cmd = a.cmd or "serve"
     if cmd == "serve":
         import uvicorn
-        uvicorn.run("app.web:app", host="0.0.0.0", port=s.port, log_level="info")
+        # reloads itself when a file under app/ changes (the repo's app/ is mounted in Docker)
+        uvicorn.run("app.web:app", host="0.0.0.0", port=s.port, log_level="info",
+                    reload=True, reload_dirs=[str(Path(__file__).parent)])
     elif cmd == "scan":
         from .scanner import scan
         scan(s.scan_dirs, s.exclude_names)

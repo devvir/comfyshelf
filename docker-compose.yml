@@ -11,6 +11,8 @@ services:
       SCAN_DIRS: /images
       APP_DATA_DIR: /data
     volumes:
+      # the code runs from the repo: after `git pull` the server reloads by itself
+      - ./app:/srv/app:ro
       - ${IMAGES_DIR:?set IMAGES_DIR in .env}:/images
       - ${DATA_DIR:-./data}:/data
     # local only: open http://localhost:PORT on this machine

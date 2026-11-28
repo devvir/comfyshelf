@@ -23,7 +23,11 @@ mkdir -p data             # so it is owned by you, not root
 docker compose up -d --build
 ```
 
-Open http://localhost:8765. With `AUTO_SCAN_MINUTES` set, new images are indexed on their own; **Preview move** shows the plan, **Move** applies it.
+Open http://localhost:8765.
+
+**Updating:** `git pull`. The container runs the code straight from the repo's `app/` folder and the server restarts itself when a file changes; for the page, refresh the browser. Only a change to `requirements.txt` or the Dockerfile needs `docker compose up -d --build`. A restart stops a running scan or move; each file's move and database update happen together, so just press the button again.
+
+With `AUTO_SCAN_MINUTES` set, new images are indexed on their own; **Preview move** shows the plan, **Move** applies it.
 
 Command line inside the container:
 
