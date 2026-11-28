@@ -119,8 +119,11 @@ class FakeComfy:
                     return self._json(400, fake.reject)
                 pid = str(uuid.uuid4())
                 fake.received.append(body["prompt"])
-                with fake.lock:
-                    fake.pending.append((pid, body["prompt"]))
+                with fake.lock:  # like ComfyUI: "front" jobs go ahead of everything waiting
+                    if body.get("front"):
+                        fake.pending.insert(0, (pid, body["prompt"]))
+                    else:
+                        fake.pending.append((pid, body["prompt"]))
                 self._json(200, {"prompt_id": pid, "number": len(fake.received), "node_errors": {}})
 
         return H

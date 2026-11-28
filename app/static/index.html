@@ -167,6 +167,9 @@ table.list tr.unnamed td.m{color:var(--hash)}
 #pv header{padding:6px 8px 6px 12px;gap:8px;font-size:13px;background:#222}
 #pv header button{min-height:26px;padding:2px 8px}
 #pv .pimg{display:grid;place-items:center;min-height:120px;background:#0c0c0c}
+#pvmin{position:fixed;right:16px;bottom:16px;z-index:7;display:flex;gap:6px;align-items:center;border-radius:999px;padding:4px 14px;min-height:32px;background:#1b1b1b;border:1px solid #3a3a3a;box-shadow:0 6px 18px #0008;font-size:13px}
+#pvmin.busy{border-color:var(--acc);color:var(--acc)}
+#pvmin[hidden]{display:none}
 #pv img{width:100%;display:block}
 #pv .pmsg{color:var(--muted);font-size:12.5px;padding:14px;text-align:center}
 @media(max-width:800px){#gen .body{grid-template-columns:minmax(0,1fr)}}
@@ -213,8 +216,9 @@ table.list tr.unnamed td.m{color:var(--hash)}
   <div class="body" id="gbody"></div>
   <footer><span class="plan" id="gplan"></span><button id="gcancel">Cancel</button><button id="gsend" class="primary" disabled>Queue</button></footer>
 </div></div>
-<div id="pv" aria-label="Live preview"><div class="grip" role="separator" aria-label="Resize preview" tabindex="0" title="Drag to resize, double-click to reset"></div><header><b>Live preview</b><span id="pvq" style="color:var(--muted)"></span><span class="sp"></span><button id="pvclose" aria-label="Close preview">✕</button></header>
+<div id="pv" aria-label="Live preview"><div class="grip" role="separator" aria-label="Resize preview" tabindex="0" title="Drag to resize, double-click to reset"></div><header><b>Live preview</b><span id="pvq" style="color:var(--muted)"></span><span class="sp"></span><button id="pvclose" aria-label="Minimise preview" title="Minimise to the corner">–</button></header>
   <div class="pimg" id="pvimg"><div class="pmsg">Waiting for ComfyUI…</div></div></div>
+<button id="pvmin" title="Show the live preview">▴ Preview <span id="pvminq"></span></button>
 <div id="ctx" role="menu"></div>
 <div id="toast" role="status"></div>
 <div id="log"><header><b>Job log</b><span class="sp"></span><button id="bLogClose">Close</button></header><pre id="logtxt"></pre></div>
@@ -626,6 +630,7 @@ async function openGen(src) {  // src: {image: id} or {prompt: hash | "alias:nam
     </div>
     <div class="form">
       ${ok ? '' : `<div class="warnbox">${esc(t.comfy.error)}. Nothing can be sent until ComfyUI is reachable.</div>`}
+      <label class="imm" style="grid-column:1/-1;display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="g_front" style="min-height:0"> <b>Immediate</b> <small style="color:var(--muted)">put these jobs at the front of ComfyUI's queue, after the one running now</small></label>
       <label for="g_model">Model</label><select id="g_model" ${t.can_change_model ? '' : 'disabled title="This workflow does not load a checkpoint"'}>${optList(t.comfy.checkpoints || [], t.model_file)}</select>
       <label for="g_sampler">Sampler</label><select id="g_sampler">${optList(t.comfy.samplers || [], t.sampler)}</select>
       <label for="g_scheduler">Scheduler</label><select id="g_scheduler">${optList(t.comfy.schedulers || [], t.scheduler)}</select>
@@ -646,7 +651,7 @@ function genReq() {
   const mode = document.querySelector('input[name=gseed]:checked').value;
   return { image_id: t.image_id, model: t.can_change_model ? v('g_model') : null, sampler: v('g_sampler'), scheduler: v('g_scheduler'),
     cfg: parseFloat(v('g_cfg')), steps: parseInt(v('g_steps'), 10), dmd2: $('#g_dmd2').checked,
-    seed_mode: mode, seed_spec: v('g_list'), count: parseInt(mode === 'random' ? v('g_random') : v('g_next'), 10) || 1 };
+    seed_mode: mode, seed_spec: v('g_list'), count: parseInt(mode === 'random' ? v('g_random') : v('g_next'), 10) || 1, front: $('#g_front').checked };
 }
 let gT;
 function genPlanSoon() { clearTimeout(gT); $('#gplan').innerHTML = '<small>checking…</small>'; gT = setTimeout(genPlan, 250); }  // Queue stays usable: the server re-checks on submit
@@ -699,7 +704,7 @@ $('#gsend').onclick = async () => {
     if (r.error && !r.sent) { $('#gplan').innerHTML = `<span style="color:var(--bad)">${esc(r.error)}</span>`; $('#gsend').disabled = false; return; }
     const skipped = r.skipped_existing + r.skipped_queued;
     closeGen();
-    toast(`Queued ${r.sent} job${r.sent === 1 ? '' : 's'} in ComfyUI${skipped ? `, skipped ${skipped}` : ''}${r.error ? `. Stopped early: ${r.error}` : ''}`);
+    toast(`Queued ${r.sent} job${r.sent === 1 ? '' : 's'} ${genReq().front ? 'at the front of' : 'in'} ComfyUI${skipped ? `, skipped ${skipped}` : ''}${r.error ? `. Stopped early: ${r.error}` : ''}`);
     pvClosedByUser = false; openPreview(); pollComfy();
   } catch (e) { $('#gplan').innerHTML = `<span style="color:var(--bad)">${esc(errText(e))}</span>`; $('#gsend').disabled = false; }
 };
@@ -717,14 +722,16 @@ async function pollComfy() {
     el.textContent = q ? `ComfyUI: ${q} queued${s.ours ? ` (${s.ours} from here)` : ''}` : 'ComfyUI idle';
     el.title = `${s.url}. Click for the live preview.` + (s.failed_24h ? `\n${s.failed_24h} job(s) sent from here failed in the last 24 h.` : '');
     $('#pvq').textContent = q ? `· ${q} queued` : '· idle';
+    $('#pvminq').textContent = q ? `· ${q} queued` : '';
+    $('#pvmin').classList.toggle('busy', !!q);
     if (q && s.ours && !pvOpen && !pvClosedByUser) openPreview();
     if (q && !lastQ && pvOpen) pollPreview();  // speed up again when work starts
     lastQ = q;
   }
   comfyT = setTimeout(pollComfy, s.ok && lastQ ? 2000 : 6000);
 }
-function openPreview() { pvOpen = true; $('#pv').classList.add('open'); pollPreview(); }
-function closePreview() { pvOpen = false; pvClosedByUser = true; $('#pv').classList.remove('open'); clearTimeout(pvTimer); }
+function openPreview() { pvOpen = true; $('#pv').classList.add('open'); $('#pvmin').hidden = true; pollPreview(); }
+function closePreview() { pvOpen = false; pvClosedByUser = true; $('#pv').classList.remove('open'); $('#pvmin').hidden = false; clearTimeout(pvTimer); }  // minimise, never gone
 async function pollPreview() {
   clearTimeout(pvTimer);
   if (!pvOpen) return;
@@ -749,6 +756,7 @@ async function pollPreview() {
 $('#comfy').onclick = () => pvOpen ? closePreview() : (pvClosedByUser = false, openPreview());
 $('#comfy').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#comfy').click(); } };
 $('#pvclose').onclick = closePreview;
+$('#pvmin').onclick = () => { pvClosedByUser = false; openPreview(); };
 
 // right-click on a prompt in the filters
 document.addEventListener('contextmenu', e => {

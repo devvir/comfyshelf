@@ -140,3 +140,15 @@ def test_template_info_lists_options(env):
     assert info["loras"][0]["dmd2"] and info["can_change_model"]
     dead = generate.template_info(_template(), comfy.Client("http://127.0.0.1:9"))
     assert not dead["comfy"]["ok"] and "not reachable" in dead["comfy"]["error"]
+
+
+def test_front_of_queue_keeps_seed_order(env):
+    root, fc, client = env
+    c = db.connect()
+    fc.run_seconds = 0.5
+    row = _template()
+    generate.submit(c, row, {"seed_mode": "list", "seed_spec": "500-502"}, client)      # tail
+    time.sleep(0.1)                                                                       # 500 starts running
+    generate.submit(c, row, {"seed_mode": "list", "seed_spec": "900-902", "front": True}, client)
+    order = [g["18"]["inputs"]["seed"] for _, g in fc.pending]
+    assert order == [900, 901, 902, 501, 502]

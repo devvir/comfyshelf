@@ -177,9 +177,11 @@ def plan(c, row, req: dict, client: comfy.Client | None = None) -> dict:
 def submit(c, row, req: dict, client: comfy.Client) -> dict:
     p = plan(c, row, req, client)
     sent, ids, error = 0, [], None
-    for job in p["send"]:
+    front = bool(req.get("front"))
+    # each job sent to the front goes ahead of the previous ones: send in reverse to keep the seed order
+    for job in (reversed(p["send"]) if front else p["send"]):
         try:
-            pid = client.queue_prompt(job["graph"])
+            pid = client.queue_prompt(job["graph"], front=front)
         except comfy.ComfyError as e:
             error = str(e)
             break

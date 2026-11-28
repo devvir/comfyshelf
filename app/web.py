@@ -414,6 +414,7 @@ class GenIn(BaseModel):
     seed_mode: str = "list"
     seed_spec: str = ""
     count: int = 10
+    front: bool = False
 
 
 @app.get("/api/gen/template")

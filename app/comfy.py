@@ -82,8 +82,12 @@ class Client:
         }
 
     # ---- jobs
-    def queue_prompt(self, graph: dict) -> str:
-        r = self._req("POST", "/prompt", {"prompt": graph, "client_id": CLIENT_ID})
+    def queue_prompt(self, graph: dict, front: bool = False) -> str:
+        """front: ahead of everything waiting (not the job already running)."""
+        body = {"prompt": graph, "client_id": CLIENT_ID}
+        if front:
+            body["front"] = True
+        r = self._req("POST", "/prompt", body)
         if r.get("node_errors"):
             raise ComfyError("ComfyUI rejected the workflow: " + describe_error(r))
         return r["prompt_id"]
