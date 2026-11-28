@@ -22,13 +22,28 @@ header h1{font-size:18px;margin:0 8px 0 0;letter-spacing:-.01em}
 .sp{flex:1}
 .job{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
 .bar{width:120px;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0}
-main{display:grid;grid-template-columns:300px minmax(0,1fr);overflow:hidden}
-main.full{grid-template-columns:minmax(0,1fr)}main.full aside{display:none}
-aside{border-right:1px solid var(--line);overflow:auto;padding:12px 14px 40px;background:var(--panel)}
+main{display:grid;grid-template-columns:var(--side,300px) 6px minmax(0,1fr);overflow:hidden}
+main.full{grid-template-columns:minmax(0,1fr)}main.full aside,main.full #resizer{display:none}
+aside{overflow:auto;padding:12px 14px 40px;background:var(--panel)}
+#resizer{cursor:col-resize;background:var(--line);border-inline:2px solid var(--panel);touch-action:none}
+#resizer:hover,#resizer:focus-visible,#resizer.drag{background:var(--acc);outline:none}
+.hint{color:var(--muted);font-size:12px;line-height:1.5;margin:18px 0 0}
+.more{background:none;border:0;color:var(--acc2);padding:6px 0 0;min-height:0;font-size:12.5px}
+.pitem .neg{color:#c98d8d}
+.ainput{width:100%;min-height:28px;padding:3px 6px;font:600 12.5px var(--mono);margin-bottom:2px}
+[data-list] [data-v]{user-select:none}
+#modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:8;padding:24px}
+#modal.open{display:grid}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(760px,100%);max-height:min(86vh,900px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#modal header{border-bottom:1px solid var(--line)}
+#modal header input{flex:1;min-width:160px}
+#mlist{overflow:auto;padding:12px 16px;align-content:start}
+#mlist.chips{gap:6px}
+#modal footer{border-top:1px solid var(--line);padding:8px 16px;color:var(--muted);font-size:12px}
 aside h3{font-size:12px;font-weight:600;color:var(--muted);margin:16px 0 6px;display:flex;justify-content:space-between}
 aside h3 a{color:var(--muted);cursor:pointer;font-weight:400}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
-.chip{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:3px 9px;font-size:12.5px;cursor:pointer;min-height:28px;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:3px 9px;font-size:12.5px;cursor:pointer;min-height:28px;white-space:nowrap}
 .chip small{color:var(--muted);margin-left:4px}
 .chip.on{background:var(--acc);color:#111;border-color:var(--acc)}.chip.on small{color:#333}
 .plist{display:grid;gap:4px}
@@ -71,7 +86,7 @@ table.list input{width:100%;min-width:140px}table.list input[type=checkbox]{widt
 #log header{padding:6px 12px}
 #log pre{margin:0;overflow:auto;padding:10px 14px;font:12px/1.5 var(--mono);color:#cfcfcf;white-space:pre-wrap}
 .ok{color:#7fd67f}.warn{color:var(--acc)}
-@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}aside{display:none}main.filters aside{display:block;position:fixed;inset:110px 0 0 0;z-index:4}#detail{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh auto}#detail .meta{border-left:0}}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}aside,#resizer{display:none}main.filters aside{display:block;position:fixed;inset:110px 0 0 0;z-index:4}#detail{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh auto}#detail .meta{border-left:0}}
 </style>
 </head>
 <body>
@@ -91,9 +106,15 @@ table.list input{width:100%;min-width:140px}table.list input[type=checkbox]{widt
 </header>
 <main id="main">
   <aside id="filters"></aside>
+  <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize filters" tabindex="0" title="Drag to resize, double-click to reset"></div>
   <section id="view"></section>
 </main>
 <div id="detail" role="dialog" aria-label="Image details"></div>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><div class="box">
+  <header><b id="mtitle"></b><input id="msearch" placeholder="Search" autocomplete="off"><span id="mcount" style="color:var(--muted);font-size:13px"></span><button id="mclose">Done</button></header>
+  <div id="mlist"></div>
+  <footer>Click selects · Ctrl+click adds or removes · Shift+click selects a range · <span id="mhint"></span></footer>
+</div></div>
 <div id="log"><header><b>Job log</b><span class="sp"></span><button id="bLogClose">Close</button></header><pre id="logtxt"></pre></div>
 
 <script>
@@ -107,34 +128,150 @@ const FIELDS = [['model','Model'],['lora','LoRA'],['steps','Steps (S)'],['cfg','
 const GROUPS = [['', 'none'],['prompt','prompt'],['model','model'],['lora','LoRA'],['cfg','CFG'],['steps','steps'],['seed','seed'],['sampler','sampler'],['scheduler','scheduler']];
 const st = { tab:'gallery', f:{}, q:'', sort:'new', rows:'', cols:'', thumb:200, items:[], total:0, facets:null, sel:-1, meta:'with' };
 try { Object.assign(st, JSON.parse(localStorage.getItem('shelf') || '{}'), { items:[], facets:null, sel:-1 }); } catch (e) {}
-const save = () => { try { localStorage.setItem('shelf', JSON.stringify({ f:st.f, q:st.q, sort:st.sort, rows:st.rows, cols:st.cols, thumb:st.thumb, tab:st.tab, meta:st.meta })); } catch (e) {} };
+const save = () => { try { localStorage.setItem('shelf', JSON.stringify({ f:st.f, q:st.q, sort:st.sort, rows:st.rows, cols:st.cols, thumb:st.thumb, tab:st.tab, meta:st.meta, side:st.side })); } catch (e) {} };
 
 // ---------------- filters
-async function loadFacets() { st.facets = await api('/api/facets'); drawFilters(); }
-function chipList(key, arr) {
-  const on = new Set((st.f[key] || []).map(String));
-  return `<div class="chips">${arr.map(o => `<button class="chip ${on.has(String(o.value)) ? 'on' : ''}" data-k="${key}" data-v="${esc(o.value)}">${esc(o.label || num(o.value))}<small>${o.count}</small></button>`).join('') || '<small style="color:var(--muted)">nothing yet</small>'}</div>`;
+const SHORT = { prompt: 6, model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 8 };  // steps and cfg: always all
+const LABELS = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
+const anchor = {};
+let modalKey = null;
+async function loadFacets() { st.facets = await api('/api/facets'); drawFilters(); if (modalKey) drawModalList(); }
+const isOn = (k, v) => (st.f[k] || []).map(String).includes(String(v));
+function itemHtml(k, o, wide) {
+  const on = isOn(k, o.value) ? ' on' : '';
+  if (k === 'prompt') return `<div class="pitem${on}" role="button" tabindex="0" data-k="prompt" data-v="${esc(o.value)}" title="${esc(o.text)}${o.negative ? '&#10;Negative: ' + esc(o.negative) : ''}&#10;&#10;Double-click to name it"><b class="lbl">${esc(o.label)}</b> <small>${o.count}${o.members > 1 ? ` · ${o.members} prompts` : ''}</small><div>${esc(o.text)}</div>${wide && o.negative ? `<div class="neg">− ${esc(o.negative)}${o.members > 1 ? ` (and ${o.members - 1} more)` : ''}</div>` : ''}</div>`;
+  return `<div class="chip${on}" role="button" tabindex="0" data-k="${k}" data-v="${esc(o.value)}">${esc(o.label || num(o.value))}<small>${o.count}</small></div>`;
+}
+function section(k) {
+  const all = st.facets[k] || [], lim = SHORT[k];
+  let shown = all;
+  if (lim && all.length > lim) shown = all.slice(0, lim).concat(all.slice(lim).filter(o => isOn(k, o.value)));  // selected ones stay visible
+  const more = lim && all.length > lim ? `<button class="more" data-more="${k}">Show all ${all.length}, search…</button>` : '';
+  return `<h3>${LABELS[k]} <a data-clear="${k}">clear</a></h3><div class="${k === 'prompt' ? 'plist' : 'chips'}" data-list="${k}">${shown.map(o => itemHtml(k, o)).join('') || '<small style="color:var(--muted)">nothing yet</small>'}</div>${more}`;
 }
 function drawFilters() {
   const F = st.facets; if (!F) return;
-  const on = new Set(st.f.prompt || []);
-  let h = `<input id="q" placeholder="Search prompt or path" value="${esc(st.q)}" style="width:100%">
-    <h3>Prompt <a data-clear="prompt">clear</a></h3><div class="plist">${F.prompt.map(p =>
-      `<button class="pitem ${on.has(p.value) ? 'on' : ''}" data-k="prompt" data-v="${esc(p.value)}" title="${esc(p.text)}"><b>${esc(p.label)}</b> <small>${p.count}${p.members > 1 ? ` · ${p.members} prompts` : ''}</small><div>${esc(p.text)}</div></button>`).join('') || '<small style="color:var(--muted)">run a scan</small>'}</div>`;
-  for (const [k, label] of FIELDS) h += `<h3>${label} <a data-clear="${k}">clear</a></h3>` + chipList(k, (F[k] || []).slice(0, 150));
+  let h = `<input id="q" placeholder="Search prompt or path" value="${esc(st.q)}" style="width:100%">` + section('prompt');
+  for (const [k] of FIELDS) h += section(k);
   h += `<h3>Images</h3><div class="chips">${[['with','with metadata'],['without','without'],['','all']].map(([v,l]) =>
       `<button class="chip ${st.meta === v ? 'on' : ''}" data-meta="${v}">${l}</button>`).join('')}</div>
-    <p style="color:var(--muted);font-size:12px;margin-top:18px">${F.counts.total || 0} images indexed, ${F.counts.with_meta || 0} with ComfyUI metadata${F.counts.missing ? `, ${F.counts.missing} missing` : ''}.</p>`;
+    <p class="hint">Click selects · Ctrl+click adds or removes · Shift+click selects a range · Double-click a prompt to name it</p>
+    <p class="hint">${F.counts.total || 0} images indexed, ${F.counts.with_meta || 0} with ComfyUI metadata${F.counts.missing ? `, ${F.counts.missing} missing` : ''}.</p>`;
   $('#filters').innerHTML = h;
 }
-$('#filters').addEventListener('click', e => {
-  const b = e.target.closest('[data-k],[data-clear],[data-meta]'); if (!b) return;
-  if (b.dataset.clear) delete st.f[b.dataset.clear];
-  else if (b.dataset.meta !== undefined) st.meta = b.dataset.meta;
-  else { const k = b.dataset.k, v = b.dataset.v, cur = new Set(st.f[k] || []); cur.has(v) ? cur.delete(v) : cur.add(v); st.f[k] = [...cur]; if (!st.f[k].length) delete st.f[k]; }
-  save(); drawFilters(); loadImages();
+function markSel(k) {
+  document.querySelectorAll(`[data-list="${k}"] [data-v]`).forEach(x => x.classList.toggle('on', isOn(k, x.dataset.v)));
+  if (modalKey === k) $('#mcount').textContent = `${(st.f[k] || []).length} selected`;
+}
+function setSel(k, vals) {
+  if (vals.length) st.f[k] = vals; else delete st.f[k];
+  save(); markSel(k); loadImages();
+}
+function pick(e, el) {  // file-manager selection: click = only this, ctrl = toggle, shift = range from the last click
+  const k = el.dataset.k, v = el.dataset.v;
+  const order = [...el.closest('[data-list]').querySelectorAll('[data-v]')].map(x => x.dataset.v);
+  const add = e.ctrlKey || e.metaKey;
+  let sel = new Set((st.f[k] || []).map(String));
+  if (e.shiftKey && anchor[k] != null && order.includes(anchor[k])) {
+    const a = order.indexOf(anchor[k]), b = order.indexOf(v);
+    if (!add) sel = new Set();
+    order.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => sel.add(x));
+  } else if (add) { sel.has(v) ? sel.delete(v) : sel.add(v); anchor[k] = v; }
+  else { sel = new Set([v]); anchor[k] = v; }
+  setSel(k, [...sel]);
+}
+const inLists = t => t.closest('#filters, #modal');
+document.addEventListener('mousedown', e => { if (e.shiftKey && e.target.closest('[data-list] [data-v]')) e.preventDefault(); });  // no text selection on shift+click
+document.addEventListener('click', e => {
+  if (!inLists(e.target) || e.target.closest('input')) return;
+  const it = e.target.closest('[data-list] [data-v]');
+  if (it) return pick(e, it);
+  const c = e.target.closest('[data-clear]');
+  if (c) { delete anchor[c.dataset.clear]; return setSel(c.dataset.clear, []); }
+  const m = e.target.closest('[data-more]');
+  if (m) return openModal(m.dataset.more);
+  const mt = e.target.closest('[data-meta]');
+  if (mt) { st.meta = mt.dataset.meta; save(); drawFilters(); loadImages(); }
+});
+document.addEventListener('keydown', e => {
+  const it = e.target.closest?.('[data-list] [data-v]');
+  if (it && !e.target.matches('input') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(e, it); }
+  if (it && e.key === 'F2' && it.dataset.k === 'prompt') editAlias(it);
+});
+document.addEventListener('dblclick', e => {
+  const it = e.target.closest('[data-list="prompt"] [data-v]');
+  if (it && !e.target.closest('input')) editAlias(it);
 });
 let qt; $('#filters').addEventListener('input', e => { if (e.target.id !== 'q') return; clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; save(); loadImages(); }, 300); });
+
+// ---------------- prompt alias, edited in place (double-click or F2)
+function editAlias(el) {
+  const o = (st.facets.prompt || []).find(p => p.value === el.dataset.v);
+  const lbl = el.querySelector('.lbl');
+  if (!o || !lbl) return;
+  const inp = document.createElement('input');
+  inp.className = 'ainput'; inp.value = o.alias || ''; inp.placeholder = o.members > 1 ? 'alias for these prompts' : o.hashes[0].slice(0, 8);
+  inp.setAttribute('aria-label', 'Prompt alias');
+  lbl.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = async keep => {
+    if (done) return; done = true;
+    const alias = inp.value.trim();
+    if (!keep || alias === (o.alias || '')) { drawFilters(); if (modalKey) drawModalList(); return; }
+    await api('/api/prompts', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hashes: o.hashes, alias }) });
+    const wasOn = isOn('prompt', o.value);
+    await loadFacets();
+    if (wasOn) {  // keep the same images selected: the entry may have merged into a group or split into single prompts
+      const now = [...new Set(o.hashes.map(h => st.facets.prompt.find(p => p.hashes.includes(h))?.value).filter(Boolean))];
+      setSel('prompt', (st.f.prompt || []).filter(v => v !== o.value).concat(now));
+      drawFilters(); if (modalKey) drawModalList();
+    } else loadImages();
+  };
+  inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });
+  inp.addEventListener('blur', () => finish(true));
+}
+
+// ---------------- "show all" modal with search
+function openModal(k) {
+  modalKey = k;
+  $('#mtitle').textContent = LABELS[k];
+  $('#msearch').value = '';
+  $('#mhint').textContent = k === 'prompt' ? 'Double-click a prompt to name it' : 'Esc closes';
+  drawModalList();
+  $('#modal').classList.add('open');
+  $('#msearch').focus();
+}
+function closeModal() { modalKey = null; $('#modal').classList.remove('open'); drawFilters(); }
+function drawModalList() {
+  const k = modalKey, q = $('#msearch').value.trim().toLowerCase();
+  const all = st.facets[k] || [];
+  const hit = o => !q || [o.label, o.value, o.text, o.negative, o.alias, ...(o.hashes || []), ...(o.texts || [])].some(x => x != null && String(x).toLowerCase().includes(q));
+  const list = $('#mlist');
+  list.className = k === 'prompt' ? 'plist' : 'chips';
+  list.dataset.list = k;
+  list.innerHTML = all.filter(hit).map(o => itemHtml(k, o, true)).join('') || '<small style="color:var(--muted)">no match</small>';
+  $('#mcount').textContent = `${(st.f[k] || []).length} selected`;
+}
+$('#msearch').addEventListener('input', drawModalList);
+$('#mclose').onclick = closeModal;
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && modalKey && !e.target.matches('.ainput')) { e.stopImmediatePropagation(); closeModal(); } }, true);
+
+// ---------------- resizable sidebar
+{
+  const r = $('#resizer');
+  const setSide = w => { st.side = Math.max(200, Math.min(720, Math.round(w))); $('#main').style.setProperty('--side', st.side + 'px'); };
+  setSide(st.side || 300);
+  r.addEventListener('pointerdown', e => {
+    r.setPointerCapture(e.pointerId); r.classList.add('drag');
+    const x0 = e.clientX, w0 = st.side;
+    const mv = ev => setSide(w0 + ev.clientX - x0);
+    const up = () => { r.removeEventListener('pointermove', mv); r.removeEventListener('pointerup', up); r.classList.remove('drag'); save(); };
+    r.addEventListener('pointermove', mv); r.addEventListener('pointerup', up);
+  });
+  r.addEventListener('dblclick', () => { setSide(300); save(); });
+  r.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { setSide(st.side + (e.key === 'ArrowLeft' ? -20 : 20)); save(); } });
+}
 
 // ---------------- gallery
 async function loadImages(more) {

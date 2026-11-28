@@ -116,20 +116,28 @@ def facets():
     c = db.connect()
     al, pal = db.aliases(c), db.prompt_aliases(c)
     out = {}
+    # steps and cfg: small sets, in value order; the rest most recently used first
     for key, col in FILTERS.items():
-        rows = c.execute(f"SELECT {col} v, COUNT(*) n FROM images WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {col}").fetchall()
-        out[key] = [{"value": r["v"], "count": r["n"], "label": (al.get(("model", r["v"])) if key == "model" else None)} for r in rows]
-    lc: dict[str, int] = {}
-    none = 0
-    for r in c.execute("SELECT lora_names FROM images WHERE missing=0 AND has_meta=1"):
+        order = col if key in ("steps", "cfg") else "last DESC"
+        rows = c.execute(f"""SELECT {col} v, COUNT(*) n, MAX(made_at) last FROM images
+                             WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {order}""").fetchall()
+        out[key] = [{"value": r["v"], "count": r["n"], "last": r["last"], "label": (al.get(("model", r["v"])) if key == "model" else None)} for r in rows]
+    lc: dict[str, list] = {}
+    none = [0, 0]
+    for r in c.execute("SELECT lora_names, made_at FROM images WHERE missing=0 AND has_meta=1"):
         names = [x for x in (r["lora_names"] or "").split("|") if x]
-        none += not names
+        if not names:
+            none[0] += 1
+            none[1] = max(none[1], r["made_at"] or 0)
         for n in set(names):
-            lc[n] = lc.get(n, 0) + 1
-    out["lora"] = [{"value": k, "count": v, "label": al.get(("lora", k))} for k, v in sorted(lc.items())]
-    if none:
-        out["lora"].insert(0, {"value": "(none)", "count": none, "label": "no LoRA"})
-    prows = c.execute("""SELECT p.hash, p.alias, p.text, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
+            e = lc.setdefault(n, [0, 0])
+            e[0] += 1
+            e[1] = max(e[1], r["made_at"] or 0)
+    out["lora"] = [{"value": k, "count": v[0], "last": v[1], "label": al.get(("lora", k))} for k, v in lc.items()]
+    if none[0]:
+        out["lora"].append({"value": "(none)", "count": none[0], "last": none[1], "label": "no LoRA"})
+    out["lora"].sort(key=lambda x: -(x["last"] or 0))
+    prows = c.execute("""SELECT p.hash, p.alias, p.text, p.negative, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
                          JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
                          GROUP BY p.hash ORDER BY last DESC""").fetchall()
     groups: dict[str, dict] = {}
@@ -138,12 +146,17 @@ def facets():
         if r["alias"]:
             g = groups.get(r["alias"])
             if g is None:
-                g = groups[r["alias"]] = {"value": "alias:" + r["alias"], "count": 0, "label": r["alias"], "text": (r["text"] or "")[:160], "members": 0}
+                g = groups[r["alias"]] = {"value": "alias:" + r["alias"], "alias": r["alias"], "count": 0, "label": r["alias"],
+                                          "text": (r["text"] or "")[:300], "negative": (r["negative"] or "")[:200], "members": 0, "hashes": [], "texts": [], "last": r["last"]}
                 out["prompt"].append(g)
             g["count"] += r["n"]
             g["members"] += 1
+            g["hashes"].append(r["hash"])
+            g["texts"].append(f'{r["text"] or ""}\n{r["negative"] or ""}')  # for searching every member
         else:
-            out["prompt"].append({"value": r["hash"], "count": r["n"], "label": r["hash"][:8], "text": (r["text"] or "")[:160], "members": 1})
+            out["prompt"].append({"value": r["hash"], "alias": None, "count": r["n"], "label": r["hash"][:8], "text": (r["text"] or "")[:300],
+                                  "negative": (r["negative"] or "")[:200],
+                                  "members": 1, "hashes": [r["hash"]], "last": r["last"]})
     out["counts"] = dict(c.execute("""SELECT COUNT(*) total, SUM(has_meta) with_meta, SUM(missing) missing FROM images""").fetchone())
     return out
 
