@@ -4,7 +4,8 @@ Index, browse and sort ComfyUI images by the settings that made them.
 
 - **Scan** reads the metadata ComfyUI embeds in every PNG (the executed graph) and stores model, LoRAs, seed, steps, CFG, sampler, scheduler, denoise and prompts in SQLite, with each file's path, size and sha256.
 - **Gallery** filters by any of those, and lays images out as a **rows × columns** comparison (e.g. rows = CFG, columns = seed).
-  Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, seeds, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a searchable list. Double-click a prompt (or press F2 on it) to name it. The sidebar is resizable.
+  Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, seeds, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a list searched on the server. Double-click a prompt (or press F2 on it) to name it. Prompts without an alias are marked "unnamed" and counted at the top of the Prompt filter. The sidebar is resizable.
+  The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu: show only this prompt, model, LoRA, seed…, name the prompts of the selected images, copy, delete. Delete moves files to `.trash/` in the images folder.
 - **Move** sorts files into folders and renames them:
 
 ```

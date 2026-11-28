@@ -32,7 +32,7 @@ def test_api_end_to_end():
         assert c.get("/api/images", params={"cfg": ["1.3"], "model": ["juggernautXL_ragnarok"]}).json()["total"] == 4
         hashes = [p["hash"] for p in c.get("/api/prompts").json()]
         assert c.put("/api/prompts", json={"hashes": hashes, "alias": "group"}).json()["updated"] == 2
-        f = c.get("/api/facets").json()["prompt"]
+        f = c.get("/api/facets").json()["prompt"]["items"]
         assert f == [f[0]] and f[0]["value"] == "alias:group" and f[0]["members"] == 2 and f[0]["count"] == 28
         assert c.get("/api/images", params={"prompt": ["alias:group"]}).json()["total"] == 28
         assert c.get("/api/images", params={"prompt": [hashes[0]]}).json()["total"] < 28
@@ -40,3 +40,52 @@ def test_api_end_to_end():
         assert c.get(f"/thumb/{iid}").headers["content-type"] == "image/webp"
         c.post("/api/jobs/move", params={"dry_run": True}); j = _wait(c)
         assert j["result"]["planned"] == 28 and "/group/" in j["result"]["plan_preview"][0]["dst"]
+
+
+def test_facets_are_short_and_searchable():
+    import app.web as web
+    db._local.__dict__.clear()
+    db.init(web.settings.db_path)
+    with TestClient(web.app) as c:
+        if c.get("/api/facets").json()["counts"]["total"] == 0:
+            make_demo(TMP / "images")
+            c.post("/api/jobs/scan"); _wait(c)
+        # every image gets its own seed in extra samples, so the seed list is long
+        from tests.samples import graph, write_png
+        for i in range(20):
+            write_png(TMP / "images" / "many" / f"s{i}.png", graph(seed=1000 + i, negative=f"neg {i}"))
+        c.post("/api/jobs/scan"); _wait(c)
+        f = c.get("/api/facets").json()
+        assert f["seed"]["total"] > 8 and len(f["seed"]["items"]) == 8
+        assert f["unnamed"] >= 20 and isinstance(f["aliases"], list)
+        # a selected value outside the short list is still sent
+        f2 = c.get("/api/facets", params={"seed": ["1000"]}).json()
+        assert any(o["value"] == 1000 for o in f2["seed"]["items"])
+        # server-side search for the "show all" modal
+        assert c.get("/api/facets/seed", params={"q": "1019"}).json()["total"] == 1
+        assert c.get("/api/facets/prompt", params={"q": "neg 7"}).json()["total"] == 1
+        assert c.get("/api/facets/prompt", params={"unnamed": True}).json()["total"] >= 20
+
+
+def test_list_is_light_and_details_lazy():
+    import app.web as web
+    with TestClient(web.app) as c:
+        it = c.get("/api/images", params={"limit": 5}).json()["items"][0]
+        assert "positive" not in it and "graph" not in it
+        d = c.get(f"/api/images/{it['id']}").json()
+        assert "graph" not in d and d["graph_nodes"] > 0 and "positive" in d
+        assert isinstance(c.get(f"/api/images/{it['id']}/graph").json(), dict)
+
+
+def test_delete_moves_to_trash():
+    import app.web as web
+    with TestClient(web.app) as c:
+        items = c.get("/api/images", params={"limit": 2}).json()["items"]
+        before = c.get("/api/images").json()["total"]
+        r = c.post("/api/images/delete", json={"ids": [i["id"] for i in items]}).json()
+        assert r["trashed"] == 2 and r["trash"].startswith(".trash/")
+        assert c.get("/api/images").json()["total"] == before - 2
+        assert len(list((TMP / "images" / ".trash").rglob("*.png"))) == 2
+        # the scanner ignores the trash folder
+        c.post("/api/jobs/scan"); j = _wait(c)
+        assert j["result"]["new"] == 0

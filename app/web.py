@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image
 from pydantic import BaseModel
@@ -79,6 +82,10 @@ def _where(params: dict) -> tuple[str, list]:
     return " AND ".join(w), a
 
 
+# what a gallery card needs; the prompts, the graph and file details are fetched when an image is opened
+CARD_COLS = "id, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error"
+
+
 def _item(r, al, pal) -> dict:
     loras = json.loads(r["loras_json"] or "[]")
     return {
@@ -86,8 +93,8 @@ def _item(r, al, pal) -> dict:
         "model": r["model"], "model_alias": al.get(("model", r["model"])) if r["model"] else None,
         "loras": [{"name": l["short"], "alias": al.get(("lora", l["short"])), "strength": l.get("strength_model")} for l in loras],
         "seed": r["seed"], "steps": r["steps"], "cfg": r["cfg"], "sampler": r["sampler"], "scheduler": r["scheduler"],
-        "denoise": r["denoise"], "prompt_hash": r["prompt_hash"], "prompt_alias": pal.get(r["prompt_hash"] or ""),
-        "has_meta": r["has_meta"], "parse_error": r["parse_error"], "made_at": r["made_at"], "missing": r["missing"],
+        "prompt_hash": r["prompt_hash"], "prompt_alias": pal.get(r["prompt_hash"] or ""),
+        "has_meta": r["has_meta"], "parse_error": r["parse_error"],
     }
 
 
@@ -100,65 +107,112 @@ def index():
 def images(model: list[str] = Query(None), lora: list[str] = Query(None), prompt: list[str] = Query(None),
            steps: list[str] = Query(None), cfg: list[str] = Query(None), seed: list[str] = Query(None),
            sampler: list[str] = Query(None), scheduler: list[str] = Query(None), q: str = "", meta: str = "",
-           missing: bool = False, sort: str = "new", limit: int = 300, offset: int = 0):
+           missing: bool = False, sort: str = "new", limit: int = 200, offset: int = 0):
     c = db.connect()
     w, a = _where(locals())
     order = {"new": "made_at DESC, id DESC", "old": "made_at ASC, id ASC", "seed": "seed, made_at",
              "cfg": "cfg, made_at", "steps": "steps, made_at"}.get(sort, "made_at DESC")
     total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
-    rows = c.execute(f"SELECT * FROM images WHERE {w} ORDER BY {order} LIMIT ? OFFSET ?", a + [min(limit, 2000), offset]).fetchall()
+    rows = c.execute(f"SELECT {CARD_COLS} FROM images WHERE {w} ORDER BY {order} LIMIT ? OFFSET ?", a + [min(limit, 1000), offset]).fetchall()
     al, pal = db.aliases(c), db.prompt_aliases(c)
     return {"total": total, "items": [_item(r, al, pal) for r in rows]}
 
 
-@app.get("/api/facets")
-def facets():
-    c = db.connect()
-    al, pal = db.aliases(c), db.prompt_aliases(c)
-    out = {}
-    # steps and cfg: small sets, in value order; the rest most recently used first
-    for key, col in FILTERS.items():
+SHORT = {"prompt": 6, "model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 8}  # steps and cfg: always all
+TEXT_CUT, NEG_CUT = 160, 120
+
+
+def facet_all(c, key: str, q: str = "", unnamed: bool = False) -> list[dict]:
+    """Every value of one filter, most recently used first (steps and cfg in value order).
+    q searches labels and values; for prompts also hash, alias, positive and negative of every member."""
+    al = db.aliases(c)
+    ql = q.strip().lower()
+    if key == "prompt":
+        w, a = "", []
+        if ql:
+            w = "AND (lower(p.hash) LIKE ? OR lower(coalesce(p.alias,'')) LIKE ? OR lower(coalesce(p.text,'')) LIKE ? OR lower(coalesce(p.negative,'')) LIKE ?)"
+            a = [f"%{ql}%"] * 4
+        if unnamed:
+            w += " AND (p.alias IS NULL OR p.alias = '')"
+        rows = c.execute(f"""SELECT p.hash, p.alias, p.text, p.negative, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
+                             JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
+                             WHERE 1=1 {w} GROUP BY p.hash ORDER BY last DESC""", a).fetchall()
+        groups: dict[str, dict] = {}
+        out = []
+        for r in rows:  # prompts sharing an alias are one entry
+            if r["alias"]:
+                g = groups.get(r["alias"])
+                if g is None:
+                    g = groups[r["alias"]] = {"value": "alias:" + r["alias"], "alias": r["alias"], "label": r["alias"], "count": 0, "members": 0,
+                                              "hashes": [], "text": (r["text"] or "")[:TEXT_CUT], "negative": (r["negative"] or "")[:NEG_CUT]}
+                    out.append(g)
+                g["count"] += r["n"]
+                g["members"] += 1
+                g["hashes"].append(r["hash"])
+            else:
+                out.append({"value": r["hash"], "alias": None, "label": r["hash"][:8], "count": r["n"], "members": 1, "hashes": [r["hash"]],
+                            "text": (r["text"] or "")[:TEXT_CUT], "negative": (r["negative"] or "")[:NEG_CUT]})
+        if ql and not unnamed:  # a matching member makes its whole group show, with the group's full count
+            out = [g if g["alias"] is None else _group(c, g["alias"]) for g in out]
+        return out
+    if key == "lora":
+        lc: dict[str, list] = {}
+        for r in c.execute("SELECT lora_names, MAX(made_at) last, COUNT(*) n FROM images WHERE missing=0 AND has_meta=1 GROUP BY lora_names"):
+            names = [x for x in (r["lora_names"] or "").split("|") if x] or ["(none)"]
+            for n in names:
+                e = lc.setdefault(n, [0, 0])
+                e[0] += r["n"]
+                e[1] = max(e[1], r["last"] or 0)
+        out = [{"value": k, "count": v[0], "last": v[1], "label": "no LoRA" if k == "(none)" else al.get(("lora", k))} for k, v in lc.items()]
+        out.sort(key=lambda x: -(x["last"] or 0))
+    else:
+        col = FILTERS[key]
         order = col if key in ("steps", "cfg") else "last DESC"
         rows = c.execute(f"""SELECT {col} v, COUNT(*) n, MAX(made_at) last FROM images
                              WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {order}""").fetchall()
-        out[key] = [{"value": r["v"], "count": r["n"], "last": r["last"], "label": (al.get(("model", r["v"])) if key == "model" else None)} for r in rows]
-    lc: dict[str, list] = {}
-    none = [0, 0]
-    for r in c.execute("SELECT lora_names, made_at FROM images WHERE missing=0 AND has_meta=1"):
-        names = [x for x in (r["lora_names"] or "").split("|") if x]
-        if not names:
-            none[0] += 1
-            none[1] = max(none[1], r["made_at"] or 0)
-        for n in set(names):
-            e = lc.setdefault(n, [0, 0])
-            e[0] += 1
-            e[1] = max(e[1], r["made_at"] or 0)
-    out["lora"] = [{"value": k, "count": v[0], "last": v[1], "label": al.get(("lora", k))} for k, v in lc.items()]
-    if none[0]:
-        out["lora"].append({"value": "(none)", "count": none[0], "last": none[1], "label": "no LoRA"})
-    out["lora"].sort(key=lambda x: -(x["last"] or 0))
-    prows = c.execute("""SELECT p.hash, p.alias, p.text, p.negative, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
-                         JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
-                         GROUP BY p.hash ORDER BY last DESC""").fetchall()
-    groups: dict[str, dict] = {}
-    out["prompt"] = []
-    for r in prows:  # prompts sharing an alias are one entry
-        if r["alias"]:
-            g = groups.get(r["alias"])
-            if g is None:
-                g = groups[r["alias"]] = {"value": "alias:" + r["alias"], "alias": r["alias"], "count": 0, "label": r["alias"],
-                                          "text": (r["text"] or "")[:300], "negative": (r["negative"] or "")[:200], "members": 0, "hashes": [], "texts": [], "last": r["last"]}
-                out["prompt"].append(g)
-            g["count"] += r["n"]
-            g["members"] += 1
-            g["hashes"].append(r["hash"])
-            g["texts"].append(f'{r["text"] or ""}\n{r["negative"] or ""}')  # for searching every member
-        else:
-            out["prompt"].append({"value": r["hash"], "alias": None, "count": r["n"], "label": r["hash"][:8], "text": (r["text"] or "")[:300],
-                                  "negative": (r["negative"] or "")[:200],
-                                  "members": 1, "hashes": [r["hash"]], "last": r["last"]})
-    out["counts"] = dict(c.execute("""SELECT COUNT(*) total, SUM(has_meta) with_meta, SUM(missing) missing FROM images""").fetchone())
+        out = [{"value": r["v"], "count": r["n"], "label": (al.get(("model", r["v"])) if key == "model" else None)} for r in rows]
+    if ql:
+        out = [o for o in out if ql in str(o["value"]).lower() or ql in str(o.get("label") or "").lower()]
     return out
+
+
+def _group(c, alias: str) -> dict:
+    rows = c.execute("""SELECT p.hash, p.text, p.negative, COUNT(i.id) n FROM prompts p
+                        JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
+                        WHERE p.alias = ? GROUP BY p.hash ORDER BY MAX(i.made_at) DESC""", (alias,)).fetchall()
+    return {"value": "alias:" + alias, "alias": alias, "label": alias, "count": sum(r["n"] for r in rows), "members": len(rows),
+            "hashes": [r["hash"] for r in rows], "text": (rows[0]["text"] or "")[:TEXT_CUT] if rows else "",
+            "negative": (rows[0]["negative"] or "")[:NEG_CUT] if rows else ""}
+
+
+@app.get("/api/facets")
+def facets(request: Request):
+    """Sidebar data: per filter the most recent few values plus any currently selected ones, and totals."""
+    c = db.connect()
+    out = {}
+    for key in ["prompt", *FILTERS, "lora"]:
+        all_ = facet_all(c, key)
+        lim = SHORT.get(key)
+        if lim and len(all_) > lim:
+            sel = set(request.query_params.getlist(key))
+            items = all_[:lim] + [o for o in all_[lim:] if str(o["value"]) in sel]
+        else:
+            items = all_
+        out[key] = {"items": items, "total": len(all_)}
+    out["unnamed"] = c.execute("""SELECT COUNT(DISTINCT p.hash) FROM prompts p JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
+                                  WHERE p.alias IS NULL OR p.alias = ''""").fetchone()[0]
+    out["aliases"] = [r[0] for r in c.execute("SELECT DISTINCT alias FROM prompts WHERE alias IS NOT NULL AND alias != '' ORDER BY lower(alias)")]
+    out["counts"] = dict(c.execute("SELECT COUNT(*) total, SUM(has_meta) with_meta, SUM(missing) missing FROM images").fetchone())
+    return out
+
+
+@app.get("/api/facets/{key}")
+def facet_search(key: str, q: str = "", unnamed: bool = False, limit: int = 500):
+    """The "show all" list of one filter, searched on the server."""
+    if key not in ("prompt", "lora", *FILTERS):
+        raise HTTPException(404)
+    items = facet_all(db.connect(), key, q, unnamed)
+    return {"items": items[:limit], "total": len(items)}
 
 
 @app.get("/api/images/{iid}")
@@ -170,11 +224,53 @@ def image_detail(iid: int):
     al, pal = db.aliases(c), db.prompt_aliases(c)
     d = _item(r, al, pal)
     d.update(positive=r["positive"], positive_g=r["positive_g"], positive_l=r["positive_l"], negative=r["negative"],
-             sha256=r["sha256"], size=r["size"], full_path=r["path"],
-             graph=json.loads(r["graph_json"]) if r["graph_json"] else None)
+             sha256=r["sha256"], size=r["size"], full_path=r["path"], denoise=r["denoise"], made_at=r["made_at"],
+             graph_nodes=len(json.loads(r["graph_json"])) if r["graph_json"] else 0)
     if r["has_meta"]:
         d["target"] = _rel(str(naming.target_dir(r, settings.sorted_dir, al, pal) / (naming.base_name(r) + "_NNNNN" + Path(r["path"]).suffix)))
     return d
+
+
+@app.get("/api/images/{iid}/graph")
+def image_graph(iid: int):
+    r = db.connect().execute("SELECT graph_json FROM images WHERE id=?", (iid,)).fetchone()
+    if not r:
+        raise HTTPException(404)
+    return Response(r["graph_json"] or "null", media_type="application/json")
+
+
+class IdsIn(BaseModel):
+    ids: list[int]
+
+
+@app.post("/api/images/delete")
+def delete_images(body: IdsIn):
+    """Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders) and forget them."""
+    c = db.connect()
+    trash = settings.scan_dirs[0] / ".trash" / time.strftime("%Y%m%d-%H%M%S")
+    moved, gone = 0, 0
+    for iid in body.ids:
+        r = c.execute("SELECT path FROM images WHERE id=?", (iid,)).fetchone()
+        if not r:
+            continue
+        src = Path(r["path"])
+        if src.exists():
+            trash.mkdir(parents=True, exist_ok=True)
+            dst = trash / src.name
+            n = 1
+            while dst.exists():
+                dst = trash / f"{src.stem}~{n}{src.suffix}"
+                n += 1
+            try:
+                os.rename(src, dst)
+            except OSError:
+                shutil.move(str(src), str(dst))
+            moved += 1
+        else:
+            gone += 1
+        c.execute("DELETE FROM images WHERE id=?", (iid,))
+    c.commit()
+    return {"trashed": moved, "already_gone": gone, "trash": _rel(str(trash))}
 
 
 def _file(iid: int) -> tuple[Path, str]:
@@ -213,7 +309,7 @@ def prompts():
                         LEFT JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
                         GROUP BY p.hash ORDER BY last DESC""").fetchall()
     return [{"hash": r["hash"], "short": r["hash"][:8], "alias": r["alias"], "text": r["text"], "negative": r["negative"], "count": r["n"]}
-            for r in sorted(rows, key=lambda r: (r["alias"] is None, (r["alias"] or "").lower(), -(r["last"] or 0)))]
+            for r in sorted(rows, key=lambda r: (bool(r["alias"]), (r["alias"] or "").lower(), -(r["last"] or 0)))]  # unnamed first
 
 
 @app.put("/api/prompts/{h}")
