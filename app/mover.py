@@ -43,15 +43,21 @@ def plan(sorted_dir: Path, roots: list[Path], min_age: int) -> list[dict]:
     return out
 
 
-def _cleanup_empty(sorted_dir: Path) -> int:
+def remove_emptied(dirs: set[Path], keep: list[Path]) -> int:
+    """Remove the folders files were just moved out of, and their parents, while they are empty.
+    Only os.rmdir: a folder with anything in it (say, a file ComfyUI wrote a moment ago) stays.
+    Folders in `keep` (the scan roots, the sorted folder) and anything above them always stay."""
+    keep = [k.resolve() for k in keep]
     removed = 0
-    if not sorted_dir.is_dir():
-        return 0
-    for dirpath, dirnames, filenames in os.walk(sorted_dir, topdown=False):
-        p = Path(dirpath)
-        if p != sorted_dir and not any(p.iterdir()):
-            p.rmdir()
+    for d in sorted(dirs, key=lambda p: len(p.parts), reverse=True):  # deepest first
+        d = d.resolve()
+        while d not in keep and any(k in d.parents for k in keep):
+            try:
+                d.rmdir()
+            except OSError:  # not empty, gone already, or no permission: leave it
+                break
             removed += 1
+            d = d.parent
     return removed
 
 
@@ -69,6 +75,7 @@ def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = Fals
         stats["plan"] = todo
         return stats
     batch = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+    emptied: set[Path] = set()
     for i, m in enumerate(todo, 1):
         if progress:
             progress(i, len(todo))
@@ -91,19 +98,21 @@ def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = Fals
             c.execute("INSERT INTO moves(image_id,src,dst,at,batch) VALUES (?,?,?,?,?)", (m["id"], str(src), str(dst), time.time(), batch))
             c.commit()
             stats["moved"] += 1
+            emptied.add(src.parent)
         except Exception as e:
             c.rollback()
             stats["failed"] += 1
             log(f"FAILED {src}: {e}")
-    stats["empty_dirs_removed"] = _cleanup_empty(sorted_dir)
+    stats["empty_dirs_removed"] = remove_emptied(emptied, [*roots, sorted_dir])
     stats["batch"] = batch
     log("move done: " + ", ".join(f"{k}={v}" for k, v in stats.items() if k != "plan"))
     return stats
 
 
-def undo(batch: str, log: Log = print) -> dict:
+def undo(batch: str, keep: list[Path], log: Log = print) -> dict:
     """Put the files of one move batch back where they came from (newest first)."""
     c = db.connect()
+    emptied: set[Path] = set()
     rows = c.execute("SELECT * FROM moves WHERE batch=? ORDER BY id DESC", (batch,)).fetchall()
     back = 0
     for r in rows:
@@ -116,5 +125,7 @@ def undo(batch: str, log: Log = print) -> dict:
         c.execute("UPDATE images SET path=? WHERE id=?", (str(dst), r["image_id"]))
         c.commit()
         back += 1
-    log(f"undo {batch}: {back} of {len(rows)} files put back")
-    return {"restored": back, "total": len(rows)}
+        emptied.add(src.parent)
+    removed = remove_emptied(emptied, keep)
+    log(f"undo {batch}: {back} of {len(rows)} files put back, {removed} empty folders removed")
+    return {"restored": back, "total": len(rows), "empty_dirs_removed": removed}

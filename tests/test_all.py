@@ -137,6 +137,21 @@ def test_move_sorts_and_is_idempotent(lib):
     assert s["unchanged"] == 29 and s["moved"] == 0
     # the file without metadata stays put
     assert (lib / "not_from_comfy.png").exists()
+    # the folder emptied by the move is gone; the root and the sorted folder stay
+    assert not (lib / "experiments").exists() and lib.is_dir() and sorted_dir.is_dir()
+
+
+def test_remove_emptied_never_forces(tmp_path):
+    root = tmp_path / "images"
+    (root / "a" / "b").mkdir(parents=True)
+    (root / "busy" / "c").mkdir(parents=True)
+    (root / "busy" / "new.png").write_bytes(b"x")  # written just after the move
+    n = mover.remove_emptied({root / "a" / "b", root / "busy" / "c", tmp_path / "outside"}, [root])
+    assert n == 3 and not (root / "a").exists()
+    assert (root / "busy" / "new.png").exists()  # not empty: kept, and the walk up stops there
+    assert root.is_dir()
+    (tmp_path / "outside").mkdir()
+    assert mover.remove_emptied({tmp_path / "outside", root}, [root]) == 0  # outside the roots, or a root: kept
 
 
 def test_prompt_alias_renames_folder(lib):
@@ -166,9 +181,10 @@ def test_min_age_protects_fresh_files(lib):
 def test_undo(lib):
     scanner.scan([lib], [], log=lambda *_: None)
     res = mover.move(lib / "sorted", [lib], 0, log=lambda *_: None)
-    u = mover.undo(res["batch"], log=lambda *_: None)
+    u = mover.undo(res["batch"], [lib, lib / "sorted"], log=lambda *_: None)
     assert u["restored"] == 28
-    assert (lib / "ComfyUI_00001_.png").exists()
+    assert (lib / "ComfyUI_00001_.png").exists() and (lib / "experiments").is_dir()
+    assert not any((lib / "sorted").iterdir())  # the folders the move made are gone again
 
 
 # ---------------------------------------------------------------- v2: negative in the hash, alias groups, migration

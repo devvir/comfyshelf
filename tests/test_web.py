@@ -25,7 +25,8 @@ def test_api_end_to_end():
     make_demo(TMP / "images")
     db._local.__dict__.clear()
     import app.web as web
-    db.init(web.settings.db_path)
+    from app import context
+    db.init(context.settings.db_path)
     with TestClient(web.app) as c:
         c.post("/api/jobs/scan"); j = _wait(c)
         assert j["result"]["new"] == 29
@@ -44,8 +45,9 @@ def test_api_end_to_end():
 
 def test_facets_are_short_and_searchable():
     import app.web as web
+    from app import context
     db._local.__dict__.clear()
-    db.init(web.settings.db_path)
+    db.init(context.settings.db_path)
     with TestClient(web.app) as c:
         if c.get("/api/facets").json()["counts"]["total"] == 0:
             make_demo(TMP / "images")
@@ -69,6 +71,7 @@ def test_facets_are_short_and_searchable():
 
 def test_list_is_light_and_details_lazy():
     import app.web as web
+    from app import context
     with TestClient(web.app) as c:
         it = c.get("/api/images", params={"limit": 5}).json()["items"][0]
         assert "positive" not in it and "graph" not in it
@@ -79,6 +82,7 @@ def test_list_is_light_and_details_lazy():
 
 def test_delete_moves_to_trash():
     import app.web as web
+    from app import context
     with TestClient(web.app) as c:
         items = c.get("/api/images", params={"limit": 2}).json()["items"]
         before = c.get("/api/images").json()["total"]
@@ -93,11 +97,12 @@ def test_delete_moves_to_trash():
 
 def test_generate_and_preview_endpoints():
     import app.web as web
+    from app import context
     from app import comfy
     from tests.fake_comfy import FakeComfy
     fc = FakeComfy(TMP / "images" / "output", run_seconds=0.05)
     srv = fc.serve()
-    web.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
     try:
         with TestClient(web.app) as c:
             assert c.get("/api/comfy/preview").status_code == 204  # enabled, nothing yet
@@ -131,6 +136,7 @@ def test_generate_and_preview_endpoints():
 
 def test_exact_prompt_inside_a_group_stays_selectable():
     import app.web as web
+    from app import context
     with TestClient(web.app) as c:
         hashes = [p["hash"] for p in c.get("/api/prompts").json()]
         c.put("/api/prompts", json={"hashes": hashes, "alias": "grp"})
@@ -142,8 +148,12 @@ def test_exact_prompt_inside_a_group_stays_selectable():
 
 def test_prompt_counts_and_focus():
     import app.web as web
+    from app import context
     with TestClient(web.app) as c:
-        pc = c.get("/api/prompt-counts", params={"meta": "with", "q": "man"}).json()
+        pc = c.get("/api/prompt-nav", params={"meta": "with", "q": "man"}).json()
         assert pc and all(p["count"] >= 1 for p in pc)
         top = pc[0]
         assert c.get("/api/images", params={"meta": "with", "q": "man", "focus": top["hash"]}).json()["total"] == top["count"]
+        by_model = c.get("/api/prompt-nav", params={"meta": "with", "axis": "model"}).json()
+        rows = [p["span"] for p in by_model]
+        assert rows == sorted(rows, key=lambda r: r < 2) and max(rows) >= 2  # 2+ models first

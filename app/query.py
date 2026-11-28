@@ -1,0 +1,96 @@
+"""The gallery's filters as SQL, and the shape of a gallery card."""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+
+from fastapi import Query
+
+from .context import rel
+
+# filter param -> images column (prompt and lora have their own rules below)
+COLUMNS = {"model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed", "sampler": "sampler", "scheduler": "scheduler"}
+# what a compare axis counts, per dimension
+AXIS = {**COLUMNS, "lora": "coalesce(lora_names, '')"}
+HASH_RE = re.compile(r"#?([0-9a-f]{6,64})", re.I)
+ORDER = {"new": "made_at DESC, id DESC", "old": "made_at ASC, id ASC", "seed": "seed, made_at", "cfg": "cfg, made_at", "steps": "steps, made_at"}
+
+
+@dataclass
+class ImageFilter:
+    """Everything that narrows the image list: the sidebar's values, the search box, the exact prompt (focus)."""
+    values: dict[str, list[str]] = field(default_factory=dict)
+    q: str = ""
+    meta: str = ""          # "with" | "without" | "" (all)
+    missing: bool = False
+    focus: str = ""         # one exact prompt hash
+
+    def where(self) -> tuple[str, list]:
+        w, a = ["missing = ?"], [1 if self.missing else 0]
+        for key, col in COLUMNS.items():
+            vals = self.values.get(key) or []
+            if vals:
+                conv = int if key in ("steps", "seed") else float if key == "cfg" else str
+                w.append(f"{col} IN ({','.join('?' * len(vals))})")
+                a += [conv(v) for v in vals]
+        pv = self.values.get("prompt") or []
+        if pv:  # exact hashes, or "alias:<name>" for every prompt with that alias
+            hashes = [v for v in pv if not v.startswith("alias:")]
+            names = [v[6:] for v in pv if v.startswith("alias:")]
+            parts = []
+            if hashes:
+                parts.append(f"prompt_hash IN ({','.join('?' * len(hashes))})")
+                a += hashes
+            if names:
+                parts.append(f"prompt_hash IN (SELECT hash FROM prompts WHERE alias IN ({','.join('?' * len(names))}))")
+                a += names
+            w.append("(" + " OR ".join(parts) + ")")
+        for l in self.values.get("lora") or []:
+            if l == "(none)":
+                w.append("(lora_names = '' OR lora_names IS NULL)")
+            else:
+                w.append("lora_names LIKE ?")
+                a.append(f"%|{l}|%")
+        q = self.q.strip()
+        if q:
+            m = HASH_RE.fullmatch(q)
+            if m:  # a prompt hash (or its start) typed in the search box
+                w.append("prompt_hash LIKE ?")
+                a.append(m.group(1).lower() + "%")
+            else:
+                w.append("(positive LIKE ? OR negative LIKE ? OR path LIKE ?)")
+                a += [f"%{q}%"] * 3
+        if self.focus:
+            w.append("prompt_hash = ?")
+            a.append(self.focus)
+        if self.meta == "with":
+            w.append("has_meta = 1")
+        elif self.meta == "without":
+            w.append("has_meta = 0")
+        return " AND ".join(w), a
+
+
+def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), prompt: list[str] = Query(None),
+                 steps: list[str] = Query(None), cfg: list[str] = Query(None), seed: list[str] = Query(None),
+                 sampler: list[str] = Query(None), scheduler: list[str] = Query(None),
+                 q: str = "", meta: str = "", missing: bool = False, focus: str = "") -> ImageFilter:
+    """FastAPI dependency: the filter from the query string."""
+    vals = {"model": model, "lora": lora, "prompt": prompt, "steps": steps, "cfg": cfg, "seed": seed, "sampler": sampler, "scheduler": scheduler}
+    return ImageFilter({k: v for k, v in vals.items() if v}, q, meta, missing, focus)
+
+
+# a card needs only these; prompts, the graph and file details load when an image is opened
+CARD_COLS = "id, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error"
+
+
+def card(r, aliases: dict, prompt_aliases: dict) -> dict:
+    loras = json.loads(r["loras_json"] or "[]")
+    return {
+        "id": r["id"], "path": rel(r["path"]), "width": r["width"], "height": r["height"],
+        "model": r["model"], "model_alias": aliases.get(("model", r["model"])) if r["model"] else None,
+        "loras": [{"name": l["short"], "alias": aliases.get(("lora", l["short"])), "strength": l.get("strength_model")} for l in loras],
+        "seed": r["seed"], "steps": r["steps"], "cfg": r["cfg"], "sampler": r["sampler"], "scheduler": r["scheduler"],
+        "prompt_hash": r["prompt_hash"], "prompt_alias": prompt_aliases.get(r["prompt_hash"] or ""),
+        "has_meta": r["has_meta"], "parse_error": r["parse_error"],
+    }

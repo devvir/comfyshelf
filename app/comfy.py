@@ -116,6 +116,8 @@ class Client:
 
     def interrupt(self, prompt_id: str) -> None:
         """Stop this task if it is the one running (ComfyUI ignores the call otherwise)."""
+        if not prompt_id:  # without an id ComfyUI stops whatever is running
+            raise ValueError("no task id")
         self._req("POST", "/interrupt", {"prompt_id": prompt_id})
 
     def history(self, prompt_id: str) -> dict | None:

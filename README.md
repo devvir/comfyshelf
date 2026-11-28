@@ -3,7 +3,11 @@
 Index, browse and sort ComfyUI images by the settings that made them.
 
 - **Scan** reads the metadata ComfyUI embeds in every PNG (the executed graph) and stores model, LoRAs, seed, steps, CFG, sampler, scheduler, denoise and prompts in SQLite, with each file's path, size and sha256.
-- **Gallery** filters by any of those, and lays images out as a **rows × columns** comparison (e.g. rows = CFG, columns = seed).
+- **Gallery** filters by any of those. Two modes:
+  - **Gallery**: all matching images, or one exact prompt picked with the navigator (`‹ abcd1234 (4/18) ›`).
+  - **Compare**: one exact prompt at a time, as "Compare *X* across *Y*" (rows = X, e.g. model; columns = Y, e.g. seed). The navigator only lists prompts with 2+ values of X, those you can actually compare.
+
+  The navigator has a copy button and "Filter by this prompt". The side panel shows the image's prompt hash: click it to show that prompt, or type a hash (6+ characters, `#` optional) in the search box. Arrow keys move between images while the side panel is open.
   Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, seeds, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a list searched on the server. Double-click a prompt (or press F2 on it) to name it. Prompts without an alias are marked "unnamed" and counted at the top of the Prompt filter. The sidebar is resizable.
   The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu: show only this prompt, model, LoRA, seed…, name the prompts of the selected images, copy, delete. Delete moves files to `.trash/` in the images folder.
 - **Move** sorts files into folders and renames them:
@@ -18,9 +22,9 @@ At CFG 1 ComfyUI skips the negative prompt entirely, but it still counts for the
 
 ## New jobs in ComfyUI
 
-From any image (right-click, or the image panel) or any prompt (right-click in the filters: it uses that prompt's newest image), **New jobs** sends the image's own workflow back to ComfyUI with your changes: model, sampler, scheduler, CFG, steps, DMD2 on or off, and seeds (the next N, N random, or a list like `1-100, 250`). The prompts and the other LoRAs stay as they were.
+From any image (double-click, right-click, or the side panel), any prompt (right-click in the filters: it uses its newest image) or the running task (live preview), **New task** sends the image's own workflow back to ComfyUI with your changes: model, sampler, scheduler, CFG, steps, DMD2 on or off, and seeds (the same seed, N random, or a range like `1-100, 250`). The prompts and the other LoRAs stay as they were.
 
-Nothing is sent twice. Every image stores a fingerprint of its workflow (all node settings except titles and the file name prefix); a job whose fingerprint matches an existing image, a job still queued, or one finished in the last 30 minutes is skipped. "Next" and "random" keep going until they have N new seeds. When jobs sent from here finish, a scan runs so the new images show up.
+Nothing is sent twice. Every image stores a fingerprint of its workflow (all node settings except titles and the file name prefix); a job whose fingerprint matches an existing image, a job still queued, or one finished in the last 30 minutes is skipped. Random keeps going until it has N new seeds. Shift+click on Queue puts the jobs at the top of ComfyUI's queue. When jobs sent from here finish, a scan runs so the new images show up.
 
 The header shows ComfyUI's queue; click it for the **live preview**, taken from [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh)'s last-preview endpoint (set `publish_last_preview: true` in its `blehconfig.yaml`). It opens by itself when jobs from here are running.
 
@@ -66,7 +70,7 @@ python -m app serve        # or: scan, move --dry-run, move, undo BATCH
 
 **Upgrades.** The database stores each image's graph, so a parser or hash change only needs `reparse`, not a rescan of the files. It runs by itself when the hash format changes (aliases move to the new hashes).
 
-**Mover** (`app/mover.py`). Works only from the database, so scan first. Skips files younger than `MIN_AGE_SECONDS` (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment), files already in the right place with the right name, and images without ComfyUI metadata. Numbers files in generation order and never overwrites. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes folders left empty inside the sorted tree. Change an alias and run Move again to rename folders.
+**Mover** (`app/mover.py`). Works only from the database, so scan first. Skips files younger than `MIN_AGE_SECONDS` (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment), files already in the right place with the right name, and images without ComfyUI metadata. Numbers files in generation order and never overwrites. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty: anything written there meanwhile keeps the folder; scan roots and the sorted folder always stay). Change an alias and run Move again to rename folders.
 
 ## Settings (.env)
 
@@ -90,6 +94,10 @@ To scan more than one folder, mount each under `/images/...` in `docker-compose.
 - PNG only (what ComfyUI's SaveImage writes).
 - One sampler per workflow. With more, the lowest node id is used and a warning is stored.
 - File names contain `|`. Fine on Linux and macOS filesystems; not on Windows or SMB shares.
+
+## Code
+
+Backend: `app/routes/` (one FastAPI router per area), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client). Frontend: plain ES modules in `app/static/js/` (`main.js` starts it), styles in `app/static/css/app.css`, no build step.
 
 ## Tests
 

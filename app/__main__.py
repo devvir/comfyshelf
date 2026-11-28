@@ -49,7 +49,7 @@ def main(argv=None):
         reparse_all()
     elif cmd == "undo":
         from .mover import undo
-        undo(a.batch)
+        undo(a.batch, [*s.scan_dirs, s.sorted_dir])
     return 0
 
 

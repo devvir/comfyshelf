@@ -1,0 +1,28 @@
+// The one context menu. Entries: {label, run, danger?, on?} | {h: heading} | '-'.
+import { $, esc } from './util.js';
+
+const ctx = $('#ctx');
+export const ctxOpen = () => ctx.classList.contains('open');
+export function closeCtx() { ctx.classList.remove('open'); }
+
+export function showCtx(x, y, entries) {
+  ctx.innerHTML = entries.map((e, n) => e === '-' ? '<hr>' : e.h ? `<div class="h">${esc(e.h)}</div>` :
+    `<button role="menuitem" data-n="${n}" class="${e.danger ? 'danger' : ''}${e.on ? ' on' : ''}" title="${esc(e.title || e.label)}">${e.on ? '● ' : ''}${esc(e.label)}</button>`).join('');
+  ctx.onclick = ev => { const b = ev.target.closest('[data-n]'); if (!b) return; closeCtx(); entries[+b.dataset.n].run(); };
+  ctx.classList.add('open');
+  ctx.scrollTop = 0;
+  const w = ctx.offsetWidth, h = ctx.offsetHeight;
+  ctx.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
+  ctx.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+  (ctx.querySelector('button.on') || ctx.querySelector('button'))?.focus();
+}
+
+document.addEventListener('click', e => { if (!e.target.closest('#ctx')) closeCtx(); });
+document.addEventListener('scroll', e => { if (!ctx.contains(e.target)) closeCtx(); }, true);
+window.addEventListener('blur', closeCtx);
+ctx.addEventListener('keydown', e => {
+  const bs = [...ctx.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
+  if (e.key === 'Escape') closeCtx();
+});

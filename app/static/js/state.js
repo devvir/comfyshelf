@@ -1,0 +1,37 @@
+// App state, what of it is remembered, and the filter as query parameters.
+export const SHORT = { prompt: 6, model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 8 };  // as the server sends them
+export const FIELDS = [['model', 'Model'], ['lora', 'LoRA'], ['steps', 'Steps (S)'], ['cfg', 'CFG'], ['sampler', 'Sampler'], ['scheduler', 'Scheduler'], ['seed', 'Seed (Z)']];
+export const LABELS = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
+export const AXES = [['model', 'model'], ['lora', 'LoRA'], ['cfg', 'CFG'], ['steps', 'steps'], ['seed', 'seed'], ['sampler', 'sampler'], ['scheduler', 'scheduler']];
+export const SORTS = [['new', 'newest'], ['old', 'oldest'], ['seed', 'seed'], ['cfg', 'CFG'], ['steps', 'steps']];
+
+export const st = {
+  tab: 'gallery',
+  f: {}, q: '', meta: 'with',            // sidebar filters
+  mode: 'gallery',                       // 'gallery' | 'compare'
+  x: 'model', y: 'seed',                 // compare: X (rows) across Y (columns, '' = none)
+  focus: '',                             // one exact prompt hash; '' = all (gallery only)
+  sort: 'new', thumb: 200,
+  nav: [],                               // prompts the navigator steps through
+  items: [], total: 0, page: 0, selId: null, // selId: the image in the side panel
+  facets: null, modalItems: [], modalTotal: 0,
+  picked: new Set(), cardAnchor: null,
+  side: 300, dw: 980, mw: 340, pvw: 300, // panel sizes
+};
+const KEEP = ['tab', 'f', 'q', 'meta', 'mode', 'x', 'y', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
+try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of KEEP) if (k in s) st[k] = s[k]; } catch (e) {}
+if (!AXES.some(([v]) => v === st.x)) st.x = 'model';
+if (st.y === st.x || (st.y && !AXES.some(([v]) => v === st.y))) st.y = '';
+
+export function save() {
+  try { localStorage.setItem('shelf', JSON.stringify(Object.fromEntries(KEEP.map(k => [k, st[k]])))); } catch (e) {}
+}
+
+// the sidebar filters, search and metadata switch (not the focused prompt)
+export function filterParams() {
+  const p = new URLSearchParams();
+  for (const [k, vs] of Object.entries(st.f)) for (const v of vs) p.append(k, v);
+  if (st.q) p.set('q', st.q);
+  if (st.meta) p.set('meta', st.meta);
+  return p;
+}

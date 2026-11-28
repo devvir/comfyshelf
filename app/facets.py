@@ -1,0 +1,116 @@
+"""Values for the sidebar filters, and per-prompt counts for the prompt navigator."""
+from __future__ import annotations
+
+from . import db
+from .query import AXIS, COLUMNS, ImageFilter
+
+SHORT = {"prompt": 6, "model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 8}  # steps and cfg: always all
+TEXT_CUT, NEG_CUT = 160, 120
+KEYS = ["prompt", *COLUMNS, "lora"]
+
+
+def _prompt_item(r, alias=None, exact=False) -> dict:
+    d = {"value": r["hash"], "alias": alias, "label": r["hash"][:8], "count": r["n"], "members": 1, "hashes": [r["hash"]],
+         "text": (r["text"] or "")[:TEXT_CUT], "negative": (r["negative"] or "")[:NEG_CUT]}
+    if exact:
+        d["exact"] = True
+    return d
+
+
+def _group(c, alias: str) -> dict:
+    rows = c.execute("""SELECT p.hash, p.text, p.negative, COUNT(i.id) n FROM prompts p
+                        JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
+                        WHERE p.alias = ? GROUP BY p.hash ORDER BY MAX(i.made_at) DESC""", (alias,)).fetchall()
+    return {"value": "alias:" + alias, "alias": alias, "label": alias, "count": sum(r["n"] for r in rows), "members": len(rows),
+            "hashes": [r["hash"] for r in rows], "text": (rows[0]["text"] or "")[:TEXT_CUT] if rows else "",
+            "negative": (rows[0]["negative"] or "")[:NEG_CUT] if rows else ""}
+
+
+def all_values(c, key: str, q: str = "", unnamed: bool = False) -> list[dict]:
+    """Every value of one filter, most recently used first (steps and cfg in value order).
+    q searches labels and values; for prompts also hash, alias, positive and negative of every member."""
+    al = db.aliases(c)
+    ql = q.strip().lower()
+    if key == "prompt":
+        w, a = "", []
+        if ql:
+            w = "AND (lower(p.hash) LIKE ? OR lower(coalesce(p.alias,'')) LIKE ? OR lower(coalesce(p.text,'')) LIKE ? OR lower(coalesce(p.negative,'')) LIKE ?)"
+            a = [f"%{ql.lstrip('#')}%"] + [f"%{ql}%"] * 3
+        if unnamed:
+            w += " AND (p.alias IS NULL OR p.alias = '')"
+        rows = c.execute(f"""SELECT p.hash, p.alias, p.text, p.negative, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
+                             JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
+                             WHERE 1=1 {w} GROUP BY p.hash ORDER BY last DESC""", a).fetchall()
+        groups: dict[str, dict] = {}
+        out = []
+        for r in rows:  # prompts sharing an alias are one entry
+            if not r["alias"]:
+                out.append(_prompt_item(r))
+                continue
+            g = groups.get(r["alias"])
+            if g is None:
+                g = groups[r["alias"]] = {"value": "alias:" + r["alias"], "alias": r["alias"], "label": r["alias"], "count": 0, "members": 0,
+                                          "hashes": [], "text": (r["text"] or "")[:TEXT_CUT], "negative": (r["negative"] or "")[:NEG_CUT]}
+                out.append(g)
+            g["count"] += r["n"]
+            g["members"] += 1
+            g["hashes"].append(r["hash"])
+        if ql and not unnamed:  # a matching member shows its whole group, with the group's full count
+            out = [g if g["alias"] is None else _group(c, g["alias"]) for g in out]
+        return out
+    if key == "lora":
+        lc: dict[str, list] = {}
+        for r in c.execute("SELECT lora_names, MAX(made_at) last, COUNT(*) n FROM images WHERE missing=0 AND has_meta=1 GROUP BY lora_names"):
+            for n in [x for x in (r["lora_names"] or "").split("|") if x] or ["(none)"]:
+                e = lc.setdefault(n, [0, 0])
+                e[0] += r["n"]
+                e[1] = max(e[1], r["last"] or 0)
+        out = [{"value": k, "count": v[0], "last": v[1], "label": "no LoRA" if k == "(none)" else al.get(("lora", k))} for k, v in lc.items()]
+        out.sort(key=lambda x: -(x["last"] or 0))
+    else:
+        col = COLUMNS[key]
+        order = col if key in ("steps", "cfg") else "last DESC"
+        rows = c.execute(f"""SELECT {col} v, COUNT(*) n, MAX(made_at) last FROM images
+                             WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {order}""").fetchall()
+        out = [{"value": r["v"], "count": r["n"], "label": (al.get(("model", r["v"])) if key == "model" else None)} for r in rows]
+    if ql:
+        out = [o for o in out if ql in str(o["value"]).lower() or ql in str(o.get("label") or "").lower()]
+    return out
+
+
+def sidebar(c, selected: dict[str, list[str]]) -> dict:
+    """Per filter: the most recent few values plus the selected ones, and totals."""
+    out = {}
+    for key in KEYS:
+        everything = all_values(c, key)
+        sel = set(selected.get(key, []))
+        lim = SHORT.get(key)
+        items = everything[:lim] + [o for o in everything[lim:] if str(o["value"]) in sel] if lim else list(everything)
+        if key == "prompt":  # an exact prompt selected inside an alias group gets its own entry
+            have = {str(o["value"]) for o in everything}
+            for v in sel - have:
+                if v.startswith("alias:"):
+                    continue
+                r = c.execute("""SELECT p.hash, p.alias, p.text, p.negative, COUNT(i.id) n FROM prompts p
+                                 JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0 WHERE p.hash = ? GROUP BY p.hash""", (v,)).fetchone()
+                if r:
+                    items.append(_prompt_item(r, alias=r["alias"], exact=True))
+        out[key] = {"items": items, "total": len(everything)}
+    out["unnamed"] = c.execute("""SELECT COUNT(DISTINCT p.hash) FROM prompts p JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
+                                  WHERE p.alias IS NULL OR p.alias = ''""").fetchone()[0]
+    out["aliases"] = [r[0] for r in c.execute("SELECT DISTINCT alias FROM prompts WHERE alias IS NOT NULL AND alias != '' ORDER BY lower(alias)")]
+    out["counts"] = dict(c.execute("SELECT COUNT(*) total, SUM(has_meta) with_meta, SUM(missing) missing FROM images").fetchone())
+    return out
+
+
+def prompt_nav(c, f: ImageFilter, axis: str = "") -> list[dict]:
+    """The exact prompts within a filter, for the prompt navigator: image count and, when an axis is
+    given (what compare mode compares), how many different values of it each prompt has.
+    Prompts that have something to compare come first, then newest first."""
+    w, a = f.where()
+    col = AXIS.get(axis)
+    span = f"COUNT(DISTINCT {col})" if col else "1"
+    rows = c.execute(f"""SELECT prompt_hash h, COUNT(*) n, {span} span, MAX(made_at) last FROM images
+                         WHERE {w} AND prompt_hash IS NOT NULL GROUP BY prompt_hash ORDER BY (span >= 2) DESC, last DESC""", a).fetchall()
+    pal = db.prompt_aliases(c)
+    return [{"hash": r["h"], "count": r["n"], "span": r["span"], "alias": pal.get(r["h"])} for r in rows]

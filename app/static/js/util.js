@@ -1,0 +1,35 @@
+// Small helpers shared by every module.
+export const $ = s => document.querySelector(s);
+export const $$ = s => [...document.querySelectorAll(s)];
+export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const num = v => v == null ? 'NA' : (typeof v === 'number' && !Number.isInteger(v) ? String(+v.toFixed(3)) : String(v));
+export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+
+export async function api(url, opt) {
+  const r = await fetch(url, opt);
+  if (!r.ok) throw new Error((await r.text()) || r.status);
+  return r.json();
+}
+const send = method => (url, body, opt = {}) => api(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), ...opt });
+export const jput = send('PUT');
+export const jpost = send('POST');
+export const errText = e => { try { return JSON.parse(e.message).detail || e.message; } catch (x) { return e.message; } };
+
+// only the latest request of each kind counts: an older one is aborted and resolves to null
+const latest = {};
+export async function fresh(kind, url) {
+  latest[kind]?.abort();
+  const ctl = latest[kind] = new AbortController();
+  try { const r = await api(url, { signal: ctl.signal }); return ctl === latest[kind] ? r : null; }
+  catch (e) { if (e.name === 'AbortError') return null; throw e; }
+}
+
+let toastT;
+export function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('open');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('open'), 3500);
+}
+export async function copy(text, what) {
+  try { await navigator.clipboard.writeText(String(text)); toast(what + ' copied'); } catch (e) { toast('Copy failed'); }
+}

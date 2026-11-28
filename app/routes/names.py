@@ -1,0 +1,82 @@
+"""Prompt aliases, and short names for models and LoRAs."""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from .. import db, naming
+
+router = APIRouter()
+
+
+class AliasIn(BaseModel):
+    alias: str = ""
+
+
+class BulkAliasIn(BaseModel):
+    hashes: list[str]
+    alias: str = ""
+
+
+class ModelAliasIn(BaseModel):
+    kind: str
+    name: str
+    alias: str = ""
+
+
+def _clean(alias: str) -> str | None:
+    return naming.safe(alias) if alias.strip() else None
+
+
+@router.get("/api/prompts")
+def prompts():
+    c = db.connect()
+    rows = c.execute("""SELECT p.*, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
+                        LEFT JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
+                        GROUP BY p.hash ORDER BY last DESC""").fetchall()
+    rows = sorted(rows, key=lambda r: (bool(r["alias"]), (r["alias"] or "").lower(), -(r["last"] or 0)))  # unnamed first
+    return [{"hash": r["hash"], "short": r["hash"][:8], "alias": r["alias"], "text": r["text"], "negative": r["negative"], "count": r["n"]} for r in rows]
+
+
+@router.put("/api/prompts/{h}")
+def set_prompt_alias(h: str, body: AliasIn):
+    c = db.connect()
+    alias = _clean(body.alias)
+    if c.execute("UPDATE prompts SET alias=? WHERE hash=?", (alias, h)).rowcount == 0:
+        raise HTTPException(404)
+    c.commit()
+    return {"hash": h, "alias": alias}
+
+
+@router.put("/api/prompts")
+def set_prompt_alias_bulk(body: BulkAliasIn):
+    """Give several prompts one alias, so they share a folder (their file names keep their own hashes)."""
+    c = db.connect()
+    alias = _clean(body.alias)
+    n = sum(c.execute("UPDATE prompts SET alias=? WHERE hash=?", (alias, h)).rowcount for h in body.hashes)
+    c.commit()
+    return {"updated": n, "alias": alias}
+
+
+@router.get("/api/aliases")
+def get_aliases():
+    c = db.connect()
+    al = db.aliases(c)
+    models = [r["model"] for r in c.execute("SELECT DISTINCT model FROM images WHERE model IS NOT NULL ORDER BY model")]
+    loras = sorted({x for r in c.execute("SELECT DISTINCT lora_names FROM images") for x in (r["lora_names"] or "").split("|") if x})
+    names = {("model", m) for m in models} | {("lora", l) for l in loras} | set(al)
+    return [{"kind": k, "name": n, "alias": al.get((k, n), "")} for k, n in sorted(names)]
+
+
+@router.put("/api/aliases")
+def set_alias(body: ModelAliasIn):
+    if body.kind not in ("model", "lora"):
+        raise HTTPException(400, "kind must be model or lora")
+    c = db.connect()
+    if body.alias.strip():
+        c.execute("INSERT INTO aliases(kind,name,alias) VALUES (?,?,?) ON CONFLICT(kind,name) DO UPDATE SET alias=excluded.alias",
+                  (body.kind, body.name, naming.safe(body.alias)))
+    else:
+        c.execute("DELETE FROM aliases WHERE kind=? AND name=?", (body.kind, body.name))
+    c.commit()
+    return {"ok": True}
