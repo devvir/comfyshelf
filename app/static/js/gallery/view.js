@@ -49,8 +49,8 @@ export function drawTools() {
   $('#vtools').innerHTML = `<div class="tools">
       <span class="seg" role="group" aria-label="Mode"><button data-mode="gallery" aria-pressed="${!cmp}">Gallery</button><button data-mode="compare" aria-pressed="${cmp}">Compare</button></span>
       ${cmp ? `<label class="lbl2">Compare <select id="ax">${opts(AXES, st.x)}</select></label>
-        <label class="lbl2">across <select id="ay">${opts([['', '—'], ...AXES.filter(([v]) => v !== st.x)], st.y)}</select></label>`
-      : `<label class="lbl2">Group by <select id="grp">${opts([['', '—'], ...AXES], st.group)}</select></label>`}
+        <label class="lbl2">across <select id="ay">${opts([['', 'none'], ...AXES.filter(([v]) => v !== st.x)], st.y)}</select></label>`
+      : `<label class="lbl2">Group by <select id="grp">${opts([['', 'none'], ...AXES], st.group)}</select></label>`}
       ${navHtml()}
       <span class="sp"></span>
       <b style="color:var(--ink)">${st.total}</b> images ${pager()}
