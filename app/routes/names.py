@@ -65,7 +65,7 @@ def get_aliases():
     models = [r["model"] for r in c.execute("SELECT DISTINCT model FROM images WHERE model IS NOT NULL ORDER BY model")]
     loras = sorted({x for r in c.execute("SELECT DISTINCT lora_names FROM images") for x in (r["lora_names"] or "").split("|") if x})
     names = {("model", m) for m in models} | {("lora", l) for l in loras} | set(al)
-    return [{"kind": k, "name": n, "alias": al.get((k, n), "")} for k, n in sorted(names)]
+    return [{"kind": k, "name": n, "alias": al.get((k, n), "")} for k, n in sorted(names, key=lambda kn: (kn[0], kn[1].casefold()))]
 
 
 @router.put("/api/aliases")

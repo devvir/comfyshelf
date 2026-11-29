@@ -74,11 +74,13 @@ class Client:
         return []
 
     def options(self) -> dict:
+        """File lists A-Z ignoring case; samplers and schedulers in ComfyUI's own order (related ones together)."""
+        files = lambda names: sorted(names, key=str.casefold)
         return {
-            "checkpoints": self.combo("CheckpointLoaderSimple", "ckpt_name"),
+            "checkpoints": files(self.combo("CheckpointLoaderSimple", "ckpt_name")),
             "samplers": self.combo("KSampler", "sampler_name"),
             "schedulers": self.combo("KSampler", "scheduler"),
-            "loras": self.combo("LoraLoaderModelOnly", "lora_name"),
+            "loras": files(self.combo("LoraLoaderModelOnly", "lora_name")),
         }
 
     # ---- jobs

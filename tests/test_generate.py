@@ -186,3 +186,13 @@ def test_running_task_as_template_and_cancel(env):
     generate.refresh(c, client)
     assert c.execute("SELECT status FROM submissions WHERE prompt_id=?", (pid,)).fetchone()[0] == "error"
     assert generate.task_row(client, pid)["graph_json"]  # still readable from the history
+
+
+def test_options_sorts_files_ignoring_case():
+    class C(comfy.Client):
+        def combo(self, node, field):
+            return {"ckpt_name": ["juggernaut.safetensors", "Animagine.safetensors", "cyberrealistic.safetensors"],
+                    "lora_name": ["b.safetensors", "A.safetensors"], "sampler_name": ["euler", "dpmpp_2m"]}.get(field, [])
+    o = C("http://x").options()
+    assert o["checkpoints"] == ["Animagine.safetensors", "cyberrealistic.safetensors", "juggernaut.safetensors"]
+    assert o["loras"] == ["A.safetensors", "b.safetensors"] and o["samplers"] == ["euler", "dpmpp_2m"]  # ComfyUI's order

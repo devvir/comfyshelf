@@ -10,7 +10,7 @@ export const valueOf = (it, a) => a === 'prompt' ? (it.prompt_hash ? `#${it.prom
   : a === 'lora' ? (it.loras.map(l => l.alias || l.name).join(' + ') || 'no LoRA')
   : num(it[a]);
 const numeric = a => ['cfg', 'steps', 'seed'].includes(a);
-const sortValues = (vals, a) => numeric(a) ? vals.sort((p, q) => parseFloat(p) - parseFloat(q)) : vals.sort((p, q) => p.localeCompare(q));
+const sortValues = (vals, a) => numeric(a) ? vals.sort((p, q) => parseFloat(p) - parseFloat(q)) : vals.sort((p, q) => p.localeCompare(q, undefined, { sensitivity: 'base', numeric: true }));
 const distinct = (items, a) => sortValues([...new Set(items.map(i => valueOf(i, a)))], a);
 
 export const promptTag = it => it.prompt_alias ? `<span class="al">${esc(it.prompt_alias)}</span>` : `<span class="hs">#${esc((it.prompt_hash || '').slice(0, 8))}</span>`;
