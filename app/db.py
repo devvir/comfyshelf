@@ -9,7 +9,7 @@ from pathlib import Path
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS images (
-  id          INTEGER PRIMARY KEY,
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,  -- never reused: a page loaded earlier can't point at another image
   sha256      TEXT NOT NULL,
   size        INTEGER NOT NULL,
   mtime_ns    INTEGER NOT NULL,
@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS images (
   seed INTEGER, steps INTEGER, cfg REAL, sampler TEXT, scheduler TEXT, denoise REAL,
   positive TEXT, positive_g TEXT, positive_l TEXT, negative TEXT,
   prompt_hash TEXT,
-  graph_json  TEXT                -- the full API graph, for the detail view
+  graph_json  TEXT,               -- the full API graph, for the detail view
+  gen_sig     TEXT                -- signature of the graph (workflow.signature), to skip duplicate jobs
 );
 CREATE INDEX IF NOT EXISTS ix_images_sha ON images(sha256);
 CREATE INDEX IF NOT EXISTS ix_images_prompt ON images(prompt_hash);
@@ -85,9 +86,36 @@ def init(path: Path) -> None:
     cols = {r["name"] for r in c.execute("PRAGMA table_info(images)")}
     if "gen_sig" not in cols:  # added with the ComfyUI integration; filled by reindex.migrate()
         c.execute("ALTER TABLE images ADD COLUMN gen_sig TEXT")
+    _no_id_reuse(c)
     c.execute("CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig)")
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
     c.commit()
+
+
+def _no_id_reuse(c: sqlite3.Connection) -> None:
+    """Databases made before AUTOINCREMENT reuse the highest ids after a delete, so a newer image
+    could take a deleted one's id (and its cached thumbnail). Rebuild the table, keeping every id."""
+    sql = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='images'").fetchone()[0]
+    if "AUTOINCREMENT" in sql.upper():
+        return
+    cols = ",".join(r["name"] for r in c.execute("PRAGMA table_info(images)"))
+    # the highest id ever used, as far as anything still remembers it
+    top = c.execute("""SELECT max(coalesce((SELECT max(id) FROM images), 0), coalesce((SELECT max(image_id) FROM moves), 0),
+                                  coalesce((SELECT max(source_id) FROM submissions), 0))""").fetchone()[0]
+    c.execute("ALTER TABLE images RENAME TO images_old")
+    for ix in ("ix_images_sha", "ix_images_prompt", "ix_images_model", "ix_images_sig"):
+        c.execute(f"DROP INDEX IF EXISTS {ix}")
+    c.executescript(SCHEMA)
+    c.execute(f"INSERT INTO images({cols}) SELECT {cols} FROM images_old")
+    c.execute("DROP TABLE images_old")
+    c.execute("DELETE FROM sqlite_sequence WHERE name='images'")
+    c.execute("INSERT INTO sqlite_sequence(name, seq) VALUES ('images', ?)", (top,))
+    c.commit()
+
+
+def media_url(kind: str, iid: int, sha: str) -> str:
+    """/thumb or /file URL that names the content too: a browser cache can never show another image."""
+    return f"/{kind}/{iid}?v={sha[:12]}"
 
 
 def get_setting(c: sqlite3.Connection, key: str, default: str | None = None) -> str | None:

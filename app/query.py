@@ -7,12 +7,13 @@ from dataclasses import dataclass, field
 
 from fastapi import Query
 
+from . import db
 from .context import rel
 
 # filter param -> images column (prompt and lora have their own rules below)
 COLUMNS = {"model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed", "sampler": "sampler", "scheduler": "scheduler"}
 # what a compare axis counts, per dimension
-AXIS = {**COLUMNS, "lora": "coalesce(lora_names, '')"}
+AXIS = {**COLUMNS, "lora": "coalesce(lora_names, '')", "prompt": "prompt_hash"}
 HASH_RE = re.compile(r"#?([0-9a-f]{6,64})", re.I)
 ORDER = {"new": "made_at DESC, id DESC", "old": "made_at ASC, id ASC", "seed": "seed, made_at", "cfg": "cfg, made_at", "steps": "steps, made_at"}
 
@@ -81,13 +82,14 @@ def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), 
 
 
 # a card needs only these; prompts, the graph and file details load when an image is opened
-CARD_COLS = "id, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error"
+CARD_COLS = "id, sha256, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error"
 
 
 def card(r, aliases: dict, prompt_aliases: dict) -> dict:
     loras = json.loads(r["loras_json"] or "[]")
     return {
-        "id": r["id"], "path": rel(r["path"]), "width": r["width"], "height": r["height"],
+        "id": r["id"], "v": r["sha256"][:12], "thumb": db.media_url("thumb", r["id"], r["sha256"]), "file": db.media_url("file", r["id"], r["sha256"]),
+        "path": rel(r["path"]), "width": r["width"], "height": r["height"],
         "model": r["model"], "model_alias": aliases.get(("model", r["model"])) if r["model"] else None,
         "loras": [{"name": l["short"], "alias": aliases.get(("lora", l["short"])), "strength": l.get("strength_model")} for l in loras],
         "seed": r["seed"], "steps": r["steps"], "cfg": r["cfg"], "sampler": r["sampler"], "scheduler": r["scheduler"],

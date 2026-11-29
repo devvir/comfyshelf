@@ -88,7 +88,7 @@ $('#gal').addEventListener('contextmenu', e => {
       { label: 'Copy seed', run: () => copy(it.seed, 'Seed') }, '-');
   }
   E.push({ h: n > 1 ? `${n} images` : 'Image' },
-    { label: 'Open full size', run: () => window.open('/file/' + it.id, '_blank', 'noopener') },
+    { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await api('/api/images/' + it.id)).full_path, 'Path') },
     { label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => doAction('delete', ids) });
   showCtx(e.clientX, e.clientY, E);
@@ -100,8 +100,10 @@ export async function doAction(act, ids) {
   if (act === 'name') return nameImages(st.items.filter(x => ids.includes(x.id)));
   if (act === 'delete') {
     if (!confirm(`Move ${ids.length} image${ids.length > 1 ? 's' : ''} to the trash folder (.trash in your images folder)?`)) return;
-    const r = await jpost('/api/images/delete', { ids });
-    toast(`${r.trashed} moved to ${r.trash}`);
+    // the server checks each file is still the version shown here
+    const items = st.items.filter(x => ids.includes(x.id)).map(x => ({ id: x.id, v: x.v }));
+    const r = await jpost('/api/images/delete', { items });
+    toast(`${r.trashed} moved to ${r.trash}${r.changed ? `. ${r.changed} kept: changed since shown` : ''}`);
     st.picked.clear(); closeDetail();
     loadFacets(); loadImages(false);
   }

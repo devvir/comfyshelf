@@ -13,6 +13,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from .. import db, facets, naming
+from ..scanner import sha256_file
 from ..context import rel, settings
 from ..query import CARD_COLS, ORDER, ImageFilter, card, image_filter
 
@@ -61,22 +62,32 @@ def image_graph(iid: int):
     return Response(r["graph_json"] or "null", media_type="application/json")
 
 
-class IdsIn(BaseModel):
-    ids: list[int]
+class Shown(BaseModel):
+    id: int
+    v: str  # the content version the page showed (card "v")
+
+
+class DeleteIn(BaseModel):
+    items: list[Shown]
 
 
 @router.post("/api/images/delete")
-def delete_images(body: IdsIn):
-    """Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders) and forget them."""
+def delete_images(body: DeleteIn):
+    """Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders) and forget them.
+    Only what the page showed: a file whose content isn't the version on screen is left alone."""
     c = db.connect()
     trash = settings.scan_dirs[0] / ".trash" / time.strftime("%Y%m%d-%H%M%S")
-    moved, gone = 0, 0
-    for iid in body.ids:
-        r = c.execute("SELECT path FROM images WHERE id=?", (iid,)).fetchone()
-        if not r:
+    moved, gone, changed = 0, 0, 0
+    for it in body.items:
+        r = c.execute("SELECT path, sha256 FROM images WHERE id=?", (it.id,)).fetchone()
+        if not r or not it.v or not r["sha256"].startswith(it.v):
+            changed += 1
             continue
         src = Path(r["path"])
         if src.exists():
+            if not sha256_file(src).startswith(it.v):  # overwritten since the last scan
+                changed += 1
+                continue
             trash.mkdir(parents=True, exist_ok=True)
             dst, n = trash / src.name, 1
             while dst.exists():
@@ -88,31 +99,38 @@ def delete_images(body: IdsIn):
             moved += 1
         else:
             gone += 1
-        c.execute("DELETE FROM images WHERE id=?", (iid,))
+        c.execute("DELETE FROM images WHERE id=?", (it.id,))
     c.commit()
-    return {"trashed": moved, "already_gone": gone, "trash": rel(str(trash))}
+    return {"trashed": moved, "already_gone": gone, "changed": changed, "trash": rel(str(trash))}
 
 
-def _file(iid: int) -> tuple[Path, str]:
+def _file(iid: int, v: str = "") -> tuple[Path, str]:
     r = db.connect().execute("SELECT path, sha256 FROM images WHERE id=?", (iid,)).fetchone()
+    if r and v and not r["sha256"].startswith(v):
+        raise HTTPException(404, "this image changed: reload")
     if not r or not Path(r["path"]).exists():
         raise HTTPException(404, "file not found (moved outside the app? run a scan)")
     return Path(r["path"]), r["sha256"]
 
 
+def _cache(v: str) -> dict:
+    # a URL with the version names one content forever; without it, the browser must ask again
+    return {"Cache-Control": "max-age=31536000, immutable" if v else "no-cache"}
+
+
 @router.get("/file/{iid}")
-def file(iid: int):
-    p, _ = _file(iid)
-    return FileResponse(p, headers={"Cache-Control": "max-age=3600"})
+def file(iid: int, v: str = ""):
+    p, _ = _file(iid, v)
+    return FileResponse(p, headers=_cache(v))
 
 
 @router.get("/thumb/{iid}")
-def thumb(iid: int):
-    p, sha = _file(iid)
+def thumb(iid: int, v: str = ""):
+    p, sha = _file(iid, v)
     t = settings.thumb_dir / sha[:2] / f"{sha}.webp"
     if not t.exists():
         t.parent.mkdir(parents=True, exist_ok=True)
         with Image.open(p) as im:
             im.thumbnail((448, 448))
             im.convert("RGB").save(t, "WEBP", quality=82)
-    return FileResponse(t, media_type="image/webp", headers={"Cache-Control": "max-age=86400"})
+    return FileResponse(t, media_type="image/webp", headers=_cache(v))

@@ -12,7 +12,7 @@ import random
 import re
 import time
 
-from . import comfy, comfymeta, workflow
+from . import comfy, comfymeta, db, workflow
 
 MAX_JOBS = 1000
 DONE_GRACE = 30 * 60
@@ -65,7 +65,7 @@ def template_info(row, client: comfy.Client) -> dict:
         opts, err = None, str(e)
     loras = [{"name": l["short"], "file": l["name"], "strength": l.get("strength_model"), "dmd2": bool(workflow.DMD2.search(l["name"]))} for l in meta["loras"]]
     return {
-        "image_id": row["id"], "task_id": row["prompt_id"] if isinstance(row, dict) else None, "model_file": meta["model_file"], "model": meta["model"],
+        "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None, "task_id": row["prompt_id"] if isinstance(row, dict) else None, "model_file": meta["model_file"], "model": meta["model"],
         "seed": meta["seed"], "cfg": meta["cfg"], "steps": meta["steps"], "sampler": meta["sampler"], "scheduler": meta["scheduler"],
         "positive": meta["positive"], "negative": meta["negative"], "prompt_hash": meta["prompt_hash"], "loras": loras,
         "has_dmd2": bool(d2), "can_change_model": workflow.loader_id(graph, sid) is not None, "denoise": meta["denoise"],

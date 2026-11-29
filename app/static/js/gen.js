@@ -19,7 +19,7 @@ export async function openGen(src) {  // src: {image: id}, {prompt: hash | "alia
   const d2 = t.loras.find(l => l.dmd2);
   $('#gsub').textContent = t.task_id ? 'from the running task' : `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   $('#gbody').innerHTML = `<div>
-      <div class="src"><img src="${t.image_id ? '/thumb/' + t.image_id : previewUrl()}" alt=""><div style="font-size:13px;line-height:1.6">${esc(t.model)}<br>seed ${t.seed} · CFG ${num(t.cfg)} · ${t.steps} steps<br>${esc(t.sampler)} | ${esc(t.scheduler)}</div></div>
+      <div class="src"><img src="${t.thumb || previewUrl()}" alt=""><div style="font-size:13px;line-height:1.6">${esc(t.model)}<br>seed ${t.seed} · CFG ${num(t.cfg)} · ${t.steps} steps<br>${esc(t.sampler)} | ${esc(t.scheduler)}</div></div>
       <h4>Positive</h4><div class="txt">${esc(t.positive)}</div>
       <h4>Negative</h4><div class="txt">${esc(t.negative || '—')}</div>
       <h4>LoRAs</h4>${t.loras.filter(l => !l.dmd2).map(l => `<div class="lora">${esc(l.name)} <small style="color:var(--muted)">${num(l.strength)}</small></div>`).join('') || '<div class="lora" style="color:var(--muted)">none besides DMD2</div>'}

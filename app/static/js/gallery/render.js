@@ -5,7 +5,8 @@ import { st, AXES } from '../state.js';
 export const axisLabel = a => (AXES.find(([v]) => v === a) || [a, a])[1];
 
 // the value of one compare axis, as shown
-export const valueOf = (it, a) => a === 'model' ? (it.model_alias || it.model || 'NA')
+export const valueOf = (it, a) => a === 'prompt' ? (it.prompt_hash ? `#${it.prompt_hash.slice(0, 8)}${it.prompt_alias ? ' ' + it.prompt_alias : ''}` : 'no prompt')
+  : a === 'model' ? (it.model_alias || it.model || 'NA')
   : a === 'lora' ? (it.loras.map(l => l.alias || l.name).join(' + ') || 'no LoRA')
   : num(it[a]);
 const numeric = a => ['cfg', 'steps', 'seed'].includes(a);
@@ -18,20 +19,23 @@ export function card(it) {
   const i = st.items.indexOf(it);
   const loras = it.loras.map(l => l.alias || l.name).join('+');
   const ar = it.width && it.height ? `--ar:${it.width}/${it.height}` : '';
-  return `<div class="card${it.id === st.selId ? ' sel' : ''}${st.picked.has(it.id) ? ' picked' : ''}" data-i="${i}" style="${ar}"><img loading="lazy" src="/thumb/${it.id}" alt="">
+  return `<div class="card${it.id === st.selId ? ' sel' : ''}${st.picked.has(it.id) ? ' picked' : ''}" data-i="${i}" style="${ar}"><img loading="lazy" src="${it.thumb}" alt="">
     <div class="cap">${it.has_meta ? `<div class="p">${promptTag(it)} · ${esc(it.model_alias || it.model)}${loras ? ' | ' + esc(loras) : ''}</div>
     S=${num(it.steps)} Z=${num(it.seed)} CFG=${num(it.cfg)}<br>${esc(it.sampler)} | ${esc(it.scheduler)}` : `<div class="e">${esc(it.parse_error || 'no metadata')}</div>${esc(it.path)}`}</div></div>`;
 }
 
 export const grid = items => `<div class="grid">${items.map(card).join('')}</div>`;
 
+// one titled grid per value of a
+export const groups = (items, a) => distinct(items, a).map(v => {
+  const its = items.filter(i => valueOf(i, a) === v);
+  return `<div class="group">${esc(axisLabel(a))} ${esc(v)} <small>${its.length}</small></div>${grid(its)}`;
+}).join('');
+
 // X values as rows, Y values as columns; without Y, one group per X value
 export function compare(items, x, y) {
   const R = distinct(items, x);
-  if (!y) return R.map(r => {
-    const its = items.filter(i => valueOf(i, x) === r);
-    return `<div class="group">${esc(axisLabel(x))} ${esc(r)} <small>${its.length}</small></div>${grid(its)}`;
-  }).join('');
+  if (!y) return groups(items, x);
   const C = distinct(items, y);
   return `<table class="matrix"><tr><th>${esc(axisLabel(x))} \\ ${esc(axisLabel(y))}</th>${C.map(c => `<th>${esc(c)}</th>`).join('')}</tr>` +
     R.map(r => `<tr><th class="r">${esc(r)}</th>${C.map(c =>

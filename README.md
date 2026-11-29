@@ -4,12 +4,12 @@ Index, browse and sort ComfyUI images by the settings that made them.
 
 - **Scan** reads the metadata ComfyUI embeds in every PNG (the executed graph) and stores model, LoRAs, seed, steps, CFG, sampler, scheduler, denoise and prompts in SQLite, with each file's path, size and sha256.
 - **Gallery** filters by any of those. Two modes:
-  - **Gallery**: all matching images, or one exact prompt picked with the navigator (`‹ abcd1234 (4/18) ›`).
-  - **Compare**: one exact prompt at a time, as "Compare *X* across *Y*" (rows = X, e.g. model; columns = Y, e.g. seed). The navigator only lists prompts with 2+ values of X, those you can actually compare.
+  - **Gallery**: all matching images or one exact prompt, picked with the navigator (`‹ abcd1234 (4/18) ›`), optionally grouped by prompt, model, LoRA, CFG, steps, seed, sampler or scheduler.
+  - **Compare**: "Compare *X* across *Y*" (rows = X, e.g. model; columns = Y, e.g. seed), for all images or one exact prompt. The navigator lists the prompts with 2+ values of X, those you can actually compare.
 
-  The navigator has a copy button and "Filter by this prompt". The side panel shows the image's prompt hash: click it to show that prompt, or type a hash (6+ characters, `#` optional) in the search box. Arrow keys move between images while the side panel is open. Its image and the live preview zoom and pan: wheel or pinch to zoom, drag to pan, −/+/Reset in the corner on hover (keys `+`, `-`, `0` in the side panel).
+  Each mode remembers its own prompt. Next to the navigator: back to All, copy the hash, "Filter by this prompt". The side panel shows the image's prompt hash: click it to show that prompt, or type a hash (6+ characters, `#` optional) in the search box. Arrow keys move between images while the side panel is open. Its image and the live preview zoom and pan: wheel or pinch to zoom, drag to pan, −/+/Reset in the corner on hover (keys `+`, `-`, `0` in the side panel).
   Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, seeds, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a list searched on the server. Double-click a prompt (or press F2 on it) to name it. Prompts without an alias are marked "unnamed" and counted at the top of the Prompt filter. The sidebar is resizable.
-  The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu: show only this prompt, model, LoRA, seed…, name the prompts of the selected images, copy, delete. Delete moves files to `.trash/` in the images folder.
+  The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu: show only this prompt, model, LoRA, seed…, name the prompts of the selected images, copy, delete. Delete moves files to `.trash/` in the images folder, and only files that are still the version shown on the page. Image ids are never reused and image URLs carry the file's hash, so a cached thumbnail can't show a different image.
 - **Move** sorts files into folders and renames them:
 
 ```

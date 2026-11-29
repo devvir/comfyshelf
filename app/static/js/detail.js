@@ -41,7 +41,7 @@ export async function openDetail(i) {
   const kv = [...settings(d), ['model', d.model + (d.model_alias ? ` → ${d.model_alias}` : '')],
     ['loras', d.loras.map(l => `${l.name}${l.alias ? ' → ' + l.alias : ''} (${num(l.strength)})`).join('\n') || '—'],
     ['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sorted as', d.target || '—'], ['sha256', d.sha256.slice(0, 16) + '…']];
-  show(shell(`<img src="/file/${d.id}" alt="">`, '<button data-nav="left" title="Previous (←)">←</button><button data-nav="right" title="Next (→)">→</button>',
+  show(shell(`<img src="${d.file}" alt="">`, '<button data-nav="left" title="Previous (←)">←</button><button data-nav="right" title="Next (→)">→</button>',
     `${kvHtml(kv)}
     ${d.prompt_hash ? `<h4>Prompt</h4>${hashRow(d.prompt_hash, d.prompt_alias)}
       <div class="row" style="margin-top:6px"><input id="palias" list="aliaslist" value="${esc(d.prompt_alias || '')}" placeholder="alias (folder name)"><button id="psave">Save</button></div>` : ''}
@@ -49,7 +49,7 @@ export async function openDetail(i) {
     <h4>Negative</h4><div class="txt">${esc(d.negative || '—')}</div>
     <div class="row" style="flex-wrap:wrap"><button id="gennew" class="primary" ${d.has_meta ? '' : 'disabled'} title="Or double-click the image">New task...</button>
       ${d.prompt_hash ? '<button id="sameprompt">Filter by this prompt</button>' : ''}${d.prompt_alias ? `<button id="samealias">Filter by “${esc(d.prompt_alias)}”</button>` : ''}
-      <a href="/file/${d.id}" target="_blank" rel="noopener" style="color:var(--acc2)">Full size</a></div>
+      <a href="${d.file}" target="_blank" rel="noopener" style="color:var(--acc2)">Full size</a></div>
     <details id="graphbox"><summary style="cursor:pointer;color:var(--muted);margin-top:14px">Full graph (${d.graph_nodes} nodes)</summary><div class="txt" id="graphtxt">loading…</div></details>`),
     { id: String(d.id), h: d.prompt_hash || '', alias: d.prompt_alias || '' });
   $('#graphbox').addEventListener('toggle', async ev => {

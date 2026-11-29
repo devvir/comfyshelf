@@ -2,7 +2,7 @@
 export const SHORT = { prompt: 6, model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 8 };  // as the server sends them
 export const FIELDS = [['model', 'Model'], ['lora', 'LoRA'], ['steps', 'Steps (S)'], ['cfg', 'CFG'], ['sampler', 'Sampler'], ['scheduler', 'Scheduler'], ['seed', 'Seed (Z)']];
 export const LABELS = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
-export const AXES = [['model', 'model'], ['lora', 'LoRA'], ['cfg', 'CFG'], ['steps', 'steps'], ['seed', 'seed'], ['sampler', 'sampler'], ['scheduler', 'scheduler']];
+export const AXES = [['prompt', 'prompt'], ['model', 'model'], ['lora', 'LoRA'], ['cfg', 'CFG'], ['steps', 'steps'], ['seed', 'seed'], ['sampler', 'sampler'], ['scheduler', 'scheduler']];
 export const SORTS = [['new', 'newest'], ['old', 'oldest'], ['seed', 'seed'], ['cfg', 'CFG'], ['steps', 'steps']];
 
 export const st = {
@@ -10,7 +10,8 @@ export const st = {
   f: {}, q: '', meta: 'with',            // sidebar filters
   mode: 'gallery',                       // 'gallery' | 'compare'
   x: 'model', y: 'seed',                 // compare: X (rows) across Y (columns, '' = none)
-  focus: '',                             // one exact prompt hash; '' = all (gallery only)
+  group: '',                             // gallery: group by this ('' = none)
+  focus: { gallery: '', compare: null }, // per mode: one exact prompt hash, '' = all, null = not picked yet
   sort: 'new', thumb: 200,
   nav: [],                               // prompts the navigator steps through
   items: [], total: 0, page: 0, selId: null, // selId: the image in the side panel
@@ -18,10 +19,15 @@ export const st = {
   picked: new Set(), cardAnchor: null,
   side: 300, dw: 980, mw: 340, pvw: 300, // panel sizes
 };
-const KEEP = ['tab', 'f', 'q', 'meta', 'mode', 'x', 'y', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
+const KEEP = ['tab', 'f', 'q', 'meta', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
 try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of KEEP) if (k in s) st[k] = s[k]; } catch (e) {}
 if (!AXES.some(([v]) => v === st.x)) st.x = 'model';
 if (st.y === st.x || (st.y && !AXES.some(([v]) => v === st.y))) st.y = '';
+if (st.group && !AXES.some(([v]) => v === st.group)) st.group = '';
+if (typeof st.focus !== 'object' || !st.focus) st.focus = { gallery: '', compare: null };
+
+// the focused prompt of the current mode
+export const focus = () => st.focus[st.mode];
 
 export function save() {
   try { localStorage.setItem('shelf', JSON.stringify(Object.fromEntries(KEEP.map(k => [k, st[k]])))); } catch (e) {}

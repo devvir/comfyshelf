@@ -84,15 +84,26 @@ def test_delete_moves_to_trash():
     import app.web as web
     from app import context
     with TestClient(web.app) as c:
-        items = c.get("/api/images", params={"limit": 2}).json()["items"]
+        items = c.get("/api/images", params={"limit": 3}).json()["items"]
         before = c.get("/api/images").json()["total"]
-        r = c.post("/api/images/delete", json={"ids": [i["id"] for i in items]}).json()
-        assert r["trashed"] == 2 and r["trash"].startswith(".trash/")
+        assert c.get(items[0]["thumb"]).headers["cache-control"].endswith("immutable")
+        assert c.get(f"/thumb/{items[0]['id']}?v=000000000000").status_code == 404  # another content under this id
+        stale = {"id": items[2]["id"], "v": "000000000000"}  # what the page showed is not what's there now
+        r = c.post("/api/images/delete", json={"items": [{"id": i["id"], "v": i["v"]} for i in items[:2]] + [stale]}).json()
+        assert r["trashed"] == 2 and r["changed"] == 1 and r["trash"].startswith(".trash/")
         assert c.get("/api/images").json()["total"] == before - 2
         assert len(list((TMP / "images" / ".trash").rglob("*.png"))) == 2
         # the scanner ignores the trash folder
         c.post("/api/jobs/scan"); j = _wait(c)
         assert j["result"]["new"] == 0
+        # a new image never takes the id of a deleted one (its thumbnail may be cached under that id)
+        top = max(i["id"] for i in c.get("/api/images", params={"limit": 1000}).json()["items"])
+        last = next(i for i in c.get("/api/images", params={"limit": 1000}).json()["items"] if i["id"] == top)
+        c.post("/api/images/delete", json={"items": [{"id": top, "v": last["v"]}]})
+        from tests.samples import graph, write_png
+        write_png(TMP / "images" / "after_delete.png", graph(seed=4242))
+        c.post("/api/jobs/scan"); _wait(c)
+        assert max(i["id"] for i in c.get("/api/images", params={"limit": 1000}).json()["items"]) > top
 
 
 def test_generate_and_preview_endpoints():

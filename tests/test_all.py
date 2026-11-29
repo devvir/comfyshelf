@@ -178,6 +178,23 @@ def test_min_age_protects_fresh_files(lib):
     assert mover.move(lib / "sorted", [lib], 120, dry_run=True, log=lambda *_: None)["planned"] == 0
 
 
+def test_old_database_stops_reusing_ids(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.sqlite"
+    old = sqlite3.connect(path)
+    old.executescript(db.SCHEMA.replace(" AUTOINCREMENT", "").replace(",\n  gen_sig     TEXT", ""))
+    for i in (1, 2, 3):
+        old.execute("INSERT INTO images(id, sha256, size, mtime_ns, path) VALUES (?, ?, 1, 1, ?)", (i, f"s{i}", f"/x/{i}.png"))
+    old.execute("INSERT INTO moves(image_id) VALUES (7)")  # an id that was in use once
+    old.commit(); old.close()
+    db._local.__dict__.clear()
+    db.init(path)
+    c = db.connect()
+    assert [r[0] for r in c.execute("SELECT id FROM images ORDER BY id")] == [1, 2, 3]
+    c.execute("INSERT INTO images(sha256, size, mtime_ns, path) VALUES ('s9', 1, 1, '/x/9.png')")
+    assert c.execute("SELECT max(id) FROM images").fetchone()[0] == 8
+
+
 def test_undo(lib):
     scanner.scan([lib], [], log=lambda *_: None)
     res = mover.move(lib / "sorted", [lib], 0, log=lambda *_: None)
