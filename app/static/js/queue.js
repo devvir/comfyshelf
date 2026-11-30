@@ -96,7 +96,7 @@ function row(j) {
   const sel = Q.sel.has(j.id), open = Q.open.has(j.id);
   const tags = (j.dup_of ? '<span class="tag" title="Same job as one ahead">repeat</span>' : '') + (j.made ? '<span class="tag" title="Its image is in the gallery">made</span>' : '')
 ;
-  return `<tr class="qjob${sel ? ' sel' : ''}" data-id="${esc(j.id)}" draggable="${!st.qsort}">
+  return `<tr class="qjob${sel ? ' sel' : ''}" data-id="${esc(j.id)}" draggable="true">
       <td class="qh"><button class="icon qexp" aria-expanded="${open}" title="Details">${open ? '▾' : '▸'}</button></td>
       ${cells(j).replace('</td>', `${tags}</td>`)}<td class="m">${dur(j.estimate)}</td><td class="m">${Q.data.paused ? '' : j.starts ? clock(j.starts) : '?'}</td></tr>
     ${open ? `<tr class="qdet"><td></td><td colspan="8">${details(j)}</td></tr>` : ''}`;
@@ -123,6 +123,7 @@ const fin = j => `<tr class="qfin" data-id="${esc(j.id)}"><td>${j.status === 'do
 
 // ---------------------------------------------------------------- actions
 const order = () => Q.data.ids;  // every job shown (all pages), in the order listed
+// the selection as seen (sorted or not): moved as one block in this order
 const selected = () => order().filter(i => Q.sel.has(i));
 
 async function act(fn, done) {

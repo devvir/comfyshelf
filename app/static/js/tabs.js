@@ -1,4 +1,4 @@
-// The tabs: Gallery, Prompts, Models, Workflows, Queue.
+// The tabs: Gallery, Queue, Models, Workflows, Prompts.
 import { $, $$ } from './util.js';
 import { st, save } from './state.js';
 import { drawFilters } from './filters.js';

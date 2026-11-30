@@ -268,26 +268,25 @@ def _numbers(lo: float, hi: float, n: int) -> list[float]:
 
 
 def move(client: comfy.Client, ids: list[str], to: str, ref: str | None = None) -> dict:
-    """Move pending jobs (in their current order) to the top or bottom, one place up or down, or
-    before/after another one. ComfyUI's queue: each is taken out and put back with its id, and one that
-    started meanwhile is left alone. The Queue Manager's: its own reorder call."""
+    """Move pending jobs, as one block in the order given (the list's order as seen, sorted or not), to
+    the top or bottom, one place up or down, or before/after another job. Up and down go by the
+    selected job furthest that way in the queue (the head): the block lands just past the nearest
+    job that isn't moving. ComfyUI's queue: each job is taken out and put back with its id, and one
+    that started meanwhile is left alone. The Queue Manager's: its own reorder call."""
     pending = _items({"queue_pending": client.queue_items()[1]}, "queue_pending")
-    moving = [it for it in pending if it["id"] in set(ids)]
-    rest = [it for it in pending if it["id"] not in set(ids)]
+    by_id, wanted = {it["id"]: it for it in pending}, set(ids)
+    moving = [by_id[i] for i in dict.fromkeys(ids) if i in by_id]  # the given order
+    rest = [it for it in pending if it["id"] not in wanted]
     if not moving:
         return {"moved": 0, "skipped": len(ids)}
-    if to in ("up", "down"):  # one place, past the nearest job that isn't moving
-        pos = [i for i, it in enumerate(pending) if it["id"] in set(ids)]
+    if to in ("up", "down"):
+        pos = [i for i, it in enumerate(pending) if it["id"] in wanted]
         if to == "up":
-            above = [it for it in pending[:pos[0]] if it["id"] not in set(ids)]
-            if not above:
-                return {"moved": 0, "skipped": 0}
-            to, ref = "before", above[-1]["id"]
+            above = [it for it in pending[:pos[0]] if it["id"] not in wanted]
+            to, ref = ("before", above[-1]["id"]) if above else ("top", None)  # at the top already: the block gathers there
         else:
-            below = [it for it in pending[pos[-1] + 1:] if it["id"] not in set(ids)]
-            if not below:
-                return {"moved": 0, "skipped": 0}
-            to, ref = "after", below[0]["id"]
+            below = [it for it in pending[pos[-1] + 1:] if it["id"] not in wanted]
+            to, ref = ("after", below[0]["id"]) if below else ("bottom", None)
     if to == "top":
         at = 0
     elif to == "bottom":
@@ -299,8 +298,10 @@ def move(client: comfy.Client, ids: list[str], to: str, ref: str | None = None) 
         at = k + (to == "after")
     else:
         raise QueueError(f"can't move to {to!r}")
+    if [it["id"] for it in rest[:at] + moving + rest[at:]] == [it["id"] for it in pending]:
+        return {"moved": 0, "skipped": len(ids) - len(moving)}  # already there, in that order
     if client.manager():
-        return _manager_move(client, moving, rest, at, len(ids))
+        return _manager_move(client, moving, rest, at, len(ids), {it["id"]: i for i, it in enumerate(pending)})
     before = rest[at - 1]["number"] if at > 0 else None
     after = rest[at]["number"] if at < len(rest) else None
     if before is None and after is None:
@@ -343,10 +344,17 @@ def _db_ids(items: list[dict]) -> list[int]:
     return [it["extra"]["db_id"] for it in items if isinstance(it["extra"].get("db_id"), int)]
 
 
-def _manager_move(client: comfy.Client, moving: list[dict], rest: list[dict], at: int, asked: int) -> dict:
-    """The Queue Manager moves up to 200 jobs a call, keeping their order: the first batch goes to the
-    place, each next one right after the batch before it."""
-    batches = [moving[i:i + 200] for i in range(0, len(moving), 200)]
+def _manager_move(client: comfy.Client, moving: list[dict], rest: list[dict], at: int, asked: int, qpos: dict) -> dict:
+    """The Queue Manager moves up to 200 jobs a call, always in their queue order: the first batch goes
+    to the place, each next one right after the one before it. In another order (a sorted list), runs
+    already in queue order still go together; the rest one at a time."""
+    batches: list[list[dict]] = []
+    for it in moving:
+        b = batches[-1] if batches else None
+        if b and len(b) < 200 and qpos[b[-1]["id"]] < qpos[it["id"]]:
+            b.append(it)
+        else:
+            batches.append([it])
     anchor = None
     for k, b in enumerate(batches):
         body = {"ids": _db_ids(b), "route": "queue"}

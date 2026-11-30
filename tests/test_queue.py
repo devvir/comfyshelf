@@ -62,10 +62,10 @@ def test_moving_keeps_the_job(env):
     assert order(c, client) == [4, 5, 1, 2, 3]
     queue.move(client, [ids[0]], "bottom")
     assert order(c, client) == [4, 5, 2, 3, 1]
-    queue.move(client, [ids[0], ids[2]], "before", ids[4])  # a group keeps its order in the queue
-    assert order(c, client) == [4, 3, 1, 5, 2]
+    queue.move(client, [ids[0], ids[2]], "before", ids[4])  # one block, in the order given
+    assert order(c, client) == [4, 1, 3, 5, 2]
     queue.move(client, [ids[3]], "after", ids[1])
-    assert order(c, client) == [3, 1, 5, 2, 4]
+    assert order(c, client) == [1, 3, 5, 2, 4]
     pend = {p[1]: p for p in fc.pending}
     assert set(pend) == set(ids) and all(p[3]["client_id"] == other.client_id for p in pend.values())  # same ids, progress still to whoever queued them
     fc.paused = False
@@ -79,7 +79,7 @@ def test_a_job_that_started_is_left_alone(env):
     a, b = other.queue_prompt(graph(1)), other.queue_prompt(graph(2))
     fc.running, fc.pending[:] = (a, graph(1)), [x for x in fc.pending if x[1] != a]  # a starts before the move
     r = queue.move(client, [a, b], "top")
-    assert r == {"moved": 1, "skipped": 1} and [p[1] for p in fc.pending] == [b]
+    assert r["skipped"] == 1 and [p[1] for p in fc.pending] == [b]
 
 
 def test_cancel_pending_and_running(env):
@@ -160,3 +160,19 @@ def test_sorting_the_list_not_the_queue(env):
     assert [j["seed"] for j in queue.snapshot(c, client, sort="seed")["pending"]] == [2, 5, 9]
     assert [j["seed"] for j in queue.snapshot(c, client, sort="settings", desc=True)["pending"]] == [5, 9, 2]
     assert order(c, client) == [5, 2, 9]  # the queue itself is as it was
+
+
+
+@pytest.mark.parametrize("manager", [False, True])
+def test_moving_a_sorted_selection(env, manager):
+    """Selected in a sorted list and moved: one block, in the order seen; up/down go by the head."""
+    c, fc, client, other = env
+    fc.manager = manager
+    q = {s: other.queue_prompt(graph(s)) for s in (3, 4, 1, 2, 5)}
+    queue.move(client, [q[2], q[3]], "top")  # sorted by seed: 2 above 3
+    assert order(c, client) == [2, 3, 4, 1, 5]
+    queue.move(client, [q[1], q[3]], "down")  # 1 is furthest down: past 5, with 3 right behind it in the order seen
+    assert order(c, client) == [2, 4, 5, 1, 3]
+    queue.move(client, [q[5], q[2]], "up")  # 2 is at the top: the block gathers there, as seen
+    assert order(c, client) == [5, 2, 4, 1, 3]
+    assert queue.move(client, [q[5], q[2]], "up") == {"moved": 0, "skipped": 0}  # already there
