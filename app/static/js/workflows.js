@@ -13,7 +13,9 @@ export async function drawWorkflows() {
   // when the download's file name says nothing (diffusion_pytorch_model.safetensors), say what to save it as
   const dl = (url, folder, file) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener">download</a>${
     file && url.split('?')[0].endsWith('.safetensors') && !url.split('?')[0].endsWith('/' + file) ? ` as <code>${esc(file)}</code>` : ''}${folder ? ` to models/${esc(folder)}` : ''}` : '';
-  const used = o.families.filter(f => f.models), unused = o.families.filter(f => !f.models);
+  const key = f => f.label.replace(/[.\-_]/g, ' ');  // A-Z, numbers as numbers: Flux, Flux.2, Flux.2 Klein, Flux 3
+  const az = o.families.slice().sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true, sensitivity: 'base' }));
+  const used = az.filter(f => f.models), unused = az.filter(f => !f.models);
   $('#vtools').innerHTML = `<div class="tools">${o.folder ? `In <code>${esc(o.folder)}</code>: edit one in ComfyUI and export (API) over it` : '<span class="warn">Set COMFYUI_DIR</span>'}
     <span class="sp"></span><button id="wfreload">Reload</button></div>`;
   const wfRow = (f, w) => `<div class="wfrow"><b>${esc(w.name)}</b> <small class="muted">${esc(w.kind || '')}${w.kind ? ` · ${w.models} model${w.models === 1 ? '' : 's'}` : ''}</small>
