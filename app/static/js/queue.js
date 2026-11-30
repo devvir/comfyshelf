@@ -198,6 +198,13 @@ gal.addEventListener('dragstart', e => {
   Q.dragging = true;
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', tr.dataset.id);
+  // a small label beside the cursor instead of the row's picture: the rows and the drop line stay visible
+  const n = Q.sel.size, ghost = document.createElement('div');
+  ghost.className = 'qghost'; ghost.textContent = `${n} job${n > 1 ? 's' : ''}`;
+  document.body.appendChild(ghost);
+  e.dataTransfer.setDragImage(ghost, -14, -10);
+  setTimeout(() => ghost.remove());
+  $$('tr.qjob').forEach(r => r.classList.toggle('moving', Q.sel.has(r.dataset.id)));
 });
 const dropAt = e => {
   const tr = e.target.closest?.('tr.qjob');
@@ -220,7 +227,7 @@ gal.addEventListener('drop', e => {
   Q.dragging = false;
   move(selected(), at.to, at.tr.dataset.id);
 });
-gal.addEventListener('dragend', () => { Q.dragging = false; clearDrop(); });
+gal.addEventListener('dragend', () => { Q.dragging = false; clearDrop(); $$('tr.moving').forEach(r => r.classList.remove('moving')); });
 
 tools.addEventListener('click', e => {
   if (st.tab !== 'queue') return;
