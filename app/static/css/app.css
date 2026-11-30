@@ -73,7 +73,9 @@ a.todo{color:var(--acc)!important;font-weight:600!important}
 button.ghost{background:none;border-color:transparent;color:var(--acc2)}button.ghost:hover{border-color:#1d4a63}
 button.icon{background:none;border-color:transparent;padding:2px 7px;min-height:28px;color:var(--muted)}button.icon:hover{color:var(--ink);border-color:var(--line)}
 .hashbtn{background:none;border:0;padding:0;min-height:0;cursor:pointer}
-.selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:6px 10px;border:1px solid #6a4a10;background:#2a2112;border-radius:6px;color:var(--ink)}
+/* the selection's actions float over the bottom of the window: showing them moves nothing under the cursor */
+.selbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:8;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;border:1px solid #6a4a10;background:#2a2112;border-radius:8px;color:var(--ink);box-shadow:0 8px 24px #000c;max-width:calc(100vw - 32px)}
+body:has(.selbar) #toast{bottom:78px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--thumb),1fr));gap:10px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;user-select:none}
 .card:hover{border-color:#666}.card.sel{border-color:var(--acc2)}
