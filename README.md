@@ -51,6 +51,7 @@ The **live preview** (bottom right) opens by itself when tasks from here are run
 
 ComfyUI's whole queue, whoever queued the jobs (the tab shows how many wait). With the [ComfyUI Queue Manager](https://github.com/QuietNoise/comfyui_queue_manager) extension, which keeps waiting jobs in its own database (ComfyUI's own queue then lists none), its queue: read, moved and cancelled through its API, and "paused" when it is. The running job with its progress, then the waiting ones in order: prompt (alias if it has one), model, LoRAs, size, settings, seed, how long each should take and when it should start. ▸ shows a job's details; double-click opens New task from it. Below, the finished jobs with how long they took, and the errors of the failed ones.
 
+- **Sort the list** by a column header (again: descending, again: queue order): only the list, not the queue, to select a run of jobs (Shift+click) and move them; moved jobs keep their queue order. No dragging while sorted.
 - **Pages** of 100; filtering, grouping, selecting (Ctrl+A, a group header) and moving cover the whole queue.
 - **Select** like files (click, Ctrl, Shift, Ctrl+A); a group header selects its jobs.
 - **Move** them: Top, Up, Down, Bottom, right-click, or drag (Alt+↑/↓ steps). ComfyUI has no reorder call: a job is taken out and put back with the same id, workflow and client (progress still goes to whoever queued it), under a number between its new neighbours; ComfyUI's own queue panel shows the new order. One that started meanwhile is left alone.

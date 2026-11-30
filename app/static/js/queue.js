@@ -26,7 +26,7 @@ export async function drawQueue() {
   clearTimeout(pollT);
   if (st.tab !== 'queue') return;
   if (!Q.dragging && !Q.busy) {
-    const p = new URLSearchParams({ q: st.qq || '', group: st.qgroup || '', offset: Q.offset, limit: PAGE });
+    const p = new URLSearchParams({ q: st.qq || '', group: st.qgroup || '', offset: Q.offset, limit: PAGE, sort: st.qsort || '', desc: !!st.qdesc });
     try { Q.data = await api('/api/queue?' + p); } catch (e) { $('#vtools').innerHTML = `<div class="tools warnbox">${esc(errText(e))}</div>`; }
     if (st.tab !== 'queue') return;
     if (Q.data) render();
@@ -74,7 +74,10 @@ function render() {
     rows += row(j);
   }
   put('#qrunw', d.running ? running(d.running) : '<p class="muted" style="margin:0 0 10px">Nothing running</p>');
-  put('#qlistw', d.pending.length ? `<table class="list qlist"><tr><th></th><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Takes</th><th>Starts</th></tr>${rows}</table>
+  const th = (k, label) => `<th data-qsort="${k}" class="qsort${st.qsort === k ? ' on' : ''}" title="Sort the list (not the queue)">${label}${
+    st.qsort === k ? (st.qdesc ? ' ▾' : ' ▴') : ''}</th>`;
+  put('#qlistw', d.pending.length ? `<table class="list qlist${st.qsort ? ' sorted' : ''}"><tr><th></th>${th('prompt', 'Prompt')}${th('model', 'Model')}${th('loras', 'LoRAs')}${th('size', 'Size')}${
+    th('settings', 'Settings')}${th('seed', 'Seed')}${th('takes', 'Takes')}<th data-qsort="" class="qsort${st.qsort ? '' : ' on'}" title="Queue order">Starts</th></tr>${rows}</table>
       ${d.shown < d.total ? `<p class="muted">${d.total - d.shown} hidden by the filter</p>` : ''}` : `<p class="muted">${d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>`);
   put('#qdonew', d.finished.length ? `<h3 class="ptitle">Finished</h3><table class="list qlist done"><tr><th></th><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Took</th><th>At</th></tr>
       ${d.finished.slice(0, 40).map(fin).join('')}</table>` : '');
@@ -87,7 +90,7 @@ function row(j) {
   const sel = Q.sel.has(j.id), open = Q.open.has(j.id);
   const tags = (j.dup_of ? '<span class="tag" title="Same job as one ahead">repeat</span>' : '') + (j.made ? '<span class="tag" title="Its image is in the gallery">made</span>' : '')
 ;
-  return `<tr class="qjob${sel ? ' sel' : ''}" data-id="${esc(j.id)}" draggable="true">
+  return `<tr class="qjob${sel ? ' sel' : ''}" data-id="${esc(j.id)}" draggable="${!st.qsort}">
       <td class="qh"><button class="icon qexp" aria-expanded="${open}" title="Details">${open ? '▾' : '▸'}</button></td>
       ${cells(j).replace('</td>', `${tags}</td>`)}<td class="m">${dur(j.estimate)}</td><td class="m">${Q.data.paused ? '' : j.starts ? clock(j.starts) : '?'}</td></tr>
     ${open ? `<tr class="qdet"><td></td><td colspan="8">${details(j)}</td></tr>` : ''}`;
@@ -156,6 +159,12 @@ function pick(id, e) {
 const gal = $('#gal'), tools = $('#vtools');
 gal.addEventListener('click', e => {
   if (st.tab !== 'queue') return;
+  const sh = e.target.closest('th.qsort');
+  if (sh) {  // asc, desc, back to queue order
+    const k = sh.dataset.qsort;
+    if (!k || st.qsort !== k) { st.qsort = k; st.qdesc = false; } else if (!st.qdesc) st.qdesc = true; else { st.qsort = ''; st.qdesc = false; }
+    save(); Q.offset = 0; return drawQueue();
+  }
   const b = e.target.closest('[data-qact]');
   if (b?.dataset.qact === 'newtask') return openGen({ task: b.dataset.id });
   if (b?.dataset.qact === 'cancelrun') return cancel([b.dataset.id]);

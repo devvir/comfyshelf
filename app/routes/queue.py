@@ -29,8 +29,9 @@ def _run(fn):
 
 
 @router.get("/api/queue")
-def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100):
-    return _run(lambda: queue.snapshot(db.connect(), context.comfy_client, context.monitor, q=q, group=group, offset=offset, limit=min(max(limit, 1), 500)))
+def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, sort: str = "", desc: bool = False):
+    return _run(lambda: queue.snapshot(db.connect(), context.comfy_client, context.monitor, q=q, group=group, offset=offset,
+                                       limit=min(max(limit, 1), 500), sort=sort, desc=desc))
 
 
 @router.post("/api/queue/move")

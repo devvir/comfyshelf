@@ -151,3 +151,12 @@ def test_with_the_queue_manager_extension(env):
     assert order(c, client)[220:223] == [2, 1, 3]
     queue.cancel(client, ids[:300])
     assert queue.snapshot(c, client)["total"] == 150
+
+
+def test_sorting_the_list_not_the_queue(env):
+    c, fc, client, other = env
+    for s, steps in ((5, 30), (2, 20), (9, 25)):
+        other.queue_prompt(graph(s, steps=steps))
+    assert [j["seed"] for j in queue.snapshot(c, client, sort="seed")["pending"]] == [2, 5, 9]
+    assert [j["seed"] for j in queue.snapshot(c, client, sort="settings", desc=True)["pending"]] == [5, 9, 2]
+    assert order(c, client) == [5, 2, 9]  # the queue itself is as it was

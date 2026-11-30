@@ -145,12 +145,30 @@ GROUPS = {
 }
 
 
+def _area(j: dict) -> int:
+    w, _, h = str(j.get("size") or "").partition("×")
+    return int(w) * int(h) if w.isdigit() and h.isdigit() else 0
+
+
+# the list's order when sorted (the queue's own order doesn't change): None sorts last
+SORTS = {
+    "prompt": lambda j: (j.get("prompt_alias") or j.get("positive") or "").lower(),
+    "model": lambda j: (j.get("model") or "").lower(),
+    "loras": lambda j: GROUPS["loras"](j).lower(),
+    "size": _area,
+    "settings": lambda j: (j.get("steps") or 0, j.get("cfg") or 0, j.get("sampler") or "", j.get("scheduler") or ""),
+    "seed": lambda j: j.get("seed") if isinstance(j.get("seed"), int) else -1,
+    "takes": lambda j: j["estimate"] if j["estimate"] is not None else float("inf"),
+}
+
+
 def _text(j: dict) -> str:
     return " ".join(str(x) for x in (j.get("prompt_alias"), j.get("positive"), j.get("model"), GROUPS["loras"](j),
                                      j.get("family_label"), j["source"], j.get("seed")) if x is not None).lower()
 
 
-def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = "", offset: int = 0, limit: int = 100) -> dict:
+def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = "", offset: int = 0, limit: int = 100,
+             sort: str = "", desc: bool = False) -> dict:
     """The running job (with progress for ours), a page of the pending ones (in queue order, or by
     group: groups in the order their first job runs), the finished ones, and when each should start.
     Filtering, grouping and paging cover the whole queue."""
@@ -207,13 +225,15 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
         unknown += j["estimate"] is None
         jobs.append(j)
     shown = [j for j in jobs if q.lower() in _text(j)] if q else jobs
+    if sort in SORTS:  # stable: queue order among equals
+        shown = sorted(shown, key=SORTS[sort], reverse=desc)
     groups = []
     if group in GROUPS:
         first: dict[str, int] = {}
         for i, j in enumerate(shown):
             j["group"] = GROUPS[group](j)
             first.setdefault(j["group"], i)
-        shown = sorted(shown, key=lambda j: first[j["group"]])  # stable: queue order within a group
+        shown = sorted(shown, key=lambda j: first[j["group"]])  # stable: the list's order within a group
         by: dict[str, list] = {}
         for j in shown:
             by.setdefault(j["group"], []).append(j)

@@ -7,7 +7,7 @@ export const SORTS = [['new', 'newest'], ['old', 'oldest'], ['seed', 'seed'], ['
 
 export const st = {
   tab: 'gallery', modelsTab: 'denoisers', openGroups: [],  // Models tab: which family groups are open
-  qq: '', qgroup: '',                    // Queue tab: filter, group by
+  qq: '', qgroup: '', qsort: '', qdesc: false,  // Queue tab: filter, group by, the list's order (not the queue's)
   f: {}, q: '', meta: 'with',            // sidebar filters
   mode: 'gallery',                       // 'gallery' | 'compare'
   x: 'model', y: 'seed',                 // compare: X (rows) across Y (columns, '' = none)
@@ -20,7 +20,7 @@ export const st = {
   picked: new Set(), cardAnchor: null,
   side: 300, dw: 980, mw: 340, pvw: 300, // panel sizes
 };
-const KEEP = ['tab', 'modelsTab', 'openGroups', 'qq', 'qgroup', 'f', 'q', 'meta', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
+const KEEP = ['tab', 'modelsTab', 'openGroups', 'qq', 'qgroup', 'qsort', 'qdesc', 'f', 'q', 'meta', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
 try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of KEEP) if (k in s) st[k] = s[k]; } catch (e) {}
 if (!AXES.some(([v]) => v === st.x)) st.x = 'model';
 if (st.y === st.x || (st.y && !AXES.some(([v]) => v === st.y))) st.y = '';
