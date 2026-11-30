@@ -78,8 +78,8 @@ HYPER_CHROMA = Lora("hyper", "Hyper low-step", Artifact("Hyper-Chroma-low-step-L
 RESCALED_CFG = Lora("rescaled_cfg", "Rescaled CFG", Artifact("chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors", "LoRA", "loras",
                     r"rescaled[-_]?cfg", f"{HF}/silveroxides/Chroma-LoRA-Experiments/blob/main/chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors"),
                     default_on=True)
-FLUX_TURBO = Lora("turbo", "Turbo Alpha", Artifact("FLUX.1-Turbo-Alpha.safetensors", "LoRA", "loras", r"flux.*turbo[-_]?alpha|turbo[-_]?alpha",
-                  f"{HF}/alimama-creative/FLUX.1-Turbo-Alpha"))
+FLUX_TURBO = Lora("turbo", "Turbo Alpha (for dev)", Artifact("FLUX.1-Turbo-Alpha.safetensors", "LoRA", "loras", r"flux.*turbo[-_]?alpha|turbo[-_]?alpha",
+                  f"{HF}/alimama-creative/FLUX.1-Turbo-Alpha/resolve/main/diffusion_pytorch_model.safetensors"))
 QWEN_LIGHTNING = Lora("lightning", "Lightning 8-step", Artifact("Qwen-Image-Lightning-8steps-V1.0.safetensors", "LoRA", "loras",
                       r"qwen.*lightning", f"{HF}/lightx2v/Qwen-Image-Lightning"))
 

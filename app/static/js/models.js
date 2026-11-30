@@ -14,6 +14,12 @@ function familyPick(r, fams) {
 }
 const alias = (kind, r) => `<input data-kind="${kind}" data-name="${esc(r.short)}" value="${esc(r.alias)}" placeholder="${esc(r.short)}">`;
 
+// a family's (or kind's) table, collapsible; columns of the same width in every group so they line up
+const COLS = { denoisers: ['', '140px', '230px', '80px', '260px'], loras: ['', '230px', '80px', '260px'], others: ['', '40%', '260px'] };
+const group = (sub, key, title, n, head, rows) => `<details class="mgroup" data-key="${esc(sub + ':' + key)}" ${st.openGroups.includes(sub + ':' + key) ? 'open' : ''}>
+  <summary>${esc(title)} <small>${n}</small></summary><table class="list fixed"><colgroup>${COLS[sub].map(w => `<col${w ? ` style="width:${w}"` : ''}>`).join('')}</colgroup>
+  <tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows}</table></details>`;
+
 export async function drawModels() {
   st.modelsTab = st.modelsTab || 'denoisers';
   $('#vtools').innerHTML = `<div class="tools"><span class="seg">${SUB.map(([k, l]) => `<button data-sub="${k}" aria-pressed="${st.modelsTab === k}">${l}</button>`).join('')}</span>
@@ -22,19 +28,24 @@ export async function drawModels() {
   if (st.tab !== 'models') return;
   const fams = Object.fromEntries(m.families);
   if (st.modelsTab === 'others') {
-    $('#gal').innerHTML = m.others.map(g => `<h3 class="ptitle">${esc(g.label)} <small>${g.files.length}</small></h3>
-      <table class="list"><tr><th>File</th><th>Used by</th><th>Short name</th></tr>${g.files.map(r => `<tr><td class="m" title="${esc(r.file)}">${esc(r.file)}</td>
-      <td class="t">${r.used_by.map(esc).join(', ') || '<span style="color:var(--muted)">—</span>'}</td><td>${alias(g.kind, r)}</td></tr>`).join('')}</table>`).join('');
+    $('#gal').innerHTML = m.others.map(g => group('others', g.kind, g.label, g.files.length, ['File', 'Used by', 'Short name'],
+      g.files.map(r => `<tr><td class="m" title="${esc(r.file)}">${esc(r.file)}</td>
+      <td class="t">${r.used_by.map(esc).join(', ') || '<span style="color:var(--muted)">—</span>'}</td><td>${alias(g.kind, r)}</td></tr>`).join(''))).join('');
     return;
   }
   const den = st.modelsTab === 'denoisers', groups = den ? m.denoisers : m.loras;
-  $('#gal').innerHTML = groups.map(g => `<h3 class="ptitle">${esc(g.label)} <small>${g.files.length}</small></h3>
-    <table class="list"><tr><th>File</th>${den ? '<th>Kind</th>' : ''}<th>Family</th><th>Images</th><th>Short name</th></tr>${g.files.map(r => `<tr>
+  const sub = st.modelsTab;
+  $('#gal').innerHTML = groups.map(g => group(sub, g.family || '?', g.label, g.files.length,
+    ['File', ...(den ? ['Kind'] : []), 'Family', 'Images', 'Short name'], g.files.map(r => `<tr>
       <td class="m" title="${esc(r.file)}">${esc(base(r.file))}${r.file !== base(r.file) ? `<div class="dir">${esc(r.file.slice(0, -base(r.file).length))}</div>` : ''}</td>
-      ${den ? `<td class="m">${esc(r.kind)}</td>` : ''}<td>${familyPick(r, fams)}</td><td class="m">${r.images}</td><td>${alias(den ? 'model' : 'lora', r)}</td></tr>`).join('')}</table>`).join('')
+      ${den ? `<td class="m">${esc(r.kind)}</td>` : ''}<td>${familyPick(r, fams)}</td><td class="m">${r.images}</td><td>${alias(den ? 'model' : 'lora', r)}</td></tr>`).join(''))).join('')
     || '<p class="hint">Nothing in ComfyUI</p>';
 }
 
+$('#gal').addEventListener('toggle', e => {  // remember which groups are open
+  const d = e.target.closest?.('.mgroup'); if (!d) return;
+  st.openGroups = st.openGroups.filter(k => k !== d.dataset.key).concat(d.open ? [d.dataset.key] : []); save();
+}, true);
 $('#vtools').addEventListener('click', e => {
   const b = e.target.closest('[data-sub]'); if (!b || st.tab !== 'models') return;
   st.modelsTab = b.dataset.sub; save(); drawModels();

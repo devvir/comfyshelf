@@ -224,3 +224,8 @@ table.list tr.unnamed td.m{color:var(--hash)}
 .ptitle{font-size:14px;margin:18px 0 6px}.ptitle small{color:var(--muted);font-weight:400}
 table.list .neg{color:#c98d8d;margin-top:2px}table.list .dir{color:var(--muted);font-size:11.5px}
 .muted{color:var(--muted)}
+.mgroup{border:1px solid var(--line);border-radius:8px;margin:0 0 8px;padding:0 12px}
+.mgroup summary{cursor:pointer;padding:8px 0;font-weight:600}.mgroup summary small{color:var(--muted);font-weight:400;margin-left:6px}
+.mgroup[open] summary{border-bottom:1px solid var(--line)}
+table.list.fixed{table-layout:fixed}table.list.fixed td{overflow:hidden;text-overflow:ellipsis}
+table.list.fixed select,table.list.fixed input{width:100%;min-width:0}
