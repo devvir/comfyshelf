@@ -26,7 +26,8 @@ function promptNow() {
 // src: {image: id}, {prompt: hash | "alias:name"} or {task: ComfyUI prompt_id}; model/workflow: another model and its workflow
 export async function openGen(src, model = '', workflow = '', shelfFirst = false, focus = '') {
   const again = G.t && genOpen() && G.src === src, seq = G.seq = (G.seq || 0) + 1;
-  const keep = again ? { seeds: seedsNow(), prompt: promptNow(), picked: G.seedPicked } : null;
+  const keep = again ? { seeds: seedsNow(), prompt: promptNow(), picked: G.seedPicked, family: G.t.family, loras: lorasNow(),
+    settings: focus === 'g_model' ? settingsNow() : null } : null;
   G.src = src;
   $('#gplan').textContent = ''; $('#gsub').textContent = '';
   $('#gsend').disabled = true; $('#gsend').textContent = 'Queue';
@@ -37,6 +38,7 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
   catch (e) { if (seq === G.seq) $('#gbody').innerHTML = `<div class="warnbox">${esc(errText(e))}</div>`; return; }
   if (seq !== G.seq) return;  // a newer pick (arrowing through models) is on its way
   if (keep?.prompt) carryPrompt(t.prompt, keep.prompt);
+  if (keep && keep.family === t.family) carryChoices(t, keep);
   G.t = t; G.seedPicked = !!keep?.picked; G.neg = t.prompt.negative;
   $('#gsub').textContent = t.task_id ? 'from the running task' : `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   $('#gbody').innerHTML = `<div>
@@ -86,6 +88,15 @@ async function openWorkflow(btn) {
   if (!files.length) return showCtx(r.left, r.bottom + 4, [{ h: 'No workflows in ComfyUI' }]);
   showCtx(r.left, r.bottom + 4, files.map(f => f.error ? { h: `${f.path}: ${f.error}` }
     : { label: `${f.path}${f.label ? ' · ' + f.label : ''}`, run: () => openGen(G.src, val('g_model'), 'file:' + f.path) }));
+}
+
+// within a family, another model keeps the LoRA switches and the settings as they are; another workflow, the switches
+function carryChoices(t, keep) {
+  for (const l of t.loras) if (l.key in keep.loras && (l.file || !keep.loras[l.key])) l.on = keep.loras[l.key];
+  for (const s of t.settings) {
+    const v = keep.settings?.[s.key];
+    if (v !== undefined && !Number.isNaN(v) && (s.type !== 'select' || (s.options || []).includes(v))) s.value = v;
+  }
 }
 
 // the typed prompt into the new window's shape (single text or G/L)
