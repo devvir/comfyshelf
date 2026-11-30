@@ -34,27 +34,35 @@ export async function drawQueue() {
   pollT = setTimeout(drawQueue, Q.data && (Q.data.running || Q.data.pending.length) ? 2000 : 6000);
 }
 
+// a part of the tab: rewritten only when its content changes, so an open dropdown, a hover or a
+// half-typed filter survive the refresh every 2 s
+function put(sel, html) { const el = $(sel); if (el && el._html !== html) { el.innerHTML = html; el._html = html; } }
+
+function skeleton() {  // built once per visit to the tab: the controls themselves never get redrawn
+  if (!$('#qtools')) $('#vtools').innerHTML = `<div class="tools" id="qtools"><span id="qstat"></span><span id="qdupw"></span>
+      <span class="sp"></span><span id="qpager"></span>
+      <input id="qfilter" type="search" placeholder="Filter" value="${esc(st.qq || '')}" style="width:200px">
+      <label>Group by <select id="qgroup">${GROUPS.map(([v, l]) => `<option value="${v}" ${v === st.qgroup ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div><div id="qsel"></div>`;
+  if (!$('#qrunw')) $('#gal').innerHTML = '<div id="qrunw"></div><div id="qlistw"></div><div id="qdonew"></div>';
+}
+
 function render() {
   const d = Q.data, ids = new Set(d.ids);
   Q.offset = d.offset;
   Q.sel = new Set([...Q.sel].filter(i => ids.has(i)));  // gone (ran, cancelled) or filtered out: no longer selected
-  const focused = document.activeElement?.id;
+  skeleton();
   const pages = Math.ceil(d.shown / d.limit), page = Math.floor(d.offset / d.limit);
-  const pager = pages > 1 ? `<span class="pager"><button data-qpage="-1" ${page ? '' : 'disabled'}>‹</button>${d.offset + 1}–${Math.min(d.shown, d.offset + d.limit)} of ${d.shown}
-    <button data-qpage="1" ${page < pages - 1 ? '' : 'disabled'}>›</button></span>` : '';
-  $('#vtools').innerHTML = `<div class="tools">
-      <b style="color:var(--ink)">${d.total}</b> waiting${d.paused ? ' · <span class="warn" title="Paused in ComfyUI Queue Manager">⏸ paused</span>'
+  put('#qpager', pages > 1 ? `<span class="pager"><button data-qpage="-1" ${page ? '' : 'disabled'}>‹</button>${d.offset + 1}–${Math.min(d.shown, d.offset + d.limit)} of ${d.shown}
+    <button data-qpage="1" ${page < pages - 1 ? '' : 'disabled'}>›</button></span>` : '');
+  put('#qstat', `<b style="color:var(--ink)">${d.total}</b> waiting${d.paused ? ' · <span class="warn" title="Paused in ComfyUI Queue Manager">⏸ paused</span>'
         : d.done_at ? ` · done ~${clock(d.done_at)} <span class="muted">(${dur(d.done_at - d.now)})</span>` : ''}
       ${d.unknown ? `<span class="muted" title="No finished job of these models yet">· ${d.unknown} not estimated</span>` : ''}
-      ${d.unread ? `<span class="warn" title="${esc(d.unread_sample || '')}">⚠ ${d.unread} more ComfyUI reports, unreadable</span>` : ''}
-      ${d.dups.length ? `<button id="qdups" class="danger" title="Same job as one ahead, or its image is already in the gallery">Remove ${d.dups.length} duplicate${d.dups.length > 1 ? 's' : ''}</button>` : ''}
-      <span class="sp"></span>${pager}
-      <input id="qfilter" type="search" placeholder="Filter" value="${esc(st.qq || '')}" style="width:200px">
-      <label>Group by <select id="qgroup">${GROUPS.map(([v, l]) => `<option value="${v}" ${v === st.qgroup ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    </div>${Q.sel.size ? `<div class="selbar"><b>${Q.sel.size} selected</b>
+      ${d.unread ? `<span class="warn" title="${esc(d.unread_sample || '')}">⚠ ${d.unread} more ComfyUI reports, unreadable</span>` : ''}`);
+  put('#qdupw', d.dups.length ? `<button id="qdups" class="danger" title="Same job as one ahead, or its image is already in the gallery">Remove ${d.dups.length} duplicate${d.dups.length > 1 ? 's' : ''}</button>` : '');
+  put('#qsel', Q.sel.size ? `<div class="selbar"><b>${Q.sel.size} selected</b>
       <button data-qmove="top" title="Run first">Top</button><button data-qmove="up">Up</button><button data-qmove="down">Down</button><button data-qmove="bottom" title="Run last">Bottom</button>
-      <button data-qact="cancel" class="danger">Cancel</button><button data-qact="unsel">Clear selection</button></div>` : ''}`;
-  if (focused === 'qfilter') { const f = $('#qfilter'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+      <button data-qact="cancel" class="danger">Cancel</button><button data-qact="unsel">Clear selection</button></div>` : '');
 
   let rows = '', last = null;
   for (const j of d.pending) {  // grouped: the server sends the jobs group by group
@@ -65,12 +73,11 @@ function render() {
     }
     rows += row(j);
   }
-
-  $('#gal').innerHTML = `${d.running ? running(d.running) : '<p class="muted" style="margin:0 0 10px">Nothing running</p>'}
-    ${d.pending.length ? `<table class="list qlist"><tr><th></th><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Takes</th><th>Starts</th></tr>${rows}</table>
-      ${d.shown < d.total ? `<p class="muted">${d.total - d.shown} hidden by the filter</p>` : ''}` : `<p class="muted">${d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>`}
-    ${d.finished.length ? `<h3 class="ptitle">Finished</h3><table class="list qlist done"><tr><th></th><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Took</th><th>At</th></tr>
-      ${d.finished.slice(0, 40).map(fin).join('')}</table>` : ''}`;
+  put('#qrunw', d.running ? running(d.running) : '<p class="muted" style="margin:0 0 10px">Nothing running</p>');
+  put('#qlistw', d.pending.length ? `<table class="list qlist"><tr><th></th><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Takes</th><th>Starts</th></tr>${rows}</table>
+      ${d.shown < d.total ? `<p class="muted">${d.total - d.shown} hidden by the filter</p>` : ''}` : `<p class="muted">${d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>`);
+  put('#qdonew', d.finished.length ? `<h3 class="ptitle">Finished</h3><table class="list qlist done"><tr><th></th><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Took</th><th>At</th></tr>
+      ${d.finished.slice(0, 40).map(fin).join('')}</table>` : '');
 }
 
 const cells = j => `<td class="t" title="${esc(j.positive)}">${esc(promptOf(j)) || '<span class="muted">?</span>'}</td><td class="m">${esc(j.model || '?')}</td>
