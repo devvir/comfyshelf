@@ -5,8 +5,9 @@ import { st, save } from './state.js';
 import { showCtx } from './menu.js';
 import { openGen } from './gen.js';
 
-const Q = { data: null, sel: new Set(), anchor: null, open: new Set(), dragging: false, busy: false };
-let pollT;
+const Q = { data: null, sel: new Set(), anchor: null, open: new Set(), dragging: false, busy: false, offset: 0 };
+const PAGE = 100;
+let pollT, filterT;
 const GROUPS = [['', 'none'], ['prompt', 'prompt'], ['model', 'model'], ['family', 'family'], ['loras', 'LoRAs'], ['source', 'source']];
 
 // ---------------------------------------------------------------- formatting
@@ -19,15 +20,14 @@ const clock = t => {
 const promptOf = j => j.prompt_alias || j.positive || '';
 const lorasOf = j => (j.loras || []).map(l => l.name + (l.strength != null && l.strength !== 1 ? ` ${l.strength}` : '')).join(', ');
 const settingsOf = j => [j.steps != null && `${j.steps} steps`, j.cfg != null && `cfg ${j.cfg}`, j.sampler, j.scheduler].filter(Boolean).join(' · ');
-const groupKey = j => ({ prompt: promptOf(j) || '(no prompt)', model: j.model || '?', family: j.family_label || '?', loras: lorasOf(j) || 'no LoRAs', source: j.source })[st.qgroup] ?? '';
-const matches = (j, q) => !q || [promptOf(j), j.positive, j.model, lorasOf(j), j.family_label, j.source, String(j.seed ?? '')].join(' ').toLowerCase().includes(q);
 
 // ---------------------------------------------------------------- drawing
 export async function drawQueue() {
   clearTimeout(pollT);
   if (st.tab !== 'queue') return;
   if (!Q.dragging && !Q.busy) {
-    try { Q.data = await api('/api/queue'); } catch (e) { $('#vtools').innerHTML = `<div class="tools warnbox">${esc(errText(e))}</div>`; }
+    const p = new URLSearchParams({ q: st.qq || '', group: st.qgroup || '', offset: Q.offset, limit: PAGE });
+    try { Q.data = await api('/api/queue?' + p); } catch (e) { $('#vtools').innerHTML = `<div class="tools warnbox">${esc(errText(e))}</div>`; }
     if (st.tab !== 'queue') return;
     if (Q.data) render();
   }
@@ -35,17 +35,19 @@ export async function drawQueue() {
 }
 
 function render() {
-  const d = Q.data, ids = new Set(d.pending.map(j => j.id));
-  Q.sel = new Set([...Q.sel].filter(i => ids.has(i)));  // gone (ran, cancelled): no longer selected
-  const q = ($('#qfilter')?.value ?? st.qq ?? '').trim().toLowerCase();
-  const dups = d.pending.filter(j => j.dup_of || j.made);
+  const d = Q.data, ids = new Set(d.ids);
+  Q.offset = d.offset;
+  Q.sel = new Set([...Q.sel].filter(i => ids.has(i)));  // gone (ran, cancelled) or filtered out: no longer selected
   const focused = document.activeElement?.id;
+  const pages = Math.ceil(d.shown / d.limit), page = Math.floor(d.offset / d.limit);
+  const pager = pages > 1 ? `<span class="pager"><button data-qpage="-1" ${page ? '' : 'disabled'}>‹</button>${d.offset + 1}–${Math.min(d.shown, d.offset + d.limit)} of ${d.shown}
+    <button data-qpage="1" ${page < pages - 1 ? '' : 'disabled'}>›</button></span>` : '';
   $('#vtools').innerHTML = `<div class="tools">
-      <b style="color:var(--ink)">${d.pending.length}</b> waiting${d.done_at ? ` · done ~${clock(d.done_at)} <span class="muted">(${dur(d.done_at - d.now)})</span>` : ''}
+      <b style="color:var(--ink)">${d.total}</b> waiting${d.done_at ? ` · done ~${clock(d.done_at)} <span class="muted">(${dur(d.done_at - d.now)})</span>` : ''}
       ${d.unknown ? `<span class="muted" title="No finished job of these models yet">· ${d.unknown} not estimated</span>` : ''}
       ${d.unread ? `<span class="warn" title="${esc(d.unread_sample || '')}">⚠ ${d.unread} more ComfyUI reports, unreadable</span>` : ''}
-      ${dups.length ? `<button id="qdups" class="danger" title="Same job as one ahead, or its image is already in the gallery">Remove ${dups.length} duplicate${dups.length > 1 ? 's' : ''}</button>` : ''}
-      <span class="sp"></span>
+      ${d.dups.length ? `<button id="qdups" class="danger" title="Same job as one ahead, or its image is already in the gallery">Remove ${d.dups.length} duplicate${d.dups.length > 1 ? 's' : ''}</button>` : ''}
+      <span class="sp"></span>${pager}
       <input id="qfilter" type="search" placeholder="Filter" value="${esc(st.qq || '')}" style="width:200px">
       <label>Group by <select id="qgroup">${GROUPS.map(([v, l]) => `<option value="${v}" ${v === st.qgroup ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>${Q.sel.size ? `<div class="selbar"><b>${Q.sel.size} selected</b>
@@ -53,21 +55,19 @@ function render() {
       <button data-qact="cancel" class="danger">Cancel</button><button data-qact="unsel">Clear selection</button></div>` : ''}`;
   if (focused === 'qfilter') { const f = $('#qfilter'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
 
-  const shown = d.pending.filter(j => matches(j, q));
-  let rows = '';
-  if (st.qgroup) {
-    const groups = new Map();
-    for (const j of shown) (groups.get(groupKey(j)) || groups.set(groupKey(j), []).get(groupKey(j))).push(j);
-    for (const [k, js] of groups) {
-      const secs = js.every(j => j.estimate != null) ? js.reduce((n, j) => n + j.estimate, 0) : null;
-      rows += `<tr class="qgroup" data-group="${esc(k)}"><td colspan="9"><b>${esc(k)}</b> <small class="muted">${js.length} job${js.length > 1 ? 's' : ''}${secs != null ? ` · ${dur(secs)}` : ''}</small></td></tr>`;
-      rows += js.map(row).join('');
+  let rows = '', last = null;
+  for (const j of d.pending) {  // grouped: the server sends the jobs group by group
+    if (st.qgroup && j.group !== last) {
+      const g = d.groups.find(x => x.key === j.group);
+      rows += `<tr class="qgroup" data-group="${esc(j.group)}"><td colspan="9"><b>${esc(j.group)}</b> <small class="muted">${g.count} job${g.count > 1 ? 's' : ''}${g.seconds != null ? ` · ${dur(g.seconds)}` : ''}</small></td></tr>`;
+      last = j.group;
     }
-  } else rows = shown.map(row).join('');
+    rows += row(j);
+  }
 
   $('#gal').innerHTML = `${d.running ? running(d.running) : '<p class="muted" style="margin:0 0 10px">Nothing running</p>'}
     ${d.pending.length ? `<table class="list qlist"><tr><th></th><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Takes</th><th>Starts</th></tr>${rows}</table>
-      ${shown.length < d.pending.length ? `<p class="muted">${d.pending.length - shown.length} hidden by the filter</p>` : ''}` : '<p class="muted">Queue empty</p>'}
+      ${d.shown < d.total ? `<p class="muted">${d.total - d.shown} hidden by the filter</p>` : ''}` : `<p class="muted">${d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>`}
     ${d.finished.length ? `<h3 class="ptitle">Finished</h3><table class="list qlist done"><tr><th></th><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Took</th><th>At</th></tr>
       ${d.finished.slice(0, 40).map(fin).join('')}</table>` : ''}`;
 }
@@ -105,8 +105,8 @@ const fin = j => `<tr class="qfin" data-id="${esc(j.id)}"><td>${j.status === 'do
   ${j.error && j.error !== 'cancelled' ? `<tr class="qdet"><td></td><td colspan="8" class="warn">${esc(j.error)}</td></tr>` : ''}`;
 
 // ---------------------------------------------------------------- actions
-const order = () => Q.data.pending.map(j => j.id);
-const selected = () => order().filter(i => Q.sel.has(i));  // in queue order
+const order = () => Q.data.ids;  // every job shown (all pages), in the order listed
+const selected = () => order().filter(i => Q.sel.has(i));
 
 async function act(fn, done) {
   Q.busy = true;
@@ -120,17 +120,7 @@ function move(ids, to, ref) {
   return act(() => jpost('/api/queue/move', { ids, to, ref }), r => r.skipped ? `${r.moved} moved, ${r.skipped} had started` : `${r.moved} moved`);
 }
 
-// one place up or down: before the job above the first selected one, after the one below the last
-function step(dir) {
-  const ids = selected(), all = order(), rest = all.filter(i => !Q.sel.has(i));
-  if (!ids.length) return;
-  if (dir === 'up') {
-    const above = all.slice(0, all.indexOf(ids[0])).filter(i => !Q.sel.has(i)).pop();
-    return above ? move(ids, 'before', above) : null;
-  }
-  const below = all.slice(all.indexOf(ids[ids.length - 1]) + 1).find(i => !Q.sel.has(i));
-  return below && rest.length ? move(ids, 'after', below) : null;
-}
+const step = dir => move(selected(), dir);  // one place, in the whole queue
 
 function cancel(ids) {
   if (!ids.length || !confirm(`Cancel ${ids.length} job${ids.length > 1 ? 's' : ''}?`)) return;
@@ -138,11 +128,10 @@ function cancel(ids) {
 }
 
 function removeDups() {
-  const ds = Q.data.pending.filter(j => j.dup_of || j.made);
-  const rep = ds.filter(j => j.dup_of).length, made = ds.length - rep;
+  const ds = Q.data.dups, rep = Q.data.repeats, made = ds.length - rep;
   const why = [rep && `${rep} repeat a job ahead`, made && `${made} already in the gallery`].filter(Boolean).join(', ');
   if (!confirm(`Remove ${ds.length} duplicate job${ds.length > 1 ? 's' : ''}? (${why})`)) return;
-  act(() => jpost('/api/queue/cancel', { ids: ds.map(j => j.id) }), r => `${r.cancelled} removed`);
+  act(() => jpost('/api/queue/cancel', { ids: ds }), r => `${r.cancelled} removed`);
 }
 
 function pick(id, e) {
@@ -165,8 +154,8 @@ gal.addEventListener('click', e => {
   const exp = e.target.closest('.qexp'), tr = e.target.closest('tr.qjob');
   if (exp && tr) { Q.open.has(tr.dataset.id) ? Q.open.delete(tr.dataset.id) : Q.open.add(tr.dataset.id); return render(); }
   const g = e.target.closest('tr.qgroup');
-  if (g) {  // a group header selects its jobs (Ctrl: adds them)
-    const ids = Q.data.pending.filter(j => groupKey(j) === g.dataset.group).map(j => j.id);
+  if (g) {  // a group header selects its jobs, on every page (Ctrl: adds them)
+    const ids = Q.data.groups.find(x => x.key === g.dataset.group)?.ids || [];
     if (!(e.ctrlKey || e.metaKey)) Q.sel.clear();
     ids.forEach(i => Q.sel.add(i));
     return render();
@@ -179,10 +168,8 @@ gal.addEventListener('contextmenu', e => {
   e.preventDefault();
   if (!Q.sel.has(tr.dataset.id)) { Q.sel = new Set([tr.dataset.id]); Q.anchor = tr.dataset.id; render(); }
   const j = Q.data.pending.find(x => x.id === tr.dataset.id), n = Q.sel.size;
-  const same = (label, k) => ({ label, run: () => { Q.sel = new Set(Q.data.pending.filter(x => k(x) === k(j)).map(x => x.id)); render(); } });
   showCtx(e.clientX, e.clientY, [
     { label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-',
-    same('Select same prompt', promptOf), same('Select same model', x => x.model), '-',
     { label: 'New task...', run: () => openGen({ task: j.id }) },
     { label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }]);
 });
@@ -221,24 +208,25 @@ gal.addEventListener('dragend', () => { Q.dragging = false; clearDrop(); });
 tools.addEventListener('click', e => {
   if (st.tab !== 'queue') return;
   const m = e.target.closest('[data-qmove]')?.dataset.qmove;
-  if (m === 'top' || m === 'bottom') return move(selected(), m);
-  if (m) return step(m);
+  if (m) return move(selected(), m);
+  const pg = e.target.closest('[data-qpage]')?.dataset.qpage;
+  if (pg) { Q.offset = Math.max(0, Q.offset + +pg * PAGE); $('#view').scrollTop = 0; return drawQueue(); }
   const a = e.target.closest('[data-qact]')?.dataset.qact;
   if (a === 'cancel') return cancel(selected());
   if (a === 'unsel') { Q.sel.clear(); return render(); }
   if (e.target.id === 'qdups') return removeDups();
 });
-tools.addEventListener('input', e => { if (st.tab === 'queue' && e.target.id === 'qfilter') { st.qq = e.target.value; save(); render(); } });
-tools.addEventListener('change', e => { if (st.tab === 'queue' && e.target.id === 'qgroup') { st.qgroup = e.target.value; save(); render(); } });
+tools.addEventListener('input', e => {
+  if (st.tab !== 'queue' || e.target.id !== 'qfilter') return;
+  st.qq = e.target.value; save(); Q.offset = 0;
+  clearTimeout(filterT); filterT = setTimeout(drawQueue, 250);
+});
+tools.addEventListener('change', e => { if (st.tab === 'queue' && e.target.id === 'qgroup') { st.qgroup = e.target.value; save(); Q.offset = 0; drawQueue(); } });
 
 document.addEventListener('keydown', e => {
   if (st.tab !== 'queue' || !Q.data || e.target.matches('input,textarea,select') || document.querySelector('.overlay.open, #gen.open')) return;
   if (e.key === 'Delete' && Q.sel.size) { e.preventDefault(); cancel(selected()); }
   if (e.key === 'Escape' && Q.sel.size) { Q.sel.clear(); render(); }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
-    e.preventDefault();
-    const q = (st.qq || '').trim().toLowerCase();
-    Q.sel = new Set(Q.data.pending.filter(j => matches(j, q)).map(j => j.id)); render();
-  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); Q.sel = new Set(Q.data.ids); render(); }  // every page
   if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && Q.sel.size) { e.preventDefault(); step(e.key === 'ArrowUp' ? 'up' : 'down'); }
 });

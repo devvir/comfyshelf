@@ -125,7 +125,9 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     elif pick["error"]:
         out["problem"] = f"{pick['name'].removeprefix(FILE)}: {pick['error']}"
     elif not out["own"]:
-        out["missing"] = shelf_mod.missing(client, pick["graph"])
+        if model and Anatomy(pick["graph"]).loader:
+            out["graph"] = _companions(pick["graph"], Anatomy(pick["graph"]), model, client)
+        out["missing"] = shelf_mod.missing(client, out["graph"])
     return out
 
 
@@ -168,7 +170,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
                    "negative": sm["negative"] or "", "hash": sm["prompt_hash"]},
         "size": list(size), "resizable": a.size is not None,
         "settings": [{"key": k, "label": lbl, "type": t, "value": a.value(k), **({"options": choices[k]} if t == "select" else {})}
-                     for k, lbl, t in SETTINGS if k in a.slots],
+                     for k, lbl, t in SETTINGS if k in a.free],
         "loras": _loras(c, client, ch["family"], a) if opts is not None else [],
         "seed": sm["seed"], "seedable": "seed" in a.slots,
         "comfy": {"ok": opts is not None, "error": err, "url": client.url},
@@ -210,6 +212,20 @@ def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
     return have, queued
 
 
+def _companions(graph: dict, a: Anatomy, model: str, client: comfy.Client) -> dict:
+    """The other passes of a two-pass workflow load the chosen model's own step-1 file when there is one."""
+    out = None
+    for nid, n in graph.items():
+        f = n.get("inputs", {}).get("unet_name")
+        if nid == a.loader.node or not isinstance(f, str) or not families.COMPANION.search(f):
+            continue
+        mine = families.companion(model, client.combo(n["class_type"], "unet_name"))
+        if mine and mine != f:
+            out = out or json.loads(json.dumps(graph))
+            out[nid]["inputs"]["unet_name"] = mine
+    return out or graph
+
+
 def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | None = None) -> dict:
     """Work out the jobs for a request; nothing is sent.
 
@@ -230,7 +246,7 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
     graph = ch["graph"]
     a = Anatomy(graph)
     edits: dict = {}
-    sets = {k: v for k, v in (req.get("settings") or {}).items() if k in a.slots and v not in (None, "") and v != a.value(k)}
+    sets = {k: v for k, v in (req.get("settings") or {}).items() if k in a.free and v not in (None, "") and v != a.value(k)}
     if sets:
         edits["settings"] = sets
     if req.get("model") and a.loader and req["model"] != a.model_file:

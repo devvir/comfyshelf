@@ -172,6 +172,8 @@ def models(c, client: comfy.Client) -> dict[str, list[str]]:
     over, known = family_overrides(c), known_families(c)
     out: dict[str, list[str]] = {}
     for f in model_files(client):
+        if families.COMPANION.search(f):  # a pass of a two-pass workflow, not a model to pick
+            continue
         fam = family_source(f, over, known)[0]
         if fam != NOT_A_MODEL:
             out.setdefault(fam, []).append(f)
@@ -210,14 +212,18 @@ def create(c, client: comfy.Client, shelf: Shelf, family: str, name: str) -> Pat
     a = Anatomy(g)
     files = model_files(client)
     mine = [f for f in models(c, client).get(family, []) if files[f][2] == a.loader_kind]
-    model = _last_model(c, family, mine) or families.recipe_model(family, name)
+    meant = [f for f in mine if families.fitting(family, f, families.recipes(family))[0] == name]  # NitroFusion2's own...
+    model = _last_model(c, family, meant) or _last_model(c, family, mine) or families.recipe_model(family, name)
     a.set_model(g, model, files[model][0] if model in files else None)
     for nid, n in g.items():
         for key in FILE_KEYS:
             wanted = n["inputs"].get(key)
-            if key in ("ckpt_name", "unet_name") or not isinstance(wanted, str):
+            if key in ("ckpt_name", "unet_name") and not (isinstance(wanted, str) and families.COMPANION.search(wanted)):
                 continue
-            found = families.find(wanted, client.combo(n["class_type"], key))
+            if not isinstance(wanted, str):
+                continue
+            found = (families.companion(model, client.combo(n["class_type"], key)) if families.COMPANION.search(wanted) else None) \
+                or families.find(wanted, client.combo(n["class_type"], key))
             if found:
                 n["inputs"][key] = found
                 continue

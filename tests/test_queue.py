@@ -119,3 +119,20 @@ def test_duplicates(env):
     jobs = {j["id"]: j for j in queue.snapshot(c, client)["pending"]}
     assert (jobs[a]["dup_of"], jobs[d]["dup_of"], jobs[b]["dup_of"]) == (None, a, None)
     assert jobs[b]["made"] and not jobs[a]["made"]
+
+
+def test_pages_filter_groups_and_steps(env):
+    c, fc, client, other = env
+    ids = [other.queue_prompt(graph(s, model=f"SDXL/{'alpha' if s % 2 else 'bravo'}.safetensors")) for s in range(1, 8)]
+    snap = queue.snapshot(c, client, limit=3)
+    assert ([j["seed"] for j in snap["pending"]], snap["total"], snap["shown"], len(snap["ids"])) == ([1, 2, 3], 7, 7, 7)
+    assert [j["seed"] for j in queue.snapshot(c, client, offset=6, limit=3)["pending"]] == [7]
+    f = queue.snapshot(c, client, q="ALPHA")
+    assert [j["seed"] for j in f["pending"]] == [1, 3, 5, 7] and f["shown"] == 4 and f["total"] == 7
+    g = queue.snapshot(c, client, group="model")
+    assert [j["seed"] for j in g["pending"]] == [1, 3, 5, 7, 2, 4, 6] and [(x["key"], x["count"]) for x in g["groups"]] == [("alpha", 4), ("bravo", 3)]
+    queue.move(client, [ids[2], ids[3]], "up")  # past the nearest job that isn't moving
+    assert order(c, client) == [1, 3, 4, 2, 5, 6, 7]
+    queue.move(client, [ids[0]], "down")
+    assert order(c, client) == [3, 1, 4, 2, 5, 6, 7]
+    assert queue.move(client, [ids[6]], "down") == {"moved": 0, "skipped": 0}

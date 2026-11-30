@@ -11,7 +11,7 @@ router = APIRouter()
 
 class MoveIn(BaseModel):
     ids: list[str]
-    to: str                 # top | bottom | before | after
+    to: str                 # top | bottom | up | down | before | after
     ref: str | None = None  # the job to go before/after
 
 
@@ -29,8 +29,8 @@ def _run(fn):
 
 
 @router.get("/api/queue")
-def get_queue():
-    return _run(lambda: queue.snapshot(db.connect(), context.comfy_client, context.monitor))
+def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100):
+    return _run(lambda: queue.snapshot(db.connect(), context.comfy_client, context.monitor, q=q, group=group, offset=offset, limit=min(max(limit, 1), 500)))
 
 
 @router.post("/api/queue/move")

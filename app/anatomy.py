@@ -61,6 +61,8 @@ class Anatomy:
         self.chain = self._model_chain()
         self.loader = self._loader()
         self._shift()
+        # what a new task may change: in one pass of a split schedule, steps, CFG... belong to the whole; only the seed
+        self.free = {"seed"} & set(self.slots) if self._split() else set(self.slots)
         self.size = self._size()
         self.family = self._family()
         self.text = {"positive": self._text(self.positive_link, "positive"), "negative": self._text(self.negative_link, "negative")}
@@ -131,6 +133,15 @@ class Anatomy:
             if not _is_link(inp.get("sigmas")):
                 return
             link = inp["sigmas"]
+
+    def _split(self) -> bool:
+        """A KSamplerAdvanced running part of the steps (two passes, two models, base and refiner...)."""
+        n = self.nodes[self.sampler]
+        if n["class_type"] != "KSamplerAdvanced":
+            return False
+        i = n["inputs"]
+        start, end, steps = i.get("start_at_step"), i.get("end_at_step"), i.get("steps")
+        return all(isinstance(v, int) for v in (start, end, steps)) and (start > 0 or end < steps)
 
     def _guidance(self) -> None:
         """Flux-style distilled guidance: a FluxGuidance node on the positive conditioning."""

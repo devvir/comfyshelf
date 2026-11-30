@@ -136,13 +136,28 @@ def _public(s: dict) -> dict:
     return {k: v for k, v in s.items() if k not in ("key", "sig")} | {"steps": s.get("steps")}
 
 
-def snapshot(c, client: comfy.Client, monitor=None) -> dict:
-    """The running job (with progress for ours), the pending ones in order, the finished ones, and
-    when each pending job should start."""
-    q = client.get("/queue") or {}
-    running, pending = _items(q, "queue_running"), _items(q, "queue_pending")
-    unread = len(q.get("queue_pending", [])) - len(pending)  # items in a shape we don't know
-    shape = repr(q["queue_pending"][0])[:300] if unread and q.get("queue_pending") else None
+GROUPS = {
+    "prompt": lambda j: j.get("prompt_alias") or j.get("positive") or "(no prompt)",
+    "model": lambda j: j.get("model") or "?",
+    "family": lambda j: j.get("family_label") or "?",
+    "loras": lambda j: ", ".join(l["name"] for l in j.get("loras") or []) or "no LoRAs",
+    "source": lambda j: j["source"],
+}
+
+
+def _text(j: dict) -> str:
+    return " ".join(str(x) for x in (j.get("prompt_alias"), j.get("positive"), j.get("model"), GROUPS["loras"](j),
+                                     j.get("family_label"), j["source"], j.get("seed")) if x is not None).lower()
+
+
+def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = "", offset: int = 0, limit: int = 100) -> dict:
+    """The running job (with progress for ours), a page of the pending ones (in queue order, or by
+    group: groups in the order their first job runs), the finished ones, and when each should start.
+    Filtering, grouping and paging cover the whole queue."""
+    raw = client.get("/queue") or {}
+    running, pending = _items(raw, "queue_running"), _items(raw, "queue_pending")
+    unread = len(raw.get("queue_pending", [])) - len(pending)  # items in a shape we don't know
+    shape = repr(raw["queue_pending"][0])[:300] if unread and raw.get("queue_pending") else None
     ours = {r[0] for r in c.execute("SELECT prompt_id FROM submissions WHERE status='queued'")}
     finished = learn(c, client, key=(running[0]["id"] if running else None, len(pending)))
     est = Estimator(c)
@@ -190,9 +205,25 @@ def snapshot(c, client: comfy.Client, monitor=None) -> dict:
         clock = clock + j["estimate"] if clock is not None and j["estimate"] is not None else None
         unknown += j["estimate"] is None
         jobs.append(j)
-    return {"running": run, "pending": jobs, "finished": finished[:100],
-            "done_at": clock if (run or jobs) else None, "unknown": unknown + bool(run and run["left"] is None), "now": now,
-            "unread": unread, "unread_sample": shape}
+    shown = [j for j in jobs if q.lower() in _text(j)] if q else jobs
+    groups = []
+    if group in GROUPS:
+        first: dict[str, int] = {}
+        for i, j in enumerate(shown):
+            j["group"] = GROUPS[group](j)
+            first.setdefault(j["group"], i)
+        shown = sorted(shown, key=lambda j: first[j["group"]])  # stable: queue order within a group
+        by: dict[str, list] = {}
+        for j in shown:
+            by.setdefault(j["group"], []).append(j)
+        groups = [{"key": k, "count": len(js), "ids": [j["id"] for j in js],
+                   "seconds": sum(j["estimate"] for j in js) if all(j["estimate"] is not None for j in js) else None} for k, js in by.items()]
+    offset = max(0, min(offset, max(0, len(shown) - 1)))
+    return {"running": run, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
+            "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
+            "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
+            "finished": finished[:100], "done_at": clock if (run or jobs) else None,
+            "unknown": unknown + bool(run and run["left"] is None), "now": now, "unread": unread, "unread_sample": shape}
 
 
 def _made(c, sigs: list[str]) -> dict[str, int]:
@@ -223,6 +254,18 @@ def move(client: comfy.Client, ids: list[str], to: str, ref: str | None = None) 
     rest = [it for it in pending if it["id"] not in set(ids)]
     if not moving:
         return {"moved": 0, "skipped": len(ids)}
+    if to in ("up", "down"):  # one place, past the nearest job that isn't moving
+        pos = [i for i, it in enumerate(pending) if it["id"] in set(ids)]
+        if to == "up":
+            above = [it for it in pending[:pos[0]] if it["id"] not in set(ids)]
+            if not above:
+                return {"moved": 0, "skipped": 0}
+            to, ref = "before", above[-1]["id"]
+        else:
+            below = [it for it in pending[pos[-1] + 1:] if it["id"] not in set(ids)]
+            if not below:
+                return {"moved": 0, "skipped": 0}
+            to, ref = "after", below[0]["id"]
     if to == "top":
         at = 0
     elif to == "bottom":

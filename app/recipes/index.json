@@ -205,6 +205,15 @@
   "zimage/txt2img-base": {
    "model": "z_image_bf16.safetensors",
    "template": "image_z_image"
+  },
+  "zimage/txt2img-nf1": {
+   "model": "nitrofusion2_int8_convrot_gptq.safetensors"
+  },
+  "zimage/txt2img-nf2": {
+   "model": "nitrofusion2_int8_convrot_gptq.safetensors"
+  },
+  "zimage/txt2img-nf2-lora": {
+   "model": "nitrofusion2_int8_convrot.safetensors"
   }
  },
  "files": {
@@ -459,6 +468,22 @@
   "NewBie-Image-Exp0.1-bf16.safetensors": {
    "folder": "diffusion_models",
    "url": "https://huggingface.co/Comfy-Org/NewBie-image-Exp0.1_repackaged/resolve/main/split_files/diffusion_models/NewBie-Image-Exp0.1-bf16.safetensors"
+  },
+  "nf2-dedistill-lora.safetensors": {
+   "folder": "loras",
+   "url": "https://huggingface.co/ChenDY/NitroFusion2/resolve/main/nf2-dedistill-lora.safetensors"
+  },
+  "nitrofusion2_int8_convrot.safetensors": {
+   "folder": "diffusion_models",
+   "url": "https://huggingface.co/PedroMarinhoDev/NitroFusion2-ComfyUI/resolve/main/diffusion_models/nitrofusion2_int8_convrot.safetensors"
+  },
+  "nitrofusion2_int8_convrot_gptq.safetensors": {
+   "folder": "diffusion_models",
+   "url": "https://huggingface.co/PedroMarinhoDev/NitroFusion2-ComfyUI/resolve/main/diffusion_models/nitrofusion2_int8_convrot_gptq.safetensors"
+  },
+  "nitrofusion2_int8_convrot_gptq_step1.safetensors": {
+   "folder": "diffusion_models",
+   "url": "https://huggingface.co/PedroMarinhoDev/NitroFusion2-ComfyUI/resolve/main/diffusion_models/nitrofusion2_int8_convrot_gptq_step1.safetensors"
   },
   "omnigen2_fp16.safetensors": {
    "folder": "diffusion_models",

@@ -112,7 +112,8 @@ _FAMILIES = (
     F("flux3_klein", "Flux 3 Klein", r"flux[-_ .]?3", line="flux", clip=("flux3",), fits={"txt2img-base": r"base"}),
     F("chroma", "Chroma", r"chroma", line="chroma", clip=("chroma",), loras=(HYPER_CHROMA, RESCALED_CFG)),
     F("chroma_radiance", "Chroma Radiance", r"radiance", line="chroma", clip=("chroma",), marker=r"ChromaRadiance"),
-    F("zimage", "Z-Image", r"z[-_ ]?image", clip=("lumina2",), encoder=r"qwen", fits={"txt2img-base": r"(?<![a-z])base(?![a-z])|^z_image_(bf16|fp8)"}),
+    F("zimage", "Z-Image", r"z[-_ ]?image|nitro[-_ ]?fusion", clip=("lumina2",), encoder=r"qwen", note="turbo, base, NitroFusion2",
+      fits={"txt2img-nf1": r"nitro[-_ ]?fusion|(?<![a-z])nf2", "txt2img-base": r"(?<![a-z])base(?![a-z])|^z_image_(bf16|fp8)"}),
     F("qwen_image", "Qwen-Image", r"qwen[-_ ]?image", line="qwen", clip=("qwen_image",), encoder=r"qwen[-_]?2\.?5[-_]?vl", note="v1, 2512",
       fits={"txt2img-2512": r"2512"}, loras=(QWEN_LIGHTNING, QWEN_LIGHTNING_2512)),
     F("qwen_image2", "Qwen-Image 2", r"qwen[-_ ]?(?:image[-_ ]?)?2(?:[._ -]?[01])?(?![\d.])", line="qwen", clip=("qwen_image",),
@@ -303,6 +304,17 @@ def alike(file: str) -> str:
     stem = _PRECISION.sub("", Path(file).stem.lower())
     parts = re.findall(r"[a-z]+|\d+", stem)  # qwen3vl_8b ~ Qwen3-VL-8B
     return "^" + "[-_. ]?".join(parts) if len(stem) >= 4 else ""
+
+
+# a model's companion for one pass of a two-pass workflow (NitroFusion2: <main>_step1, the de-distillation LoRA merged in)
+COMPANION = re.compile(r"[-_]step1(?=\.\w+$)", re.I)
+
+
+def companion(model: str, have: list[str]) -> str | None:
+    """This model's own step-1 file, if ComfyUI has it: same folder and name, plus _step1."""
+    stem, dot, ext = model.rpartition(".")
+    want = f"{stem}_step1.{ext}".lower() if dot else ""
+    return next((f for f in have if f.replace("\\", "/").lower() == want.replace("\\", "/")), None)
 
 
 # loaders: what kind of model file each loads. Diffusion model loaders are interchangeable.

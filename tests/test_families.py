@@ -236,7 +236,7 @@ def test_edited_workflow_is_used(env):
     (sh.root / "Z-Image" / "broken.json").write_text(json.dumps({"nodes": [], "links": []}))
     sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' LIMIT 1").fetchone()
     t = generate.template_info(c, sdxl, client, sh, model="ZImage/z_image_turbo_bf16.safetensors")
-    assert [w["name"] for w in t["workflows"]] == ["txt2img", "broken", "portrait", "txt2img-aio", "txt2img-base"] and next(s for s in t["settings"] if s["key"] == "steps")["value"] == 12
+    assert [w["name"] for w in t["workflows"]] == ["txt2img", "broken", "portrait", "txt2img-aio", "txt2img-base", "txt2img-nf1", "txt2img-nf2", "txt2img-nf2-lora"] and next(s for s in t["settings"] if s["key"] == "steps")["value"] == 12
     assert next(w for w in t["workflows"] if w["name"] == "txt2img-aio")["error"] == "for checkpoints"
     assert "export it as API" in next(w for w in t["workflows"] if w["name"] == "broken")["error"]
 
@@ -291,3 +291,20 @@ def test_empty_model_files_are_notes_not_models(env, tmp_path):
     assert {"juggernautXL_ragnarok.safetensors", "sdxl_base.safetensors"} <= set(client.combo("CheckpointLoaderSimple", "ckpt_name"))  # elsewhere: kept
     assert "detail_tweaker.safetensors" not in client.options()["loras"]
     assert "cyberrealisticXL_v60.safetensors" not in shelf.models(c, client)["sdxl"]
+
+
+def test_nitrofusion_two_steps(env):
+    c, client, sh = env
+    fake_comfy.OPTIONS["UNETLoader"]["unet_name"] += ["Z-Image/nitrofusion2_w4a8_gptq.safetensors", "Z-Image/nitrofusion2_w4a8_gptq_step1.safetensors"]
+    client._cache.clear()
+    assert "Z-Image/nitrofusion2_w4a8_gptq_step1.safetensors" not in shelf.models(c, client)["zimage"]  # a pass, not a model to pick
+    sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' LIMIT 1").fetchone()
+    t = generate.template_info(c, sdxl, client, sh, model="Z-Image/nitrofusion2_w4a8_gptq.safetensors")
+    assert t["workflow"] == "txt2img-nf1"  # its own, one step
+    t = generate.template_info(c, sdxl, client, sh, model="Z-Image/nitrofusion2_w4a8_gptq.safetensors", workflow="txt2img-nf2")
+    assert [s["key"] for s in t["settings"]] == [] and t["seedable"] and not t["missing"]  # a split schedule: only the seed
+    req = {"model": "Z-Image/nitrofusion2_w4a8_gptq.safetensors", "workflow": "txt2img-nf2", "seed_mode": "list", "seed_spec": "7", "prompt": {"positive": "x"}}
+    g = generate.plan(c, sdxl, req, client, sh)["send"][0]["graph"]
+    files = sorted(n["inputs"]["unet_name"] for n in g.values() if n["class_type"] == "UNETLoader")
+    assert files == ["Z-Image/nitrofusion2_w4a8_gptq.safetensors", "Z-Image/nitrofusion2_w4a8_gptq_step1.safetensors"]  # its own step-1 file
+    assert all(n["inputs"]["noise_seed"] == ["20", 0] for n in g.values() if n["class_type"] == "KSamplerAdvanced") and g["20"]["inputs"]["value"] == 7
