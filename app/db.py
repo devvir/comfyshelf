@@ -62,6 +62,15 @@ CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   status     TEXT NOT NULL DEFAULT 'queued',  -- queued | done | error
   error      TEXT
 );
+CREATE TABLE IF NOT EXISTS durations (   -- how long finished ComfyUI jobs took, for estimates
+  prompt_id  TEXT PRIMARY KEY,
+  model      TEXT,
+  width      INTEGER,
+  height     INTEGER,
+  steps      INTEGER,
+  seconds    REAL NOT NULL,
+  finished   REAL
+);
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
 CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
 

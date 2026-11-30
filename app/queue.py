@@ -1,0 +1,276 @@
+"""ComfyUI's queue, whoever queued the jobs: each job's settings, moving jobs, cancelling them,
+the finished ones, and how long the rest will take.
+
+ComfyUI runs pending jobs in order of their number. It has no call to reorder them, but /prompt
+takes a number and the job's own id: a job is moved by taking it out of the queue and putting
+it back with the same id, workflow and extra data (so its progress still goes to whoever queued
+it) under a number between its new neighbours. ComfyUI's own queue panel shows the new order.
+
+Estimates come from how long finished jobs took (kept here, ComfyUI forgets its history on
+restart): the same model, size and steps when there are some, else the model's time per
+megapixel-step, else everyone's.
+"""
+from __future__ import annotations
+
+import statistics
+import time
+
+from . import comfy, families, live, workflow
+from .anatomy import Anatomy
+
+_info: dict[str, dict] = {}  # prompt_id -> what a job is (parsing graphs on every poll is wasteful)
+_since: dict[str, float] = {}  # prompt_id -> when it was first seen running (for jobs not sent from here)
+_hist = {"at": 0.0, "key": None, "items": []}
+
+
+def _what(c, pid: str, graph: dict) -> dict:
+    """A job's summary (model, prompt, settings...) and what its duration depends on."""
+    if pid in _info:
+        return _info[pid]
+    s = live.summary(c, graph)
+    model = w = h = steps = None
+    try:
+        a = Anatomy(graph)
+        model, steps = a.model_file, a.value("steps")
+        w, h = a.latent_size() or (None, None)
+    except Exception:  # noqa: BLE001 - not a workflow we understand: no estimate for it
+        pass
+    s["key"] = {"model": model, "w": w, "h": h, "steps": steps if isinstance(steps, int) else None}
+    s["family_label"] = families.label(s["family"]) if s.get("family") else None
+    s["sig"] = workflow.signature(graph)  # the same job: same output
+    _info[pid] = s
+    for k in list(_info)[:-2000]:
+        _info.pop(k)
+    return s
+
+
+def _items(q: dict, key: str) -> list[dict]:
+    out = []
+    for it in q.get(key, []):
+        if isinstance(it, list) and len(it) > 3:
+            out.append({"number": it[0], "id": it[1], "graph": it[2] if isinstance(it[2], dict) else {}, "extra": it[3] if isinstance(it[3], dict) else {}})
+    return sorted(out, key=lambda x: x["number"])  # ComfyUI gives its heap as it is
+
+
+# ---------------------------------------------------------------- durations and estimates
+def _timestamps(h: dict) -> tuple[float | None, float | None, str, str | None]:
+    """(start, end, status, error) of a finished job, from its history entry."""
+    st = h.get("status") or {}
+    start = end = err = None
+    for m in st.get("messages", []):
+        if not (isinstance(m, list) and len(m) > 1 and isinstance(m[1], dict)):
+            continue
+        ev, d = m[0], m[1]
+        if ev == "execution_start":
+            start = d.get("timestamp")
+        elif ev in ("execution_success", "execution_error", "execution_interrupted"):
+            end = d.get("timestamp")
+            if ev == "execution_error":
+                err = d.get("exception_message") or "failed"
+            elif ev == "execution_interrupted":
+                err = "cancelled"
+    status = "error" if err or st.get("status_str") == "error" else "done"
+    return (start / 1000 if start else None), (end / 1000 if end else None), status, err
+
+
+def learn(c, client: comfy.Client, limit: int = 200, key=None) -> list[dict]:
+    """The latest finished jobs (newest first), keeping how long the successful ones took. Read
+    again when a job ends (key: the running job and the queue's length) or every half minute."""
+    if key == _hist["key"] and time.time() - _hist["at"] < 30:
+        return _hist["items"]
+    hist = client.get(f"/history?max_items={limit}") or {}
+    out = []
+    for pid, h in hist.items():
+        p = h.get("prompt")
+        graph = p[2] if isinstance(p, list) and len(p) > 2 and isinstance(p[2], dict) else {}
+        start, end, status, err = _timestamps(h)
+        s = _what(c, pid, graph)
+        secs = end - start if start and end else None
+        if status == "done" and secs and s["key"]["model"]:
+            k = s["key"]
+            c.execute("INSERT OR IGNORE INTO durations (prompt_id, model, width, height, steps, seconds, finished) VALUES (?,?,?,?,?,?,?)",
+                      (pid, k["model"], k["w"], k["h"], k["steps"], secs, end))
+        out.append({"id": pid, "status": status, "error": err, "seconds": secs, "finished": end, **_public(s)})
+    c.commit()
+    _hist.update(at=time.time(), key=key, items=sorted(out, key=lambda x: x["finished"] or 0, reverse=True))
+    return _hist["items"]
+
+
+class Estimator:
+    """Seconds a job takes: the median of the same model/size/steps, else the model's (or everyone's)
+    median seconds per megapixel-step times this job's."""
+
+    def __init__(self, c, keep: int = 2000):
+        rows = c.execute("SELECT model, width, height, steps, seconds FROM durations ORDER BY finished DESC LIMIT ?", (keep,)).fetchall()
+        self.exact: dict[tuple, list[float]] = {}
+        self.rate: dict[str, list[float]] = {}
+        self.all: list[float] = []
+        for r in rows:
+            self.exact.setdefault((r["model"], r["width"], r["height"], r["steps"]), []).append(r["seconds"])
+            work = self._work(r["width"], r["height"], r["steps"])
+            if work:
+                self.rate.setdefault(r["model"], []).append(r["seconds"] / work)
+                self.all.append(r["seconds"] / work)
+
+    @staticmethod
+    def _work(w, h, steps) -> float | None:
+        return (w * h / 1e6) * steps if w and h and steps else None
+
+    def seconds(self, key: dict) -> float | None:
+        same = self.exact.get((key["model"], key["w"], key["h"], key["steps"]))
+        if same:
+            return statistics.median(same)
+        work = self._work(key["w"], key["h"], key["steps"])
+        rates = self.rate.get(key["model"]) or self.all
+        return statistics.median(rates) * work if work and rates else None
+
+
+# ---------------------------------------------------------------- the queue
+def _public(s: dict) -> dict:
+    return {k: v for k, v in s.items() if k not in ("key", "sig")} | {"steps": s.get("steps")}
+
+
+def snapshot(c, client: comfy.Client, monitor=None) -> dict:
+    """The running job (with progress for ours), the pending ones in order, the finished ones, and
+    when each pending job should start."""
+    q = client.get("/queue") or {}
+    running, pending = _items(q, "queue_running"), _items(q, "queue_pending")
+    ours = {r[0] for r in c.execute("SELECT prompt_id FROM submissions WHERE status='queued'")}
+    finished = learn(c, client, key=(running[0]["id"] if running else None, len(pending)))
+    est = Estimator(c)
+    now = time.time()
+    clock = now
+
+    def job(it, state):
+        s = _what(c, it["id"], it["graph"])
+        secs = est.seconds(s["key"])
+        return {"id": it["id"], "number": it["number"], "state": state, "ours": it["id"] in ours,
+                "source": "ComfyShelf" if it["extra"].get("client_id") == client.client_id or it["id"] in ours else "ComfyUI",
+                "estimate": secs, **_public(s)}
+
+    run = None
+    if running:
+        run = job(running[0], "running")
+        t = (monitor.snapshot() if monitor else {}).get("task")
+        progress = t if t and t.get("prompt_id") == run["id"] else None  # ours: step progress from the websocket
+        _since.setdefault(run["id"], now - (progress["elapsed"] if progress else 0))
+        for k in list(_since)[:-50]:
+            _since.pop(k)
+        run["elapsed"] = now - _since[run["id"]]
+        run["progress"] = {"value": progress["value"], "max": progress["max"]} if progress and progress.get("max") else None
+        left = run["estimate"] - run["elapsed"] if run["estimate"] else None
+        if run["progress"] and run["progress"]["value"] / run["progress"]["max"] > 0.1:  # the steps done so far say better
+            frac = run["progress"]["value"] / run["progress"]["max"]
+            left = run["elapsed"] * (1 - frac) / frac
+        run["left"] = max(0.0, left) if left is not None else None
+        clock = clock + run["left"] if run["left"] is not None else None
+    # duplicates: a job the same as one ahead of it (it would make the same image again), or one
+    # whose image is already in the gallery
+    sigs = {it["id"]: _what(c, it["id"], it["graph"])["sig"] for it in running + pending}
+    made = _made(c, list(set(sigs.values())))
+    first: dict[str, str] = {}
+    if run:
+        first[sigs[run["id"]]] = run["id"]
+    jobs, unknown = [], 0
+    for it in pending:
+        j = job(it, "pending")
+        sig = sigs[it["id"]]
+        j["dup_of"] = first.get(sig)
+        first.setdefault(sig, it["id"])
+        j["made"] = made.get(sig)
+        j["starts"] = clock  # None once a job ahead can't be estimated
+        clock = clock + j["estimate"] if clock is not None and j["estimate"] is not None else None
+        unknown += j["estimate"] is None
+        jobs.append(j)
+    return {"running": run, "pending": jobs, "finished": finished[:100],
+            "done_at": clock if (run or jobs) else None, "unknown": unknown + bool(run and run["left"] is None), "now": now}
+
+
+def _made(c, sigs: list[str]) -> dict[str, int]:
+    """sig -> an image in the gallery made by the same job."""
+    out = {}
+    for i in range(0, len(sigs), 500):
+        chunk = sigs[i:i + 500]
+        q = ",".join("?" * len(chunk))
+        out |= {r[0]: r[1] for r in c.execute(f"SELECT gen_sig, MAX(id) FROM images WHERE missing=0 AND gen_sig IN ({q}) GROUP BY gen_sig", chunk)}
+    return out
+
+
+# ---------------------------------------------------------------- moving and cancelling
+class QueueError(Exception):
+    pass
+
+
+def _numbers(lo: float, hi: float, n: int) -> list[float]:
+    return [lo + (hi - lo) * (i + 1) / (n + 1) for i in range(n)]
+
+
+def move(client: comfy.Client, ids: list[str], to: str, ref: str | None = None) -> dict:
+    """Move pending jobs (in their current order) to the top or bottom, or before/after another one.
+    Each is taken out and put back with its id; one that started meanwhile is left alone."""
+    q = client.get("/queue") or {}
+    pending = _items(q, "queue_pending")
+    moving = [it for it in pending if it["id"] in set(ids)]
+    rest = [it for it in pending if it["id"] not in set(ids)]
+    if not moving:
+        return {"moved": 0, "skipped": len(ids)}
+    if to == "top":
+        at = 0
+    elif to == "bottom":
+        at = len(rest)
+    elif to in ("before", "after"):
+        k = next((i for i, it in enumerate(rest) if it["id"] == ref), None)
+        if k is None:
+            raise QueueError("that job isn't waiting anymore")
+        at = k + (to == "after")
+    else:
+        raise QueueError(f"can't move to {to!r}")
+    before = rest[at - 1]["number"] if at > 0 else None
+    after = rest[at]["number"] if at < len(rest) else None
+    if before is None and after is None:
+        lo, hi = 0.0, len(moving) + 1.0
+    elif before is None:
+        lo, hi = after - len(moving) - 1, after
+    elif after is None:
+        lo, hi = before, before + len(moving) + 1
+    else:
+        lo, hi = before, after
+    numbers = _numbers(lo, hi, len(moving))
+    client._req("POST", "/queue", {"delete": [it["id"] for it in moving]})
+    client._cache.clear()
+    gone_running, still = client.queue()
+    done = set()
+    for it in moving:  # started meanwhile (or ran already): putting it back would run it twice
+        if it["id"] in gone_running or it["id"] in still or client.history(it["id"]):
+            continue
+        done.add(it["id"])
+    errors = []
+    for it, n in zip(moving, numbers):
+        if it["id"] not in done:
+            continue
+        body = {"prompt": it["graph"], "prompt_id": it["id"], "number": n, "extra_data": it["extra"]}
+        if it["extra"].get("client_id"):
+            body["client_id"] = it["extra"]["client_id"]
+        try:
+            r = client._req("POST", "/prompt", body)
+            if r.get("node_errors"):
+                errors.append(f"{it['id'][:8]}: {comfy.describe_error(r)}")
+        except comfy.ComfyError as e:
+            errors.append(f"{it['id'][:8]}: {e}")
+    client._cache.clear()
+    if errors:
+        raise QueueError("ComfyUI didn't take back: " + "; ".join(errors))
+    return {"moved": len(done), "skipped": len(moving) - len(done) + len(ids) - len(moving)}
+
+
+def cancel(client: comfy.Client, ids: list[str]) -> dict:
+    """Take pending jobs out of the queue; stop the running one if it's among them."""
+    running, _ = client.queue()
+    pend = [i for i in ids if i not in running]
+    if pend:
+        client._req("POST", "/queue", {"delete": pend})
+    for i in ids:
+        if i in running:
+            client.interrupt(i)
+    client._cache.clear()
+    return {"cancelled": len(ids)}

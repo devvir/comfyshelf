@@ -166,7 +166,7 @@ table.list tr.unnamed td.m{color:var(--hash)}
 #gen .plan small{color:var(--muted)}
 #gen footer button{flex:none;white-space:nowrap}#gsend{min-width:150px}
 .warnbox{background:#3a1f1c;border:1px solid #6b2a24;color:#ffcdc6;border-radius:6px;padding:8px 10px;font-size:13px;grid-column:1/-1}
-#comfy{cursor:pointer}#comfy.off{opacity:.6}
+
 #pv{position:fixed;right:calc(var(--dright,0px) + 16px);bottom:16px;width:var(--pvw,300px);background:#1b1b1b;border:1px solid #3a3a3a;border-radius:10px;box-shadow:0 12px 32px #000a;z-index:7;display:none;overflow:hidden}
 #pv.open{display:block}
 #pv .grip{position:absolute;left:0;top:0;width:18px;height:18px;cursor:nwse-resize;z-index:1;touch-action:none;border-left:3px solid #666;border-top:3px solid #666;border-top-left-radius:10px}
@@ -230,3 +230,17 @@ table.list .neg{color:#c98d8d;margin-top:2px}table.list .dir{color:var(--muted);
 .mgroup[open] summary{border-bottom:1px solid var(--line)}
 table.list.fixed{table-layout:fixed}table.list.fixed td{overflow:hidden;text-overflow:ellipsis}
 table.list.fixed select,table.list.fixed input{width:100%;min-width:0}
+/* Queue tab */
+.tabs .count{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--acc);color:#111;font-size:11.5px;font-weight:700;line-height:18px;text-align:center}
+.tabs .count:empty{display:none}.tabs .count.off{background:var(--panel2);color:var(--muted);font-weight:400}
+.qlist tr.qjob{cursor:pointer;user-select:none}.qlist tr.qjob:hover td{background:#1b1b1b}
+.qlist tr.qjob.sel td{background:#2a2112}.qlist tr.qjob.sel td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.qlist td.qh{width:28px;padding:2px}.qlist .qexp{min-height:24px;padding:0 6px}
+.qlist tr.qgroup td{background:var(--panel);cursor:pointer;padding:6px 8px}.qlist tr.qgroup:hover td{background:var(--panel2)}
+.qlist tr.qdet td{border-bottom:1px solid #262626;padding-top:0}.qd{display:grid;gap:6px;padding:4px 0 8px;color:#cfcfcf;font-size:12.5px}
+.qlist tr.drop-before td{box-shadow:inset 0 2px 0 var(--acc2)}.qlist tr.drop-after td{box-shadow:inset 0 -2px 0 var(--acc2)}
+.qlist.done td{color:#bdbdbd}
+
+.qrun{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 12px;margin-bottom:14px}
+.qrunhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:8px}.qrunhead .m{font-family:var(--mono);font-size:12.5px}
+.bar.wide{width:100%}

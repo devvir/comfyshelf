@@ -1,0 +1,43 @@
+"""The Queue tab: ComfyUI's queue, moving and cancelling jobs, the finished ones."""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from .. import comfy, context, db, queue
+
+router = APIRouter()
+
+
+class MoveIn(BaseModel):
+    ids: list[str]
+    to: str                 # top | bottom | before | after
+    ref: str | None = None  # the job to go before/after
+
+
+class IdsIn(BaseModel):
+    ids: list[str]
+
+
+def _run(fn):
+    try:
+        return fn()
+    except queue.QueueError as e:
+        raise HTTPException(409, str(e))
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e))
+
+
+@router.get("/api/queue")
+def get_queue():
+    return _run(lambda: queue.snapshot(db.connect(), context.comfy_client, context.monitor))
+
+
+@router.post("/api/queue/move")
+def move(body: MoveIn):
+    return _run(lambda: queue.move(context.comfy_client, body.ids, body.to, body.ref))
+
+
+@router.post("/api/queue/cancel")
+def cancel(body: IdsIn):
+    return _run(lambda: queue.cancel(context.comfy_client, body.ids))

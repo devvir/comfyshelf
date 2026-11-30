@@ -37,8 +37,10 @@ class FakeComfy:
         self.out = Path(out_dir)
         self.run_seconds = run_seconds
         self.preview_enabled = preview
-        self.pending: list[tuple[str, dict]] = []
+        self.pending: list[tuple[float, str, dict, dict]] = []  # (number, id, graph, extra_data), like ComfyUI's heap: unsorted
         self.running: tuple[str, dict] | None = None
+        self.paused = False  # hold the queue (tests that move jobs)
+        self.number = 0
         self.history: dict[str, dict] = {}
         self.received: list[dict] = []
         self.reject = None  # set to an error dict to make /prompt fail
@@ -53,8 +55,10 @@ class FakeComfy:
     def _work(self):
         while True:
             with self.lock:
-                if self.running is None and self.pending:
-                    self.running = self.pending.pop(0)
+                if self.running is None and self.pending and not self.paused:
+                    nxt = min(self.pending, key=lambda x: x[0])  # the lowest number runs first
+                    self.pending.remove(nxt)
+                    self.running = (nxt[1], nxt[2])
             if self.running is None:
                 time.sleep(0.05)
                 continue
@@ -63,6 +67,7 @@ class FakeComfy:
             sid, ks = next(((k, n) for k, n in graph.items() if n.get("class_type", "").startswith("KSampler")), ("0", {"inputs": {}}))
             seed = ks["inputs"].get("seed", ks["inputs"].get("noise_seed")) or 0
             steps = int(ks["inputs"].get("steps") or 8) if isinstance(ks["inputs"].get("steps"), (int, float)) else 8
+            t_start = int(time.time() * 1000)
             col = (int(seed) * 2654435761) % (1 << 24)
             rgb = ((col >> 16) & 255, (col >> 8) & 255, col & 255)
             im = Image.new("RGB", (224, 288), rgb)
@@ -84,7 +89,9 @@ class FakeComfy:
                 self._emit(cid, {"type": "execution_interrupted", "data": {"prompt_id": pid, "node_id": sid}})
                 with self.lock:
                     self.history[pid] = {"prompt": [0, pid, graph, {}, []], "outputs": {},
-                                         "status": {"status_str": "error", "completed": False, "messages": [["execution_interrupted", {"prompt_id": pid}]]}}
+                                         "status": {"status_str": "error", "completed": False, "messages": [
+                                             ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
+                                             ["execution_interrupted", {"prompt_id": pid, "timestamp": int(time.time() * 1000)}]]}}
                     self.running = None
                 continue
             self.counter += 1
@@ -93,7 +100,9 @@ class FakeComfy:
             self.out.mkdir(parents=True, exist_ok=True)
             im.save(self.out / f"ComfyUI_fake_{self.counter:05d}_.png", pnginfo=info)
             with self.lock:
-                self.history[pid] = {"prompt": [0, pid, graph, {}, []], "outputs": {}, "status": {"status_str": "success", "completed": True, "messages": []}}
+                self.history[pid] = {"prompt": [0, pid, graph, {}, []], "outputs": {}, "status": {"status_str": "success", "completed": True, "messages": [
+                    ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
+                    ["execution_success", {"prompt_id": pid, "timestamp": int(time.time() * 1000)}]]}}
                 self.running = None
             self._emit(cid, {"type": "executing", "data": {"node": None, "prompt_id": pid}})
             self._emit(cid, {"type": "execution_success", "data": {"prompt_id": pid}})
@@ -131,8 +140,11 @@ class FakeComfy:
                 if p == "/queue":
                     with fake.lock:
                         run = [[0, fake.running[0], fake.running[1], {}, []]] if fake.running else []
-                        pend = [[i + 1, pid, g, {}, []] for i, (pid, g) in enumerate(fake.pending)]
+                        pend = [[n, pid, g, extra, []] for n, pid, g, extra in fake.pending]
                     return self._json(200, {"queue_running": run, "queue_pending": pend})
+                if p == "/history":
+                    with fake.lock:
+                        return self._json(200, dict(list(fake.history.items())[-200:]))
                 if p.startswith("/history/"):
                     pid = p.rsplit("/", 1)[1]
                     h = fake.history.get(pid)
@@ -157,19 +169,30 @@ class FakeComfy:
                         if fake.running and fake.running[0] == body.get("prompt_id"):
                             fake.interrupted.add(fake.running[0])
                     return self._json(200, {})
+                if self.path == "/queue":
+                    with fake.lock:
+                        if body.get("clear"):
+                            fake.pending.clear()
+                        fake.pending[:] = [x for x in fake.pending if x[1] not in set(body.get("delete", []))]
+                    return self._json(200, {})
                 if self.path != "/prompt":
                     return self._json(404, {})
                 if fake.reject:
                     return self._json(400, fake.reject)
-                pid = str(uuid.uuid4())
+                pid = body.get("prompt_id") or str(uuid.uuid4())  # like ComfyUI: your own id, or one it makes
                 fake.received.append(body["prompt"])
-                fake.client_of[pid] = body.get("client_id")
-                with fake.lock:  # like ComfyUI: "front" jobs go ahead of everything waiting
-                    if body.get("front"):
-                        fake.pending.insert(0, (pid, body["prompt"]))
+                extra = dict(body.get("extra_data") or {})
+                if body.get("client_id"):
+                    extra["client_id"] = body["client_id"]
+                fake.client_of[pid] = extra.get("client_id")
+                with fake.lock:  # like ComfyUI: a number you give, else the next one ("front": negative, ahead of all)
+                    if "number" in body:
+                        number = float(body["number"])
                     else:
-                        fake.pending.append((pid, body["prompt"]))
-                self._json(200, {"prompt_id": pid, "number": len(fake.received), "node_errors": {}})
+                        number = -fake.number if body.get("front") else fake.number
+                        fake.number += 1
+                    fake.pending.append((number, pid, body["prompt"], extra))
+                self._json(200, {"prompt_id": pid, "number": number, "node_errors": {}})
 
         return H
 

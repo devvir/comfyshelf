@@ -154,7 +154,7 @@ def test_front_of_queue_keeps_seed_order(env):
     generate.submit(c, row, {"seed_mode": "list", "seed_spec": "500-502"}, client)      # tail
     time.sleep(0.1)                                                                       # 500 starts running
     generate.submit(c, row, {"seed_mode": "list", "seed_spec": "900-902", "front": True}, client)
-    order = [g["18"]["inputs"]["seed"] for _, g in fc.pending]
+    order = [g["18"]["inputs"]["seed"] for _, _, g, _ in sorted(fc.pending, key=lambda x: x[0])]  # ComfyUI runs the lowest number first
     assert order == [900, 901, 902, 501, 502]
 
 

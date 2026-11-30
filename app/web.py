@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import context, jobs
-from .routes import comfy, filters, images, jobs as job_routes, models, names
+from .routes import comfy, filters, images, jobs as job_routes, models, names, queue as queue_routes
 
 STATIC = Path(__file__).parent / "static"
 
@@ -23,7 +23,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="ComfyShelf", lifespan=lifespan)
-for r in (images.router, filters.router, names.router, models.router, job_routes.router, comfy.router):
+for r in (images.router, filters.router, names.router, models.router, job_routes.router, comfy.router, queue_routes.router):
     app.include_router(r)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

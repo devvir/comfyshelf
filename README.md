@@ -44,7 +44,18 @@ The **Prompts** tab lists alias groups (open one to see and move its prompts) an
 
 Nothing is sent twice. Every image stores a fingerprint of its workflow (all node settings except titles and the file name prefix); a job whose fingerprint matches an existing image, a job still queued, or one finished in the last 30 minutes is skipped. Random keeps going until it has N new seeds. Shift+click on Queue puts the jobs at the top of ComfyUI's queue. When jobs sent from here finish, a scan runs so the new images show up.
 
-The header shows ComfyUI's queue; click it for the **live preview**. It opens by itself when tasks from here are running, and shows the running task's settings on hover (model, LoRAs, seed, steps, CFG, sampler, size, prompt).
+The **live preview** (bottom right) opens by itself when tasks from here are running, and shows the running task's settings on hover (model, LoRAs, seed, steps, CFG, sampler, size, prompt).
+
+### The Queue tab
+
+ComfyUI's whole queue, whoever queued the jobs (the tab shows how many wait). The running job with its progress, then the waiting ones in order: prompt (alias if it has one), model, LoRAs, size, settings, seed, how long each should take and when it should start. ▸ shows a job's details; double-click opens New task from it. Below, the finished jobs with how long they took, and the errors of the failed ones.
+
+- **Select** like files (click, Ctrl, Shift, Ctrl+A); a group header selects its jobs.
+- **Move** them: Top, Up, Down, Bottom, right-click, or drag (Alt+↑/↓ steps). ComfyUI has no reorder call: a job is taken out and put back with the same id, workflow and client (progress still goes to whoever queued it), under a number between its new neighbours; ComfyUI's own queue panel shows the new order. One that started meanwhile is left alone.
+- **Cancel** them (Delete).
+- **Filter** (prompt, model, LoRA, family, seed...) and **group by** prompt, model, family, LoRAs or who queued them.
+- **Duplicates**: a job identical to one ahead of it (same fingerprint: it would make the same image) is marked *repeat*; one whose image is already in the gallery, *made*. "Remove N duplicates" takes them all out.
+- **Estimates** come from how long finished jobs took, kept by ComfyShelf (ComfyUI forgets on restart): the same model, size and steps, else that model's time per megapixel-step, else everyone's. A job with nothing to go by shows `?`, and the start times after it too.
 
 For tasks sent from here everything comes from ComfyUI's websocket: the node running, step x/y with a progress bar, speed, time left on the node, and the sampler previews. ComfyUI sends progress and previews only to the client that queued a task, so for tasks queued in ComfyUI's own page the app shows their settings and elapsed time, and the preview only with [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh) (`publish_last_preview: true` in its `blehconfig.yaml`). Tasks sent from here ask ComfyUI for previews (`preview_method: auto`); for the others it depends on ComfyUI's own setting.
 
@@ -117,7 +128,7 @@ If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder
 
 ## Code
 
-Backend: `app/routes/` (one FastAPI router per area), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, how they're told apart, optional LoRAs), `app/recipes/` (each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks). Frontend: plain ES modules in `app/static/js/` (`main.js` starts it), styles in `app/static/css/app.css`, no build step.
+Backend: `app/routes/` (one FastAPI router per area), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, how they're told apart, optional LoRAs), `app/recipes/` (each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks), `app/queue.py` (the Queue tab: moving jobs, estimates). Frontend: plain ES modules in `app/static/js/` (`main.js` starts it), styles in `app/static/css/app.css`, no build step.
 
 ## Tests
 

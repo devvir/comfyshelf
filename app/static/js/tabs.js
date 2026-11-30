@@ -1,4 +1,4 @@
-// The tabs: Gallery, Prompts, Models, Workflows.
+// The tabs: Gallery, Prompts, Models, Workflows, Queue.
 import { $, $$ } from './util.js';
 import { st, save } from './state.js';
 import { drawFilters } from './filters.js';
@@ -6,9 +6,10 @@ import { loadImages } from './gallery/view.js';
 import { drawPrompts } from './prompts.js';
 import { drawModels } from './models.js';
 import { drawWorkflows, markWorkflows } from './workflows.js';
+import { drawQueue } from './queue.js';
 
 export { markWorkflows };
-const TABS = { gallery: () => { drawFilters(); loadImages(); }, prompts: drawPrompts, models: drawModels, workflows: drawWorkflows };
+const TABS = { gallery: () => { drawFilters(); loadImages(); }, prompts: drawPrompts, models: drawModels, workflows: drawWorkflows, queue: drawQueue };
 
 export function showTab(t) {
   if (!TABS[t]) t = 'gallery';

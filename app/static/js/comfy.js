@@ -1,25 +1,25 @@
-// ComfyUI: queue status in the header, the running task for the live preview, cancelling.
+// ComfyUI: how many jobs wait (on the Queue tab), the running task for the live preview, cancelling.
 import { $, api, jpost, toast, errText } from './util.js';
 import { showCtx } from './menu.js';
 import { openGen } from './gen.js';
 import { openTaskDetail } from './detail.js';
-import { showTask, autoOpenPreview, openPreview, closePreview, previewOpen } from './preview.js';
+import { showTask, autoOpenPreview } from './preview.js';
 
 let statusT, runningId = null;
 
 export async function pollComfy() {
   clearTimeout(statusT);
   let s; try { s = await api('/api/comfy/status'); } catch (e) { s = { ok: false, error: e.message }; }
-  const el = $('#comfy');
+  const tab = $('#qtab'), count = $('#qcount');
   let busy = false;
-  if (!s.ok) { el.textContent = 'ComfyUI offline'; el.title = s.error || ''; el.classList.add('off'); runningId = null; }
+  if (!s.ok) { count.textContent = 'offline'; count.className = 'count off'; tab.title = s.error || 'ComfyUI offline'; runningId = null; }
   else {
     const q = s.running + s.pending;
     busy = !!q;
     runningId = s.running_id || null;
-    el.classList.remove('off');
-    el.textContent = q ? `ComfyUI: ${q} queued${s.ours ? ` (${s.ours} from here)` : ''}` : 'ComfyUI idle';
-    el.title = `${s.url}. Click: live preview` + (s.failed_24h ? `\n${s.failed_24h} failed in 24 h` : '');
+    count.textContent = q || ''; count.className = 'count';
+    tab.title = q ? `${q} in ComfyUI's queue${s.ours ? `, ${s.ours} from here` : ''}` : 'ComfyUI idle';
+    if (s.failed_24h) tab.title += ` · ${s.failed_24h} failed in 24 h`;
     showTask(s);
     if (q && s.ours) autoOpenPreview();
   }
@@ -32,8 +32,6 @@ export async function cancelTask(id) {
   catch (e) { toast(errText(e)); }
 }
 
-$('#comfy').onclick = () => previewOpen() ? closePreview() : openPreview();
-$('#comfy').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#comfy').click(); } };
 $('#pvimg').addEventListener('dblclick', () => runningId ? openGen({ task: runningId }) : toast('Nothing running'));
 $('#pvimg').addEventListener('contextmenu', e => {
   e.preventDefault();
