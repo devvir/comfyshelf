@@ -19,7 +19,7 @@ def _group(rows: list[dict]) -> list[dict]:
     for r in rows:
         out.setdefault(r["family"], []).append(r)
     keys = sorted(out, key=lambda f: (f in ("", shelf.NOT_A_MODEL), order.index(f) if f in order else 99, f))
-    return [{"family": f, "label": "Not a model" if f == shelf.NOT_A_MODEL else families.label(f) if f else "No known family",
+    return [{"family": f, "label": "Not a model" if f == shelf.NOT_A_MODEL else families.label(f) if f else "Other",
              "files": sorted(out[f], key=lambda r: r["file"].casefold())} for f in keys]
 
 

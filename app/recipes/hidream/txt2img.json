@@ -1,0 +1,112 @@
+{
+ "1": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "5",
+    0
+   ],
+   "vae": [
+    "8",
+    0
+   ]
+  }
+ },
+ "2": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "",
+   "clip": [
+    "7",
+    0
+   ]
+  }
+ },
+ "3": {
+  "class_type": "EmptySD3LatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "4": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "",
+   "clip": [
+    "7",
+    0
+   ]
+  }
+ },
+ "5": {
+  "class_type": "KSampler",
+  "inputs": {
+   "seed": 647719102242276,
+   "steps": 50,
+   "cfg": 5,
+   "sampler_name": "uni_pc",
+   "scheduler": "simple",
+   "denoise": 1,
+   "model": [
+    "6",
+    0
+   ],
+   "positive": [
+    "2",
+    0
+   ],
+   "negative": [
+    "4",
+    0
+   ],
+   "latent_image": [
+    "3",
+    0
+   ]
+  }
+ },
+ "6": {
+  "class_type": "ModelSamplingSD3",
+  "inputs": {
+   "shift": 3,
+   "model": [
+    "9",
+    0
+   ]
+  }
+ },
+ "7": {
+  "class_type": "QuadrupleCLIPLoader",
+  "inputs": {
+   "clip_name1": "clip_l_hidream.safetensors",
+   "clip_name2": "clip_g_hidream.safetensors",
+   "clip_name3": "t5xxl_fp8_e4m3fn_scaled.safetensors",
+   "clip_name4": "llama_3.1_8b_instruct_fp8_scaled.safetensors"
+  }
+ },
+ "8": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "ae.safetensors"
+  }
+ },
+ "9": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "{model}",
+   "weight_dtype": "default"
+  }
+ },
+ "10": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "ComfyShelf",
+   "images": [
+    "1",
+    0
+   ]
+  }
+ }
+}

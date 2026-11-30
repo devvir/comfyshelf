@@ -1,0 +1,118 @@
+{
+ "1": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "ComfyShelf",
+   "images": [
+    "8",
+    0
+   ]
+  }
+ },
+ "2": {
+  "class_type": "EmptySD3LatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "3": {
+  "class_type": "ModelSamplingAuraFlow",
+  "inputs": {
+   "shift": 4,
+   "model": [
+    "5",
+    0
+   ]
+  }
+ },
+ "4": {
+  "class_type": "KSampler",
+  "inputs": {
+   "seed": 0,
+   "steps": 30,
+   "cfg": 4,
+   "sampler_name": "res_multistep",
+   "scheduler": "simple",
+   "denoise": 1,
+   "model": [
+    "3",
+    0
+   ],
+   "positive": [
+    "10",
+    0
+   ],
+   "negative": [
+    "7",
+    0
+   ],
+   "latent_image": [
+    "2",
+    0
+   ]
+  }
+ },
+ "5": {
+  "class_type": "CheckpointLoaderSimple",
+  "inputs": {
+   "ckpt_name": "{model}"
+  }
+ },
+ "6": {
+  "class_type": "StringConcatenate",
+  "inputs": {
+   "string_a": "You are an assistant designed to generate low-quality images based on textual prompts <Prompt Start> ",
+   "string_b": "",
+   "delimiter": ""
+  }
+ },
+ "7": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": [
+    "6",
+    0
+   ],
+   "clip": [
+    "5",
+    1
+   ]
+  }
+ },
+ "8": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "4",
+    0
+   ],
+   "vae": [
+    "5",
+    2
+   ]
+  }
+ },
+ "9": {
+  "class_type": "StringConcatenate",
+  "inputs": {
+   "string_a": "You are an assistant designed to generate high quality anime images based on textual prompts. <Prompt Start> ",
+   "string_b": "",
+   "delimiter": ""
+  }
+ },
+ "10": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": [
+    "9",
+    0
+   ],
+   "clip": [
+    "5",
+    1
+   ]
+  }
+ }
+}

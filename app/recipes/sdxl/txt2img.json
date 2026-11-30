@@ -1,0 +1,86 @@
+{
+ "1": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "ComfyShelf",
+   "images": [
+    "6",
+    0
+   ]
+  }
+ },
+ "2": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "",
+   "clip": [
+    "7",
+    1
+   ]
+  }
+ },
+ "3": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "",
+   "clip": [
+    "7",
+    1
+   ]
+  }
+ },
+ "4": {
+  "class_type": "KSampler",
+  "inputs": {
+   "seed": 812045847300606,
+   "steps": 25,
+   "cfg": 7,
+   "sampler_name": "dpmpp_2m",
+   "scheduler": "karras",
+   "denoise": 1,
+   "model": [
+    "7",
+    0
+   ],
+   "positive": [
+    "2",
+    0
+   ],
+   "negative": [
+    "3",
+    0
+   ],
+   "latent_image": [
+    "5",
+    0
+   ]
+  }
+ },
+ "5": {
+  "class_type": "EmptyLatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "6": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "4",
+    0
+   ],
+   "vae": [
+    "7",
+    2
+   ]
+  }
+ },
+ "7": {
+  "class_type": "CheckpointLoaderSimple",
+  "inputs": {
+   "ckpt_name": "{model}"
+  }
+ }
+}

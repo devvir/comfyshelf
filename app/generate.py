@@ -67,8 +67,8 @@ def _words(a: Anatomy, role: str) -> dict:
 
 def _native_size(family: str, w: int, h: int) -> tuple[int, int]:
     """The same aspect at the family's native area, in steps of 16."""
-    nw, nh = families.FAMILIES[family].size if family in families.FAMILIES else (1024, 1024)
-    k = ((nw * nh) / max(1, w * h)) ** 0.5
+    area = families.native_area(family) if family in families.FAMILIES else 1024 * 1024
+    k = (area / max(1, w * h)) ** 0.5
     return max(16, round(w * k / 16) * 16), max(16, round(h * k / 16) * 16)
 
 
@@ -94,6 +94,8 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     if shelf and shelf.root:
         shelf_mod.ensure(c, client, shelf, family)
     flows = [{"name": w["name"], "graph": w["graph"], "error": w["error"]} for w in (shelf.workflows(family) if shelf else [])]
+    order = families.fitting(family, model, [w["name"] for w in flows])  # Flux schnell's, Z-Image base's... first
+    flows.sort(key=lambda w: order.index(w["name"]))
     if family == sa.family:
         flows.insert(0, {"name": OWN, "graph": src, "error": None})
     warning = None

@@ -149,7 +149,7 @@ def family_source(file: str, overrides: dict, known: dict) -> tuple[str, str | N
     for folder in parts[:-1]:
         f = families.match(folder)
         if f:
-            return f, "folder"
+            return families.refine(f, parts[-1]), "folder"
     f = families.match(parts[-1])
     if f:
         return f, "name"
@@ -206,25 +206,23 @@ def _last_model(c, family: str, have: list[str]) -> str | None:
 def create(c, client: comfy.Client, shelf: Shelf, family: str, name: str) -> Path:
     """Write a recipe with your last-used model of its kind (else the template's), your copies of its
     text encoders and VAE (GGUF ones too), and the LoRAs that are on by default."""
-    rec = FAMILIES[family].recipes[name]
     g = families.recipe(family, name)
     a = Anatomy(g)
     files = model_files(client)
     mine = [f for f in models(c, client).get(family, []) if files[f][2] == a.loader_kind]
-    model = _last_model(c, family, mine) or rec.model
+    model = _last_model(c, family, mine) or families.recipe_model(family, name)
     a.set_model(g, model, files[model][0] if model in files else None)
     for nid, n in g.items():
         for key in FILE_KEYS:
             wanted = n["inputs"].get(key)
             if key in ("ckpt_name", "unet_name") or not isinstance(wanted, str):
                 continue
-            art = families.ARTIFACTS.get(wanted)
-            found = families.find(wanted, client.combo(n["class_type"], key), art.alike if art else None)
+            found = families.find(wanted, client.combo(n["class_type"], key))
             if found:
                 n["inputs"][key] = found
                 continue
             gguf = families.GGUF_OF.get(n["class_type"])
-            found = families.find(wanted, client.combo(gguf, key), art.alike if art else None) if gguf else None
+            found = families.find(wanted, client.combo(gguf, key)) if gguf else None
             if found:  # a GGUF text encoder: its loader instead
                 n["class_type"] = gguf
                 n["inputs"].pop("device", None)
@@ -238,11 +236,11 @@ def create(c, client: comfy.Client, shelf: Shelf, family: str, name: str) -> Pat
 
 
 def ensure(c, client: comfy.Client, shelf: Shelf, family: str) -> None:
-    """Create the recipes a family doesn't have yet (with or without models)."""
+    """Create the recipes a family doesn't have yet."""
     if not shelf.root or family not in FAMILIES:
         return
     names = {w["name"] for w in shelf.workflows(family)}
-    for name in FAMILIES[family].recipes:
+    for name in families.recipes(family):
         if name not in names:
             create(c, client, shelf, family, name)
 
@@ -251,7 +249,6 @@ def missing(client: comfy.Client, graph: dict) -> list[dict]:
     """The files a workflow names that ComfyUI doesn't have, with where to get them and what you have
     instead. Not the model: each task picks its own."""
     out = []
-    lora_arts = {l.artifact.file: l.artifact for f in FAMILIES.values() for l in f.loras}
     loader = Anatomy(graph).loader
     for nid, n in graph.items():
         if not isinstance(n, dict):
@@ -263,11 +260,9 @@ def missing(client: comfy.Client, graph: dict) -> list[dict]:
             have = client.combo(n["class_type"], key)
             if not have or v in have:  # an unknown node (no list) can't be checked
                 continue
-            base = v.replace("\\", "/").rsplit("/", 1)[-1]
-            art = families.ARTIFACTS.get(base) or lora_arts.get(base)
-            kind = art.kind if art else {"vae_name": "VAE", "lora_name": "LoRA"}.get(key, "text encoder")
-            out.append({"node": nid, "key": key, "file": v, "kind": kind, "folder": art.folder if art else None,
-                        "url": art.url if art else None, "have": have})
+            dl = families.download(v) or {}
+            out.append({"node": nid, "key": key, "file": v, "kind": FILE_KIND.get(key, "text encoder"),
+                        "folder": dl.get("folder"), "url": dl.get("url"), "have": have})
     return out
 
 
@@ -280,16 +275,26 @@ def fix_file(shelf: Shelf, family: str, name: str, node: str, key: str, use: str
     shelf.write(family, name, w["graph"])
 
 
+FILE_KIND = {"vae_name": "VAE", "lora_name": "LoRA", "unet_name": "diffusion model", "ckpt_name": "checkpoint"}
+
+
 # ---------------------------------------------------------------- the Workflows tab
 KIND_LABEL = {families.CHECKPOINT: "checkpoints", families.DIFFUSION: "diffusion models"}
 
 
 def overview(c, client: comfy.Client, shelf: Shelf) -> dict:
-    """Every family: models, workflows (created when missing), files to fix, optional LoRAs."""
+    """Families you have models for: workflows (created when missing), files to fix, optional LoRAs.
+    The others: what they are and where to get their main model."""
     mods, files = models(c, client), model_files(client)
     fams = []
     for key, fam in FAMILIES.items():
         have = mods.get(key, [])
+        if not have:  # what it is and where to get it; its workflows are written once you have a model
+            names = families.recipes(key)
+            main = families.recipe_model(key, names[0])
+            fams.append({"family": key, "label": fam.label, "note": fam.note, "models": 0,
+                         "recipes": [w["name"] for w in shelf.workflows(key)] or names, "get": {"file": main} | (families.download(main) or {})})
+            continue
         ensure(c, client, shelf, key)
         wfs = []
         for w in shelf.workflows(key):
@@ -300,9 +305,10 @@ def overview(c, client: comfy.Client, shelf: Shelf) -> dict:
         loras = []
         for l in fam.loras:
             f = lora_file(c, client, l)
-            loras.append({"key": l.key, "label": l.label, "wanted": l.artifact.file, "file": f, "url": l.artifact.url,
+            loras.append({"key": l.key, "label": l.label, "wanted": l.artifact.file, "file": f,
+                          "url": l.artifact.url or (families.download(l.artifact.file) or {}).get("url"),
                           "have": [] if f else client.combo(*LORA_LIST)})
         ok = [w for w in wfs if w["error"] is None and not w["missing"] and w["models"]]
-        fams.append({"family": key, "label": fam.label, "models": len(have), "workflows": wfs, "loras": loras, "ready": bool(ok),
+        fams.append({"family": key, "label": fam.label, "note": fam.note, "models": len(have), "workflows": wfs, "loras": loras, "ready": bool(ok),
                      "attention": bool(have) and (not ok or any(w["error"] or w["missing"] for w in wfs) or any(not l["file"] for l in loras))})
-    return {"families": fams, "folder": str(shelf.root) if shelf.root else None, "unknown_models": mods.get("", [])}
+    return {"families": fams, "folder": str(shelf.root) if shelf.root else None}

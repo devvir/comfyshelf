@@ -20,14 +20,16 @@ export async function drawWorkflows() {
       ${w.error ? `${warn} ${esc(w.error)}` : w.missing.length ? '' : w.models ? ok : ''}
       ${w.missing.map(m => `<div class="miss">${warn} ${esc(m.kind)} <code>${esc(m.file)}</code> missing · ${dl(m.url, m.folder, m.file)}
         ${pick(m.have, `data-fix data-family="${esc(f.family)}" data-name="${esc(w.name)}" data-node="${esc(m.node)}" data-key="${esc(m.key)}"`)}</div>`).join('')}</div>`;
-  $('#gal').innerHTML = used.map(f => `<section class="wf"><h3>${f.attention ? warn : ok} ${esc(f.label)} <small>${f.models} model${f.models === 1 ? '' : 's'}</small></h3>
+  const note = f => f.note ? ` <small class="muted">${esc(f.note)}</small>` : '';
+  $('#gal').innerHTML = used.map(f => `<section class="wf"><h3>${f.attention ? warn : ok} ${esc(f.label)}${note(f)} <small>${f.models} model${f.models === 1 ? '' : 's'}</small></h3>
     ${f.workflows.map(w => wfRow(f, w)).join('') || `<div class="wfrow">${warn} no workflow</div>`}
     ${f.loras.length ? `<div class="wfrow">LoRAs: ${f.loras.map(l => l.file ? `${ok} ${esc(l.label)}` : `<div class="miss">${warn} ${esc(l.label)} <code>${esc(l.wanted)}</code> missing · ${dl(l.url, 'loras', l.wanted)}
       ${pick(l.have, `data-lorafix="${esc(l.wanted)}"`)}</div>`).join(' ')}</div>` : ''}
     </section>`).join('')
-    + (unused.length ? `<h3 class="ptitle">No models found</h3>${unused.map(f => `<div class="wfrow"><b>${esc(f.label)}</b>
-      <small class="muted">nothing in checkpoints/${esc(f.label)}/ or diffusion_models/${esc(f.label)}/ (or named like it) · workflows: ${f.workflows.map(w => esc(w.name)).join(', ')}</small></div>`).join('')}` : '')
-    + (o.unknown_models.length ? `<details class="hint"><summary>${o.unknown_models.length} models of no known family: set it in Models</summary>${o.unknown_models.map(esc).join('<br>')}</details>` : '');
+    + (unused.length ? `<h3 class="ptitle">Not installed <small class="muted">models go in a <code>${esc('<Family>')}/</code> subfolder</small></h3>
+      <table class="catalog">${unused.map(f => `<tr><td><b>${esc(f.label)}</b>${note(f)}</td>
+        <td class="muted">${f.recipes.map(esc).join(', ')}</td>
+        <td>${f.get.url ? `<a href="${esc(f.get.url)}" target="_blank" rel="noopener">${esc(f.get.file)}</a>` : `<code>${esc(f.get.file)}</code>`}</td></tr>`).join('')}</table>` : '');
 }
 export function markWorkflows(o) { $('#wfwarn').hidden = !o.families.some(f => f.attention); }
 

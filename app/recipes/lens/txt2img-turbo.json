@@ -1,0 +1,174 @@
+{
+ "1": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "flux2-vae.safetensors"
+  }
+ },
+ "2": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "gpt_oss_20b_nvfp4.safetensors",
+   "type": "lens",
+   "device": "default"
+  }
+ },
+ "3": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "",
+   "clip": [
+    "2",
+    0
+   ]
+  }
+ },
+ "4": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "",
+   "clip": [
+    "2",
+    0
+   ]
+  }
+ },
+ "5": {
+  "class_type": "EmptyLatentImage",
+  "inputs": {
+   "width": [
+    "13",
+    1
+   ],
+   "height": [
+    "14",
+    1
+   ],
+   "batch_size": 1
+  }
+ },
+ "6": {
+  "class_type": "BasicScheduler",
+  "inputs": {
+   "scheduler": "simple",
+   "steps": 4,
+   "denoise": 1,
+   "model": [
+    "12",
+    0
+   ]
+  }
+ },
+ "7": {
+  "class_type": "KSamplerSelect",
+  "inputs": {
+   "sampler_name": "euler"
+  }
+ },
+ "8": {
+  "class_type": "CFGNorm",
+  "inputs": {
+   "strength": 1,
+   "pre_cfg": false,
+   "model": [
+    "12",
+    0
+   ]
+  }
+ },
+ "9": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "{model}",
+   "weight_dtype": "default"
+  }
+ },
+ "10": {
+  "class_type": "SamplerCustom",
+  "inputs": {
+   "add_noise": true,
+   "noise_seed": 455122126103069,
+   "cfg": 1,
+   "model": [
+    "8",
+    0
+   ],
+   "positive": [
+    "3",
+    0
+   ],
+   "negative": [
+    "4",
+    0
+   ],
+   "sampler": [
+    "7",
+    0
+   ],
+   "sigmas": [
+    "6",
+    0
+   ],
+   "latent_image": [
+    "5",
+    0
+   ]
+  }
+ },
+ "11": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "10",
+    0
+   ],
+   "vae": [
+    "1",
+    0
+   ]
+  }
+ },
+ "12": {
+  "class_type": "ModelSamplingFlux",
+  "inputs": {
+   "max_shift": 1.15,
+   "base_shift": 0.5,
+   "width": [
+    "13",
+    1
+   ],
+   "height": [
+    "14",
+    1
+   ],
+   "model": [
+    "9",
+    0
+   ]
+  }
+ },
+ "13": {
+  "class_type": "ComfyMathExpression",
+  "inputs": {
+   "expression": "a & -8",
+   "values.a": 1448
+  }
+ },
+ "14": {
+  "class_type": "ComfyMathExpression",
+  "inputs": {
+   "expression": "a & -8",
+   "values.a": 1448
+  }
+ },
+ "15": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "ComfyShelf",
+   "images": [
+    "11",
+    0
+   ]
+  }
+ }
+}

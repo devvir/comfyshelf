@@ -24,39 +24,91 @@ def filled(family, text="a lighthouse at dusk", negative="blurry", model=None, n
     return g
 
 
-def test_recipes_know_their_family_and_settings():
-    expect = {"sd15": {"seed", "steps", "cfg", "sampler", "scheduler", "denoise"},
-              "sdxl": {"seed", "steps", "cfg", "sampler", "scheduler", "denoise"},
-              "flux": {"seed", "steps", "cfg", "sampler", "scheduler", "denoise", "guidance"},
-              "chroma": {"seed", "steps", "cfg", "sampler", "scheduler", "denoise", "shift"},
-              "zimage": {"seed", "steps", "cfg", "sampler", "scheduler", "denoise", "shift"},
-              "qwen_image": {"seed", "steps", "cfg", "sampler", "scheduler", "denoise", "shift"},
-              "krea2": {"seed", "steps", "cfg", "sampler", "scheduler", "denoise"}}
-    for fam, f in families.FAMILIES.items():
-        for name in f.recipes:
+def node(g, cls):
+    """The id of the (one) node of a class."""
+    ids = [k for k, n in g.items() if n["class_type"] == cls]
+    assert len(ids) == 1, (cls, ids)
+    return ids[0]
+
+
+def test_every_recipe_knows_its_family_prompt_size_and_model():
+    for fam in families.FAMILIES:
+        names = families.recipes(fam)
+        assert names and names[0] == "txt2img", fam
+        for name in names:
             a = Anatomy(filled(fam, name=name))
-            assert a.family == fam and set(a.slots) == expect[fam], (fam, name)
-            assert a.text["positive"] and a.size and a.loader
-    assert Anatomy(filled("zimage")).text["negative"] == {} and Anatomy(filled("chroma")).text["negative"]
+            assert a.family == fam and a.text["positive"] and a.size and a.loader and a.latent_size(), (fam, name)
+            assert "seed" in a.slots, (fam, name)
+            assert families.recipe_model(fam, name), (fam, name)
     gl = Anatomy(filled("sdxl", name="txt2img-gl"))
     assert set(gl.text["positive"]) == {"g", "l"}
+    assert Anatomy(filled("zimage")).text["negative"] == {} and Anatomy(filled("chroma")).text["negative"]
+    assert Anatomy(filled("flux2")).text["negative"] is None  # a guider without a negative
+
+
+def test_family_told_by_the_text_encoder():
+    def fam(t, enc, model="m.safetensors", extra=()):
+        g = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": model}},
+             "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": enc, "type": t}},
+             "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "x", "clip": ["2", 0]}},
+             "4": {"class_type": "EmptyLatentImage", "inputs": {"width": 512, "height": 512, "batch_size": 1}},
+             "5": {"class_type": "KSampler", "inputs": {"seed": 1, "model": ["1", 0], "positive": ["3", 0], "negative": ["3", 0], "latent_image": ["4", 0]}}}
+        for i, c in enumerate(extra):
+            g[f"x{i}"] = {"class_type": c, "inputs": {}}
+        return Anatomy(g).family
+    assert [fam("flux2", e) for e in ("mistral_3_small_flux2_bf16.safetensors", "qwen_3_8b_fp8mixed.safetensors",
+                                      "Qwen3-4B-Q8_0.gguf", "ministral-3-3b.safetensors")] == ["flux2", "flux2_klein9b", "flux2_klein4b", "ernie"]
+    assert (fam("lumina2", "qwen_3_4b.safetensors"), fam("lumina2", "gemma_2_2b.safetensors")) == ("zimage", "lumina2")
+    assert (fam("qwen_image", "qwen_2.5_vl_7b.safetensors"), fam("qwen_image", "qwen3vl_8b_int8.safetensors")) == ("qwen_image", "qwen_image2")
+    assert (fam("chroma", "t5.safetensors"), fam("chroma", "t5.safetensors", extra=["ChromaRadianceOptions"])) == ("chroma", "chroma_radiance")
+    assert fam("stable_diffusion", "model.fp16.safetensors", model="Pony V7/pony-v7-base.safetensors") == "auraflow"  # nothing else says it
+    assert fam("stable_diffusion", "qwen_3_06b_base.safetensors") == "anima"
 
 
 def test_chroma_layout():
-    a = Anatomy(filled("chroma"))
-    assert {k: (s.node, s.key) for k, s in a.slots.items()} == {
-        "seed": ("18", "noise_seed"), "cfg": ("17", "cfg"), "sampler": ("19", "sampler_name"), "steps": ("20", "steps"),
-        "scheduler": ("20", "scheduler"), "denoise": ("20", "denoise"), "shift": ("15", "shift")}
+    g = filled("chroma")
+    a = Anatomy(g)
+    assert {k: (g[s.node]["class_type"], s.key) for k, s in a.slots.items()} == {
+        "seed": ("RandomNoise", "noise_seed"), "cfg": ("CFGGuider", "cfg"), "sampler": ("KSamplerSelect", "sampler_name"),
+        "steps": ("BasicScheduler", "steps"), "scheduler": ("BasicScheduler", "scheduler"), "denoise": ("BasicScheduler", "denoise"),
+        "shift": ("ModelSamplingAuraFlow", "shift")}
     m = comfymeta.parse_graph(a.graph)
     assert (m["family"], m["cfg"], m["steps"], m["scheduler"], m["shift"], m["negative"]) == ("chroma", 3.5, 26, "beta", 1.0, "blurry")
     z = comfymeta.parse_graph(filled("zimage"))
     assert z["negative"] == "" and z["prompt_hash"] == comfymeta.prompt_hash({"text": "a lighthouse at dusk"})
 
 
+def test_prompts_and_sizes_in_other_encoders():
+    q = filled("qwen_image2")  # one encoder node with both prompts
+    enc = q[node(q, "TextEncodeQwenImage21")]["inputs"]
+    assert (enc["prompt"], enc["negative_prompt"]) == ("a lighthouse at dusk", "blurry")
+    n = filled("lumina2")  # NetaYume: a system prompt in front of the words
+    a = Anatomy(n)
+    assert a.value_of(a.text["positive"]["text"]) == "a lighthouse at dusk" and a.text["positive"]["text"].key == "string_b"
+    k = workflow.build(filled("flux2_klein9b"), size=(832, 1216))  # the scheduler takes the size too
+    sch = k[node(k, "Flux2Scheduler")]["inputs"]
+    assert [k[sch[d][0]]["inputs"]["value"] for d in ("width", "height")] == [832, 1216]
+    m = workflow.build(filled("minimax_h3"), size=(1536, 2048))  # an encoder making the latent
+    assert (m[node(m, "MiniMaxH3ImageConditioning")]["inputs"]["width"], m[node(m, "MiniMaxH3ImageConditioning")]["inputs"]["height"]) == (1536, 2048)
+
+
 def test_family_of_file():
     f = families.of_file
     assert (f("Chroma/whatever.safetensors"), f("Pony/x.safetensors"), f("SD1.5/y.ckpt"), f("Krea2/k.safetensors")) == ("chroma", "sdxl", "sd15", "krea2")
     assert (f("z_image_turbo_bf16.safetensors"), f("flux1-krea-dev.safetensors"), f("pixelart.safetensors")) == ("zimage", "flux", None)
+    assert (f("Pony V7/x.safetensors"), f("Flux/flux-2-klein-9b-fp8.safetensors"), f("Flux.2/x.gguf"), f("Qwen/qwen_image_2.1_turbo.safetensors"),
+            f("Qwen/qwen_image_2512_fp8.safetensors"), f("SDXL/animagineXL.safetensors"), f("Chroma/chroma-radiance-x0.safetensors")) == (
+        "auraflow", "flux2_klein9b", "flux2", "qwen_image2", "qwen_image", "sdxl", "chroma_radiance")
+    for k, fam in families.FAMILIES.items():  # each shelf folder says its own family
+        assert families.match(fam.label) == k
+
+
+def test_the_workflow_meant_for_a_model_comes_first():
+    names = families.recipes("flux")
+    assert families.fitting("flux", "Flux/flux1-schnell-Q4.gguf", names)[0] == "txt2img-schnell"
+    assert families.fitting("flux", "Flux/flux1-dev.safetensors", names)[0] == "txt2img"
+    assert families.fitting("flux2_klein9b", "Klein/flux-2-klein-base-9b.safetensors", families.recipes("flux2_klein9b"))[0] == "txt2img-base"
+    assert families.find("qwen_3_8b_fp8mixed.safetensors", ["Qwen3-8B-Q6_K.gguf", "qwen_3_4b.safetensors"]) == "Qwen3-8B-Q6_K.gguf"
 
 
 def test_sdxl_size_reaches_its_encoder():
@@ -88,11 +140,13 @@ def test_workflows_are_created_for_families_with_models(env):
     c, client, sh = env
     o = shelf.overview(c, client, sh)
     fams = {f["family"]: f for f in o["families"]}
-    assert {k for k, f in fams.items() if f["models"]} == {"sdxl", "chroma", "zimage", "flux"}
-    assert sorted(p.relative_to(sh.root).as_posix() for p in sh.root.rglob("*.json")) == sorted(  # every family's, models or not
-        f"{f.label}/{n}.json" for f in families.FAMILIES.values() for n in f.recipes)
-    krea = json.loads((sh.root / "Krea2" / "txt2img.json").read_text())
-    assert krea["10"]["inputs"]["unet_name"] == "krea2_turbo_fp8_scaled.safetensors"  # no Krea2 model yet: the template's
+    have = {k for k, f in fams.items() if f["models"]}
+    assert have == {"sdxl", "chroma", "zimage", "flux"}
+    assert sorted(p.relative_to(sh.root).as_posix() for p in sh.root.rglob("*.json")) == sorted(  # only theirs
+        f"{families.label(k)}/{n}.json" for k in have for n in families.recipes(k))
+    krea = fams["krea2"]  # the others: what to get
+    assert krea["recipes"] == ["txt2img"] and krea["get"]["file"] == "krea2_turbo_fp8_scaled.safetensors" and krea["get"]["url"]
+    assert fams["auraflow"]["note"] == "Pony V7" and fams["auraflow"]["get"]["url"]
     chroma = json.loads((sh.root / "Chroma" / "txt2img.json").read_text())
     a = Anatomy(chroma)
     assert a.model_file == "Chroma/Chroma1-HD.safetensors" and [chroma[n]["inputs"].get("lora_name") for n in a.chain if "lora_name" in chroma[n]["inputs"]] == [
@@ -100,8 +154,8 @@ def test_workflows_are_created_for_families_with_models(env):
     assert fams["chroma"]["ready"] and fams["chroma"]["attention"]  # the rescaled-CFG LoRA isn't downloaded
     assert next(l for l in fams["chroma"]["loras"] if l["key"] == "rescaled_cfg")["url"]
     flux = json.loads((sh.root / "Flux" / "txt2img.json").read_text())
-    assert flux["11"]["inputs"]["clip_name2"] == "t5xxl_fp8_e4m3fn_scaled.safetensors"  # the t5 you have instead of fp16
-    assert fams["sdxl"]["ready"] and not fams["krea2"]["models"] and not fams["krea2"]["ready"] and not fams["krea2"]["attention"]
+    assert flux[node(flux, "DualCLIPLoader")]["inputs"]["clip_name2"] == "t5xxl_fp8_e4m3fn_scaled.safetensors"  # the t5 you have instead of fp16
+    assert fams["sdxl"]["ready"]
     zi = {w["name"]: w for w in fams["zimage"]["workflows"]}
     assert zi["txt2img"]["models"] == 1 and zi["txt2img-aio"]["models"] == 0  # one diffusion model, no all-in-one checkpoint
 
@@ -121,17 +175,18 @@ def test_new_task_in_another_family(env):
            "loras": {"hyper": False}}
     g = generate.plan(c, sdxl, req, client, sh)["send"][0]["graph"]
     a = Anatomy(g)
-    assert g["6"]["inputs"]["text"] == "a lighthouse, natural language" and g["7"]["inputs"]["text"] == "blurry"
-    assert (g["5"]["inputs"]["width"], g["5"]["inputs"]["height"]) == tuple(t["size"]) and g["18"]["inputs"]["noise_seed"] == 5
-    assert g["20"]["inputs"]["steps"] == 20 and a.model_file == "Chroma/Chroma1-HD.safetensors" and not any("lora_name" in g[n]["inputs"] for n in a.chain)
+    assert a.value_of(a.text["positive"]["text"]) == "a lighthouse, natural language" and a.value_of(a.text["negative"]["text"]) == "blurry"
+    assert a.latent_size() == tuple(t["size"]) and a.value("seed") == 5
+    assert a.value("steps") == 20 and a.model_file == "Chroma/Chroma1-HD.safetensors" and not any("lora_name" in g[n]["inputs"] for n in a.chain)
     with pytest.raises(generate.GenError):  # not downloaded
         generate.plan(c, sdxl, {**req, "loras": {"rescaled_cfg": True}}, client, sh)
     # into SDXL's G/L workflow, and Z-Image (no negative)
-    gl = generate.plan(c, sdxl, {**req, "model": "juggernautXL_ragnarok.safetensors", "workflow": "txt2img-gl", "loras": {},
+    gl = generate.plan(c, sdxl, {**req, "model": "juggernautXL_ragnarok.safetensors", "workflow": "txt2img-gl", "loras": {}, "settings": {},
                                  "prompt": {"g": "a lighthouse", "l": "dusk", "negative": "ugly"}}, client, sh)["send"][0]["graph"]
     assert (gl["6"]["inputs"]["text_g"], gl["6"]["inputs"]["text_l"], gl["7"]["inputs"]["text_g"]) == ("a lighthouse", "dusk", "ugly")
     zt = generate.template_info(c, sdxl, client, sh, model="ZImage/z_image_turbo_bf16.safetensors")
     assert zt["family"] == "zimage" and not zt["prompt"]["negative_used"] and "shift" in {s["key"] for s in zt["settings"]}
+    assert generate.template_info(c, sdxl, client, sh, model="Flux/flux1-krea-dev.safetensors")["workflow"] == "txt2img-krea"  # the one for it
 
 
 def test_own_workflow_untouched_is_a_duplicate(env):
@@ -166,13 +221,13 @@ def test_edited_workflow_is_used(env):
     shelf.overview(c, client, sh)
     p = sh.root / "Z-Image" / "txt2img.json"
     g = json.loads(p.read_text())
-    g["3"]["inputs"]["steps"] = 12  # you changed it in ComfyUI and exported it over the file
+    g[node(g, "KSampler")]["inputs"]["steps"] = 12  # you changed it in ComfyUI and exported it over the file
     p.write_text(json.dumps(g))
     (sh.root / "Z-Image" / "portrait.json").write_text(json.dumps(g))
     (sh.root / "Z-Image" / "broken.json").write_text(json.dumps({"nodes": [], "links": []}))
     sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' LIMIT 1").fetchone()
     t = generate.template_info(c, sdxl, client, sh, model="ZImage/z_image_turbo_bf16.safetensors")
-    assert [w["name"] for w in t["workflows"]] == ["txt2img", "broken", "portrait", "txt2img-aio"] and next(s for s in t["settings"] if s["key"] == "steps")["value"] == 12
+    assert [w["name"] for w in t["workflows"]] == ["txt2img", "broken", "portrait", "txt2img-aio", "txt2img-base"] and next(s for s in t["settings"] if s["key"] == "steps")["value"] == 12
     assert next(w for w in t["workflows"] if w["name"] == "txt2img-aio")["error"] == "for checkpoints"
     assert "export it as API" in next(w for w in t["workflows"] if w["name"] == "broken")["error"]
 
@@ -188,11 +243,11 @@ def test_gguf_models_and_all_in_one_checkpoints(env):
     sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' LIMIT 1").fetchone()
     req = {"model": "Chroma/chroma_v10HDRev01-Q4_K_S.gguf", "seed_mode": "list", "seed_spec": "3", "prompt": {"positive": "x", "negative": ""}}
     g = generate.plan(c, sdxl, req, client, sh)["send"][0]["graph"]
-    assert g["10"] == {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "Chroma/chroma_v10HDRev01-Q4_K_S.gguf"}}
+    assert g[node(g, "UnetLoaderGGUF")]["inputs"] == {"unet_name": "Chroma/chroma_v10HDRev01-Q4_K_S.gguf"}
     t = generate.template_info(c, sdxl, client, sh, model="Z-Image/z-image-turbo-fp8-aio.safetensors")
     assert t["workflow"] == "txt2img-aio" and next(w for w in t["workflows"] if w["name"] == "txt2img")["error"] == "for diffusion models"
     g = generate.plan(c, sdxl, {**req, "model": "Z-Image/z-image-turbo-fp8-aio.safetensors", "workflow": "txt2img-aio"}, client, sh)["send"][0]["graph"]
-    assert g["4"]["inputs"]["ckpt_name"] == "Z-Image/z-image-turbo-fp8-aio.safetensors" and g["15"]["class_type"] == "ModelSamplingAuraFlow"
+    assert g[node(g, "CheckpointLoaderSimple")]["inputs"]["ckpt_name"] == "Z-Image/z-image-turbo-fp8-aio.safetensors" and node(g, "ModelSamplingAuraFlow")
 
 
 def test_open_a_workflow_file(env):

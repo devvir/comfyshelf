@@ -1,0 +1,101 @@
+{
+ "1": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "ComfyShelf",
+   "images": [
+    "4",
+    0
+   ]
+  }
+ },
+ "2": {
+  "class_type": "KSampler",
+  "inputs": {
+   "seed": 59233627785266,
+   "steps": 30,
+   "cfg": 4,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "denoise": 1,
+   "model": [
+    "7",
+    0
+   ],
+   "positive": [
+    "9",
+    0
+   ],
+   "negative": [
+    "3",
+    0
+   ],
+   "latent_image": [
+    "8",
+    0
+   ]
+  }
+ },
+ "3": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "",
+   "clip": [
+    "6",
+    0
+   ]
+  }
+ },
+ "4": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "2",
+    0
+   ],
+   "vae": [
+    "5",
+    0
+   ]
+  }
+ },
+ "5": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "pixel_space"
+  }
+ },
+ "6": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "gemma_2_2b_it_elm_bf16.safetensors",
+   "type": "pixeldit",
+   "device": "default"
+  }
+ },
+ "7": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "{model}",
+   "weight_dtype": "default"
+  }
+ },
+ "8": {
+  "class_type": "EmptyChromaRadianceLatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "9": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "",
+   "clip": [
+    "6",
+    0
+   ]
+  }
+ }
+}

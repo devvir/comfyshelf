@@ -1,22 +1,26 @@
-"""Model families: how to recognise them, and the text-to-image workflow ComfyShelf creates for each.
+"""Model families: how to recognise them, and the text-to-image workflows ComfyShelf creates for each.
 
-A family is what decides the workflow: loaders, text encoder, sampler setup. Pony and Illustrious
-are SDXL underneath; Krea 2 is its own model. Recipes follow ComfyUI's official templates, in API
-format, written to ComfyUI's user/default/workflows/shelf/<Family>/ the first time a family with
-models needs one. From then on that file is the workflow: edit it in ComfyUI and export it over
-the same name to change it.
+A family is what decides the workflow: loaders, text encoder, sampler setup. Pony V6 and Illustrious
+are SDXL underneath; Pony V7 is AuraFlow. The recipes are API graphs in recipes/<family>/<name>.json,
+built from ComfyUI's official templates by tools/recipes.py (a few are written by hand), with
+"{model}" where the model file goes; recipes/index.json has each recipe's template model and where
+to download the files they name. A recipe is written to ComfyUI's user/default/workflows/shelf/
+<Family>/ when a family with models needs it; from then on that file is the workflow.
 
-Artifacts are the shared files a recipe needs (text encoders, VAEs) and the optional speed/quality
-LoRAs a family offers as on/off switches: matched by name against what ComfyUI has, with a
-download link when they're missing.
+Artifacts here are the shared files known under other names too (T5, CLIP-L, VAEs: matched by a
+pattern) and the optional speed/quality LoRAs a family offers as on/off switches.
 """
 from __future__ import annotations
 
 import copy
+import functools
+import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 HF = "https://huggingface.co"
+RECIPES = Path(__file__).parent / "recipes"
 
 
 @dataclass(frozen=True)
@@ -38,173 +42,112 @@ class Lora:
 
 
 @dataclass(frozen=True)
-class Recipe:
-    graph: dict          # API graph, "{model}" where the model file goes
-    model: str           # the model file ComfyUI's template uses (written when you have none of this kind)
-
-
-@dataclass(frozen=True)
 class Family:
     key: str
     label: str           # also the shelf folder name
-    style: str           # "tags" (CLIP prompts) or "natural" (language model encoders)
     names: str           # regex on model folder / file names
-    size: tuple[int, int]  # native size; other sizes keep their aspect at this area
+    line: str = ""       # families of one line (Flux, Flux.2, Klein...): a file's name refines its folder's
+    clip: tuple = ()     # text encoder loader types that say this family
+    encoder: str = ""    # ...when its text encoder's file name matches this
+    marker: str = ""     # ...or a node class only this family's workflows have
+    note: str = ""       # what else goes by this family
+    fits: dict = field(default_factory=dict)  # recipe -> regex on model file names it's the one for
     loras: tuple[Lora, ...] = ()
-    recipes: dict = field(default_factory=dict)  # workflow name -> Recipe
 
 
-T5_FP8 = Artifact("t5xxl_fp8_e4m3fn_scaled.safetensors", "text encoder", "text_encoders", r"t5xxl|t5-?v1_1-?xxl",
-                  f"{HF}/comfyanonymous/flux_text_encoders/blob/main/t5xxl_fp8_e4m3fn_scaled.safetensors")
-T5_FP16 = Artifact("t5xxl_fp16.safetensors", "text encoder", "text_encoders", r"t5xxl",
-                   f"{HF}/comfyanonymous/flux_text_encoders/blob/main/t5xxl_fp16.safetensors")
-CLIP_L = Artifact("clip_l.safetensors", "text encoder", "text_encoders", r"^clip[-_]?l\b",
-                  f"{HF}/comfyanonymous/flux_text_encoders/blob/main/clip_l.safetensors")
-AE = Artifact("ae.safetensors", "VAE", "vae", r"^ae\b|flux.*vae|vae.*flux",
-              f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors")
-QWEN3_4B = Artifact("qwen_3_4b.safetensors", "text encoder", "text_encoders", r"qwen[-_]?3[-_]?4b(?!.*vl)",
-                    f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors")
-QWEN25_VL = Artifact("qwen_2.5_vl_7b_fp8_scaled.safetensors", "text encoder", "text_encoders", r"qwen[-_]?2\.?5[-_]?vl[-_]?7b",
-                     f"{HF}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors")
-QWEN_VAE = Artifact("qwen_image_vae.safetensors", "VAE", "vae", r"qwen[-_]?image[-_]?vae",
-                    f"{HF}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors")
-QWEN3VL_4B = Artifact("qwen3vl_4b_fp8_scaled.safetensors", "text encoder", "text_encoders", r"qwen[-_]?3[-_]?vl[-_]?4b",
-                      f"{HF}/Comfy-Org/Krea-2")
-ARTIFACTS = {a.file: a for a in (T5_FP8, T5_FP16, CLIP_L, AE, QWEN3_4B, QWEN25_VL, QWEN_VAE, QWEN3VL_4B)}
-
-DMD2 = Lora("dmd2", "DMD2", Artifact("dmd2_sdxl_4step_lora_fp16.safetensors", "LoRA", "loras", r"dmd2", f"{HF}/tianweiy/DMD2"))
-HYPER_CHROMA = Lora("hyper", "Hyper low-step", Artifact("Hyper-Chroma-low-step-LoRA.safetensors", "LoRA", "loras", r"hyper.*chroma.*low[-_]?step",
-                    f"{HF}/silveroxides/Chroma-LoRA-Experiments/blob/main/hyper-low-step/Hyper-Chroma-low-step-LoRA.safetensors"), default_on=True)
-RESCALED_CFG = Lora("rescaled_cfg", "Rescaled CFG", Artifact("chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors", "LoRA", "loras",
-                    r"rescaled[-_]?cfg", f"{HF}/silveroxides/Chroma-LoRA-Experiments/blob/main/chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors"),
-                    default_on=True)
-FLUX_TURBO = Lora("turbo", "Turbo Alpha (for dev)", Artifact("FLUX.1-Turbo-Alpha.safetensors", "LoRA", "loras", r"flux.*turbo[-_]?alpha|turbo[-_]?alpha",
-                  f"{HF}/alimama-creative/FLUX.1-Turbo-Alpha/resolve/main/diffusion_pytorch_model.safetensors"))
-QWEN_LIGHTNING = Lora("lightning", "Lightning 8-step", Artifact("Qwen-Image-Lightning-8steps-V1.0.safetensors", "LoRA", "loras",
-                      r"qwen.*lightning", f"{HF}/lightx2v/Qwen-Image-Lightning"))
+def _a(file, kind, folder, alike, url) -> Artifact:
+    return Artifact(file, kind, folder, alike, url)
 
 
-def _sd(size: int, steps: int, cfg: float, sampler: str, scheduler: str, gl: bool = False) -> dict:
-    g = {
-        "4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "{model}"}},
-        "5": {"class_type": "EmptyLatentImage", "inputs": {"width": size, "height": size, "batch_size": 1}},
-        "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["4", 1]}},
-        "7": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["4", 1]}},
-        "3": {"class_type": "KSampler", "inputs": {"seed": 0, "steps": steps, "cfg": cfg, "sampler_name": sampler, "scheduler": scheduler, "denoise": 1.0,
-                                                   "model": ["4", 0], "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["5", 0]}},
-        "8": {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["4", 2]}},
-        "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "ComfyShelf", "images": ["8", 0]}},
-    }
-    if gl:  # SDXL's own encoder: separate G and L prompts, and the size conditioning
-        for nid in ("6", "7"):
-            g[nid] = {"class_type": "CLIPTextEncodeSDXL", "inputs": {"text_g": "", "text_l": "", "clip": ["4", 1], "width": size, "height": size,
-                                                                     "crop_w": 0, "crop_h": 0, "target_width": size, "target_height": size}}
-    return g
-
-
-def _dit(unet: str, clip: dict, vae: str, steps: int, cfg: float, sampler: str, scheduler: str, *, size=1024, shift=None,
-         negative=True, guidance=None, latent="EmptySD3LatentImage", tokenizer=False) -> dict:
-    """UNETLoader + text encoder + VAE + KSampler: Flux, Z-Image, Qwen-Image, Krea 2."""
-    model = ["10", 0]
-    g = {"10": {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}},
-         "11": clip,
-         "12": {"class_type": "VAELoader", "inputs": {"vae_name": vae}}}
-    if shift is not None:
-        g["15"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"shift": shift, "model": model}}
-        model = ["15", 0]
-    g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["11", 0]}}
-    pos = ["6", 0]
-    if guidance is not None:
-        g["13"] = {"class_type": "FluxGuidance", "inputs": {"guidance": guidance, "conditioning": pos}}
-        pos = ["13", 0]
-    if negative:
-        g["7"] = {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["11", 0]}}
-    else:
-        g["7"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["6", 0]}}
-    g["5"] = {"class_type": latent, "inputs": {"width": size, "height": size, "batch_size": 1}}
-    g["3"] = {"class_type": "KSampler", "inputs": {"seed": 0, "steps": steps, "cfg": cfg, "sampler_name": sampler, "scheduler": scheduler,
-                                                   "denoise": 1.0, "model": model, "positive": pos, "negative": ["7", 0], "latent_image": ["5", 0]}}
-    g["8"] = {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["12", 0]}}
-    g["9"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "ComfyShelf", "images": ["8", 0]}}
-    return g
-
-
-def _clip(name: str, type_: str) -> dict:
-    return {"class_type": "CLIPLoader", "inputs": {"clip_name": name, "type": type_, "device": "default"}}
-
-
-def _aio(steps: int, cfg: float, sampler: str, scheduler: str, *, shift=None, guidance=None, size=1024) -> dict:
-    """An all-in-one checkpoint (model, text encoder and VAE in one file) without a negative prompt."""
-    g = {"4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "{model}"}}}
-    model = ["4", 0]
-    if shift is not None:
-        g["15"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"shift": shift, "model": model}}
-        model = ["15", 0]
-    g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["4", 1]}}
-    pos = ["6", 0]
-    if guidance is not None:
-        g["13"] = {"class_type": "FluxGuidance", "inputs": {"guidance": guidance, "conditioning": pos}}
-        pos = ["13", 0]
-    g["7"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["6", 0]}}
-    g["5"] = {"class_type": "EmptySD3LatentImage", "inputs": {"width": size, "height": size, "batch_size": 1}}
-    g["3"] = {"class_type": "KSampler", "inputs": {"seed": 0, "steps": steps, "cfg": cfg, "sampler_name": sampler, "scheduler": scheduler,
-                                                   "denoise": 1.0, "model": model, "positive": pos, "negative": ["7", 0], "latent_image": ["5", 0]}}
-    g["8"] = {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["4", 2]}}
-    g["9"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "ComfyShelf", "images": ["8", 0]}}
-    return g
-
-
-CHROMA = {  # ComfyUI's Chroma template: SamplerCustomAdvanced, CFGGuider, BasicScheduler, flow shift 1
-    "10": {"class_type": "UNETLoader", "inputs": {"unet_name": "{model}", "weight_dtype": "default"}},
-    "15": {"class_type": "ModelSamplingAuraFlow", "inputs": {"shift": 1.0, "model": ["10", 0]}},
-    "11": _clip(T5_FP8.file, "chroma"),
-    "16": {"class_type": "T5TokenizerOptions", "inputs": {"min_padding": 0, "min_length": 0, "clip": ["11", 0]}},
-    "12": {"class_type": "VAELoader", "inputs": {"vae_name": AE.file}},
-    "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["16", 0]}},
-    "7": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["16", 0]}},
-    "17": {"class_type": "CFGGuider", "inputs": {"cfg": 3.5, "model": ["15", 0], "positive": ["6", 0], "negative": ["7", 0]}},
-    "18": {"class_type": "RandomNoise", "inputs": {"noise_seed": 0}},
-    "19": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
-    "20": {"class_type": "BasicScheduler", "inputs": {"scheduler": "beta", "steps": 26, "denoise": 1.0, "model": ["15", 0]}},
-    "5": {"class_type": "EmptySD3LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
-    "3": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["18", 0], "guider": ["17", 0], "sampler": ["19", 0],
-                                                            "sigmas": ["20", 0], "latent_image": ["5", 0]}},
-    "8": {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["12", 0]}},
-    "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "ComfyShelf", "images": ["8", 0]}},
-}
-
-R = Recipe
-FAMILIES: dict[str, Family] = {f.key: f for f in (
-    Family("sd15", "SD1.5", "tags", r"sd[-_ ]?1\.?5|sd15|v1-5", (512, 512),
-           recipes={"txt2img": R(_sd(512, 25, 7.0, "euler_ancestral", "normal"), "v1-5-pruned-emaonly-fp16.safetensors")}),
-    Family("sdxl", "SDXL", "tags", r"sdxl|pony|illustrious|noob|xl(?![a-z])", (1024, 1024), loras=(DMD2,),
-           recipes={"txt2img": R(_sd(1024, 30, 6.0, "dpmpp_2m", "karras"), "sd_xl_base_1.0.safetensors"),
-                    "txt2img-gl": R(_sd(1024, 30, 6.0, "dpmpp_2m", "karras", gl=True), "sd_xl_base_1.0.safetensors")}),
-    Family("flux", "Flux", "natural", r"flux(?![-_ .]?2)", (1024, 1024), loras=(FLUX_TURBO,),
-           recipes={"txt2img": R(_dit("{model}", {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": CLIP_L.file, "clip_name2": T5_FP16.file,
-                                                                                           "type": "flux", "device": "default"}},
-                                      AE.file, 20, 1.0, "euler", "simple", negative=False, guidance=3.5), "flux1-dev.safetensors"),
-                    "txt2img-aio": R(_aio(20, 1.0, "euler", "simple", guidance=3.5), "flux1-dev-fp8.safetensors")}),
-    Family("chroma", "Chroma", "natural", r"chroma", (1024, 1024), loras=(HYPER_CHROMA, RESCALED_CFG),
-           recipes={"txt2img": R(CHROMA, "Chroma1-HD-fp8mixed.safetensors")}),
-    Family("zimage", "Z-Image", "natural", r"z[-_ ]?image", (1024, 1024),
-           recipes={"txt2img": R(_dit("{model}", _clip(QWEN3_4B.file, "lumina2"), AE.file, 8, 1.0, "res_multistep", "simple", shift=3.0, negative=False),
-                                 "z_image_turbo_bf16.safetensors"),
-                    "txt2img-aio": R(_aio(8, 1.0, "res_multistep", "simple", shift=3.0), "z_image_turbo_aio_fp8.safetensors")}),
-    Family("qwen_image", "Qwen-Image", "natural", r"qwen[-_ ]?image", (1328, 1328), loras=(QWEN_LIGHTNING,),
-           recipes={"txt2img": R(_dit("{model}", _clip(QWEN25_VL.file, "qwen_image"), QWEN_VAE.file, 20, 4.0, "euler", "simple", size=1328, shift=3.1),
-                                 "qwen_image_fp8_e4m3fn.safetensors")}),
-    Family("krea2", "Krea2", "natural", r"krea[-_ ]?2", (1024, 1024),
-           recipes={"txt2img": R(_dit("{model}", _clip(QWEN3VL_4B.file, "krea2"), QWEN_VAE.file, 8, 1.0, "euler", "simple",
-                                      negative=False, latent="EmptyLatentImage"), "krea2_turbo_fp8_scaled.safetensors")}),
+T5 = r"t5[-_]?xxl|t5[-_]?v1_1[-_]?xxl"
+ARTIFACTS = {a.file: a for a in (
+    _a("t5xxl_fp8_e4m3fn_scaled.safetensors", "text encoder", "text_encoders", T5, f"{HF}/comfyanonymous/flux_text_encoders/blob/main/t5xxl_fp8_e4m3fn_scaled.safetensors"),
+    _a("t5xxl_fp16.safetensors", "text encoder", "text_encoders", T5, f"{HF}/comfyanonymous/flux_text_encoders/blob/main/t5xxl_fp16.safetensors"),
+    _a("clip_l.safetensors", "text encoder", "text_encoders", r"^clip[-_]?l\b", f"{HF}/comfyanonymous/flux_text_encoders/blob/main/clip_l.safetensors"),
+    _a("ae.safetensors", "VAE", "vae", r"^ae\b|flux[-_.]?1?.*vae|vae.*flux(?![-_.]?2)", f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors"),
+    _a("flux2-vae.safetensors", "VAE", "vae", r"flux[-_.]?2.*vae", f"{HF}/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors"),
+    _a("qwen_3_4b.safetensors", "text encoder", "text_encoders", r"qwen[-_]?3[-_]?4b(?!.*vl)",
+       f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"),
+    _a("qwen_2.5_vl_7b_fp8_scaled.safetensors", "text encoder", "text_encoders", r"qwen[-_]?2\.?5[-_]?vl[-_]?7b",
+       f"{HF}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"),
+    _a("qwen_image_vae.safetensors", "VAE", "vae", r"qwen[-_]?image[-_]?vae", f"{HF}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors"),
+    _a("pony_v7_text_encoder_fp16.safetensors", "text encoder", "text_encoders", r"pony.*v?7.*(text|encoder|t5)|pile[-_]?t5|aura.*t5",
+       f"{HF}/purplesmartai/pony-v7-base/blob/main/text_encoder/model.fp16.safetensors"),
+    _a("pony_v7_vae_fp16.safetensors", "VAE", "vae", r"pony.*v?7.*vae|sdxl[-_]?vae", f"{HF}/purplesmartai/pony-v7-base/blob/main/vae/diffusion_pytorch_model.fp16.safetensors"),
 )}
+
+
+def _lora(key, label, file, alike, url, **kw) -> Lora:
+    return Lora(key, label, Artifact(file, "LoRA", "loras", alike, url), **kw)
+
+
+DMD2 = _lora("dmd2", "DMD2", "dmd2_sdxl_4step_lora_fp16.safetensors", r"dmd2", f"{HF}/tianweiy/DMD2")
+HYPER_CHROMA = _lora("hyper", "Hyper low-step", "Hyper-Chroma-low-step-LoRA.safetensors", r"hyper.*chroma.*low[-_]?step",
+                     f"{HF}/silveroxides/Chroma-LoRA-Experiments/blob/main/hyper-low-step/Hyper-Chroma-low-step-LoRA.safetensors", default_on=True)
+RESCALED_CFG = _lora("rescaled_cfg", "Rescaled CFG", "chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors", r"rescaled[-_]?cfg",
+                     f"{HF}/silveroxides/Chroma-LoRA-Experiments/blob/main/chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors", default_on=True)
+FLUX_TURBO = _lora("turbo", "Turbo Alpha (for dev)", "FLUX.1-Turbo-Alpha.safetensors", r"flux.*turbo[-_]?alpha|turbo[-_]?alpha",
+                   f"{HF}/alimama-creative/FLUX.1-Turbo-Alpha/resolve/main/diffusion_pytorch_model.safetensors")
+FLUX2_TURBO = _lora("turbo", "Turbo (8 steps)", "Flux_2-Turbo-LoRA_comfyui.safetensors", r"flux[-_.]?2.*turbo",
+                    f"{HF}/ByteZSzn/Flux.2-Turbo-ComfyUI/resolve/main/Flux_2-Turbo-LoRA_comfyui.safetensors")
+QWEN_LIGHTNING = _lora("lightning", "Lightning 8-step (v1)", "Qwen-Image-Lightning-8steps-V1.0.safetensors", r"qwen[-_]?image[-_]?lightning(?!.*2512)",
+                       f"{HF}/lightx2v/Qwen-Image-Lightning")
+QWEN_LIGHTNING_2512 = _lora("lightning_2512", "Lightning 4-step (2512)", "Qwen-Image-2512-Lightning-4steps-V1.0-fp32.safetensors", r"2512.*lightning|lightning.*2512",
+                            f"{HF}/lightx2v/Qwen-Image-2512-Lightning")
+ANIMA_TURBO = _lora("turbo", "Turbo", "anima-turbo-lora-v0.2.safetensors", r"anima.*turbo", "")
+
+F = Family
+_FAMILIES = (
+    F("sdxl", "SDXL", r"sdxl|pony|illustrious|noob|xl(?![a-z])", clip=("sdxl",), note="Pony V6, Illustrious, NoobAI", loras=(DMD2,)),
+    F("sd15", "SD1.5", r"sd[-_ ]?1\.?5|sd15|v1-5", clip=("stable_diffusion",)),
+    F("flux", "Flux", r"flux(?![-_ .]?[23])", line="flux", clip=("flux",), note="dev, schnell, Krea dev",
+      fits={"txt2img-schnell": r"schnell", "txt2img-krea": r"krea"}, loras=(FLUX_TURBO,)),
+    F("flux2", "Flux.2", r"flux[-_ .]?2", line="flux", clip=("flux2",), encoder=r"mistral", note="dev", loras=(FLUX2_TURBO,)),
+    F("flux2_klein9b", "Flux.2 Klein 9B", r"klein.*9b", line="flux", clip=("flux2",), encoder=r"qwen[-_]?3[-_]?8b",
+      fits={"txt2img-base": r"base"}),
+    F("flux2_klein4b", "Flux.2 Klein 4B", r"klein.*4b", line="flux", clip=("flux2",), encoder=r"qwen[-_]?3[-_]?4b",
+      fits={"txt2img-base": r"base"}),
+    F("flux3_klein", "Flux 3 Klein", r"flux[-_ .]?3", line="flux", clip=("flux3",), fits={"txt2img-base": r"base"}),
+    F("chroma", "Chroma", r"chroma", line="chroma", clip=("chroma",), loras=(HYPER_CHROMA, RESCALED_CFG)),
+    F("chroma_radiance", "Chroma Radiance", r"radiance", line="chroma", clip=("chroma",), marker=r"ChromaRadiance"),
+    F("zimage", "Z-Image", r"z[-_ ]?image", clip=("lumina2",), encoder=r"qwen", fits={"txt2img-base": r"(?<![a-z])base(?![a-z])|^z_image_(bf16|fp8)"}),
+    F("qwen_image", "Qwen-Image", r"qwen[-_ ]?image", line="qwen", clip=("qwen_image",), encoder=r"qwen[-_]?2\.?5[-_]?vl", note="v1, 2512",
+      fits={"txt2img-2512": r"2512"}, loras=(QWEN_LIGHTNING, QWEN_LIGHTNING_2512)),
+    F("qwen_image2", "Qwen-Image 2", r"qwen[-_ ]?(?:image[-_ ]?)?2(?:[._ -]?[01])?(?![\d.])", line="qwen", clip=("qwen_image",),
+      encoder=r"qwen[-_]?3[-_.]?vl", marker=r"QwenImage21", note="2.0, 2.1", fits={"txt2img-turbo": r"turbo"}),
+    F("krea2", "Krea2", r"krea[-_ ]?2", clip=("krea2",)),
+    F("auraflow", "AuraFlow", r"aura[-_ ]?flow|pony[-_ ]?v?7", clip=("stable_diffusion",), encoder=r"pony|pile|aura", note="Pony V7"),
+    F("sd35", "SD3.5", r"sd[-_ ]?3(?:\.?5)?(?!\d)|stable[-_ ]?diffusion[-_ ]?3", clip=("sd3",)),
+    F("hidream", "HiDream", r"hi[-_ ]?dream", line="hidream", clip=("hidream",), marker=r"QuadrupleCLIPLoader", note="I1 full, dev, fast",
+      fits={"txt2img-dev": r"dev", "txt2img-fast": r"fast"}),
+    F("hidream_o1", "HiDream O1", r"hi[-_ ]?dream[-_ ]?o1", line="hidream", marker=r"HiDreamO1", fits={"txt2img-dev": r"dev"}),
+    F("lumina2", "Lumina 2", r"lumina|neta[-_ ]?yume", clip=("lumina2",), encoder=r"gemma", note="NetaYume"),
+    F("newbie", "NewBie", r"newbie", clip=("newbie",)),
+    F("anima", "Anima", r"(?<![a-z])anima(?![a-z])", clip=("stable_diffusion",), encoder=r"qwen[-_]?3[-_]?0?\.?6b", loras=(ANIMA_TURBO,)),
+    F("ernie", "ERNIE-Image", r"ernie", clip=("flux2",), encoder=r"ministral", fits={"txt2img-turbo": r"turbo"}),
+    F("ideogram4", "Ideogram 4", r"ideogram", clip=("ideogram4",)),
+    F("minimax_h3", "MiniMax H3", r"minimax", line="minimax", clip=("minimax",), marker=r"MiniMaxH3Image"),
+    F("p_h3", "P-H3", r"p[-_ ]?h3|p[-_]image|fl2va", line="minimax", clip=("minimax",), marker=r"PH3Image"),
+    F("moss", "MOSS-Image", r"moss[-_ ]?image|(?<![a-z])moss(?![a-z])", clip=("moss_image",)),
+    F("lens", "Lens", r"(?<![a-z])lens(?![a-z])", clip=("lens",), fits={"txt2img-turbo": r"turbo"}),
+    F("boogu", "Boogu", r"boogu", clip=("boogu",)),
+    F("mage_flow", "Mage-Flow", r"mage[-_ ]?flow", clip=("mage",), fits={"txt2img-turbo": r"turbo"}),
+    F("ming", "Ming Image", r"ming[-_ ]?image", clip=("qwen_image",), encoder=r"ming|ling"),
+    F("longcat", "LongCat", r"longcat", clip=("longcat_image",)),
+    F("ovis", "Ovis", r"ovis", clip=("ovis",)),
+    F("kandinsky5", "Kandinsky 5", r"kandinsky", clip=("kandinsky5_image",)),
+    F("capybara", "Capybara", r"capybara", clip=("hunyuan_video_15",), marker=r"HunyuanVideo15Latent"),
+    F("pixeldit", "PixelDiT", r"pixel[-_ ]?dit", clip=("pixeldit",)),
+    F("omnigen2", "OmniGen2", r"omnigen", clip=("omnigen2",)),
+)
+FAMILIES: dict[str, Family] = {f.key: f for f in _FAMILIES}
 # families ComfyShelf recognises in workflows but has no recipe for
-OTHER_LABELS = {"sd3": "SD3", "hidream": "HiDream", "lumina2": "Lumina 2", "wan": "Wan", "flux2": "Flux 2", "other": "Other"}
-# text encoder loader "type" -> family
-CLIP_TYPES = {"chroma": "chroma", "flux": "flux", "flux2": "flux2", "qwen_image": "qwen_image", "krea2": "krea2", "sd3": "sd3",
-              "hidream": "hidream", "wan": "wan", "sdxl": "sdxl", "stable_diffusion": "sd15"}
-# when matching names: specific families before the loose SDXL pattern ("xl")
-MATCH_ORDER = ["krea2", "chroma", "zimage", "qwen_image", "flux", "sd15", "sdxl"]
+OTHER_LABELS = {"wan": "Wan", "other": "Other"}
+OTHER_CLIP = {"wan": "wan"}
+# when matching names: specific families before the looser ones they'd also match (SDXL's "xl" last)
+MATCH_ORDER = ["auraflow", "flux2_klein9b", "flux2_klein4b", "flux3_klein", "flux2", "flux", "chroma_radiance", "chroma",
+               "qwen_image2", "qwen_image", "krea2", "hidream_o1", "hidream", "p_h3", "minimax_h3", "zimage", "sd35"]
+MATCH_ORDER += [k for k in FAMILIES if k not in MATCH_ORDER and k not in ("sd15", "sdxl")] + ["sd15", "sdxl"]
 
 
 def label(family: str | None) -> str:
@@ -221,6 +164,14 @@ def match(text: str) -> str | None:
     return None
 
 
+def refine(folder_family: str, file: str) -> str:
+    """A file in a family's folder: its own name can say a more specific family of the same line
+    (Flux/ flux-2-klein-9b.safetensors is Klein 9B)."""
+    line = FAMILIES[folder_family].line
+    by_name = match(file)
+    return by_name if line and by_name and FAMILIES[by_name].line == line else folder_family
+
+
 def of_file(name: str | None) -> str | None:
     """A model or LoRA file's family: from its folder when it names one (Chroma/, SDXL/, Pony/,
     SD1.5/...), else from the file name when that says so."""
@@ -228,12 +179,100 @@ def of_file(name: str | None) -> str | None:
     for folder in parts[:-1]:
         fam = match(folder)
         if fam:
-            return fam
+            return refine(fam, parts[-1])
     return match(parts[-1])
 
 
+def detect(loaders: list[tuple[str | None, str]], classes: set[str], model_family: str | None) -> str | None:
+    """A workflow's family from its text encoder loaders ((type, file names)), its node classes and
+    its model file's family. Several families share a loader type: the encoder file, a node only
+    one family has and then the model's family tell them apart."""
+    def score(f: Family, names: str) -> int:
+        s = 0
+        if f.encoder:
+            s += 2 if re.search(f.encoder, names, re.I) else -9
+        if f.marker:
+            s += 2 if any(re.search(f.marker, c) for c in classes) else -1
+        return s + (f.key == model_family)
+
+    for t, names in loaders:
+        cands = [f for f in _FAMILIES if t and t in f.clip]
+        if cands:
+            best = max(cands, key=lambda f: score(f, names))  # ties: the first listed
+            if score(best, names) <= 0 and model_family in FAMILIES:  # nothing says it: the model's family
+                return model_family
+            return best.key
+        if t in OTHER_CLIP:
+            return OTHER_CLIP[t]
+    marked = [f for f in _FAMILIES if f.marker and any(re.search(f.marker, c) for c in classes)]
+    if marked:
+        return max(marked, key=lambda f: score(f, " ".join(n for _, n in loaders))).key
+    return None
+
+
+# ---------------------------------------------------------------- recipes
+@functools.cache
+def _index() -> dict:
+    return json.loads((RECIPES / "index.json").read_text())
+
+
+def recipes(family: str) -> list[str]:
+    """A family's recipe names, txt2img first."""
+    d = RECIPES / family
+    names = sorted(p.stem for p in d.glob("*.json")) if d.is_dir() else []
+    return sorted(names, key=lambda n: (n != "txt2img", n))
+
+
 def recipe(family: str, name: str) -> dict:
-    return copy.deepcopy(FAMILIES[family].recipes[name].graph)
+    return copy.deepcopy(_graph(family, name))
+
+
+@functools.cache
+def _graph(family: str, name: str) -> dict:
+    return json.loads((RECIPES / family / f"{name}.json").read_text())
+
+
+def recipe_model(family: str, name: str) -> str:
+    """The model file the recipe's template uses (written when you have none of its kind)."""
+    return _index()["recipes"][f"{family}/{name}"]["model"]
+
+
+def fitting(family: str, model: str | None, names: list[str]) -> list[str]:
+    """Workflow names with the ones meant for this model file first (Flux schnell, Z-Image base...)."""
+    fits = FAMILIES[family].fits if family in FAMILIES else {}
+    base = (model or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
+    return sorted(names, key=lambda n: not (n in fits and re.search(fits[n], base)))
+
+
+def native_area(family: str) -> int:
+    """Pixels per image the family's main recipe makes."""
+    from .anatomy import Anatomy
+    names = recipes(family)
+    size = Anatomy(_graph(family, names[0])).latent_size() if names else None
+    return size[0] * size[1] if size and size[0] * size[1] else 1024 * 1024
+
+
+_PRECISION = re.compile(r"([-_.](fp8|fp16|bf16|fp32|fp4|nvfp4|e4m3fn|e5m2|scaled|mixed|fp8mixed|int8|int4|convrot|w4a8|gptq|pruned|v\d[\d.]*))+$")
+
+
+def download(file: str) -> dict | None:
+    """Where a recipe file comes from: {"folder", "url"}."""
+    base = file.replace("\\", "/").rsplit("/", 1)[-1]
+    art = ARTIFACTS.get(base) or next((l.artifact for f in _FAMILIES for l in f.loras if l.artifact.file == base), None)
+    if art and art.url:
+        return {"folder": art.folder, "url": art.url}
+    return _index()["files"].get(base)
+
+
+def alike(file: str) -> str:
+    """A pattern for the same file under another name: a known one, else its name without the
+    precision/format suffixes (qwen_3_8b_fp8mixed -> qwen_3_8b*, a GGUF Qwen3-8B included)."""
+    art = ARTIFACTS.get(file) or next((l.artifact for f in _FAMILIES for l in f.loras if l.artifact.file == file), None)
+    if art:
+        return art.alike
+    stem = _PRECISION.sub("", Path(file).stem.lower())
+    parts = re.findall(r"[a-z]+|\d+", stem)  # qwen3vl_8b ~ Qwen3-VL-8B
+    return "^" + "[-_. ]?".join(parts) if len(stem) >= 4 else ""
 
 
 # loaders: what kind of model file each loads. Diffusion model loaders are interchangeable.
@@ -247,15 +286,16 @@ def loader_kind(class_type: str) -> str:
     return CHECKPOINT if class_type.startswith("Checkpoint") else DIFFUSION
 
 
-def find(wanted: str, have: list[str], alike: str | None = None) -> str | None:
+def find(wanted: str, have: list[str], pattern: str | None = None) -> str | None:
     """The wanted file among yours: the same name (in any subfolder), else one named alike."""
     base = lambda f: f.replace("\\", "/").rsplit("/", 1)[-1]
     same = [f for f in have if base(f).lower() == wanted.lower()]
     if same:
         return same[0]
-    if not alike:
+    pattern = alike(wanted) if pattern is None else pattern
+    if not pattern:
         return None
-    cands = [f for f in have if re.search(alike, base(f), re.I)]
+    cands = [f for f in have if re.search(pattern, base(f), re.I)]
     if not cands:
         return None
     import difflib

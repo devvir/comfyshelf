@@ -14,10 +14,11 @@ import re
 from dataclasses import dataclass
 
 from .comfymeta import CONDITIONING_FOLLOW, STRING_KEYS, Graph, ParseError, _is_link
-from .families import CLIP_TYPES, DIFFUSION, label, loader_kind, of_file as family_of_file  # noqa: F401 (re-exported)
+from .families import DIFFUSION, detect, label, loader_kind, of_file as family_of_file  # noqa: F401 (re-exported)
 
 SAMPLERS = ("KSampler", "KSamplerAdvanced", "SamplerCustomAdvanced", "SamplerCustom")
-LITERAL_KEYS = ("value", "seed", "noise_seed", "int", "float", "number") + STRING_KEYS
+LITERAL_KEYS = ("value", "seed", "noise_seed", "int", "float", "number", "values.a") + STRING_KEYS
+TEXT_KEYS = ("text", "prompt", "user_prompt")  # where an encoder takes the words
 MODEL_KEYS = ("ckpt_name", "unet_name")
 
 
@@ -60,9 +61,9 @@ class Anatomy:
         self.chain = self._model_chain()
         self.loader = self._loader()
         self._shift()
+        self.size = self._size()
         self.family = self._family()
         self.text = {"positive": self._text(self.positive_link, "positive"), "negative": self._text(self.negative_link, "negative")}
-        self.size = self._size()
 
     # ---------- finding slots
     def _id(self, link) -> str:
@@ -78,8 +79,14 @@ class Anatomy:
             if not _is_link(v):
                 return Slot(nid, key)
             up = self.nodes.get(self._id(v))
-            if not up or up["class_type"] == "StringConcatenate":  # built from several values: no one place to set it
+            if not up:
                 return None
+            if up["class_type"] == "StringConcatenate":  # a fixed preamble (a system prompt) + the words: the words
+                ui = up.get("inputs", {})
+                if _is_link(ui.get("string_a")) or not isinstance(ui.get("string_b"), (str, list)):
+                    return None
+                nid, key = self._id(v), "string_b"
+                continue
             k2 = next((k for k in (key,) + LITERAL_KEYS if k in up.get("inputs", {})), None)
             if k2 is None:
                 return None
@@ -175,17 +182,28 @@ class Anatomy:
             if "text_g" in inp or "text_l" in inp:
                 g, l = self.slot(nid, "text_g"), self.slot(nid, "text_l")
                 return {"g": g, "l": l} if g and l else None
-            if "text" in inp and ("clip" in inp or n["class_type"].startswith("CLIPTextEncode")):
-                s = self.slot(nid, "text")
-                return {"text": s} if s else None
+            if "clip" in inp or n["class_type"].startswith("CLIPTextEncode"):
+                # an encoder; one with both prompts gives the negative on its second output
+                keys = ("negative_prompt",) if role == "negative" and cur[1] == 1 and "negative_prompt" in inp else TEXT_KEYS
+                k = next((k for k in keys if k in inp), None)
+                if k:
+                    s = self.slot(nid, k)
+                    return {"text": s} if s else None
             if n["class_type"] == "ConditioningZeroOut":
                 return {}
             cur = next((inp[k] for k in (role,) + CONDITIONING_FOLLOW if _is_link(inp.get(k))), None)
         return None
 
+    def _latent_nodes(self) -> list[str]:
+        """The node making the sampler's starting latent (an encoder can, too), then any empty latent."""
+        sinp = self.nodes[self.sampler]["inputs"]
+        first = [self._id(sinp["latent_image"])] if _is_link(sinp.get("latent_image")) else []
+        return first + [nid for nid, n in self.nodes.items() if "Latent" in n["class_type"] and nid not in first]
+
     def _size(self) -> dict | None:
-        for nid, n in self.nodes.items():
-            if "Latent" in n["class_type"] and "width" in n.get("inputs", {}):
+        for nid in self._latent_nodes():
+            n = self.nodes.get(nid, {})
+            if "width" in n.get("inputs", {}):
                 w, h = self.slot(nid, "width"), self.slot(nid, "height")
                 if w and h:
                     return {"width": w, "height": h}
@@ -193,28 +211,29 @@ class Anatomy:
 
     # ---------- the family
     def _family(self) -> str:
-        for n in self.nodes.values():  # a text encoder loader says it: CLIPLoader(type="chroma"), DualCLIPLoader(type="flux")...
+        """From the text encoder loaders (CLIPLoader(type="chroma"), DualCLIPLoader(type="flux")...),
+        else from what the graph and its model file say."""
+        loaders = []
+        for n in self.nodes.values():
             inp = n.get("inputs", {})
-            t = inp.get("type")
-            if "CLIPLoader" not in n["class_type"] or not isinstance(t, str):
-                continue
-            t = t.lower()
-            if t == "lumina2":  # Z-Image and Lumina 2 share the type; the encoder differs (Qwen3 / Gemma)
-                names = " ".join(str(v) for k, v in inp.items() if k.startswith("clip_name")).lower()
-                return "zimage" if "qwen" in names else "lumina2"
-            if t in CLIP_TYPES:
-                return CLIP_TYPES[t]
+            if "CLIPLoader" in n["class_type"]:
+                t = inp.get("type")
+                names = " ".join(str(v) for k, v in inp.items() if k.startswith("clip_name"))
+                loaders.append((t.lower() if isinstance(t, str) else None, names))
+        model_family = family_of_file(self.model_file)
+        fam = detect(loaders, {n["class_type"] for n in self.nodes.values()}, model_family)
+        if fam:
+            return fam
         if "guidance" in self.slots:
             return "flux"  # an all-in-one Flux checkpoint
         if self.loader and self.loader.key == "ckpt_name":  # a checkpoint with its own text encoder
             if any(n["class_type"] == "CLIPTextEncodeSDXL" for n in self.nodes.values()):
                 return "sdxl"
-            by_name = family_of_file(self.nodes[self.loader.node]["inputs"][self.loader.key])
-            if by_name:  # SD, SDXL, or an all-in-one Z-Image / Flux... checkpoint named so
-                return by_name
+            if model_family:  # SD, SDXL, or an all-in-one Z-Image / Flux / SD3.5... checkpoint named so
+                return model_family
             w, h = self.latent_size() or (0, 0)
             return "sdxl" if w * h >= 0.6 * 1024 * 1024 else "sd15" if w * h else "sdxl"
-        return family_of_file(self.model_file) or "other"
+        return model_family or "other"
 
     @property
     def plain(self) -> bool:
@@ -234,11 +253,10 @@ class Anatomy:
         return self.nodes[s.node]["inputs"][s.key] if s else None
 
     def latent_size(self) -> tuple[int, int] | None:
-        for n in self.nodes.values():
-            i = n.get("inputs", {})
-            if "Latent" in n["class_type"] and isinstance(i.get("width"), int) and isinstance(i.get("height"), int):
-                return i["width"], i["height"]
-        return None
+        if not self.size:
+            return None
+        w, h = self.value_of(self.size["width"]), self.value_of(self.size["height"])
+        return (w, h) if isinstance(w, int) and isinstance(h, int) else None
 
     def set_prompt(self, graph: dict, role: str, words: dict | None) -> bool:
         """Type a prompt ({"text"} or {"g", "l"}) into this workflow's encoder. False when it has no

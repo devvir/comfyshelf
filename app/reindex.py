@@ -10,7 +10,7 @@ from typing import Callable
 from . import comfymeta, db, workflow
 
 SIG_VERSION = "1"
-PARSE_VERSION = "2"  # 2: any sampler layout (SamplerCustomAdvanced...), model family, zeroed-out negatives
+PARSE_VERSION = "3"  # 2: any sampler layout, model family, zeroed-out negatives; 3: all template families
 
 
 def reparse_all(log: Callable[[str], None] = print) -> dict:
