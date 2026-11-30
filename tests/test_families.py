@@ -13,7 +13,8 @@ from tests.fake_comfy import FakeComfy
 from tests.samples import make_demo, write_png
 
 
-def filled(family, text="a lighthouse at dusk", negative="blurry", model="m.safetensors", name="txt2img"):
+def filled(family, text="a lighthouse at dusk", negative="blurry", model=None, name="txt2img"):
+    model = model or families.FAMILIES[family].label + "/m.safetensors"
     g = families.recipe(family, name)
     a = Anatomy(g)
     a.set(g, "model", model)
@@ -88,8 +89,10 @@ def test_workflows_are_created_for_families_with_models(env):
     o = shelf.overview(c, client, sh)
     fams = {f["family"]: f for f in o["families"]}
     assert {k for k, f in fams.items() if f["models"]} == {"sdxl", "chroma", "zimage", "flux"}
-    assert sorted(p.relative_to(sh.root).as_posix() for p in sh.root.rglob("*.json")) == [
-        "Chroma/txt2img.json", "Flux/txt2img.json", "SDXL/txt2img-gl.json", "SDXL/txt2img.json", "Z-Image/txt2img.json"]
+    assert sorted(p.relative_to(sh.root).as_posix() for p in sh.root.rglob("*.json")) == sorted(  # every family's, models or not
+        f"{f.label}/{n}.json" for f in families.FAMILIES.values() for n in f.recipes)
+    krea = json.loads((sh.root / "Krea2" / "txt2img.json").read_text())
+    assert krea["10"]["inputs"]["unet_name"] == "krea2_turbo_fp8_scaled.safetensors"  # no Krea2 model yet: the template's
     chroma = json.loads((sh.root / "Chroma" / "txt2img.json").read_text())
     a = Anatomy(chroma)
     assert a.model_file == "Chroma/Chroma1-HD.safetensors" and [chroma[n]["inputs"].get("lora_name") for n in a.chain if "lora_name" in chroma[n]["inputs"]] == [
@@ -98,7 +101,9 @@ def test_workflows_are_created_for_families_with_models(env):
     assert next(l for l in fams["chroma"]["loras"] if l["key"] == "rescaled_cfg")["url"]
     flux = json.loads((sh.root / "Flux" / "txt2img.json").read_text())
     assert flux["11"]["inputs"]["clip_name2"] == "t5xxl_fp8_e4m3fn_scaled.safetensors"  # the t5 you have instead of fp16
-    assert fams["sdxl"]["ready"] and not fams["krea2"]["models"] and not fams["krea2"]["workflows"]
+    assert fams["sdxl"]["ready"] and not fams["krea2"]["models"] and not fams["krea2"]["ready"] and not fams["krea2"]["attention"]
+    zi = {w["name"]: w for w in fams["zimage"]["workflows"]}
+    assert zi["txt2img"]["models"] == 1 and zi["txt2img-aio"]["models"] == 0  # one diffusion model, no all-in-one checkpoint
 
 
 def test_new_task_in_another_family(env):
@@ -167,5 +172,43 @@ def test_edited_workflow_is_used(env):
     (sh.root / "Z-Image" / "broken.json").write_text(json.dumps({"nodes": [], "links": []}))
     sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' LIMIT 1").fetchone()
     t = generate.template_info(c, sdxl, client, sh, model="ZImage/z_image_turbo_bf16.safetensors")
-    assert [w["name"] for w in t["workflows"]] == ["txt2img", "broken", "portrait"] and next(s for s in t["settings"] if s["key"] == "steps")["value"] == 12
+    assert [w["name"] for w in t["workflows"]] == ["txt2img", "broken", "portrait", "txt2img-aio"] and next(s for s in t["settings"] if s["key"] == "steps")["value"] == 12
+    assert next(w for w in t["workflows"] if w["name"] == "txt2img-aio")["error"] == "for checkpoints"
     assert "export it as API" in next(w for w in t["workflows"] if w["name"] == "broken")["error"]
+
+
+def test_gguf_models_and_all_in_one_checkpoints(env):
+    c, client, sh = env
+    fake_comfy.OPTIONS["UnetLoaderGGUF"] = {"unet_name": ["Chroma/chroma_v10HDRev01-Q4_K_S.gguf", "Flux.1/flux1-schnell-Q4_K_S.gguf"]}
+    fake_comfy.OPTIONS["CheckpointLoaderSimple"]["ckpt_name"].append("Z-Image/z-image-turbo-fp8-aio.safetensors")
+    client._cache.clear()
+    m = shelf.models(c, client)
+    assert "Chroma/chroma_v10HDRev01-Q4_K_S.gguf" in m["chroma"] and "Flux.1/flux1-schnell-Q4_K_S.gguf" in m["flux"]
+    assert "Z-Image/z-image-turbo-fp8-aio.safetensors" in m["zimage"]
+    sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' LIMIT 1").fetchone()
+    req = {"model": "Chroma/chroma_v10HDRev01-Q4_K_S.gguf", "seed_mode": "list", "seed_spec": "3", "prompt": {"positive": "x", "negative": ""}}
+    g = generate.plan(c, sdxl, req, client, sh)["send"][0]["graph"]
+    assert g["10"] == {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "Chroma/chroma_v10HDRev01-Q4_K_S.gguf"}}
+    t = generate.template_info(c, sdxl, client, sh, model="Z-Image/z-image-turbo-fp8-aio.safetensors")
+    assert t["workflow"] == "txt2img-aio" and next(w for w in t["workflows"] if w["name"] == "txt2img")["error"] == "for diffusion models"
+    g = generate.plan(c, sdxl, {**req, "model": "Z-Image/z-image-turbo-fp8-aio.safetensors", "workflow": "txt2img-aio"}, client, sh)["send"][0]["graph"]
+    assert g["4"]["inputs"]["ckpt_name"] == "Z-Image/z-image-turbo-fp8-aio.safetensors" and g["15"]["class_type"] == "ModelSamplingAuraFlow"
+
+
+def test_open_a_workflow_file(env):
+    c, client, sh = env
+    shelf.overview(c, client, sh)
+    mine = sh.root.parent / "experiments"
+    mine.mkdir()
+    (mine / "chroma-fancy.json").write_text(json.dumps(filled("chroma", model="Chroma/Chroma1-HD.safetensors")))
+    (mine / "editor.json").write_text(json.dumps({"nodes": [], "links": []}))
+    files = {f["path"]: f for f in shelf.user_workflows(sh)}
+    assert files["experiments/chroma-fancy.json"]["family"] == "chroma" and "API" in files["experiments/editor.json"]["error"]
+    sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' LIMIT 1").fetchone()
+    t = generate.template_info(c, sdxl, client, sh, model="Chroma/Chroma1-HD.safetensors", workflow="file:experiments/chroma-fancy.json")
+    assert t["workflow"] == "file:experiments/chroma-fancy.json" and not t["problem"]
+    t = generate.template_info(c, sdxl, client, sh, model="juggernautXL_ragnarok.safetensors", workflow="file:experiments/chroma-fancy.json")
+    assert "is for Chroma" in t["problem"]  # wrong family: blocked
+    assert generate.template_info(c, sdxl, client, sh, workflow="file:../../../etc/passwd.json")["problem"]
+    assert shelf.add_to_shelf(sh, "experiments/chroma-fancy.json", "chroma") == "chroma-fancy"
+    assert (sh.root / "Chroma" / "chroma-fancy.json").exists()

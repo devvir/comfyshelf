@@ -216,3 +216,11 @@ table.list tr.unnamed td.m{color:var(--hash)}
 .wf h3{margin:0 0 6px;font-size:15px}.wf h3 small{color:var(--muted);font-weight:400}
 .wfrow{padding:4px 0;font-size:13px}.wf .miss{margin:4px 0 4px 14px;color:var(--ink)}.wf .miss select{margin-left:6px;max-width:320px}
 .wf a{color:var(--acc2)}.wf code{font-size:12px}
+#gen .wfpick{display:flex;gap:4px;align-items:center}#gen .wfpick select{flex:1;min-width:0}
+.warnbox.soft{background:#33290f;border-color:#6a4a10;color:#ffe2a8}
+/* prompts and models tabs */
+.pgroup{border:1px solid var(--line);border-radius:8px;padding:6px 12px;margin:0 0 8px;max-width:1200px}
+.pgroup summary{cursor:pointer;padding:4px 0}.pgroup summary small{color:var(--muted);margin-left:6px}
+.ptitle{font-size:14px;margin:18px 0 6px}.ptitle small{color:var(--muted);font-weight:400}
+table.list .neg{color:#c98d8d;margin-top:2px}table.list .dir{color:var(--muted);font-size:11.5px}
+.muted{color:var(--muted)}

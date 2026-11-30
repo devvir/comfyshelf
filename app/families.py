@@ -38,6 +38,12 @@ class Lora:
 
 
 @dataclass(frozen=True)
+class Recipe:
+    graph: dict          # API graph, "{model}" where the model file goes
+    model: str           # the model file ComfyUI's template uses (written when you have none of this kind)
+
+
+@dataclass(frozen=True)
 class Family:
     key: str
     label: str           # also the shelf folder name
@@ -45,7 +51,7 @@ class Family:
     names: str           # regex on model folder / file names
     size: tuple[int, int]  # native size; other sizes keep their aspect at this area
     loras: tuple[Lora, ...] = ()
-    recipes: dict = field(default_factory=dict)  # workflow name -> API graph ("{model}" for the model file)
+    recipes: dict = field(default_factory=dict)  # workflow name -> Recipe
 
 
 T5_FP8 = Artifact("t5xxl_fp8_e4m3fn_scaled.safetensors", "text encoder", "text_encoders", r"t5xxl|t5-?v1_1-?xxl",
@@ -127,6 +133,27 @@ def _clip(name: str, type_: str) -> dict:
     return {"class_type": "CLIPLoader", "inputs": {"clip_name": name, "type": type_, "device": "default"}}
 
 
+def _aio(steps: int, cfg: float, sampler: str, scheduler: str, *, shift=None, guidance=None, size=1024) -> dict:
+    """An all-in-one checkpoint (model, text encoder and VAE in one file) without a negative prompt."""
+    g = {"4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "{model}"}}}
+    model = ["4", 0]
+    if shift is not None:
+        g["15"] = {"class_type": "ModelSamplingAuraFlow", "inputs": {"shift": shift, "model": model}}
+        model = ["15", 0]
+    g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["4", 1]}}
+    pos = ["6", 0]
+    if guidance is not None:
+        g["13"] = {"class_type": "FluxGuidance", "inputs": {"guidance": guidance, "conditioning": pos}}
+        pos = ["13", 0]
+    g["7"] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["6", 0]}}
+    g["5"] = {"class_type": "EmptySD3LatentImage", "inputs": {"width": size, "height": size, "batch_size": 1}}
+    g["3"] = {"class_type": "KSampler", "inputs": {"seed": 0, "steps": steps, "cfg": cfg, "sampler_name": sampler, "scheduler": scheduler,
+                                                   "denoise": 1.0, "model": model, "positive": pos, "negative": ["7", 0], "latent_image": ["5", 0]}}
+    g["8"] = {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["4", 2]}}
+    g["9"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "ComfyShelf", "images": ["8", 0]}}
+    return g
+
+
 CHROMA = {  # ComfyUI's Chroma template: SamplerCustomAdvanced, CFGGuider, BasicScheduler, flow shift 1
     "10": {"class_type": "UNETLoader", "inputs": {"unet_name": "{model}", "weight_dtype": "default"}},
     "15": {"class_type": "ModelSamplingAuraFlow", "inputs": {"shift": 1.0, "model": ["10", 0]}},
@@ -146,23 +173,30 @@ CHROMA = {  # ComfyUI's Chroma template: SamplerCustomAdvanced, CFGGuider, Basic
     "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "ComfyShelf", "images": ["8", 0]}},
 }
 
+R = Recipe
 FAMILIES: dict[str, Family] = {f.key: f for f in (
     Family("sd15", "SD1.5", "tags", r"sd[-_ ]?1\.?5|sd15|v1-5", (512, 512),
-           recipes={"txt2img": _sd(512, 25, 7.0, "euler_ancestral", "normal")}),
+           recipes={"txt2img": R(_sd(512, 25, 7.0, "euler_ancestral", "normal"), "v1-5-pruned-emaonly-fp16.safetensors")}),
     Family("sdxl", "SDXL", "tags", r"sdxl|pony|illustrious|noob|xl(?![a-z])", (1024, 1024), loras=(DMD2,),
-           recipes={"txt2img": _sd(1024, 30, 6.0, "dpmpp_2m", "karras"), "txt2img-gl": _sd(1024, 30, 6.0, "dpmpp_2m", "karras", gl=True)}),
+           recipes={"txt2img": R(_sd(1024, 30, 6.0, "dpmpp_2m", "karras"), "sd_xl_base_1.0.safetensors"),
+                    "txt2img-gl": R(_sd(1024, 30, 6.0, "dpmpp_2m", "karras", gl=True), "sd_xl_base_1.0.safetensors")}),
     Family("flux", "Flux", "natural", r"flux(?![-_ .]?2)", (1024, 1024), loras=(FLUX_TURBO,),
-           recipes={"txt2img": _dit("{model}", {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": CLIP_L.file, "clip_name2": T5_FP16.file,
-                                                                                         "type": "flux", "device": "default"}},
-                                    AE.file, 20, 1.0, "euler", "simple", negative=False, guidance=3.5)}),
-    Family("chroma", "Chroma", "natural", r"chroma", (1024, 1024), loras=(HYPER_CHROMA, RESCALED_CFG), recipes={"txt2img": CHROMA}),
+           recipes={"txt2img": R(_dit("{model}", {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": CLIP_L.file, "clip_name2": T5_FP16.file,
+                                                                                           "type": "flux", "device": "default"}},
+                                      AE.file, 20, 1.0, "euler", "simple", negative=False, guidance=3.5), "flux1-dev.safetensors"),
+                    "txt2img-aio": R(_aio(20, 1.0, "euler", "simple", guidance=3.5), "flux1-dev-fp8.safetensors")}),
+    Family("chroma", "Chroma", "natural", r"chroma", (1024, 1024), loras=(HYPER_CHROMA, RESCALED_CFG),
+           recipes={"txt2img": R(CHROMA, "Chroma1-HD-fp8mixed.safetensors")}),
     Family("zimage", "Z-Image", "natural", r"z[-_ ]?image", (1024, 1024),
-           recipes={"txt2img": _dit("{model}", _clip(QWEN3_4B.file, "lumina2"), AE.file, 8, 1.0, "res_multistep", "simple", shift=3.0, negative=False)}),
+           recipes={"txt2img": R(_dit("{model}", _clip(QWEN3_4B.file, "lumina2"), AE.file, 8, 1.0, "res_multistep", "simple", shift=3.0, negative=False),
+                                 "z_image_turbo_bf16.safetensors"),
+                    "txt2img-aio": R(_aio(8, 1.0, "res_multistep", "simple", shift=3.0), "z_image_turbo_aio_fp8.safetensors")}),
     Family("qwen_image", "Qwen-Image", "natural", r"qwen[-_ ]?image", (1328, 1328), loras=(QWEN_LIGHTNING,),
-           recipes={"txt2img": _dit("{model}", _clip(QWEN25_VL.file, "qwen_image"), QWEN_VAE.file, 20, 4.0, "euler", "simple", size=1328, shift=3.1)}),
+           recipes={"txt2img": R(_dit("{model}", _clip(QWEN25_VL.file, "qwen_image"), QWEN_VAE.file, 20, 4.0, "euler", "simple", size=1328, shift=3.1),
+                                 "qwen_image_fp8_e4m3fn.safetensors")}),
     Family("krea2", "Krea2", "natural", r"krea[-_ ]?2", (1024, 1024),
-           recipes={"txt2img": _dit("{model}", _clip(QWEN3VL_4B.file, "krea2"), QWEN_VAE.file, 8, 1.0, "euler", "simple",
-                                    negative=False, latent="EmptyLatentImage")}),
+           recipes={"txt2img": R(_dit("{model}", _clip(QWEN3VL_4B.file, "krea2"), QWEN_VAE.file, 8, 1.0, "euler", "simple",
+                                      negative=False, latent="EmptyLatentImage"), "krea2_turbo_fp8_scaled.safetensors")}),
 )}
 # families ComfyShelf recognises in workflows but has no recipe for
 OTHER_LABELS = {"sd3": "SD3", "hidream": "HiDream", "lumina2": "Lumina 2", "wan": "Wan", "flux2": "Flux 2", "other": "Other"}
@@ -199,7 +233,18 @@ def of_file(name: str | None) -> str | None:
 
 
 def recipe(family: str, name: str) -> dict:
-    return copy.deepcopy(FAMILIES[family].recipes[name])
+    return copy.deepcopy(FAMILIES[family].recipes[name].graph)
+
+
+# loaders: what kind of model file each loads. Diffusion model loaders are interchangeable.
+CHECKPOINT, DIFFUSION = "checkpoint", "diffusion"
+MODEL_LOADERS = (("CheckpointLoaderSimple", "ckpt_name", CHECKPOINT), ("UNETLoader", "unet_name", DIFFUSION),
+                 ("UnetLoaderGGUF", "unet_name", DIFFUSION))
+GGUF_OF = {"UNETLoader": "UnetLoaderGGUF", "CLIPLoader": "CLIPLoaderGGUF", "DualCLIPLoader": "DualCLIPLoaderGGUF"}
+
+
+def loader_kind(class_type: str) -> str:
+    return CHECKPOINT if class_type.startswith("Checkpoint") else DIFFUSION
 
 
 def find(wanted: str, have: list[str], alike: str | None = None) -> str | None:

@@ -76,6 +76,35 @@ def lora_file(body: LoraFileIn):
     return {"ok": True}
 
 
+class ShelveIn(BaseModel):
+    path: str      # in ComfyUI's workflows folder
+    family: str
+
+
+class FamilyIn(BaseModel):
+    file: str
+    family: str | None = None  # None: back to automatic; "none": not a model
+
+
+@router.get("/api/workflows/files")
+def workflow_files():
+    """The .json files in ComfyUI's workflows folder (outside the shelf), each with its family, to open one."""
+    return shelf.user_workflows(context.shelf)
+
+
+@router.put("/api/workflows/shelve")
+def shelve(body: ShelveIn):
+    """Copy an opened workflow into the shelf, as one of its family's workflows."""
+    return _errors(lambda: {"name": shelf.add_to_shelf(context.shelf, body.path, body.family)})
+
+
+@router.put("/api/models/family")
+def model_family(body: FamilyIn):
+    """Say which family a model or LoRA file is (or that it's not a model)."""
+    shelf.set_family(db.connect(), body.file, body.family)
+    return {"ok": True}
+
+
 @router.get("/api/comfy/task/{prompt_id}")
 def comfy_task(prompt_id: str):
     """A ComfyUI task's settings and prompts (the side panel's view of the running task)."""

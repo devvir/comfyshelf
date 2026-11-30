@@ -1,5 +1,6 @@
 // The "New task" window: settings, seeds, the plan (what is new) and queueing in ComfyUI.
-import { $, esc, api, jpost, toast, errText } from './util.js';
+import { $, esc, api, jpost, jput, toast, errText } from './util.js';
+import { showCtx } from './menu.js';
 import { showTab } from './tabs.js';
 import { pollComfy } from './comfy.js';
 import { previewUrl, autoOpenPreview } from './preview.js';
@@ -46,11 +47,14 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
     <div class="form">
       ${t.comfy.ok ? '' : `<div class="warnbox">${esc(t.comfy.error)}</div>`}
       ${t.problem ? `<div class="warnbox">${esc(t.problem)}</div>` : ''}
+      ${t.warning ? `<div class="warnbox soft">${esc(t.warning)}</div>` : ''}
       ${t.missing.length ? `<div class="warnbox">Missing: ${t.missing.map(m => esc(m.file)).join(', ')} · <a href="#" data-tab-go="workflows">Workflows</a></div>` : ''}
       <label for="g_model">Model</label><select id="g_model">${t.models.map(g => `<optgroup label="${esc(g.label)}">${g.files.map(f =>
         opt(f, t.model, f.replace(/^.*[\\/]/, ''), `data-family="${esc(g.family)}"`)).join('')}</optgroup>`).join('') || opt(t.model, t.model)}</select>
-      <label for="g_wf">Workflow</label><select id="g_wf" ${t.workflows.length < 2 ? 'disabled' : ''}>${t.workflows.map(w =>
-        opt(w.name, t.workflow, w.name === 'own' ? "This image's" : w.name + (w.error ? ' (needs fixing)' : ''), w.error ? 'disabled' : '')).join('')}</select>
+      <label for="g_wf">Workflow</label><span class="wfpick"><select id="g_wf" ${t.workflows.length < 2 ? 'disabled' : ''}>${t.workflows.map(w =>
+        opt(w.name, t.workflow, wfLabel(w), w.error && w.name !== t.workflow ? 'disabled' : '')).join('')}</select>
+        <button class="icon" id="g_open" title="Open workflow" aria-label="Open workflow">📂</button>
+        ${t.workflow.startsWith('file:') && !t.problem ? '<button class="ghost" id="g_shelve" title="Copy it into the shelf">Add to shelf</button>' : ''}</span>
       ${t.resizable ? `<label for="g_w">Size</label><span class="wh"><input id="g_w" type="number" step="16" min="64" value="${t.size[0]}"> ×
         <input id="g_h" type="number" step="16" min="64" value="${t.size[1]}"></span>` : ''}
       ${t.settings.map(s => `<label for="g_${s.key}">${esc(s.label)}</label>${s.type === 'select'
@@ -66,7 +70,20 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
   const ks = keep?.seeds;
   if (ks && t.seedable) { const r = $(`input[name=gseed][value=${ks.mode}]`); if (r && !r.disabled) r.checked = true; $('#g_random').value = ks.count; $('#g_list').value = ks.spec; }
   syncSame();
+  if (t.problem || t.missing.length) { $('#gplan').innerHTML = '<div>Can\'t queue this</div><small></small>'; return; }
   plan();
+}
+
+const wfLabel = w => w.name === 'own' ? "This image's" : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
+  : w.name + (w.error ? ` (${w.error})` : '');
+
+// a workflow of yours from ComfyUI's workflows folder: it must be for the model's family
+async function openWorkflow(btn) {
+  let files; try { files = await api('/api/workflows/files'); } catch (e) { return toast(errText(e)); }
+  const r = btn.getBoundingClientRect();
+  if (!files.length) return showCtx(r.left, r.bottom + 4, [{ h: 'No workflows in ComfyUI' }]);
+  showCtx(r.left, r.bottom + 4, files.map(f => f.error ? { h: `${f.path}: ${f.error}` }
+    : { label: `${f.path}${f.label ? ' · ' + f.label : ''}`, run: () => openGen(G.src, val('g_model'), 'file:' + f.path) }));
 }
 
 // the typed prompt into the new window's shape (single text or G/L)
@@ -142,14 +159,19 @@ async function plan() {
 const body = $('#gbody');
 body.addEventListener('change', async e => {
   // another model may mean another family and workflow; away from the image's own workflow, stay away
-  if (e.target.id === 'g_model') return openGen(G.src, e.target.value, '', G.t.workflow !== 'own');
+  if (e.target.id === 'g_model') return openGen(G.src, e.target.value, G.t.workflow.startsWith('file:') ? G.t.workflow : '', G.t.workflow !== 'own');
   if (e.target.id === 'g_wf') return openGen(G.src, val('g_model'), e.target.value);
   if (e.target.name === 'gseed') G.seedPicked = true;
   if (e.target.matches('.seeds input[type=number],.seeds input[type=text]')) return;
   syncSame();
   if (!e.target.matches('input[type=number],input[type=text],textarea')) planSoon();  // text fields already re-planned on input; a re-plan on blur would race the Queue click
 });
-body.addEventListener('click', e => {
+body.addEventListener('click', async e => {
+  if (e.target.id === 'g_open') { e.stopPropagation(); return openWorkflow(e.target); }
+  if (e.target.id === 'g_shelve') {
+    try { const r = await jput('/api/workflows/shelve', { path: G.t.workflow.slice(5), family: G.t.family }); toast(`Added to ${G.t.family_label}`); return openGen(G.src, val('g_model'), r.name); }
+    catch (err) { return toast(errText(err)); }
+  }
   const go = e.target.closest('[data-tab-go]'); if (!go) return;
   e.preventDefault(); closeGen(); showTab(go.dataset.tabGo);
 });

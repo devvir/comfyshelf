@@ -1,0 +1,37 @@
+// The Workflows tab: ComfyShelf's workflow per model family, and what needs fixing.
+import { $, esc, api, jput } from './util.js';
+import { st } from './state.js';
+
+// ComfyShelf's workflow per model family, and what needs fixing
+export async function drawWorkflows() {
+  $('#vtools').innerHTML = '<div class="tools">Loading…</div>';
+  let o; try { o = await api('/api/workflows'); } catch (e) { $('#vtools').innerHTML = `<div class="tools warnbox">${esc(e.message)}</div>`; return; }
+  markWorkflows(o);
+  if (st.tab !== 'workflows') return;
+  const ok = '<span class="ok">✓</span>', warn = '<span class="warn">⚠</span>';
+  const pick = (have, attrs) => `<select ${attrs}><option value="">or use one of yours…</option>${have.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select>`;
+  const dl = (url, folder) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener">download</a>${folder ? ` to models/${esc(folder)}` : ''}` : '';
+  const used = o.families.filter(f => f.models), unused = o.families.filter(f => !f.models);
+  $('#vtools').innerHTML = `<div class="tools">${o.folder ? `In <code>${esc(o.folder)}</code>: edit one in ComfyUI and export (API) over it` : '<span class="warn">Set COMFYUI_DIR</span>'}
+    <span class="sp"></span><button id="wfreload">Reload</button></div>`;
+  const wfRow = (f, w) => `<div class="wfrow"><b>${esc(w.name)}</b> <small class="muted">${esc(w.kind || '')}${w.kind ? ` · ${w.models} model${w.models === 1 ? '' : 's'}` : ''}</small>
+      ${w.error ? `${warn} ${esc(w.error)}` : w.missing.length ? '' : w.models ? ok : ''}
+      ${w.missing.map(m => `<div class="miss">${warn} ${esc(m.kind)} <code>${esc(m.file)}</code> missing · ${dl(m.url, m.folder)}
+        ${pick(m.have, `data-fix data-family="${esc(f.family)}" data-name="${esc(w.name)}" data-node="${esc(m.node)}" data-key="${esc(m.key)}"`)}</div>`).join('')}</div>`;
+  $('#gal').innerHTML = used.map(f => `<section class="wf"><h3>${f.attention ? warn : ok} ${esc(f.label)} <small>${f.models} model${f.models === 1 ? '' : 's'}</small></h3>
+    ${f.workflows.map(w => wfRow(f, w)).join('') || `<div class="wfrow">${warn} no workflow</div>`}
+    ${f.loras.length ? `<div class="wfrow">LoRAs: ${f.loras.map(l => l.file ? `${ok} ${esc(l.label)}` : `<div class="miss">${warn} ${esc(l.label)} <code>${esc(l.wanted)}</code> missing · ${dl(l.url, 'loras')}
+      ${pick(l.have, `data-lorafix="${esc(l.wanted)}"`)}</div>`).join(' ')}</div>` : ''}
+    </section>`).join('')
+    + (unused.length ? `<h3 class="ptitle">No models found</h3>${unused.map(f => `<div class="wfrow"><b>${esc(f.label)}</b>
+      <small class="muted">nothing in checkpoints/${esc(f.label)}/ or diffusion_models/${esc(f.label)}/ (or named like it) · workflows: ${f.workflows.map(w => esc(w.name)).join(', ')}</small></div>`).join('')}` : '')
+    + (o.unknown_models.length ? `<details class="hint"><summary>${o.unknown_models.length} models of no known family: set it in Models</summary>${o.unknown_models.map(esc).join('<br>')}</details>` : '');
+}
+export function markWorkflows(o) { $('#wfwarn').hidden = !o.families.some(f => f.attention); }
+
+$('#gal').addEventListener('change', async e => {
+  const t = e.target;
+  if ('fix' in t.dataset && t.value) { await jput('/api/workflows/file', { family: t.dataset.family, name: t.dataset.name, node: t.dataset.node, key: t.dataset.key, use: t.value }); return drawWorkflows(); }
+  if (t.dataset.lorafix && t.value) { await jput('/api/workflows/lora', { wanted: t.dataset.lorafix, use: t.value }); return drawWorkflows(); }
+});
+$('#vtools').addEventListener('click', e => { if (e.target.id === 'wfreload') drawWorkflows(); });

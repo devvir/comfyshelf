@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 
 from .comfymeta import CONDITIONING_FOLLOW, STRING_KEYS, Graph, ParseError, _is_link
-from .families import CLIP_TYPES, label, of_file as family_of_file  # noqa: F401 (re-exported)
+from .families import CLIP_TYPES, DIFFUSION, label, loader_kind, of_file as family_of_file  # noqa: F401 (re-exported)
 
 SAMPLERS = ("KSampler", "KSamplerAdvanced", "SamplerCustomAdvanced", "SamplerCustom")
 LITERAL_KEYS = ("value", "seed", "noise_seed", "int", "float", "number") + STRING_KEYS
@@ -206,11 +206,11 @@ class Anatomy:
                 return CLIP_TYPES[t]
         if "guidance" in self.slots:
             return "flux"  # an all-in-one Flux checkpoint
-        if self.loader and self.loader.key == "ckpt_name":  # SD-style checkpoint with its own CLIP
+        if self.loader and self.loader.key == "ckpt_name":  # a checkpoint with its own text encoder
             if any(n["class_type"] == "CLIPTextEncodeSDXL" for n in self.nodes.values()):
                 return "sdxl"
             by_name = family_of_file(self.nodes[self.loader.node]["inputs"][self.loader.key])
-            if by_name in ("sdxl", "sd15"):
+            if by_name:  # SD, SDXL, or an all-in-one Z-Image / Flux... checkpoint named so
                 return by_name
             w, h = self.latent_size() or (0, 0)
             return "sdxl" if w * h >= 0.6 * 1024 * 1024 else "sd15" if w * h else "sdxl"
@@ -270,6 +270,23 @@ class Anatomy:
                     if not _is_link(n["inputs"].get(k)):
                         n["inputs"][k] = int(v)
         return True
+
+    def set_model(self, graph: dict, file: str, loader_class: str | None = None) -> None:
+        """Load this model file; a GGUF file needs the GGUF loader and back (both load diffusion models)."""
+        if not self.loader:
+            raise ValueError("this workflow has no model loader")
+        n = graph[self.loader.node]
+        if loader_class and loader_class != n["class_type"]:
+            if loader_kind(loader_class) != loader_kind(n["class_type"]) or loader_kind(loader_class) != DIFFUSION:
+                raise ValueError(f"this workflow loads {loader_kind(n['class_type'])} models, not {loader_kind(loader_class)} ones")
+            n["class_type"] = loader_class
+            n["inputs"] = {"unet_name": file} | ({"weight_dtype": "default"} if loader_class == "UNETLoader" else {})
+            return
+        n["inputs"][self.loader.key] = file
+
+    @property
+    def loader_kind(self) -> str | None:
+        return loader_kind(self.nodes[self.loader.node]["class_type"]) if self.loader else None
 
     def set(self, graph: dict, name: str, value) -> None:
         """Write a setting into a graph with this anatomy (a copy of the analysed one)."""

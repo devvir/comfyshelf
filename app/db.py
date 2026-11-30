@@ -43,8 +43,8 @@ CREATE TABLE IF NOT EXISTS prompts (
 );
 CREATE INDEX IF NOT EXISTS ix_prompts_alias ON prompts(alias);
 
-CREATE TABLE IF NOT EXISTS aliases (   -- short names for models and LoRAs
-  kind  TEXT NOT NULL CHECK (kind IN ('model','lora')),
+CREATE TABLE IF NOT EXISTS aliases (   -- short names for models, LoRAs, VAEs, text encoders
+  kind  TEXT NOT NULL,                 -- model | lora | vae | text_encoder
   name  TEXT NOT NULL,                 -- file name without extension
   alias TEXT NOT NULL,
   PRIMARY KEY (kind, name)
@@ -90,6 +90,11 @@ def init(path: Path) -> None:
     if "family" not in cols:  # added with support for other model families; filled by reindex.migrate()
         c.execute("ALTER TABLE images ADD COLUMN family TEXT")
     _no_id_reuse(c)
+    sql = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aliases'").fetchone()[0]
+    if "CHECK" in sql:  # it only allowed models and LoRAs
+        c.executescript("""ALTER TABLE aliases RENAME TO aliases_old;
+                           CREATE TABLE aliases (kind TEXT NOT NULL, name TEXT NOT NULL, alias TEXT NOT NULL, PRIMARY KEY (kind, name));
+                           INSERT INTO aliases SELECT kind, name, alias FROM aliases_old; DROP TABLE aliases_old;""")
     c.execute("CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig)")
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
     c.commit()

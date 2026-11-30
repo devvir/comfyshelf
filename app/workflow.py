@@ -89,7 +89,8 @@ def toggle_loras(graph: dict, a: Anatomy, toggles: list[dict]) -> None:
 
 
 def build(graph: dict, *, seed: int | None = None, settings: dict | None = None, model: str | None = None,
-          prompt: dict | None = None, size: tuple[int, int] | None = None, loras: list[dict] | None = None) -> dict:
+          model_loader: str | None = None, prompt: dict | None = None, size: tuple[int, int] | None = None,
+          loras: list[dict] | None = None) -> dict:
     """A copy of the graph with these changes (None = keep). settings: {"cfg", "steps", "sampler",
     "scheduler", "guidance", "shift"}, each written where this workflow keeps it (see anatomy).
     prompt: {"positive": words, "negative": words} typed into the encoders; loras: see toggle_loras."""
@@ -102,7 +103,7 @@ def build(graph: dict, *, seed: int | None = None, settings: dict | None = None,
     if size:
         a.set_size(g, *size)
     if model is not None:
-        a.set(g, "model", model)
+        a.set_model(g, model, model_loader)
     for name, val in (settings or {}).items():
         if val is not None:
             a.set(g, name, val)

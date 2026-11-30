@@ -72,35 +72,56 @@ def _native_size(family: str, w: int, h: int) -> tuple[int, int]:
     return max(16, round(w * k / 16) * 16), max(16, round(h * k / 16) * 16)
 
 
+FILE = "file:"  # a workflow opened from ComfyUI's workflows folder: "file:<path in it>"
+
+
 def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None = None, name: str | None = None,
            prefer_shelf: bool = False) -> dict:
-    """The model, family and workflow of a task: the named one, else the image's own workflow for a model
-    of its family (unless prefer_shelf), else that family's first shelf workflow.
-    {model, family, workflows, name, graph, own, missing, problem}"""
+    """The model, family and workflow of a task: the named one (also an opened file), else the image's
+    own workflow for a model of its family (unless prefer_shelf), else that family's first shelf
+    workflow that can load the model. {model, loader, family, workflows, name, graph, own, missing,
+    problem, warning}"""
     src = json.loads(row["graph_json"])
     sa = Anatomy(src)
+    files = shelf_mod.model_files(client)
     mods = shelf_mod.models(c, client)
-    fam_of = {f: k for k, files in mods.items() for f in files}
+    fam_of = {f: k for k, fs in mods.items() for f in fs}
     model = model or sa.model_file
     family = fam_of.get(model) or sa.family
     if family not in families.FAMILIES and family != sa.family:
         family = sa.family  # a model of no known family: it can only go into the image's own workflow
+    kind = files[model][2] if model in files else None
     if shelf and shelf.root:
-        shelf_mod.ensure(c, client, shelf, family, mods.get(family, []))
+        shelf_mod.ensure(c, client, shelf, family)
     flows = [{"name": w["name"], "graph": w["graph"], "error": w["error"]} for w in (shelf.workflows(family) if shelf else [])]
     if family == sa.family:
         flows.insert(0, {"name": OWN, "graph": src, "error": None})
+    warning = None
+    if name and name.startswith(FILE) and shelf and shelf.root:  # opened by you: it must be for this family
+        w = shelf_mod.open_file(shelf, name[len(FILE):])
+        if w["graph"]:
+            wf = Anatomy(w["graph"]).family
+            if wf in families.FAMILIES and wf != family:
+                w["error"] = f"this workflow is for {families.label(wf)}, the model is {families.label(family)}"
+            elif wf not in families.FAMILIES:
+                warning = f"can't tell this workflow's family: make sure it's for {families.label(family)}"
+        flows.append({"name": name, "graph": w["graph"], "error": w["error"]})
+    for w in flows:  # a workflow loads either all-in-one checkpoints or diffusion models
+        wk = Anatomy(w["graph"]).loader_kind if w["graph"] else None
+        if not w["error"] and kind and wk and wk != kind:
+            w["error"] = f"for {shelf_mod.KIND_LABEL[wk]}"
     usable = [w for w in flows if not w["error"]]
     if prefer_shelf and len(usable) > 1 and usable[0]["name"] == OWN:
         usable = usable[1:] + usable[:1]
     pick = next((w for w in flows if w["name"] == name), None) or (usable[0] if usable else None) or (flows[0] if flows else None)
-    out = {"model": model, "family": family, "workflows": [{"name": w["name"], "error": w["error"]} for w in flows],
+    out = {"model": model, "loader": files[model][0] if model in files else None, "family": family,
+           "workflows": [{"name": w["name"], "error": w["error"]} for w in flows],
            "name": pick["name"] if pick else None, "graph": pick["graph"] if pick else None, "own": bool(pick and pick["name"] == OWN),
-           "missing": [], "problem": None}
+           "missing": [], "problem": None, "warning": warning}
     if not pick:
         out["problem"] = f"no {families.label(family)} workflow" + ("" if shelf and shelf.root else ": set COMFYUI_DIR")
     elif pick["error"]:
-        out["problem"] = f"{families.label(family)}/{pick['name']}: {pick['error']}"
+        out["problem"] = f"{pick['name'].removeprefix(FILE)}: {pick['error']}"
     elif not out["own"]:
         out["missing"] = shelf_mod.missing(client, pick["graph"])
     return out
@@ -139,7 +160,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "task_id": row["prompt_id"] if isinstance(row, dict) else None,
         "source_family": sa.family, "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
-        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"],
+        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "warning": ch.get("warning"),
         "prompt": {"kind": "gl" if a.text["positive"] and "g" in a.text["positive"] else "text",
                    "editable": bool(a.text["positive"]), "negative_used": bool(a.text["negative"]),
                    "positive": sm["positive"], "g": pos.get("g", pos.get("text", "")), "l": pos.get("l", pos.get("text", "")),
@@ -213,6 +234,7 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
         edits["settings"] = sets
     if req.get("model") and a.loader and req["model"] != a.model_file:
         edits["model"] = req["model"]
+        edits["model_loader"] = ch.get("loader")
     p = req.get("prompt")
     if p and a.text["positive"]:  # only what differs from the workflow, so an untouched prompt changes nothing
         pos = {"g": p.get("g", ""), "l": p.get("l", "")} if "g" in a.text["positive"] else {"text": p.get("positive", "")}

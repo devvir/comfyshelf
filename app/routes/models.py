@@ -1,0 +1,65 @@
+"""The Models tab: denoisers and LoRAs by family, VAEs and text encoders, with short names."""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+
+from .. import comfy, context, db, families, shelf
+from ..comfymeta import strip_ext
+
+router = APIRouter()
+OTHERS = {"vae": ("VAEs", (("VAELoader", "vae_name"),)),
+          "text_encoder": ("Text encoders", (("CLIPLoader", "clip_name"), ("DualCLIPLoader", "clip_name1"), ("CLIPLoaderGGUF", "clip_name"),
+                                             ("DualCLIPLoaderGGUF", "clip_name1")))}
+
+
+def _group(rows: list[dict]) -> list[dict]:
+    """Rows grouped by family, known families first, in their order."""
+    order = list(families.FAMILIES)
+    out: dict[str, list] = {}
+    for r in rows:
+        out.setdefault(r["family"], []).append(r)
+    keys = sorted(out, key=lambda f: (f in ("", shelf.NOT_A_MODEL), order.index(f) if f in order else 99, f))
+    return [{"family": f, "label": "Not a model" if f == shelf.NOT_A_MODEL else families.label(f) if f else "No known family",
+             "files": sorted(out[f], key=lambda r: r["file"].casefold())} for f in keys]
+
+
+@router.get("/api/models")
+def models():
+    c, client = db.connect(), context.comfy_client
+    try:
+        files = shelf.model_files(client)
+        loras = client.combo(*shelf.LORA_LIST)
+        others = {k: sorted({f for cls, key in loaders for f in client.combo(cls, key)}, key=str.casefold) for k, (_l, loaders) in OTHERS.items()}
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e))
+    over, known, al = shelf.family_overrides(c), shelf.known_families(c), db.aliases(c)
+    used = dict(c.execute("SELECT model_file, COUNT(*) FROM images WHERE missing=0 AND model_file IS NOT NULL GROUP BY model_file").fetchall())
+    lora_used: dict[str, int] = {}
+    for r in c.execute("SELECT lora_names, COUNT(*) n FROM images WHERE missing=0 AND lora_names != '' GROUP BY lora_names"):
+        for x in (r["lora_names"] or "").split("|"):
+            if x:
+                lora_used[x] = lora_used.get(x, 0) + r["n"]
+    den = []
+    for f, (cls, _key, kind) in files.items():
+        fam, src = shelf.family_source(f, over, known)
+        den.append({"file": f, "kind": shelf.KIND_LABEL[kind], "loader": cls, "family": fam, "source": src, "images": used.get(f, 0),
+                    "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), "")})
+    lo = []
+    for f in loras:
+        fam, src = shelf.family_source(f, over, {})
+        lo.append({"file": f, "family": fam, "source": src, "images": lora_used.get(strip_ext(f), 0),
+                   "short": strip_ext(f), "alias": al.get(("lora", strip_ext(f)), "")})
+    # which shelf workflows use each VAE / text encoder
+    users: dict[str, list[str]] = {}
+    for fam in families.FAMILIES:
+        for w in context.shelf.workflows(fam) if context.shelf.root else []:
+            for n in (w["graph"] or {}).values():
+                for k in shelf.FILE_KEYS:
+                    v = n.get("inputs", {}).get(k) if isinstance(n, dict) else None
+                    if isinstance(v, str):
+                        users.setdefault(v, []).append(f"{families.label(fam)}/{w['name']}")
+    oth = [{"kind": k, "label": label, "files": [{"file": f, "short": strip_ext(f), "alias": al.get((k, strip_ext(f)), ""),
+                                                  "used_by": sorted(set(users.get(f, [])))} for f in others[k]]}
+           for k, (label, _l) in OTHERS.items()]
+    return {"denoisers": _group(den), "loras": _group(lo), "others": oth,
+            "families": [[k, f.label] for k, f in families.FAMILIES.items()]}

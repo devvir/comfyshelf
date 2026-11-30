@@ -70,8 +70,8 @@ def get_aliases():
 
 @router.put("/api/aliases")
 def set_alias(body: ModelAliasIn):
-    if body.kind not in ("model", "lora"):
-        raise HTTPException(400, "kind must be model or lora")
+    if body.kind not in ("model", "lora", "vae", "text_encoder"):
+        raise HTTPException(400, "kind must be model, lora, vae or text_encoder")
     c = db.connect()
     if body.alias.strip():
         c.execute("INSERT INTO aliases(kind,name,alias) VALUES (?,?,?) ON CONFLICT(kind,name) DO UPDATE SET alias=excluded.alias",

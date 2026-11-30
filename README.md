@@ -24,8 +24,8 @@ At CFG 1 ComfyUI skips the negative prompt entirely, but it still counts for the
 
 From any image (double-click, right-click, or the side panel), any prompt (right-click in the filters: it uses its newest image) or the running task (live preview), **New task** queues new images in ComfyUI:
 
-- **Model**: every checkpoint and diffusion model ComfyUI has, grouped by family. The family comes from the folder (`SDXL/`, `Pony/`, `Chroma/`, `Krea2/`...), else the file name, else the images made with it.
-- **Workflow**: for a model of the image's own family, "This image's" (its whole workflow, IPAdapter and all) or that family's shelf workflows; for another family, its shelf workflows. Disabled when there's only one.
+- **Model**: every checkpoint and diffusion model ComfyUI has (GGUF too), grouped by family. The family comes from the folder (`SDXL/`, `Pony/`, `Chroma/`, `Krea2/`...), else the file name, else the images made with it; or set it in Models.
+- **Workflow**: for a model of the image's own family, "This image's" (its whole workflow, IPAdapter and all) or that family's shelf workflows; for another family, its shelf workflows. Only workflows that load that kind of file (checkpoint, or diffusion model) can be picked; regular and GGUF diffusion models swap loaders by themselves. 📂 opens any API-format workflow from ComfyUI's `user/default/workflows/`: one for another family than the model's is refused. "Add to shelf" keeps it as one of the family's workflows.
 - **Prompt**: editable. Negative only where the workflow uses one (not Z-Image, Flux, Krea 2). SDXL's `txt2img-gl` workflow has separate G and L prompts. A prompt built from several nodes stays read-only.
 - **Size**: the image's; in another family, the same aspect at that family's native size.
 - **Settings**: only the ones the workflow has, wherever it keeps them: sampler, scheduler, CFG, Flux guidance, steps, shift.
@@ -36,9 +36,11 @@ From any image (double-click, right-click, or the side panel), any prompt (right
 
 Supported: SD 1.5, SDXL (Pony, Illustrious...), Flux, Chroma, Z-Image, Qwen-Image, Krea 2. Settings are found wherever a workflow keeps them: a single KSampler, or ComfyUI's split nodes (SamplerCustomAdvanced with RandomNoise, KSamplerSelect, BasicScheduler, CFGGuider), FluxGuidance, ModelSampling shift.
 
-ComfyShelf's workflows are API-format files in ComfyUI's `user/default/workflows/shelf/<Family>/<name>.json`. When a family with models has none, ComfyShelf writes its `txt2img` (SDXL also `txt2img-gl`), after ComfyUI's official template, with your last-used model of that family and your copies of the text encoders and VAEs. From then on the file is yours: run a task, open it from the queue in ComfyUI, edit it, and Workflow > Export (API) over the same file. Any other `.json` in the folder is another workflow for that family.
+ComfyShelf's workflows are API-format files in ComfyUI's `user/default/workflows/shelf/<Family>/<name>.json`. Every family gets its `txt2img` (SDXL also `txt2img-gl`; Z-Image and Flux also `txt2img-aio` for all-in-one checkpoints), after ComfyUI's official template, with your last-used model of that kind and your copies of the text encoders and VAEs (GGUF ones too). From then on the file is yours: run a task, open it from the queue in ComfyUI, edit it, and Workflow > Export (API) over the same file. Any other `.json` in the folder is another workflow for that family.
 
-The **Workflows** tab shows each family with models: its workflows, files they need that ComfyUI doesn't have (download link, or pick which of your files it is), and the optional LoRAs. ⚠ marks what needs attention. Families without models aren't offered in New task.
+The **Workflows** tab shows each family with models: its workflows and how many of your models each can load, files they need that ComfyUI doesn't have (download link, or pick which of your files it is), and the optional LoRAs. ⚠ marks what needs attention. Families without models are listed with where ComfyShelf looked, and aren't offered in New task.
+
+The **Prompts** tab lists alias groups (open one to see and move its prompts) and the unnamed prompts. The **Models** tab has Denoisers and LoRAs by family (with how the family was told, images made, and short names for folder names; a file of no known family, or one that isn't a model at all, can be set there) and Others: VAEs and text encoders, with the shelf workflows using each.
 
 Nothing is sent twice. Every image stores a fingerprint of its workflow (all node settings except titles and the file name prefix); a job whose fingerprint matches an existing image, a job still queued, or one finished in the last 30 minutes is skipped. Random keeps going until it has N new seeds. Shift+click on Queue puts the jobs at the top of ComfyUI's queue. When jobs sent from here finish, a scan runs so the new images show up.
 
