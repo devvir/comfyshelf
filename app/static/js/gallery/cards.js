@@ -5,7 +5,7 @@ import { showCtx } from '../menu.js';
 import { setFilters, loadFacets } from '../filters.js';
 import { saveAlias, nameImages } from '../aliases.js';
 import { loadImages, drawTools } from './view.js';
-import { openDetail, closeDetail } from '../detail.js';
+import { openDetail, closeDetail, detailOpen } from '../detail.js';
 import { openGen } from '../gen.js';
 
 export function selbarHtml() {
@@ -46,10 +46,15 @@ $('#gal').addEventListener('click', e => {
   st.cardAnchor = i;
   if (e.ctrlKey || e.metaKey) { st.picked.has(id) ? st.picked.delete(id) : st.picked.add(id); return markCards(); }
   if (st.picked.size) { st.picked.clear(); markCards(); }
-  openDetail(i);
+  // a double click is New task, not also the side panel: with the panel closed, wait to see which it is
+  clearTimeout(openT);
+  if (detailOpen()) openDetail(i); else if (e.detail === 1) openT = setTimeout(() => openDetail(i), DBL_MS);
 });
+let openT;
+const DBL_MS = 250;
 $('#gal').addEventListener('dblclick', e => {
   const c = e.target.closest('.card'); if (!c) return;
+  clearTimeout(openT);
   const it = st.items[+c.dataset.i];
   if (it?.has_meta) openGen({ image: it.id });
 });

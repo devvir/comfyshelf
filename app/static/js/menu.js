@@ -18,7 +18,8 @@ export function showCtx(x, y, entries) {
 }
 
 document.addEventListener('click', e => { if (!e.target.closest('#ctx')) closeCtx(); });
-document.addEventListener('scroll', e => { if (!ctx.contains(e.target)) closeCtx(); }, true);
+// scrolling away closes it; not a scroll the page does by itself (the selection bar appearing shifts the gallery)
+for (const ev of ['wheel', 'touchmove']) document.addEventListener(ev, e => { if (!ctx.contains(e.target)) closeCtx(); }, { passive: true });
 window.addEventListener('blur', closeCtx);
 ctx.addEventListener('keydown', e => {
   const bs = [...ctx.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
