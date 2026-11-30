@@ -331,7 +331,7 @@ def loader_kind(class_type: str) -> str:
 def find(wanted: str, have: list[str], pattern: str | None = None) -> str | None:
     """The wanted file among yours: the same name (in any subfolder), else one named alike."""
     base = lambda f: f.replace("\\", "/").rsplit("/", 1)[-1]
-    same = [f for f in have if base(f).lower() == wanted.lower()]
+    same = [f for f in have if base(f).lower() == base(wanted).lower()]
     if same:
         return same[0]
     pattern = alike(wanted) if pattern is None else pattern

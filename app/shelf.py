@@ -251,6 +251,36 @@ def ensure(c, client: comfy.Client, shelf: Shelf, family: str) -> None:
             create(c, client, shelf, family, name)
 
 
+def resolve(client: comfy.Client, graph: dict) -> bool:
+    """Files a workflow names that ComfyUI has under the same name in another folder (downloaded after
+    the workflow was written, into loras/Z-Image/...): use those. True when something changed."""
+    changed = False
+    for n in graph.values():
+        if not isinstance(n, dict):
+            continue
+        for key in FILE_KEYS:
+            v = n.get("inputs", {}).get(key)
+            if not isinstance(v, str) or "{" in v:
+                continue
+            have = client.combo(n["class_type"], key)
+            if not have or v in have:
+                continue
+            found = families.find(v, have, pattern="")  # the same name only: a look-alike is yours to pick
+            if found:
+                n["inputs"][key] = found
+                changed = True
+    return changed
+
+
+def workflows(client: comfy.Client, shelf: Shelf, family: str) -> list[dict]:
+    """A family's shelf workflows, with the files you've since added found and written in."""
+    out = shelf.workflows(family)
+    for w in out:
+        if w["graph"] and not w["error"] and resolve(client, w["graph"]):
+            shelf.write(family, w["name"], w["graph"])
+    return out
+
+
 def missing(client: comfy.Client, graph: dict) -> list[dict]:
     """The files a workflow names that ComfyUI doesn't have, with where to get them and what you have
     instead. Not the model: each task picks its own."""
@@ -303,7 +333,7 @@ def overview(c, client: comfy.Client, shelf: Shelf) -> dict:
             continue
         ensure(c, client, shelf, key)
         wfs = []
-        for w in shelf.workflows(key):
+        for w in workflows(client, shelf, key):
             kind = Anatomy(w["graph"]).loader_kind if w["graph"] else None
             usable = [f for f in have if files[f][2] == kind]
             wfs.append({"name": w["name"], "path": w["path"], "error": w["error"], "kind": KIND_LABEL.get(kind, kind),

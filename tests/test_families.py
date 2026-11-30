@@ -308,3 +308,16 @@ def test_nitrofusion_two_steps(env):
     files = sorted(n["inputs"]["unet_name"] for n in g.values() if n["class_type"] == "UNETLoader")
     assert files == ["Z-Image/nitrofusion2_w4a8_gptq.safetensors", "Z-Image/nitrofusion2_w4a8_gptq_step1.safetensors"]  # its own step-1 file
     assert all(n["inputs"]["noise_seed"] == ["20", 0] for n in g.values() if n["class_type"] == "KSamplerAdvanced") and g["20"]["inputs"]["value"] == 7
+
+
+def test_files_downloaded_later_into_a_subfolder_are_found(env):
+    c, client, sh = env
+    shelf.overview(c, client, sh)  # the Z-Image workflows get written, the NitroFusion LoRA isn't there yet
+    p = sh.root / "Z-Image" / "txt2img-nf2-lora.json"
+    assert "nf2-dedistill-lora.safetensors" in [m["file"] for w in shelf.overview(c, client, sh)["families"] if w["family"] == "zimage"
+                                                 for x in w["workflows"] if x["name"] == "txt2img-nf2-lora" for m in x["missing"]]
+    fake_comfy.OPTIONS["LoraLoaderModelOnly"]["lora_name"].append("Z-Image/nf2-dedistill-lora.safetensors")
+    client._cache.clear()
+    z = next(f for f in shelf.overview(c, client, sh)["families"] if f["family"] == "zimage")
+    assert not next(x for x in z["workflows"] if x["name"] == "txt2img-nf2-lora")["missing"]
+    assert "Z-Image/nf2-dedistill-lora.safetensors" in p.read_text()  # written into the workflow

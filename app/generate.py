@@ -93,7 +93,7 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     kind = files[model][2] if model in files else None
     if shelf and shelf.root:
         shelf_mod.ensure(c, client, shelf, family)
-    flows = [{"name": w["name"], "graph": w["graph"], "error": w["error"]} for w in (shelf.workflows(family) if shelf else [])]
+    flows = [{"name": w["name"], "graph": w["graph"], "error": w["error"]} for w in (shelf_mod.workflows(client, shelf, family) if shelf else [])]
     order = families.fitting(family, model, [w["name"] for w in flows])  # Flux schnell's, Z-Image base's... first
     flows.sort(key=lambda w: order.index(w["name"]))
     if family == sa.family:
