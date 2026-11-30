@@ -22,7 +22,23 @@ At CFG 1 ComfyUI skips the negative prompt entirely, but it still counts for the
 
 ## New jobs in ComfyUI
 
-From any image (double-click, right-click, or the side panel), any prompt (right-click in the filters: it uses its newest image) or the running task (live preview), **New task** sends the image's own workflow back to ComfyUI with your changes: model, sampler, scheduler, CFG, steps, DMD2 on or off, and seeds (the same seed, N random, or a range like `1-100, 250`). The prompts and the other LoRAs stay as they were.
+From any image (double-click, right-click, or the side panel), any prompt (right-click in the filters: it uses its newest image) or the running task (live preview), **New task** queues new images in ComfyUI:
+
+- **Model**: every checkpoint and diffusion model ComfyUI has, grouped by family. The family comes from the folder (`SDXL/`, `Pony/`, `Chroma/`, `Krea2/`...), else the file name, else the images made with it.
+- **Workflow**: for a model of the image's own family, "This image's" (its whole workflow, IPAdapter and all) or that family's shelf workflows; for another family, its shelf workflows. Disabled when there's only one.
+- **Prompt**: editable. Negative only where the workflow uses one (not Z-Image, Flux, Krea 2). SDXL's `txt2img-gl` workflow has separate G and L prompts. A prompt built from several nodes stays read-only.
+- **Size**: the image's; in another family, the same aspect at that family's native size.
+- **Settings**: only the ones the workflow has, wherever it keeps them: sampler, scheduler, CFG, Flux guidance, steps, shift.
+- **LoRAs**: the family's optional speed/quality LoRAs, on or off (SDXL: DMD2; Chroma: Hyper low-step and rescaled CFG; Flux: Turbo Alpha; Qwen-Image: Lightning).
+- **Seeds**: the same seed, N random, or a range like `1-100, 250`.
+
+### Model families and the Workflows tab
+
+Supported: SD 1.5, SDXL (Pony, Illustrious...), Flux, Chroma, Z-Image, Qwen-Image, Krea 2. Settings are found wherever a workflow keeps them: a single KSampler, or ComfyUI's split nodes (SamplerCustomAdvanced with RandomNoise, KSamplerSelect, BasicScheduler, CFGGuider), FluxGuidance, ModelSampling shift.
+
+ComfyShelf's workflows are API-format files in ComfyUI's `user/default/workflows/shelf/<Family>/<name>.json`. When a family with models has none, ComfyShelf writes its `txt2img` (SDXL also `txt2img-gl`), after ComfyUI's official template, with your last-used model of that family and your copies of the text encoders and VAEs. From then on the file is yours: run a task, open it from the queue in ComfyUI, edit it, and Workflow > Export (API) over the same file. Any other `.json` in the folder is another workflow for that family.
+
+The **Workflows** tab shows each family with models: its workflows, files they need that ComfyUI doesn't have (download link, or pick which of your files it is), and the optional LoRAs. ⚠ marks what needs attention. Families without models aren't offered in New task.
 
 Nothing is sent twice. Every image stores a fingerprint of its workflow (all node settings except titles and the file name prefix); a job whose fingerprint matches an existing image, a job still queued, or one finished in the last 30 minutes is skipped. Random keeps going until it has N new seeds. Shift+click on Queue puts the jobs at the top of ComfyUI's queue. When jobs sent from here finish, a scan runs so the new images show up.
 
@@ -30,12 +46,12 @@ The header shows ComfyUI's queue; click it for the **live preview**. It opens by
 
 For tasks sent from here everything comes from ComfyUI's websocket: the node running, step x/y with a progress bar, speed, time left on the node, and the sampler previews. ComfyUI sends progress and previews only to the client that queued a task, so for tasks queued in ComfyUI's own page the app shows their settings and elapsed time, and the preview only with [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh) (`publish_last_preview: true` in its `blehconfig.yaml`). Tasks sent from here ask ComfyUI for previews (`preview_method: auto`); for the others it depends on ComfyUI's own setting.
 
-Requirements: `COMFY_URL` in `.env`, and ComfyUI's output folder inside `IMAGES_DIR`.
+Requirements: `COMFYUI_DIR` and `COMFY_URL` in `.env`.
 
 ## Run with Docker
 
 ```bash
-cp .env.example .env      # set IMAGES_DIR, PUID/PGID (`id -u`, `id -g`)
+cp .env.example .env      # set COMFYUI_DIR, PUID/PGID (`id -u`, `id -g`)
 mkdir -p data             # so it is owned by you, not root
 docker compose up -d --build
 ```
@@ -60,7 +76,7 @@ docker compose exec comfyshelf python -m app reparse   # re-read metadata from t
 
 ```bash
 python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-export SCAN_DIRS=$HOME/ComfyUI/output APP_DATA_DIR=./data
+export COMFYUI_DIR=$HOME/ComfyUI APP_DATA_DIR=./data
 python -m app serve        # or: scan, move --dry-run, move, undo BATCH
 ```
 
@@ -78,18 +94,18 @@ python -m app serve        # or: scan, move --dry-run, move, undo BATCH
 
 | Variable | Default | |
 |---|---|---|
-| `IMAGES_DIR` | required | host folder mounted at `/images`, scanned recursively |
+| `COMFYUI_DIR` | required | ComfyUI's folder, mounted at `/comfyui`: images from `output/` (recursively), workflows in `user/default/workflows/shelf/` |
 | `DATA_DIR` | `./data` | sqlite database and thumbnail cache |
 | `PORT` | `8765` | served on 127.0.0.1 only |
 | `COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI, for new jobs and the live preview |
 | `PUID` / `PGID` | `1000` | the container runs as this user, so files stay yours |
-| `SORTED_SUBDIR` | `sorted` | inside `IMAGES_DIR`, so moves are plain renames |
+| `SORTED_SUBDIR` | `sorted` | inside `output/`, so moves are plain renames |
 | `EXCLUDE_DIRS` | | folder names to skip; hidden folders are always skipped |
 | `MIN_AGE_SECONDS` | `10` | the mover leaves newer files alone |
 | `AUTO_SCAN_MINUTES` | `0` | periodic scan while running |
 | `AUTO_MOVE` | `false` | run the mover after each automatic scan |
 
-To scan more than one folder, mount each under `/images/...` in `docker-compose.yml` (moves across different host filesystems become copies plus deletes).
+If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder and set `SCAN_DIRS` to it in `docker-compose.yml`. Moving from the old `IMAGES_DIR` setting needs no rescan: the stored paths follow.
 
 ## Limits
 
@@ -99,7 +115,7 @@ To scan more than one folder, mount each under `/images/...` in `docker-compose.
 
 ## Code
 
-Backend: `app/routes/` (one FastAPI router per area), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client). Frontend: plain ES modules in `app/static/js/` (`main.js` starts it), styles in `app/static/css/app.css`, no build step.
+Backend: `app/routes/` (one FastAPI router per area), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, recipes, optional LoRAs), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks). Frontend: plain ES modules in `app/static/js/` (`main.js` starts it), styles in `app/static/css/app.css`, no build step.
 
 ## Tests
 

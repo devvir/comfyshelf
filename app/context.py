@@ -5,10 +5,12 @@ import uuid
 
 from . import comfy, config, db, reindex
 from .monitor import Monitor
+from .shelf import Shelf
 
 settings = config.load()
 db.init(settings.db_path)
 reindex.migrate()
+reindex.relocate(settings.scan_dirs[0])
 
 
 def _client_id() -> str:
@@ -24,6 +26,7 @@ def _client_id() -> str:
 
 comfy_client = comfy.Client(settings.comfy_url, client_id=_client_id())
 monitor = Monitor(settings.comfy_url, comfy_client.client_id)  # started with the web app
+shelf = Shelf(settings.shelf_dir)
 
 
 def rel(path: str) -> str:

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, Response
 from PIL import Image
 from pydantic import BaseModel
 
-from .. import db, facets, naming
+from .. import comfymeta, db, facets, naming
 from ..scanner import sha256_file
 from ..context import rel, settings
 from ..query import CARD_COLS, ORDER, ImageFilter, card, image_filter
@@ -49,6 +49,12 @@ def image_detail(iid: int):
     d.update(positive=r["positive"], positive_g=r["positive_g"], positive_l=r["positive_l"], negative=r["negative"],
              sha256=r["sha256"], size=r["size"], full_path=r["path"], denoise=r["denoise"], made_at=r["made_at"],
              graph_nodes=len(json.loads(r["graph_json"])) if r["graph_json"] else 0)
+    if r["has_meta"]:  # settings some families have and the index doesn't keep
+        try:
+            m = comfymeta.parse_graph(json.loads(r["graph_json"]))
+            d.update(guidance=m["guidance"], shift=m["shift"])
+        except Exception:
+            pass
     if r["has_meta"]:
         d["target"] = rel(str(naming.target_dir(r, settings.sorted_dir, al, pal) / (naming.base_name(r) + "_NNNNN" + Path(r["path"]).suffix)))
     return d

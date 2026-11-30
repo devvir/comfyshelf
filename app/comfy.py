@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -58,6 +59,28 @@ class Client:
         if cache_s:
             self._cache[path] = (time.time(), v)
         return v
+
+    # ---- files in ComfyUI's user folder (user/default/...)
+    def user_files(self, folder: str) -> list[str]:
+        """File names in a folder of ComfyUI's user data (e.g. workflows/shelf); [] if there's none."""
+        code, body, _ = self.get_raw("/userdata?" + urllib.parse.urlencode({"dir": folder, "recurse": "true", "split": "false"}))
+        if code != 200:
+            return []
+        try:
+            names = json.loads(body)
+        except ValueError:
+            return []
+        return sorted(n for n in names if isinstance(n, str) and n.lower().endswith(".json"))
+
+    def user_file(self, path: str):
+        """A JSON file from ComfyUI's user data, or None."""
+        code, body, _ = self.get_raw("/userdata/" + urllib.parse.quote(path, safe=""))
+        if code != 200:
+            return None
+        try:
+            return json.loads(body)
+        except ValueError:
+            return None
 
     # ---- what ComfyUI offers
     def combo(self, node: str, field: str) -> list[str]:

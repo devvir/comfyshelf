@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS images (
   positive TEXT, positive_g TEXT, positive_l TEXT, negative TEXT,
   prompt_hash TEXT,
   graph_json  TEXT,               -- the full API graph, for the detail view
-  gen_sig     TEXT                -- signature of the graph (workflow.signature), to skip duplicate jobs
+  gen_sig     TEXT,               -- signature of the graph (workflow.signature), to skip duplicate jobs
+  family      TEXT                -- model family of the workflow (anatomy.FAMILIES): sdxl, flux, chroma...
 );
 CREATE INDEX IF NOT EXISTS ix_images_sha ON images(sha256);
 CREATE INDEX IF NOT EXISTS ix_images_prompt ON images(prompt_hash);
@@ -86,6 +87,8 @@ def init(path: Path) -> None:
     cols = {r["name"] for r in c.execute("PRAGMA table_info(images)")}
     if "gen_sig" not in cols:  # added with the ComfyUI integration; filled by reindex.migrate()
         c.execute("ALTER TABLE images ADD COLUMN gen_sig TEXT")
+    if "family" not in cols:  # added with support for other model families; filled by reindex.migrate()
+        c.execute("ALTER TABLE images ADD COLUMN family TEXT")
     _no_id_reuse(c)
     c.execute("CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig)")
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
@@ -141,7 +144,7 @@ def connect() -> sqlite3.Connection:
     return c
 
 
-META_COLS = ("model", "model_file", "seed", "steps", "cfg", "sampler", "scheduler", "denoise",
+META_COLS = ("family", "model", "model_file", "seed", "steps", "cfg", "sampler", "scheduler", "denoise",
              "positive", "positive_g", "positive_l", "negative", "prompt_hash")
 
 

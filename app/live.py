@@ -33,7 +33,7 @@ def summary(c, graph: dict) -> dict:
         "model": al.get(("model", m["model"])) or m["model"],
         "loras": [{"name": al.get(("lora", l["short"])) or l["short"], "strength": l.get("strength_model")} for l in m["loras"]],
         "seed": m["seed"], "steps": m["steps"], "cfg": m["cfg"], "sampler": m["sampler"], "scheduler": m["scheduler"],
-        "denoise": m["denoise"], "size": _latent_size(graph),
+        "denoise": m["denoise"], "guidance": m["guidance"], "shift": m["shift"], "family": m["family"], "size": _latent_size(graph),
         "prompt_hash": m["prompt_hash"], "prompt_alias": pal.get(m["prompt_hash"] or ""), "positive": (m["positive"] or "")[:240],
     }
 

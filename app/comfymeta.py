@@ -5,7 +5,7 @@ ComfyUI's SaveImage writes two text chunks:
                where an input is either a literal value or a link [source_node_id, output_index]
   "workflow" - the editor's UI graph (positions, groups...). Not needed for parsing.
 
-We walk the API graph backwards from the (single) KSampler:
+We walk the API graph backwards from the (single) sampler (see anatomy.py for its layouts):
   model    -> through LoRA / IPAdapter / patch nodes until a checkpoint or UNet loader
   positive -> through ControlNet / conditioning nodes until a CLIPTextEncode(SDXL)
   negative -> same, following the "negative" side
@@ -25,7 +25,6 @@ from PIL import Image, PngImagePlugin
 PngImagePlugin.MAX_TEXT_CHUNK = 64 * 1024 * 1024
 PngImagePlugin.MAX_TEXT_MEMORY = 256 * 1024 * 1024
 
-SAMPLER_TYPES = ("KSampler", "KSamplerAdvanced")
 CONDITIONING_FOLLOW = ("conditioning", "conditioning_1", "conditioning_to", "conditioning_from", "cond")
 STRING_KEYS = ("text", "value", "string", "prompt", "STRING", "text_a", "string_a")
 
@@ -117,16 +116,6 @@ class Graph:
         lits = [x for x in inp.values() if not _is_link(x)]
         return lits[0] if len(lits) == 1 else None
 
-    # ---------- the sampler
-    def sampler(self) -> tuple[str, dict, list[str]]:
-        warns = []
-        ks = sorted((k for k, n in self.nodes.items() if n["class_type"] in SAMPLER_TYPES), key=lambda x: (len(x), x))
-        if not ks:
-            raise ParseError("no KSampler in the graph")
-        if len(ks) > 1:
-            warns.append(f"{len(ks)} samplers found, used node {ks[0]}")
-        return ks[0], self.nodes[ks[0]], warns
-
     # ---------- model chain
     def model_chain(self, link: Any) -> tuple[str | None, list[dict]]:
         loras: list[dict] = []
@@ -181,6 +170,8 @@ class Graph:
                 return {"g": self.value(inp.get("text_g")) or "", "l": self.value(inp.get("text_l")) or ""}
             if "text" in inp and ("clip" in inp or n["class_type"].startswith("CLIPTextEncode")):
                 return {"text": self.value(inp["text"]) or ""}
+            if n["class_type"] == "ConditioningZeroOut":  # an empty negative made from the positive (Z-Image, Flux)
+                return {"text": ""}
             nxt = None
             for key in (role,) + CONDITIONING_FOLLOW:
                 if _is_link(inp.get(key)):
@@ -198,18 +189,16 @@ def strip_ext(name: str | None) -> str | None:
 
 
 def parse_graph(graph: dict) -> dict:
-    """Flatten an API-format graph into the fields we index."""
-    g = Graph(graph)
-    sid, ks, warns = g.sampler()
-    inp = ks["inputs"]
-    model, loras = g.model_chain(inp.get("model"))
-    pos = g.text_for(inp.get("positive"), "positive")
-    neg = g.text_for(inp.get("negative"), "negative")
+    """Flatten an API-format graph into the fields we index (any sampler layout, see anatomy)."""
+    from .anatomy import Anatomy
+    a = Anatomy(graph)
+    g = a.g
+    model, loras = g.model_chain(a.model_link)
+    pos = g.text_for(a.positive_link, "positive")
+    neg = g.text_for(a.negative_link, "negative")
     if pos is None:
         raise ParseError("positive prompt not found")
-    seed = g.value(inp.get("seed", inp.get("noise_seed")))
-    cfg = g.value(inp.get("cfg"))
-    steps = g.value(inp.get("steps"))
+    num = lambda v, t: t(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
     if pos.get("text") is not None:
         positive = pos["text"]
     else:
@@ -219,20 +208,23 @@ def parse_graph(graph: dict) -> dict:
     if neg is not None:
         negative = neg.get("text") if "text" in neg else (neg.get("g") or neg.get("l"))
     return {
-        "sampler_node": sid,
+        "sampler_node": a.sampler,
+        "family": a.family,
         "model": strip_ext(model),
         "model_file": model,
         "loras": [dict(l, short=strip_ext(l["name"])) for l in loras],
-        "seed": int(seed) if isinstance(seed, (int, float)) else None,
-        "steps": int(steps) if isinstance(steps, (int, float)) else None,
-        "cfg": float(cfg) if isinstance(cfg, (int, float)) else None,
-        "sampler": g.value(inp.get("sampler_name")),
-        "scheduler": g.value(inp.get("scheduler")),
-        "denoise": g.value(inp.get("denoise")),
+        "seed": num(a.value("seed"), int),
+        "steps": num(a.value("steps"), int),
+        "cfg": num(a.value("cfg"), float),
+        "guidance": num(a.value("guidance"), float),
+        "shift": num(a.value("shift"), float),
+        "sampler": a.value("sampler"),
+        "scheduler": a.value("scheduler"),
+        "denoise": a.value("denoise"),
         "positive": positive,
         "positive_g": pos.get("g"),
         "positive_l": pos.get("l"),
         "negative": negative,
         "prompt_hash": prompt_hash(pos, neg),
-        "warnings": warns,
+        "warnings": a.warnings,
     }

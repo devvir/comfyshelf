@@ -18,7 +18,7 @@ def _list(v: str | None, default: list[str]) -> list[str]:
 
 @dataclass
 class Settings:
-    # folders to scan, recursively (inside the container: the mounted /images)
+    # folders to scan, recursively (default: ComfyUI's output/)
     scan_dirs: list[Path] = field(default_factory=list)
     # where the mover puts sorted images
     sorted_dir: Path = Path("/images/sorted")
@@ -36,6 +36,10 @@ class Settings:
     host: str = "0.0.0.0"
     # ComfyUI's address, for sending new jobs
     comfy_url: str = "http://127.0.0.1:8188"
+    # ComfyUI's folder (inside the container: the mounted /comfyui); None when only SCAN_DIRS is set
+    comfy_dir: Path | None = None
+    # ComfyShelf's workflows, one folder per model family (ComfyUI's user/default/workflows/shelf)
+    shelf_dir: Path | None = None
 
     @property
     def db_path(self) -> Path:
@@ -47,7 +51,11 @@ class Settings:
 
 
 def load() -> Settings:
-    scan_dirs = [Path(p) for p in _list(os.environ.get("SCAN_DIRS"), ["/images"])]
+    comfy_dir = Path(os.environ["COMFYUI_DIR"]) if os.environ.get("COMFYUI_DIR") else None
+    # images: ComfyUI's output folder, unless SCAN_DIRS says otherwise (tests, or ComfyUI's --output-directory)
+    default_scan = [str(comfy_dir / "output")] if comfy_dir else ["/images"]
+    scan_dirs = [Path(p) for p in _list(os.environ.get("SCAN_DIRS"), default_scan)]
+    shelf = os.environ.get("SHELF_DIR") or (str(comfy_dir / "user" / "default" / "workflows" / "shelf") if comfy_dir else "")
     sorted_dir = os.environ.get("SORTED_DIR") or str(scan_dirs[0] / os.environ.get("SORTED_SUBDIR", "sorted"))
     s = Settings(
         scan_dirs=scan_dirs,
@@ -60,6 +68,8 @@ def load() -> Settings:
         port=int(os.environ.get("APP_PORT", "8765")),
         host=os.environ.get("APP_HOST", "0.0.0.0"),
         comfy_url=os.environ.get("COMFY_URL", "http://127.0.0.1:8188"),
+        comfy_dir=comfy_dir,
+        shelf_dir=Path(shelf) if shelf else None,
     )
     s.data_dir.mkdir(parents=True, exist_ok=True)
     s.thumb_dir.mkdir(parents=True, exist_ok=True)

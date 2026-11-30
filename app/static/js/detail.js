@@ -16,7 +16,8 @@ export const detailOpen = () => $('#detail').classList.contains('open');
 export function closeDetail() { $('#detail').classList.remove('open'); }
 
 const kvHtml = kv => `<dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
-const settings = d => [['steps (S)', num(d.steps)], ['seed (Z)', num(d.seed)], ['cfg', num(d.cfg)], ['sampler', d.sampler], ['scheduler', d.scheduler], ['denoise', num(d.denoise)]];
+const settings = d => [['steps (S)', num(d.steps)], ['seed (Z)', num(d.seed)], ['cfg', num(d.cfg)], ...(d.guidance != null ? [['guidance', num(d.guidance)]] : []),
+  ...(d.shift != null ? [['shift', num(d.shift)]] : []), ['sampler', d.sampler], ['scheduler', d.scheduler], ['denoise', num(d.denoise)]];
 const hashRow = (h, alias) => `<div class="row"><button class="hashbtn hs" id="phash" title="Show this prompt">#${esc(h.slice(0, 8))}</button><button class="icon" id="pcopy" title="Copy hash">⧉</button>${alias ? `<span class="al">${esc(alias)}</span>` : '<span class="tag">unnamed</span>'}</div>`;
 const shell = (img, nav, meta) => `<div class="edge" role="separator" aria-label="Resize panel" tabindex="0" title="Drag to resize, double-click to reset"></div>
   <div class="img">${img}<div class="nav">${nav}<button data-nav="close" title="Close (Esc)">Close</button></div></div>
@@ -39,7 +40,7 @@ export async function openDetail(i) {
   el?.classList.add('sel'); el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const d = await fresh('detail', '/api/images/' + it.id);
   if (!d) return;
-  const kv = [...settings(d), ['model', d.model + (d.model_alias ? ` → ${d.model_alias}` : '')],
+  const kv = [['family', d.family_label || '—'], ...settings(d), ['model', d.model + (d.model_alias ? ` → ${d.model_alias}` : '')],
     ['loras', d.loras.map(l => `${l.name}${l.alias ? ' → ' + l.alias : ''} (${num(l.strength)})`).join('\n') || '—'],
     ['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sorted as', d.target || '—'], ['sha256', d.sha256.slice(0, 16) + '…']];
   show(shell(`<img src="${d.file}" alt="">`, '<button data-nav="left" title="Previous (←)">←</button><button data-nav="right" title="Next (→)">→</button>',
@@ -63,8 +64,9 @@ export async function openDetail(i) {
 // the running task, with its settings, before it has an image
 export async function openTaskDetail(id) {
   if (!id) return toast('Nothing running');
-  let t; try { t = await api('/api/gen/template?task=' + encodeURIComponent(id)); } catch (e) { return toast(errText(e)); }
-  const kv = [...settings(t), ['model', t.model], ['loras', t.loras.map(l => `${l.name} (${num(l.strength)})`).join('\n') || '—'], ['task', id.slice(0, 8)]];
+  let t; try { t = await api('/api/comfy/task/' + encodeURIComponent(id)); } catch (e) { return toast(errText(e)); }
+  const kv = [['family', t.family_label], ...settings(t), ['model', t.model], ['loras', t.loras.map(l => `${l.name} (${num(l.strength)})`).join('\n') || '—'],
+    ['size', t.size || '—'], ['task', id.slice(0, 8)]];
   show(shell(`<img id="taskimg" src="${previewUrl()}" alt="Running task preview">`, '',
     `<h4 style="margin-top:0">Running in ComfyUI</h4>${kvHtml(kv)}
     ${t.prompt_hash ? `<h4>Prompt</h4>${hashRow(t.prompt_hash, t.prompt_alias)}` : ''}

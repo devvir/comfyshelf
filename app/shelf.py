@@ -1,0 +1,214 @@
+"""ComfyShelf's workflows: API-format files in ComfyUI's user/default/workflows/shelf/<Family>/<name>.json.
+
+A family with models gets its recipes (families.py) written there when they're missing, with
+the text encoders, VAEs and default-on LoRAs matched to the files ComfyUI has. After that each
+file is yours: run a task, open it from the queue in ComfyUI, edit it, and export (API) over the
+same file. What a file needs and ComfyUI doesn't have is reported, with where to download it, or
+which of your files to use instead (written into the file).
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from . import comfy, db, families
+from .anatomy import Anatomy
+from .families import FAMILIES
+from .workflow import add_lora, lora_node
+
+FILE_KEYS = ("ckpt_name", "unet_name", "clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4", "vae_name", "lora_name")
+MODEL_LOADERS = (("CheckpointLoaderSimple", "ckpt_name"), ("UNETLoader", "unet_name"))
+LORA_LIST = ("LoraLoaderModelOnly", "lora_name")
+MAP = "file_map:"  # settings key prefix: a LoRA's wanted file -> the user's file to use instead
+
+
+class Shelf:
+    def __init__(self, root: Path | None):
+        self.root = root
+
+    def folder(self, family: str) -> Path:
+        return self.root / families.label(family)
+
+    def family_of_folder(self, name: str) -> str | None:
+        for k, f in FAMILIES.items():
+            if f.label.lower() == name.lower():
+                return k
+        return families.match(name)
+
+    def workflows(self, family: str) -> list[dict]:
+        """[{name, graph, error}] of a family, txt2img first."""
+        if not self.root:
+            return []
+        out = []
+        for d in self.root.iterdir() if self.root.is_dir() else []:
+            if not d.is_dir() or self.family_of_folder(d.name) != family:
+                continue
+            for p in sorted(d.glob("*.json")):
+                out.append(read(p))
+        return sorted(out, key=lambda w: (w["name"] != "txt2img", w["name"].lower()))
+
+    def write(self, family: str, name: str, graph: dict) -> Path:
+        p = self.folder(family) / f"{name}.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(graph, indent=2))
+        os.replace(tmp, p)
+        return p
+
+
+def read(p: Path) -> dict:
+    w = {"name": p.stem, "path": str(p), "graph": None, "error": None}
+    try:
+        g = json.loads(p.read_text())
+    except (OSError, ValueError):
+        w["error"] = "can't read it"
+        return w
+    if isinstance(g, dict) and "nodes" in g and "links" in g:
+        w["error"] = "saved in the editor's format: export it as API"
+        return w
+    try:
+        a = Anatomy(g)
+    except Exception as e:
+        w["error"] = str(e)
+        return w
+    if not a.text["positive"]:
+        w["error"] = "can't find its prompt node"
+        return w
+    w["graph"] = g
+    return w
+
+
+# ---------------------------------------------------------------- your files
+def known_families(c) -> dict[str, str]:
+    """Model file -> family, from the images made with it (the most common family wins)."""
+    out = {}
+    for r in c.execute("""SELECT model_file, family FROM images WHERE model_file IS NOT NULL AND family IS NOT NULL
+                          GROUP BY model_file, family ORDER BY COUNT(*)"""):
+        out[r["model_file"]] = r["family"]
+    return out
+
+
+def models(c, client: comfy.Client) -> dict[str, list[str]]:
+    """ComfyUI's checkpoints and diffusion models by family ("" = can't tell)."""
+    known = known_families(c)
+    out: dict[str, list[str]] = {}
+    seen = set()
+    for cls, key in MODEL_LOADERS:
+        for f in client.combo(cls, key):
+            if f not in seen:
+                seen.add(f)
+                out.setdefault(known.get(f) or families.of_file(f) or "", []).append(f)
+    return {k: sorted(v, key=str.casefold) for k, v in out.items()}
+
+
+def lora_file(c, client: comfy.Client, lora: families.Lora) -> str | None:
+    """Your file for one of a family's LoRAs: the one you said, the same name, or one named alike."""
+    have = client.combo(*LORA_LIST)
+    mapped = db.get_setting(c, MAP + lora.artifact.file)
+    if mapped in have:
+        return mapped
+    return families.find(lora.artifact.file, have, lora.artifact.alike)
+
+
+def set_lora_file(c, wanted: str, use: str | None) -> None:
+    if use:
+        db.set_setting(c, MAP + wanted, use)
+    else:
+        c.execute("DELETE FROM settings WHERE key=?", (MAP + wanted,))
+    c.commit()
+
+
+# ---------------------------------------------------------------- creating and checking
+def _last_model(c, family: str, have: list[str]) -> str | None:
+    for r in c.execute("SELECT model_file FROM images WHERE family=? AND model_file IS NOT NULL ORDER BY made_at DESC LIMIT 200", (family,)):
+        if r["model_file"] in have:
+            return r["model_file"]
+    return have[0] if have else None
+
+
+def create(c, client: comfy.Client, shelf: Shelf, family: str, name: str, model: str) -> Path:
+    """Write a recipe with your model, your copies of its files, and the LoRAs that are on by default."""
+    g = families.recipe(family, name)
+    a = Anatomy(g)
+    a.set(g, "model", model)
+    for nid, n in g.items():
+        for key in FILE_KEYS:
+            wanted = n["inputs"].get(key)
+            if key in ("ckpt_name", "unet_name") or not isinstance(wanted, str):
+                continue
+            art = families.ARTIFACTS.get(wanted)
+            found = families.find(wanted, client.combo(n["class_type"], key), art.alike if art else None)
+            if found:
+                n["inputs"][key] = found
+    after = a.loader.node
+    for lora in FAMILIES[family].loras:
+        f = lora_file(c, client, lora) if lora.default_on else None
+        if f:
+            after = add_lora(g, after, f, lora.strength)
+    return shelf.write(family, name, g)
+
+
+def ensure(c, client: comfy.Client, shelf: Shelf, family: str, have: list[str]) -> None:
+    """Create the recipes a family with models doesn't have yet."""
+    if not shelf.root or family not in FAMILIES or not have:
+        return
+    names = {w["name"] for w in shelf.workflows(family)}
+    for name in FAMILIES[family].recipes:
+        if name not in names:
+            create(c, client, shelf, family, name, _last_model(c, family, have))
+
+
+def missing(client: comfy.Client, graph: dict) -> list[dict]:
+    """The files a workflow names that ComfyUI doesn't have, with where to get them and what you have instead."""
+    out = []
+    lora_arts = {l.artifact.file: l.artifact for f in FAMILIES.values() for l in f.loras}
+    for nid, n in graph.items():
+        if not isinstance(n, dict):
+            continue
+        for key in FILE_KEYS:
+            v = n.get("inputs", {}).get(key)
+            if not isinstance(v, str):
+                continue
+            have = client.combo(n["class_type"], key)
+            if not have or v in have:  # an unknown node (no list) can't be checked
+                continue
+            base = v.replace("\\", "/").rsplit("/", 1)[-1]
+            art = families.ARTIFACTS.get(base) or lora_arts.get(base)
+            kind = art.kind if art else {"ckpt_name": "model", "unet_name": "model", "vae_name": "VAE", "lora_name": "LoRA"}.get(key, "text encoder")
+            out.append({"node": nid, "key": key, "file": v, "kind": kind, "folder": art.folder if art else None,
+                        "url": art.url if art else None, "have": have})
+    return out
+
+
+def fix_file(shelf: Shelf, family: str, name: str, node: str, key: str, use: str) -> None:
+    """Write which of your files a workflow should use."""
+    w = next((x for x in shelf.workflows(family) if x["name"] == name), None)
+    if not w or not w["graph"] or node not in w["graph"]:
+        raise ValueError("no such workflow or node")
+    w["graph"][node]["inputs"][key] = use
+    shelf.write(family, name, w["graph"])
+
+
+# ---------------------------------------------------------------- the Workflows tab
+def overview(c, client: comfy.Client, shelf: Shelf) -> dict:
+    """Every family: models, workflows (created when missing), files to fix, optional LoRAs."""
+    mods = models(c, client)
+    fams = []
+    for key, fam in FAMILIES.items():
+        have = mods.get(key, [])
+        ensure(c, client, shelf, key, have)
+        wfs = []
+        for w in shelf.workflows(key):
+            miss = missing(client, w["graph"]) if w["graph"] else []
+            wfs.append({"name": w["name"], "path": w["path"], "error": w["error"], "missing": miss})
+        loras = []
+        for l in fam.loras:
+            f = lora_file(c, client, l)
+            loras.append({"key": l.key, "label": l.label, "wanted": l.artifact.file, "file": f, "url": l.artifact.url,
+                          "have": [] if f else client.combo(*LORA_LIST)})
+        ready = bool(have) and any(w["error"] is None and not w["missing"] for w in wfs)
+        attention = bool(have) and (not ready or any(w["error"] or w["missing"] for w in wfs) or any(not l["file"] for l in loras))
+        fams.append({"family": key, "label": fam.label, "models": len(have), "workflows": wfs, "loras": loras,
+                     "ready": ready, "attention": attention})
+    return {"families": fams, "folder": str(shelf.root) if shelf.root else None, "unknown_models": mods.get("", [])}

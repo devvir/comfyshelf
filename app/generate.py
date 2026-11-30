@@ -12,7 +12,10 @@ import random
 import re
 import time
 
-from . import comfy, comfymeta, db, workflow
+from . import comfy, comfymeta, db, families, workflow
+from . import shelf as shelf_mod
+from .anatomy import Anatomy
+from .shelf import Shelf
 
 MAX_JOBS = 1000
 DONE_GRACE = 30 * 60
@@ -50,28 +53,103 @@ def task_row(client: comfy.Client, prompt_id: str) -> dict:
     return {"id": None, "prompt_id": prompt_id, "graph_json": json.dumps(graph)}
 
 
-def dmd2_from_options(opts: dict | None) -> str | None:
-    return next((l for l in (opts or {}).get("loras", []) if workflow.DMD2.search(l)), None)
+# ---------------------------------------------------------------- the task's workflow
+OWN = "own"  # the workflow name for "this image's workflow"
+SETTINGS = [("sampler", "Sampler", "select"), ("scheduler", "Scheduler", "select"), ("cfg", "CFG", "float"),
+            ("guidance", "Guidance", "float"), ("steps", "Steps", "int"), ("shift", "Shift", "float")]
 
 
-def template_info(row, client: comfy.Client) -> dict:
-    graph = json.loads(row["graph_json"])
-    sid = workflow.sampler_id(graph)
-    meta = comfymeta.parse_graph(graph)
-    d2 = workflow.dmd2_node(graph, sid)
+def _words(a: Anatomy, role: str) -> dict:
+    """A workflow's prompt as {"text"} or {"g", "l"} ({} when it has none)."""
+    link = a.positive_link if role == "positive" else a.negative_link
+    return a.g.text_for(link, role) or {}
+
+
+def _native_size(family: str, w: int, h: int) -> tuple[int, int]:
+    """The same aspect at the family's native area, in steps of 16."""
+    nw, nh = families.FAMILIES[family].size if family in families.FAMILIES else (1024, 1024)
+    k = ((nw * nh) / max(1, w * h)) ** 0.5
+    return max(16, round(w * k / 16) * 16), max(16, round(h * k / 16) * 16)
+
+
+def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None = None, name: str | None = None,
+           prefer_shelf: bool = False) -> dict:
+    """The model, family and workflow of a task: the named one, else the image's own workflow for a model
+    of its family (unless prefer_shelf), else that family's first shelf workflow.
+    {model, family, workflows, name, graph, own, missing, problem}"""
+    src = json.loads(row["graph_json"])
+    sa = Anatomy(src)
+    mods = shelf_mod.models(c, client)
+    fam_of = {f: k for k, files in mods.items() for f in files}
+    model = model or sa.model_file
+    family = fam_of.get(model) or sa.family
+    if family not in families.FAMILIES and family != sa.family:
+        family = sa.family  # a model of no known family: it can only go into the image's own workflow
+    if shelf and shelf.root:
+        shelf_mod.ensure(c, client, shelf, family, mods.get(family, []))
+    flows = [{"name": w["name"], "graph": w["graph"], "error": w["error"]} for w in (shelf.workflows(family) if shelf else [])]
+    if family == sa.family:
+        flows.insert(0, {"name": OWN, "graph": src, "error": None})
+    usable = [w for w in flows if not w["error"]]
+    if prefer_shelf and len(usable) > 1 and usable[0]["name"] == OWN:
+        usable = usable[1:] + usable[:1]
+    pick = next((w for w in flows if w["name"] == name), None) or (usable[0] if usable else None) or (flows[0] if flows else None)
+    out = {"model": model, "family": family, "workflows": [{"name": w["name"], "error": w["error"]} for w in flows],
+           "name": pick["name"] if pick else None, "graph": pick["graph"] if pick else None, "own": bool(pick and pick["name"] == OWN),
+           "missing": [], "problem": None}
+    if not pick:
+        out["problem"] = f"no {families.label(family)} workflow" + ("" if shelf and shelf.root else ": set COMFYUI_DIR")
+    elif pick["error"]:
+        out["problem"] = f"{families.label(family)}/{pick['name']}: {pick['error']}"
+    elif not out["own"]:
+        out["missing"] = shelf_mod.missing(client, pick["graph"])
+    return out
+
+
+def _loras(c, client: comfy.Client, family: str, a: Anatomy) -> list[dict]:
+    return [{"key": l.key, "label": l.label, "on": shelf_mod.lora_node(a, l) is not None,
+             "file": shelf_mod.lora_file(c, client, l)} for l in (families.FAMILIES[family].loras if family in families.FAMILIES else ())]
+
+
+def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, model: str | None = None, workflow: str | None = None,
+                  prefer_shelf: bool = False) -> dict:
+    """What the New task window shows: models by family, the workflows for the chosen model's family,
+    the prompt (editable), size, the settings that workflow has, its optional LoRAs, and the seed."""
+    src = json.loads(row["graph_json"])
+    sa, sm = Anatomy(src), comfymeta.parse_graph(src)
     try:
         opts, err = client.options(), None
+        ch = choose(c, row, client, shelf, model, workflow, prefer_shelf)
+        mods = shelf_mod.models(c, client)
     except comfy.ComfyError as e:
-        opts, err = None, str(e)
-    loras = [{"name": l["short"], "file": l["name"], "strength": l.get("strength_model"), "dmd2": bool(workflow.DMD2.search(l["name"]))} for l in meta["loras"]]
+        opts, err, mods = None, str(e), {}
+        ch = {"model": sa.model_file, "family": sa.family, "workflows": [{"name": OWN, "error": None}], "name": OWN, "graph": src,
+              "own": True, "missing": [], "problem": None}
+    g = ch["graph"] or src
+    a = Anatomy(g)
+    choices = {"sampler": (opts or {}).get("samplers", []), "scheduler": (opts or {}).get("schedulers", [])}
+    pos, neg = _words(sa, "positive"), _words(sa, "negative")
+    w, h = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else (1024, 1024))
+    size = (w, h) if ch["family"] == sa.family else _native_size(ch["family"], w, h)
+    # models: families that have a workflow recipe or files, the image's family first; "" = can't tell
+    groups = [{"family": f, "label": families.label(f) if f else "Other", "files": files}
+              for f, files in sorted(mods.items(), key=lambda kv: (kv[0] != sa.family, kv[0] == "", families.label(kv[0]) if kv[0] else ""))]
     return {
-        "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None, "task_id": row["prompt_id"] if isinstance(row, dict) else None, "model_file": meta["model_file"], "model": meta["model"],
-        "seed": meta["seed"], "cfg": meta["cfg"], "steps": meta["steps"], "sampler": meta["sampler"], "scheduler": meta["scheduler"],
-        "positive": meta["positive"], "negative": meta["negative"], "prompt_hash": meta["prompt_hash"], "loras": loras,
-        "has_dmd2": bool(d2), "can_change_model": workflow.loader_id(graph, sid) is not None, "denoise": meta["denoise"],
-        "graph_nodes": len(graph),
-        "dmd2_available": bool(d2) or bool(dmd2_from_options(opts)),
-        "comfy": {"ok": opts is not None, "error": err, "url": client.url, **(opts or {})},
+        "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
+        "task_id": row["prompt_id"] if isinstance(row, dict) else None,
+        "source_family": sa.family, "family": ch["family"], "family_label": families.label(ch["family"]),
+        "model": ch["model"], "models": groups,
+        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"],
+        "prompt": {"kind": "gl" if a.text["positive"] and "g" in a.text["positive"] else "text",
+                   "editable": bool(a.text["positive"]), "negative_used": bool(a.text["negative"]),
+                   "positive": sm["positive"], "g": pos.get("g", pos.get("text", "")), "l": pos.get("l", pos.get("text", "")),
+                   "negative": sm["negative"] or "", "hash": sm["prompt_hash"]},
+        "size": list(size), "resizable": a.size is not None,
+        "settings": [{"key": k, "label": lbl, "type": t, "value": a.value(k), **({"options": choices[k]} if t == "select" else {})}
+                     for k, lbl, t in SETTINGS if k in a.slots],
+        "loras": _loras(c, client, ch["family"], a) if opts is not None else [],
+        "seed": sm["seed"], "seedable": "seed" in a.slots,
+        "comfy": {"ok": opts is not None, "error": err, "url": client.url},
     }
 
 
@@ -110,30 +188,56 @@ def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
     return have, queued
 
 
-def plan(c, row, req: dict, client: comfy.Client | None = None) -> dict:
+def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | None = None) -> dict:
     """Work out the jobs for a request; nothing is sent.
 
-    req: model, cfg, steps, sampler, scheduler, dmd2 (None = keep), seed_mode ('list' | 'next' | 'random'),
-         seed_spec (for 'list'), count (for 'next' and 'random')."""
-    graph = json.loads(row["graph_json"])
-    meta = comfymeta.parse_graph(graph)
-    edits = {k: req.get(k) for k in ("model", "cfg", "steps", "sampler", "scheduler")}
-    edits = {k: v for k, v in edits.items() if v not in (None, "")}
-    if edits.get("model") == meta["model_file"]:
-        edits.pop("model")
-    if req.get("dmd2") is not None:
-        sid = workflow.sampler_id(graph)
-        has = workflow.dmd2_node(graph, sid) is not None
-        if bool(req["dmd2"]) != has:
-            edits["dmd2"] = bool(req["dmd2"])
-            if edits["dmd2"]:
-                if client is None:
-                    raise GenError("adding DMD2 needs ComfyUI's LoRA list")
-                edits["dmd2_lora"] = dmd2_from_options(client.options())
-                if not edits["dmd2_lora"]:
-                    raise GenError("no DMD2 LoRA found in ComfyUI's loras folder")
+    req: model, workflow ("own" or a shelf workflow's name), prompt {positive | g, l, negative}, size [w, h],
+         settings {cfg, steps, ...}, loras {key: on}, seed_mode ('same' | 'list' | 'random'),
+         seed_spec (for 'list'), count (for 'random')."""
+    src = json.loads(row["graph_json"])
+    meta = comfymeta.parse_graph(src)
+    if client is None:  # tests and old callers: the image's own workflow
+        ch = {"family": Anatomy(src).family, "graph": src, "own": True, "missing": [], "problem": None, "name": OWN}
+    else:
+        ch = choose(c, row, client, shelf, req.get("model"), req.get("workflow"))
+    if ch["problem"]:
+        raise GenError(ch["problem"])
+    if ch["missing"]:
+        raise GenError(f"{families.label(ch['family'])}/{ch['name']} needs files ComfyUI doesn't have (Workflows tab): "
+                       + ", ".join(m["file"] for m in ch["missing"]))
+    graph = ch["graph"]
+    a = Anatomy(graph)
+    edits: dict = {}
+    sets = {k: v for k, v in (req.get("settings") or {}).items() if k in a.slots and v not in (None, "") and v != a.value(k)}
+    if sets:
+        edits["settings"] = sets
+    if req.get("model") and a.loader and req["model"] != a.model_file:
+        edits["model"] = req["model"]
+    p = req.get("prompt")
+    if p and a.text["positive"]:  # only what differs from the workflow, so an untouched prompt changes nothing
+        pos = {"g": p.get("g", ""), "l": p.get("l", "")} if "g" in a.text["positive"] else {"text": p.get("positive", "")}
+        cur_neg = comfymeta.parse_graph(graph)["negative"] or ""
+        neg = p.get("negative", "") if a.text["negative"] else None
+        if pos != _words(a, "positive") or (neg is not None and neg != cur_neg):
+            edits["prompt"] = {"positive": pos}
+            if neg is not None:
+                edits["prompt"]["negative"] = {"g": neg, "l": neg} if "g" in a.text["negative"] else {"text": neg}
+    elif p and not ch["own"]:
+        raise GenError("this workflow's prompt can't be set")
+    if req.get("size") and a.size:
+        w, h = (int(x) for x in req["size"])
+        if (w, h) != (a.value_of(a.size["width"]), a.value_of(a.size["height"])):
+            edits["size"] = (w, h)
+    if req.get("loras") and client is not None:
+        fam = families.FAMILIES.get(ch["family"])
+        toggles = [{"lora": l, "file": shelf_mod.lora_file(c, client, l), "on": bool(req["loras"][l.key])}
+                   for l in (fam.loras if fam else ()) if l.key in req["loras"]]
+        if any((shelf_mod.lora_node(a, t["lora"]) is not None) != t["on"] for t in toggles):
+            edits["loras"] = toggles
+    if "seed" not in a.slots:  # no seed to change (DisableNoise...): one job
+        req = {**req, "seed_mode": "same"}
     try:
-        workflow.build(graph, seed=0, **edits)  # fail early on an impossible edit
+        workflow.build(graph, seed=0 if "seed" in a.slots else None, **edits)  # fail early on an impossible edit
     except ValueError as e:
         raise GenError(str(e)) from None
 
@@ -141,8 +245,10 @@ def plan(c, row, req: dict, client: comfy.Client | None = None) -> dict:
     count = max(1, min(int(req.get("count") or 1), MAX_JOBS))
     send, exist, queued = [], [], []
 
+    seedable = "seed" in a.slots
+
     def check(seeds: list[int]) -> None:
-        jobs = [(s, workflow.build(graph, seed=s, **edits)) for s in seeds]
+        jobs = [(s, workflow.build(graph, seed=s if seedable else None, **edits)) for s in seeds]
         sigs = [workflow.signature(g) for _, g in jobs]
         have, q = _taken(c, sigs)
         batch_seen = {j["sig"] for j in send}
@@ -182,11 +288,11 @@ def plan(c, row, req: dict, client: comfy.Client | None = None) -> dict:
         send = send[:count]
     else:
         raise GenError(f"unknown seed mode {mode}")
-    return {"send": send, "exist": exist, "queued": queued, "edits": {k: v for k, v in edits.items() if k != "dmd2_lora"}}
+    return {"send": send, "exist": exist, "queued": queued, "edits": sorted(edits)}
 
 
-def submit(c, row, req: dict, client: comfy.Client) -> dict:
-    p = plan(c, row, req, client)
+def submit(c, row, req: dict, client: comfy.Client, shelf: Shelf | None = None) -> dict:
+    p = plan(c, row, req, client, shelf)
     sent, ids, error = 0, [], None
     front = bool(req.get("front"))
     # each job sent to the front goes ahead of the previous ones: send in reverse to keep the seed order

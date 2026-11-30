@@ -205,3 +205,14 @@ table.list tr.unnamed td.m{color:var(--hash)}
 #pv.stepping .pbar{background:linear-gradient(90deg,var(--acc) calc(var(--p,0)*100%),#2a2a2a 0)}
 .pfoot{font:12px var(--mono);color:var(--muted);padding:4px 10px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:24px}
 .pfoot:empty{display:none}
+#gen .miss{margin:2px 0 6px}#gen .miss select{margin-top:4px;max-width:100%}#gen .warnbox a{color:var(--acc2)}
+#gen textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:12.5px/1.45 var(--mono);color:var(--ink);resize:vertical;margin:2px 0 6px}
+#gen .wh{display:flex;align-items:center;gap:6px;color:var(--muted)}#gen .form .wh input{width:96px}
+#gen select optgroup{color:var(--muted)}
+/* workflows tab */
+.ok{color:#6fcf7f}.warn{color:var(--acc)}
+.tabs .warn{margin-left:4px}
+.wf{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0 0 12px;max-width:980px}
+.wf h3{margin:0 0 6px;font-size:15px}.wf h3 small{color:var(--muted);font-weight:400}
+.wfrow{padding:4px 0;font-size:13px}.wf .miss{margin:4px 0 4px 14px;color:var(--ink)}.wf .miss select{margin-left:6px;max-width:320px}
+.wf a{color:var(--acc2)}.wf code{font-size:12px}

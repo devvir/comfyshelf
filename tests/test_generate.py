@@ -23,7 +23,7 @@ def test_signature_ignores_titles_and_prefix_but_not_seed():
 
 
 def test_build_changes_settings():
-    g = workflow.build(graph(), seed=42, model="sdxl_base.safetensors", cfg=4.5, steps=30, sampler="dpmpp_2m", scheduler="karras")
+    g = workflow.build(graph(), seed=42, model="sdxl_base.safetensors", settings={"cfg": 4.5, "steps": 30, "sampler": "dpmpp_2m", "scheduler": "karras"})
     ks = g["18"]["inputs"]
     assert (ks["seed"], ks["cfg"], ks["steps"], ks["sampler_name"], ks["scheduler"]) == (42, 4.5, 30, "dpmpp_2m", "karras")
     assert g["1"]["inputs"]["ckpt_name"] == "sdxl_base.safetensors"
@@ -35,10 +35,11 @@ def test_seed_from_a_seed_node():
 
 
 def test_dmd2_off_and_on():
+    from app.families import DMD2
     g = graph()
-    off = workflow.build(g, dmd2=False)
+    off = workflow.build(g, loras=[{"lora": DMD2, "file": None, "on": False}])
     assert "100" not in off and off["6"]["inputs"]["model"] == ["1", 0]   # the chain skips the removed LoRA
-    on = workflow.build(off, dmd2=True, dmd2_lora="dmd2_x.safetensors")
+    on = workflow.build(off, loras=[{"lora": DMD2, "file": "dmd2_x.safetensors", "on": True}])
     new = [k for k, n in on.items() if n["class_type"] == "LoraLoaderModelOnly"]
     assert len(new) == 1 and on["6"]["inputs"]["model"] == [new[0], 0] and on[new[0]]["inputs"]["model"] == ["1", 0]
 
@@ -78,7 +79,7 @@ def test_plan_skips_seeds_that_exist(env):
     p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "123456, 987654, 5"})
     assert p["exist"] == [123456, 987654] and [j["seed"] for j in p["send"]] == [5]
     # a different cfg makes them new jobs
-    p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "123456, 987654", "cfg": 2.0})
+    p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "123456, 987654", "settings": {"cfg": 2.0}})
     assert p["exist"] == [] and len(p["send"]) == 2
 
 
@@ -118,11 +119,11 @@ def test_dmd2_off_from_template_and_on_needs_comfy(env):
     root, fc, client = env
     c = db.connect()
     row = _template()
-    p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "9", "dmd2": False, "cfg": 5.0, "steps": 30})
+    p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "9", "loras": {"dmd2": False}, "settings": {"cfg": 5.0, "steps": 30}}, client)
     g = p["send"][0]["graph"]
     assert not any("dmd2" in str(n["inputs"].get("lora_name", "")) for n in g.values())
     norow = c.execute("SELECT * FROM images WHERE lora_names='' AND has_meta=1").fetchone()
-    p = generate.plan(c, norow, {"seed_mode": "list", "seed_spec": "9", "dmd2": True}, client)
+    p = generate.plan(c, norow, {"seed_mode": "list", "seed_spec": "9", "loras": {"dmd2": True}}, client)
     assert any("dmd2" in str(n["inputs"].get("lora_name", "")) for n in p["send"][0]["graph"].values())
 
 
@@ -135,10 +136,13 @@ def test_comfy_rejection_is_reported(env):
 
 def test_template_info_lists_options(env):
     root, fc, client = env
-    info = generate.template_info(_template(), client)
-    assert info["comfy"]["ok"] and "karras" in info["comfy"]["schedulers"] and info["has_dmd2"] and info["dmd2_available"]
-    assert info["loras"][0]["dmd2"] and info["can_change_model"]
-    dead = generate.template_info(_template(), comfy.Client("http://127.0.0.1:9"))
+    info = generate.template_info(db.connect(), _template(), client)
+    sched = next(s for s in info["settings"] if s["key"] == "scheduler")
+    assert info["comfy"]["ok"] and "karras" in sched["options"] and info["loras"] == [{"key": "dmd2", "label": "DMD2", "on": True,
+                                                                                         "file": "dmd2_sdxl_4step_lora_fp16.safetensors"}]
+    assert info["family"] == "sdxl" and info["models"][0]["label"] == "SDXL" and info["workflow"] == "own"
+    assert {s["key"] for s in info["settings"]} == {"sampler", "scheduler", "cfg", "steps"}
+    dead = generate.template_info(db.connect(), _template(), comfy.Client("http://127.0.0.1:9"))
     assert not dead["comfy"]["ok"] and "not reachable" in dead["comfy"]["error"]
 
 
@@ -158,7 +162,7 @@ def test_same_seed_with_other_settings(env):
     c = db.connect()
     row = _template()
     assert generate.plan(c, row, {"seed_mode": "same"})["exist"] == [123456]           # unchanged: already there
-    p = generate.plan(c, row, {"seed_mode": "same", "cfg": 1.5})
+    p = generate.plan(c, row, {"seed_mode": "same", "settings": {"cfg": 1.5}})
     assert [j["seed"] for j in p["send"]] == [123456]
 
 
@@ -173,9 +177,9 @@ def test_running_task_as_template_and_cancel(env):
         time.sleep(0.05)
     pid, g = client.running()
     row = generate.task_row(client, pid)
-    info = generate.template_info(row, client)
+    info = generate.template_info(c, row, client)
     assert info["seed"] == 4000 and info["task_id"] == pid and info["image_id"] is None
-    p = generate.plan(c, row, {"seed_mode": "same", "cfg": 2.5})
+    p = generate.plan(c, row, {"seed_mode": "same", "settings": {"cfg": 2.5}})
     assert [j["seed"] for j in p["send"]] == [4000]
     client.interrupt(pid)
     for _ in range(100):

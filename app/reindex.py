@@ -10,6 +10,7 @@ from typing import Callable
 from . import comfymeta, db, workflow
 
 SIG_VERSION = "1"
+PARSE_VERSION = "2"  # 2: any sampler layout (SamplerCustomAdvanced...), model family, zeroed-out negatives
 
 
 def reparse_all(log: Callable[[str], None] = print) -> dict:
@@ -44,6 +45,7 @@ def reparse_all(log: Callable[[str], None] = print) -> dict:
     c.execute("DELETE FROM prompts WHERE hash NOT IN (SELECT DISTINCT prompt_hash FROM images WHERE prompt_hash IS NOT NULL)")
     db.set_setting(c, "hash_version", comfymeta.HASH_VERSION)
     db.set_setting(c, "sig_version", SIG_VERSION)
+    db.set_setting(c, "parse_version", PARSE_VERSION)
     c.commit()
     log("reparse done: " + ", ".join(f"{k}={v}" for k, v in stats.items()) + f", aliases carried={len(carried)}")
     return stats
@@ -57,10 +59,14 @@ def migrate(log: Callable[[str], None] = print) -> None:
     if not has_images:
         db.set_setting(c, "hash_version", comfymeta.HASH_VERSION)
         db.set_setting(c, "sig_version", SIG_VERSION)
+        db.set_setting(c, "parse_version", PARSE_VERSION)
         c.commit()
         return
     if current != str(comfymeta.HASH_VERSION):
         log(f"prompt hash version {current or 1} -> {comfymeta.HASH_VERSION}: re-parsing stored graphs")
+        reparse_all(log)
+    elif db.get_setting(c, "parse_version") != PARSE_VERSION:
+        log("parser updated: re-parsing stored graphs")
         reparse_all(log)
     elif db.get_setting(c, "sig_version") != SIG_VERSION:
         log("computing generation signatures from stored graphs")
@@ -68,3 +74,24 @@ def migrate(log: Callable[[str], None] = print) -> None:
             c.execute("UPDATE images SET gen_sig=? WHERE id=?", (workflow.signature(json.loads(r["graph_json"])), r["id"]))
         db.set_setting(c, "sig_version", SIG_VERSION)
         c.commit()
+
+
+def relocate(root, log: Callable[[str], None] = print) -> int:
+    """The images folder moved (e.g. IMAGES_DIR -> COMFYUI_DIR/output): point the stored paths at it
+    when the files are there, instead of hashing everything again as "moved"."""
+    from pathlib import Path
+    c = db.connect()
+    new = str(root).rstrip("/")
+    old = db.get_setting(c, "scan_root")
+    n = 0
+    if old and old != new and Path(new).is_dir():
+        rows = c.execute("SELECT id, path FROM images WHERE path LIKE ?", (old + "/%",)).fetchall()
+        sample = rows[:20]
+        if sample and all(Path(new + r["path"][len(old):]).exists() for r in sample):
+            for r in rows:
+                c.execute("UPDATE images SET path=? WHERE id=?", (new + r["path"][len(old):], r["id"]))
+            n = len(rows)
+            log(f"images folder moved: {old} -> {new}, {n} paths updated")
+    db.set_setting(c, "scan_root", new)
+    c.commit()
+    return n

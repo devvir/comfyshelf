@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .. import comfy, comfymeta, context, db, generate, jobs, live
+from .. import comfy, comfymeta, context, db, generate, jobs, live, shelf
 
 router = APIRouter()
 
@@ -14,11 +14,11 @@ class GenIn(BaseModel):
     image_id: int | None = None
     task_id: str | None = None  # a ComfyUI task (e.g. the running one) instead of an image
     model: str | None = None
-    cfg: float | None = None
-    steps: int | None = None
-    sampler: str | None = None
-    scheduler: str | None = None
-    dmd2: bool | None = None
+    workflow: str | None = None  # "own" (the image's) or a shelf workflow of the model's family
+    prompt: dict[str, str] | None = None  # positive | g, l; negative
+    size: list[int] | None = None
+    settings: dict[str, float | int | str | None] = {}  # cfg, steps, sampler, scheduler, guidance, shift
+    loras: dict[str, bool] = {}  # the family's optional LoRAs, on or off
     seed_mode: str = "list"     # same | random | list
     seed_spec: str = ""
     count: int = 10
@@ -44,14 +44,60 @@ def _errors(fn):
         raise HTTPException(502, str(e))
 
 
+class FileIn(BaseModel):
+    family: str
+    name: str      # the workflow
+    node: str
+    key: str
+    use: str       # one of your files
+
+
+class LoraFileIn(BaseModel):
+    wanted: str
+    use: str | None = None  # None: forget
+
+
+@router.get("/api/workflows")
+def workflows_overview():
+    """The Workflows tab: every family's workflows, the files they need, the optional LoRAs."""
+    return _errors(lambda: shelf.overview(db.connect(), context.comfy_client, context.shelf))
+
+
+@router.put("/api/workflows/file")
+def workflow_file(body: FileIn):
+    """A workflow should use this file of yours (written into the workflow file)."""
+    return _errors(lambda: (shelf.fix_file(context.shelf, body.family, body.name, body.node, body.key, body.use), {"ok": True})[1])
+
+
+@router.put("/api/workflows/lora")
+def lora_file(body: LoraFileIn):
+    """A family's optional LoRA is this file of yours."""
+    shelf.set_lora_file(db.connect(), body.wanted, body.use)
+    return {"ok": True}
+
+
+@router.get("/api/comfy/task/{prompt_id}")
+def comfy_task(prompt_id: str):
+    """A ComfyUI task's settings and prompts (the side panel's view of the running task)."""
+    def run():
+        g = context.comfy_client.graph_of(prompt_id)
+        if not g:
+            raise generate.GenError("that task is no longer in ComfyUI")
+        c = db.connect()
+        m = comfymeta.parse_graph(g)
+        return {**live.summary(c, g), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"],
+                "family_label": shelf.families.label(m["family"])}
+    return _errors(run)
+
+
 @router.get("/api/gen/template")
-def gen_template(image: int | None = None, prompt: str | None = None, task: str | None = None):
-    """Settings a new task starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task."""
+def gen_template(image: int | None = None, prompt: str | None = None, task: str | None = None, model: str = "", workflow: str = "",
+                 shelf_first: bool = False):
+    """What a new task starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task;
+    with model (and workflow), another model and the workflow it uses."""
     def run():
         c = db.connect()
-        info = generate.template_info(_template(c, image, prompt, task), context.comfy_client)
-        info["prompt_alias"] = db.prompt_aliases(c).get(info["prompt_hash"])
-        return info
+        return generate.template_info(c, _template(c, image, prompt, task), context.comfy_client, context.shelf, model or None, workflow or None, shelf_first)
     return _errors(run)
 
 
@@ -59,7 +105,7 @@ def gen_template(image: int | None = None, prompt: str | None = None, task: str 
 def gen_plan(body: GenIn):
     def run():
         c = db.connect()
-        p = generate.plan(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client)
+        p = generate.plan(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client, context.shelf)
         return {"send": len(p["send"]), "seeds": [j["seed"] for j in p["send"][:30]], "exist": len(p["exist"]),
                 "exist_seeds": p["exist"][:30], "queued": len(p["queued"]), "edits": p["edits"]}
     return _errors(run)
@@ -69,7 +115,7 @@ def gen_plan(body: GenIn):
 def gen_submit(body: GenIn):
     def run():
         c = db.connect()
-        return generate.submit(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client)
+        return generate.submit(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client, context.shelf)
     return _errors(run)
 
 

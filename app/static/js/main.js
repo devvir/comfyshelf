@@ -2,7 +2,8 @@
 import { st } from './state.js';
 import { initLayout } from './layout.js';
 import { loadFacets } from './filters.js';
-import { showTab } from './tabs.js';
+import { showTab, markWorkflows } from './tabs.js';
+import { api } from './util.js';
 import { pollJobs } from './jobs.js';
 import { pollComfy } from './comfy.js';
 import './keys.js';
@@ -10,4 +11,5 @@ import './keys.js';
 initLayout();
 loadFacets().then(() => showTab(st.tab));
 pollJobs();
+api('/api/workflows').then(markWorkflows).catch(() => {});  // the ⚠ on the Workflows tab
 pollComfy();

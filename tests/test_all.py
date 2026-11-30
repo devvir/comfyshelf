@@ -242,3 +242,16 @@ def test_migration_from_positive_only_hash(lib):
     assert c.execute("SELECT alias FROM prompts WHERE hash=?", (real,)).fetchone()[0] == "walk"
     assert c.execute("SELECT COUNT(*) FROM prompts WHERE hash LIKE 'old%'").fetchone()[0] == 0
     assert db.get_setting(c, "hash_version") == str(comfymeta.HASH_VERSION)
+
+
+def test_images_folder_moved(lib, tmp_path):
+    from app import reindex
+    scanner.scan([lib], [], log=lambda *_: None)
+    reindex.relocate(lib, log=lambda *_: None)  # remembers where the images are
+    new = tmp_path / "comfyui" / "output"
+    new.parent.mkdir(parents=True)
+    lib.rename(new)
+    assert reindex.relocate(new, log=lambda *_: None) == 29
+    c = db.connect()
+    assert all(r[0].startswith(str(new)) for r in c.execute("SELECT path FROM images"))
+    assert scanner.scan([new], [], log=lambda *_: None)["unchanged"] == 29

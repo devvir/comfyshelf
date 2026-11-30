@@ -1,62 +1,121 @@
 // The "New task" window: settings, seeds, the plan (what is new) and queueing in ComfyUI.
-import { $, esc, num, api, jpost, toast, errText } from './util.js';
+import { $, esc, api, jpost, toast, errText } from './util.js';
+import { showTab } from './tabs.js';
 import { pollComfy } from './comfy.js';
 import { previewUrl, autoOpenPreview } from './preview.js';
 
-const G = { t: null, ctl: null, seedPicked: false };
+const G = { src: null, t: null, ctl: null, seedPicked: false };
 let planT;
 export const genOpen = () => $('#gen').classList.contains('open');
-const optList = (arr, cur) => (arr.includes(cur) || cur == null ? arr : [cur, ...arr]).map(v => `<option ${v === cur ? 'selected' : ''} value="${esc(v)}">${esc(v)}</option>`).join('');
+const opt = (v, cur, label = v, extra = '') => `<option ${v === cur ? 'selected' : ''} value="${esc(v)}" ${extra}>${esc(label)}</option>`;
+const optList = (arr, cur) => (arr.includes(cur) || cur == null ? arr : [cur, ...arr]).map(v => opt(v, cur)).join('');
 const fail = e => { const m = esc(typeof e === 'string' ? e : errText(e)); $('#gplan').innerHTML = `<div style="color:var(--bad)" title="${m}">${m}</div><small></small>`; };
+const muted = t => `<small style="color:var(--muted)">${t}</small>`;
+const val = id => $('#' + id)?.value ?? '';
 
-export async function openGen(src) {  // src: {image: id}, {prompt: hash | "alias:name"} or {task: ComfyUI prompt_id}
-  $('#gbody').innerHTML = '<p style="color:var(--muted)">Loading…</p>'; $('#gplan').textContent = ''; $('#gsub').textContent = '';
+// the prompt as typed now, to carry over when another model or workflow reloads the window
+function promptNow() {
+  if (!G.t) return null;
+  const p = G.t.prompt;
+  if (!p.editable) return null;
+  const neg = $('#g_neg') ? val('g_neg') : G.neg ?? p.negative;
+  return p.kind === 'gl' ? { g: val('g_g'), l: val('g_l'), negative: neg } : { positive: val('g_pos'), negative: neg };
+}
+
+// src: {image: id}, {prompt: hash | "alias:name"} or {task: ComfyUI prompt_id}; model/workflow: another model and its workflow
+export async function openGen(src, model = '', workflow = '', shelfFirst = false) {
+  const again = G.t && genOpen() && G.src === src;
+  const keep = again ? { seeds: seedsNow(), prompt: promptNow(), picked: G.seedPicked } : null;
+  G.src = src;
+  $('#gplan').textContent = ''; $('#gsub').textContent = '';
   $('#gsend').disabled = true; $('#gsend').textContent = 'Queue';
+  if (!again) $('#gbody').innerHTML = '<p style="color:var(--muted)">Loading…</p>';
   $('#gen').classList.add('open');
   let t;
-  try { t = await api('/api/gen/template?' + new URLSearchParams(src)); }
+  try { t = await api('/api/gen/template?' + new URLSearchParams({ ...src, model, workflow, shelf_first: shelfFirst })); }
   catch (e) { $('#gbody').innerHTML = `<div class="warnbox">${esc(errText(e))}</div>`; return; }
-  G.t = t; G.seedPicked = false;
-  const d2 = t.loras.find(l => l.dmd2);
+  if (keep?.prompt) carryPrompt(t.prompt, keep.prompt);
+  G.t = t; G.seedPicked = !!keep?.picked; G.neg = t.prompt.negative;
   $('#gsub').textContent = t.task_id ? 'from the running task' : `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   $('#gbody').innerHTML = `<div>
-      <div class="src"><img src="${t.thumb || previewUrl()}" alt=""><div style="font-size:13px;line-height:1.6">${esc(t.model)}<br>seed ${t.seed} · CFG ${num(t.cfg)} · ${t.steps} steps<br>${esc(t.sampler)} | ${esc(t.scheduler)}</div></div>
-      <h4>Positive</h4><div class="txt">${esc(t.positive)}</div>
-      <h4>Negative</h4><div class="txt">${esc(t.negative || '—')}</div>
-      <h4>LoRAs</h4>${t.loras.filter(l => !l.dmd2).map(l => `<div class="lora">${esc(l.name)} <small style="color:var(--muted)">${num(l.strength)}</small></div>`).join('') || '<div class="lora" style="color:var(--muted)">none besides DMD2</div>'}
-      <label class="lora"><input type="checkbox" id="g_dmd2" ${t.has_dmd2 ? 'checked' : ''} ${t.dmd2_available ? '' : 'disabled'} style="min-height:0"> DMD2 ${d2 ? `<small style="color:var(--muted)">${esc(d2.name)}</small>` : t.dmd2_available ? '' : '<small style="color:var(--muted)">(no DMD2 LoRA in ComfyUI)</small>'}</label>
+      <div class="src"><img src="${t.thumb || previewUrl()}" alt=""><div style="font-size:13px;line-height:1.6">seed ${t.seed ?? '—'}</div></div>
+      ${promptHtml(t)}
+      ${t.loras.length ? `<h4>LoRAs</h4>${t.loras.map(l => `<label class="lora"><input type="checkbox" data-lora="${esc(l.key)}" ${l.on ? 'checked' : ''}
+        ${l.file || l.on ? '' : 'disabled'} style="min-height:0"> ${esc(l.label)} ${l.file ? '' : muted('not downloaded')}</label>`).join('')}` : ''}
     </div>
     <div class="form">
       ${t.comfy.ok ? '' : `<div class="warnbox">${esc(t.comfy.error)}</div>`}
-      <label for="g_model">Model</label><select id="g_model" ${t.can_change_model ? '' : 'disabled title="No checkpoint loader in this workflow"'}>${optList(t.comfy.checkpoints || [], t.model_file)}</select>
-      <label for="g_sampler">Sampler</label><select id="g_sampler">${optList(t.comfy.samplers || [], t.sampler)}</select>
-      <label for="g_scheduler">Scheduler</label><select id="g_scheduler">${optList(t.comfy.schedulers || [], t.scheduler)}</select>
-      <label for="g_cfg">CFG</label><input id="g_cfg" type="number" step="0.1" min="0" value="${t.cfg}">
-      <label for="g_steps">Steps</label><input id="g_steps" type="number" step="1" min="1" value="${t.steps}">
-      <div class="seeds" role="radiogroup" aria-label="Seeds">
+      ${t.problem ? `<div class="warnbox">${esc(t.problem)}</div>` : ''}
+      ${t.missing.length ? `<div class="warnbox">Missing: ${t.missing.map(m => esc(m.file)).join(', ')} · <a href="#" data-tab-go="workflows">Workflows</a></div>` : ''}
+      <label for="g_model">Model</label><select id="g_model">${t.models.map(g => `<optgroup label="${esc(g.label)}">${g.files.map(f =>
+        opt(f, t.model, f.replace(/^.*[\\/]/, ''), `data-family="${esc(g.family)}"`)).join('')}</optgroup>`).join('') || opt(t.model, t.model)}</select>
+      <label for="g_wf">Workflow</label><select id="g_wf" ${t.workflows.length < 2 ? 'disabled' : ''}>${t.workflows.map(w =>
+        opt(w.name, t.workflow, w.name === 'own' ? "This image's" : w.name + (w.error ? ' (needs fixing)' : ''), w.error ? 'disabled' : '')).join('')}</select>
+      ${t.resizable ? `<label for="g_w">Size</label><span class="wh"><input id="g_w" type="number" step="16" min="64" value="${t.size[0]}"> ×
+        <input id="g_h" type="number" step="16" min="64" value="${t.size[1]}"></span>` : ''}
+      ${t.settings.map(s => `<label for="g_${s.key}">${esc(s.label)}</label>${s.type === 'select'
+        ? `<select id="g_${s.key}" data-set="${s.key}">${optList(s.options || [], s.value)}</select>`
+        : `<input id="g_${s.key}" data-set="${s.key}" data-type="${s.type}" type="number" step="${s.type === 'int' ? 1 : 0.05}" min="0" value="${s.value ?? ''}">`}`).join('')}
+      ${t.seedable ? `<div class="seeds" role="radiogroup" aria-label="Seeds">
         <label class="nofield"><input type="radio" name="gseed" value="same" id="g_same" disabled> <span>This same seed (${t.seed})</span></label>
         <label><input type="radio" name="gseed" value="random" id="g_rnd" checked> <input type="number" id="g_random" min="1" max="1000" value="10"> random seeds</label>
         <label><input type="radio" name="gseed" value="list"> <input type="text" id="g_list" placeholder="1-100, 250" value="1-100" autocomplete="off"> range</label>
-        <small style="color:var(--muted)">Done tasks are skipped</small>
-      </div>
+        ${muted('Done tasks are skipped')}
+      </div>` : `<div class="seeds">${muted('No seed in this workflow: one task')}</div>`}
     </div>`;
+  const ks = keep?.seeds;
+  if (ks && t.seedable) { const r = $(`input[name=gseed][value=${ks.mode}]`); if (r && !r.disabled) r.checked = true; $('#g_random').value = ks.count; $('#g_list').value = ks.spec; }
+  syncSame();
   plan();
 }
 
-function req() {
-  const t = G.t, v = id => $('#' + id).value;
-  return { image_id: t.image_id, task_id: t.task_id, model: t.can_change_model ? v('g_model') : null, sampler: v('g_sampler'), scheduler: v('g_scheduler'),
-    cfg: parseFloat(v('g_cfg')), steps: parseInt(v('g_steps'), 10), dmd2: $('#g_dmd2').checked,
-    seed_mode: $('input[name=gseed]:checked').value, seed_spec: v('g_list'), count: parseInt(v('g_random'), 10) || 1 };
+// the typed prompt into the new window's shape (single text or G/L)
+function carryPrompt(p, was) {
+  if (!p.editable) return;
+  const text = was.positive ?? (was.g === was.l || !was.l ? was.g : `${was.g}, ${was.l}`);
+  if (p.kind === 'gl') { p.g = was.g ?? text; p.l = was.l ?? text; } else p.positive = text;
+  p.negative = was.negative ?? p.negative;
 }
-// "this same seed" only makes sense once a setting differs; it's picked then, unless a seed option was chosen by hand
+
+function promptHtml(t) {
+  const p = t.prompt;
+  if (!p.editable) return `<h4>Prompt ${muted('built from several nodes')}</h4><div class="txt">${esc(p.positive)}</div>`;
+  const ta = (id, v, rows = 5) => `<textarea id="${id}" rows="${rows}" spellcheck="false">${esc(v)}</textarea>`;
+  return (p.kind === 'gl' ? `<h4>Prompt G</h4>${ta('g_g', p.g, 4)}<h4>Prompt L</h4>${ta('g_l', p.l, 3)}` : `<h4>Prompt</h4>${ta('g_pos', p.positive)}`)
+    + (p.negative_used ? `<h4>Negative</h4>${ta('g_neg', p.negative, 2)}` : `<h4>Negative ${muted(`not used by ${esc(t.family_label)}`)}</h4>`);
+}
+
+function seedsNow() {
+  const r = $('input[name=gseed]:checked');
+  return r ? { mode: r.value, count: $('#g_random').value, spec: $('#g_list').value } : null;
+}
+function settingsNow() {
+  const out = {};
+  document.querySelectorAll('#gbody [data-set]').forEach(el => {
+    out[el.dataset.set] = el.tagName === 'SELECT' ? el.value : el.dataset.type === 'int' ? parseInt(el.value, 10) : parseFloat(el.value);
+  });
+  return out;
+}
+function lorasNow() {
+  return Object.fromEntries([...document.querySelectorAll('#gbody [data-lora]')].map(el => [el.dataset.lora, el.checked]));
+}
+function req() {
+  const t = G.t, seeds = seedsNow() || { mode: 'same', count: 1, spec: '' };
+  return { image_id: t.image_id, task_id: t.task_id, model: val('g_model') || t.model, workflow: t.workflow,
+    prompt: promptNow(), size: t.resizable ? [parseInt(val('g_w'), 10), parseInt(val('g_h'), 10)] : null,
+    settings: settingsNow(), loras: lorasNow(),
+    seed_mode: seeds.mode, seed_spec: seeds.spec, count: parseInt(seeds.count, 10) || 1 };
+}
+// "this same seed" only makes sense once something differs from the image; it's picked then, unless a seed option was chosen by hand
 function changed() {
-  const t = G.t, r = req();
-  return (t.can_change_model && r.model !== t.model_file) || r.sampler !== t.sampler || r.scheduler !== t.scheduler
-    || r.cfg !== t.cfg || r.steps !== t.steps || r.dmd2 !== t.has_dmd2;
+  const t = G.t, r = req(), p = t.prompt, now = r.prompt;
+  const promptChanged = now && (p.kind === 'gl' ? now.g !== p.g || now.l !== p.l : now.positive !== p.positive) || (now && p.negative_used && now.negative !== p.negative);
+  return t.workflow !== 'own' || promptChanged || (r.size && (r.size[0] !== t.size[0] || r.size[1] !== t.size[1]))
+    || t.settings.some(s => r.settings[s.key] !== s.value) || t.loras.some(l => r.loras[l.key] !== l.on);
 }
 function syncSame() {
   const ch = changed(), same = $('#g_same');
+  if (!same) return;
   if (ch && same.disabled && !G.seedPicked) same.checked = true;
   same.disabled = !ch;
   if (!ch && same.checked) $('#g_rnd').checked = true;
@@ -81,13 +140,20 @@ async function plan() {
 }
 
 const body = $('#gbody');
-body.addEventListener('change', e => {
+body.addEventListener('change', async e => {
+  // another model may mean another family and workflow; away from the image's own workflow, stay away
+  if (e.target.id === 'g_model') return openGen(G.src, e.target.value, '', G.t.workflow !== 'own');
+  if (e.target.id === 'g_wf') return openGen(G.src, val('g_model'), e.target.value);
   if (e.target.name === 'gseed') G.seedPicked = true;
   if (e.target.matches('.seeds input[type=number],.seeds input[type=text]')) return;
   syncSame();
-  if (!e.target.matches('input[type=number],input[type=text]')) planSoon();  // text fields already re-planned on input; a re-plan on blur would race the Queue click
+  if (!e.target.matches('input[type=number],input[type=text],textarea')) planSoon();  // text fields already re-planned on input; a re-plan on blur would race the Queue click
 });
-body.addEventListener('input', e => { if (e.target.matches('input[type=number],input[type=text]')) { if (!e.target.closest('.seeds')) syncSame(); planSoon(); } });
+body.addEventListener('click', e => {
+  const go = e.target.closest('[data-tab-go]'); if (!go) return;
+  e.preventDefault(); closeGen(); showTab(go.dataset.tabGo);
+});
+body.addEventListener('input', e => { if (e.target.matches('input[type=number],input[type=text],textarea')) { if (!e.target.closest('.seeds')) syncSame(); planSoon(); } });
 body.addEventListener('focusin', e => {  // typing in a seed field picks its option
   const l = e.target.closest('.seeds label'), radio = l?.querySelector('[type=radio]');
   if (radio && e.target !== radio && !radio.checked) { radio.checked = true; G.seedPicked = true; planSoon(); }

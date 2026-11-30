@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from fastapi import Query
 
-from . import db
+from . import anatomy, db
 from .context import rel
 
 # filter param -> images column (prompt and lora have their own rules below)
@@ -82,7 +82,7 @@ def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), 
 
 
 # a card needs only these; prompts, the graph and file details load when an image is opened
-CARD_COLS = "id, sha256, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error"
+CARD_COLS = "id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error"
 
 
 def card(r, aliases: dict, prompt_aliases: dict) -> dict:
@@ -95,4 +95,5 @@ def card(r, aliases: dict, prompt_aliases: dict) -> dict:
         "seed": r["seed"], "steps": r["steps"], "cfg": r["cfg"], "sampler": r["sampler"], "scheduler": r["scheduler"],
         "prompt_hash": r["prompt_hash"], "prompt_alias": prompt_aliases.get(r["prompt_hash"] or ""),
         "has_meta": r["has_meta"], "parse_error": r["parse_error"],
+        "family": r["family"], "family_label": anatomy.label(r["family"]) if r["family"] else None,
     }

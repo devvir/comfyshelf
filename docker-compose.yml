@@ -11,7 +11,7 @@ services:
     network_mode: host
     environment:
       # paths inside the container; the host paths are the volumes below
-      SCAN_DIRS: /images
+      COMFYUI_DIR: /comfyui
       APP_DATA_DIR: /data
       APP_HOST: 127.0.0.1
       APP_PORT: ${PORT:-8765}
@@ -19,6 +19,7 @@ services:
     volumes:
       # the code runs from the repo: after `git pull` the server reloads by itself
       - ./app:/srv/app:ro
-      - ${IMAGES_DIR:?set IMAGES_DIR in .env}:/images
+      # ComfyUI's folder: images in output/, ComfyShelf's workflows in user/default/workflows/shelf/
+      - ${COMFYUI_DIR:?set COMFYUI_DIR in .env}:/comfyui
       - ${DATA_DIR:-./data}:/data
     restart: unless-stopped

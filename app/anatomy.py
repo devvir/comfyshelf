@@ -1,0 +1,279 @@
+"""What a text-to-image workflow is made of, whatever the model family.
+
+Families wire their graphs differently: SD and SDXL put every setting on one KSampler; Flux
+adds a FluxGuidance node; ComfyUI's Chroma template uses SamplerCustomAdvanced with a
+RandomNoise (seed), KSamplerSelect (sampler), BasicScheduler (scheduler, steps) and CFGGuider
+(cfg); Z-Image adds ModelSamplingAuraFlow (shift) in front of a KSampler. Instead of a list of
+known workflows, the graph is walked from its sampler and each setting is located where it
+actually lives: a Slot, the (node, input) holding its literal value, past primitive/seed nodes.
+New jobs change those slots and nothing else, so the workflow stays what it was.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from .comfymeta import CONDITIONING_FOLLOW, STRING_KEYS, Graph, ParseError, _is_link
+from .families import CLIP_TYPES, label, of_file as family_of_file  # noqa: F401 (re-exported)
+
+SAMPLERS = ("KSampler", "KSamplerAdvanced", "SamplerCustomAdvanced", "SamplerCustom")
+LITERAL_KEYS = ("value", "seed", "noise_seed", "int", "float", "number") + STRING_KEYS
+MODEL_KEYS = ("ckpt_name", "unet_name")
+
+
+
+EXTRAS = re.compile(r"LoadImage|ControlNet|IPAdapter|VAEEncode|Inpaint|InstantID|PuLID|Redux|StyleModel|ReferenceLatent", re.I)
+
+
+@dataclass(frozen=True)
+class Slot:
+    node: str
+    key: str
+
+
+class Anatomy:
+    def __init__(self, graph: dict):
+        self.graph = graph
+        self.g = Graph(graph)
+        self.nodes = self.g.nodes
+        ks = sorted((k for k, n in self.nodes.items() if n["class_type"] in SAMPLERS), key=lambda x: (len(x), x))
+        if not ks:
+            raise ParseError("no sampler (KSampler or SamplerCustom) in the graph")
+        self.warnings = [f"{len(ks)} samplers found, used node {ks[0]}"] if len(ks) > 1 else []
+        self.sampler = ks[0]
+        self.slots: dict[str, Slot] = {}
+        self.model_link = self.positive_link = self.negative_link = None
+        node = self.nodes[self.sampler]
+        if node["class_type"] == "SamplerCustomAdvanced":
+            self._custom_advanced(node["inputs"])
+        else:  # KSampler, KSamplerAdvanced, SamplerCustom: everything (or most) on the node itself
+            inp = node["inputs"]
+            self.model_link, self.positive_link, self.negative_link = inp.get("model"), inp.get("positive"), inp.get("negative")
+            for name, keys in (("seed", ("seed", "noise_seed")), ("steps", ("steps",)), ("cfg", ("cfg",)),
+                               ("sampler", ("sampler_name",)), ("scheduler", ("scheduler",)), ("denoise", ("denoise",))):
+                self._put(name, self.sampler, keys)
+            if _is_link(inp.get("sampler")):
+                self._put("sampler", self._id(inp["sampler"]), ("sampler_name",))
+            if _is_link(inp.get("sigmas")):
+                self._sigmas(inp["sigmas"])
+        self._guidance()
+        self.chain = self._model_chain()
+        self.loader = self._loader()
+        self._shift()
+        self.family = self._family()
+        self.text = {"positive": self._text(self.positive_link, "positive"), "negative": self._text(self.negative_link, "negative")}
+        self.size = self._size()
+
+    # ---------- finding slots
+    def _id(self, link) -> str:
+        return str(link[0])
+
+    def slot(self, nid: str, key: str) -> Slot | None:
+        """Where the value of this input is set: here, or on the primitive/seed node it comes from."""
+        for _ in range(10):
+            n = self.nodes.get(nid)
+            if not n or key not in n.get("inputs", {}):
+                return None
+            v = n["inputs"][key]
+            if not _is_link(v):
+                return Slot(nid, key)
+            up = self.nodes.get(self._id(v))
+            if not up or up["class_type"] == "StringConcatenate":  # built from several values: no one place to set it
+                return None
+            k2 = next((k for k in (key,) + LITERAL_KEYS if k in up.get("inputs", {})), None)
+            if k2 is None:
+                return None
+            nid, key = self._id(v), k2
+        return None
+
+    def _put(self, name: str, nid: str, keys: tuple[str, ...]) -> None:
+        for k in keys:
+            s = self.slot(nid, k)
+            if s:
+                self.slots[name] = s
+                return
+
+    def _custom_advanced(self, inp: dict) -> None:
+        """SamplerCustomAdvanced: noise, guider, sampler and sigmas each come from their own node."""
+        if _is_link(inp.get("noise")):
+            self._put("seed", self._id(inp["noise"]), ("noise_seed", "seed"))
+        if _is_link(inp.get("guider")):
+            gid = self._id(inp["guider"])
+            gi = self.nodes.get(gid, {}).get("inputs", {})
+            self.model_link = gi.get("model")
+            self.positive_link = next((gi[k] for k in ("positive", "conditioning", "cond1") if _is_link(gi.get(k))), None)
+            self.negative_link = gi.get("negative")
+            self._put("cfg", gid, ("cfg", "cfg_conds"))
+        if _is_link(inp.get("sampler")):
+            self._put("sampler", self._id(inp["sampler"]), ("sampler_name",))
+        if _is_link(inp.get("sigmas")):
+            self._sigmas(inp["sigmas"])
+
+    def _sigmas(self, link) -> None:
+        """BasicScheduler and friends: scheduler, steps, denoise (past SplitSigmas and the like)."""
+        for _ in range(10):
+            nid = self._id(link)
+            inp = self.nodes.get(nid, {}).get("inputs", {})
+            if "steps" in inp or "scheduler" in inp:
+                self._put("steps", nid, ("steps",))
+                self._put("scheduler", nid, ("scheduler",))
+                self._put("denoise", nid, ("denoise",))
+                if self.model_link is None and _is_link(inp.get("model")):
+                    self.model_link = inp["model"]
+                return
+            if not _is_link(inp.get("sigmas")):
+                return
+            link = inp["sigmas"]
+
+    def _guidance(self) -> None:
+        """Flux-style distilled guidance: a FluxGuidance node on the positive conditioning."""
+        cur, seen = self.positive_link, set()
+        while _is_link(cur) and self._id(cur) not in seen:
+            nid = self._id(cur)
+            seen.add(nid)
+            n = self.nodes.get(nid, {})
+            inp = n.get("inputs", {})
+            if "guidance" in inp:
+                self._put("guidance", nid, ("guidance",))
+                return
+            cur = next((inp[k] for k in ("positive",) + CONDITIONING_FOLLOW if _is_link(inp.get(k))), None)
+
+    def _model_chain(self) -> list[str]:
+        """Node ids from the sampler's model input back to the loader (sampler side first)."""
+        out, cur = [], self.model_link
+        while _is_link(cur) and self._id(cur) not in out:
+            nid = self._id(cur)
+            out.append(nid)
+            inp = self.nodes.get(nid, {}).get("inputs", {})
+            if any(isinstance(inp.get(k), str) for k in MODEL_KEYS):
+                break
+            cur = inp.get("model")
+        return out
+
+    def _loader(self) -> Slot | None:
+        for nid in self.chain:
+            inp = self.nodes[nid].get("inputs", {})
+            for k in MODEL_KEYS:
+                if isinstance(inp.get(k), str):
+                    return Slot(nid, k)
+        return None
+
+    def _shift(self) -> None:
+        for nid in self.chain:  # ModelSamplingAuraFlow / ModelSamplingSD3: one "shift"
+            if self.nodes[nid]["class_type"].startswith("ModelSampling"):
+                self._put("shift", nid, ("shift",))
+
+    def _text(self, link, role: str) -> dict | None:
+        """Where a prompt's words are typed: {"text": Slot} or {"g": Slot, "l": Slot} (SDXL encoder);
+        {} when the workflow makes it empty (ConditioningZeroOut); None when it can't be found or set."""
+        cur, seen = link, set()
+        while _is_link(cur) and self._id(cur) not in seen:
+            nid = self._id(cur)
+            seen.add(nid)
+            n = self.nodes.get(nid, {})
+            inp = n.get("inputs", {})
+            if "text_g" in inp or "text_l" in inp:
+                g, l = self.slot(nid, "text_g"), self.slot(nid, "text_l")
+                return {"g": g, "l": l} if g and l else None
+            if "text" in inp and ("clip" in inp or n["class_type"].startswith("CLIPTextEncode")):
+                s = self.slot(nid, "text")
+                return {"text": s} if s else None
+            if n["class_type"] == "ConditioningZeroOut":
+                return {}
+            cur = next((inp[k] for k in (role,) + CONDITIONING_FOLLOW if _is_link(inp.get(k))), None)
+        return None
+
+    def _size(self) -> dict | None:
+        for nid, n in self.nodes.items():
+            if "Latent" in n["class_type"] and "width" in n.get("inputs", {}):
+                w, h = self.slot(nid, "width"), self.slot(nid, "height")
+                if w and h:
+                    return {"width": w, "height": h}
+        return None
+
+    # ---------- the family
+    def _family(self) -> str:
+        for n in self.nodes.values():  # a text encoder loader says it: CLIPLoader(type="chroma"), DualCLIPLoader(type="flux")...
+            inp = n.get("inputs", {})
+            t = inp.get("type")
+            if "CLIPLoader" not in n["class_type"] or not isinstance(t, str):
+                continue
+            t = t.lower()
+            if t == "lumina2":  # Z-Image and Lumina 2 share the type; the encoder differs (Qwen3 / Gemma)
+                names = " ".join(str(v) for k, v in inp.items() if k.startswith("clip_name")).lower()
+                return "zimage" if "qwen" in names else "lumina2"
+            if t in CLIP_TYPES:
+                return CLIP_TYPES[t]
+        if "guidance" in self.slots:
+            return "flux"  # an all-in-one Flux checkpoint
+        if self.loader and self.loader.key == "ckpt_name":  # SD-style checkpoint with its own CLIP
+            if any(n["class_type"] == "CLIPTextEncodeSDXL" for n in self.nodes.values()):
+                return "sdxl"
+            by_name = family_of_file(self.nodes[self.loader.node]["inputs"][self.loader.key])
+            if by_name in ("sdxl", "sd15"):
+                return by_name
+            w, h = self.latent_size() or (0, 0)
+            return "sdxl" if w * h >= 0.6 * 1024 * 1024 else "sd15" if w * h else "sdxl"
+        return family_of_file(self.model_file) or "other"
+
+    @property
+    def plain(self) -> bool:
+        """A plain text-to-image workflow: one sampler, no input images, ControlNets or adapters."""
+        return not self.warnings and not any(EXTRAS.search(n["class_type"]) for n in self.nodes.values())
+
+    # ---------- reading and writing
+    @property
+    def model_file(self) -> str | None:
+        return self.nodes[self.loader.node]["inputs"][self.loader.key] if self.loader else None
+
+    def value_of(self, s: Slot):
+        return self.nodes[s.node]["inputs"][s.key]
+
+    def value(self, name: str):
+        s = self.slots.get(name)
+        return self.nodes[s.node]["inputs"][s.key] if s else None
+
+    def latent_size(self) -> tuple[int, int] | None:
+        for n in self.nodes.values():
+            i = n.get("inputs", {})
+            if "Latent" in n["class_type"] and isinstance(i.get("width"), int) and isinstance(i.get("height"), int):
+                return i["width"], i["height"]
+        return None
+
+    def set_prompt(self, graph: dict, role: str, words: dict | None) -> bool:
+        """Type a prompt ({"text"} or {"g", "l"}) into this workflow's encoder. False when it has no
+        place for it (a negative the workflow zeroes out)."""
+        slots = self.text.get(role)
+        if slots is None:
+            raise ValueError(f"can't find where this workflow's {role} prompt is typed")
+        if not slots:
+            return False
+        words = words or {}
+        g = words.get("g", words.get("text", "")) or ""
+        l = words.get("l", words.get("text", "")) or ""
+        if "text" in slots:
+            s = slots["text"]
+            graph[s.node]["inputs"][s.key] = words["text"] if "text" in words else (g if not l or l == g else f"{g}, {l}")
+        else:
+            graph[slots["g"].node]["inputs"][slots["g"].key] = g
+            graph[slots["l"].node]["inputs"][slots["l"].key] = l
+        return True
+
+    def set_size(self, graph: dict, width: int, height: int) -> bool:
+        if not self.size:
+            return False
+        graph[self.size["width"].node]["inputs"][self.size["width"].key] = int(width)
+        graph[self.size["height"].node]["inputs"][self.size["height"].key] = int(height)
+        for n in graph.values():  # SDXL's encoder conditions on the size too
+            if n.get("class_type") == "CLIPTextEncodeSDXL":
+                for k, v in (("width", width), ("height", height), ("target_width", width), ("target_height", height)):
+                    if not _is_link(n["inputs"].get(k)):
+                        n["inputs"][k] = int(v)
+        return True
+
+    def set(self, graph: dict, name: str, value) -> None:
+        """Write a setting into a graph with this anatomy (a copy of the analysed one)."""
+        s = self.slots.get(name) if name != "model" else self.loader
+        if s is None:
+            raise ValueError(f"this workflow has no {name} to change")
+        graph[s.node]["inputs"][s.key] = value

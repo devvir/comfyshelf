@@ -24,7 +24,11 @@ OPTIONS = {
     "CheckpointLoaderSimple": {"ckpt_name": ["juggernautXL_ragnarok.safetensors", "cyberrealisticXL_v60.safetensors", "sdxl_base.safetensors"]},
     "KSampler": {"sampler_name": ["euler", "euler_ancestral", "dpmpp_2m", "dpmpp_2m_sde", "lcm"],
                  "scheduler": ["normal", "karras", "exponential", "sgm_uniform", "simple"]},
-    "LoraLoaderModelOnly": {"lora_name": ["dmd2_sdxl_4step_lora_fp16.safetensors", "detail_tweaker.safetensors"]},
+    "LoraLoaderModelOnly": {"lora_name": ["dmd2_sdxl_4step_lora_fp16.safetensors", "detail_tweaker.safetensors", "Chroma/Hyper-Chroma-low-step-LoRA.safetensors"]},
+    "UNETLoader": {"unet_name": ["Chroma/Chroma1-HD.safetensors", "ZImage/z_image_turbo_bf16.safetensors", "Flux/flux1-krea-dev.safetensors"]},
+    "CLIPLoader": {"clip_name": ["t5xxl_fp8_e4m3fn_scaled.safetensors", "qwen_3_4b.safetensors"]},
+    "DualCLIPLoader": {"clip_name1": ["clip_l.safetensors", "t5xxl_fp8_e4m3fn_scaled.safetensors"], "clip_name2": ["clip_l.safetensors", "t5xxl_fp8_e4m3fn_scaled.safetensors"]},
+    "VAELoader": {"vae_name": ["ae.safetensors", "sdxl_vae.safetensors"]},
 }
 
 
