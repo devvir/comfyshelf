@@ -41,6 +41,8 @@ class FakeComfy:
         self.running: tuple[str, dict] | None = None
         self.paused = False  # hold the queue (tests that move jobs)
         self.number = 0
+        self.manager = False  # act as the Queue Manager extension: pending jobs only on /queue_manager/*
+        self.db_id = 0
         self.history: dict[str, dict] = {}
         self.received: list[dict] = []
         self.reject = None  # set to an error dict to make /prompt fail
@@ -141,7 +143,22 @@ class FakeComfy:
                     with fake.lock:
                         run = [[0, fake.running[0], fake.running[1], {}, []]] if fake.running else []
                         pend = [[n, pid, g, extra, []] for n, pid, g, extra in fake.pending]
-                    return self._json(200, {"queue_running": run, "queue_pending": pend})
+                    return self._json(200, {"queue_running": run, "queue_pending": [] if fake.manager else pend})
+                if fake.manager and p == "/queue_manager/version":
+                    return self._json(200, {"version": "fake"})
+                if fake.manager and p == "/queue_manager/playback":
+                    return self._json(200, {"paused": fake.paused})
+                if fake.manager and p == "/queue_manager/queue":
+                    from urllib.parse import parse_qs
+                    qs = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
+                    page, size = int(qs.get("page", 0)), int(qs.get("page_size", 100))
+                    with fake.lock:
+                        run = [[0, fake.running[0], fake.running[1], {}, []]] if fake.running else []
+                        pend = [[n, pid, g, extra, []] for n, pid, g, extra in sorted(fake.pending, key=lambda x: (x[0], x[3]["db_id"]))]
+                    last = max(0, (len(pend) - 1) // size)
+                    page = min(page, last)
+                    return self._json(200, {"running": run, "pending": pend[page * size:(page + 1) * size],
+                                            "info": {"total": len(pend), "page": page, "page_size": size, "last_page": last}})
                 if p == "/history":
                     with fake.lock:
                         return self._json(200, dict(list(fake.history.items())[-200:]))
@@ -169,6 +186,25 @@ class FakeComfy:
                         if fake.running and fake.running[0] == body.get("prompt_id"):
                             fake.interrupted.add(fake.running[0])
                     return self._json(200, {})
+                if fake.manager and self.path == "/queue_manager/reorder":  # like the extension: reuse the number slots
+                    with fake.lock:
+                        rows = sorted(fake.pending, key=lambda x: (x[0], x[3]["db_id"]))
+                        ids = body["ids"]
+                        moving = [r for r in rows if r[3]["db_id"] in ids]
+                        rest = [r for r in rows if r[3]["db_id"] not in ids]
+                        if body.get("destination"):
+                            at = 0 if body["destination"] == "start" else len(rest)
+                        else:
+                            k = next(i for i, r in enumerate(rest) if r[3]["db_id"] == body["target_id"])
+                            at = k + (body["position"] == "after")
+                        new = rest[:at] + moving + rest[at:]
+                        numbers = list(range(len(rows)))
+                        fake.pending[:] = [(n, r[1], r[2], r[3]) for n, r in zip(numbers, new)]
+                    return self._json(200, {"ids": ids, "changed": True})
+                if fake.manager and self.path == "/queue_manager/selection":
+                    with fake.lock:
+                        fake.pending[:] = [x for x in fake.pending if x[3]["db_id"] not in set(body["ids"])]
+                    return self._json(200, {"affected": len(body["ids"])})
                 if self.path == "/queue":
                     with fake.lock:
                         if body.get("clear"):
@@ -185,6 +221,8 @@ class FakeComfy:
                 if body.get("client_id"):
                     extra["client_id"] = body["client_id"]
                 fake.client_of[pid] = extra.get("client_id")
+                fake.db_id += 1
+                extra["db_id"] = fake.db_id
                 with fake.lock:  # like ComfyUI: a number you give, else the next one ("front": negative, ahead of all)
                     if "number" in body:
                         number = float(body["number"])

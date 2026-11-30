@@ -43,7 +43,8 @@ function render() {
   const pager = pages > 1 ? `<span class="pager"><button data-qpage="-1" ${page ? '' : 'disabled'}>‹</button>${d.offset + 1}–${Math.min(d.shown, d.offset + d.limit)} of ${d.shown}
     <button data-qpage="1" ${page < pages - 1 ? '' : 'disabled'}>›</button></span>` : '';
   $('#vtools').innerHTML = `<div class="tools">
-      <b style="color:var(--ink)">${d.total}</b> waiting${d.done_at ? ` · done ~${clock(d.done_at)} <span class="muted">(${dur(d.done_at - d.now)})</span>` : ''}
+      <b style="color:var(--ink)">${d.total}</b> waiting${d.paused ? ' · <span class="warn" title="Paused in ComfyUI Queue Manager">⏸ paused</span>'
+        : d.done_at ? ` · done ~${clock(d.done_at)} <span class="muted">(${dur(d.done_at - d.now)})</span>` : ''}
       ${d.unknown ? `<span class="muted" title="No finished job of these models yet">· ${d.unknown} not estimated</span>` : ''}
       ${d.unread ? `<span class="warn" title="${esc(d.unread_sample || '')}">⚠ ${d.unread} more ComfyUI reports, unreadable</span>` : ''}
       ${d.dups.length ? `<button id="qdups" class="danger" title="Same job as one ahead, or its image is already in the gallery">Remove ${d.dups.length} duplicate${d.dups.length > 1 ? 's' : ''}</button>` : ''}
@@ -81,7 +82,7 @@ function row(j) {
 ;
   return `<tr class="qjob${sel ? ' sel' : ''}" data-id="${esc(j.id)}" draggable="true">
       <td class="qh"><button class="icon qexp" aria-expanded="${open}" title="Details">${open ? '▾' : '▸'}</button></td>
-      ${cells(j).replace('</td>', `${tags}</td>`)}<td class="m">${dur(j.estimate)}</td><td class="m">${j.starts ? clock(j.starts) : '?'}</td></tr>
+      ${cells(j).replace('</td>', `${tags}</td>`)}<td class="m">${dur(j.estimate)}</td><td class="m">${Q.data.paused ? '' : j.starts ? clock(j.starts) : '?'}</td></tr>
     ${open ? `<tr class="qdet"><td></td><td colspan="8">${details(j)}</td></tr>` : ''}`;
 }
 

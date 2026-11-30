@@ -21,6 +21,9 @@ MODEL_FOLDERS = {"ckpt_name": ("checkpoints",), "unet_name": ("diffusion_models"
                  "vae_name": ("vae",), **{k: ("text_encoders", "clip") for k in ("clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4")}}
 
 
+QM = "/queue_manager"
+
+
 class Client:
     def __init__(self, url: str, timeout: float = 8.0, client_id: str | None = None, models_dir: Path | None = None):
         self.url = url.rstrip("/")
@@ -140,12 +143,63 @@ class Client:
         return r["prompt_id"]
 
     def queue(self) -> tuple[set[str], set[str]]:
+        running, pending = self.queue_items()
+        ids = lambda items: {it[1] for it in items if isinstance(it, (list, tuple)) and len(it) > 1}
+        return ids(running), ids(pending)
+
+    # ---- the queue, whoever holds it: ComfyUI, or the Queue Manager extension
+    # (github.com/QuietNoise/comfyui_queue_manager), which keeps pending jobs in its own database
+    # and hands ComfyUI one at a time: ComfyUI's /queue then lists none of them.
+    def manager(self) -> bool:
+        hit = self._cache.get("qm")
+        if hit and time.time() - hit[0] < 120:
+            return hit[1]
+        v = self.get_raw(QM + "/version")[0] == 200
+        self._cache["qm"] = (time.time(), v)
+        return v
+
+    def queue_items(self) -> tuple[list, list]:
+        """(running, pending): ComfyUI's [number, id, workflow, extra data, outputs] items, pending in run order."""
         q = self.get("/queue") or {}
-        ids = lambda items: {it[1] for it in items if isinstance(it, list) and len(it) > 1}
-        return ids(q.get("queue_running", [])), ids(q.get("queue_pending", []))
+        running, pending = q.get("queue_running", []), q.get("queue_pending", [])
+        if not self.manager():
+            return running, pending
+        return running, self._manager_pending(tuple(it[1] for it in running if isinstance(it, list) and len(it) > 1))
+
+    def _manager_pending(self, running: tuple) -> list:
+        """Every pending job of the Queue Manager, page by page; read again when its count, first job or
+        the running one change, or after a while (or after a move: forget())."""
+        def page(n: int, size: int) -> dict:
+            return self._req("GET", f"{QM}/queue?route=queue&page={n}&page_size={size}") or {}
+        head = page(0, 1)
+        info, first = head.get("info") or {}, (head.get("pending") or [[None, None]])[0][1]
+        key = (info.get("total"), first, running)
+        hit = self._cache.get("qm_pending")
+        if hit and hit[1] == key and time.time() - hit[0] < 20:
+            return hit[2]
+        out, n = [], 0
+        while True:
+            r = page(n, 200)
+            out += r.get("pending") or []
+            last = (r.get("info") or {}).get("last_page", 0)
+            if n >= last or not r.get("pending"):
+                break
+            n += 1
+        self._cache["qm_pending"] = (time.time(), key, out)
+        return out
+
+    def manager_paused(self) -> bool | None:
+        if not self.manager():
+            return None
+        return bool((self.get(QM + "/playback", cache_s=15) or {}).get("paused"))
+
+    def forget(self) -> None:
+        """After changing the queue: read it again."""
+        for k in [k for k in self._cache if k != "qm" and not k.startswith("/object_info")]:
+            self._cache.pop(k, None)
 
     def running(self) -> tuple[str, dict] | None:
-        """(prompt_id, graph) of the task being executed now."""
+        """(prompt_id, graph) of the task being executed now (ComfyUI lists it, Queue Manager or not)."""
         for it in (self.get("/queue") or {}).get("queue_running", []):
             if isinstance(it, list) and len(it) > 2 and isinstance(it[2], dict):
                 return it[1], it[2]
@@ -153,9 +207,9 @@ class Client:
 
     def graph_of(self, prompt_id: str) -> dict | None:
         """A task's workflow, while queued or running, or from the history once done."""
-        q = self.get("/queue") or {}
-        for it in q.get("queue_running", []) + q.get("queue_pending", []):
-            if isinstance(it, list) and len(it) > 2 and it[1] == prompt_id:
+        running, pending = self.queue_items()
+        for it in list(running) + list(pending):
+            if isinstance(it, (list, tuple)) and len(it) > 2 and it[1] == prompt_id:
                 return it[2]
         h = self.history(prompt_id)
         p = (h or {}).get("prompt")

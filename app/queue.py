@@ -154,10 +154,11 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     """The running job (with progress for ours), a page of the pending ones (in queue order, or by
     group: groups in the order their first job runs), the finished ones, and when each should start.
     Filtering, grouping and paging cover the whole queue."""
-    raw = client.get("/queue") or {}
+    raw_running, raw_pending = client.queue_items()
+    raw = {"queue_running": raw_running, "queue_pending": raw_pending}
     running, pending = _items(raw, "queue_running"), _items(raw, "queue_pending")
-    unread = len(raw.get("queue_pending", [])) - len(pending)  # items in a shape we don't know
-    shape = repr(raw["queue_pending"][0])[:300] if unread and raw.get("queue_pending") else None
+    unread = len(raw_pending) - len(pending)  # items in a shape we don't know
+    shape = repr(raw_pending[0])[:300] if unread and raw_pending else None
     ours = {r[0] for r in c.execute("SELECT prompt_id FROM submissions WHERE status='queued'")}
     finished = learn(c, client, key=(running[0]["id"] if running else None, len(pending)))
     est = Estimator(c)
@@ -223,7 +224,8 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
             "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
             "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
             "finished": finished[:100], "done_at": clock if (run or jobs) else None,
-            "unknown": unknown + bool(run and run["left"] is None), "now": now, "unread": unread, "unread_sample": shape}
+            "unknown": unknown + bool(run and run["left"] is None), "now": now, "unread": unread, "unread_sample": shape,
+            "manager": client.manager(), "paused": client.manager_paused()}
 
 
 def _made(c, sigs: list[str]) -> dict[str, int]:
@@ -246,10 +248,10 @@ def _numbers(lo: float, hi: float, n: int) -> list[float]:
 
 
 def move(client: comfy.Client, ids: list[str], to: str, ref: str | None = None) -> dict:
-    """Move pending jobs (in their current order) to the top or bottom, or before/after another one.
-    Each is taken out and put back with its id; one that started meanwhile is left alone."""
-    q = client.get("/queue") or {}
-    pending = _items(q, "queue_pending")
+    """Move pending jobs (in their current order) to the top or bottom, one place up or down, or
+    before/after another one. ComfyUI's queue: each is taken out and put back with its id, and one that
+    started meanwhile is left alone. The Queue Manager's: its own reorder call."""
+    pending = _items({"queue_pending": client.queue_items()[1]}, "queue_pending")
     moving = [it for it in pending if it["id"] in set(ids)]
     rest = [it for it in pending if it["id"] not in set(ids)]
     if not moving:
@@ -277,6 +279,8 @@ def move(client: comfy.Client, ids: list[str], to: str, ref: str | None = None) 
         at = k + (to == "after")
     else:
         raise QueueError(f"can't move to {to!r}")
+    if client.manager():
+        return _manager_move(client, moving, rest, at, len(ids))
     before = rest[at - 1]["number"] if at > 0 else None
     after = rest[at]["number"] if at < len(rest) else None
     if before is None and after is None:
@@ -289,7 +293,7 @@ def move(client: comfy.Client, ids: list[str], to: str, ref: str | None = None) 
         lo, hi = before, after
     numbers = _numbers(lo, hi, len(moving))
     client._req("POST", "/queue", {"delete": [it["id"] for it in moving]})
-    client._cache.clear()
+    client.forget()
     gone_running, still = client.queue()
     done = set()
     for it in moving:  # started meanwhile (or ran already): putting it back would run it twice
@@ -309,20 +313,58 @@ def move(client: comfy.Client, ids: list[str], to: str, ref: str | None = None) 
                 errors.append(f"{it['id'][:8]}: {comfy.describe_error(r)}")
         except comfy.ComfyError as e:
             errors.append(f"{it['id'][:8]}: {e}")
-    client._cache.clear()
+    client.forget()
     if errors:
         raise QueueError("ComfyUI didn't take back: " + "; ".join(errors))
     return {"moved": len(done), "skipped": len(moving) - len(done) + len(ids) - len(moving)}
+
+
+def _db_ids(items: list[dict]) -> list[int]:
+    return [it["extra"]["db_id"] for it in items if isinstance(it["extra"].get("db_id"), int)]
+
+
+def _manager_move(client: comfy.Client, moving: list[dict], rest: list[dict], at: int, asked: int) -> dict:
+    """The Queue Manager moves up to 200 jobs a call, keeping their order: the first batch goes to the
+    place, each next one right after the batch before it."""
+    batches = [moving[i:i + 200] for i in range(0, len(moving), 200)]
+    anchor = None
+    for k, b in enumerate(batches):
+        body = {"ids": _db_ids(b), "route": "queue"}
+        if anchor is not None:
+            body |= {"target_id": anchor, "position": "after"}
+        elif at == 0:
+            body["destination"] = "start"
+        elif at >= len(rest):
+            body["destination"] = "end"
+        else:
+            body |= {"target_id": _db_ids([rest[at]])[0], "position": "before"}
+        try:
+            client._req("POST", QM_REORDER, body)
+        except comfy.ComfyError as e:
+            raise QueueError(f"the Queue Manager didn't move them: {e}") from None
+        anchor = body["ids"][-1]
+    client.forget()
+    return {"moved": len(moving), "skipped": asked - len(moving)}
+
+
+QM_REORDER, QM_SELECTION = comfy.QM + "/reorder", comfy.QM + "/selection"
 
 
 def cancel(client: comfy.Client, ids: list[str]) -> dict:
     """Take pending jobs out of the queue; stop the running one if it's among them."""
     running, _ = client.queue()
     pend = [i for i in ids if i not in running]
+    if pend and client.manager():  # its own delete, 200 at a time, by its job ids
+        items = [it for it in _items({"queue_pending": client.queue_items()[1]}, "queue_pending") if it["id"] in set(pend)]
+        db = _db_ids(items)
+        for i in range(0, len(db), 200):
+            client._req("POST", QM_SELECTION, {"action": "delete", "route": "queue", "ids": db[i:i + 200]})
+        client.forget()
+        pend = []
     if pend:
         client._req("POST", "/queue", {"delete": pend})
     for i in ids:
         if i in running:
             client.interrupt(i)
-    client._cache.clear()
+    client.forget()
     return {"cancelled": len(ids)}

@@ -40,7 +40,7 @@ def wait_done(fc, n, timeout=10):
 
 
 def order(c, client):
-    return [j["seed"] for j in queue.snapshot(c, client)["pending"]]
+    return [j["seed"] for j in queue.snapshot(c, client, limit=500)["pending"]]
 
 
 def test_pending_jobs_in_order_with_settings(env):
@@ -136,3 +136,18 @@ def test_pages_filter_groups_and_steps(env):
     queue.move(client, [ids[0]], "down")
     assert order(c, client) == [3, 1, 4, 2, 5, 6, 7]
     assert queue.move(client, [ids[6]], "down") == {"moved": 0, "skipped": 0}
+
+
+def test_with_the_queue_manager_extension(env):
+    c, fc, client, other = env
+    fc.manager = True  # ComfyUI's /queue lists no pending job; the extension has them all
+    ids = [other.queue_prompt(graph(s)) for s in range(1, 451)]
+    assert client.queue()[1] == set(ids)  # New task's "already queued" check sees them too
+    snap = queue.snapshot(c, client, limit=100)
+    assert (snap["total"], len(snap["pending"]), snap["pending"][0]["seed"], snap["manager"], snap["paused"]) == (450, 100, 1, True, True)
+    queue.move(client, ids[200:420], "top")  # 220 jobs: two calls of up to 200, order kept
+    assert order(c, client)[:3] == [201, 202, 203] and order(c, client)[218:222] == [419, 420, 1, 2]
+    queue.move(client, [ids[0]], "down")
+    assert order(c, client)[220:223] == [2, 1, 3]
+    queue.cancel(client, ids[:300])
+    assert queue.snapshot(c, client)["total"] == 150
