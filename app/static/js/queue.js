@@ -8,6 +8,7 @@ import { openGen } from './gen.js';
 const Q = { data: null, sel: new Set(), anchor: null, open: new Set(), dragging: false, busy: false, offset: 0 };
 const PAGE = 100;
 let pollT, filterT;
+const SORTS = [['', 'queue'], ['prompt', 'prompt'], ['model', 'model'], ['loras', 'LoRAs'], ['size', 'size'], ['settings', 'settings'], ['seed', 'seed'], ['takes', 'time']];
 const GROUPS = [['', 'none'], ['prompt', 'prompt'], ['model', 'model'], ['family', 'family'], ['loras', 'LoRAs'], ['source', 'source']];
 
 // ---------------------------------------------------------------- formatting
@@ -42,6 +43,8 @@ function skeleton() {  // built once per visit to the tab: the controls themselv
   if (!$('#qtools')) $('#vtools').innerHTML = `<div class="tools" id="qtools"><span id="qstat"></span><span id="qdupw"></span>
       <span class="sp"></span><span id="qpager"></span>
       <input id="qfilter" type="search" placeholder="Filter" value="${esc(st.qq || '')}" style="width:200px">
+      <label title="The list's order, not the queue's">Order <select id="qsortsel">${SORTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+      <button id="qdir" class="icon" title="Direction">▴</button>
       <label>Group by <select id="qgroup">${GROUPS.map(([v, l]) => `<option value="${v}" ${v === st.qgroup ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div><div id="qsel"></div>`;
   if (!$('#qrunw')) $('#gal').innerHTML = '<div id="qrunw"></div><div id="qlistw"></div><div id="qdonew"></div>';
@@ -52,6 +55,9 @@ function render() {
   Q.offset = d.offset;
   Q.sel = new Set([...Q.sel].filter(i => ids.has(i)));  // gone (ran, cancelled) or filtered out: no longer selected
   skeleton();
+  const ss = $('#qsortsel'), dir = $('#qdir');
+  if (ss.value !== (st.qsort || '')) ss.value = st.qsort || '';  // set by a header click
+  dir.disabled = !st.qsort; dir.textContent = st.qdesc ? '▾' : '▴';
   const pages = Math.ceil(d.shown / d.limit), page = Math.floor(d.offset / d.limit);
   put('#qpager', pages > 1 ? `<span class="pager"><button data-qpage="-1" ${page ? '' : 'disabled'}>‹</button>${d.offset + 1}–${Math.min(d.shown, d.offset + d.limit)} of ${d.shown}
     <button data-qpage="1" ${page < pages - 1 ? '' : 'disabled'}>›</button></span>` : '');
@@ -239,13 +245,20 @@ tools.addEventListener('click', e => {
   if (a === 'cancel') return cancel(selected());
   if (a === 'unsel') { Q.sel.clear(); return render(); }
   if (e.target.id === 'qdups') return removeDups();
+  if (e.target.id === 'qdir' && st.qsort) { st.qdesc = !st.qdesc; save(); Q.offset = 0; return drawQueue(); }
 });
 tools.addEventListener('input', e => {
   if (st.tab !== 'queue' || e.target.id !== 'qfilter') return;
   st.qq = e.target.value; save(); Q.offset = 0;
   clearTimeout(filterT); filterT = setTimeout(drawQueue, 250);
 });
-tools.addEventListener('change', e => { if (st.tab === 'queue' && e.target.id === 'qgroup') { st.qgroup = e.target.value; save(); Q.offset = 0; drawQueue(); } });
+tools.addEventListener('change', e => {
+  if (st.tab !== 'queue') return;
+  if (e.target.id === 'qgroup') st.qgroup = e.target.value;
+  else if (e.target.id === 'qsortsel') { st.qsort = e.target.value; st.qdesc = false; }
+  else return;
+  save(); Q.offset = 0; drawQueue();
+});
 
 document.addEventListener('keydown', e => {
   if (st.tab !== 'queue' || !Q.data || e.target.matches('input,textarea,select') || document.querySelector('.overlay.open, #gen.open')) return;
