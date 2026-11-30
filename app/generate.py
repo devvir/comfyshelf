@@ -155,8 +155,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     w, h = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else (1024, 1024))
     size = (w, h) if ch["family"] == sa.family else _native_size(ch["family"], w, h)
     # models: families that have a workflow recipe or files, the image's family first; "" = can't tell
-    groups = [{"family": f, "label": families.label(f) if f else "Other", "files": files}
-              for f, files in sorted(mods.items(), key=lambda kv: (kv[0] != sa.family, kv[0] == "", families.label(kv[0]) if kv[0] else ""))]
+    groups = families.grouped(mods, first=sa.family)
     return {
         "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
         "task_id": row["prompt_id"] if isinstance(row, dict) else None,

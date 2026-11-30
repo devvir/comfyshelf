@@ -52,6 +52,7 @@ class Family:
     marker: str = ""     # ...or a node class only this family's workflows have
     note: str = ""       # what else goes by this family
     fits: dict = field(default_factory=dict)  # recipe -> regex on model file names it's the one for
+    kin: dict = field(default_factory=dict)   # name -> regex: lines of their own within the family (Pony in SDXL)
     loras: tuple[Lora, ...] = ()
 
 
@@ -98,7 +99,8 @@ ANIMA_TURBO = _lora("turbo", "Turbo", "anima-turbo-lora-v0.2.safetensors", r"ani
 
 F = Family
 _FAMILIES = (
-    F("sdxl", "SDXL", r"sdxl|pony|illustrious|noob|xl(?![a-z])", clip=("sdxl",), note="Pony V6, Illustrious, NoobAI", loras=(DMD2,)),
+    F("sdxl", "SDXL", r"sdxl|pony|illustrious|noob|xl(?![a-z])", clip=("sdxl",), note="Pony V6, Illustrious, NoobAI", loras=(DMD2,),
+      kin={"Pony": r"pony", "Illustrious": r"illustrious", "NoobAI": r"noob"}),
     F("sd15", "SD1.5", r"sd[-_ ]?1\.?5|sd15|v1-5", clip=("stable_diffusion",)),
     F("flux", "Flux", r"flux(?![-_ .]?[23])", line="flux", clip=("flux",), note="dev, schnell, Krea dev",
       fits={"txt2img-schnell": r"schnell", "txt2img-krea": r"krea"}, loras=(FLUX_TURBO,)),
@@ -181,6 +183,34 @@ def of_file(name: str | None) -> str | None:
         if fam:
             return refine(fam, parts[-1])
     return match(parts[-1])
+
+
+def kin(family: str, file: str) -> str:
+    """The line of its own a file of this family belongs to (Pony for SDXL): told by a folder, else
+    the file name; "" for the family itself."""
+    f = FAMILIES.get(family)
+    if not f or not f.kin:
+        return ""
+    parts = file.replace("\\", "/").lower().split("/")
+    for part in parts[:-1] + parts[-1:]:
+        for name, rx in f.kin.items():
+            if re.search(rx, part):
+                return name
+    return ""
+
+
+def grouped(files: dict[str, list[str]], first: str | None = None) -> list[dict]:
+    """Files by family ({family: [files]}) as groups, each family's own lines apart (SDXL, then Pony
+    (SDXL)...): [{key, family, label, files}]; the first family first, known ones in their order,
+    "" (no known family) last."""
+    order = list(FAMILIES)
+    out: dict[tuple, list] = {}
+    for fam, fs in files.items():
+        for f in fs:
+            out.setdefault((fam, kin(fam, f)), []).append(f)
+    keys = sorted(out, key=lambda k: (k[0] != first, k[0] == "", order.index(k[0]) if k[0] in order else 99, k[0], k[1]))
+    return [{"key": fam + (":" + sub if sub else ""), "family": fam, "files": sorted(out[(fam, sub)], key=str.casefold),
+             "label": (f"{sub} ({label(fam)})" if sub else label(fam)) if fam else "Other"} for fam, sub in keys]
 
 
 def detect(loaders: list[tuple[str | None, str]], classes: set[str], model_family: str | None) -> str | None:

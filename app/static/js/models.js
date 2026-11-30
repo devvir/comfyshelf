@@ -35,7 +35,7 @@ export async function drawModels() {
   }
   const den = st.modelsTab === 'denoisers', groups = den ? m.denoisers : m.loras;
   const sub = st.modelsTab;
-  $('#gal').innerHTML = groups.map(g => group(sub, g.family || '?', g.label, g.files.length,
+  $('#gal').innerHTML = groups.map(g => group(sub, g.key || '?', g.label, g.files.length,
     ['File', ...(den ? ['Kind'] : []), 'Family', 'Images', 'Short name'], g.files.map(r => `<tr>
       <td class="m" title="${esc(r.file)}">${esc(base(r.file))}${r.file !== base(r.file) ? `<div class="dir">${esc(r.file.slice(0, -base(r.file).length))}</div>` : ''}</td>
       ${den ? `<td class="m">${esc(r.kind)}</td>` : ''}<td>${familyPick(r, fams)}</td><td class="m">${r.images}</td><td>${alias(den ? 'model' : 'lora', r)}</td></tr>`).join(''))).join('')

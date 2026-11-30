@@ -13,14 +13,15 @@ OTHERS = {"vae": ("VAEs", (("VAELoader", "vae_name"),)),
 
 
 def _group(rows: list[dict]) -> list[dict]:
-    """Rows grouped by family, known families first, in their order."""
-    order = list(families.FAMILIES)
-    out: dict[str, list] = {}
+    """Rows grouped by family (Pony apart from SDXL...), known families first, in their order."""
+    by_file = {r["file"]: r for r in rows}
+    fams: dict[str, list] = {}
     for r in rows:
-        out.setdefault(r["family"], []).append(r)
-    keys = sorted(out, key=lambda f: (f in ("", shelf.NOT_A_MODEL), order.index(f) if f in order else 99, f))
-    return [{"family": f, "label": "Not a model" if f == shelf.NOT_A_MODEL else families.label(f) if f else "Other",
-             "files": sorted(out[f], key=lambda r: r["file"].casefold())} for f in keys]
+        fams.setdefault(r["family"], []).append(r["file"])
+    groups = families.grouped({f: v for f, v in fams.items() if f != shelf.NOT_A_MODEL})
+    if shelf.NOT_A_MODEL in fams:
+        groups.append({"key": shelf.NOT_A_MODEL, "family": shelf.NOT_A_MODEL, "label": "Not a model", "files": sorted(fams[shelf.NOT_A_MODEL], key=str.casefold)})
+    return [g | {"files": [by_file[f] for f in g["files"]]} for g in groups]
 
 
 @router.get("/api/models")

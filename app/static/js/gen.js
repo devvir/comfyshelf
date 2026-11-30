@@ -24,8 +24,8 @@ function promptNow() {
 }
 
 // src: {image: id}, {prompt: hash | "alias:name"} or {task: ComfyUI prompt_id}; model/workflow: another model and its workflow
-export async function openGen(src, model = '', workflow = '', shelfFirst = false) {
-  const again = G.t && genOpen() && G.src === src;
+export async function openGen(src, model = '', workflow = '', shelfFirst = false, focus = '') {
+  const again = G.t && genOpen() && G.src === src, seq = G.seq = (G.seq || 0) + 1;
   const keep = again ? { seeds: seedsNow(), prompt: promptNow(), picked: G.seedPicked } : null;
   G.src = src;
   $('#gplan').textContent = ''; $('#gsub').textContent = '';
@@ -34,7 +34,8 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
   $('#gen').classList.add('open');
   let t;
   try { t = await api('/api/gen/template?' + new URLSearchParams({ ...src, model, workflow, shelf_first: shelfFirst })); }
-  catch (e) { $('#gbody').innerHTML = `<div class="warnbox">${esc(errText(e))}</div>`; return; }
+  catch (e) { if (seq === G.seq) $('#gbody').innerHTML = `<div class="warnbox">${esc(errText(e))}</div>`; return; }
+  if (seq !== G.seq) return;  // a newer pick (arrowing through models) is on its way
   if (keep?.prompt) carryPrompt(t.prompt, keep.prompt);
   G.t = t; G.seedPicked = !!keep?.picked; G.neg = t.prompt.negative;
   $('#gsub').textContent = t.task_id ? 'from the running task' : `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
@@ -61,7 +62,7 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
         ? `<select id="g_${s.key}" data-set="${s.key}">${optList(s.options || [], s.value)}</select>`
         : `<input id="g_${s.key}" data-set="${s.key}" data-type="${s.type}" type="number" step="${s.type === 'int' ? 1 : 0.05}" min="0" value="${s.value ?? ''}">`}`).join('')}
       ${t.seedable ? `<div class="seeds" role="radiogroup" aria-label="Seeds">
-        <label class="nofield"><input type="radio" name="gseed" value="same" id="g_same" disabled> <span>This same seed (${t.seed})</span></label>
+        <label class="nofield"><input type="radio" name="gseed" value="same" id="g_same"> <span>This same seed (${t.seed})</span></label>
         <label><input type="radio" name="gseed" value="random" id="g_rnd" checked> <input type="number" id="g_random" min="1" max="1000" value="10"> random seeds</label>
         <label><input type="radio" name="gseed" value="list"> <input type="text" id="g_list" placeholder="1-100, 250" value="1-100" autocomplete="off"> range</label>
         ${muted('Done tasks are skipped')}
@@ -70,6 +71,7 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
   const ks = keep?.seeds;
   if (ks && t.seedable) { const r = $(`input[name=gseed][value=${ks.mode}]`); if (r && !r.disabled) r.checked = true; $('#g_random').value = ks.count; $('#g_list').value = ks.spec; }
   syncSame();
+  if (focus) $('#' + focus)?.focus();  // keep arrowing through the list
   if (t.problem || t.missing.length) { $('#gplan').innerHTML = '<div>Can\'t queue this</div><small></small>'; return; }
   plan();
 }
@@ -123,7 +125,7 @@ function req() {
     settings: settingsNow(), loras: lorasNow(),
     seed_mode: seeds.mode, seed_spec: seeds.spec, count: parseInt(seeds.count, 10) || 1 };
 }
-// "this same seed" only makes sense once something differs from the image; it's picked then, unless a seed option was chosen by hand
+// "this same seed" is picked once something differs from the image (unchanged, it's the image itself), unless a seed option was chosen by hand
 function changed() {
   const t = G.t, r = req(), p = t.prompt, now = r.prompt;
   const promptChanged = now && (p.kind === 'gl' ? now.g !== p.g || now.l !== p.l : now.positive !== p.positive) || (now && p.negative_used && now.negative !== p.negative);
@@ -131,11 +133,9 @@ function changed() {
     || t.settings.some(s => r.settings[s.key] !== s.value) || t.loras.some(l => r.loras[l.key] !== l.on);
 }
 function syncSame() {
-  const ch = changed(), same = $('#g_same');
-  if (!same) return;
-  if (ch && same.disabled && !G.seedPicked) same.checked = true;
-  same.disabled = !ch;
-  if (!ch && same.checked) $('#g_rnd').checked = true;
+  const same = $('#g_same');
+  if (!same || G.seedPicked) return;
+  if (changed()) same.checked = true; else $('#g_rnd').checked = true;
 }
 function planSoon() { clearTimeout(planT); $('#gplan').innerHTML = '<div>checking…</div><small></small>'; planT = setTimeout(plan, 250); }  // Queue stays usable: the server re-checks on submit
 async function plan() {
@@ -159,8 +159,8 @@ async function plan() {
 const body = $('#gbody');
 body.addEventListener('change', async e => {
   // another model may mean another family and workflow; away from the image's own workflow, stay away
-  if (e.target.id === 'g_model') return openGen(G.src, e.target.value, G.t.workflow.startsWith('file:') ? G.t.workflow : '', G.t.workflow !== 'own');
-  if (e.target.id === 'g_wf') return openGen(G.src, val('g_model'), e.target.value);
+  if (e.target.id === 'g_model') return openGen(G.src, e.target.value, G.t.workflow.startsWith('file:') ? G.t.workflow : '', G.t.workflow !== 'own', 'g_model');
+  if (e.target.id === 'g_wf') return openGen(G.src, val('g_model'), e.target.value, false, 'g_wf');
   if (e.target.name === 'gseed') G.seedPicked = true;
   if (e.target.matches('.seeds input[type=number],.seeds input[type=text]')) return;
   syncSame();

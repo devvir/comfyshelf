@@ -103,6 +103,15 @@ def test_family_of_file():
         assert families.match(fam.label) == k
 
 
+def test_pony_and_kin_are_groups_of_their_own():
+    g = families.grouped({"sdxl": ["Pony/b.safetensors", "juggernautXL.safetensors", "Illustrious/c.safetensors"], "": ["x.safetensors"],
+                          "chroma": ["Chroma/a.safetensors"]}, first="chroma")
+    assert [(x["key"], x["label"], x["files"]) for x in g] == [
+        ("chroma", "Chroma", ["Chroma/a.safetensors"]), ("sdxl", "SDXL", ["juggernautXL.safetensors"]),
+        ("sdxl:Illustrious", "Illustrious (SDXL)", ["Illustrious/c.safetensors"]), ("sdxl:Pony", "Pony (SDXL)", ["Pony/b.safetensors"]),
+        ("", "Other", ["x.safetensors"])]
+
+
 def test_the_workflow_meant_for_a_model_comes_first():
     names = families.recipes("flux")
     assert families.fitting("flux", "Flux/flux1-schnell-Q4.gguf", names)[0] == "txt2img-schnell"
