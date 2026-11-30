@@ -24,7 +24,8 @@ def _client_id() -> str:
     return cid
 
 
-comfy_client = comfy.Client(settings.comfy_url, client_id=_client_id())
+comfy_client = comfy.Client(settings.comfy_url, client_id=_client_id(),
+                            models_dir=settings.comfy_dir / "models" if settings.comfy_dir else None)
 monitor = Monitor(settings.comfy_url, comfy_client.client_id)  # started with the web app
 shelf = Shelf(settings.shelf_dir)
 

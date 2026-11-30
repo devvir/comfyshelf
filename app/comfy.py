@@ -10,14 +10,21 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from pathlib import Path
 
 class ComfyError(Exception):
     pass
 
 
+# model file inputs -> ComfyUI's models folders (the newer name and the old one)
+MODEL_FOLDERS = {"ckpt_name": ("checkpoints",), "unet_name": ("diffusion_models", "unet"), "lora_name": ("loras",),
+                 "vae_name": ("vae",), **{k: ("text_encoders", "clip") for k in ("clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4")}}
+
+
 class Client:
-    def __init__(self, url: str, timeout: float = 8.0, client_id: str | None = None):
+    def __init__(self, url: str, timeout: float = 8.0, client_id: str | None = None, models_dir: Path | None = None):
         self.url = url.rstrip("/")
+        self.models_dir = models_dir  # to leave out empty placeholder files (a note that a model was tried and deleted)
         # tasks queued with this id send their progress and previews to the websocket with the same id
         self.client_id = client_id or "comfyshelf-" + uuid.uuid4().hex[:8]
         self.timeout = timeout
@@ -90,10 +97,25 @@ class Client:
             return []
         first = spec[0]
         if isinstance(first, list):          # classic nodes: [[options...], {...}]
-            return first
+            return self._real(field, first)
         if first == "COMBO" and len(spec) > 1:  # newer schema: ["COMBO", {"options": [...]}]
-            return list(spec[1].get("options", []))
+            return self._real(field, list(spec[1].get("options", [])))
         return []
+
+    def _real(self, field: str, files: list[str]) -> list[str]:
+        """Model files without the empty ones (0 bytes): those are notes, not models."""
+        folders = MODEL_FOLDERS.get(field)
+        if not self.models_dir or not folders:
+            return files
+
+        def empty(f: str) -> bool:
+            for d in folders:
+                try:
+                    return (self.models_dir / d / f).stat().st_size == 0
+                except OSError:
+                    continue
+            return False  # not under this models folder (extra_model_paths): can't tell
+        return [f for f in files if not empty(f)]
 
     def options(self) -> dict:
         """File lists A-Z ignoring case; samplers and schedulers in ComfyUI's own order (related ones together)."""

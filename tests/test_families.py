@@ -276,3 +276,18 @@ def test_open_a_workflow_file(env):
     assert generate.template_info(c, sdxl, client, sh, workflow="file:../../../etc/passwd.json")["problem"]
     assert shelf.add_to_shelf(sh, "experiments/chroma-fancy.json", "chroma") == "chroma-fancy"
     assert (sh.root / "Chroma" / "chroma-fancy.json").exists()
+
+
+def test_empty_model_files_are_notes_not_models(env, tmp_path):
+    c, client, sh = env
+    ck = tmp_path / "models" / "checkpoints"
+    ck.mkdir(parents=True)
+    (ck / "juggernautXL_ragnarok.safetensors").write_bytes(b"x")
+    (ck / "cyberrealisticXL_v60.safetensors").touch()  # tried, deleted, kept as a note
+    (tmp_path / "models" / "loras").mkdir()
+    (tmp_path / "models" / "loras" / "detail_tweaker.safetensors").touch()
+    client.models_dir = tmp_path / "models"
+    assert "cyberrealisticXL_v60.safetensors" not in client.combo("CheckpointLoaderSimple", "ckpt_name")
+    assert {"juggernautXL_ragnarok.safetensors", "sdxl_base.safetensors"} <= set(client.combo("CheckpointLoaderSimple", "ckpt_name"))  # elsewhere: kept
+    assert "detail_tweaker.safetensors" not in client.options()["loras"]
+    assert "cyberrealisticXL_v60.safetensors" not in shelf.models(c, client)["sdxl"]
