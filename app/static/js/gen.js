@@ -40,6 +40,7 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
   if (keep?.prompt) carryPrompt(t.prompt, keep.prompt);
   if (keep && keep.family === t.family) carryChoices(t, keep);
   G.t = t; G.seedPicked = !!keep?.picked; G.neg = t.prompt.negative;
+  if (!again) G.base = { ...t, prompt: { ...t.prompt }, settings: t.settings.map(x => ({ ...x })), loras: t.loras.map(x => ({ ...x })) };  // the image as it was
   $('#gsub').textContent = t.task_id ? 'from the running task' : `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   $('#gbody').innerHTML = `<div>
       <div class="src"><img src="${t.thumb || previewUrl()}" alt=""><div style="font-size:13px;line-height:1.6">seed ${t.seed ?? '—'}</div></div>
@@ -136,12 +137,14 @@ function req() {
     settings: settingsNow(), loras: lorasNow(),
     seed_mode: seeds.mode, seed_spec: seeds.spec, count: parseInt(seeds.count, 10) || 1 };
 }
-// "this same seed" is picked once something differs from the image (unchanged, it's the image itself), unless a seed option was chosen by hand
+// "this same seed" is picked once anything differs from the image (model, workflow, prompt, size, settings, LoRAs): it's
+// for comparing. Unchanged, it would be the image itself: other seeds then. Unless a seed option was chosen by hand.
 function changed() {
-  const t = G.t, r = req(), p = t.prompt, now = r.prompt;
-  const promptChanged = now && (p.kind === 'gl' ? now.g !== p.g || now.l !== p.l : now.positive !== p.positive) || (now && p.negative_used && now.negative !== p.negative);
-  return t.workflow !== 'own' || promptChanged || (r.size && (r.size[0] !== t.size[0] || r.size[1] !== t.size[1]))
-    || t.settings.some(s => r.settings[s.key] !== s.value) || t.loras.some(l => r.loras[l.key] !== l.on);
+  const b = G.base, r = req(), p = b.prompt, now = r.prompt;
+  const promptChanged = now && (p.kind === 'gl' ? now.g !== p.g || now.l !== p.l : (now.positive ?? now.g) !== p.positive)
+    || (now && p.negative_used && now.negative !== p.negative);
+  return G.t.workflow !== 'own' || r.model !== b.model || promptChanged || (r.size && (r.size[0] !== b.size[0] || r.size[1] !== b.size[1]))
+    || b.settings.some(s => s.key in r.settings && r.settings[s.key] !== s.value) || b.loras.some(l => l.key in r.loras && r.loras[l.key] !== l.on);
 }
 function syncSame() {
   const same = $('#g_same');
