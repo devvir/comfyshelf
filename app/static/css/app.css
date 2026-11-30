@@ -160,9 +160,11 @@ table.list tr.unnamed td.m{color:var(--hash)}
 #gen .seeds input[type=number],#gen .seeds input[type=text]{width:120px}
 #gen .lora{display:flex;gap:8px;align-items:center;font:12.5px var(--mono);padding:2px 0}
 
-#gen footer{display:flex;gap:10px;align-items:center;justify-content:flex-end}
-#gen .plan{margin-right:auto;color:var(--ink);font-size:13px}
+#gen footer{display:flex;gap:10px;align-items:center;height:62px;flex-wrap:nowrap}
+#gen .plan{flex:1;min-width:0;color:var(--ink);font-size:13px;line-height:1.4}
+#gen .plan>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:1.4em}
 #gen .plan small{color:var(--muted)}
+#gen footer button{flex:none;white-space:nowrap}#gsend{min-width:150px}
 .warnbox{background:#3a1f1c;border:1px solid #6b2a24;color:#ffcdc6;border-radius:6px;padding:8px 10px;font-size:13px;grid-column:1/-1}
 #comfy{cursor:pointer}#comfy.off{opacity:.6}
 #pv{position:fixed;right:calc(var(--dright,0px) + 16px);bottom:16px;width:var(--pvw,300px);background:#1b1b1b;border:1px solid #3a3a3a;border-radius:10px;box-shadow:0 12px 32px #000a;z-index:7;display:none;overflow:hidden}
@@ -192,3 +194,14 @@ table.list tr.unnamed td.m{color:var(--hash)}
 .ztools button{min-height:26px;padding:0 9px;background:none;border-color:transparent}.ztools button:hover{border-color:#555}
 .zpct{font:12px var(--mono);color:#ccc;min-width:34px;text-align:center}
 @media(hover:none){.ztools{opacity:1}}
+/* live preview: settings on hover, step progress */
+.pinfo{position:absolute;left:0;right:0;bottom:0;padding:28px 10px 8px;background:linear-gradient(transparent,#000d 38%);font-size:12px;opacity:0;transition:opacity .15s;pointer-events:none;max-height:100%;overflow:hidden}
+#pvimg:hover .pinfo{opacity:1}
+.pinfo:empty{display:none}
+.pinfo dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 8px;margin:0}
+.pinfo dt{color:#aaa}.pinfo dd{margin:0;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pinfo p{margin:6px 0 0;color:#ccc;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pbar{height:2px;background:transparent}
+#pv.stepping .pbar{background:linear-gradient(90deg,var(--acc) calc(var(--p,0)*100%),#2a2a2a 0)}
+.pfoot{font:12px var(--mono);color:var(--muted);padding:4px 10px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:24px}
+.pfoot:empty{display:none}

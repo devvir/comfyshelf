@@ -2,7 +2,8 @@
 
 Accepts jobs on POST /prompt, "runs" them one by one (writes a PNG with the graph embedded, as
 SaveImage does) into an output folder, and serves /queue, /history, /object_info and bleh's
-/bleh/last_preview.
+/bleh/last_preview. With serve_ws(), a websocket like ComfyUI's /ws: progress and previews go
+only to the client id that queued the task.
 
   python -m tests.fake_comfy OUTPUT_DIR [PORT]
 """
@@ -41,6 +42,8 @@ class FakeComfy:
         self.lock = threading.Lock()
         self.counter = 0
         self.interrupted: set[str] = set()
+        self.client_of: dict[str, str] = {}   # prompt_id -> client_id it was queued with
+        self.sockets: dict[str, object] = {}  # client_id -> websocket connection
         threading.Thread(target=self._work, daemon=True).start()
 
     def _work(self):
@@ -52,17 +55,29 @@ class FakeComfy:
                 time.sleep(0.05)
                 continue
             pid, graph = self.running
-            seed = next((n["inputs"].get("seed", n["inputs"].get("noise_seed")) for n in graph.values()
-                         if n.get("class_type", "").startswith("KSampler")), 0)
+            cid = self.client_of.get(pid)
+            sid, ks = next(((k, n) for k, n in graph.items() if n.get("class_type", "").startswith("KSampler")), ("0", {"inputs": {}}))
+            seed = ks["inputs"].get("seed", ks["inputs"].get("noise_seed")) or 0
+            steps = int(ks["inputs"].get("steps") or 8) if isinstance(ks["inputs"].get("steps"), (int, float)) else 8
             col = (int(seed) * 2654435761) % (1 << 24)
-            im = Image.new("RGB", (224, 288), ((col >> 16) & 255, (col >> 8) & 255, col & 255))
-            buf = io.BytesIO()
-            im.resize((112, 144)).save(buf, "WEBP")
-            self.preview = buf.getvalue()
-            t0 = time.time()
-            while time.time() - t0 < self.run_seconds and pid not in self.interrupted:
-                time.sleep(0.02)
+            rgb = ((col >> 16) & 255, (col >> 8) & 255, col & 255)
+            im = Image.new("RGB", (224, 288), rgb)
+            self._emit(cid, {"type": "execution_start", "data": {"prompt_id": pid}})
+            self._emit(cid, {"type": "executing", "data": {"node": sid, "prompt_id": pid}})
+            for i in range(steps):  # one preview per step, brighter as it goes
+                t0 = time.time()
+                while time.time() - t0 < self.run_seconds / steps and pid not in self.interrupted:
+                    time.sleep(0.02)
+                if pid in self.interrupted:
+                    break
+                k = (i + 1) / steps
+                buf = io.BytesIO()
+                Image.new("RGB", (112, 144), tuple(int(c * k) for c in rgb)).save(buf, "PNG")
+                self.preview = buf.getvalue()
+                self._emit(cid, {"type": "progress", "data": {"value": i + 1, "max": steps, "prompt_id": pid, "node": sid}})
+                self._emit(cid, (1).to_bytes(4, "big") + (2).to_bytes(4, "big") + self.preview)
             if pid in self.interrupted:  # like ComfyUI: an interrupted task ends in the history with an error
+                self._emit(cid, {"type": "execution_interrupted", "data": {"prompt_id": pid, "node_id": sid}})
                 with self.lock:
                     self.history[pid] = {"prompt": [0, pid, graph, {}, []], "outputs": {},
                                          "status": {"status_str": "error", "completed": False, "messages": [["execution_interrupted", {"prompt_id": pid}]]}}
@@ -76,6 +91,17 @@ class FakeComfy:
             with self.lock:
                 self.history[pid] = {"prompt": [0, pid, graph, {}, []], "outputs": {}, "status": {"status_str": "success", "completed": True, "messages": []}}
                 self.running = None
+            self._emit(cid, {"type": "executing", "data": {"node": None, "prompt_id": pid}})
+            self._emit(cid, {"type": "execution_success", "data": {"prompt_id": pid}})
+
+    def _emit(self, client_id, msg):
+        ws = self.sockets.get(client_id)
+        if ws is None:
+            return
+        try:
+            ws.send(msg if isinstance(msg, bytes) else json.dumps(msg))
+        except Exception:
+            self.sockets.pop(client_id, None)
 
     def handler(self):
         fake = self
@@ -113,7 +139,7 @@ class FakeComfy:
                     if not fake.preview_enabled or fake.preview is None:
                         return self._json(404, {})
                     self.send_response(200)
-                    self.send_header("content-type", "image/webp")
+                    self.send_header("content-type", "image/png")
                     self.send_header("x-bleh-animation-duration", "1000")
                     self.end_headers()
                     self.wfile.write(fake.preview)
@@ -133,6 +159,7 @@ class FakeComfy:
                     return self._json(400, fake.reject)
                 pid = str(uuid.uuid4())
                 fake.received.append(body["prompt"])
+                fake.client_of[pid] = body.get("client_id")
                 with fake.lock:  # like ComfyUI: "front" jobs go ahead of everything waiting
                     if body.get("front"):
                         fake.pending.insert(0, (pid, body["prompt"]))
@@ -147,11 +174,29 @@ class FakeComfy:
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         return srv
 
+    def serve_ws(self, port: int = 0):
+        """ComfyUI's /ws?clientId=..., on its own port (the HTTP server above can't upgrade)."""
+        from urllib.parse import parse_qs, urlparse
+
+        from websockets.sync.server import serve
+
+        def handle(ws):
+            cid = parse_qs(urlparse(ws.request.path).query).get("clientId", [""])[0]
+            self.sockets[cid] = ws  # like ComfyUI: a reconnect with the same id replaces the old one
+            ws.send(json.dumps({"type": "status", "data": {"status": {"exec_info": {"queue_remaining": len(self.pending)}}, "sid": cid}}))
+            for _ in ws:  # until it closes
+                pass
+
+        srv = serve(handle, "127.0.0.1", port)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        return srv
+
 
 if __name__ == "__main__":
     import sys
     fc = FakeComfy(Path(sys.argv[1]), run_seconds=float(sys.argv[3]) if len(sys.argv) > 3 else 2.0)
     s = fc.serve(int(sys.argv[2]) if len(sys.argv) > 2 else 8188)
-    print("fake ComfyUI on", s.server_address)
+    w = fc.serve_ws(int(sys.argv[4]) if len(sys.argv) > 4 else 0)
+    print("fake ComfyUI on", s.server_address, "websocket on", w.socket.getsockname())
     while True:
         time.sleep(3600)

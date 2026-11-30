@@ -17,7 +17,9 @@ STATIC = Path(__file__).parent / "static"
 @asynccontextmanager
 async def lifespan(_app):
     jobs.auto_loop(context.settings)
+    context.monitor.start()
     yield
+    context.monitor.stop()
 
 
 app = FastAPI(title="ComfyShelf", lifespan=lifespan)

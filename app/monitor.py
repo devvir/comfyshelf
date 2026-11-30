@@ -1,0 +1,116 @@
+"""Live state of the task ComfyUI is running, from its websocket.
+
+ComfyUI sends step progress and sampler previews only to the client that queued the task, so
+this listens with the same client id the app queues with: tasks sent from here get node, step,
+speed and previews; tasks queued elsewhere (ComfyUI's own page) only show up in the queue.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import threading
+import time
+
+from websockets.sync.client import connect
+
+log = logging.getLogger("comfyshelf.monitor")
+PREVIEW_IMAGE = 1                 # binary event: 4 bytes type, 4 bytes format (1 JPEG, 2 PNG), image
+FORMATS = {1: "image/jpeg", 2: "image/png"}
+
+
+class Monitor:
+    def __init__(self, url: str, client_id: str, ws_url: str | None = None):
+        self.ws_url = (ws_url or url.rstrip("/").replace("http", "ws", 1) + "/ws") + f"?clientId={client_id}"
+        self.lock = threading.Lock()
+        self.connected = False
+        self.error: str | None = None
+        self.task: dict | None = None    # the running task of ours: prompt_id, started, node, value, max, steps
+        self.frame: dict | None = None   # latest preview: n, prompt_id, mime, data
+        self.frames = 0
+        self._stop = threading.Event()
+
+    def start(self) -> "Monitor":
+        threading.Thread(target=self._run, name="comfy-monitor", daemon=True).start()
+        return self
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _run(self) -> None:
+        wait = 1.0
+        while not self._stop.is_set():
+            try:
+                with connect(self.ws_url, open_timeout=5, max_size=2 ** 25) as ws:
+                    with self.lock:
+                        self.connected, self.error = True, None
+                    wait = 1.0
+                    while not self._stop.is_set():
+                        try:
+                            msg = ws.recv(timeout=1)
+                        except TimeoutError:
+                            continue
+                        if isinstance(msg, bytes):
+                            self._binary(msg)
+                        else:
+                            self._event(json.loads(msg))
+            except Exception as e:  # ComfyUI down or restarting: try again, slower and slower
+                with self.lock:
+                    self.connected, self.error, self.task = False, str(e) or type(e).__name__, None
+                self._stop.wait(wait)
+                wait = min(wait * 2, 30)
+
+    def _event(self, m: dict) -> None:
+        kind, d = m.get("type"), m.get("data") or {}
+        now = time.time()
+        with self.lock:
+            t = self.task
+            pid = d.get("prompt_id")
+            if kind == "execution_start" or (pid and kind in ("executing", "progress") and (t is None or t["prompt_id"] != pid)
+                                              and not (kind == "executing" and d.get("node") is None)):
+                # a new task (or one already running when we connected)
+                t = self.task = {"prompt_id": pid, "started": now, "node": None, "value": 0, "max": 0, "steps": []}
+                self.frame = None  # never show the previous task's picture for this one
+            if t is None or (pid and pid != t["prompt_id"]):
+                return
+            if kind == "executing":
+                if d.get("node") is None:   # the task is over
+                    self.task = None
+                else:
+                    t.update(node=str(d["node"]), value=0, max=0, steps=[])
+            elif kind == "progress":
+                node = str(d.get("node")) if d.get("node") is not None else t["node"]
+                if node != t["node"] or d.get("value", 0) < t["value"]:
+                    t.update(node=node, steps=[])
+                t.update(value=d.get("value", 0), max=d.get("max", 0))
+                t["steps"] = (t["steps"] + [(now, t["value"])])[-12:]
+            elif kind in ("execution_success", "execution_error", "execution_interrupted"):
+                self.task = None
+
+    def _binary(self, b: bytes) -> None:
+        if len(b) < 8 or int.from_bytes(b[:4], "big") != PREVIEW_IMAGE:
+            return
+        with self.lock:
+            if self.task is None:
+                return
+            self.frames += 1
+            self.frame = {"n": self.frames, "prompt_id": self.task["prompt_id"],
+                          "mime": FORMATS.get(int.from_bytes(b[4:8], "big"), "image/jpeg"), "data": b[8:]}
+
+    def snapshot(self) -> dict:
+        """What the page shows: the node, step x/y, seconds per step, time left on this node."""
+        with self.lock:
+            t = self.task
+            out = {"connected": self.connected, "error": self.error, "task": None}
+            if t:
+                st = t["steps"]
+                per = (st[-1][0] - st[0][0]) / (st[-1][1] - st[0][1]) if len(st) > 1 and st[-1][1] > st[0][1] else None
+                out["task"] = {"prompt_id": t["prompt_id"], "node": t["node"], "value": t["value"], "max": t["max"],
+                               "elapsed": time.time() - t["started"], "sec_per_step": per,
+                               "left": per * (t["max"] - t["value"]) if per and t["max"] else None,
+                               "frame": self.frame["n"] if self.frame else None}
+            return out
+
+    def latest_frame(self, prompt_id: str | None) -> dict | None:
+        with self.lock:
+            f = self.frame
+            return f if f and prompt_id and f["prompt_id"] == prompt_id else None

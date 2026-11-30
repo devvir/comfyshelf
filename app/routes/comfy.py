@@ -1,13 +1,11 @@
 """ComfyUI: new tasks from images or tasks, the queue, cancelling, and the live preview."""
 from __future__ import annotations
 
-import hashlib
-
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .. import comfy, comfymeta, context, db, generate, jobs
+from .. import comfy, comfymeta, context, db, generate, jobs, live
 
 router = APIRouter()
 
@@ -77,15 +75,17 @@ def gen_submit(body: GenIn):
 
 @router.get("/api/comfy/status")
 def comfy_status():
-    """ComfyUI's queue, and our tasks in it. When some of ours finish, their images get scanned."""
-    client = context.comfy_client
+    """ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview.
+    When some of ours finish, their images get scanned."""
+    client, c = context.comfy_client, db.connect()
     try:
-        r = generate.refresh(db.connect(), client)
+        r = generate.refresh(c, client)
+        task = live.status(c, client, context.monitor, r["running_id"])
     except comfy.ComfyError as e:
         return {"ok": False, "error": str(e), "url": client.url}
     if r["finished_now"] and not jobs.state["running"]:
         jobs.start("scan+move" if context.settings.auto_move else "scan", context.settings)
-    return {"ok": True, "url": client.url, **r}
+    return {"ok": True, "url": client.url, **r, **task}
 
 
 @router.post("/api/comfy/interrupt")
@@ -95,20 +95,18 @@ def comfy_interrupt(body: TaskIn):
 
 @router.get("/api/comfy/preview")
 def comfy_preview(request: Request):
-    """The latest sampler preview, from ComfyUI-bleh's /bleh/last_preview (publish_last_preview must be on)."""
-    client = context.comfy_client
-    code, body, headers = _errors(lambda: client.get_raw("/bleh/last_preview"))
+    """The latest sampler preview: from ComfyUI's websocket for tasks sent from here, otherwise from
+    ComfyUI-bleh's /bleh/last_preview (publish_last_preview must be on)."""
+    code, body, mime, etag, refresh = _errors(lambda: live.preview(context.comfy_client, context.monitor))
+    h = {"x-refresh-ms": str(refresh), "Cache-Control": "no-store"}
     if code == 404:
-        page, _, _ = _errors(lambda: client.get_raw("/bleh/last_preview.html"))
-        if page == 404:
-            raise HTTPException(404, "ComfyUI-bleh isn't publishing previews: set publish_last_preview: true "
-                                     "in its blehconfig.yaml (in custom_nodes/ComfyUI-bleh) and restart ComfyUI")
-        return Response(status_code=204)  # enabled, nothing generated yet
+        raise HTTPException(404, "No preview for tasks queued in ComfyUI itself without ComfyUI-bleh "
+                                 "(publish_last_preview: true in its blehconfig.yaml)")
+    if code == 204:
+        return Response(status_code=204, headers=h)
     if code != 200:
         raise HTTPException(502, f"ComfyUI answered {code}")
-    etag = '"' + hashlib.sha1(body).hexdigest()[:16] + '"'
-    refresh = headers.get("x-bleh-animation-duration") or headers.get("X-Bleh-Animation-Duration") or "5000"
-    h = {"ETag": etag, "x-refresh-ms": refresh, "Cache-Control": "no-store"}
+    h["ETag"] = etag
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=h)
-    return Response(body, media_type=headers.get("Content-Type") or headers.get("content-type") or "image/webp", headers=h)
+    return Response(body, media_type=mime, headers=h)

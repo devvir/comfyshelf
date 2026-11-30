@@ -136,7 +136,7 @@ def test_generate_and_preview_endpoints():
             _wait(c)  # the status call started a scan for the finished jobs
             assert c.post("/api/gen/plan", json=body).json()["exist"] == 3
             pv = c.get("/api/comfy/preview")
-            assert pv.status_code == 200 and pv.headers["content-type"] == "image/webp" and pv.headers["x-refresh-ms"] == "1000"
+            assert pv.status_code == 200 and pv.headers["content-type"] == "image/png" and pv.headers["x-refresh-ms"] == "1000"
             assert c.get("/api/comfy/preview", headers={"if-none-match": pv.headers["etag"]}).status_code == 304
             fc.preview_enabled = False
             assert "publish_last_preview" in c.get("/api/comfy/preview").json()["detail"]
@@ -168,3 +168,44 @@ def test_prompt_counts_and_focus():
         by_model = c.get("/api/prompt-nav", params={"meta": "with", "axis": "model"}).json()
         rows = [p["span"] for p in by_model]
         assert rows == sorted(rows, key=lambda r: r < 2) and max(rows) >= 2  # 2+ models first
+
+
+def test_live_task_over_websocket():
+    """Tasks sent from here: node, step x/y and previews come from ComfyUI's websocket."""
+    import app.web as web
+    from app import comfy, context
+    from app.monitor import Monitor
+    from tests.fake_comfy import FakeComfy
+    fc = FakeComfy(TMP / "images" / "output", run_seconds=1.6)
+    srv, ws = fc.serve(), fc.serve_ws()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    context.comfy_client = comfy.Client(url, client_id="shelf-test")
+    context.monitor = Monitor(url, "shelf-test", ws_url=f"ws://127.0.0.1:{ws.socket.getsockname()[1]}/ws")
+    try:
+        with TestClient(web.app) as c:
+            for _ in range(50):
+                if context.monitor.connected:
+                    break
+                time.sleep(0.05)
+            it = c.get("/api/images", params={"meta": "with", "limit": 1}).json()["items"][0]
+            assert c.post("/api/gen/submit", json={"image_id": it["id"], "seed_mode": "list", "seed_spec": "777"}).json()["sent"] == 1
+            prog = None
+            for _ in range(100):
+                s = c.get("/api/comfy/status").json()
+                prog = (s.get("live") or {}).get("progress")
+                if prog and prog["value"] >= 2:
+                    break
+                time.sleep(0.05)
+            assert s["task"]["running"] and s["task"]["ours"] and s["task"]["seed"] == 777 and s["task"]["model"]
+            assert prog["max"] == 8 and prog["node_title"].startswith("KSampler") and prog["sec_per_step"] and prog["left"] is not None
+            pv = c.get("/api/comfy/preview")
+            assert pv.status_code == 200 and pv.headers["etag"].startswith('"ws-') and pv.headers["content-type"] == "image/png"
+            for _ in range(100):
+                s = c.get("/api/comfy/status").json()
+                if not s["task"]["running"]:
+                    break
+                time.sleep(0.05)
+            assert s["task"]["seed"] == 777 and not s["live"]["progress"]  # the last task stays on show
+            assert c.get("/api/comfy/preview").headers["etag"].startswith('"ws-')  # with its final frame
+    finally:
+        srv.shutdown(); ws.shutdown(); context.monitor.stop()

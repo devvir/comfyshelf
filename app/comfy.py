@@ -10,16 +10,15 @@ import urllib.error
 import urllib.request
 import uuid
 
-CLIENT_ID = "comfyshelf-" + uuid.uuid4().hex[:8]
-
-
 class ComfyError(Exception):
     pass
 
 
 class Client:
-    def __init__(self, url: str, timeout: float = 8.0):
+    def __init__(self, url: str, timeout: float = 8.0, client_id: str | None = None):
         self.url = url.rstrip("/")
+        # tasks queued with this id send their progress and previews to the websocket with the same id
+        self.client_id = client_id or "comfyshelf-" + uuid.uuid4().hex[:8]
         self.timeout = timeout
         self._cache: dict[str, tuple[float, object]] = {}
 
@@ -86,7 +85,8 @@ class Client:
     # ---- jobs
     def queue_prompt(self, graph: dict, front: bool = False) -> str:
         """front: ahead of everything waiting (not the job already running)."""
-        body = {"prompt": graph, "client_id": CLIENT_ID}
+        # previews for the live preview, whatever ComfyUI's default (older versions ignore this)
+        body = {"prompt": graph, "client_id": self.client_id, "extra_data": {"preview_method": "auto"}}
         if front:
             body["front"] = True
         r = self._req("POST", "/prompt", body)

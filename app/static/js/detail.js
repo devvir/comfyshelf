@@ -6,7 +6,8 @@ import { setFilters } from './filters.js';
 import { showPrompt } from './gallery/view.js';
 import { neighbour } from './gallery/cards.js';
 import { openGen } from './gen.js';
-import { cancelTask, previewUrl } from './comfy.js';
+import { cancelTask } from './comfy.js';
+import { previewUrl } from './preview.js';
 import { bindDetailHandles } from './layout.js';
 import { zoomable } from './zoom.js';
 

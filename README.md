@@ -26,7 +26,9 @@ From any image (double-click, right-click, or the side panel), any prompt (right
 
 Nothing is sent twice. Every image stores a fingerprint of its workflow (all node settings except titles and the file name prefix); a job whose fingerprint matches an existing image, a job still queued, or one finished in the last 30 minutes is skipped. Random keeps going until it has N new seeds. Shift+click on Queue puts the jobs at the top of ComfyUI's queue. When jobs sent from here finish, a scan runs so the new images show up.
 
-The header shows ComfyUI's queue; click it for the **live preview**, taken from [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh)'s last-preview endpoint (set `publish_last_preview: true` in its `blehconfig.yaml`). It opens by itself when jobs from here are running.
+The header shows ComfyUI's queue; click it for the **live preview**. It opens by itself when tasks from here are running, and shows the running task's settings on hover (model, LoRAs, seed, steps, CFG, sampler, size, prompt).
+
+For tasks sent from here everything comes from ComfyUI's websocket: the node running, step x/y with a progress bar, speed, time left on the node, and the sampler previews. ComfyUI sends progress and previews only to the client that queued a task, so for tasks queued in ComfyUI's own page the app shows their settings and elapsed time, and the preview only with [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh) (`publish_last_preview: true` in its `blehconfig.yaml`). Tasks sent from here ask ComfyUI for previews (`preview_method: auto`); for the others it depends on ComfyUI's own setting.
 
 Requirements: `COMFY_URL` in `.env`, and ComfyUI's output folder inside `IMAGES_DIR`.
 
@@ -40,7 +42,7 @@ docker compose up -d --build
 
 Open http://localhost:8765. The container uses host networking, so it reaches a ComfyUI that only listens on 127.0.0.1, while its own page is served on 127.0.0.1 only.
 
-**Updating:** `git pull`. The container runs the code straight from the repo's `app/` folder and the server restarts itself when a file changes; for the page, refresh the browser. Only a change to `requirements.txt` or the Dockerfile needs `docker compose up -d --build`. A restart stops a running scan or move; each file's move and database update happen together, so just press the button again.
+**Updating:** `git pull`. The container runs the code straight from the repo's `app/` folder and the server restarts itself when a file changes; for the page, refresh the browser. Only a change to `requirements.txt` or the Dockerfile needs `docker compose up -d --build` (the live preview's websocket added one: rebuild once). A restart stops a running scan or move; each file's move and database update happen together, so just press the button again.
 
 With `AUTO_SCAN_MINUTES` set, new images are indexed on their own; **Preview move** shows the plan, **Move** applies it.
 

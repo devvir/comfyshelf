@@ -1,0 +1,93 @@
+"""What the live preview shows: the running (or last) task's settings, its progress, and the
+preview image: from the websocket for tasks sent from here, from ComfyUI-bleh for the others."""
+from __future__ import annotations
+
+import hashlib
+import time
+
+from . import comfy, comfymeta, db
+from .monitor import Monitor
+
+_tasks: dict[str, dict] = {}   # prompt_id -> {"graph", "summary", "since"}
+_last: str | None = None       # the running task, or the last one seen
+_bleh = {"pid": None, "etag": None, "stale": None}
+_now = {"running": None, "ours": False}  # from the last status call, for preview()
+
+
+def _latent_size(graph: dict) -> str | None:
+    for n in graph.values():
+        i = n.get("inputs", {}) if isinstance(n, dict) else {}
+        if "Latent" in str(n.get("class_type", "")) and isinstance(i.get("width"), int) and isinstance(i.get("height"), int):
+            return f"{i['width']}×{i['height']}"
+    return None
+
+
+def summary(c, graph: dict) -> dict:
+    """The settings worth showing over the preview."""
+    try:
+        m = comfymeta.parse_graph(graph)
+    except Exception:  # not a workflow we understand: show what we can
+        return {"nodes": len(graph), "size": _latent_size(graph)}
+    al, pal = db.aliases(c), db.prompt_aliases(c)
+    return {
+        "model": al.get(("model", m["model"])) or m["model"],
+        "loras": [{"name": al.get(("lora", l["short"])) or l["short"], "strength": l.get("strength_model")} for l in m["loras"]],
+        "seed": m["seed"], "steps": m["steps"], "cfg": m["cfg"], "sampler": m["sampler"], "scheduler": m["scheduler"],
+        "denoise": m["denoise"], "size": _latent_size(graph),
+        "prompt_hash": m["prompt_hash"], "prompt_alias": pal.get(m["prompt_hash"] or ""), "positive": (m["positive"] or "")[:240],
+    }
+
+
+def _node_title(graph: dict, node: str | None) -> str | None:
+    n = graph.get(node or "") if node else None
+    return ((n.get("_meta") or {}).get("title") or n.get("class_type")) if isinstance(n, dict) else None
+
+
+def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None) -> dict:
+    """The task for the preview box: settings, whether it runs, elapsed time and, for ours, step progress."""
+    global _last
+    now = time.time()
+    is_ours = lambda pid: c.execute("SELECT 1 FROM submissions WHERE prompt_id=?", (pid,)).fetchone() is not None
+    _now.update(running=running_id, ours=bool(running_id) and is_ours(running_id))
+    if running_id and running_id not in _tasks:
+        r = client.running()
+        graph = r[1] if r and r[0] == running_id else client.graph_of(running_id)
+        _tasks[running_id] = {"graph": graph or {}, "summary": summary(c, graph or {}), "since": now}
+        for k in list(_tasks)[:-20]:  # keep a few
+            _tasks.pop(k)
+    if running_id:
+        _last = running_id
+    snap = monitor.snapshot()
+    if not _last or _last not in _tasks:
+        return {"task": None, "live": {"connected": snap["connected"], "progress": None}}
+    t = _tasks[_last]
+    lt = snap["task"] if snap["task"] and snap["task"]["prompt_id"] == running_id else None
+    if lt:
+        lt["node_title"] = _node_title(t["graph"], lt["node"])
+    task = {"prompt_id": _last, "running": _last == running_id, "ours": is_ours(_last),
+            "elapsed": lt["elapsed"] if lt else now - t["since"], **t["summary"]}
+    return {"task": task, "live": {"connected": snap["connected"], "progress": lt}}
+
+
+def preview(client: comfy.Client, monitor: Monitor):
+    """(status, body, mime, etag, refresh_ms). Ours: the websocket's latest frame. Others: bleh's,
+    but not the picture left over from the previous task."""
+    running_id, ours_running = _now["running"], _now["ours"]
+    f = monitor.latest_frame(running_id or _last)  # idle: the last task's final frame, if it was ours
+    if f:
+        return 200, f["data"], f["mime"], f'"ws-{f["n"]}"', 1000
+    if running_id and ours_running:
+        return 204, b"", None, None, 1000  # ours, before its first step: nothing to show yet
+    code, body, headers = client.get_raw("/bleh/last_preview")
+    if code == 404:
+        return 404 if client.get_raw("/bleh/last_preview.html")[0] == 404 else 204, b"", None, None, 5000
+    if code != 200:
+        return code, b"", None, None, 15000
+    etag = '"' + hashlib.sha1(body).hexdigest()[:16] + '"'
+    if running_id and running_id != _bleh["pid"]:  # a new task: the frame seen before it is the previous task's
+        _bleh["stale"], _bleh["pid"] = _bleh["etag"], running_id
+    _bleh["etag"] = etag
+    refresh = int(headers.get("x-bleh-animation-duration") or headers.get("X-Bleh-Animation-Duration") or 5000)
+    if etag == _bleh["stale"]:
+        return 204, b"", None, None, min(refresh, 1500)
+    return 200, body, headers.get("Content-Type") or headers.get("content-type") or "image/webp", etag, refresh

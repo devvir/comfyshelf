@@ -1,12 +1,13 @@
 // The "New task" window: settings, seeds, the plan (what is new) and queueing in ComfyUI.
 import { $, esc, num, api, jpost, toast, errText } from './util.js';
-import { previewUrl, pollComfy, autoOpenPreview } from './comfy.js';
+import { pollComfy } from './comfy.js';
+import { previewUrl, autoOpenPreview } from './preview.js';
 
 const G = { t: null, ctl: null, seedPicked: false };
 let planT;
 export const genOpen = () => $('#gen').classList.contains('open');
 const optList = (arr, cur) => (arr.includes(cur) || cur == null ? arr : [cur, ...arr]).map(v => `<option ${v === cur ? 'selected' : ''} value="${esc(v)}">${esc(v)}</option>`).join('');
-const fail = (e, el = '#gplan') => { $(el).innerHTML = `<span style="color:var(--bad)">${esc(typeof e === 'string' ? e : errText(e))}</span>`; };
+const fail = e => { const m = esc(typeof e === 'string' ? e : errText(e)); $('#gplan').innerHTML = `<div style="color:var(--bad)" title="${m}">${m}</div><small></small>`; };
 
 export async function openGen(src) {  // src: {image: id}, {prompt: hash | "alias:name"} or {task: ComfyUI prompt_id}
   $('#gbody').innerHTML = '<p style="color:var(--muted)">Loading…</p>'; $('#gplan').textContent = ''; $('#gsub').textContent = '';
@@ -60,7 +61,7 @@ function syncSame() {
   same.disabled = !ch;
   if (!ch && same.checked) $('#g_rnd').checked = true;
 }
-function planSoon() { clearTimeout(planT); $('#gplan').innerHTML = '<small>checking…</small>'; planT = setTimeout(plan, 250); }  // Queue stays usable: the server re-checks on submit
+function planSoon() { clearTimeout(planT); $('#gplan').innerHTML = '<div>checking…</div><small></small>'; planT = setTimeout(plan, 250); }  // Queue stays usable: the server re-checks on submit
 async function plan() {
   G.ctl?.abort(); const ctl = G.ctl = new AbortController();
   try {
@@ -69,8 +70,9 @@ async function plan() {
     const parts = [`<b>${r.send} new job${r.send === 1 ? '' : 's'}</b>`];
     if (r.exist) parts.push(`${r.exist} already exist${r.exist === 1 ? 's' : ''}`);
     if (r.queued) parts.push(`${r.queued} already queued`);
-    $('#gplan').innerHTML = parts.join(' · ') + (r.seeds.length ? `<br><small>seeds ${r.seeds.slice(0, 12).join(', ')}${r.send > 12 ? '…' : ''}</small>` : '');
-    $('#gsend').textContent = r.send ? `Queue ${r.send} job${r.send === 1 ? '' : 's'}` : 'Nothing new to queue';
+    const seeds = r.seeds.length ? `seeds ${r.seeds.join(', ')}` : '';
+    $('#gplan').innerHTML = `<div>${parts.join(' · ')}</div><small title="${esc(seeds)}">${esc(seeds)}</small>`;
+    $('#gsend').textContent = r.send ? `Queue ${r.send} job${r.send === 1 ? '' : 's'}` : 'Nothing new';
     $('#gsend').disabled = !r.send || !G.t.comfy.ok;
   } catch (e) {
     if (e.name === 'AbortError') return;
