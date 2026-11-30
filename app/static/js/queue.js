@@ -111,7 +111,7 @@ const details = j => `<div class="qd">
 function running(j) {
   const p = j.progress, pct = p ? Math.round(100 * p.value / p.max) : null;
   return `<div class="qrun" data-id="${esc(j.id)}"><div class="qrunhead"><b>Running</b>
-      <span>${esc(promptOf(j))}</span><span class="muted">${esc(j.model || '')} · ${esc(j.size || '')} · ${esc(settingsOf(j))}</span>
+      <span>${esc(promptOf(j))}</span><span class="muted">${[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).map(esc).join(' · ')}</span>
       <span class="sp"></span><span class="m">${p ? `step ${p.value}/${p.max} · ` : ''}${dur(j.elapsed)}${j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
       <button data-qact="cancelrun" data-id="${esc(j.id)}" class="danger">Cancel</button></div>
     <div class="bar wide"><i style="width:${pct ?? (j.estimate && j.elapsed ? Math.min(99, Math.round(100 * j.elapsed / j.estimate)) : 0)}%"></i></div></div>`;
