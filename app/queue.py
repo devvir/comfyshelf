@@ -45,10 +45,16 @@ def _what(c, pid: str, graph: dict) -> dict:
 
 
 def _items(q: dict, key: str) -> list[dict]:
+    """ComfyUI's [number, id, workflow, extra data, outputs] items (or dicts with those), in run order."""
     out = []
     for it in q.get(key, []):
-        if isinstance(it, list) and len(it) > 3:
-            out.append({"number": it[0], "id": it[1], "graph": it[2] if isinstance(it[2], dict) else {}, "extra": it[3] if isinstance(it[3], dict) else {}})
+        if isinstance(it, dict):
+            it = [it.get("number", it.get("priority")), it.get("prompt_id", it.get("id")), it.get("prompt"), it.get("extra_data")]
+        if not isinstance(it, (list, tuple)) or len(it) < 2 or not isinstance(it[1], str):
+            continue
+        it = list(it) + [None] * 4
+        out.append({"number": it[0] if isinstance(it[0], (int, float)) else 0, "id": it[1],
+                    "graph": it[2] if isinstance(it[2], dict) else {}, "extra": it[3] if isinstance(it[3], dict) else {}})
     return sorted(out, key=lambda x: x["number"])  # ComfyUI gives its heap as it is
 
 
@@ -135,6 +141,8 @@ def snapshot(c, client: comfy.Client, monitor=None) -> dict:
     when each pending job should start."""
     q = client.get("/queue") or {}
     running, pending = _items(q, "queue_running"), _items(q, "queue_pending")
+    unread = len(q.get("queue_pending", [])) - len(pending)  # items in a shape we don't know
+    shape = repr(q["queue_pending"][0])[:300] if unread and q.get("queue_pending") else None
     ours = {r[0] for r in c.execute("SELECT prompt_id FROM submissions WHERE status='queued'")}
     finished = learn(c, client, key=(running[0]["id"] if running else None, len(pending)))
     est = Estimator(c)
@@ -183,7 +191,8 @@ def snapshot(c, client: comfy.Client, monitor=None) -> dict:
         unknown += j["estimate"] is None
         jobs.append(j)
     return {"running": run, "pending": jobs, "finished": finished[:100],
-            "done_at": clock if (run or jobs) else None, "unknown": unknown + bool(run and run["left"] is None), "now": now}
+            "done_at": clock if (run or jobs) else None, "unknown": unknown + bool(run and run["left"] is None), "now": now,
+            "unread": unread, "unread_sample": shape}
 
 
 def _made(c, sigs: list[str]) -> dict[str, int]:

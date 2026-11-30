@@ -43,6 +43,7 @@ function render() {
   $('#vtools').innerHTML = `<div class="tools">
       <b style="color:var(--ink)">${d.pending.length}</b> waiting${d.done_at ? ` · done ~${clock(d.done_at)} <span class="muted">(${dur(d.done_at - d.now)})</span>` : ''}
       ${d.unknown ? `<span class="muted" title="No finished job of these models yet">· ${d.unknown} not estimated</span>` : ''}
+      ${d.unread ? `<span class="warn" title="${esc(d.unread_sample || '')}">⚠ ${d.unread} more ComfyUI reports, unreadable</span>` : ''}
       ${dups.length ? `<button id="qdups" class="danger" title="Same job as one ahead, or its image is already in the gallery">Remove ${dups.length} duplicate${dups.length > 1 ? 's' : ''}</button>` : ''}
       <span class="sp"></span>
       <input id="qfilter" type="search" placeholder="Filter" value="${esc(st.qq || '')}" style="width:200px">
