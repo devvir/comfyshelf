@@ -4,8 +4,7 @@ import { st } from './state.js';
 import { saveAlias } from './aliases.js';
 import { setFilters } from './filters.js';
 import { showPrompt } from './gallery/view.js';
-import { neighbour } from './gallery/cards.js';
-import { stars } from './gallery/render.js';
+import { neighbour, starPicker, rateItems } from './gallery/cards.js';
 import { openGen } from './gen.js';
 import { cancelTask } from './comfy.js';
 import { previewUrl } from './preview.js';
@@ -16,7 +15,7 @@ const D = () => $('#detail').dataset;
 export const detailOpen = () => $('#detail').classList.contains('open');
 export function closeDetail() { $('#detail').classList.remove('open'); }
 
-const kvHtml = kv => `<dl class="kv">${kv.map(([k, v, tip, id]) => `<dt>${k}</dt><dd${tip ? ` title="${esc(tip)}"` : ''}${id ? ` id="${id}"` : ''}>${esc(v)}</dd>`).join('')}</dl>`;
+const kvHtml = kv => `<dl class="kv">${kv.map(([k, v, tip]) => `<dt>${k}</dt><dd${tip ? ` title="${esc(tip)}"` : ''}>${esc(v)}</dd>`).join('')}</dl>`;
 const settings = d => [['steps (S)', num(d.steps)], ['seed (Z)', num(d.seed)], ['cfg', num(d.cfg)], ...(d.guidance != null ? [['guidance', num(d.guidance)]] : []),
   ...(d.shift != null ? [['shift', num(d.shift)]] : []), ['sampler', d.sampler], ['scheduler', d.scheduler], ['denoise', num(d.denoise)]];
 const hashRow = (h, alias) => `<div class="row"><button class="hashbtn hs" id="phash" title="Show this prompt">#${esc(h.slice(0, 8))}</button><button class="icon" id="pcopy" title="Copy hash">⧉</button>${alias ? `<span class="al">${esc(alias)}</span>` : '<span class="tag">unnamed</span>'}</div>`;
@@ -41,11 +40,11 @@ export async function openDetail(i) {
   el?.classList.add('sel'); el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const d = await fresh('detail', '/api/images/' + it.id);
   if (!d) return;
-  const kv = [['stars', stars(d.stars) || '—', '1-5, again: off', 'dstars'], ['family', d.family_label || '—'], ...settings(d), ['model', d.model_alias || d.model || '—', d.model_alias ? d.model : ''],  // the file name on hover
+  const kv = [['family', d.family_label || '—'], ...settings(d), ['model', d.model_alias || d.model || '—', d.model_alias ? d.model : ''],  // the file name on hover
     ['loras', d.loras.map(l => `${l.alias || l.name} (${num(l.strength)})`).join('\n') || '—', d.loras.some(l => l.alias) ? d.loras.map(l => l.name).join('\n') : ''],
     ['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sorted as', d.target || '—'], ['sha256', d.sha256.slice(0, 16) + '…']];
   show(shell(`<img src="${d.file}" alt="">`, '<button data-nav="left" title="Previous (←)">←</button><button data-nav="right" title="Next (→)">→</button>',
-    `${kvHtml(kv)}
+    `<div id="dstars"></div>${kvHtml(kv)}
     ${d.prompt_hash ? `<h4>Prompt</h4>${hashRow(d.prompt_hash, d.prompt_alias)}
       <div class="row" style="margin-top:6px"><input id="palias" list="aliaslist" value="${esc(d.prompt_alias || '')}" placeholder="alias (folder name)"><button id="psave">Save</button></div>` : ''}
     <h4>Positive</h4><div class="txt">${esc(d.positive || d.parse_error || '—')}</div>
@@ -55,6 +54,7 @@ export async function openDetail(i) {
       <a href="${d.file}" target="_blank" rel="noopener" style="color:var(--acc2)">Full size</a></div>
     <details id="graphbox"><summary style="cursor:pointer;color:var(--muted);margin-top:14px">Full graph (${d.graph_nodes} nodes)</summary><div class="txt" id="graphtxt">loading…</div></details>`),
     { id: String(d.id), h: d.prompt_hash || '', alias: d.prompt_alias || '' });
+  $('#dstars').replaceWith(starPicker(it.stars));
   $('#graphbox').addEventListener('toggle', async ev => {
     if (!ev.target.open || ev.target.dataset.done) return;
     ev.target.dataset.done = 1;
@@ -88,6 +88,8 @@ $('#detail').addEventListener('dblclick', e => {
   if (D().task) openGen({ task: D().task }); else if (D().id) openGen({ image: +D().id });
 });
 $('#detail').addEventListener('click', async e => {
+  const sb = e.target.closest('[data-stars]');
+  if (sb) return rateItems(st.items.filter(x => String(x.id) === D().id), +sb.dataset.stars);
   const n = e.target.closest('[data-nav]');
   if (n) return n.dataset.nav === 'close' ? closeDetail() : step(n.dataset.nav);
   const d = D(), id = e.target.closest('button')?.id;

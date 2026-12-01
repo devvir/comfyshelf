@@ -62,9 +62,18 @@ export function walk(dir, extend) {
   markCards();
 }
 
+// the side panel's stars: click one to give that many, the same again to take them off
+export function starPicker(n) {
+  const el = document.createElement('div');
+  el.className = 'rate'; el.id = 'dstars'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Stars');
+  el.innerHTML = [1, 2, 3, 4, 5].map(k => `<button class="${k <= n ? 'on' : ''}" data-stars="${k}" title="${k === n ? 'Remove stars' : '★'.repeat(k)} (${k})">★</button>`).join('');
+  return el;
+}
+
 // 1-5: stars for the selection (or the current card); the same stars again take them off
-export async function rate(n) {
-  const its = targets(); if (!its.length) return;
+export const rate = n => rateItems(targets(), n);
+export async function rateItems(its, n) {
+  if (!its.length) return;
   const to = its.every(x => x.stars === n) ? 0 : n;
   try { await jpost('/api/images/rate', { ids: its.map(x => x.id), stars: to }); } catch (e) { return toast(errText(e)); }
   for (const x of its) {
@@ -72,7 +81,7 @@ export async function rate(n) {
     const b = $(`#gal .card[data-i="${st.items.indexOf(x)}"] .stars`); if (b) b.textContent = stars(to);
   }
   const d = $('#detail').dataset;
-  if (detailOpen() && its.some(x => String(x.id) === d.id)) { const dd = $('#dstars'); if (dd) dd.textContent = stars(to) || '—'; }
+  if (detailOpen() && its.some(x => String(x.id) === d.id)) $('#dstars')?.replaceWith(starPicker(to));
   if (its.length > 1) toast(to ? `${stars(to)} · ${its.length} images` : `Stars off · ${its.length} images`);
   loadFacets();  // counts only: the list stays as it is, even sorted or filtered by stars
 }
