@@ -53,7 +53,7 @@ ComfyUI's whole queue, whoever queued the jobs (the tab shows how many wait). Wi
 
 - **Sort the list** with Order (▴/▾: direction) or a column header (again: descending, again: queue order): only the list, not the queue.
 - **Pages** of 100; filtering, grouping, selecting (Ctrl+A, a group header) and moving cover the whole queue.
-- **Select** like files (click, Ctrl, Shift, Ctrl+A); a group header selects its jobs.
+- **Select** like files (click, Ctrl, Shift, Ctrl+A, ↑/↓, Shift+↑/↓); a group header selects its jobs.
 - **Move** them: Top, Up, Down, Bottom, right-click, or drag (Alt+↑/↓ steps). The selection moves as one block, in the order seen: sort first to have it in that order, go back to queue order first to keep theirs. Up and down go by the selected job furthest that way in the queue. ComfyUI has no reorder call: a job is taken out and put back with the same id, workflow and client (progress still goes to whoever queued it), under a number between its new neighbours; ComfyUI's own queue panel shows the new order. One that started meanwhile is left alone.
 - **Cancel** them (Delete).
 - **Filter** (prompt, model, LoRA, family, seed...) and **group by** prompt, model, family, LoRAs or who queued them.

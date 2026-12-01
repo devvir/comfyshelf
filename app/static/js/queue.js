@@ -5,7 +5,7 @@ import { st, save } from './state.js';
 import { showCtx } from './menu.js';
 import { openGen } from './gen.js';
 
-const Q = { data: null, sel: new Set(), anchor: null, open: new Set(), dragging: false, busy: false, offset: 0 };
+const Q = { data: null, sel: new Set(), anchor: null, focus: null, open: new Set(), dragging: false, busy: false, offset: 0 };
 const PAGE = 100;
 let pollT, filterT;
 const SORTS = [['', 'queue'], ['prompt', 'prompt'], ['model', 'model'], ['loras', 'LoRAs'], ['size', 'size'], ['settings', 'settings'], ['seed', 'seed'], ['takes', 'time']];
@@ -154,6 +154,7 @@ function removeDups() {
 
 function pick(id, e) {
   const all = order();
+  Q.focus = id;
   if (e.shiftKey && Q.anchor && all.includes(Q.anchor)) {
     const a = all.indexOf(Q.anchor), b = all.indexOf(id);
     if (!(e.ctrlKey || e.metaKey)) Q.sel.clear();
@@ -190,7 +191,7 @@ gal.addEventListener('dblclick', e => { const tr = e.target.closest('tr.qjob, tr
 gal.addEventListener('contextmenu', e => {
   const tr = e.target.closest('tr.qjob'); if (st.tab !== 'queue' || !tr) return;
   e.preventDefault();
-  if (!Q.sel.has(tr.dataset.id)) { Q.sel = new Set([tr.dataset.id]); Q.anchor = tr.dataset.id; render(); }
+  if (!Q.sel.has(tr.dataset.id)) { Q.sel = new Set([tr.dataset.id]); Q.anchor = Q.focus = tr.dataset.id; render(); }
   const j = Q.data.pending.find(x => x.id === tr.dataset.id), n = Q.sel.size;
   showCtx(e.clientX, e.clientY, [
     { label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-',
@@ -201,7 +202,7 @@ gal.addEventListener('contextmenu', e => {
 // dragging rows: the selection if the row is in it, else that row; dropped before or after another
 gal.addEventListener('dragstart', e => {
   const tr = e.target.closest?.('tr.qjob'); if (!tr) return;
-  if (!Q.sel.has(tr.dataset.id)) { Q.sel = new Set([tr.dataset.id]); Q.anchor = tr.dataset.id; $$('tr.qjob').forEach(r => r.classList.toggle('sel', r === tr)); }
+  if (!Q.sel.has(tr.dataset.id)) { Q.sel = new Set([tr.dataset.id]); Q.anchor = Q.focus = tr.dataset.id; $$('tr.qjob').forEach(r => r.classList.toggle('sel', r === tr)); }
   Q.dragging = true;
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', tr.dataset.id);
@@ -267,4 +268,20 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && Q.sel.size) { Q.sel.clear(); render(); }
   if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); Q.sel = new Set(Q.data.ids); render(); }  // every page
   if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && Q.sel.size) { e.preventDefault(); step(e.key === 'ArrowUp' ? 'up' : 'down'); }
+  else if (!e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && Q.sel.size) { e.preventDefault(); walk(e.key === 'ArrowUp' ? -1 : 1, e.shiftKey); }
 });
+
+// arrows: the next job; Shift+arrows: grow or shrink the selection from where it started, like Shift+click
+async function walk(by, extend) {
+  const all = order(), from = all.indexOf(Q.focus) < 0 ? all.indexOf(selected()[by < 0 ? 0 : Q.sel.size - 1]) : all.indexOf(Q.focus);
+  const i = Math.min(all.length - 1, Math.max(0, from + by)), id = all[i];
+  if (id === undefined || (i === from && Q.sel.size === 1)) return;
+  Q.focus = id;
+  if (extend && Q.anchor && all.includes(Q.anchor)) {
+    const a = all.indexOf(Q.anchor);
+    Q.sel = new Set(all.slice(Math.min(a, i), Math.max(a, i) + 1));
+  } else { Q.sel = new Set([id]); Q.anchor = id; }
+  const page = Math.floor(i / PAGE) * PAGE;  // the job is on another page: go there
+  if (page !== Q.offset) { Q.offset = page; await drawQueue(); } else render();
+  $(`tr.qjob[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+}
