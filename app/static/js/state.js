@@ -1,9 +1,9 @@
 // App state, what of it is remembered, and the filter as query parameters.
 export const SHORT = { prompt: 6, model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 8 };  // as the server sends them
-export const FIELDS = [['model', 'Model'], ['lora', 'LoRA'], ['steps', 'Steps (S)'], ['cfg', 'CFG'], ['sampler', 'Sampler'], ['scheduler', 'Scheduler'], ['seed', 'Seed (Z)']];
+export const FIELDS = [['stars', 'Stars'], ['model', 'Model'], ['lora', 'LoRA'], ['steps', 'Steps (S)'], ['cfg', 'CFG'], ['sampler', 'Sampler'], ['scheduler', 'Scheduler'], ['seed', 'Seed (Z)']];
 export const LABELS = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
 export const AXES = [['prompt', 'prompt'], ['model', 'model'], ['lora', 'LoRA'], ['cfg', 'CFG'], ['steps', 'steps'], ['seed', 'seed'], ['sampler', 'sampler'], ['scheduler', 'scheduler']];
-export const SORTS = [['new', 'newest'], ['old', 'oldest'], ['seed', 'seed'], ['cfg', 'CFG'], ['steps', 'steps']];
+export const SORTS = [['new', 'newest'], ['stars', 'stars'], ['old', 'oldest'], ['seed', 'seed'], ['cfg', 'CFG'], ['steps', 'steps']];
 
 export const st = {
   tab: 'gallery', modelsTab: 'denoisers', openGroups: [],  // Models tab: which family groups are open

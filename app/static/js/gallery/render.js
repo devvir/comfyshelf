@@ -15,11 +15,13 @@ const distinct = (items, a) => sortValues([...new Set(items.map(i => valueOf(i, 
 
 export const promptTag = it => it.prompt_alias ? `<span class="al">${esc(it.prompt_alias)}</span>` : `<span class="hs">#${esc((it.prompt_hash || '').slice(0, 8))}</span>`;
 
+export const stars = n => n ? '★'.repeat(n) : '';
+
 export function card(it) {
   const i = st.items.indexOf(it);
   const loras = it.loras.map(l => l.alias || l.name).join('+');
   const ar = it.width && it.height ? `--ar:${it.width}/${it.height}` : '';
-  return `<div class="card${it.id === st.selId ? ' sel' : ''}${st.picked.has(it.id) ? ' picked' : ''}" data-i="${i}" style="${ar}"><img loading="lazy" src="${it.thumb}" alt="">
+  return `<div class="card${it.id === st.selId ? ' sel' : ''}${st.picked.has(it.id) ? ' picked' : ''}" data-i="${i}" style="${ar}"><img loading="lazy" src="${it.thumb}" alt=""><span class="stars">${stars(it.stars)}</span>
     <div class="cap">${it.has_meta ? `<div class="p">${promptTag(it)} · ${esc(it.model_alias || it.model)}${loras ? ' | ' + esc(loras) : ''}</div>
     S=${num(it.steps)} Z=${num(it.seed)} CFG=${num(it.cfg)}<br>${esc(it.sampler)} | ${esc(it.scheduler)}` : `<div class="e">${esc(it.parse_error || 'no metadata')}</div>${esc(it.path)}`}</div></div>`;
 }

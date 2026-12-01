@@ -50,6 +50,12 @@ CREATE TABLE IF NOT EXISTS aliases (   -- short names for models, LoRAs, VAEs, t
   PRIMARY KEY (kind, name)
 );
 
+CREATE TABLE IF NOT EXISTS ratings (   -- your stars for an image, by content: they survive moves and rescans
+  sha256 TEXT PRIMARY KEY,
+  stars  INTEGER NOT NULL,             -- 1..5
+  at     REAL
+);
+
 CREATE TABLE IF NOT EXISTS notes (     -- a few words of your own about a model, LoRA, VAE, text encoder or prompt
   kind TEXT NOT NULL,                  -- model | lora | vae | text_encoder | prompt
   name TEXT NOT NULL,                  -- file name without extension, or the prompt hash

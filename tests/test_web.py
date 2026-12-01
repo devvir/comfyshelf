@@ -43,6 +43,16 @@ def test_api_end_to_end():
         assert c.get("/api/images", params={"prompt": ["alias:group"]}).json()["total"] == 28
         assert c.get("/api/images", params={"prompt": [hashes[0]]}).json()["total"] < 28
         iid = c.get("/api/images").json()["items"][0]["id"]
+        ids = [x["id"] for x in c.get("/api/images", params={"sort": "old"}).json()["items"][:3]]
+        c.post("/api/images/rate", json={"ids": ids[:2], "stars": 4}); c.post("/api/images/rate", json={"ids": ids[2:], "stars": 2})
+        assert [x["stars"] for x in c.get("/api/images", params={"sort": "stars"}).json()["items"][:4]] == [4, 4, 2, 0]
+        assert c.get("/api/images", params={"stars": ["4"]}).json()["total"] == 2
+        assert c.get("/api/images", params={"stars": ["0"]}).json()["total"] == 26
+        st = c.get("/api/facets").json()["stars"]["items"]
+        assert [(o["label"], o["count"]) for o in st] == [("★★★★", 2), ("★★", 1), ("not rated", 25)]  # with metadata, like every filter
+        assert c.post("/api/images/rate", json={"ids": ids[:1], "stars": 6}).status_code == 422
+        c.post("/api/images/rate", json={"ids": ids, "stars": 0})
+        assert c.get(f"/api/images/{ids[0]}").json()["stars"] == 0
         assert c.get(f"/thumb/{iid}").headers["content-type"] == "image/webp"
         c.post("/api/jobs/move", params={"dry_run": True}); j = _wait(c)
         assert j["result"]["planned"] == 28 and "/group/" in j["result"]["plan_preview"][0]["dst"]

@@ -10,12 +10,12 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from PIL import Image
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import comfymeta, db, facets, naming
 from ..scanner import sha256_file
 from ..context import rel, settings
-from ..query import CARD_COLS, ORDER, ImageFilter, card, image_filter
+from ..query import CARD_COLS, ORDER, STARS, ImageFilter, card, image_filter
 
 router = APIRouter()
 
@@ -41,7 +41,7 @@ def prompt_nav(f: ImageFilter = Depends(image_filter), axis: str = ""):
 @router.get("/api/images/{iid}")
 def image_detail(iid: int):
     c = db.connect()
-    r = c.execute("SELECT * FROM images WHERE id=?", (iid,)).fetchone()
+    r = c.execute(f"SELECT *, {STARS} AS stars FROM images WHERE id=?", (iid,)).fetchone()
     if not r:
         raise HTTPException(404)
     al, pal = db.aliases(c), db.prompt_aliases(c)
@@ -75,6 +75,24 @@ class Shown(BaseModel):
 
 class DeleteIn(BaseModel):
     items: list[Shown]
+
+
+class RateIn(BaseModel):
+    ids: list[int]
+    stars: int = Field(ge=0, le=5)  # 0: no rating
+
+
+@router.post("/api/images/rate")
+def rate_images(body: RateIn):
+    c = db.connect()
+    shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE id IN ({','.join('?' * len(body.ids))})", body.ids)]
+    if body.stars:
+        c.executemany("INSERT INTO ratings(sha256, stars, at) VALUES (?,?,?) ON CONFLICT(sha256) DO UPDATE SET stars=excluded.stars, at=excluded.at",
+                      [(h, body.stars, time.time()) for h in shas])
+    else:
+        c.executemany("DELETE FROM ratings WHERE sha256=?", [(h,) for h in shas])
+    c.commit()
+    return {"rated": len(shas), "stars": body.stars}
 
 
 @router.post("/api/images/delete")

@@ -77,8 +77,8 @@ button.icon{background:none;border-color:transparent;padding:2px 7px;min-height:
 .selbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:8;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;border:1px solid #6a4a10;background:#2a2112;border-radius:8px;color:var(--ink);box-shadow:0 8px 24px #000c;max-width:calc(100vw - 32px)}
 body:has(.selbar) #toast{bottom:78px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--thumb),1fr));gap:10px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;user-select:none}
-.card:hover{border-color:#666}.card.sel{border-color:var(--acc2)}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;user-select:none}
+.card:hover{border-color:#666}.card.sel{border-color:var(--acc2);box-shadow:0 0 0 1px var(--acc2)}
 .card.picked{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .card img{width:100%;aspect-ratio:var(--ar,3/4);object-fit:contain;display:block;background:linear-gradient(100deg,#111 30%,#1c1c1c 50%,#111 70%) 0 0/300% 100%;animation:sk 1.4s linear infinite}
 .card img.ok{animation:none;background:#0c0c0c}
@@ -250,3 +250,4 @@ table.list.fixed select,table.list.fixed input{width:100%;min-width:0}
 .bar.wide{width:100%}
 .qlist th.qsort{cursor:pointer;user-select:none}.qlist th.qsort:hover{color:var(--ink)}.qlist th.qsort.on{color:var(--acc)}
 table.list:not(.fixed) input.note{min-width:220px}
+.card .stars{position:absolute;top:4px;left:7px;color:#ffc94a;font-size:13px;letter-spacing:1px;text-shadow:0 1px 3px #000,0 0 2px #000;pointer-events:none}

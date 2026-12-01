@@ -30,6 +30,8 @@ def _group(c, alias: str) -> dict:
 def alphabetical(items: list[dict], key: str) -> list[dict]:
     """Values as they're read: by alias (or name), numbers as numbers; numeric filters by value.
     Prompts: named ones first, then the unnamed by their text; "no LoRA" first."""
+    if key == "stars":  # best first, not rated last
+        return sorted(items, key=lambda o: (o["value"] == 0, -o["value"]))
     if key in ("steps", "cfg", "seed"):
         num = lambda o: float(o["value"]) if isinstance(o["value"], (int, float)) or str(o["value"]).replace(".", "", 1).isdigit() else float("inf")
         return sorted(items, key=num)
@@ -85,7 +87,8 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False) -> list[dict]:
         order = col if key in ("steps", "cfg") else "last DESC"
         rows = c.execute(f"""SELECT {col} v, COUNT(*) n, MAX(made_at) last FROM images
                              WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {order}""").fetchall()
-        out = [{"value": r["v"], "count": r["n"], "label": (al.get(("model", r["v"])) if key == "model" else None)} for r in rows]
+        label = {"model": lambda v: al.get(("model", v)), "stars": lambda v: "★" * v if v else "not rated"}.get(key, lambda v: None)
+        out = [{"value": r["v"], "count": r["n"], "label": label(r["v"])} for r in rows]
     if ql:
         out = [o for o in out if ql in str(o["value"]).lower() or ql in str(o.get("label") or "").lower()]
     return out

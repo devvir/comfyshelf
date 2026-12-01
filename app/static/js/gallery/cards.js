@@ -1,5 +1,6 @@
 // Cards: selection (like a file manager), the context menu, actions, and moving between cards.
-import { $, $$, api, jpost, num, toast, copy } from '../util.js';
+import { $, $$, api, jpost, num, toast, copy, errText } from '../util.js';
+import { stars } from './render.js';
 import { st } from '../state.js';
 import { showCtx } from '../menu.js';
 import { setFilters, loadFacets } from '../filters.js';
@@ -34,13 +35,55 @@ export function neighbour(i, dir) {
   return +row[0].c.dataset.i;
 }
 
+// ------------------------------------------------ the current card (outlined) and the keyboard
+// what the keys act on: the selection, or else the current card
+export const targets = () => st.items.filter(x => st.picked.size ? st.picked.has(x.id) : x.id === st.selId);
+
+// the cards from a to b (indexes), in the order shown
+function range(a, b) {
+  const order = $$('#gal .card').map(x => +x.dataset.i), p = order.indexOf(a), q = order.indexOf(b);
+  return p < 0 || q < 0 ? [st.items[b].id] : order.slice(Math.min(p, q), Math.max(p, q) + 1).map(j => st.items[j].id);
+}
+
+export function setCurrent(i) {
+  st.selId = st.items[i]?.id ?? null;
+  $$('#gal .card.sel').forEach(c => c.classList.remove('sel'));
+  const el = $(`#gal .card[data-i="${i}"]`);
+  el?.classList.add('sel'); el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+// arrows: the next card; Shift+arrows: grow or shrink the selection from where it started. The side panel, if open, follows.
+export function walk(dir, extend) {
+  const i = st.items.findIndex(x => x.id === st.selId), j = neighbour(i, dir);
+  if (j < 0 || j === i) return;
+  if (extend) { if (st.cardAnchor == null || !st.items[st.cardAnchor]) st.cardAnchor = i < 0 ? j : i; st.picked = new Set(range(st.cardAnchor, j)); }
+  else { st.cardAnchor = j; st.picked.clear(); }
+  if (detailOpen()) openDetail(j); else setCurrent(j);
+  markCards();
+}
+
+// 1-5: stars for the selection (or the current card); the same stars again take them off
+export async function rate(n) {
+  const its = targets(); if (!its.length) return;
+  const to = its.every(x => x.stars === n) ? 0 : n;
+  try { await jpost('/api/images/rate', { ids: its.map(x => x.id), stars: to }); } catch (e) { return toast(errText(e)); }
+  for (const x of its) {
+    x.stars = to;
+    const b = $(`#gal .card[data-i="${st.items.indexOf(x)}"] .stars`); if (b) b.textContent = stars(to);
+  }
+  const d = $('#detail').dataset;
+  if (detailOpen() && its.some(x => String(x.id) === d.id)) { const dd = $('#dstars'); if (dd) dd.textContent = stars(to) || '—'; }
+  if (its.length > 1) toast(to ? `${stars(to)} · ${its.length} images` : `Stars off · ${its.length} images`);
+  loadFacets();  // counts only: the list stays as it is, even sorted or filtered by stars
+}
+
 $('#gal').addEventListener('click', e => {
   const c = e.target.closest('.card'); if (!c) return;
   const i = +c.dataset.i, id = st.items[i].id;
+  if (!detailOpen()) setCurrent(i);
   if (e.shiftKey && st.cardAnchor != null) {   // range, in the order shown
     if (!(e.ctrlKey || e.metaKey)) st.picked.clear();
-    const order = $$('#gal .card').map(x => +x.dataset.i), a = order.indexOf(st.cardAnchor), b = order.indexOf(i);
-    order.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(j => st.picked.add(st.items[j].id));
+    range(st.cardAnchor, i).forEach(x => st.picked.add(x));
     return markCards();
   }
   st.cardAnchor = i;
