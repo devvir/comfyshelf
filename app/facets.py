@@ -1,6 +1,8 @@
 """Values for the sidebar filters, and per-prompt counts for the prompt navigator."""
 from __future__ import annotations
 
+import re
+
 from . import db
 from .query import AXIS, COLUMNS, ImageFilter
 
@@ -26,8 +28,24 @@ def _group(c, alias: str) -> dict:
             "negative": (rows[0]["negative"] or "")[:NEG_CUT] if rows else ""}
 
 
+def _natural(s: str) -> list:
+    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", s.casefold())]
+
+
+def alphabetical(items: list[dict], key: str) -> list[dict]:
+    """Values as they're read: by alias (or name), numbers as numbers; numeric filters by value.
+    Prompts: named ones first, then the unnamed by their text; "no LoRA" first."""
+    if key in ("steps", "cfg", "seed"):
+        num = lambda o: float(o["value"]) if isinstance(o["value"], (int, float)) or str(o["value"]).replace(".", "", 1).isdigit() else float("inf")
+        return sorted(items, key=num)
+    if key == "prompt":
+        return sorted(items, key=lambda o: (not o.get("alias"), _natural(o.get("alias") or o.get("text") or o["value"])))
+    return sorted(items, key=lambda o: (o["value"] != "(none)", _natural(str(o.get("label") or o["value"]))))
+
+
 def all_values(c, key: str, q: str = "", unnamed: bool = False) -> list[dict]:
-    """Every value of one filter, most recently used first (steps and cfg in value order).
+    """Every value of one filter, most recently used first (steps and cfg in value order): what the
+    sidebar shows is picked by that; lists are shown alphabetical().
     q searches labels and values; for prompts also hash, alias, positive and negative of every member."""
     al = db.aliases(c)
     ql = q.strip().lower()
@@ -95,7 +113,7 @@ def sidebar(c, selected: dict[str, list[str]]) -> dict:
                                  JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0 WHERE p.hash = ? GROUP BY p.hash""", (v,)).fetchone()
                 if r:
                     items.append(_prompt_item(r, alias=r["alias"], exact=True))
-        out[key] = {"items": items, "total": len(everything)}
+        out[key] = {"items": alphabetical(items, key), "total": len(everything)}  # the recent few, shown A-Z
     out["unnamed"] = c.execute("""SELECT COUNT(DISTINCT p.hash) FROM prompts p JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
                                   WHERE p.alias IS NULL OR p.alias = ''""").fetchone()[0]
     out["aliases"] = [r[0] for r in c.execute("SELECT DISTINCT alias FROM prompts WHERE alias IS NOT NULL AND alias != '' ORDER BY lower(alias)")]

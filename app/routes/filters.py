@@ -17,8 +17,8 @@ def sidebar(request: Request):
 
 @router.get("/api/facets/{key}")
 def search(key: str, q: str = "", unnamed: bool = False, limit: int = 500):
-    """The "show all" list of one filter, searched on the server."""
+    """The "show all" list of one filter, searched on the server, A-Z."""
     if key not in facets.KEYS:
         raise HTTPException(404)
-    items = facets.all_values(db.connect(), key, q, unnamed)
+    items = facets.alphabetical(facets.all_values(db.connect(), key, q, unnamed), key)
     return {"items": items[:limit], "total": len(items)}
