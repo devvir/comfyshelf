@@ -1,5 +1,5 @@
 // Prompt aliases: inline editing in the lists, the dialog, and saving.
-import { $, jput, toast } from './util.js';
+import { $, jput, toast, closeOutside } from './util.js';
 import { st, save } from './state.js';
 import { loadFacets, drawFilters } from './filters.js';
 import { modal, loadModalList, drawModalList } from './modal.js';
@@ -54,7 +54,7 @@ export function aliasDialog(hashes, current, text, oldValues) {
   $('#dok').onclick = ok; $('#dcancel').onclick = closeDialog;
   $('#dinput').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') ok(); if (e.key === 'Escape') closeDialog(); };
 }
-$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') closeDialog(); });
+closeOutside($('#dlg'), closeDialog);
 
 // what the alias dialog needs for the prompts of some images
 export function nameImages(items) {

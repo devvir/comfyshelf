@@ -1,5 +1,5 @@
 // The "New task" window: settings, seeds, the plan (what is new) and queueing in ComfyUI.
-import { $, esc, api, jpost, jput, toast, errText } from './util.js';
+import { $, esc, api, jpost, jput, toast, errText, closeOutside } from './util.js';
 import { showCtx } from './menu.js';
 import { showTab } from './tabs.js';
 import { pollComfy } from './comfy.js';
@@ -187,7 +187,7 @@ body.addEventListener('click', async e => {
     catch (err) { return toast(errText(err)); }
   }
   const go = e.target.closest('[data-tab-go]'); if (!go) return;
-  e.preventDefault(); closeGen(); showTab(go.dataset.tabGo);
+  e.preventDefault(); if (askClose()) showTab(go.dataset.tabGo);
 });
 body.addEventListener('input', e => { if (e.target.matches('input[type=number],input[type=text],textarea')) { if (!e.target.closest('.seeds')) syncSame(); planSoon(); } });
 body.addEventListener('focusin', e => {  // typing in a seed field picks its option
@@ -195,8 +195,14 @@ body.addEventListener('focusin', e => {  // typing in a seed field picks its opt
   if (radio && e.target !== radio && !radio.checked) { radio.checked = true; G.seedPicked = true; planSoon(); }
 });
 export function closeGen() { G.ctl?.abort(); clearTimeout(planT); $('#gen').classList.remove('open'); }
-$('#gcancel').onclick = closeGen;
-$('#gen').addEventListener('click', e => { if (e.target.id === 'gen') closeGen(); });
+// closing by hand: changes made (prompt, model, settings...) are lost, so ask first. True when it closed.
+export function askClose() {
+  if (G.t && G.base && genOpen() && changed() && !confirm('Discard your changes?')) return false;
+  closeGen();
+  return true;
+}
+$('#gcancel').onclick = askClose;
+closeOutside($('#gen'), askClose);
 $('#gsend').onclick = async e => {
   const front = e.shiftKey;  // like ComfyUI's own Queue button
   $('#gsend').disabled = true;

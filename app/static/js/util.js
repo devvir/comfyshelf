@@ -33,3 +33,11 @@ export function toast(msg) {
 export async function copy(text, what) {
   try { await navigator.clipboard.writeText(String(text)); toast(what + ' copied'); } catch (e) { toast('Copy failed'); }
 }
+
+// close an overlay on a click outside its box, but only one that started outside too: selecting text
+// and letting go outside the box isn't a click outside
+export function closeOutside(overlay, close) {
+  let down = false;
+  overlay.addEventListener('mousedown', e => { down = e.target === overlay; });
+  overlay.addEventListener('click', e => { if (e.target === overlay && down) close(); down = false; });
+}

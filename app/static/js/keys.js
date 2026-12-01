@@ -3,7 +3,7 @@ import { $ } from './util.js';
 import { st } from './state.js';
 import { ctxOpen, closeCtx } from './menu.js';
 import { dialogOpen, closeDialog } from './aliases.js';
-import { genOpen, closeGen } from './gen.js';
+import { genOpen, askClose } from './gen.js';
 import { modal, closeModal } from './modal.js';
 import { detailOpen, closeDetail, step, detailZoom } from './detail.js';
 import { markCards } from './gallery/cards.js';
@@ -15,7 +15,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (ctxOpen()) return closeCtx();
     if (dialogOpen()) return closeDialog();
-    if (genOpen()) return closeGen();
+    if (genOpen()) return askClose();
     if (modal.key && !e.target.matches('.ainput')) return closeModal();
     if (detailOpen()) return closeDetail();
     if (st.picked.size) { st.picked.clear(); return markCards(); }

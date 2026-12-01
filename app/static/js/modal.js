@@ -1,5 +1,5 @@
 // "All values" modal of one filter, searched on the server.
-import { $, fresh } from './util.js';
+import { $, fresh, closeOutside } from './util.js';
 import { st, LABELS } from './state.js';
 import { itemHtml, loadFacets } from './filters.js';
 
@@ -39,4 +39,4 @@ export function drawModalList() {
 $('#msearch').addEventListener('input', () => { clearTimeout(mt); $('#mlist').classList.add('busy'); mt = setTimeout(loadModalList, 200); });
 $('#munnamed').addEventListener('click', () => { modal.unnamed = !modal.unnamed; loadModalList(); });
 $('#mclose').onclick = closeModal;
-$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+closeOutside($('#modal'), closeModal);
