@@ -1,6 +1,6 @@
 // The gallery view: loading, the toolbar (mode, compare axes, prompt navigator, sort, size) and drawing.
 import { $, esc, fresh, toast, copy } from '../util.js';
-import { st, save, filterParams, focus, AXES, SORTS } from '../state.js';
+import { st, save, filterParams, focus, AXES, SORTS, useAxes, keepAxes } from '../state.js';
 import { navHtml, stepped, showList } from './nav.js';
 import { grid, groups, compare, pager, pageSize, axisLabel } from './render.js';
 import { setFilters } from '../filters.js';
@@ -15,7 +15,7 @@ function busy(on) {
   else $('#view').classList.remove('loading', 'blur');
 }
 
-export async function fetchPage() {
+export async function fetchPage(again = false) {
   const my = ++seq, cmp = st.mode === 'compare';
   const p = filterParams();
   busy(true);
@@ -26,7 +26,11 @@ export async function fetchPage() {
   st.nav = (nav || []).filter(x => !cmp || x.span >= 2);
   // a prompt no longer listed falls back: gallery to All, compare to its first prompt (also the first time)
   const f = focus();
-  if (f === null || (f && !st.nav.some(x => x.hash === f))) st.focus[st.mode] = cmp ? (st.nav[0]?.hash || '') : '';
+  if (f === null || (f && !st.nav.some(x => x.hash === f))) {
+    st.focus[st.mode] = cmp ? (st.nav[0]?.hash || '') : '';
+    const x = st.x;
+    if (cmp && !again) { useAxes(); if (st.x !== x) { save(); return fetchPage(true); } }  // that prompt's own axes (the list depends on X)
+  }
   save();
   if (focus()) p.set('focus', focus());
   const size = pageSize();
@@ -76,8 +80,8 @@ export function drawGallery() {
   $('#view').style.setProperty('--thumb', st.thumb + 'px');
 }
 
-export function setMode(m) { if (m === st.mode) return; st.mode = m; save(); loadImages(); }
-export function setFocus(h) { st.focus[st.mode] = h; save(); $('#view').scrollTop = 0; loadImages(); }
+export function setMode(m) { if (m === st.mode) return; st.mode = m; useAxes(); save(); loadImages(); }
+export function setFocus(h) { st.focus[st.mode] = h; useAxes(); save(); $('#view').scrollTop = 0; loadImages(); }
 // focus a prompt from elsewhere (the side panel); compare only lists prompts with something to compare
 export function showPrompt(h) {
   if (!st.nav.some(p => p.hash === h)) return toast(st.mode === 'compare' ? `Only one ${axisLabel(st.x)} for this prompt` : 'Not in these filters');
@@ -87,8 +91,8 @@ export function showPrompt(h) {
 $('#view').addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'sort') { st.sort = t.value; save(); loadImages(); }
-  if (t.id === 'ax') { if (t.value === st.y) st.y = st.x; st.x = t.value; save(); loadImages(); }  // the span depends on X: refetch
-  if (t.id === 'ay') { st.y = t.value; save(); drawGallery(); }
+  if (t.id === 'ax') { if (t.value === st.y) st.y = st.x; st.x = t.value; keepAxes(); save(); loadImages(); }  // the span depends on X: refetch
+  if (t.id === 'ay') { st.y = t.value; keepAxes(); save(); drawGallery(); }
   if (t.id === 'grp') { st.group = t.value; save(); drawGallery(); }
 });
 $('#view').addEventListener('input', e => { if (e.target.id === 'tsize') { st.thumb = +e.target.value; $('#view').style.setProperty('--thumb', st.thumb + 'px'); save(); } });

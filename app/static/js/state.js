@@ -10,7 +10,8 @@ export const st = {
   qq: '', qgroup: '', qsort: '', qdesc: false,  // Queue tab: filter, group by, the list's order (not the queue's)
   f: {}, q: '', meta: 'with',            // sidebar filters
   mode: 'gallery',                       // 'gallery' | 'compare'
-  x: 'model', y: 'seed',                 // compare: X (rows) across Y (columns, '' = none)
+  x: 'model', y: 'seed',                 // compare: X (rows) across Y (columns, '' = none), as in use now
+  axes: {},                              // compare axes per prompt hash ({x, y}); '' = for All (and any prompt not set yet)
   group: '',                             // gallery: group by this ('' = none)
   focus: { gallery: '', compare: null }, // per mode: one exact prompt hash, '' = all, null = not picked yet
   sort: 'new', thumb: 200,
@@ -20,12 +21,21 @@ export const st = {
   picked: new Set(), cardAnchor: null,
   side: 300, dw: 980, mw: 340, pvw: 300, // panel sizes
 };
-const KEEP = ['tab', 'modelsTab', 'openGroups', 'qq', 'qgroup', 'qsort', 'qdesc', 'f', 'q', 'meta', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
+const KEEP = ['tab', 'modelsTab', 'openGroups', 'qq', 'qgroup', 'qsort', 'qdesc', 'axes', 'f', 'q', 'meta', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
 try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of KEEP) if (k in s) st[k] = s[k]; } catch (e) {}
 if (!AXES.some(([v]) => v === st.x)) st.x = 'model';
 if (st.y === st.x || (st.y && !AXES.some(([v]) => v === st.y))) st.y = '';
 if (st.group && !AXES.some(([v]) => v === st.group)) st.group = '';
 if (typeof st.focus !== 'object' || !st.focus) st.focus = { gallery: '', compare: null };
+if (typeof st.axes !== 'object' || !st.axes) st.axes = {};
+if (!st.axes['']) st.axes[''] = { x: st.x, y: st.y };
+
+// compare: each prompt keeps its own axes; All, and a prompt never set, use the general ones
+export function useAxes() {
+  const a = st.axes[(st.mode === 'compare' && st.focus.compare) || ''] || st.axes[''];
+  if (AXES.some(([v]) => v === a.x)) { st.x = a.x; st.y = a.y && a.y !== a.x && AXES.some(([v]) => v === a.y) ? a.y : ''; }
+}
+export function keepAxes() { st.axes[(st.mode === 'compare' && st.focus.compare) || ''] = { x: st.x, y: st.y }; }
 
 // the focused prompt of the current mode
 export const focus = () => st.focus[st.mode];
