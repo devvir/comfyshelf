@@ -33,7 +33,7 @@ def models():
         others = {k: sorted({f for cls, key in loaders for f in client.combo(cls, key)}, key=str.casefold) for k, (_l, loaders) in OTHERS.items()}
     except comfy.ComfyError as e:
         raise HTTPException(502, str(e))
-    over, known, al = shelf.family_overrides(c), shelf.known_families(c), db.aliases(c)
+    over, known, al, notes = shelf.family_overrides(c), shelf.known_families(c), db.aliases(c), db.notes(c)
     used = dict(c.execute("SELECT model_file, COUNT(*) FROM images WHERE missing=0 AND model_file IS NOT NULL GROUP BY model_file").fetchall())
     lora_used: dict[str, int] = {}
     for r in c.execute("SELECT lora_names, COUNT(*) n FROM images WHERE missing=0 AND lora_names != '' GROUP BY lora_names"):
@@ -44,12 +44,12 @@ def models():
     for f, (cls, _key, kind) in files.items():
         fam, src = shelf.family_source(f, over, known)
         den.append({"file": f, "kind": shelf.KIND_LABEL[kind], "loader": cls, "family": fam, "source": src, "images": used.get(f, 0),
-                    "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), "")})
+                    "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""), "note": notes.get(("model", strip_ext(f)), "")})
     lo = []
     for f in loras:
         fam, src = shelf.family_source(f, over, {})
         lo.append({"file": f, "family": fam, "source": src, "images": lora_used.get(strip_ext(f), 0),
-                   "short": strip_ext(f), "alias": al.get(("lora", strip_ext(f)), "")})
+                   "short": strip_ext(f), "alias": al.get(("lora", strip_ext(f)), ""), "note": notes.get(("lora", strip_ext(f)), "")})
     # which shelf workflows use each VAE / text encoder
     users: dict[str, list[str]] = {}
     for fam in families.FAMILIES:
@@ -59,7 +59,7 @@ def models():
                     v = n.get("inputs", {}).get(k) if isinstance(n, dict) else None
                     if isinstance(v, str):
                         users.setdefault(v, []).append(f"{families.label(fam)}/{w['name']}")
-    oth = [{"kind": k, "label": label, "files": [{"file": f, "short": strip_ext(f), "alias": al.get((k, strip_ext(f)), ""),
+    oth = [{"kind": k, "label": label, "files": [{"file": f, "short": strip_ext(f), "alias": al.get((k, strip_ext(f)), ""), "note": notes.get((k, strip_ext(f)), ""),
                                                   "used_by": sorted(set(users.get(f, [])))} for f in others[k]]}
            for k, (label, _l) in OTHERS.items()]
     return {"denoisers": _group(den), "loras": _group(lo), "others": oth,

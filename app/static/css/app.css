@@ -249,3 +249,4 @@ table.list.fixed select,table.list.fixed input{width:100%;min-width:0}
 .qrunhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:8px}.qrunhead .m{font-family:var(--mono);font-size:12.5px}
 .bar.wide{width:100%}
 .qlist th.qsort{cursor:pointer;user-select:none}.qlist th.qsort:hover{color:var(--ink)}.qlist th.qsort.on{color:var(--acc)}
+table.list:not(.fixed) input.note{min-width:220px}

@@ -1,8 +1,8 @@
-"""Prompt aliases, and short names for models and LoRAs."""
+"""Prompt aliases, short names for models and LoRAs, and notes on both."""
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import db, naming
 
@@ -24,6 +24,15 @@ class ModelAliasIn(BaseModel):
     alias: str = ""
 
 
+NOTE_MAX = 120
+
+
+class NoteIn(BaseModel):
+    kind: str
+    name: str
+    note: str = Field("", max_length=NOTE_MAX)
+
+
 def _clean(alias: str) -> str | None:
     return naming.safe(alias) if alias.strip() else None
 
@@ -35,7 +44,9 @@ def prompts():
                         LEFT JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
                         GROUP BY p.hash ORDER BY last DESC""").fetchall()
     rows = sorted(rows, key=lambda r: (bool(r["alias"]), (r["alias"] or "").lower(), -(r["last"] or 0)))  # unnamed first
-    return [{"hash": r["hash"], "short": r["hash"][:8], "alias": r["alias"], "text": r["text"], "negative": r["negative"], "count": r["n"]} for r in rows]
+    notes = db.notes(c)
+    return [{"hash": r["hash"], "short": r["hash"][:8], "alias": r["alias"], "text": r["text"], "negative": r["negative"], "count": r["n"],
+             "note": notes.get(("prompt", r["hash"]), "")} for r in rows]
 
 
 @router.put("/api/prompts/{h}")
@@ -80,3 +91,11 @@ def set_alias(body: ModelAliasIn):
         c.execute("DELETE FROM aliases WHERE kind=? AND name=?", (body.kind, body.name))
     c.commit()
     return {"ok": True}
+
+
+@router.put("/api/notes")
+def set_note(body: NoteIn):
+    if body.kind not in ("model", "lora", "vae", "text_encoder", "prompt"):
+        raise HTTPException(400, "kind must be model, lora, vae, text_encoder or prompt")
+    db.set_note(db.connect(), body.kind, body.name, body.note)
+    return {"kind": body.kind, "name": body.name, "note": body.note.strip()}

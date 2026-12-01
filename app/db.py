@@ -50,6 +50,13 @@ CREATE TABLE IF NOT EXISTS aliases (   -- short names for models, LoRAs, VAEs, t
   PRIMARY KEY (kind, name)
 );
 
+CREATE TABLE IF NOT EXISTS notes (     -- a few words of your own about a model, LoRA, VAE, text encoder or prompt
+  kind TEXT NOT NULL,                  -- model | lora | vae | text_encoder | prompt
+  name TEXT NOT NULL,                  -- file name without extension, or the prompt hash
+  note TEXT NOT NULL,
+  PRIMARY KEY (kind, name)
+);
+
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 
 CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
@@ -182,6 +189,18 @@ def remember_prompt(c: sqlite3.Connection, meta: dict | None) -> None:
 
 def aliases(c: sqlite3.Connection) -> dict[tuple[str, str], str]:
     return {(r["kind"], r["name"]): r["alias"] for r in c.execute("SELECT kind,name,alias FROM aliases")}
+
+
+def notes(c: sqlite3.Connection) -> dict[tuple[str, str], str]:
+    return {(r["kind"], r["name"]): r["note"] for r in c.execute("SELECT kind,name,note FROM notes")}
+
+
+def set_note(c: sqlite3.Connection, kind: str, name: str, note: str) -> None:
+    if note.strip():
+        c.execute("INSERT INTO notes(kind,name,note) VALUES (?,?,?) ON CONFLICT(kind,name) DO UPDATE SET note=excluded.note", (kind, name, note.strip()))
+    else:
+        c.execute("DELETE FROM notes WHERE kind=? AND name=?", (kind, name))
+    c.commit()
 
 
 def prompt_aliases(c: sqlite3.Connection) -> dict[str, str]:

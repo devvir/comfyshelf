@@ -33,6 +33,11 @@ def test_api_end_to_end():
         assert c.get("/api/images", params={"cfg": ["1.3"], "model": ["juggernautXL_ragnarok"]}).json()["total"] == 4
         hashes = [p["hash"] for p in c.get("/api/prompts").json()]
         assert c.put("/api/prompts", json={"hashes": hashes, "alias": "group"}).json()["updated"] == 2
+        c.put("/api/notes", json={"kind": "prompt", "name": hashes[0], "note": " warm light "})
+        assert [p["note"] for p in c.get("/api/prompts").json() if p["hash"] == hashes[0]] == ["warm light"]
+        assert c.put("/api/notes", json={"kind": "prompt", "name": hashes[0], "note": "x" * 121}).status_code == 422
+        c.put("/api/notes", json={"kind": "prompt", "name": hashes[0], "note": ""})
+        assert all(p["note"] == "" for p in c.get("/api/prompts").json())
         f = c.get("/api/facets").json()["prompt"]["items"]
         assert f == [f[0]] and f[0]["value"] == "alias:group" and f[0]["members"] == 2 and f[0]["count"] == 28
         assert c.get("/api/images", params={"prompt": ["alias:group"]}).json()["total"] == 28

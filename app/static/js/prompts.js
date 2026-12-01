@@ -1,5 +1,5 @@
 // The Prompts tab: alias groups (each one folder) you can open to see and move their prompts, then the unnamed ones.
-import { $, $$, esc, api, jput } from './util.js';
+import { $, $$, esc, api, jput, noteInput, saveNote } from './util.js';
 import { st } from './state.js';
 import { loadFacets } from './filters.js';
 
@@ -7,8 +7,9 @@ const open = new Set();  // groups left open across redraws
 
 const row = p => `<tr><td><input type="checkbox" class="psel" value="${esc(p.hash)}" style="min-height:0"></td><td class="m">#${esc(p.short)}</td>
   <td class="m">${p.count}</td><td class="t">${esc(p.text)}${p.negative ? `<div class="neg">− ${esc(p.negative)}</div>` : ''}</td>
-  <td><input data-h="${esc(p.hash)}" list="aliaslist" value="${esc(p.alias || '')}" placeholder="unnamed" title="Alias: move it to a group"></td></tr>`;
-const table = ps => `<table class="list"><tr><th></th><th>Hash</th><th>Images</th><th>Prompt</th><th>Alias</th></tr>${ps.map(row).join('')}</table>`;
+  <td><input data-h="${esc(p.hash)}" list="aliaslist" value="${esc(p.alias || '')}" placeholder="unnamed" title="Alias: move it to a group"></td>
+  <td>${noteInput('prompt', p.hash, p.note)}</td></tr>`;
+const table = ps => `<table class="list"><tr><th></th><th>Hash</th><th>Images</th><th>Prompt</th><th>Alias</th><th>Note</th></tr>${ps.map(row).join('')}</table>`;
 
 export async function drawPrompts() {
   const ps = await api('/api/prompts');
@@ -38,6 +39,7 @@ $('#gal').addEventListener('toggle', e => {
 $('#gal').addEventListener('change', async e => {
   if (st.tab !== 'prompts') return;
   const t = e.target;
+  if (t.dataset.noteKind) return saveNote(t);
   if (t.classList.contains('galias')) {  // rename a group: all its prompts
     const alias = t.value.trim();
     open.delete(t.closest('.pgroup').dataset.alias); if (alias) open.add(alias);

@@ -41,3 +41,10 @@ export function closeOutside(overlay, close) {
   overlay.addEventListener('mousedown', e => { down = e.target === overlay; });
   overlay.addEventListener('click', e => { if (e.target === overlay && down) close(); down = false; });
 }
+
+// a few words of your own on a model, LoRA or prompt (Models and Prompts tabs)
+export const noteInput = (kind, name, note) => `<input class="note" data-note-kind="${kind}" data-name="${esc(name)}" value="${esc(note || '')}" maxlength="120" placeholder="note" title="${esc(note || '')}">`;
+export async function saveNote(t) {
+  await jput('/api/notes', { kind: t.dataset.noteKind, name: t.dataset.name, note: t.value });
+  t.title = t.value.trim(); t.style.borderColor = 'var(--acc)';
+}
