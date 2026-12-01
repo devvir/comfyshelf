@@ -38,6 +38,6 @@ $('#pvimg').addEventListener('contextmenu', e => {
   const id = runningId;  // fixed now: the menu acts on this task even if another starts meanwhile
   if (!id) return showCtx(e.clientX, e.clientY, [{ h: 'Nothing running' }]);
   showCtx(e.clientX, e.clientY, [{ label: 'New task...', run: () => openGen({ task: id }) },
-    { label: 'Cancel this task', danger: true, run: () => cancelTask(id) },
-    { label: 'Show in side panel', run: () => openTaskDetail(id) }]);
+    { label: 'Show in side panel', run: () => openTaskDetail(id) },
+    { label: 'Cancel this task', danger: true, run: () => cancelTask(id) }]);
 });
