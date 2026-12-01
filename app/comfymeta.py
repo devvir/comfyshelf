@@ -181,6 +181,11 @@ class Graph:
         return None
 
 
+def natural(s: str) -> list:
+    """A sort key: case-insensitive, numbers as numbers (v2 before v10)."""
+    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", s.casefold())]
+
+
 def strip_ext(name: str | None) -> str | None:
     if not name:
         return name

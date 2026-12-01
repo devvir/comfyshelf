@@ -321,3 +321,14 @@ def test_files_downloaded_later_into_a_subfolder_are_found(env):
     z = next(f for f in shelf.overview(c, client, sh)["families"] if f["family"] == "zimage")
     assert not next(x for x in z["workflows"] if x["name"] == "txt2img-nf2-lora")["missing"]
     assert "Z-Image/nf2-dedistill-lora.safetensors" in p.read_text()  # written into the workflow
+
+
+def test_models_listed_by_alias_or_bare_name(env):
+    c, client, sh = env
+    db.set_alias(c, "model", "juggernautXL_ragnarok", "zz Jugger") if hasattr(db, "set_alias") else \
+        c.execute("INSERT OR REPLACE INTO aliases (kind, name, alias) VALUES ('model', 'juggernautXL_ragnarok', 'zz Jugger')")
+    c.commit()
+    sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' LIMIT 1").fetchone()
+    files = next(g for g in generate.template_info(c, sdxl, client, sh)["models"] if g["family"] == "sdxl")["files"]
+    assert [f["label"] for f in files] == ["cyberrealisticXL_v60", "sdxl_base", "zz Jugger"]  # what's shown, A-Z
+    assert files[-1]["file"] == "juggernautXL_ragnarok.safetensors"

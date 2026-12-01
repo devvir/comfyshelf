@@ -1,9 +1,8 @@
 """Values for the sidebar filters, and per-prompt counts for the prompt navigator."""
 from __future__ import annotations
 
-import re
-
 from . import db
+from .comfymeta import natural
 from .query import AXIS, COLUMNS, ImageFilter
 
 SHORT = {"prompt": 6, "model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 8}  # steps and cfg: always all
@@ -28,10 +27,6 @@ def _group(c, alias: str) -> dict:
             "negative": (rows[0]["negative"] or "")[:NEG_CUT] if rows else ""}
 
 
-def _natural(s: str) -> list:
-    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", s.casefold())]
-
-
 def alphabetical(items: list[dict], key: str) -> list[dict]:
     """Values as they're read: by alias (or name), numbers as numbers; numeric filters by value.
     Prompts: named ones first, then the unnamed by their text; "no LoRA" first."""
@@ -39,8 +34,8 @@ def alphabetical(items: list[dict], key: str) -> list[dict]:
         num = lambda o: float(o["value"]) if isinstance(o["value"], (int, float)) or str(o["value"]).replace(".", "", 1).isdigit() else float("inf")
         return sorted(items, key=num)
     if key == "prompt":
-        return sorted(items, key=lambda o: (not o.get("alias"), _natural(o.get("alias") or o.get("text") or o["value"])))
-    return sorted(items, key=lambda o: (o["value"] != "(none)", _natural(str(o.get("label") or o["value"]))))
+        return sorted(items, key=lambda o: (not o.get("alias"), natural(o.get("alias") or o.get("text") or o["value"])))
+    return sorted(items, key=lambda o: (o["value"] != "(none)", natural(str(o.get("label") or o["value"]))))
 
 
 def all_values(c, key: str, q: str = "", unnamed: bool = False) -> list[dict]:

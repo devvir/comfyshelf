@@ -40,6 +40,7 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
   if (keep?.prompt) carryPrompt(t.prompt, keep.prompt);
   if (keep && keep.family === t.family) carryChoices(t, keep);
   G.t = t; G.seedPicked = !!keep?.picked; G.neg = t.prompt.negative;
+  if (!again) G.sent = null;
   if (!again) G.base = { ...t, prompt: { ...t.prompt }, settings: t.settings.map(x => ({ ...x })), loras: t.loras.map(x => ({ ...x })) };  // the image as it was
   $('#gsub').textContent = t.task_id ? 'from the running task' : `from image #${t.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   $('#gbody').innerHTML = `<div>
@@ -53,8 +54,8 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
       ${t.problem ? `<div class="warnbox">${esc(t.problem)}</div>` : ''}
       ${t.warning ? `<div class="warnbox soft">${esc(t.warning)}</div>` : ''}
       ${t.missing.length ? `<div class="warnbox">Missing: ${t.missing.map(m => esc(m.file)).join(', ')} · <a href="#" data-tab-go="workflows">Workflows</a></div>` : ''}
-      <label for="g_model">Model</label><select id="g_model">${t.models.map(g => `<optgroup label="${esc(g.label)}">${g.files.map(f =>
-        opt(f, t.model, f.replace(/^.*[\\/]/, ''), `data-family="${esc(g.family)}"`)).join('')}</optgroup>`).join('') || opt(t.model, t.model)}</select>
+      <label for="g_model">Model</label><select id="g_model" title="${esc(t.model)}">${t.models.map(g => `<optgroup label="${esc(g.label)}">${g.files.map(f =>
+        opt(f.file, t.model, f.label, `data-family="${esc(g.family)}" title="${esc(f.file)}"`)).join('')}</optgroup>`).join('') || opt(t.model, t.model)}</select>
       <label for="g_wf">Workflow</label><span class="wfpick"><select id="g_wf" ${t.workflows.length < 2 ? 'disabled' : ''}>${t.workflows.map(w =>
         opt(w.name, t.workflow, wfLabel(w), w.error && w.name !== t.workflow ? 'disabled' : '')).join('')}</select>
         <button class="icon" id="g_open" title="Open workflow" aria-label="Open workflow">📂</button>
@@ -146,6 +147,8 @@ function changed() {
   return G.t.workflow !== 'own' || r.model !== b.model || promptChanged || (r.size && (r.size[0] !== b.size[0] || r.size[1] !== b.size[1]))
     || b.settings.some(s => s.key in r.settings && r.settings[s.key] !== s.value) || b.loras.some(l => l.key in r.loras && r.loras[l.key] !== l.on);
 }
+// what was last queued: closing after that loses nothing
+function sentKey() { const { model, workflow, prompt, size, settings, loras } = req(); return JSON.stringify({ model, workflow, prompt, size, settings, loras }); }
 function syncSame() {
   const same = $('#g_same');
   if (!same || G.seedPicked) return;
@@ -197,7 +200,7 @@ body.addEventListener('focusin', e => {  // typing in a seed field picks its opt
 export function closeGen() { G.ctl?.abort(); clearTimeout(planT); $('#gen').classList.remove('open'); }
 // closing by hand: changes made (prompt, model, settings...) are lost, so ask first. True when it closed.
 export function askClose() {
-  if (G.t && G.base && genOpen() && changed() && !confirm('Discard your changes?')) return false;
+  if (G.t && G.base && genOpen() && changed() && sentKey() !== G.sent && !confirm('Discard your changes?')) return false;
   closeGen();
   return true;
 }
@@ -206,9 +209,11 @@ closeOutside($('#gen'), askClose);
 $('#gsend').onclick = async e => {
   const front = e.shiftKey;  // like ComfyUI's own Queue button
   $('#gsend').disabled = true;
+  const key = sentKey();  // as sent, even if edited while it goes
   try {
     const r = await jpost('/api/gen/submit', { ...req(), front });
     if (r.error && !r.sent) { fail(r.error); $('#gsend').disabled = false; return; }
+    G.sent = key;  // queued now or already there: nothing to lose
     const skipped = r.skipped_existing + r.skipped_queued;  // the window stays open for the next variation
     toast(`Queued ${r.sent} job${r.sent === 1 ? '' : 's'}${front ? ' at the top' : ''}${skipped ? `, skipped ${skipped}` : ''}${r.error ? `. Stopped early: ${r.error}` : ''}`);
     autoOpenPreview(); pollComfy(); plan();

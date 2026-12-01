@@ -157,7 +157,11 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     w, h = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else (1024, 1024))
     size = (w, h) if ch["family"] == sa.family else _native_size(ch["family"], w, h)
     # models: families that have a workflow recipe or files, the image's family first; "" = can't tell
-    groups = families.grouped(mods, first=sa.family)
+    # each model as you name it: its alias, else its file name without folder or extension (A-Z by that)
+    al = db.aliases(c)
+    shown = lambda f: al.get(("model", comfymeta.strip_ext(f))) or comfymeta.strip_ext(f)
+    groups = [g | {"files": sorted(({"file": f, "label": shown(f)} for f in g["files"]), key=lambda x: comfymeta.natural(x["label"]))}
+              for g in families.grouped(mods, first=sa.family)]
     return {
         "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
         "task_id": row["prompt_id"] if isinstance(row, dict) else None,
