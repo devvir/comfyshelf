@@ -27,7 +27,8 @@ function promptNow() {
 export async function openGen(src, model = '', workflow = '', shelfFirst = false, focus = '') {
   const again = G.t && genOpen() && G.src === src, seq = G.seq = (G.seq || 0) + 1;
   const keep = again ? { seeds: seedsNow(), prompt: promptNow(), picked: G.seedPicked, family: G.t.family, loras: lorasNow(),
-    settings: focus === 'g_model' ? settingsNow() : null } : null;
+    settings: settingsNow(), size: G.t.resizable ? [parseInt(val('g_w'), 10), parseInt(val('g_h'), 10)] : null, model: focus === 'g_model' } : null;
+  if (!again) G.touched = new Set();  // what you changed by hand: it stays through other models and workflows
   G.src = src;
   $('#gplan').textContent = ''; $('#gsub').textContent = '';
   $('#gsend').disabled = true; $('#gsend').textContent = 'Queue';
@@ -38,7 +39,7 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
   catch (e) { if (seq === G.seq) $('#gbody').innerHTML = `<div class="warnbox">${esc(errText(e))}</div>`; return; }
   if (seq !== G.seq) return;  // a newer pick (arrowing through models) is on its way
   if (keep?.prompt) carryPrompt(t.prompt, keep.prompt);
-  if (keep && keep.family === t.family) carryChoices(t, keep);
+  if (keep) carryChoices(t, keep);
   G.t = t; G.seedPicked = !!keep?.picked; G.neg = t.prompt.negative;
   if (!again) G.sent = null;
   if (!again) G.base = { ...t, prompt: { ...t.prompt }, settings: t.settings.map(x => ({ ...x })), loras: t.loras.map(x => ({ ...x })) };  // the image as it was
@@ -92,13 +93,17 @@ async function openWorkflow(btn) {
     : { label: `${f.path}${f.label ? ' · ' + f.label : ''}`, run: () => openGen(G.src, val('g_model'), 'file:' + f.path) }));
 }
 
-// within a family, another model keeps the LoRA switches and the settings as they are; another workflow, the switches
+// what you changed by hand stays, whatever the model or workflow; within a family, another model also keeps the LoRA
+// switches and settings as they are. The rest comes from the new model and workflow (their own size, steps...).
 function carryChoices(t, keep) {
-  for (const l of t.loras) if (l.key in keep.loras && (l.file || !keep.loras[l.key])) l.on = keep.loras[l.key];
+  const kin = keep.family === t.family, mine = k => G.touched.has(k);
+  for (const l of t.loras) if (l.key in keep.loras && (kin || mine('lora:' + l.key)) && (l.file || !keep.loras[l.key])) l.on = keep.loras[l.key];
   for (const s of t.settings) {
-    const v = keep.settings?.[s.key];
-    if (v !== undefined && !Number.isNaN(v) && (s.type !== 'select' || (s.options || []).includes(v))) s.value = v;
+    const v = keep.settings[s.key];
+    if (!((kin && keep.model) || mine('set:' + s.key)) || v === undefined || Number.isNaN(v)) continue;
+    if (s.type !== 'select' || (s.options || []).includes(v)) s.value = v;
   }
+  if (mine('size') && t.resizable && keep.size?.every(n => n > 0)) t.size = keep.size;
 }
 
 // the typed prompt into the new window's shape (single text or G/L)
@@ -174,7 +179,13 @@ async function plan() {
 }
 
 const body = $('#gbody');
+// a hand edit: kept when the model or workflow changes
+function touch(el) {
+  const k = el.id === 'g_w' || el.id === 'g_h' ? 'size' : el.dataset.set ? 'set:' + el.dataset.set : el.dataset.lora ? 'lora:' + el.dataset.lora : '';
+  if (k) G.touched.add(k);
+}
 body.addEventListener('change', async e => {
+  touch(e.target);
   // another model may mean another family and workflow; away from the image's own workflow, stay away
   if (e.target.id === 'g_model') return openGen(G.src, e.target.value, G.t.workflow.startsWith('file:') ? G.t.workflow : '', G.t.workflow !== 'own', 'g_model');
   if (e.target.id === 'g_wf') return openGen(G.src, val('g_model'), e.target.value, false, 'g_wf');
@@ -192,7 +203,7 @@ body.addEventListener('click', async e => {
   const go = e.target.closest('[data-tab-go]'); if (!go) return;
   e.preventDefault(); if (askClose()) showTab(go.dataset.tabGo);
 });
-body.addEventListener('input', e => { if (e.target.matches('input[type=number],input[type=text],textarea')) { if (!e.target.closest('.seeds')) syncSame(); planSoon(); } });
+body.addEventListener('input', e => { touch(e.target); if (e.target.matches('input[type=number],input[type=text],textarea')) { if (!e.target.closest('.seeds')) syncSame(); planSoon(); } });
 body.addEventListener('focusin', e => {  // typing in a seed field picks its option
   const l = e.target.closest('.seeds label'), radio = l?.querySelector('[type=radio]');
   if (radio && e.target !== radio && !radio.checked) { radio.checked = true; G.seedPicked = true; planSoon(); }
