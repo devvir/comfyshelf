@@ -37,6 +37,7 @@ class FakeComfy:
         self.out = Path(out_dir)
         self.run_seconds = run_seconds
         self.preview_enabled = preview
+        self.extra_of: dict[str, dict] = {}  # extra_data, kept in the history like ComfyUI
         self.pending: list[tuple[float, str, dict, dict]] = []  # (number, id, graph, extra_data), like ComfyUI's heap: unsorted
         self.running: tuple[str, dict] | None = None
         self.paused = False  # hold the queue (tests that move jobs)
@@ -61,6 +62,7 @@ class FakeComfy:
                     nxt = min(self.pending, key=lambda x: x[0])  # the lowest number runs first
                     self.pending.remove(nxt)
                     self.running = (nxt[1], nxt[2])
+                    self.extra_of[nxt[1]] = nxt[3]
             if self.running is None:
                 time.sleep(0.05)
                 continue
@@ -90,7 +92,7 @@ class FakeComfy:
             if pid in self.interrupted:  # like ComfyUI: an interrupted task ends in the history with an error
                 self._emit(cid, {"type": "execution_interrupted", "data": {"prompt_id": pid, "node_id": sid}})
                 with self.lock:
-                    self.history[pid] = {"prompt": [0, pid, graph, {}, []], "outputs": {},
+                    self.history[pid] = {"prompt": [0, pid, graph, self.extra_of.get(pid, {}), []], "outputs": {},
                                          "status": {"status_str": "error", "completed": False, "messages": [
                                              ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
                                              ["execution_interrupted", {"prompt_id": pid, "timestamp": int(time.time() * 1000)}]]}}
@@ -102,7 +104,7 @@ class FakeComfy:
             self.out.mkdir(parents=True, exist_ok=True)
             im.save(self.out / f"ComfyUI_fake_{self.counter:05d}_.png", pnginfo=info)
             with self.lock:
-                self.history[pid] = {"prompt": [0, pid, graph, {}, []], "outputs": {}, "status": {"status_str": "success", "completed": True, "messages": [
+                self.history[pid] = {"prompt": [0, pid, graph, self.extra_of.get(pid, {}), []], "outputs": {}, "status": {"status_str": "success", "completed": True, "messages": [
                     ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
                     ["execution_success", {"prompt_id": pid, "timestamp": int(time.time() * 1000)}]]}}
                 self.running = None

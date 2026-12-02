@@ -205,15 +205,27 @@ class Client:
                 return it[1], it[2]
         return None
 
-    def graph_of(self, prompt_id: str) -> dict | None:
-        """A task's workflow, while queued or running, or from the history once done."""
+    def _item(self, prompt_id: str) -> list | None:
+        """A task's queue item [number, id, graph, extra_data, ...], while queued or running, or from the history."""
         running, pending = self.queue_items()
         for it in list(running) + list(pending):
             if isinstance(it, (list, tuple)) and len(it) > 2 and it[1] == prompt_id:
-                return it[2]
-        h = self.history(prompt_id)
-        p = (h or {}).get("prompt")
-        return p[2] if isinstance(p, list) and len(p) > 2 else None
+                return list(it)
+        p = (self.history(prompt_id) or {}).get("prompt")
+        return p if isinstance(p, list) and len(p) > 2 else None
+
+    def graph_of(self, prompt_id: str) -> dict | None:
+        """A task's workflow (API format), while queued or running, or from the history once done."""
+        it = self._item(prompt_id)
+        return it[2] if it else None
+
+    def workflow_of(self, prompt_id: str) -> dict | None:
+        """For ComfyUI's editor: the workflow with its layout when the task was queued from there, else the graph."""
+        it = self._item(prompt_id)
+        if not it:
+            return None
+        extra = it[3] if len(it) > 3 and isinstance(it[3], dict) else {}
+        return (extra.get("extra_pnginfo") or {}).get("workflow") or it[2]
 
     def interrupt(self, prompt_id: str) -> None:
         """Stop this task if it is the one running (ComfyUI ignores the call otherwise)."""

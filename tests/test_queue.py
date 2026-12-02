@@ -198,3 +198,17 @@ def test_names_given_later_show_at_once(env):
     job, done = snap["pending"][0], snap["finished"][0]
     assert (job["prompt_alias"], job["model"], done["prompt_alias"], done["model"]) == ("portraits", "Jugger", "portraits", "Jugger")
     assert queue.snapshot(c, client, q="portraits")["total"] == 1
+
+
+def test_workflow_for_comfyui_editor(env):
+    """Dragged onto ComfyUI: the workflow with its layout when ComfyUI's editor queued it, else the graph."""
+    c, fc, client, other = env
+    plain = other.queue_prompt(graph(1))
+    ui = {"last_node_id": 9, "nodes": [{"id": 3, "type": "KSampler"}], "links": []}
+    edited = other._req("POST", "/prompt", {"prompt": graph(2), "extra_data": {"extra_pnginfo": {"workflow": ui}}})["prompt_id"]
+    assert client.workflow_of(edited) == ui
+    assert client.workflow_of(plain) == graph(1)
+    fc.paused = False
+    wait_done(fc, 2)
+    assert client.workflow_of(edited) == ui and client.workflow_of(plain) == graph(1)  # from the history
+    assert client.workflow_of("nope") is None

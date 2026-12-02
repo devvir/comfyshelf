@@ -1,5 +1,5 @@
 // Cards: selection (like a file manager), the context menu, actions, and moving between cards.
-import { $, $$, api, jpost, num, toast, copy, errText } from '../util.js';
+import { $, $$, api, jpost, num, toast, copy, errText, forComfy } from '../util.js';
 import { stars } from './render.js';
 import { st } from '../state.js';
 import { showCtx } from '../menu.js';
@@ -89,6 +89,15 @@ export async function rateItems(its, n) {
   if (its.length > 1) toast(to ? `${stars(to)} · ${its.length} images` : `Stars off · ${its.length} images`);
   loadFacets();  // counts only: the list stays as it is, even sorted or filtered by stars
 }
+
+// a card dragged out (onto ComfyUI: its workflow) carries the full image, named as on disk
+$('#gal').addEventListener('dragstart', e => {
+  const c = e.target.closest?.('.card'); if (!c) return;
+  const it = st.items[+c.dataset.i], name = it.path.split(/[\\/]/).pop();
+  forComfy(e, `/file/${it.id}/${encodeURIComponent(name)}`);  // no ?v=: ComfyUI would put it in the tab's name
+  e.dataTransfer.effectAllowed = 'copy';
+  const img = c.querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20);
+});
 
 $('#gal').addEventListener('click', e => {
   const c = e.target.closest('.card'); if (!c) return;

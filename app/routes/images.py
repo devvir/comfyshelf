@@ -145,7 +145,8 @@ def _cache(v: str) -> dict:
 
 
 @router.get("/file/{iid}")
-def file(iid: int, v: str = ""):
+@router.get("/file/{iid}/{name}")  # the same, named: ComfyUI calls a dropped image by its URL's file name
+def file(iid: int, v: str = "", name: str = ""):
     p, _ = _file(iid, v)
     return FileResponse(p, headers=_cache(v))
 

@@ -1,6 +1,6 @@
 // The Queue tab: ComfyUI's queue, whoever queued the jobs. Select like files, move (buttons, menu, drag),
 // cancel, filter, group, remove duplicates; when each job should start; the finished ones below.
-import { $, $$, esc, api, jpost, toast, errText } from './util.js';
+import { $, $$, esc, api, jpost, toast, errText, forComfy, jobWorkflowUrl } from './util.js';
 import { st, save } from './state.js';
 import { showCtx } from './menu.js';
 import { openGen } from './gen.js';
@@ -110,16 +110,22 @@ const details = j => `<div class="qd">
 
 function running(j) {
   const p = j.progress, pct = p ? Math.round(100 * p.value / p.max) : null;
-  return `<div class="qrun" data-id="${esc(j.id)}"><div class="qrunhead"><b>Running</b>
+  return `<div class="qrun" data-id="${esc(j.id)}" draggable="true"><div class="qrunhead"><b>Running</b>
       <span>${esc(promptOf(j))}</span><span class="muted">${[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).map(esc).join(' · ')}</span>
       <span class="sp"></span><span class="m">${p ? `step ${p.value}/${p.max} · ` : ''}${dur(j.elapsed)}${j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
       <button data-qact="cancelrun" data-id="${esc(j.id)}" class="danger">Cancel</button></div>
     <div class="bar wide"><i style="width:${pct ?? (j.estimate && j.elapsed ? Math.min(99, Math.round(100 * j.elapsed / j.estimate)) : 0)}%"></i></div></div>`;
 }
 
-const fin = j => `<tr class="qfin" data-id="${esc(j.id)}"><td>${j.status === 'done' ? '<span class="ok">✓</span>' : '<span class="warn">✗</span>'}</td>
+const fin = j => `<tr class="qfin" data-id="${esc(j.id)}" draggable="true"><td>${j.status === 'done' ? '<span class="ok">✓</span>' : '<span class="warn">✗</span>'}</td>
   ${cells(j)}<td class="m">${dur(j.seconds)}</td><td class="m">${j.finished ? clock(j.finished) : ''}</td></tr>
   ${j.error && j.error !== 'cancelled' ? `<tr class="qdet"><td></td><td colspan="8" class="warn">${esc(j.error)}</td></tr>` : ''}`;
+
+// a job's name for ComfyUI's tab: the prompt's alias, else the id's start
+function nameOf(id) {
+  const d = Q.data, j = [d.running, ...d.pending, ...d.finished].find(x => x?.id === id);
+  return j?.prompt_alias || id.slice(0, 8);
+}
 
 // ---------------------------------------------------------------- actions
 const order = () => Q.data.ids;  // every job shown (all pages), in the order listed
@@ -201,11 +207,14 @@ gal.addEventListener('contextmenu', e => {
 
 // dragging rows: the selection if the row is in it, else that row; dropped before or after another
 gal.addEventListener('dragstart', e => {
+  const done = e.target.closest?.('tr.qfin, .qrun');  // finished or running: only out, onto ComfyUI
+  if (done) { forComfy(e, jobWorkflowUrl(done.dataset.id, nameOf(done.dataset.id))); e.dataTransfer.effectAllowed = 'copy'; return; }
   const tr = e.target.closest?.('tr.qjob'); if (!tr) return;
   if (!Q.sel.has(tr.dataset.id)) { Q.sel = new Set([tr.dataset.id]); Q.anchor = Q.focus = tr.dataset.id; $$('tr.qjob').forEach(r => r.classList.toggle('sel', r === tr)); }
   Q.dragging = true;
-  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.effectAllowed = 'copyMove';  // moved here, or its workflow opened in ComfyUI
   e.dataTransfer.setData('text/plain', tr.dataset.id);
+  forComfy(e, jobWorkflowUrl(tr.dataset.id, nameOf(tr.dataset.id)));
   // a small label beside the cursor instead of the row's picture: the rows and the drop line stay visible
   const n = Q.sel.size, ghost = document.createElement('div');
   ghost.className = 'qghost'; ghost.textContent = `${n} job${n > 1 ? 's' : ''}`;

@@ -48,3 +48,9 @@ export async function saveNote(t) {
   await jput('/api/notes', { kind: t.dataset.noteKind, name: t.dataset.name, note: t.value });
   t.title = t.value.trim(); t.style.borderColor = 'var(--acc)';
 }
+
+// dragged onto ComfyUI's canvas, it opens what this URL serves (an image with its workflow, a job's workflow)
+export function forComfy(e, path) {
+  e.dataTransfer.setData('text/uri-list', new URL(path, location.origin).href);
+}
+export const jobWorkflowUrl = (id, name) => `/api/queue/${encodeURIComponent(id)}/workflow/${encodeURIComponent((name || id.slice(0, 8)).replace(/[\\/]/g, '-'))}.json`;

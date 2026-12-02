@@ -42,3 +42,12 @@ def move(body: MoveIn):
 @router.post("/api/queue/cancel")
 def cancel(body: IdsIn):
     return _run(lambda: queue.cancel(context.comfy_client, body.ids))
+
+
+@router.get("/api/queue/{pid}/workflow/{name}")
+def workflow(pid: str, name: str):
+    """A job's workflow as a file (the name is only for ComfyUI: what it calls the dropped workflow)."""
+    wf = _run(lambda: context.comfy_client.workflow_of(pid))
+    if not wf:
+        raise HTTPException(404, "no such job")
+    return wf
