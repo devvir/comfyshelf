@@ -6,7 +6,12 @@ import { modal, loadModalList, drawModalList } from './modal.js';
 import { loadImages } from './gallery/view.js';
 
 export const findPrompt = v => [...(st.facets?.prompt.items || []), ...st.modalItems].flatMap(p => [p, ...(p.children || [])]).find(p => p.value === v);
-export const catOpen = new Set();  // categories shown open in the All list
+// prompt categories shown open (several at once, kept between visits)
+export const catOpen = {
+  has: c => st.openCats.includes(c),
+  add(c) { if (!this.has(c)) { st.openCats.push(c); save(); } },
+  delete(c) { const i = st.openCats.indexOf(c); if (i < 0) return false; st.openCats.splice(i, 1); save(); return true; },
+};
 
 // oldValues: the sidebar values these prompts had, so a selected entry that merged or split stays selected
 export async function saveAlias(hashes, alias, oldValues = []) {

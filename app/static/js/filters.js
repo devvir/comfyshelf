@@ -8,17 +8,25 @@ import { openGen } from './gen.js';
 import { openModal, modal, drawModalList } from './modal.js';
 
 const promptLabel = o => o.exact ? `<span class="lbl">${aliasHtml(o.alias)}</span> <span class="hs">#${esc(o.label)}</span><span class="tag" style="color:var(--acc2);border-color:#1d4a63">exact</span>`
+  : o.main ? '<span class="lbl main">(main)</span>'  // a category's own name: "outdoors" in outdoors
   : o.alias ? `<span class="lbl">${esc(o.label)}</span>` : `<span class="lbl">#${esc(o.label)}</span><span class="tag">unnamed</span>`;
 const isOn = (k, v) => (st.f[k] || []).map(String).includes(String(v));
 
-// a category: selects all its names; its button lists them (sidebar) or shows them below (the All list)
+// a category: selecting it filters by all its names and opens it; its arrow only opens or closes it
+// (several stay open, so names from different categories can be picked together). Open, it shows its
+// names (up to CAT_SHOWN, then "Show all") right below, to pick from like any other entry.
+const CAT_SHOWN = 10, catAll = new Set();
 const partly = o => !isOn('prompt', o.value) && o.children.some(ch => isOn('prompt', ch.value));
 function catHtml(o, wide) {
-  const shown = wide && (catOpen.has(o.alias) || $('#msearch').value.trim());
+  const open = catOpen.has(o.alias) || (wide && $('#msearch').value.trim());
+  const kids = catAll.has(o.alias) ? o.children : o.children.slice(0, CAT_SHOWN);
+  const name = ch => ({ ...ch, label: ch.alias.slice(o.alias.length + 1), main: ch.alias === o.alias });
   return `<div class="pitem pcat${isOn('prompt', o.value) ? ' on' : ''}${partly(o) ? ' part' : ''}" role="button" tabindex="0" data-k="prompt" data-v="${esc(o.value)}"
-    title="All of “${esc(o.label)}”&#10;&#10;Double-click or F2: rename the category"><span class="lbl">${esc(o.label)}</span><span class="tag">${o.children.length} names</span>
-    <small>${o.count}</small><button class="catbtn" data-cat="${esc(o.alias)}" title="Its names" aria-label="Names in ${esc(o.label)}">${wide ? (shown ? '▾' : '▸') : '▾'}</button></div>${
-    shown ? `<div class="pchildren">${o.children.map(ch => itemHtml('prompt', { ...ch, label: ch.alias.slice(o.alias.length + 1) }, true)).join('')}</div>` : ''}`;
+    title="All of “${esc(o.label)}”&#10;&#10;Double-click or F2: rename the category"><button class="catbtn" data-cat="${esc(o.alias)}" aria-expanded="${!!open}"
+    title="${open ? 'Hide' : 'Show'} its names" aria-label="${open ? 'Hide' : 'Show'} the names in ${esc(o.label)}">${open ? '▾' : '▸'}</button><span class="lbl">${esc(o.label)}</span>
+    <span class="tag">${o.children.length} names</span> <small>${o.count}</small></div>${open ? `<div class="pchildren">${
+    kids.map(ch => itemHtml('prompt', name(ch), wide)).join('')}${kids.length < o.children.length
+    ? `<button class="ghost catall" data-cat="${esc(o.alias)}">Show all ${o.children.length}</button>` : ''}</div>` : ''}`;
 }
 
 export function itemHtml(k, o, wide) {
@@ -111,25 +119,25 @@ function pick(e, el) {
   } else if (add) { sel.has(v) ? sel.delete(v) : sel.add(v); anchor[k] = v; }
   else { sel = sel.size === 1 && sel.has(v) ? new Set() : new Set([v]); anchor[k] = v; }
   picks.push({ k, before: [...(st.f[k] || [])], t: performance.now() }); picks.splice(0, picks.length - 2);
+  const opening = v.startsWith('cat:') && sel.has(v) && !catOpen.has(v.slice(4));
+  if (opening) catOpen.add(v.slice(4));  // a category picked opens, its names ready to narrow it
   setSel(k, [...sel]);
+  if (opening) redrawCats(el);
 }
 
 const inLists = t => t.closest('#filters, #modal');
 
-// a category's names: a short list to pick from in the sidebar; shown below it in the All list
-function catNames(btn) {
-  const o = findPrompt('cat:' + btn.dataset.cat);
-  if (!o) return;
-  if (btn.closest('#modal')) { catOpen.has(o.alias) ? catOpen.delete(o.alias) : catOpen.add(o.alias); return drawModalList(); }
-  const r = btn.getBoundingClientRect(), only = v => () => { anchor.prompt = v; setSel('prompt', [v]); };
-  showCtx(r.left, r.bottom + 4, [{ label: `All ${o.label} · ${o.count}`, on: isOn('prompt', o.value), run: only(o.value) }, '-',
-    ...o.children.map(ch => ({ label: `${ch.alias.slice(o.alias.length + 1)} · ${ch.count}`, on: isOn('prompt', ch.value), title: ch.text, run: only(ch.value) }))]);
-}
+function redrawCats(el) { if (el.closest('#modal')) drawModalList(); else drawFilters(); }
+
 document.addEventListener('mousedown', e => { if (e.shiftKey && e.target.closest('[data-list] [data-v], .card')) e.preventDefault(); });
 document.addEventListener('click', e => {
   if (!inLists(e.target) || e.target.closest('input')) return;
-  const cb = e.target.closest('.catbtn');
-  if (cb) return catNames(cb);
+  const cb = e.target.closest('.catbtn, .catall');
+  if (cb) {
+    const c = cb.dataset.cat;
+    if (cb.classList.contains('catall')) catAll.add(c); else if (!catOpen.delete(c)) catOpen.add(c);
+    return redrawCats(cb);
+  }
   const it = e.target.closest('[data-list] [data-v]');
   if (it) return pick(e, it);
   const c = e.target.closest('[data-clear]');
@@ -178,7 +186,7 @@ document.addEventListener('contextmenu', e => {
   if (!it || !inLists(e.target)) return;
   e.preventDefault();
   const o = findPrompt(it.dataset.v); if (!o) return;
-  showCtx(e.clientX, e.clientY, [{ h: o.alias ? `Prompt group “${o.alias}”` : `Prompt #${o.label}` },
+  showCtx(e.clientX, e.clientY, [{ h: o.category ? `Category “${o.alias}”` : o.alias ? `Prompt group “${o.alias}”` : `Prompt #${o.label}` },
     { label: 'New task from its newest image...', run: () => openGen({ prompt: o.value }) },
     { label: o.alias ? 'Rename...' : 'Name...', run: () => editAlias(it) },
     { label: 'Show only this', run: () => { delete anchor.prompt; setSel('prompt', [o.value]); } }]);

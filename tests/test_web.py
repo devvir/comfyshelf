@@ -301,25 +301,29 @@ def _seeds(c):
 
 def _categories(c):
     from app import naming
-    assert naming.clean_alias(" Portrait / red dress ") == "Portrait/red dress"
+    assert naming.clean_alias(" Portrait / red dress ") == "Portrait/red dress" and naming.clean_alias("outdoors/") == "outdoors"
     assert naming.clean_alias("a/b/c") == "a/b-c" and naming.clean_alias("/x") == "x" and naming.clean_alias(" ") is None
     ps = [p for p in c.get("/api/prompts").json() if p["count"]][:2]  # the demo has two prompts
-    c.put("/api/prompts", json={"hashes": [ps[0]["hash"]], "alias": "portrait / one"})
+    c.put("/api/prompts", json={"hashes": [ps[0]["hash"]], "alias": "portrait"})  # the category's main name
     c.put("/api/prompts", json={"hashes": [ps[1]["hash"]], "alias": "portrait/two"})
     items = c.get("/api/facets", params={"prompt": ["alias:portrait/two"]}).json()["prompt"]["items"]
     cat = next(o for o in items if o["value"] == "cat:portrait")
-    assert [ch["value"] for ch in cat["children"]] == ["alias:portrait/one", "alias:portrait/two"]
+    assert [ch["value"] for ch in cat["children"]] == ["alias:portrait", "alias:portrait/two"]  # one category, main name first
+    assert "alias:portrait" not in [o["value"] for o in items]
     assert cat["count"] == ps[0]["count"] + ps[1]["count"] and cat["members"] == 2
     assert c.get("/api/images", params={"prompt": ["cat:portrait"]}).json()["total"] == cat["count"]
-    assert c.get("/api/images", params={"prompt": ["alias:portrait/one"]}).json()["total"] == ps[0]["count"]
+    assert c.get("/api/images", params={"prompt": ["alias:portrait"]}).json()["total"] == ps[0]["count"]
     found = c.get("/api/facets/prompt", params={"q": "two"}).json()
     found = found["items"] if isinstance(found, dict) else found
-    assert [ch["alias"] for o in found if o.get("category") for ch in o["children"]] == ["portrait/two"]
-    # renaming the category renames every alias in it
+    assert [ch["alias"] for o in found if o.get("category") for ch in o["children"]] == ["portrait/two"]  # in its category
+    # renaming the category renames every alias in it, its main name too
     assert c.put("/api/prompt-categories", json={"old": "portrait", "new": "people"}).json() == {"aliases": 2, "category": "people"}
-    assert sorted(p["alias"] for p in c.get("/api/prompts").json() if p["alias"] and p["alias"].startswith("people")) == ["people/one", "people/two"]
-    # one flat folder per alias
-    assert naming.prompt_folder({"prompt_hash": ps[0]["hash"]}, {ps[0]["hash"]: "people/one"}) == "people - one"
-    c.put("/api/prompt-categories", json={"old": "people", "new": ""})
-    assert {p["alias"] for p in c.get("/api/prompts").json()} >= {"one", "two"}
+    assert sorted(p["alias"] for p in c.get("/api/prompts").json() if p["alias"] and p["alias"].startswith("people")) == ["people", "people/two"]
+    # the folders: the category's, with its names inside
+    pa = {ps[0]["hash"]: "people", ps[1]["hash"]: "people/two"}
+    assert [naming.prompt_folder({"prompt_hash": p["hash"]}, pa) for p in ps] == ["people", "people/two"]
+    # a category of just its main name is a plain alias
+    c.put("/api/prompts", json={"hashes": [ps[1]["hash"]], "alias": "other"})
+    vals = [o["value"] for o in c.get("/api/facets").json()["prompt"]["items"]]
+    assert "alias:people" in vals and "cat:people" not in vals
     c.put("/api/prompts", json={"hashes": [p["hash"] for p in ps], "alias": "group"})  # as the tests after this expect

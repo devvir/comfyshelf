@@ -71,18 +71,18 @@ def set_prompt_alias_bulk(body: BulkAliasIn):
 
 class CategoryIn(BaseModel):
     old: str
-    new: str = ""  # nothing: the names lose their category
+    new: str = ""  # nothing: the names lose their category (its main name, its alias)
 
 
 @router.put("/api/prompt-categories")
 def rename_category(body: CategoryIn):
-    """Every alias in a category at once: "old/name" -> "new/name"."""
+    """Every alias in a category at once: "old/name" -> "new/name", "old" -> "new"."""
     c = db.connect()
     new = naming.safe(body.new.replace("/", "-")) if body.new.strip() else None
-    rows = c.execute("SELECT DISTINCT alias FROM prompts WHERE substr(alias, 1, length(?) + 1) = ? || '/'", (body.old, body.old)).fetchall()
+    rows = c.execute("SELECT DISTINCT alias FROM prompts WHERE alias = ? OR (alias >= ? || '/' AND alias < ? || '0')", (body.old,) * 3).fetchall()
     for (a,) in rows:
-        rest = a[len(body.old) + 1:]
-        c.execute("UPDATE prompts SET alias=? WHERE alias=?", (f"{new}/{rest}" if new else rest, a))
+        rest = a[len(body.old) + 1:]  # "" for the main name
+        c.execute("UPDATE prompts SET alias=? WHERE alias=?", (f"{new}/{rest}".rstrip("/") if new else (rest or None), a))
     c.commit()
     return {"aliases": len(rows), "category": new}
 

@@ -27,21 +27,25 @@ export async function drawPrompts() {
       <div class="row" style="margin:6px 0"><label>Alias <input class="galias" data-hashes="${esc(members.map(p => p.hash).join(' '))}" list="aliaslist" value="${esc(alias)}"></label></div>
       ${table(members)}</details>`;
   // categories and aliases without one, A-Z together
+  // every alias is in a category ("outdoors/park" and "outdoors", its main name, in outdoors): one with
+  // more than its main name is a section of its own
   const cats = new Map(), top = [];
   for (const [alias, members] of groups) {
-    const i = alias.indexOf('/');
-    if (i < 0) { top.push({ name: alias, html: group(alias, members) }); continue; }
-    const c = alias.slice(0, i);
-    if (!cats.has(c)) { cats.set(c, []); top.push({ name: c, cat: c }); }
+    const c = alias.split('/')[0];
+    if (!cats.has(c)) cats.set(c, []);
     cats.get(c).push([alias, members]);
+  }
+  for (const [c, gs] of cats) {
+    if (gs.length === 1 && gs[0][0] === c) top.push({ name: c, html: group(c, gs[0][1]) });
+    else { gs.sort(([a], [b]) => (a !== c) - (b !== c) || a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })); top.push({ name: c, cat: c }); }
   }
   const catHtml = c => { const gs = cats.get(c), all = gs.flatMap(([, ms]) => ms);
     return `<details class="pgroup pcatg" data-cat="${esc(c)}" ${open.has('cat:' + c) ? 'open' : ''}>
       <summary><b>${esc(c)}</b> <small>${gs.length} names · ${all.length} prompt${all.length > 1 ? 's' : ''} · ${imgs(all)} images</small></summary>
       <div class="row" style="margin:6px 0"><label>Category <input class="gcat" data-old="${esc(c)}" value="${esc(c)}" title="Renames every name in it"></label></div>
-      ${gs.map(([alias, members]) => group(alias, members, alias.slice(c.length + 1))).join('')}</details>`; };
+      ${gs.map(([alias, members]) => group(alias, members, alias === c ? '(main)' : alias.slice(c.length + 1))).join('')}</details>`; };
   top.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-  $('#gal').innerHTML = `<p class="hint" style="margin:0 0 10px">Alias = folder name; "category/name" groups names. Run <b>Move</b> after changes.</p>
+  $('#gal').innerHTML = `<p class="hint" style="margin:0 0 10px">Alias = folder: "category/name" is a folder inside the category's. Run <b>Move</b> after changes.</p>
     ${top.map(t => t.cat ? catHtml(t.cat) : t.html).join('')}
     ${un.length ? `<h3 class="ptitle">Unnamed</h3>${table(un)}` : ''}`;
   const upd = () => { const n = $$('.psel:checked').length; $('#nsel').textContent = n + ' selected'; $('#bapply').disabled = $('#bclear').disabled = !n; };

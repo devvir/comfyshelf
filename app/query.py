@@ -61,9 +61,9 @@ class ImageFilter:
             names = [v[6:] for v in pv if v.startswith("alias:")]
             cats = [v[4:] for v in pv if v.startswith("cat:")]
             parts = []
-            for cat in cats:
-                parts.append("prompt_hash IN (SELECT hash FROM prompts WHERE substr(alias, 1, length(?) + 1) = ? || '/')")
-                a += [cat, cat]
+            for cat in cats:  # its main name and "cat/...": ranges on the alias index ("0" sorts right after "/")
+                parts.append("prompt_hash IN (SELECT hash FROM prompts WHERE alias = ? OR (alias >= ? || '/' AND alias < ? || '0'))")
+                a += [cat, cat, cat]
             if hashes:
                 parts.append(f"prompt_hash IN ({','.join('?' * len(hashes))})")
                 a += hashes

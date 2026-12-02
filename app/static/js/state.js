@@ -1,5 +1,5 @@
 // App state, what of it is remembered, and the filter as query parameters.
-export const SHORT = { prompt: 6, model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 6 };  // as the server sends them
+export const SHORT = { prompt: 10, model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 6 };  // as the server sends them
 export const FIELDS = [['stars', 'Stars'], ['model', 'Model'], ['lora', 'LoRA'], ['steps', 'Steps (S)'], ['cfg', 'CFG'], ['sampler', 'Sampler'], ['scheduler', 'Scheduler'], ['seed', 'Seed (Z)']];
 export const LABELS = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
 export const AXES = [['prompt', 'prompt'], ['model', 'model'], ['lora', 'LoRA'], ['cfg', 'CFG'], ['steps', 'steps'], ['seed', 'seed'], ['sampler', 'sampler'], ['scheduler', 'scheduler']];
@@ -7,6 +7,7 @@ export const SORTS = [['new', 'newest'], ['stars', 'stars'], ['old', 'oldest'], 
 
 export const st = {
   tab: 'gallery', modelsTab: 'denoisers', openGroups: [],  // Models tab: which family groups are open
+  openCats: [],                          // prompt categories shown open, in the sidebar and the All list
   qq: '', qgroup: '', qsort: '', qdesc: false,  // Queue tab: filter, group by, the list's order (not the queue's)
   f: {}, q: '', meta: 'with',            // sidebar filters
   seeds: '',                             // typed seeds and ranges: "2-8,100"
@@ -23,7 +24,7 @@ export const st = {
   picked: new Set(), cardAnchor: null,
   side: 300, dw: 980, mw: 340, pvw: 300, // panel sizes
 };
-const KEEP = ['tab', 'modelsTab', 'openGroups', 'qq', 'qgroup', 'qsort', 'qdesc', 'axes', 'f', 'q', 'meta', 'starsby', 'seeds', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
+const KEEP = ['tab', 'modelsTab', 'openGroups', 'openCats', 'qq', 'qgroup', 'qsort', 'qdesc', 'axes', 'f', 'q', 'meta', 'starsby', 'seeds', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
 try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of KEEP) if (k in s) st[k] = s[k]; } catch (e) {}
 // compare axes: up to 3 fields each (every combination of their values), X and Y never sharing one
 export const MAX_AXES = 3;

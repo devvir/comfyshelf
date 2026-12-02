@@ -261,8 +261,9 @@ table.list:not(.fixed) input.note{min-width:220px}
 #seedspec{width:100%;margin-top:6px}#seedspec.bad{border-color:var(--bad)}
 .qlist .qpos{width:1%;text-align:right;color:var(--muted);white-space:nowrap}
 .acat{opacity:.6}
-.pitem.pcat{position:relative;padding-right:34px}.pitem.pcat.part{border-color:#6b5320}.pitem.pcat .tag{margin-left:6px}
-.catbtn{position:absolute;right:4px;top:4px;min-height:0;padding:2px 7px;font-size:12px;background:var(--panel2)}
-.pchildren{margin:-2px 0 6px 18px;display:grid;gap:6px}
+.pitem.pcat.part{border-color:#6b5320}.pitem.pcat .tag{margin-left:6px}
+.catbtn{min-height:0;padding:0 6px 0 0;margin:0;border:0;background:none;color:var(--muted);font-size:12px}.catbtn:hover{color:var(--ink)}
+.pchildren{margin:-2px 0 6px 16px;padding-left:8px;border-left:1px solid var(--line);display:grid;gap:6px}
+.lbl.main{color:var(--muted);font-style:italic}.catall{justify-self:start;min-height:0;padding:2px 8px;font-size:12px}
 details.pcatg>summary b{color:var(--acc)}details.pcatg>details.pgroup{margin-left:16px}
 .axbtn{min-height:0;padding:5px 10px;font-weight:400}

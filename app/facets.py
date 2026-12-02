@@ -5,7 +5,7 @@ from . import db, naming, scores
 from .comfymeta import natural
 from .query import AXIS, COLUMNS, ImageFilter
 
-SHORT = {"prompt": 6, "model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 6}  # steps and cfg: always all
+SHORT = {"prompt": 10, "model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 6}  # steps and cfg: always all
 TEXT_CUT, NEG_CUT = 160, 120
 KEYS = ["prompt", *COLUMNS, "lora"]
 
@@ -18,36 +18,45 @@ def _prompt_item(r, alias=None, exact=False) -> dict:
     return d
 
 
-def _group(c, alias: str) -> dict:
-    rows = c.execute("""SELECT p.hash, p.text, p.negative, COUNT(i.id) n FROM prompts p
-                        JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
-                        WHERE p.alias = ? GROUP BY p.hash ORDER BY MAX(i.made_at) DESC""", (alias,)).fetchall()
-    return {"value": "alias:" + alias, "alias": alias, "label": alias, "count": sum(r["n"] for r in rows), "members": len(rows),
-            "hashes": [r["hash"] for r in rows], "text": (rows[0]["text"] or "")[:TEXT_CUT] if rows else "",
-            "negative": (rows[0]["negative"] or "")[:NEG_CUT] if rows else ""}
+def _groups(c, aliases: list[str]) -> dict[str, dict]:
+    """Whole alias groups (every prompt with that alias), each with its count and newest prompt's text."""
+    out: dict[str, dict] = {}
+    for i in range(0, len(aliases), 500):  # SQLite's limit on parameters
+        part = aliases[i:i + 500]
+        for r in c.execute(f"""SELECT p.alias, p.hash, p.text, p.negative, COUNT(i.id) n FROM prompts p
+                               JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
+                               WHERE p.alias IN ({','.join('?' * len(part))}) GROUP BY p.hash ORDER BY MAX(i.made_at) DESC""", part):
+            g = out.get(r["alias"])
+            if g is None:
+                g = out[r["alias"]] = {"value": "alias:" + r["alias"], "alias": r["alias"], "label": r["alias"], "count": 0, "members": 0,
+                                       "hashes": [], "text": (r["text"] or "")[:TEXT_CUT], "negative": (r["negative"] or "")[:NEG_CUT]}
+            g["count"] += r["n"]
+            g["members"] += 1
+            g["hashes"].append(r["hash"])
+    return out
 
 
 def _fold(items: list[dict]) -> list[dict]:
-    """Aliases with a category ("category/name"): one entry per category, where its newest name was,
-    with its names inside (children)."""
-    cats: dict[str, dict] = {}
-    out = []
+    """Aliases by category ("outdoors/park", and "outdoors" itself as its main name): a category with more
+    than its main name is one entry, where its newest name was, with its names inside (children, main first)."""
+    cats: dict[str, list] = {}
+    for o in items:
+        if str(o["value"]).startswith("alias:"):
+            cats.setdefault(naming.category(o["alias"]), []).append(o)
+    out, done = [], set()
     for o in items:
         cat = naming.category(o["alias"]) if str(o["value"]).startswith("alias:") else None
-        if not cat:
+        kids = cats.get(cat) if cat else None
+        if not kids or (len(kids) == 1 and kids[0]["alias"] == cat):  # an alias alone: as it is
             out.append(o)
             continue
-        g = cats.get(cat)
-        if g is None:
-            g = cats[cat] = {"value": "cat:" + cat, "alias": cat, "label": cat, "category": True, "count": 0, "members": 0,
-                             "hashes": [], "children": [], "text": o["text"], "negative": o["negative"]}
-            out.append(g)
-        g["count"] += o["count"]
-        g["members"] += o["members"]
-        g["hashes"] += o["hashes"]
-        g["children"].append(o)
-    for g in cats.values():
-        g["children"] = alphabetical(g["children"], "prompt")
+        if cat in done:
+            continue
+        done.add(cat)
+        out.append({"value": "cat:" + cat, "alias": cat, "label": cat, "category": True,
+                    "count": sum(k["count"] for k in kids), "members": sum(k["members"] for k in kids),
+                    "text": kids[0]["text"], "negative": kids[0]["negative"],
+                    "children": sorted(kids, key=lambda k: (k["alias"] != cat, natural(k["alias"])))})
     return out
 
 
@@ -94,8 +103,9 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False, starsby: str = "
             g["count"] += r["n"]
             g["members"] += 1
             g["hashes"].append(r["hash"])
-        if ql and not unnamed:  # a matching member shows its whole group, with the group's full count
-            out = [g if g["alias"] is None else _group(c, g["alias"]) for g in out]
+        if ql and not unnamed:  # a matching member shows its whole group, with the group's full count: one query for all
+            full = _groups(c, [g["alias"] for g in out if g["alias"]])
+            out = [full.get(g["alias"], g) if g["alias"] else g for g in out]
         return _fold(out)
     if key == "lora":
         lc: dict[str, list] = {}
