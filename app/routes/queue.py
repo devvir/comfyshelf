@@ -19,6 +19,11 @@ class IdsIn(BaseModel):
     ids: list[str]
 
 
+class NameIn(BaseModel):
+    ids: list[str]
+    alias: str = ""
+
+
 def _run(fn):
     try:
         return fn()
@@ -51,3 +56,11 @@ def workflow(pid: str, name: str):
     if not wf:
         raise HTTPException(404, "no such job")
     return wf
+
+
+@router.post("/api/queue/name")
+def name_prompts(body: NameIn):
+    r = _run(lambda: queue.name_prompts(db.connect(), context.comfy_client, body.ids, body.alias))
+    if not r["prompts"]:
+        raise HTTPException(400, "no prompt found in these jobs")
+    return r

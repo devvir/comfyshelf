@@ -4,6 +4,7 @@ import { $, $$, esc, api, jpost, toast, errText, forComfy, jobWorkflowUrl } from
 import { st, save } from './state.js';
 import { showCtx } from './menu.js';
 import { openGen } from './gen.js';
+import { aliasDialog } from './aliases.js';
 
 const Q = { data: null, sel: new Set(), anchor: null, focus: null, open: new Set(), dragging: false, busy: false, offset: 0 };
 const PAGE = 100;
@@ -68,7 +69,7 @@ function render() {
   put('#qdupw', d.dups.length ? `<button id="qdups" class="danger" title="Same job as one ahead, or its image is already in the gallery">Remove ${d.dups.length} duplicate${d.dups.length > 1 ? 's' : ''}</button>` : '');
   put('#qsel', Q.sel.size ? `<div class="selbar"><b>${Q.sel.size} selected</b>
       <button data-qmove="top" title="Run first">Top</button><button data-qmove="up">Up</button><button data-qmove="down">Down</button><button data-qmove="bottom" title="Run last">Bottom</button>
-      <button data-qact="cancel" class="danger">Cancel</button><button data-qact="unsel">Clear selection</button></div>` : '');
+      <button data-qact="name">Name prompts...</button><button data-qact="cancel" class="danger">Cancel</button><button data-qact="unsel">Clear selection</button></div>` : '');
 
   let rows = '', last = null;
   for (const j of d.pending) {  // grouped: the server sends the jobs group by group
@@ -106,7 +107,7 @@ const details = j => `<div class="qd">
     <div>${esc(j.positive || '')}</div>
     <div class="muted">${[j.family_label, j.denoise != null && j.denoise !== 1 && `denoise ${j.denoise}`, j.guidance != null && `guidance ${j.guidance}`,
       j.shift != null && `shift ${j.shift}`, j.source, j.id].filter(Boolean).map(esc).join(' · ')}</div>
-    <div><button data-qact="newtask" data-id="${esc(j.id)}">New task...</button></div></div>`;
+    <div><button data-qact="newtask" data-id="${esc(j.id)}">New task...</button> <button data-qact="nameone" data-id="${esc(j.id)}">${j.prompt_alias ? 'Rename' : 'Name'} prompt...</button></div></div>`;
 
 function running(j) {
   const p = j.progress, pct = p ? Math.round(100 * p.value / p.max) : null;
@@ -125,6 +126,15 @@ const fin = j => `<tr class="qfin" data-id="${esc(j.id)}" draggable="true"><td>$
 function nameOf(id) {
   const d = Q.data, j = [d.running, ...d.pending, ...d.finished].find(x => x?.id === id);
   return j?.prompt_alias || id.slice(0, 8);
+}
+
+// name the prompts of jobs not run yet: their images arrive already named
+function nameJobs(ids) {
+  const d = Q.data, jobs = [d.running, ...d.pending, ...d.finished].filter(j => j && ids.includes(j.id) && j.prompt_hash);
+  if (!jobs.length) return toast('No prompt to name');
+  const hashes = [...new Set(jobs.map(j => j.prompt_hash))], aliases = [...new Set(jobs.map(j => j.prompt_alias || ''))];
+  aliasDialog(hashes, aliases.length === 1 ? aliases[0] : '', `${ids.length} job${ids.length > 1 ? 's' : ''}, ${hashes.length} prompt${hashes.length > 1 ? 's' : ''}`, [],
+    async alias => { const r = await jpost('/api/queue/name', { ids: jobs.map(j => j.id), alias }); drawQueue(); return r; });
 }
 
 // ---------------------------------------------------------------- actions
@@ -181,6 +191,7 @@ gal.addEventListener('click', e => {
   }
   const b = e.target.closest('[data-qact]');
   if (b?.dataset.qact === 'newtask') return openGen({ task: b.dataset.id });
+  if (b?.dataset.qact === 'nameone') return nameJobs([b.dataset.id]);
   if (b?.dataset.qact === 'cancelrun') return cancel([b.dataset.id]);
   const exp = e.target.closest('.qexp'), tr = e.target.closest('tr.qjob');
   if (exp && tr) { Q.open.has(tr.dataset.id) ? Q.open.delete(tr.dataset.id) : Q.open.add(tr.dataset.id); return render(); }
@@ -202,6 +213,7 @@ gal.addEventListener('contextmenu', e => {
   showCtx(e.clientX, e.clientY, [
     { label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-',
     { label: 'New task...', run: () => openGen({ task: j.id }) },
+    { label: n > 1 ? 'Name prompts...' : j.prompt_alias ? 'Rename prompt...' : 'Name prompt...', run: () => nameJobs(selected()) },
     { label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }]);
 });
 
@@ -254,6 +266,7 @@ tools.addEventListener('click', e => {
   if (pg) { Q.offset = Math.max(0, Q.offset + +pg * PAGE); $('#view').scrollTop = 0; return drawQueue(); }
   const a = e.target.closest('[data-qact]')?.dataset.qact;
   if (a === 'cancel') return cancel(selected());
+  if (a === 'name') return nameJobs(selected());
   if (a === 'unsel') { Q.sel.clear(); return render(); }
   if (e.target.id === 'qdups') return removeDups();
   if (e.target.id === 'qdir' && st.qsort) { st.qdesc = !st.qdesc; save(); Q.offset = 0; return drawQueue(); }

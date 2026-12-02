@@ -212,3 +212,14 @@ def test_workflow_for_comfyui_editor(env):
     wait_done(fc, 2)
     assert client.workflow_of(edited) == ui and client.workflow_of(plain) == graph(1)  # from the history
     assert client.workflow_of("nope") is None
+
+
+def test_naming_a_prompt_before_its_images(env):
+    c, fc, client, other = env
+    a, b = other.queue_prompt(graph(1)), other.queue_prompt(graph(2))
+    assert queue.name_prompts(c, client, [a, b], "first look") == {"prompts": 1, "alias": "first look"}
+    h = queue.snapshot(c, client)["pending"][0]["prompt_hash"]
+    assert tuple(c.execute("SELECT alias, text IS NOT NULL FROM prompts WHERE hash=?", (h,)).fetchone()) == ("first look", 1)
+    assert [j["prompt_alias"] for j in queue.snapshot(c, client)["pending"]] == ["first look", "first look"]
+    assert queue.name_prompts(c, client, [a], "")["alias"] is None
+    assert queue.name_prompts(c, client, ["nope"], "x")["prompts"] == 0

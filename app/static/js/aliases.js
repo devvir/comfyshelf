@@ -44,13 +44,14 @@ export function editAlias(el) {
 // the dialog version, for selections in the gallery
 export const dialogOpen = () => $('#dlg').classList.contains('open');
 export function closeDialog() { $('#dlg').classList.remove('open'); $('#dok').onclick = $('#dcancel').onclick = $('#dinput').onkeydown = null; }
-export function aliasDialog(hashes, current, text, oldValues) {
+// saver: how to save, when not the gallery's way (the queue names its jobs' prompts)
+export function aliasDialog(hashes, current, text, oldValues, saver = a => saveAlias(hashes, a, oldValues)) {
   $('#dtitle').textContent = hashes.length > 1 ? `Name ${hashes.length} prompts` : 'Name prompt';
   $('#dtext').textContent = text;
   $('#dinput').value = current || '';
   $('#dlg').classList.add('open');
   $('#dinput').focus(); $('#dinput').select();
-  const ok = async () => { const a = $('#dinput').value.trim(); closeDialog(); const r = await saveAlias(hashes, a, oldValues); toast(r.alias ? `Named “${r.alias}”` : 'Alias removed'); };
+  const ok = async () => { const a = $('#dinput').value.trim(); closeDialog(); const r = await saver(a); toast(r.alias ? `Named “${r.alias}”` : 'Alias removed'); };
   $('#dok').onclick = ok; $('#dcancel').onclick = closeDialog;
   $('#dinput').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') ok(); if (e.key === 'Escape') closeDialog(); };
 }

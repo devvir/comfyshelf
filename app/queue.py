@@ -15,7 +15,7 @@ from __future__ import annotations
 import statistics
 import time
 
-from . import comfy, families, live, workflow
+from . import comfy, comfymeta, db, families, live, naming, workflow
 from .anatomy import Anatomy
 
 _info: dict[str, dict] = {}  # prompt_id -> what a job is (parsing graphs on every poll is wasteful)
@@ -399,3 +399,21 @@ def cancel(client: comfy.Client, ids: list[str]) -> dict:
             client.interrupt(i)
     client.forget()
     return {"cancelled": len(ids)}
+
+
+def name_prompts(c, client: comfy.Client, ids: list[str], alias: str) -> dict:
+    """Name the prompts of some jobs before their images exist: a prompt not seen yet is recorded now
+    (its full text, from the job), and its images get the name when they arrive."""
+    hashes = set()
+    for pid in ids:
+        try:
+            meta = comfymeta.parse_graph(client.graph_of(pid) or {})
+        except Exception:  # not a workflow we understand: no prompt to name
+            continue
+        if meta.get("prompt_hash"):
+            db.remember_prompt(c, meta)
+            hashes.add(meta["prompt_hash"])
+    name = naming.safe(alias) if alias.strip() else None
+    c.executemany("UPDATE prompts SET alias=? WHERE hash=?", [(name, h) for h in hashes])
+    c.commit()
+    return {"prompts": len(hashes), "alias": name}
