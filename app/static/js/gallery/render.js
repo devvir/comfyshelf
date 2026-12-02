@@ -22,10 +22,17 @@ function distinct(items, a) {
 
 export const promptTag = it => it.prompt_alias ? `<span class="al">${aliasHtml(it.prompt_alias)}</span>` : `<span class="hs">#${esc((it.prompt_hash || '').slice(0, 8))}</span>`;
 
+// an item's place in st.items, without a search per card (pages have up to 1000)
+let idx = { items: null, map: null };
+const indexOf = it => {
+  if (idx.items !== st.items) idx = { items: st.items, map: new Map(st.items.map((x, i) => [x, i])) };
+  return idx.map.get(it) ?? -1;
+};
+
 export const stars = n => n ? '★'.repeat(n) : '';
 
 export function card(it) {
-  const i = st.items.indexOf(it);
+  const i = indexOf(it);
   const loras = it.loras.map(l => l.alias || l.name).join('+');
   const ar = it.width && it.height ? `--ar:${it.width}/${it.height}` : '';
   return `<div class="card${it.id === st.selId ? ' sel' : ''}${st.picked.has(it.id) ? ' picked' : ''}" data-i="${i}" style="${ar}" draggable="true"><img loading="lazy" src="${it.thumb}" alt="" draggable="false"><span class="stars${it.stars ? '' : ' auto'}">${stars(it.stars || it.auto)}</span>
@@ -36,19 +43,26 @@ export function card(it) {
 export const grid = items => `<div class="grid">${items.map(card).join('')}</div>`;
 
 // one titled grid per value of a
-export const groups = (items, a) => distinct(items, a).map(v => {
-  const its = items.filter(i => valueOf(i, a) === v);
-  return `<div class="group">${esc(axisLabel(a))} ${esc(v)} <small>${its.length}</small></div>${grid(its)}`;
-}).join('');
+// the items by value (of one axis, or of a pair joined): each item looked at once, however many groups or cells
+function bucket(items, f) {
+  const m = new Map();
+  for (const i of items) { const k = f(i); (m.get(k) || m.set(k, []).get(k)).push(i); }
+  return m;
+}
+
+export function groups(items, a) {
+  const by = bucket(items, i => valueOf(i, a));
+  return distinct(items, a).map(v => `<div class="group">${esc(axisLabel(a))} ${esc(v)} <small>${by.get(v).length}</small></div>${grid(by.get(v))}`).join('');
+}
 
 // X values as rows, Y values as columns; without Y, one group per X value
 export function compare(items, x, y) {
   const R = distinct(items, x);
   if (!y || !y.length) return groups(items, x);
-  const C = distinct(items, y);
+  const C = distinct(items, y), by = bucket(items, i => valueOf(i, x) + '\u0000' + valueOf(i, y));
   return `<table class="matrix"><tr><th>${esc(axisLabel(x))} \\ ${esc(axisLabel(y))}</th>${C.map(c => `<th>${esc(c)}</th>`).join('')}</tr>` +
     R.map(r => `<tr><th class="r">${esc(r)}</th>${C.map(c =>
-      `<td><div class="cell">${items.filter(i => valueOf(i, x) === r && valueOf(i, y) === c).map(card).join('')}</div></td>`).join('')}</tr>`).join('') + '</table>';
+      `<td><div class="cell">${(by.get(r + '\u0000' + c) || []).map(card).join('')}</div></td>`).join('')}</tr>`).join('') + '</table>';
 }
 
 export const pageSize = () => st.mode === 'compare' ? 1000 : 200;
