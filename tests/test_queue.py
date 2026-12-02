@@ -129,6 +129,9 @@ def test_pages_filter_groups_and_steps(env):
     assert [j["seed"] for j in queue.snapshot(c, client, offset=6, limit=3)["pending"]] == [7]
     f = queue.snapshot(c, client, q="ALPHA")
     assert [j["seed"] for j in f["pending"]] == [1, 3, 5, 7] and f["shown"] == 4 and f["total"] == 7
+    assert [j["pos"] for j in f["pending"]] == [1, 3, 5, 7]  # places in the queue, filtered or not
+    assert [j["pos"] for j in queue.snapshot(c, client, offset=6, limit=3)["pending"]] == [7]
+    assert [j["pos"] for j in queue.snapshot(c, client, sort="seed", desc=True, limit=2)["pending"]] == [7, 6]
     g = queue.snapshot(c, client, group="model")
     assert [j["seed"] for j in g["pending"]] == [1, 3, 5, 7, 2, 4, 6] and [(x["key"], x["count"]) for x in g["groups"]] == [("alpha", 4), ("bravo", 3)]
     queue.move(client, [ids[2], ids[3]], "up")  # past the nearest job that isn't moving

@@ -216,8 +216,9 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     if run:
         first[sigs[run["id"]]] = run["id"]
     jobs, unknown = [], 0
-    for it in pending:
+    for pos, it in enumerate(pending, 1):
         j = job(it, "pending")
+        j["pos"] = pos  # its place in the queue, whatever the list's sort or filter
         sig = sigs[it["id"]]
         j["dup_of"] = first.get(sig)
         first.setdefault(sig, it["id"])

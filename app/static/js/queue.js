@@ -74,7 +74,7 @@ function render() {
   for (const j of d.pending) {  // grouped: the server sends the jobs group by group
     if (st.qgroup && j.group !== last) {
       const g = d.groups.find(x => x.key === j.group);
-      rows += `<tr class="qgroup" data-group="${esc(j.group)}"><td colspan="9"><b>${esc(j.group)}</b> <small class="muted">${g.count} job${g.count > 1 ? 's' : ''}${g.seconds != null ? ` · ${dur(g.seconds)}` : ''}</small></td></tr>`;
+      rows += `<tr class="qgroup" data-group="${esc(j.group)}"><td colspan="10"><b>${esc(j.group)}</b> <small class="muted">${g.count} job${g.count > 1 ? 's' : ''}${g.seconds != null ? ` · ${dur(g.seconds)}` : ''}</small></td></tr>`;
       last = j.group;
     }
     rows += row(j);
@@ -82,7 +82,7 @@ function render() {
   put('#qrunw', d.running ? running(d.running) : '<p class="muted" style="margin:0 0 10px">Nothing running</p>');
   const th = (k, label) => `<th data-qsort="${k}" class="qsort${st.qsort === k ? ' on' : ''}" title="Sort the list (not the queue)">${label}${
     st.qsort === k ? (st.qdesc ? ' ▾' : ' ▴') : ''}</th>`;
-  put('#qlistw', d.pending.length ? `<table class="list qlist${st.qsort ? ' sorted' : ''}"><tr><th></th>${th('prompt', 'Prompt')}${th('model', 'Model')}${th('loras', 'LoRAs')}${th('size', 'Size')}${
+  put('#qlistw', d.pending.length ? `<table class="list qlist${st.qsort ? ' sorted' : ''}"><tr><th></th><th class="qpos" title="Place in the queue">#</th>${th('prompt', 'Prompt')}${th('model', 'Model')}${th('loras', 'LoRAs')}${th('size', 'Size')}${
     th('settings', 'Settings')}${th('seed', 'Seed')}${th('takes', 'Takes')}<th data-qsort="" class="qsort${st.qsort ? '' : ' on'}" title="Queue order">Starts</th></tr>${rows}</table>
       ${d.shown < d.total ? `<p class="muted">${d.total - d.shown} hidden by the filter</p>` : ''}` : `<p class="muted">${d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>`);
   put('#qdonew', d.finished.length ? `<h3 class="ptitle">Finished</h3><table class="list qlist done"><tr><th></th><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Took</th><th>At</th></tr>
@@ -97,9 +97,9 @@ function row(j) {
   const tags = (j.dup_of ? '<span class="tag" title="Same job as one ahead">repeat</span>' : '') + (j.made ? '<span class="tag" title="Its image is in the gallery">made</span>' : '')
 ;
   return `<tr class="qjob${sel ? ' sel' : ''}" data-id="${esc(j.id)}" draggable="true">
-      <td class="qh"><button class="icon qexp" aria-expanded="${open}" title="Details">${open ? '▾' : '▸'}</button></td>
+      <td class="qh"><button class="icon qexp" aria-expanded="${open}" title="Details">${open ? '▾' : '▸'}</button></td><td class="m qpos">${j.pos}</td>
       ${cells(j).replace('</td>', `${tags}</td>`)}<td class="m">${dur(j.estimate)}</td><td class="m">${Q.data.paused ? '' : j.starts ? clock(j.starts) : '?'}</td></tr>
-    ${open ? `<tr class="qdet"><td></td><td colspan="8">${details(j)}</td></tr>` : ''}`;
+    ${open ? `<tr class="qdet"><td></td><td></td><td colspan="8">${details(j)}</td></tr>` : ''}`;
 }
 
 const details = j => `<div class="qd">
