@@ -1,7 +1,8 @@
 // The gallery view: loading, the toolbar (mode, compare axes, prompt navigator, sort, size) and drawing.
 import { $, esc, fresh, toast, copy } from '../util.js';
-import { st, save, filterParams, focus, AXES, SORTS, useAxes, keepAxes } from '../state.js';
+import { st, save, filterParams, focus, AXES, SORTS, useAxes, keepAxes, MAX_AXES } from '../state.js';
 import { navHtml, stepped, showList } from './nav.js';
+import { showPicks } from '../menu.js';
 import { grid, groups, compare, pager, pageSize, axisLabel } from './render.js';
 import { setFilters } from '../filters.js';
 import { selbarHtml, doAction } from './cards.js';
@@ -20,7 +21,7 @@ export async function fetchPage(again = false) {
   const p = filterParams();
   busy(true);
   let nav = null;
-  try { nav = await fresh('nav', '/api/prompt-nav?' + new URLSearchParams([...p, ['axis', cmp ? st.x : '']])); }
+  try { nav = await fresh('nav', '/api/prompt-nav?' + new URLSearchParams([...p, ['axis', cmp ? st.x.join(',') : '']])); }
   catch (e) { if (my === seq) toast('Could not load prompts: ' + e.message); }
   if (my !== seq) return;  // a newer request replaced this one: it keeps the loading state
   st.nav = (nav || []).filter(x => !cmp || x.span >= 2);
@@ -28,8 +29,8 @@ export async function fetchPage(again = false) {
   const f = focus();
   if (f === null || (f && !st.nav.some(x => x.hash === f))) {
     st.focus[st.mode] = cmp ? (st.nav[0]?.hash || '') : '';
-    const x = st.x;
-    if (cmp && !again) { useAxes(); if (st.x !== x) { save(); return fetchPage(true); } }  // that prompt's own axes (the list depends on X)
+    const x = st.x.join();
+    if (cmp && !again) { useAxes(); if (st.x.join() !== x) { save(); return fetchPage(true); } }  // that prompt's own axes (the list depends on X)
   }
   save();
   if (focus()) p.set('focus', focus());
@@ -52,8 +53,8 @@ export function drawTools() {
   const cmp = st.mode === 'compare';
   $('#vtools').innerHTML = `<div class="tools">
       <span class="seg" role="group" aria-label="Mode"><button data-mode="gallery" aria-pressed="${!cmp}">Gallery</button><button data-mode="compare" aria-pressed="${cmp}">Compare</button></span>
-      ${cmp ? `<label class="lbl2">Compare <select id="ax">${opts(AXES, st.x)}</select></label>
-        <label class="lbl2">across <select id="ay">${opts([['', 'none'], ...AXES.filter(([v]) => v !== st.x)], st.y)}</select></label>`
+      ${cmp ? `<span class="lbl2">Compare <button id="ax" class="axbtn" title="Up to ${MAX_AXES} fields: every combination">${esc(axisLabel(st.x))} ▾</button></span>
+        <span class="lbl2">across <button id="ay" class="axbtn" title="Up to ${MAX_AXES} fields: every combination">${st.y.length ? esc(axisLabel(st.y)) : 'none'} ▾</button></span>`
       : `<label class="lbl2">Group by <select id="grp">${opts([['', 'none'], ...AXES], st.group)}</select></label>`}
       ${navHtml()}
       <span class="sp"></span>
@@ -91,12 +92,23 @@ export function showPrompt(h) {
 $('#view').addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'sort') { st.sort = t.value; save(); loadImages(); }
-  if (t.id === 'ax') { if (t.value === st.y) st.y = st.x; st.x = t.value; keepAxes(); save(); loadImages(); }  // the span depends on X: refetch
-  if (t.id === 'ay') { st.y = t.value; keepAxes(); save(); drawGallery(); }
   if (t.id === 'grp') { st.group = t.value; save(); drawGallery(); }
 });
 $('#view').addEventListener('input', e => { if (e.target.id === 'tsize') { st.thumb = +e.target.value; $('#view').style.setProperty('--thumb', st.thumb + 'px'); save(); } });
+// the compare axes: X and Y each pick up to MAX_AXES fields; a field picked for one leaves the other
+function pickAxes(btn) {
+  const r = btn.getBoundingClientRect(), isX = btn.id === 'ax';
+  showPicks(r.left, r.bottom + 4, isX ? AXES : AXES.filter(([v]) => !st.x.includes(v)), isX ? st.x : st.y, MAX_AXES, v => {
+    if (isX) { st.x = v; st.y = st.y.filter(f => !v.includes(f)); } else st.y = v;
+    keepAxes(); save();
+    btn.textContent = (v.length ? axisLabel(v) : 'none') + ' ▾';
+    clearTimeout(axT); axT = setTimeout(() => isX ? loadImages() : drawGallery(), 350);  // the span depends on X: refetch
+  }, !isX);
+}
+let axT;
+
 $('#view').addEventListener('click', e => {
+  if (e.target.closest('.axbtn')) { e.stopPropagation(); return pickAxes(e.target.closest('.axbtn')); }  // not the click that closes menus
   const b = e.target.closest('#vtools button, #gal .tools button, #gal .empty button');
   if (!b) return;
   if (b.dataset.mode) return setMode(b.dataset.mode);

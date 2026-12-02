@@ -27,3 +27,28 @@ ctx.addEventListener('keydown', e => {
   if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
   if (e.key === 'Escape') closeCtx();
 });
+
+// pick up to max of options, in order (the order matters: the first sorts first); stays open while picking
+export function showPicks(x, y, options, chosen, max, onChange, none = false) {
+  let cur = [...chosen];
+  const draw = () => {
+    ctx.innerHTML = options.map(([v, label], n) => { const k = cur.indexOf(v);
+      return `<button role="menuitemcheckbox" aria-checked="${k >= 0}" data-n="${n}" class="${k >= 0 ? 'on' : ''}">${k >= 0 ? `${k + 1} · ` : ''}${esc(label)}</button>`; }).join('')
+      + `<div class="h">Up to ${max}; ${none ? 'none' : 'at least one'}</div>`;
+  };
+  ctx.onclick = ev => {
+    const b = ev.target.closest('[data-n]'); if (!b) return;
+    ev.stopPropagation();
+    const v = options[+b.dataset.n][0], k = cur.indexOf(v);
+    if (k >= 0) { if (cur.length > 1 || none) cur.splice(k, 1); else return; }
+    else if (cur.length < max) cur.push(v);
+    else return;
+    draw(); onChange([...cur]);
+  };
+  draw();
+  ctx.classList.add('open');
+  const w = ctx.offsetWidth, h = ctx.offsetHeight;
+  ctx.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
+  ctx.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+  ctx.querySelector('button')?.focus();
+}

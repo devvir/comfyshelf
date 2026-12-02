@@ -153,8 +153,9 @@ def prompt_nav(c, f: ImageFilter, axis: str = "") -> list[dict]:
     given (what compare mode compares), how many different values of it each prompt has.
     Prompts that have something to compare come first, then newest first."""
     w, a = f.where()
-    col = AXIS.get(axis)
-    span = f"COUNT(DISTINCT {col})" if col else "1"
+    cols = [AXIS[x] for x in axis.split(",") if x in AXIS]  # several fields: their combinations
+    span = (f"COUNT(DISTINCT {cols[0]})" if len(cols) == 1
+            else "COUNT(DISTINCT " + " || '|' || ".join(f"coalesce({c}, '')" for c in cols) + ")" if cols else "1")
     rows = c.execute(f"""SELECT prompt_hash h, COUNT(*) n, {span} span, MAX(made_at) last FROM images
                          WHERE {w} AND prompt_hash IS NOT NULL GROUP BY prompt_hash ORDER BY (span >= 2) DESC, last DESC""", a).fetchall()
     pal = db.prompt_aliases(c)

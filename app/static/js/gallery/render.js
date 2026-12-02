@@ -2,16 +2,23 @@
 import { esc, num, aliasHtml } from '../util.js';
 import { st, AXES } from '../state.js';
 
-export const axisLabel = a => (AXES.find(([v]) => v === a) || [a, a])[1];
+const fieldLabel = a => (AXES.find(([v]) => v === a) || [a, a])[1];
+export const axisLabel = a => Array.isArray(a) ? a.map(fieldLabel).join(' + ') : fieldLabel(a);
 
-// the value of one compare axis, as shown
-export const valueOf = (it, a) => a === 'prompt' ? (it.prompt_hash ? `#${it.prompt_hash.slice(0, 8)}${it.prompt_alias ? ' ' + it.prompt_alias : ''}` : 'no prompt')
+// the value of a compare axis, as shown: one field's, or several fields' joined (each combination is one value)
+export const valueOf = (it, a) => Array.isArray(a) ? a.map(f => fieldValue(it, f)).join(' · ') : fieldValue(it, a);
+const fieldValue = (it, a) => a === 'prompt' ? (it.prompt_hash ? `#${it.prompt_hash.slice(0, 8)}${it.prompt_alias ? ' ' + it.prompt_alias : ''}` : 'no prompt')
   : a === 'model' ? (it.model_alias || it.model || 'NA')
   : a === 'lora' ? (it.loras.map(l => l.alias || l.name).join(' + ') || 'no LoRA')
   : num(it[a]);
 const numeric = a => ['cfg', 'steps', 'seed'].includes(a);
-const sortValues = (vals, a) => numeric(a) ? vals.sort((p, q) => parseFloat(p) - parseFloat(q)) : vals.sort((p, q) => p.localeCompare(q, undefined, { sensitivity: 'base', numeric: true }));
-const distinct = (items, a) => sortValues([...new Set(items.map(i => valueOf(i, a)))], a);
+const cmpField = (a, p, q) => numeric(a) ? parseFloat(p) - parseFloat(q) : p.localeCompare(q, undefined, { sensitivity: 'base', numeric: true });
+// the values present, sorted by the first field, then the second...
+function distinct(items, a) {
+  const fs = Array.isArray(a) ? a : [a], seen = new Map();
+  for (const i of items) { const v = valueOf(i, a); if (!seen.has(v)) seen.set(v, fs.map(f => fieldValue(i, f))); }
+  return [...seen].sort(([, p], [, q]) => { for (let k = 0; k < fs.length; k++) { const d = cmpField(fs[k], p[k], q[k]); if (d) return d; } return 0; }).map(([v]) => v);
+}
 
 export const promptTag = it => it.prompt_alias ? `<span class="al">${aliasHtml(it.prompt_alias)}</span>` : `<span class="hs">#${esc((it.prompt_hash || '').slice(0, 8))}</span>`;
 
@@ -37,7 +44,7 @@ export const groups = (items, a) => distinct(items, a).map(v => {
 // X values as rows, Y values as columns; without Y, one group per X value
 export function compare(items, x, y) {
   const R = distinct(items, x);
-  if (!y) return groups(items, x);
+  if (!y || !y.length) return groups(items, x);
   const C = distinct(items, y);
   return `<table class="matrix"><tr><th>${esc(axisLabel(x))} \\ ${esc(axisLabel(y))}</th>${C.map(c => `<th>${esc(c)}</th>`).join('')}</tr>` +
     R.map(r => `<tr><th class="r">${esc(r)}</th>${C.map(c =>

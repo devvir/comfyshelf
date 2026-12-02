@@ -25,8 +25,11 @@ export const st = {
 };
 const KEEP = ['tab', 'modelsTab', 'openGroups', 'qq', 'qgroup', 'qsort', 'qdesc', 'axes', 'f', 'q', 'meta', 'starsby', 'seeds', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
 try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of KEEP) if (k in s) st[k] = s[k]; } catch (e) {}
-if (!AXES.some(([v]) => v === st.x)) st.x = 'model';
-if (st.y === st.x || (st.y && !AXES.some(([v]) => v === st.y))) st.y = '';
+// compare axes: up to 3 fields each (every combination of their values), X and Y never sharing one
+export const MAX_AXES = 3;
+const axList = v => [...new Set(Array.isArray(v) ? v : v ? [v] : [])].filter(a => AXES.some(([x]) => x === a)).slice(0, MAX_AXES);
+st.x = axList(st.x); if (!st.x.length) st.x = ['model'];
+st.y = axList(st.y).filter(a => !st.x.includes(a));
 if (st.group && !AXES.some(([v]) => v === st.group)) st.group = '';
 if (typeof st.focus !== 'object' || !st.focus) st.focus = { gallery: '', compare: null };
 if (typeof st.axes !== 'object' || !st.axes) st.axes = {};
@@ -34,10 +37,10 @@ if (!st.axes['']) st.axes[''] = { x: st.x, y: st.y };
 
 // compare: each prompt keeps its own axes; All, and a prompt never set, use the general ones
 export function useAxes() {
-  const a = st.axes[(st.mode === 'compare' && st.focus.compare) || ''] || st.axes[''];
-  if (AXES.some(([v]) => v === a.x)) { st.x = a.x; st.y = a.y && a.y !== a.x && AXES.some(([v]) => v === a.y) ? a.y : ''; }
+  const a = st.axes[(st.mode === 'compare' && st.focus.compare) || ''] || st.axes[''], x = axList(a.x);
+  if (x.length) { st.x = x; st.y = axList(a.y).filter(v => !x.includes(v)); }
 }
-export function keepAxes() { st.axes[(st.mode === 'compare' && st.focus.compare) || ''] = { x: st.x, y: st.y }; }
+export function keepAxes() { st.axes[(st.mode === 'compare' && st.focus.compare) || ''] = { x: [...st.x], y: [...st.y] }; }
 
 // the focused prompt of the current mode
 export const focus = () => st.focus[st.mode];

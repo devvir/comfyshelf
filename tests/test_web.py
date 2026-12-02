@@ -187,6 +187,11 @@ def test_prompt_counts_and_focus():
         by_model = c.get("/api/prompt-nav", params={"meta": "with", "axis": "model"}).json()
         rows = [p["span"] for p in by_model]
         assert rows == sorted(rows, key=lambda r: r < 2) and max(rows) >= 2  # 2+ models first
+        # several fields: the number of their combinations, at least as many as either field's
+        items = c.get("/api/images", params={"meta": "with", "limit": 500}).json()["items"]
+        for p in c.get("/api/prompt-nav", params={"meta": "with", "axis": "model,seed"}).json():
+            mine = [x for x in items if x["prompt_hash"] == p["hash"]]
+            assert p["span"] == len({(x["model"], x["seed"]) for x in mine})
 
 
 def test_live_task_over_websocket():

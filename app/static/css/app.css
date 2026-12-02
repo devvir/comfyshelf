@@ -265,3 +265,4 @@ table.list:not(.fixed) input.note{min-width:220px}
 .catbtn{position:absolute;right:4px;top:4px;min-height:0;padding:2px 7px;font-size:12px;background:var(--panel2)}
 .pchildren{margin:-2px 0 6px 18px;display:grid;gap:6px}
 details.pcatg>summary b{color:var(--acc)}details.pcatg>details.pgroup{margin-left:16px}
+.axbtn{min-height:0;padding:5px 10px;font-weight:400}
