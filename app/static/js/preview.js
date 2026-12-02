@@ -1,8 +1,8 @@
 // The live preview window: the image (zoomable), the task's settings on hover, step progress.
-import { $, esc, num } from './util.js';
+import { $, esc, num, forComfy, jobWorkflowUrl } from './util.js';
 import { zoomable } from './zoom.js';
 
-const P = { open: false, closedByUser: false, busy: false, url: null, etag: null, frame: null };
+const P = { open: false, closedByUser: false, busy: false, url: null, etag: null, frame: null, task: null };
 let timer;
 const zoom = zoomable($('#pvimg'));
 export const previewUrl = () => P.url || '/api/comfy/preview';
@@ -12,7 +12,7 @@ function showImage(url) {
   const box = $('#pvimg');
   box.querySelector('.pmsg')?.remove();
   let im = box.querySelector('img');
-  if (!im) { im = document.createElement('img'); im.alt = 'Latest preview'; box.prepend(im); }
+  if (!im) { im = document.createElement('img'); im.alt = 'Latest preview'; im.draggable = false; box.prepend(im); }
   im.src = url;
 }
 function showMessage(text) {
@@ -69,6 +69,7 @@ function infoHtml(t) {
 // called with every status poll
 export function showTask(s) {
   const t = s.task, pr = s.live?.progress, q = s.running + s.pending;
+  P.task = t;
   if (q && !P.busy && P.open) poll();  // work started: poll at its pace again
   P.busy = !!q;
   $('#pvq').textContent = q ? `· ${q} queued` : '· idle';
@@ -87,6 +88,15 @@ export function showTask(s) {
   if (P.open && pr?.frame != null && pr.frame !== P.frame) poll();  // a new frame: fetch it now
   P.frame = pr?.frame ?? null;
 }
+
+// dragged out (onto ComfyUI's canvas), the preview carries its task's workflow; zoomed in, dragging pans instead
+$('#pvimg').draggable = true;
+$('#pvimg').addEventListener('dragstart', e => {
+  if (!P.task?.prompt_id || e.target.closest('.ztools')) return e.preventDefault();  // before the first frame too
+  forComfy(e, jobWorkflowUrl(P.task.prompt_id, P.task.prompt_alias));
+  e.dataTransfer.effectAllowed = 'copy';
+  const im = $('#pvimg img'); if (im) e.dataTransfer.setDragImage(im, 20, 20);
+});
 
 $('#pvclose').onclick = closePreview;
 $('#pvmin').onclick = openPreview;
