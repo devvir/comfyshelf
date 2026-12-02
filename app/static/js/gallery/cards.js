@@ -19,24 +19,32 @@ export function markCards() {
 }
 
 // the card next to card i: left/right in reading order (matrix rows included), up/down by position on screen
-// the compare table: left/right go to the next column with images (the same place in the cell, or its last);
-// up/down go through the cell, then on to the next row with images in this column
+// the compare table, like a spreadsheet read row by row: left/right go to the next column with images
+// (the same place in the cell, or its last), and past the row's end on to the next row's first (or the
+// previous row's last); up/down go through the cell, then down/up the column, and past its end on to the
+// next column's top (or the previous column's bottom). Only the very first and last images stop.
 function inMatrix(cur, dir) {
-  const td = cur.closest('td'), tr = td.parentElement, col = [...tr.children].indexOf(td);
+  const td = cur.closest('td'), tr = td.parentElement, rows = [...tr.parentElement.children].filter(r => r.querySelector('td'));
+  const col = [...tr.children].indexOf(td), ncols = tr.children.length;
   const own = [...td.querySelectorAll('.card')], k = own.indexOf(cur), at = c => +c.dataset.i;
+  const cards = (r, c) => [...(r.children[c]?.querySelectorAll('.card') || [])];
   if (dir === 'left' || dir === 'right') {
     const d = dir === 'right' ? 1 : -1;
-    for (let n = col + d; tr.children[n]; n += d) {
-      const cs = tr.children[n].querySelectorAll('.card');
-      if (cs.length && tr.children[n].tagName === 'TD') return at(cs[Math.min(k, cs.length - 1)]);
+    for (let ri = rows.indexOf(tr), c = col + d; rows[ri]; ri += d, c = d > 0 ? 1 : ncols - 1) {  // this row, then the next ones
+      for (; c >= 1 && c < ncols; c += d) {
+        const cs = cards(rows[ri], c);
+        if (cs.length) return at(cs[Math.min(k, cs.length - 1)]);
+      }
     }
     return at(cur);
   }
-  const down = dir === 'down';
-  if (own[k + (down ? 1 : -1)]) return at(own[k + (down ? 1 : -1)]);
-  for (let r = down ? tr.nextElementSibling : tr.previousElementSibling; r; r = down ? r.nextElementSibling : r.previousElementSibling) {
-    const cs = r.children[col]?.querySelectorAll('.card');
-    if (cs?.length) return at(down ? cs[0] : cs[cs.length - 1]);
+  const down = dir === 'down', d = down ? 1 : -1;
+  if (own[k + d]) return at(own[k + d]);
+  for (let c = col, ri = rows.indexOf(tr) + d; c >= 1 && c < ncols; c += d, ri = down ? 0 : rows.length - 1) {  // this column, then the next ones
+    for (; ri >= 0 && ri < rows.length; ri += d) {
+      const cs = cards(rows[ri], c);
+      if (cs.length) return at(down ? cs[0] : cs[cs.length - 1]);
+    }
   }
   return at(cur);
 }
