@@ -1,7 +1,7 @@
 """Values for the sidebar filters, and per-prompt counts for the prompt navigator."""
 from __future__ import annotations
 
-from . import db, scores
+from . import db, naming, scores
 from .comfymeta import natural
 from .query import AXIS, COLUMNS, ImageFilter
 
@@ -25,6 +25,30 @@ def _group(c, alias: str) -> dict:
     return {"value": "alias:" + alias, "alias": alias, "label": alias, "count": sum(r["n"] for r in rows), "members": len(rows),
             "hashes": [r["hash"] for r in rows], "text": (rows[0]["text"] or "")[:TEXT_CUT] if rows else "",
             "negative": (rows[0]["negative"] or "")[:NEG_CUT] if rows else ""}
+
+
+def _fold(items: list[dict]) -> list[dict]:
+    """Aliases with a category ("category/name"): one entry per category, where its newest name was,
+    with its names inside (children)."""
+    cats: dict[str, dict] = {}
+    out = []
+    for o in items:
+        cat = naming.category(o["alias"]) if str(o["value"]).startswith("alias:") else None
+        if not cat:
+            out.append(o)
+            continue
+        g = cats.get(cat)
+        if g is None:
+            g = cats[cat] = {"value": "cat:" + cat, "alias": cat, "label": cat, "category": True, "count": 0, "members": 0,
+                             "hashes": [], "children": [], "text": o["text"], "negative": o["negative"]}
+            out.append(g)
+        g["count"] += o["count"]
+        g["members"] += o["members"]
+        g["hashes"] += o["hashes"]
+        g["children"].append(o)
+    for g in cats.values():
+        g["children"] = alphabetical(g["children"], "prompt")
+    return out
 
 
 def alphabetical(items: list[dict], key: str) -> list[dict]:
@@ -72,7 +96,7 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False, starsby: str = "
             g["hashes"].append(r["hash"])
         if ql and not unnamed:  # a matching member shows its whole group, with the group's full count
             out = [g if g["alias"] is None else _group(c, g["alias"]) for g in out]
-        return out
+        return _fold(out)
     if key == "lora":
         lc: dict[str, list] = {}
         for r in c.execute("SELECT lora_names, MAX(made_at) last, COUNT(*) n FROM images WHERE missing=0 AND has_meta=1 GROUP BY lora_names"):
@@ -101,7 +125,8 @@ def sidebar(c, selected: dict[str, list[str]], starsby: str = "") -> dict:
         everything = all_values(c, key, starsby=starsby)
         sel = set(selected.get(key, []))
         lim = SHORT.get(key)
-        items = everything[:lim] + [o for o in everything[lim:] if str(o["value"]) in sel] if lim else list(everything)
+        chosen = lambda o: str(o["value"]) in sel or any(ch["value"] in sel for ch in o.get("children", []))  # a name in a category
+        items = everything[:lim] + [o for o in everything[lim:] if chosen(o)] if lim else list(everything)
         if key == "prompt":  # an exact prompt selected inside an alias group gets its own entry
             have = {str(o["value"]) for o in everything}
             for v in sel - have:

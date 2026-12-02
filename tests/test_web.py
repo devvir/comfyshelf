@@ -56,6 +56,7 @@ def test_api_end_to_end():
         assert c.get(f"/api/images/{ids[0]}").json()["stars"] == 0
         _scores(c, ids)
         _seeds(c)
+        _categories(c)
         assert c.get(f"/thumb/{iid}").headers["content-type"] == "image/webp"
         c.post("/api/jobs/move", params={"dry_run": True}); j = _wait(c)
         assert j["result"]["planned"] == 28 and "/group/" in j["result"]["plan_preview"][0]["dst"]
@@ -291,3 +292,29 @@ def _seeds(c):
     assert c.get("/api/images", params={"seeds": f"{lo}-{hi}", "seed": [str(picked)]}).json()["total"] == n + seeds.count(picked) * (picked > hi)
     top = c.get("/api/facets").json()["seed"]
     assert len(top["items"]) <= 6 and top["total"] == len(set(seeds))
+
+
+def _categories(c):
+    from app import naming
+    assert naming.clean_alias(" Portrait / red dress ") == "Portrait/red dress"
+    assert naming.clean_alias("a/b/c") == "a/b-c" and naming.clean_alias("/x") == "x" and naming.clean_alias(" ") is None
+    ps = [p for p in c.get("/api/prompts").json() if p["count"]][:2]  # the demo has two prompts
+    c.put("/api/prompts", json={"hashes": [ps[0]["hash"]], "alias": "portrait / one"})
+    c.put("/api/prompts", json={"hashes": [ps[1]["hash"]], "alias": "portrait/two"})
+    items = c.get("/api/facets", params={"prompt": ["alias:portrait/two"]}).json()["prompt"]["items"]
+    cat = next(o for o in items if o["value"] == "cat:portrait")
+    assert [ch["value"] for ch in cat["children"]] == ["alias:portrait/one", "alias:portrait/two"]
+    assert cat["count"] == ps[0]["count"] + ps[1]["count"] and cat["members"] == 2
+    assert c.get("/api/images", params={"prompt": ["cat:portrait"]}).json()["total"] == cat["count"]
+    assert c.get("/api/images", params={"prompt": ["alias:portrait/one"]}).json()["total"] == ps[0]["count"]
+    found = c.get("/api/facets/prompt", params={"q": "two"}).json()
+    found = found["items"] if isinstance(found, dict) else found
+    assert [ch["alias"] for o in found if o.get("category") for ch in o["children"]] == ["portrait/two"]
+    # renaming the category renames every alias in it
+    assert c.put("/api/prompt-categories", json={"old": "portrait", "new": "people"}).json() == {"aliases": 2, "category": "people"}
+    assert sorted(p["alias"] for p in c.get("/api/prompts").json() if p["alias"] and p["alias"].startswith("people")) == ["people/one", "people/two"]
+    # one flat folder per alias
+    assert naming.prompt_folder({"prompt_hash": ps[0]["hash"]}, {ps[0]["hash"]: "people/one"}) == "people - one"
+    c.put("/api/prompt-categories", json={"old": "people", "new": ""})
+    assert {p["alias"] for p in c.get("/api/prompts").json()} >= {"one", "two"}
+    c.put("/api/prompts", json={"hashes": [p["hash"] for p in ps], "alias": "group"})  # as the tests after this expect

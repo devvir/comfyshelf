@@ -56,10 +56,14 @@ class ImageFilter:
                 w.append("(" + " OR ".join(parts) + ")")
                 a += [conv(v) for v in vals] + [n for r in ranges for n in r]
         pv = self.values.get("prompt") or []
-        if pv:  # exact hashes, or "alias:<name>" for every prompt with that alias
-            hashes = [v for v in pv if not v.startswith("alias:")]
+        if pv:  # exact hashes, "alias:<name>" for every prompt with that alias, "cat:<category>" for every alias in it
+            hashes = [v for v in pv if not v.startswith(("alias:", "cat:"))]
             names = [v[6:] for v in pv if v.startswith("alias:")]
+            cats = [v[4:] for v in pv if v.startswith("cat:")]
             parts = []
+            for cat in cats:
+                parts.append("prompt_hash IN (SELECT hash FROM prompts WHERE substr(alias, 1, length(?) + 1) = ? || '/')")
+                a += [cat, cat]
             if hashes:
                 parts.append(f"prompt_hash IN ({','.join('?' * len(hashes))})")
                 a += hashes

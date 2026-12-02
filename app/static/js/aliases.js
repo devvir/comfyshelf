@@ -5,7 +5,8 @@ import { loadFacets, drawFilters } from './filters.js';
 import { modal, loadModalList, drawModalList } from './modal.js';
 import { loadImages } from './gallery/view.js';
 
-export const findPrompt = v => [...(st.facets?.prompt.items || []), ...st.modalItems].find(p => p.value === v);
+export const findPrompt = v => [...(st.facets?.prompt.items || []), ...st.modalItems].flatMap(p => [p, ...(p.children || [])]).find(p => p.value === v);
+export const catOpen = new Set();  // categories shown open in the All list
 
 // oldValues: the sidebar values these prompts had, so a selected entry that merged or split stays selected
 export async function saveAlias(hashes, alias, oldValues = []) {
@@ -21,13 +22,27 @@ export async function saveAlias(hashes, alias, oldValues = []) {
   return r;
 }
 
+// a category renamed: every alias in it, and the selection follows
+export async function saveCategory(old, name) {
+  const r = await jput('/api/prompt-categories', { old, new: name });
+  const to = v => v === 'cat:' + old ? (r.category ? 'cat:' + r.category : null)
+    : v.startsWith(`alias:${old}/`) ? `alias:${r.category ? r.category + '/' : ''}${v.slice(old.length + 7)}` : v;
+  if (st.f.prompt) { st.f.prompt = st.f.prompt.map(to).filter(Boolean); save(); }
+  if (catOpen.delete(old) && r.category) catOpen.add(r.category);
+  await loadFacets();
+  if (modal.key) loadModalList();
+  if (st.tab === 'gallery') loadImages(false);  // from the Prompts tab: it redraws itself
+  return r;
+}
+
 export function editAlias(el) {
   const o = findPrompt(el.dataset.v);
   const lbl = el.querySelector('.lbl');
   if (!o || !lbl) return;
   el.querySelector('.tag')?.remove();
   const inp = document.createElement('input');
-  inp.className = 'ainput'; inp.value = o.alias || ''; inp.placeholder = o.members > 1 ? 'alias for these prompts' : 'alias for #' + o.hashes[0].slice(0, 8);
+  inp.className = 'ainput'; inp.value = o.alias || '';
+  inp.placeholder = o.category ? 'category' : o.members > 1 ? 'alias for these prompts' : 'alias for #' + o.hashes[0].slice(0, 8);
   inp.setAttribute('list', 'aliaslist'); inp.setAttribute('aria-label', 'Prompt alias');
   lbl.replaceWith(inp); inp.focus(); inp.select();
   let done = false;
@@ -35,6 +50,7 @@ export function editAlias(el) {
     if (done) return; done = true;
     const alias = inp.value.trim();
     if (!keep || alias === (o.alias || '')) { drawFilters(); if (modal.key) drawModalList(); return; }
+    if (o.category) return saveCategory(o.alias, alias);
     await saveAlias(o.hashes, alias, [o.value]);
   };
   inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });

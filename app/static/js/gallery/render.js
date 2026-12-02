@@ -1,5 +1,5 @@
 // HTML of the gallery: cards, the plain grid, the compare matrix, the pager.
-import { esc, num } from '../util.js';
+import { esc, num, aliasHtml } from '../util.js';
 import { st, AXES } from '../state.js';
 
 export const axisLabel = a => (AXES.find(([v]) => v === a) || [a, a])[1];
@@ -13,7 +13,7 @@ const numeric = a => ['cfg', 'steps', 'seed'].includes(a);
 const sortValues = (vals, a) => numeric(a) ? vals.sort((p, q) => parseFloat(p) - parseFloat(q)) : vals.sort((p, q) => p.localeCompare(q, undefined, { sensitivity: 'base', numeric: true }));
 const distinct = (items, a) => sortValues([...new Set(items.map(i => valueOf(i, a)))], a);
 
-export const promptTag = it => it.prompt_alias ? `<span class="al">${esc(it.prompt_alias)}</span>` : `<span class="hs">#${esc((it.prompt_hash || '').slice(0, 8))}</span>`;
+export const promptTag = it => it.prompt_alias ? `<span class="al">${aliasHtml(it.prompt_alias)}</span>` : `<span class="hs">#${esc((it.prompt_hash || '').slice(0, 8))}</span>`;
 
 export const stars = n => n ? '★'.repeat(n) : '';
 

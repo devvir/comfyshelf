@@ -54,3 +54,9 @@ export function forComfy(e, path) {
   e.dataTransfer.setData('text/uri-list', new URL(path, location.origin).href);
 }
 export const jobWorkflowUrl = (id, name) => `/api/queue/${encodeURIComponent(id)}/workflow/${encodeURIComponent((name || id.slice(0, 8)).replace(/[\\/]/g, '-'))}.json`;
+
+// a prompt alias, its category ("category/name") dimmed
+export function aliasHtml(a) {
+  const i = (a || '').indexOf('/');
+  return i < 0 ? esc(a || '') : `<span class="acat">${esc(a.slice(0, i + 1))}</span>${esc(a.slice(i + 1))}`;
+}

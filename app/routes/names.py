@@ -34,7 +34,7 @@ class NoteIn(BaseModel):
 
 
 def _clean(alias: str) -> str | None:
-    return naming.safe(alias) if alias.strip() else None
+    return naming.clean_alias(alias)
 
 
 @router.get("/api/prompts")
@@ -67,6 +67,24 @@ def set_prompt_alias_bulk(body: BulkAliasIn):
     n = sum(c.execute("UPDATE prompts SET alias=? WHERE hash=?", (alias, h)).rowcount for h in body.hashes)
     c.commit()
     return {"updated": n, "alias": alias}
+
+
+class CategoryIn(BaseModel):
+    old: str
+    new: str = ""  # nothing: the names lose their category
+
+
+@router.put("/api/prompt-categories")
+def rename_category(body: CategoryIn):
+    """Every alias in a category at once: "old/name" -> "new/name"."""
+    c = db.connect()
+    new = naming.safe(body.new.replace("/", "-")) if body.new.strip() else None
+    rows = c.execute("SELECT DISTINCT alias FROM prompts WHERE substr(alias, 1, length(?) + 1) = ? || '/'", (body.old, body.old)).fetchall()
+    for (a,) in rows:
+        rest = a[len(body.old) + 1:]
+        c.execute("UPDATE prompts SET alias=? WHERE alias=?", (f"{new}/{rest}" if new else rest, a))
+    c.commit()
+    return {"aliases": len(rows), "category": new}
 
 
 @router.get("/api/aliases")

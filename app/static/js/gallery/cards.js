@@ -138,6 +138,7 @@ $('#gal').addEventListener('contextmenu', e => {
     const h8 = it.prompt_hash.slice(0, 8);
     E.push({ label: 'New task...', run: () => openGen({ image: it.id }) }, '-',
       { h: 'Show only' },
+      ...(it.prompt_alias?.includes('/') ? [{ label: `Category “${it.prompt_alias.split('/')[0]}”`, run: only({ prompt: ['cat:' + it.prompt_alias.split('/')[0]] }) }] : []),
       ...(it.prompt_alias ? [{ label: `Prompt group “${it.prompt_alias}”`, run: only({ prompt: ['alias:' + it.prompt_alias] }) }] : []),
       { label: `${it.prompt_alias ? 'Exact prompt' : 'Prompt'} #${h8}`, run: only({ prompt: [it.prompt_hash] }) },
       { label: `Model ${it.model_alias || it.model}`, run: only({ model: [it.model] }) },

@@ -1,6 +1,6 @@
 // The Queue tab: ComfyUI's queue, whoever queued the jobs. Select like files, move (buttons, menu, drag),
 // cancel, filter, group, remove duplicates; when each job should start; the finished ones below.
-import { $, $$, esc, api, jpost, toast, errText, forComfy, jobWorkflowUrl } from './util.js';
+import { $, $$, esc, api, jpost, toast, errText, forComfy, jobWorkflowUrl, aliasHtml } from './util.js';
 import { st, save } from './state.js';
 import { showCtx } from './menu.js';
 import { openGen } from './gen.js';
@@ -90,7 +90,7 @@ function render() {
       ${d.finished.slice(0, 40).map(fin).join('')}</table>` : '');
 }
 
-const cells = j => `<td class="t" title="${esc(j.positive)}">${esc(promptOf(j)) || '<span class="muted">?</span>'}</td><td class="m">${esc(j.model || '?')}</td>
+const cells = j => `<td class="t" title="${esc(j.positive)}">${j.prompt_alias ? aliasHtml(j.prompt_alias) : esc(j.positive || '') || '<span class="muted">?</span>'}</td><td class="m">${esc(j.model || '?')}</td>
   <td>${esc(lorasOf(j))}</td><td class="m">${esc(j.size || '')}</td><td>${esc(settingsOf(j))}</td><td class="m">${esc(j.seed ?? '')}</td>`;
 
 function row(j) {

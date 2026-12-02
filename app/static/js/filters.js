@@ -1,17 +1,28 @@
 // The sidebar: filter values, file-manager selection, search.
-import { $, $$, esc, num, fresh, toast } from './util.js';
+import { $, $$, esc, num, fresh, toast, aliasHtml } from './util.js';
 import { st, save, filterParams, SHORT, FIELDS, LABELS } from './state.js';
 import { loadImages } from './gallery/view.js';
-import { editAlias, findPrompt } from './aliases.js';
+import { editAlias, findPrompt, catOpen } from './aliases.js';
 import { showCtx } from './menu.js';
 import { openGen } from './gen.js';
-import { openModal, modal } from './modal.js';
+import { openModal, modal, drawModalList } from './modal.js';
 
-const promptLabel = o => o.exact ? `<span class="lbl">${esc(o.alias)}</span> <span class="hs">#${esc(o.label)}</span><span class="tag" style="color:var(--acc2);border-color:#1d4a63">exact</span>`
+const promptLabel = o => o.exact ? `<span class="lbl">${aliasHtml(o.alias)}</span> <span class="hs">#${esc(o.label)}</span><span class="tag" style="color:var(--acc2);border-color:#1d4a63">exact</span>`
   : o.alias ? `<span class="lbl">${esc(o.label)}</span>` : `<span class="lbl">#${esc(o.label)}</span><span class="tag">unnamed</span>`;
 const isOn = (k, v) => (st.f[k] || []).map(String).includes(String(v));
 
+// a category: selects all its names; its button lists them (sidebar) or shows them below (the All list)
+const partly = o => !isOn('prompt', o.value) && o.children.some(ch => isOn('prompt', ch.value));
+function catHtml(o, wide) {
+  const shown = wide && (catOpen.has(o.alias) || $('#msearch').value.trim());
+  return `<div class="pitem pcat${isOn('prompt', o.value) ? ' on' : ''}${partly(o) ? ' part' : ''}" role="button" tabindex="0" data-k="prompt" data-v="${esc(o.value)}"
+    title="All of “${esc(o.label)}”&#10;&#10;Double-click or F2: rename the category"><span class="lbl">${esc(o.label)}</span><span class="tag">${o.children.length} names</span>
+    <small>${o.count}</small><button class="catbtn" data-cat="${esc(o.alias)}" title="Its names" aria-label="Names in ${esc(o.label)}">${wide ? (shown ? '▾' : '▸') : '▾'}</button></div>${
+    shown ? `<div class="pchildren">${o.children.map(ch => itemHtml('prompt', { ...ch, label: ch.alias.slice(o.alias.length + 1) }, true)).join('')}</div>` : ''}`;
+}
+
 export function itemHtml(k, o, wide) {
+  if (k === 'prompt' && o.category) return catHtml(o, wide);
   const on = isOn(k, o.value) ? ' on' : '';
   if (k === 'prompt') return `<div class="pitem${on}${o.alias ? '' : ' unnamed'}" role="button" tabindex="0" data-k="prompt" data-v="${esc(o.value)}"
     title="${esc(o.text)}${o.negative ? '&#10;Negative: ' + esc(o.negative) : ''}&#10;&#10;Double-click or F2: name it">${promptLabel(o)} <small>${o.count}${o.members > 1 ? ` · ${o.members} prompts` : ''}</small>
@@ -23,12 +34,13 @@ export async function loadFacets() {
   const F = await fresh('facets', '/api/facets?' + filterParams());
   if (!F) return;
   st.facets = F;
-  $('#aliaslist').innerHTML = F.aliases.map(a => `<option value="${esc(a)}">`).join('');
+  const cats = [...new Set(F.aliases.filter(a => a.includes('/')).map(a => a.split('/')[0] + '/'))];  // typing a category's start offers it
+  $('#aliaslist').innerHTML = [...cats, ...F.aliases].map(a => `<option value="${esc(a)}">`).join('');
   // a selected value without images left (deleted, renamed elsewhere) would only give an empty gallery: drop it
   const pruned = [];
   for (const [k, vals] of Object.entries(st.f)) {
     if (!F[k]) continue;
-    const have = new Set(F[k].items.map(o => String(o.value)));
+    const have = new Set(F[k].items.flatMap(o => [o, ...(o.children || [])]).map(o => String(o.value)));  // a category's names too
     const keep = vals.filter(v => have.has(String(v)));
     if (keep.length < vals.length) { pruned.push(LABELS[k]); if (keep.length) st.f[k] = keep; else delete st.f[k]; }
   }
@@ -69,7 +81,10 @@ export function drawFilters() {
 }
 
 function markSel(k) {
-  $$(`[data-list="${k}"] [data-v]`).forEach(x => x.classList.toggle('on', isOn(k, x.dataset.v)));
+  $$(`[data-list="${k}"] [data-v]`).forEach(x => {
+    x.classList.toggle('on', isOn(k, x.dataset.v));
+    if (x.classList.contains('pcat')) x.classList.toggle('part', partly(findPrompt(x.dataset.v)));
+  });
   if (modal.key === k) $('#mcount').textContent = `${(st.f[k] || []).length} selected`;
 }
 export function setSel(k, vals) {
@@ -100,9 +115,21 @@ function pick(e, el) {
 }
 
 const inLists = t => t.closest('#filters, #modal');
+
+// a category's names: a short list to pick from in the sidebar; shown below it in the All list
+function catNames(btn) {
+  const o = findPrompt('cat:' + btn.dataset.cat);
+  if (!o) return;
+  if (btn.closest('#modal')) { catOpen.has(o.alias) ? catOpen.delete(o.alias) : catOpen.add(o.alias); return drawModalList(); }
+  const r = btn.getBoundingClientRect(), only = v => () => { anchor.prompt = v; setSel('prompt', [v]); };
+  showCtx(r.left, r.bottom + 4, [{ label: `All ${o.label} · ${o.count}`, on: isOn('prompt', o.value), run: only(o.value) }, '-',
+    ...o.children.map(ch => ({ label: `${ch.alias.slice(o.alias.length + 1)} · ${ch.count}`, on: isOn('prompt', ch.value), title: ch.text, run: only(ch.value) }))]);
+}
 document.addEventListener('mousedown', e => { if (e.shiftKey && e.target.closest('[data-list] [data-v], .card')) e.preventDefault(); });
 document.addEventListener('click', e => {
   if (!inLists(e.target) || e.target.closest('input')) return;
+  const cb = e.target.closest('.catbtn');
+  if (cb) return catNames(cb);
   const it = e.target.closest('[data-list] [data-v]');
   if (it) return pick(e, it);
   const c = e.target.closest('[data-clear]');

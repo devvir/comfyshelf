@@ -1,7 +1,9 @@
-// The Prompts tab: alias groups (each one folder) you can open to see and move their prompts, then the unnamed ones.
+// The Prompts tab: alias groups (each one folder) you can open to see and move their prompts, inside their
+// category when they have one ("category/name"), then the unnamed ones.
 import { $, $$, esc, api, jput, noteInput, saveNote } from './util.js';
 import { st } from './state.js';
 import { loadFacets } from './filters.js';
+import { saveCategory } from './aliases.js';
 
 const open = new Set();  // groups left open across redraws
 
@@ -17,13 +19,30 @@ export async function drawPrompts() {
   const groups = new Map();
   for (const p of ps.filter(p => p.alias)) (groups.get(p.alias) || groups.set(p.alias, []).get(p.alias)).push(p);
   const un = ps.filter(p => !p.alias);
-  $('#vtools').innerHTML = `<div class="tools"><b style="color:var(--ink)">${groups.size}</b> groups, ${ps.length - un.length} prompts in them${un.length ? `, <span style="color:var(--acc)">${un.length} unnamed</span>` : ''}
+  $('#vtools').innerHTML = `<div class="tools"><b style="color:var(--ink)">${groups.size}</b> aliases, ${ps.length - un.length} prompts in them${un.length ? `, <span style="color:var(--acc)">${un.length} unnamed</span>` : ''}
     <span class="sp"></span><span id="nsel">0 selected</span><input id="balias" list="aliaslist" placeholder="alias"><button id="bapply" disabled>Set alias</button><button id="bclear" disabled>Remove alias</button></div>`;
-  $('#gal').innerHTML = `<p class="hint" style="margin:0 0 10px">Alias = folder name. Run <b>Move</b> after changes.</p>
-    ${[...groups].map(([alias, members]) => `<details class="pgroup" data-alias="${esc(alias)}" ${open.has(alias) ? 'open' : ''}>
-      <summary><b>${esc(alias)}</b> <small>${members.length} prompt${members.length > 1 ? 's' : ''} · ${members.reduce((n, p) => n + p.count, 0)} images</small></summary>
+  const imgs = ms => ms.reduce((n, p) => n + p.count, 0);
+  const group = (alias, members, name = alias) => `<details class="pgroup" data-alias="${esc(alias)}" ${open.has(alias) ? 'open' : ''}>
+      <summary><b>${esc(name)}</b> <small>${members.length} prompt${members.length > 1 ? 's' : ''} · ${imgs(members)} images</small></summary>
       <div class="row" style="margin:6px 0"><label>Alias <input class="galias" data-hashes="${esc(members.map(p => p.hash).join(' '))}" list="aliaslist" value="${esc(alias)}"></label></div>
-      ${table(members)}</details>`).join('')}
+      ${table(members)}</details>`;
+  // categories and aliases without one, A-Z together
+  const cats = new Map(), top = [];
+  for (const [alias, members] of groups) {
+    const i = alias.indexOf('/');
+    if (i < 0) { top.push({ name: alias, html: group(alias, members) }); continue; }
+    const c = alias.slice(0, i);
+    if (!cats.has(c)) { cats.set(c, []); top.push({ name: c, cat: c }); }
+    cats.get(c).push([alias, members]);
+  }
+  const catHtml = c => { const gs = cats.get(c), all = gs.flatMap(([, ms]) => ms);
+    return `<details class="pgroup pcatg" data-cat="${esc(c)}" ${open.has('cat:' + c) ? 'open' : ''}>
+      <summary><b>${esc(c)}</b> <small>${gs.length} names · ${all.length} prompt${all.length > 1 ? 's' : ''} · ${imgs(all)} images</small></summary>
+      <div class="row" style="margin:6px 0"><label>Category <input class="gcat" data-old="${esc(c)}" value="${esc(c)}" title="Renames every name in it"></label></div>
+      ${gs.map(([alias, members]) => group(alias, members, alias.slice(c.length + 1))).join('')}</details>`; };
+  top.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+  $('#gal').innerHTML = `<p class="hint" style="margin:0 0 10px">Alias = folder name; "category/name" groups names. Run <b>Move</b> after changes.</p>
+    ${top.map(t => t.cat ? catHtml(t.cat) : t.html).join('')}
     ${un.length ? `<h3 class="ptitle">Unnamed</h3>${table(un)}` : ''}`;
   const upd = () => { const n = $$('.psel:checked').length; $('#nsel').textContent = n + ' selected'; $('#bapply').disabled = $('#bclear').disabled = !n; };
   $$('#gal .psel').forEach(cb => cb.addEventListener('change', upd));
@@ -34,12 +53,18 @@ export async function drawPrompts() {
 
 $('#gal').addEventListener('toggle', e => {
   const d = e.target.closest?.('.pgroup'); if (!d) return;
-  d.open ? open.add(d.dataset.alias) : open.delete(d.dataset.alias);
+  const k = d.dataset.cat != null ? 'cat:' + d.dataset.cat : d.dataset.alias;
+  d.open ? open.add(k) : open.delete(k);
 }, true);
 $('#gal').addEventListener('change', async e => {
   if (st.tab !== 'prompts') return;
   const t = e.target;
   if (t.dataset.noteKind) return saveNote(t);
+  if (t.classList.contains('gcat')) {  // rename a category: every alias in it
+    const r = await saveCategory(t.dataset.old, t.value.trim());
+    if (open.delete('cat:' + t.dataset.old) && r.category) open.add('cat:' + r.category);
+    return drawPrompts();
+  }
   if (t.classList.contains('galias')) {  // rename a group: all its prompts
     const alias = t.value.trim();
     open.delete(t.closest('.pgroup').dataset.alias); if (alias) open.add(alias);

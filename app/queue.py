@@ -413,7 +413,7 @@ def name_prompts(c, client: comfy.Client, ids: list[str], alias: str) -> dict:
         if meta.get("prompt_hash"):
             db.remember_prompt(c, meta)
             hashes.add(meta["prompt_hash"])
-    name = naming.safe(alias) if alias.strip() else None
+    name = naming.clean_alias(alias)
     c.executemany("UPDATE prompts SET alias=? WHERE hash=?", [(name, h) for h in hashes])
     c.commit()
     return {"prompts": len(hashes), "alias": name}

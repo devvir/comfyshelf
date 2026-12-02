@@ -2,6 +2,8 @@
 
   <sorted>/<model>|<lora>|<lora>/<prompt alias or hash8>/<hash8>|S=<steps>|Z=<seed>|CFG=<cfg>|<sampler>|<scheduler>_00001.png
 
+A prompt alias may have a category, "category/name": its folder is "category - name".
+
 S = steps, Z = seed. Model and LoRA names lose their extension and use their alias when one is set.
 """
 from __future__ import annotations
@@ -19,6 +21,18 @@ def safe(part: str) -> str:
     s = _BAD.sub("_", str(part)).strip()
     s = s.lstrip(".") or "_"
     return s[:120]
+
+
+def clean_alias(alias: str) -> str | None:
+    """A prompt alias: "name", or "category/name" (one level). ' Portrait / red dress ' -> 'Portrait/red dress';
+    a further "/" becomes "-"; nothing -> None."""
+    cat, _, name = alias.partition("/")
+    parts = [safe(p) for p in (cat, name.replace("/", "-")) if p.strip()]
+    return "/".join(parts) or None
+
+
+def category(alias: str | None) -> str | None:
+    return alias.partition("/")[0] if alias and "/" in alias else None
 
 
 def fmt_num(x) -> str:
@@ -39,7 +53,7 @@ def model_folder(row, aliases: dict) -> str:
 
 def prompt_folder(row, prompt_aliases: dict) -> str:
     h = row["prompt_hash"] or ""
-    return safe(prompt_aliases.get(h) or h[:SHORT] or "no-prompt")
+    return safe((prompt_aliases.get(h) or h[:SHORT] or "no-prompt").replace("/", " - "))  # one flat folder per alias
 
 
 def base_name(row) -> str:
