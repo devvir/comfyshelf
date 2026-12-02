@@ -3,3 +3,5 @@ uvicorn==0.34.0
 pillow==11.1.0
 watchfiles==1.0.4
 websockets==14.1
+# automatic scores (torch itself: see Dockerfile)
+open_clip_torch==4.2.2

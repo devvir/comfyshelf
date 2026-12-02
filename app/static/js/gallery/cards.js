@@ -62,11 +62,14 @@ export function walk(dir, extend) {
   markCards();
 }
 
-// the side panel's stars: click one to give that many, the same again to take them off
-export function starPicker(n) {
+// the side panel's stars: click one to give that many, the same again to take them off. Predicted ones
+// (outlined) until you give yours.
+export function starPicker(n, auto) {
   const el = document.createElement('div');
   el.className = 'rate'; el.id = 'dstars'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Stars');
-  el.innerHTML = [1, 2, 3, 4, 5].map(k => `<button class="${k <= n ? 'on' : ''}" data-stars="${k}" title="${k === n ? 'Remove stars' : '★'.repeat(k)} (${k})">★</button>`).join('');
+  el.innerHTML = [1, 2, 3, 4, 5].map(k => `<button class="${k <= n ? 'on' : !n && k <= auto ? 'auto' : ''}" data-stars="${k}"
+    title="${k === n ? 'Remove stars' : k === auto && !n ? 'Confirm' : '★'.repeat(k)} (${k})">★</button>`).join('')
+    + (!n && auto ? '<small>predicted</small>' : '');
   return el;
 }
 
@@ -78,10 +81,11 @@ export async function rateItems(its, n) {
   try { await jpost('/api/images/rate', { ids: its.map(x => x.id), stars: to }); } catch (e) { return toast(errText(e)); }
   for (const x of its) {
     x.stars = to;
-    const b = $(`#gal .card[data-i="${st.items.indexOf(x)}"] .stars`); if (b) b.textContent = stars(to);
+    const b = $(`#gal .card[data-i="${st.items.indexOf(x)}"] .stars`);
+    if (b) { b.textContent = stars(to || x.auto); b.classList.toggle('auto', !to); }
   }
-  const d = $('#detail').dataset;
-  if (detailOpen() && its.some(x => String(x.id) === d.id)) $('#dstars')?.replaceWith(starPicker(to));
+  const d = $('#detail').dataset, shown = its.find(x => String(x.id) === d.id);
+  if (detailOpen() && shown) $('#dstars')?.replaceWith(starPicker(to, shown.auto));
   if (its.length > 1) toast(to ? `${stars(to)} · ${its.length} images` : `Stars off · ${its.length} images`);
   loadFacets();  // counts only: the list stays as it is, even sorted or filtered by stars
 }

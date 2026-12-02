@@ -56,6 +56,15 @@ CREATE TABLE IF NOT EXISTS ratings (   -- your stars for an image, by content: t
   at     REAL
 );
 
+CREATE TABLE IF NOT EXISTS scores (    -- automatic scores, by content (see scores.py)
+  sha256    TEXT PRIMARY KEY,
+  model     TEXT NOT NULL,             -- the scorer: another one scores again
+  aesthetic REAL,                      -- LAION aesthetic predictor, about 1-10; NULL: the file couldn't be read
+  match     REAL,                      -- CLIP similarity with the positive prompt (x100); NULL: no prompt
+  emb       BLOB,                      -- the CLIP image embedding (float16), for a model of your taste later
+  at        REAL
+);
+
 CREATE TABLE IF NOT EXISTS notes (     -- a few words of your own about a model, LoRA, VAE, text encoder or prompt
   kind TEXT NOT NULL,                  -- model | lora | vae | text_encoder | prompt
   name TEXT NOT NULL,                  -- file name without extension, or the prompt hash

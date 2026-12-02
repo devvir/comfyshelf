@@ -21,7 +21,7 @@ export function card(it) {
   const i = st.items.indexOf(it);
   const loras = it.loras.map(l => l.alias || l.name).join('+');
   const ar = it.width && it.height ? `--ar:${it.width}/${it.height}` : '';
-  return `<div class="card${it.id === st.selId ? ' sel' : ''}${st.picked.has(it.id) ? ' picked' : ''}" data-i="${i}" style="${ar}"><img loading="lazy" src="${it.thumb}" alt=""><span class="stars">${stars(it.stars)}</span>
+  return `<div class="card${it.id === st.selId ? ' sel' : ''}${st.picked.has(it.id) ? ' picked' : ''}" data-i="${i}" style="${ar}"><img loading="lazy" src="${it.thumb}" alt=""><span class="stars${it.stars ? '' : ' auto'}">${stars(it.stars || it.auto)}</span>
     <div class="cap">${it.has_meta ? `<div class="p">${promptTag(it)} · ${esc(it.model_alias || it.model)}${loras ? ' | ' + esc(loras) : ''}</div>
     S=${num(it.steps)} Z=${num(it.seed)} CFG=${num(it.cfg)}<br>${esc(it.sampler)} | ${esc(it.scheduler)}` : `<div class="e">${esc(it.parse_error || 'no metadata')}</div>${esc(it.path)}`}</div></div>`;
 }

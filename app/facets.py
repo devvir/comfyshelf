@@ -1,7 +1,7 @@
 """Values for the sidebar filters, and per-prompt counts for the prompt navigator."""
 from __future__ import annotations
 
-from . import db
+from . import db, scores
 from .comfymeta import natural
 from .query import AXIS, COLUMNS, ImageFilter
 
@@ -40,7 +40,7 @@ def alphabetical(items: list[dict], key: str) -> list[dict]:
     return sorted(items, key=lambda o: (o["value"] != "(none)", natural(str(o.get("label") or o["value"]))))
 
 
-def all_values(c, key: str, q: str = "", unnamed: bool = False) -> list[dict]:
+def all_values(c, key: str, q: str = "", unnamed: bool = False, starsby: str = "") -> list[dict]:
     """Every value of one filter, most recently used first (steps and cfg in value order): what the
     sidebar shows is picked by that; lists are shown alphabetical().
     q searches labels and values; for prompts also hash, alias, positive and negative of every member."""
@@ -83,22 +83,22 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False) -> list[dict]:
         out = [{"value": k, "count": v[0], "last": v[1], "label": "no LoRA" if k == "(none)" else al.get(("lora", k))} for k, v in lc.items()]
         out.sort(key=lambda x: -(x["last"] or 0))
     else:
-        col = COLUMNS[key]
+        col = ImageFilter(starsby=starsby).column(key)
         order = col if key in ("steps", "cfg") else "last DESC"
         rows = c.execute(f"""SELECT {col} v, COUNT(*) n, MAX(made_at) last FROM images
                              WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {order}""").fetchall()
-        label = {"model": lambda v: al.get(("model", v)), "stars": lambda v: "★" * v if v else "not rated"}.get(key, lambda v: None)
+        label = {"model": lambda v: al.get(("model", v)), "stars": lambda v: "★" * v if v else "none"}.get(key, lambda v: None)
         out = [{"value": r["v"], "count": r["n"], "label": label(r["v"])} for r in rows]
     if ql:
         out = [o for o in out if ql in str(o["value"]).lower() or ql in str(o.get("label") or "").lower()]
     return out
 
 
-def sidebar(c, selected: dict[str, list[str]]) -> dict:
+def sidebar(c, selected: dict[str, list[str]], starsby: str = "") -> dict:
     """Per filter: the most recent few values plus the selected ones, and totals."""
     out = {}
     for key in KEYS:
-        everything = all_values(c, key)
+        everything = all_values(c, key, starsby=starsby)
         sel = set(selected.get(key, []))
         lim = SHORT.get(key)
         items = everything[:lim] + [o for o in everything[lim:] if str(o["value"]) in sel] if lim else list(everything)
@@ -116,6 +116,10 @@ def sidebar(c, selected: dict[str, list[str]]) -> dict:
                                   WHERE p.alias IS NULL OR p.alias = ''""").fetchone()[0]
     out["aliases"] = [r[0] for r in c.execute("SELECT DISTINCT alias FROM prompts WHERE alias IS NOT NULL AND alias != '' ORDER BY lower(alias)")]
     out["counts"] = dict(c.execute("SELECT COUNT(*) total, SUM(has_meta) with_meta, SUM(missing) missing FROM images").fetchone())
+    out["scores"] = {"done": c.execute("""SELECT COUNT(DISTINCT i.sha256) FROM images i JOIN scores s ON s.sha256 = i.sha256 AND s.model = ?
+                                          WHERE i.missing = 0""", (scores.MODEL,)).fetchone()[0],
+                     "of": c.execute("SELECT COUNT(DISTINCT sha256) FROM images WHERE missing = 0").fetchone()[0],
+                     "status": db.get_setting(c, "scores_status") or ""}
     return out
 
 

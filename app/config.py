@@ -40,6 +40,11 @@ class Settings:
     comfy_dir: Path | None = None
     # ComfyShelf's workflows, one folder per model family (ComfyUI's user/default/workflows/shelf)
     shelf_dir: Path | None = None
+    # automatic scores (aesthetic, prompt match) in a low-priority background process
+    scores: bool = True
+    score_threads: int = 4
+    # aesthetic score -> predicted stars: below the 1st cut 1 star, ..., above the 4th 5 stars
+    star_cuts: list[float] = field(default_factory=lambda: [4.5, 5.2, 5.8, 6.4])
 
     @property
     def db_path(self) -> Path:
@@ -48,6 +53,10 @@ class Settings:
     @property
     def thumb_dir(self) -> Path:
         return self.data_dir / "thumbs"
+
+    @property
+    def models_dir(self) -> Path:  # the scorer's weights
+        return self.data_dir / "models"
 
 
 def load() -> Settings:
@@ -70,7 +79,12 @@ def load() -> Settings:
         comfy_url=os.environ.get("COMFY_URL", "http://127.0.0.1:8188"),
         comfy_dir=comfy_dir,
         shelf_dir=Path(shelf) if shelf else None,
+        scores=_bool(os.environ.get("SCORES"), True),
+        score_threads=int(os.environ.get("SCORE_THREADS", "4")),
+        star_cuts=[float(x) for x in _list(os.environ.get("STAR_CUTS"), ["4.5", "5.2", "5.8", "6.4"])],
     )
+    if len(s.star_cuts) != 4 or s.star_cuts != sorted(s.star_cuts):
+        raise ValueError("STAR_CUTS: four rising numbers, e.g. 4.5,5.2,5.8,6.4")
     s.data_dir.mkdir(parents=True, exist_ok=True)
     s.thumb_dir.mkdir(parents=True, exist_ok=True)
     return s

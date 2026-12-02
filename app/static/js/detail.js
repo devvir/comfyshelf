@@ -40,7 +40,8 @@ export async function openDetail(i) {
   el?.classList.add('sel'); el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const d = await fresh('detail', '/api/images/' + it.id);
   if (!d) return;
-  const kv = [['family', d.family_label || '—'], ...settings(d), ['model', d.model_alias || d.model || '—', d.model_alias ? d.model : ''],  // the file name on hover
+  const kv = [['family', d.family_label || '—'], ...settings(d),
+    ['score', d.aesthetic == null ? 'not yet' : `${d.aesthetic.toFixed(2)}${d.match == null ? '' : ` · match ${d.match.toFixed(1)}`}`, 'Aesthetic (about 1-10) · prompt match'], ['model', d.model_alias || d.model || '—', d.model_alias ? d.model : ''],  // the file name on hover
     ['loras', d.loras.map(l => `${l.alias || l.name} (${num(l.strength)})`).join('\n') || '—', d.loras.some(l => l.alias) ? d.loras.map(l => l.name).join('\n') : ''],
     ['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sorted as', d.target || '—'], ['sha256', d.sha256.slice(0, 16) + '…']];
   show(shell(`<img src="${d.file}" alt="">`, '<button data-nav="left" title="Previous (←)">←</button><button data-nav="right" title="Next (→)">→</button>',
@@ -54,7 +55,7 @@ export async function openDetail(i) {
       <a href="${d.file}" target="_blank" rel="noopener" style="color:var(--acc2)">Full size</a></div>
     <details id="graphbox"><summary style="cursor:pointer;color:var(--muted);margin-top:14px">Full graph (${d.graph_nodes} nodes)</summary><div class="txt" id="graphtxt">loading…</div></details>`),
     { id: String(d.id), h: d.prompt_hash || '', alias: d.prompt_alias || '' });
-  $('#dstars').replaceWith(starPicker(it.stars));
+  $('#dstars').replaceWith(starPicker(it.stars, it.auto));
   $('#graphbox').addEventListener('toggle', async ev => {
     if (!ev.target.open || ev.target.dataset.done) return;
     ev.target.dataset.done = 1;

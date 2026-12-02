@@ -7,16 +7,24 @@ from dataclasses import dataclass, field
 
 from fastapi import Query
 
-from . import anatomy, db
-from .context import rel
+from . import anatomy, db, scores
+from .context import rel, settings
+
+# stars: yours, else the ones predicted from the automatic aesthetic score (fixed cut points, so an image's
+# predicted stars never depend on the rest of the library); 0: neither
+SCORE = lambda col: f"(SELECT {col} FROM scores WHERE scores.sha256 = images.sha256 AND scores.model = '{scores.MODEL}')"
+MINE = "(SELECT stars FROM ratings WHERE ratings.sha256 = images.sha256)"
+AUTO = (f"(SELECT CASE WHEN aesthetic IS NULL THEN NULL "
+        + " ".join(f"WHEN aesthetic < {cut} THEN {k + 1}" for k, cut in enumerate(settings.star_cuts))
+        + f" ELSE 5 END FROM scores WHERE scores.sha256 = images.sha256 AND scores.model = '{scores.MODEL}')")
+STARS_BY = {"": f"coalesce({MINE}, {AUTO}, 0)", "me": f"coalesce({MINE}, 0)", "auto": f"coalesce({AUTO}, 0)"}
 
 # filter param -> images column (prompt and lora have their own rules below)
-STARS = "coalesce((SELECT stars FROM ratings WHERE ratings.sha256 = images.sha256), 0)"  # 0: not rated
-COLUMNS = {"model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed", "sampler": "sampler", "scheduler": "scheduler", "stars": STARS}
+COLUMNS = {"model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed", "sampler": "sampler", "scheduler": "scheduler", "stars": STARS_BY[""]}
 # what a compare axis counts, per dimension
 AXIS = {**COLUMNS, "lora": "coalesce(lora_names, '')", "prompt": "prompt_hash"}
 HASH_RE = re.compile(r"#?([0-9a-f]{6,64})", re.I)
-ORDER = {"new": "made_at DESC, id DESC", "stars": f"{STARS} DESC, made_at DESC, id DESC", "old": "made_at ASC, id ASC", "seed": "seed, made_at", "cfg": "cfg, made_at", "steps": "steps, made_at"}
+ORDER = {"new": "made_at DESC, id DESC", "old": "made_at ASC, id ASC", "seed": "seed, made_at", "cfg": "cfg, made_at", "steps": "steps, made_at"}
 
 
 @dataclass
@@ -27,11 +35,18 @@ class ImageFilter:
     meta: str = ""          # "with" | "without" | "" (all)
     missing: bool = False
     focus: str = ""         # one exact prompt hash
+    starsby: str = ""       # stars: "" yours else predicted, "me" only yours, "auto" only predicted
+
+    def column(self, key: str) -> str:
+        return STARS_BY.get(self.starsby, STARS_BY[""]) if key == "stars" else COLUMNS[key]
+
+    def order(self, sort: str) -> str:
+        return f"{self.column('stars')} DESC, made_at DESC, id DESC" if sort == "stars" else ORDER.get(sort, ORDER["new"])
 
     def where(self) -> tuple[str, list]:
         w, a = ["missing = ?"], [1 if self.missing else 0]
-        for key, col in COLUMNS.items():
-            vals = self.values.get(key) or []
+        for key in COLUMNS:
+            vals, col = self.values.get(key) or [], self.column(key)
             if vals:
                 conv = int if key in ("steps", "seed", "stars") else float if key == "cfg" else str
                 w.append(f"{col} IN ({','.join('?' * len(vals))})")
@@ -76,14 +91,14 @@ class ImageFilter:
 def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), prompt: list[str] = Query(None),
                  steps: list[str] = Query(None), cfg: list[str] = Query(None), seed: list[str] = Query(None),
                  sampler: list[str] = Query(None), scheduler: list[str] = Query(None), stars: list[str] = Query(None),
-                 q: str = "", meta: str = "", missing: bool = False, focus: str = "") -> ImageFilter:
+                 q: str = "", meta: str = "", missing: bool = False, focus: str = "", starsby: str = "") -> ImageFilter:
     """FastAPI dependency: the filter from the query string."""
     vals = {"model": model, "lora": lora, "prompt": prompt, "steps": steps, "cfg": cfg, "seed": seed, "sampler": sampler, "scheduler": scheduler, "stars": stars}
-    return ImageFilter({k: v for k, v in vals.items() if v}, q, meta, missing, focus)
+    return ImageFilter({k: v for k, v in vals.items() if v}, q, meta, missing, focus, starsby)
 
 
 # a card needs only these; prompts, the graph and file details load when an image is opened
-CARD_COLS = "id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, " + STARS + " AS stars"
+CARD_COLS = "id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, coalesce(" + MINE + ", 0) AS stars, " + AUTO + " AS auto"
 
 
 def card(r, aliases: dict, prompt_aliases: dict) -> dict:
@@ -95,6 +110,6 @@ def card(r, aliases: dict, prompt_aliases: dict) -> dict:
         "loras": [{"name": l["short"], "alias": aliases.get(("lora", l["short"])), "strength": l.get("strength_model")} for l in loras],
         "seed": r["seed"], "steps": r["steps"], "cfg": r["cfg"], "sampler": r["sampler"], "scheduler": r["scheduler"],
         "prompt_hash": r["prompt_hash"], "prompt_alias": prompt_aliases.get(r["prompt_hash"] or ""),
-        "has_meta": r["has_meta"], "parse_error": r["parse_error"], "stars": r["stars"],
+        "has_meta": r["has_meta"], "parse_error": r["parse_error"], "stars": r["stars"], "auto": r["auto"],
         "family": r["family"], "family_label": anatomy.label(r["family"]) if r["family"] else None,
     }

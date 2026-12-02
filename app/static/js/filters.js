@@ -40,7 +40,11 @@ function section(k) {
   const F = st.facets, f = F[k] || { items: [], total: 0 };
   const more = f.total > (SHORT[k] ?? Infinity) ? `<button class="more" data-more="${k}">All ${f.total}, search...</button>` : '';
   const todo = k === 'prompt' && F.unnamed ? `<a class="todo" data-unnamed title="Prompts without an alias">${F.unnamed} unnamed</a>` : '';
-  return `<h3>${LABELS[k]} ${todo}<span class="sp"></span><a data-clear="${k}">clear</a></h3><div class="${k === 'prompt' ? 'plist' : 'chips'}" data-list="${k}">${f.items.map(o => itemHtml(k, o)).join('') || '<small style="color:var(--muted)">nothing yet</small>'}</div>${more}`;
+  const by = k === 'stars' ? `<span class="seg mini">${[['', 'all'], ['me', 'mine'], ['auto', 'auto']].map(([v, l]) =>
+    `<button data-starsby="${v}" aria-pressed="${(st.starsby || '') === v}" title="${{ '': 'Yours, else predicted', me: 'Yours only', auto: 'Predicted only' }[v]}">${l}</button>`).join('')}</span>` : '';
+  const sc = F.scores, scoring = k === 'stars' && sc && (sc.status || sc.done < sc.of)
+    ? `<small class="scoring" title="${esc(sc.status)}">${sc.status.startsWith('error') ? 'Scoring failed' : sc.status ? 'Scorer loading…' : `Scored ${sc.done}/${sc.of}`}</small>` : '';
+  return `<h3>${LABELS[k]} ${todo}${by}<span class="sp"></span><a data-clear="${k}">clear</a></h3><div class="${k === 'prompt' ? 'plist' : 'chips'}" data-list="${k}">${f.items.map(o => itemHtml(k, o)).join('') || '<small style="color:var(--muted)">nothing yet</small>'}</div>${scoring}${more}`;
 }
 
 export function drawFilters() {
@@ -97,6 +101,8 @@ document.addEventListener('click', e => {
   const m = e.target.closest('[data-more]');
   if (m) return openModal(m.dataset.more, false);
   if (e.target.closest('[data-unnamed]')) return openModal('prompt', true);
+  const sb = e.target.closest('[data-starsby]');
+  if (sb) { st.starsby = sb.dataset.starsby; save(); loadFacets(); return loadImages(); }
   const mt = e.target.closest('[data-meta]');
   if (mt) { st.meta = mt.dataset.meta; save(); drawFilters(); loadImages(); }
 });

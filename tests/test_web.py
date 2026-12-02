@@ -5,7 +5,8 @@ import time
 from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp())
-os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"), MIN_AGE_SECONDS="0", AUTO_SCAN_MINUTES="0")
+os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"), MIN_AGE_SECONDS="0", AUTO_SCAN_MINUTES="0",
+                  SCORES="off")  # scored by hand below, with a stand-in scorer
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -49,10 +50,11 @@ def test_api_end_to_end():
         assert c.get("/api/images", params={"stars": ["4"]}).json()["total"] == 2
         assert c.get("/api/images", params={"stars": ["0"]}).json()["total"] == 26
         st = c.get("/api/facets").json()["stars"]["items"]
-        assert [(o["label"], o["count"]) for o in st] == [("★★★★", 2), ("★★", 1), ("not rated", 25)]  # with metadata, like every filter
+        assert [(o["label"], o["count"]) for o in st] == [("★★★★", 2), ("★★", 1), ("none", 25)]  # with metadata, like every filter
         assert c.post("/api/images/rate", json={"ids": ids[:1], "stars": 6}).status_code == 422
         c.post("/api/images/rate", json={"ids": ids, "stars": 0})
         assert c.get(f"/api/images/{ids[0]}").json()["stars"] == 0
+        _scores(c, ids)
         assert c.get(f"/thumb/{iid}").headers["content-type"] == "image/webp"
         c.post("/api/jobs/move", params={"dry_run": True}); j = _wait(c)
         assert j["result"]["planned"] == 28 and "/group/" in j["result"]["plan_preview"][0]["dst"]
@@ -224,3 +226,51 @@ def test_live_task_over_websocket():
             assert c.get("/api/comfy/preview").headers["etag"].startswith('"ws-')  # with its final frame
     finally:
         srv.shutdown(); ws.shutdown(); context.monitor.stop()
+
+
+class FakeScorer:
+    """Stands in for CLIP and the aesthetic predictor: the score is the image's brightness, 3 to 8."""
+    def score(self, images, prompts):
+        return [(3 + 5 * sum(im.convert("L").getdata()) / (255 * im.width * im.height), 25.0 if p else None, b"\0" * 1536)
+                for im, p in zip(images, prompts)]
+
+
+def _scores(c, ids):
+    from app import scores
+    con = db.connect()
+    while scores.score_batch(con, FakeScorer()):
+        pass
+    f = c.get("/api/facets").json()
+    assert f["scores"]["done"] == f["scores"]["of"] == 29
+    # fixed cut points (4.5, 5.2, 5.8, 6.4): the same score always gives the same stars
+    sha = con.execute("SELECT sha256 FROM images WHERE id=?", (ids[0],)).fetchone()[0]
+    for aes, want in ((4.0, 1), (5.0, 2), (5.5, 3), (6.0, 4), (6.4, 5), (9.0, 5)):
+        con.execute("UPDATE scores SET aesthetic=? WHERE sha256=?", (aes, sha)); con.commit()
+        d = c.get(f"/api/images/{ids[0]}").json()
+        assert (d["auto"], d["stars"], d["aesthetic"], d["match"]) == (want, 0, aes, 25.0)
+    # your stars win over predicted ones; "me" and "auto" look at one kind only
+    c.post("/api/images/rate", json={"ids": [ids[0]], "stars": 1})
+    eff = [x["stars"] or x["auto"] or 0 for x in c.get("/api/images", params={"sort": "stars"}).json()["items"]]
+    assert eff == sorted(eff, reverse=True) and len(set(eff)) > 2
+    assert c.get("/api/images", params={"stars": ["1"], "starsby": "me"}).json()["total"] == 1
+    assert c.get("/api/images", params={"stars": ["0"], "starsby": "me"}).json()["total"] == 28
+    assert c.get("/api/images", params={"stars": ["0"], "starsby": "auto"}).json()["total"] == 0  # all scored
+    assert c.get("/api/images", params={"stars": ["5"], "starsby": "auto"}).json()["total"] >= 1  # 9.0 above
+    assert ids[0] not in [x["id"] for x in c.get("/api/images", params={"stars": ["5"]}).json()["items"]]  # yours: 1
+    both = sum(o["count"] for o in c.get("/api/facets").json()["stars"]["items"])
+    assert both == 28 and all(o["value"] for o in c.get("/api/facets", params={"starsby": "auto"}).json()["stars"]["items"])
+    c.post("/api/images/rate", json={"ids": [ids[0]], "stars": 0})
+    # the background process: here without the scorer installed, so it says so
+    from types import SimpleNamespace
+    from app import context
+    con.execute("DELETE FROM scores WHERE sha256=?", (sha,)); con.commit()
+    scores.start(SimpleNamespace(scores=True, db_path=context.settings.db_path, models_dir=TMP / "data" / "models", score_threads=1))
+    try:
+        for _ in range(150):
+            status = c.get("/api/facets").json()["scores"]["status"]
+            if status.startswith("error"):
+                break
+            time.sleep(0.1)
+        assert status.startswith("error: No module named"), status
+    finally:
+        scores.stop()

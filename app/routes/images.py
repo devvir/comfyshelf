@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from .. import comfymeta, db, facets, naming
 from ..scanner import sha256_file
 from ..context import rel, settings
-from ..query import CARD_COLS, ORDER, STARS, ImageFilter, card, image_filter
+from ..query import AUTO, CARD_COLS, MINE, SCORE, ImageFilter, card, image_filter
 
 router = APIRouter()
 
@@ -25,7 +25,7 @@ def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int
     c = db.connect()
     w, a = f.where()
     total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
-    rows = c.execute(f"SELECT {CARD_COLS} FROM images WHERE {w} ORDER BY {ORDER.get(sort, ORDER['new'])} LIMIT ? OFFSET ?",
+    rows = c.execute(f"SELECT {CARD_COLS} FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?",
                      a + [min(limit, 1000), offset]).fetchall()
     al, pal = db.aliases(c), db.prompt_aliases(c)
     return {"total": total, "items": [card(r, al, pal) for r in rows]}
@@ -41,13 +41,15 @@ def prompt_nav(f: ImageFilter = Depends(image_filter), axis: str = ""):
 @router.get("/api/images/{iid}")
 def image_detail(iid: int):
     c = db.connect()
-    r = c.execute(f"SELECT *, {STARS} AS stars FROM images WHERE id=?", (iid,)).fetchone()
+    r = c.execute(f"""SELECT *, coalesce({MINE}, 0) AS stars, {AUTO} AS auto, {SCORE('aesthetic')} AS aesthetic, {SCORE('match')} AS match
+                      FROM images WHERE id=?""", (iid,)).fetchone()
     if not r:
         raise HTTPException(404)
     al, pal = db.aliases(c), db.prompt_aliases(c)
     d = card(r, al, pal)
     d.update(positive=r["positive"], positive_g=r["positive_g"], positive_l=r["positive_l"], negative=r["negative"],
              sha256=r["sha256"], size=r["size"], full_path=r["path"], denoise=r["denoise"], made_at=r["made_at"],
+             aesthetic=r["aesthetic"], match=r["match"],
              graph_nodes=len(json.loads(r["graph_json"])) if r["graph_json"] else 0)
     if r["has_meta"]:  # settings some families have and the index doesn't keep
         try:

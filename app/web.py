@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import context, jobs
+from . import context, jobs, scores
 from .routes import comfy, filters, images, jobs as job_routes, models, names, queue as queue_routes
 
 STATIC = Path(__file__).parent / "static"
@@ -18,7 +18,9 @@ STATIC = Path(__file__).parent / "static"
 async def lifespan(_app):
     jobs.auto_loop(context.settings)
     context.monitor.start()
+    scores.start(context.settings)
     yield
+    scores.stop()
     context.monitor.stop()
 
 
