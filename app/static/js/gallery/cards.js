@@ -163,7 +163,12 @@ $('#gal').addEventListener('contextmenu', e => {
   e.preventDefault();
   const it = st.items[+c.dataset.i];
   if (!st.picked.has(it.id)) { st.picked = new Set([it.id]); st.cardAnchor = +c.dataset.i; markCards(); }  // right-click on an unselected card selects it alone
-  const ids = [...st.picked], n = ids.length, sel = st.items.filter(x => st.picked.has(x.id));
+  imageMenu(it, st.items.filter(x => st.picked.has(x.id)), e.clientX, e.clientY);
+});
+
+// an image's menu (a card's, or the side panel image's): it, and sel for what acts on several
+export function imageMenu(it, sel, x, y) {
+  const ids = sel.map(s => s.id), n = ids.length;
   const E = [];
   if (it.has_meta) {
     const h8 = it.prompt_hash.slice(0, 8);
@@ -193,8 +198,8 @@ $('#gal').addEventListener('contextmenu', e => {
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await api('/api/images/' + it.id)).full_path, 'Path') },
     { label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => doAction('delete', ids) });
-  showCtx(e.clientX, e.clientY, E);
-});
+  showCtx(x, y, E);
+}
 
 export async function doAction(act, ids) {
   if (act === 'unpick') { st.picked.clear(); return markCards(); }

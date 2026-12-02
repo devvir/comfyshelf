@@ -12,9 +12,18 @@ function showImage(url) {
   const box = $('#pvimg');
   box.querySelector('.pmsg')?.remove();
   let im = box.querySelector('img');
-  if (!im) { im = document.createElement('img'); im.alt = 'Latest preview'; im.draggable = false; box.prepend(im); }
+  if (!im) { im = document.createElement('img'); im.alt = 'Latest preview'; im.draggable = false; im.onload = fit; box.prepend(im); }
   im.src = url;
 }
+
+// the whole box at most 80% of the window high: a taller frame shrinks to fit, never pushing the header
+// and the resize grip off screen
+function fit() {
+  const pv = $('#pv'), box = $('#pvimg'), im = box.querySelector('img');
+  if (!im || !pv.classList.contains('open')) return;
+  im.style.maxHeight = Math.max(80, innerHeight * 0.8 - (pv.offsetHeight - im.offsetHeight)) + 'px';
+}
+addEventListener('resize', fit);
 function showMessage(text) {
   const box = $('#pvimg');
   box.querySelector('img')?.remove(); zoom.reset();
@@ -68,6 +77,7 @@ function infoHtml(t) {
 
 // called with every status poll
 export function showTask(s) {
+  requestAnimationFrame(fit);  // its text below may have changed height
   const t = s.task, pr = s.live?.progress, q = s.running + s.pending;
   P.task = t;
   if (q && !P.busy && P.open) poll();  // work started: poll at its pace again

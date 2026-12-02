@@ -4,7 +4,7 @@ import { st } from './state.js';
 import { saveAlias } from './aliases.js';
 import { setFilters } from './filters.js';
 import { showPrompt } from './gallery/view.js';
-import { neighbour, starPicker, rateItems } from './gallery/cards.js';
+import { neighbour, starPicker, rateItems, imageMenu } from './gallery/cards.js';
 import { openGen } from './gen.js';
 import { cancelTask } from './comfy.js';
 import { previewUrl } from './preview.js';
@@ -29,6 +29,10 @@ function show(html, data) {
   $('#detail').classList.add('open');
   bindDetailHandles();
   zoomable($('#detail .img'));
+  $('#detail .img').oncontextmenu = e => {  // the same menu as its card, for this image alone
+    const it = st.items.find(x => String(x.id) === D().id);
+    if (it) { e.preventDefault(); imageMenu(it, [it], e.clientX, e.clientY); }
+  };
 }
 export const detailZoom = () => $('#detail.open .img')?._zoom;
 

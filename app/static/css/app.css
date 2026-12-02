@@ -181,7 +181,7 @@ table.list tr.unnamed td.m{color:var(--hash)}
 #pvmin{position:fixed;right:calc(var(--dright,0px) + 16px);bottom:16px;z-index:7;display:flex;gap:6px;align-items:center;border-radius:999px;padding:4px 14px;min-height:32px;background:#1b1b1b;border:1px solid #3a3a3a;box-shadow:0 6px 18px #0008;font-size:13px}
 #pvmin.busy{border-color:var(--acc);color:var(--acc)}
 #pvmin[hidden]{display:none}
-#pv img{width:100%;display:block}
+#pv img{width:100%;object-fit:contain;display:block}  /* max-height: preview.js keeps the box within 80% of the window */
 #pv .pmsg{color:var(--muted);font-size:12.5px;padding:14px;text-align:center}
 @media(max-width:800px){#gen .body{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}aside,#resizer{display:none}#detail{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh auto}#detail .split,#detail .edge{display:none}}
