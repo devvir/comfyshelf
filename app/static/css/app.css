@@ -90,7 +90,9 @@ body:has(.selbar) #toast{bottom:78px}
 .cap .e{color:var(--bad)}
 .group{margin:18px 0 8px;font-weight:600;display:flex;gap:8px;align-items:baseline}.group small{color:var(--muted);font-weight:400}
 .matrix{border-collapse:collapse}.matrix th{position:sticky;top:var(--vtools-h,0px);background:var(--bg);font:600 12px var(--mono);color:var(--acc);padding:6px;text-align:left;z-index:1}
-.matrix td{vertical-align:top;padding:4px}.matrix th.r{position:sticky;left:-16px;vertical-align:top;padding-top:12px;min-width:90px;max-width:140px;white-space:normal;overflow-wrap:anywhere}
+.matrix td{vertical-align:top;padding:10px 4px}.matrix th.r{position:sticky;left:-16px;vertical-align:top;padding-top:16px;min-width:180px;max-width:240px;white-space:normal;overflow-wrap:anywhere}
+/* one row per value: a line and every other row a shade lighter, so each starts clearly */
+.matrix tr+tr>*{border-top:1px solid #262626}.matrix tr:nth-child(odd)>td,.matrix tr:nth-child(odd)>th.r{background:#191919}
 .matrix .cell{display:grid;gap:4px;width:var(--thumb)}
 .empty{color:var(--muted);padding:40px 0;text-align:center}
 
