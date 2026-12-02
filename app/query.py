@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from fastapi import Query
+from fastapi import HTTPException, Query
 
 from . import anatomy, db, scores
 from .context import rel, settings
@@ -36,6 +36,7 @@ class ImageFilter:
     missing: bool = False
     focus: str = ""         # one exact prompt hash
     starsby: str = ""       # stars: "" yours else predicted, "me" only yours, "auto" only predicted
+    seeds: list = field(default_factory=list)  # typed seeds: (from, to) ranges, besides the picked ones
 
     def column(self, key: str) -> str:
         return STARS_BY.get(self.starsby, STARS_BY[""]) if key == "stars" else COLUMNS[key]
@@ -47,10 +48,13 @@ class ImageFilter:
         w, a = ["missing = ?"], [1 if self.missing else 0]
         for key in COLUMNS:
             vals, col = self.values.get(key) or [], self.column(key)
-            if vals:
+            ranges = self.seeds if key == "seed" else []
+            if vals or ranges:  # picked values or typed ranges: any of them
                 conv = int if key in ("steps", "seed", "stars") else float if key == "cfg" else str
-                w.append(f"{col} IN ({','.join('?' * len(vals))})")
-                a += [conv(v) for v in vals]
+                parts = [f"{col} IN ({','.join('?' * len(vals))})"] if vals else []
+                parts += [f"{col} BETWEEN ? AND ?"] * len(ranges)
+                w.append("(" + " OR ".join(parts) + ")")
+                a += [conv(v) for v in vals] + [n for r in ranges for n in r]
         pv = self.values.get("prompt") or []
         if pv:  # exact hashes, or "alias:<name>" for every prompt with that alias
             hashes = [v for v in pv if not v.startswith("alias:")]
@@ -88,13 +92,32 @@ class ImageFilter:
         return " AND ".join(w), a
 
 
+SEEDS_RE = re.compile(r"\s*\d+\s*(-\s*\d+\s*)?")
+
+
+def parse_seeds(spec: str) -> list[tuple[int, int]]:
+    """'2-8,100,2300-2400' -> [(2, 8), (100, 100), (2300, 2400)]; ValueError if it isn't that."""
+    out = []
+    for part in filter(str.strip, spec.split(",")):
+        if not SEEDS_RE.fullmatch(part):
+            raise ValueError(f"not a seed or a range: {part.strip()!r}")
+        lo, _, hi = part.partition("-")
+        lo, hi = int(lo), int(hi or lo)
+        out.append((min(lo, hi), max(lo, hi)))
+    return out
+
+
 def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), prompt: list[str] = Query(None),
                  steps: list[str] = Query(None), cfg: list[str] = Query(None), seed: list[str] = Query(None),
                  sampler: list[str] = Query(None), scheduler: list[str] = Query(None), stars: list[str] = Query(None),
-                 q: str = "", meta: str = "", missing: bool = False, focus: str = "", starsby: str = "") -> ImageFilter:
+                 q: str = "", meta: str = "", missing: bool = False, focus: str = "", starsby: str = "", seeds: str = "") -> ImageFilter:
     """FastAPI dependency: the filter from the query string."""
     vals = {"model": model, "lora": lora, "prompt": prompt, "steps": steps, "cfg": cfg, "seed": seed, "sampler": sampler, "scheduler": scheduler, "stars": stars}
-    return ImageFilter({k: v for k, v in vals.items() if v}, q, meta, missing, focus, starsby)
+    try:
+        ranges = parse_seeds(seeds)
+    except ValueError as e:
+        raise HTTPException(400, f"seeds: {e}")
+    return ImageFilter({k: v for k, v in vals.items() if v}, q, meta, missing, focus, starsby, ranges)
 
 
 # a card needs only these; prompts, the graph and file details load when an image is opened

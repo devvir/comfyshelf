@@ -1,5 +1,5 @@
 // App state, what of it is remembered, and the filter as query parameters.
-export const SHORT = { prompt: 6, model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 8 };  // as the server sends them
+export const SHORT = { prompt: 6, model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 6 };  // as the server sends them
 export const FIELDS = [['stars', 'Stars'], ['model', 'Model'], ['lora', 'LoRA'], ['steps', 'Steps (S)'], ['cfg', 'CFG'], ['sampler', 'Sampler'], ['scheduler', 'Scheduler'], ['seed', 'Seed (Z)']];
 export const LABELS = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
 export const AXES = [['prompt', 'prompt'], ['model', 'model'], ['lora', 'LoRA'], ['cfg', 'CFG'], ['steps', 'steps'], ['seed', 'seed'], ['sampler', 'sampler'], ['scheduler', 'scheduler']];
@@ -9,6 +9,7 @@ export const st = {
   tab: 'gallery', modelsTab: 'denoisers', openGroups: [],  // Models tab: which family groups are open
   qq: '', qgroup: '', qsort: '', qdesc: false,  // Queue tab: filter, group by, the list's order (not the queue's)
   f: {}, q: '', meta: 'with',            // sidebar filters
+  seeds: '',                             // typed seeds and ranges: "2-8,100"
   starsby: '',                           // stars: '' yours else predicted, 'me' yours, 'auto' predicted
   mode: 'gallery',                       // 'gallery' | 'compare'
   x: 'model', y: 'seed',                 // compare: X (rows) across Y (columns, '' = none), as in use now
@@ -22,7 +23,7 @@ export const st = {
   picked: new Set(), cardAnchor: null,
   side: 300, dw: 980, mw: 340, pvw: 300, // panel sizes
 };
-const KEEP = ['tab', 'modelsTab', 'openGroups', 'qq', 'qgroup', 'qsort', 'qdesc', 'axes', 'f', 'q', 'meta', 'starsby', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
+const KEEP = ['tab', 'modelsTab', 'openGroups', 'qq', 'qgroup', 'qsort', 'qdesc', 'axes', 'f', 'q', 'meta', 'starsby', 'seeds', 'mode', 'x', 'y', 'group', 'focus', 'sort', 'thumb', 'side', 'dw', 'mw', 'pvw'];
 try { const s = JSON.parse(localStorage.getItem('shelf') || '{}'); for (const k of KEEP) if (k in s) st[k] = s[k]; } catch (e) {}
 if (!AXES.some(([v]) => v === st.x)) st.x = 'model';
 if (st.y === st.x || (st.y && !AXES.some(([v]) => v === st.y))) st.y = '';
@@ -52,5 +53,6 @@ export function filterParams() {
   if (st.q) p.set('q', st.q);
   if (st.meta) p.set('meta', st.meta);
   if (st.starsby) p.set('starsby', st.starsby);
+  if (st.seeds) p.set('seeds', st.seeds);
   return p;
 }

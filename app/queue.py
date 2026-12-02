@@ -27,7 +27,7 @@ def _what(c, pid: str, graph: dict) -> dict:
     """A job's summary (model, prompt, settings...) and what its duration depends on."""
     if pid in _info:
         return _info[pid]
-    s = live.summary(c, graph)
+    s = live.parse(graph)  # file names: aliases go on when shown (_public), so renaming shows at once
     model = w = h = steps = None
     try:
         a = Anatomy(graph)
@@ -79,7 +79,7 @@ def _timestamps(h: dict) -> tuple[float | None, float | None, str, str | None]:
     return (start / 1000 if start else None), (end / 1000 if end else None), status, err
 
 
-def learn(c, client: comfy.Client, limit: int = 200, key=None) -> list[dict]:
+def learn(c, client: comfy.Client, limit: int = 200, key=None) -> list[dict]:  # with file names, not aliases
     """The latest finished jobs (newest first), keeping how long the successful ones took. Read
     again when a job ends (key: the running job and the queue's length) or every half minute."""
     if key == _hist["key"] and time.time() - _hist["at"] < 30:
@@ -96,7 +96,8 @@ def learn(c, client: comfy.Client, limit: int = 200, key=None) -> list[dict]:
             k = s["key"]
             c.execute("INSERT OR IGNORE INTO durations (prompt_id, model, width, height, steps, seconds, finished) VALUES (?,?,?,?,?,?,?)",
                       (pid, k["model"], k["w"], k["h"], k["steps"], secs, end))
-        out.append({"id": pid, "status": status, "error": err, "seconds": secs, "finished": end, **_public(s)})
+        out.append({"id": pid, "status": status, "error": err, "seconds": secs, "finished": end,
+                    **{k: v for k, v in s.items() if k not in ("key", "sig")}})  # file names: see _public
     c.commit()
     _hist.update(at=time.time(), key=key, items=sorted(out, key=lambda x: x["finished"] or 0, reverse=True))
     return _hist["items"]
@@ -132,8 +133,8 @@ class Estimator:
 
 
 # ---------------------------------------------------------------- the queue
-def _public(s: dict) -> dict:
-    return {k: v for k, v in s.items() if k not in ("key", "sig")} | {"steps": s.get("steps")}
+def _public(s: dict, names: tuple[dict, dict]) -> dict:
+    return live.named({k: v for k, v in s.items() if k not in ("key", "sig")}, *names) | {"steps": s.get("steps")}
 
 
 GROUPS = {
@@ -180,6 +181,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     ours = {r[0] for r in c.execute("SELECT prompt_id FROM submissions WHERE status='queued'")}
     finished = learn(c, client, key=(running[0]["id"] if running else None, len(pending)))
     est = Estimator(c)
+    nm = live.names(c)  # read once per refresh, so a new name shows at once
     now = time.time()
     clock = now
 
@@ -188,7 +190,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
         secs = est.seconds(s["key"])
         return {"id": it["id"], "number": it["number"], "state": state, "ours": it["id"] in ours,
                 "source": "ComfyShelf" if it["extra"].get("client_id") == client.client_id or it["id"] in ours else "ComfyUI",
-                "estimate": secs, **_public(s)}
+                "estimate": secs, **_public(s, nm)}
 
     run = None
     if running:
@@ -243,7 +245,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     return {"running": run, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
             "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
             "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
-            "finished": finished[:100], "done_at": clock if (run or jobs) else None,
+            "finished": [_public(f, nm) for f in finished[:100]], "done_at": clock if (run or jobs) else None,
             "unknown": unknown + bool(run and run["left"] is None), "now": now, "unread": unread, "unread_sample": shape,
             "manager": client.manager(), "paused": client.manager_paused()}
 

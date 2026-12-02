@@ -22,20 +22,37 @@ def _latent_size(graph: dict) -> str | None:
     return None
 
 
-def summary(c, graph: dict) -> dict:
-    """The settings worth showing over the preview."""
+def parse(graph: dict) -> dict:
+    """The settings worth showing over the preview, with file names: named() puts the current aliases on
+    them, so a cached one still shows a name given later."""
     try:
         m = comfymeta.parse_graph(graph)
     except Exception:  # not a workflow we understand: show what we can
         return {"nodes": len(graph), "size": _latent_size(graph)}
-    al, pal = db.aliases(c), db.prompt_aliases(c)
     return {
-        "model": al.get(("model", m["model"])) or m["model"],
-        "loras": [{"name": al.get(("lora", l["short"])) or l["short"], "strength": l.get("strength_model")} for l in m["loras"]],
+        "model_file": m["model"], "lora_files": [{"short": l["short"], "strength": l.get("strength_model")} for l in m["loras"]],
         "seed": m["seed"], "steps": m["steps"], "cfg": m["cfg"], "sampler": m["sampler"], "scheduler": m["scheduler"],
         "denoise": m["denoise"], "guidance": m["guidance"], "shift": m["shift"], "family": m["family"], "size": _latent_size(graph),
-        "prompt_hash": m["prompt_hash"], "prompt_alias": pal.get(m["prompt_hash"] or ""), "positive": (m["positive"] or "")[:240],
+        "prompt_hash": m["prompt_hash"], "positive": (m["positive"] or "")[:240],
     }
+
+
+def names(c) -> tuple[dict, dict]:
+    return db.aliases(c), db.prompt_aliases(c)
+
+
+def named(s: dict, al: dict, pal: dict) -> dict:
+    if "model_file" not in s:
+        return s
+    out = {k: v for k, v in s.items() if k not in ("model_file", "lora_files")}
+    out["model"] = al.get(("model", s["model_file"])) or s["model_file"]
+    out["loras"] = [{"name": al.get(("lora", l["short"])) or l["short"], "strength": l["strength"]} for l in s["lora_files"]]
+    out["prompt_alias"] = pal.get(s["prompt_hash"] or "")
+    return out
+
+
+def summary(c, graph: dict) -> dict:
+    return named(parse(graph), *names(c))
 
 
 def _node_title(graph: dict, node: str | None) -> str | None:
@@ -52,7 +69,7 @@ def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None) ->
     if running_id and running_id not in _tasks:
         r = client.running()
         graph = r[1] if r and r[0] == running_id else client.graph_of(running_id)
-        _tasks[running_id] = {"graph": graph or {}, "summary": summary(c, graph or {}), "since": now}
+        _tasks[running_id] = {"graph": graph or {}, "summary": parse(graph or {}), "since": now}
         for k in list(_tasks)[:-20]:  # keep a few
             _tasks.pop(k)
     if running_id:
@@ -65,7 +82,7 @@ def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None) ->
     if lt:
         lt["node_title"] = _node_title(t["graph"], lt["node"])
     task = {"prompt_id": _last, "running": _last == running_id, "ours": is_ours(_last),
-            "elapsed": lt["elapsed"] if lt else now - t["since"], **t["summary"]}
+            "elapsed": lt["elapsed"] if lt else now - t["since"], **named(t["summary"], *names(c))}
     return {"task": task, "live": {"connected": snap["connected"], "progress": lt}}
 
 

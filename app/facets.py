@@ -5,7 +5,7 @@ from . import db, scores
 from .comfymeta import natural
 from .query import AXIS, COLUMNS, ImageFilter
 
-SHORT = {"prompt": 6, "model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 8}  # steps and cfg: always all
+SHORT = {"prompt": 6, "model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 6}  # steps and cfg: always all
 TEXT_CUT, NEG_CUT = 160, 120
 KEYS = ["prompt", *COLUMNS, "lora"]
 
@@ -84,7 +84,7 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False, starsby: str = "
         out.sort(key=lambda x: -(x["last"] or 0))
     else:
         col = ImageFilter(starsby=starsby).column(key)
-        order = col if key in ("steps", "cfg") else "last DESC"
+        order = col if key in ("steps", "cfg") else "n DESC, last DESC" if key == "seed" else "last DESC"  # seeds: the most used
         rows = c.execute(f"""SELECT {col} v, COUNT(*) n, MAX(made_at) last FROM images
                              WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {order}""").fetchall()
         label = {"model": lambda v: al.get(("model", v)), "stars": lambda v: "★" * v if v else "none"}.get(key, lambda v: None)
@@ -95,7 +95,7 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False, starsby: str = "
 
 
 def sidebar(c, selected: dict[str, list[str]], starsby: str = "") -> dict:
-    """Per filter: the most recent few values plus the selected ones, and totals."""
+    """Per filter: the most recent few values (seeds: the most used) plus the selected ones, and totals."""
     out = {}
     for key in KEYS:
         everything = all_values(c, key, starsby=starsby)

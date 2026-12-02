@@ -176,3 +176,22 @@ def test_moving_a_sorted_selection(env, manager):
     queue.move(client, [q[5], q[2]], "up")  # 2 is at the top: the block gathers there, as seen
     assert order(c, client) == [5, 2, 4, 1, 3]
     assert queue.move(client, [q[5], q[2]], "up") == {"moved": 0, "skipped": 0}  # already there
+
+
+def test_names_given_later_show_at_once(env):
+    c, fc, client, other = env
+    fc.paused = False
+    other.queue_prompt(graph(1))
+    wait_done(fc, 1)
+    fc.paused = True
+    other.queue_prompt(graph(2))
+    snap = queue.snapshot(c, client)
+    job, done = snap["pending"][0], snap["finished"][0]
+    assert job["prompt_alias"] is None and job["model"] == "juggernautXL" and done["prompt_alias"] is None
+    c.execute("INSERT INTO prompts (hash, text, alias) VALUES (?, '', 'portraits')", (job["prompt_hash"],))
+    c.execute("INSERT INTO aliases (kind, name, alias) VALUES ('model', 'juggernautXL', 'Jugger')")
+    c.commit()
+    snap = queue.snapshot(c, client)  # the jobs' summaries are cached; the names are not
+    job, done = snap["pending"][0], snap["finished"][0]
+    assert (job["prompt_alias"], job["model"], done["prompt_alias"], done["model"]) == ("portraits", "Jugger", "portraits", "Jugger")
+    assert queue.snapshot(c, client, q="portraits")["total"] == 1

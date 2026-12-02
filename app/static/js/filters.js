@@ -36,9 +36,13 @@ export async function loadFacets() {
   if (pruned.length) { save(); toast(`${pruned.join(', ')} filter updated: nothing left in it`); loadImages(); }
 }
 
+const seedsOk = v => /^\s*(\d+\s*(-\s*\d+\s*)?)?(,\s*(\d+\s*(-\s*\d+\s*)?)?)*$/.test(v);
+
 function section(k) {
   const F = st.facets, f = F[k] || { items: [], total: 0 };
-  const more = f.total > (SHORT[k] ?? Infinity) ? `<button class="more" data-more="${k}">All ${f.total}, search...</button>` : '';
+  const more = k === 'seed'  // seeds: the most used, and any others typed
+    ? `<input id="seedspec" class="${seedsOk(st.seeds) ? '' : 'bad'}" placeholder="2-8,100,2300-2400" title="Seeds and ranges" value="${esc(st.seeds)}">`
+    : f.total > (SHORT[k] ?? Infinity) ? `<button class="more" data-more="${k}">All ${f.total}, search...</button>` : '';
   const todo = k === 'prompt' && F.unnamed ? `<a class="todo" data-unnamed title="Prompts without an alias">${F.unnamed} unnamed</a>` : '';
   const by = k === 'stars' ? `<span class="seg mini">${[['', 'all'], ['me', 'mine'], ['auto', 'auto']].map(([v, l]) =>
     `<button data-starsby="${v}" aria-pressed="${(st.starsby || '') === v}" title="${{ '': 'Yours, else predicted', me: 'Yours only', auto: 'Predicted only' }[v]}">${l}</button>`).join('')}</span>` : '';
@@ -54,9 +58,14 @@ export function drawFilters() {
   h += `<h3>Images</h3><div class="chips">${[['with', 'with metadata'], ['without', 'without'], ['', 'all']].map(([v, l]) =>
       `<button class="chip ${st.meta === v ? 'on' : ''}" data-meta="${v}">${l}</button>`).join('')}</div>
     <p class="hint">${F.counts.total || 0} images, ${F.counts.with_meta || 0} with metadata${F.counts.missing ? `, ${F.counts.missing} missing` : ''}</p>`;
-  const sc = $('#filters').scrollTop;
+  const sc = $('#filters').scrollTop, a = document.activeElement, typing = a?.id && $('#filters').contains(a) && a.matches('input')
+    ? { id: a.id, v: a.value, s: a.selectionStart, e: a.selectionEnd } : null;
   $('#filters').innerHTML = h;
   $('#filters').scrollTop = sc;
+  if (typing) {  // a redraw while typing keeps what's typed, and where
+    const el = $('#' + typing.id); el.value = typing.v; el.focus(); el.setSelectionRange(typing.s, typing.e);
+    if (el.id === 'seedspec') el.classList.toggle('bad', !seedsOk(el.value));
+  }
 }
 
 function markSel(k) {
@@ -97,7 +106,11 @@ document.addEventListener('click', e => {
   const it = e.target.closest('[data-list] [data-v]');
   if (it) return pick(e, it);
   const c = e.target.closest('[data-clear]');
-  if (c) { delete anchor[c.dataset.clear]; return setSel(c.dataset.clear, []); }
+  if (c) {
+    delete anchor[c.dataset.clear];
+    if (c.dataset.clear === 'seed' && st.seeds) { st.seeds = ''; $('#seedspec').value = ''; $('#seedspec').classList.remove('bad'); }
+    return setSel(c.dataset.clear, []);
+  }
   const m = e.target.closest('[data-more]');
   if (m) return openModal(m.dataset.more, false);
   if (e.target.closest('[data-unnamed]')) return openModal('prompt', true);
@@ -121,8 +134,15 @@ document.addEventListener('dblclick', e => {
 });
 let qt;
 $('#filters').addEventListener('input', e => {
-  if (e.target.id !== 'q') return;
-  clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value.trim(); save(); loadImages(); }, 300);
+  const el = e.target;
+  if (el.id === 'seedspec') {  // applied as typed, once it reads as seeds and ranges
+    const ok = seedsOk(el.value);
+    el.classList.toggle('bad', !ok);
+    if (ok) { clearTimeout(qt); qt = setTimeout(() => { st.seeds = el.value.replace(/\s+/g, '').replace(/,+$/, ''); save(); loadImages(); }, 300); }
+    return;
+  }
+  if (el.id !== 'q') return;
+  clearTimeout(qt); qt = setTimeout(() => { st.q = el.value.trim(); save(); loadImages(); }, 300);
 });
 
 // right-click on a prompt in the lists

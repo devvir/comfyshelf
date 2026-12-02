@@ -55,6 +55,7 @@ def test_api_end_to_end():
         c.post("/api/images/rate", json={"ids": ids, "stars": 0})
         assert c.get(f"/api/images/{ids[0]}").json()["stars"] == 0
         _scores(c, ids)
+        _seeds(c)
         assert c.get(f"/thumb/{iid}").headers["content-type"] == "image/webp"
         c.post("/api/jobs/move", params={"dry_run": True}); j = _wait(c)
         assert j["result"]["planned"] == 28 and "/group/" in j["result"]["plan_preview"][0]["dst"]
@@ -75,7 +76,7 @@ def test_facets_are_short_and_searchable():
             write_png(TMP / "images" / "many" / f"s{i}.png", graph(seed=1000 + i, negative=f"neg {i}"))
         c.post("/api/jobs/scan"); _wait(c)
         f = c.get("/api/facets").json()
-        assert f["seed"]["total"] > 8 and len(f["seed"]["items"]) == 8
+        assert f["seed"]["total"] > 6 and len(f["seed"]["items"]) == 6
         assert f["unnamed"] >= 20 and isinstance(f["aliases"], list)
         # a selected value outside the short list is still sent
         f2 = c.get("/api/facets", params={"seed": ["1000"]}).json()
@@ -274,3 +275,19 @@ def _scores(c, ids):
         assert status.startswith("error: No module named"), status
     finally:
         scores.stop()
+
+
+def _seeds(c):
+    from app.query import parse_seeds
+    assert parse_seeds(" 2-8, 100,2400-2300 ,") == [(2, 8), (100, 100), (2300, 2400)]
+    for bad in ("2-", "a", "1-2-3", "-5"):
+        assert c.get("/api/images", params={"seeds": bad}).status_code == 400
+    seeds = sorted(x["seed"] for x in c.get("/api/images", params={"limit": 500}).json()["items"] if x["seed"] is not None)
+    lo, hi = seeds[0], seeds[len(seeds) // 2]
+    n = sum(lo <= s <= hi for s in seeds)
+    assert c.get("/api/images", params={"seeds": f"{lo}-{hi}"}).json()["total"] == n
+    # typed and picked seeds: any of them
+    picked = seeds[-1]
+    assert c.get("/api/images", params={"seeds": f"{lo}-{hi}", "seed": [str(picked)]}).json()["total"] == n + seeds.count(picked) * (picked > hi)
+    top = c.get("/api/facets").json()["seed"]
+    assert len(top["items"]) <= 6 and top["total"] == len(set(seeds))
