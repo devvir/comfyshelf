@@ -11,8 +11,7 @@ import { autoOpenPreview, useSession, type GenSource } from '../../store/session
 import { ui } from '../../store/ui';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  Clickable, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice,
-  NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, TextArea, TextBlock, Thumb, showMenuAt, toast, toastError, type Seeds,
+  ask, Clickable, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { usePreviewUrl } from '../preview/LivePreview';
@@ -172,8 +171,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   useEffect(() => { if (!tq.isFetching && pending.current != null) { const f = pending.current; pending.current = null; send(f); } }, [tq.isFetching]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // closing by hand: changes made (prompt, model, settings...) would be lost, so ask first
-  const close = () => {
-    if (changed && sent.current !== JSON.stringify(body) && !confirm('Discard your changes?')) return;
+  const close = async () => {
+    if (changed && sent.current !== JSON.stringify(body)
+      && !await ask({ title: 'Discard your changes?', message: 'The prompt, model and settings you changed are lost.', action: 'Discard', danger: true, cancel: 'Keep editing' })) return;
     set({ gen: null });
   };
   closer.current = close;

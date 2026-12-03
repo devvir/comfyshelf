@@ -3,7 +3,7 @@ import { post } from '../../api/client';
 import { useJobs, useStatus, useWorkflows } from '../../api/queries';
 import { useSession } from '../../store/session';
 import { useUi, type Tab } from '../../store/ui';
-import { IconButton, ProgressBar, Tip, showMenuAt, toastError, type IconName } from '../../ui';
+import { ask, IconButton, type IconName, ProgressBar, showMenuAt, Tip, toastError } from '../../ui';
 import { queryClient } from '../../api/queries';
 import { useJobToasts, LABEL } from './jobs';
 import s from './Header.module.css';
@@ -51,7 +51,9 @@ export function Header() {
         {tool('Scan for new images', 'scan', () => runJob('scan'), running && job?.name !== 'move', running)}
         {tool('Sort into folders', 'move', e => showMenuAt(e.currentTarget, [{ h: 'Sort into folders' },
           { label: 'Preview...', title: 'What would move where (in the log)', run: () => runJob('move', true) },
-          { label: 'Move now...', run: () => { if (confirm('Move indexed images into the sorted folders? Every batch can be undone.')) runJob('move'); } }]),
+          { label: 'Move now...', run: async () => {
+            if (await ask({ title: 'Move images now?', message: 'Indexed images go into the sorted folders. Every batch can be undone.', action: 'Move' })) runJob('move');
+          } }]),
           running && job?.name !== 'scan', running)}
         {tool('Log', 'log', () => useSession.getState().set({ log: !useSession.getState().log }))}
         {tool('Settings', 'settings', () => useSession.getState().set({ settings: true }))}

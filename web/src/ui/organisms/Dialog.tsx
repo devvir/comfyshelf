@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Modal, Text } from '@mantine/core';
 import { Button } from '../atoms';
 import { QueueButton } from '../molecules';
+import { asking } from './Confirm';
 import s from './Dialog.module.css';
 
 export interface DialogProps {
@@ -45,6 +46,7 @@ export function QueueFooter({ status, onClose, label, disabled, onQueue, onEscap
   onEscape?: () => void; minWidth?: number }) {
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = e => {
+    if (asking()) return;  // a question over the window: its keys
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); onQueue(e.shiftKey); }  // the window decides (it may queue once a model loads)
     else if (e.key === 'Escape' && onEscape && ![...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility())) { e.preventDefault(); onEscape(); }
   };

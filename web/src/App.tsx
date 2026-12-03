@@ -2,7 +2,7 @@
 import { useUi } from './store/ui';
 import { Header } from './features/shell/Header';
 import { LogDrawer } from './features/shell/LogDrawer';
-import { ContextMenuHost, ErrorBoundary } from './ui';
+import { ConfirmHost, ContextMenuHost, ErrorBoundary } from './ui';
 import { GalleryPage } from './features/gallery/GalleryPage';
 import { QueueView } from './features/queue/QueueView';
 import { ModelsView } from './features/models/ModelsView';
@@ -38,6 +38,7 @@ export function App() {
       <AliasDialog />
       <ListModal />
       <ContextMenuHost />
+      <ConfirmHost />
     </div>
   );
 }

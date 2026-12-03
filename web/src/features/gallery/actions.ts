@@ -3,7 +3,7 @@
 import { get, post } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
-import { copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
+import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { num, stars } from '../../lib/format';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
@@ -96,7 +96,8 @@ export const rate = (n: number) => rateItems(targets(), n);
 
 // ------------------------------------------------ delete
 export async function deleteImages(its: Card[]) {
-  if (!its.length || !confirm(`Move ${its.length} image${its.length > 1 ? 's' : ''} to the trash folder (.trash in your images folder)?`)) return;
+  const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
+  if (!its.length || !await ask({ title: `Delete ${n}?`, message: 'They go to the trash folder (.trash in your images folder).', action: 'Delete', danger: true })) return;
   try {
     // the server checks each file is still the version shown here
     const r = await post<{ trashed: number; trash: string; changed: number }>('/api/images/delete', { items: its.map(x => ({ id: x.id, v: x.v })) });

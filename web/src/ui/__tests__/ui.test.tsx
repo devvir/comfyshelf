@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MantineProvider } from '@mantine/core';
-import { AutoButton, Dropdown, FormRow, QueueButton } from '..';
+import { AutoButton, ConfirmHost, Dropdown, FormRow, QueueButton, ask, asking } from '..';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null, host: HTMLDivElement;
@@ -59,3 +59,19 @@ describe('QueueButton', () => {
   });
 });
 
+
+describe('ask', () => {
+  it('resolves with the button chosen, and stays asking until that event is over', async () => {
+    render(<ConfirmHost />);
+    let answer: Promise<boolean>;
+    act(() => { answer = ask({ title: 'Delete 2 images?', action: 'Delete', danger: true }); });
+    await frame();
+    const buttons = [...document.querySelectorAll('button')].filter(b => ['Cancel', 'Delete'].includes(b.textContent || ''));
+    expect(buttons.map(b => b.textContent)).toEqual(['Cancel', 'Delete']);
+    act(() => { buttons[1].click(); });
+    expect(await answer!).toBe(true);
+    expect(asking()).toBe(true);
+    await act(() => new Promise(r => setTimeout(r, 5)));
+    expect(asking()).toBe(false);
+  });
+});

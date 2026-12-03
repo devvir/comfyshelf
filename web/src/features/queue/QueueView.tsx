@@ -12,8 +12,7 @@ import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
-  AliasText, Button, Dropdown, ExpandButton, IconButton, Pager, ProgressBar, SectionTitle, SelectionBar, Table, Tag, TabView, TextField, Tip, ToolbarField,
-  menuOpen, showMenu, tableText, toast, toastError,
+  AliasText, ask, Button, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField,
 } from '../../ui';
 import s from './QueueView.module.css';
 
@@ -73,15 +72,17 @@ function move(ids: string[], to: string, ref?: string) {
   if (!ids.length) return;
   return act(() => post<{ moved: number; skipped: number }>('/api/queue/move', { ids, to, ref }), r => r.skipped ? `${r.moved} moved, ${r.skipped} had started` : `${r.moved} moved`);
 }
-function cancel(ids: string[]) {
-  if (!ids.length || !confirm(`Cancel ${ids.length} job${ids.length > 1 ? 's' : ''}?`)) return;
+async function cancel(ids: string[]) {
+  const n = `${ids.length} job${ids.length > 1 ? 's' : ''}`;
+  if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: 'They leave ComfyUI\'s queue.', action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
   const sel = new Set(useSel.getState().sel); ids.forEach(i => sel.delete(i)); useSel.setState({ sel });
   return act(() => post<{ cancelled: number }>('/api/queue/cancel', { ids }), r => `${r.cancelled} cancelled`);
 }
-function removeDups(d: QueueData) {
+async function removeDups(d: QueueData) {
   const made = d.dups.length - d.repeats;
   const why = [d.repeats && `${d.repeats} repeat a job ahead`, made && `${made} already in the gallery`].filter(Boolean).join(', ');
-  if (!confirm(`Remove ${d.dups.length} duplicate job${d.dups.length > 1 ? 's' : ''}? (${why})`)) return;
+  const n = `${d.dups.length} duplicate job${d.dups.length > 1 ? 's' : ''}`;
+  if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
   act(() => post<{ cancelled: number }>('/api/queue/cancel', { ids: d.dups }), r => `${r.cancelled} removed`);
 }
 /** Name the prompts of jobs not run yet: their images arrive already named. */
