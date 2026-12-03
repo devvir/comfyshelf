@@ -6,14 +6,11 @@
 .img { min-height: 120px; background: #08090c; }
 .msg { color: var(--cs-muted); font-size: 12.5px; padding: 14px; text-align: center; }
 .info {
-  position: absolute; inset: 0; padding: 10px 12px; overflow: auto; font-size: 12px; color: #e3e7ee;
-  background: rgba(8, 10, 14, .82); opacity: 0; transition: opacity .15s; pointer-events: none;
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 100%; overflow: hidden; padding: 28px 10px 8px; font-size: 12px; color: #e3e7ee;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .85) 38%); opacity: 0; transition: opacity .15s; pointer-events: none;
 }
 .img:hover .info { opacity: 1; }
-.info dl { display: grid; grid-template-columns: 60px 1fr; gap: 2px 8px; margin: 0 0 6px; }
-.info dt { color: var(--cs-muted); }
-.info dd { margin: 0; font-family: var(--cs-mono); overflow-wrap: anywhere; }
-.info p { margin: 0; color: #c3c9d3; }
+.info p { margin: 6px 0 0; color: #c3c9d3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .bar { height: 3px; background: transparent; }
 .bar[data-on] { background: linear-gradient(90deg, var(--cs-acc) calc(var(--p) * 100%), rgba(255,255,255,.06) 0); }
 .foot { padding: 5px 10px; font-size: 12px; color: var(--cs-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 26px; }

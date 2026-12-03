@@ -66,7 +66,7 @@ export function MissingNotice({ items, blocking }: { items: Needed[]; blocking: 
 }
 
 export type KeyValue = [string, React.ReactNode, string?];  // key, value, tooltip
-/** Settings and facts as two columns (key, value). compact: the live preview's overlay. */
+/** Settings and facts as two columns (key, value). compact: one line each, cut short (an overlay on an image). */
 export function KeyValues({ rows, compact }: { rows: KeyValue[]; compact?: boolean }) {
   return <dl className={s.kv} data-compact={compact || undefined}>{rows.map(([k, v, tip]) =>
     <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd title={tip || undefined}>{v}</dd></div>)}</dl>;
