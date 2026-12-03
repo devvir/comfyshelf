@@ -1,0 +1,73 @@
+// Small groups of controls with one job each: QueueButton (Shift: at the top), AutoButton (back to the app's
+// own value), Pager (‹ where you are ›), ToolbarField (a label and its control in a toolbar), InlineEdit
+// (text saved when you leave it), DownloadLink, MissingNotice (what ComfyUI needs, with links), KeyValues.
+import { useEffect, useState } from 'react';
+import { Group, List, Text } from '@mantine/core';
+import { Button, Code, GhostButton, IconButton, Link, Notice, Suggest, TextField, Tip } from '../atoms';
+import { toastError } from '../notify';
+import s from './Actions.module.css';
+
+/** The window's main button: queues at the end; Shift+click at the top. */
+export function QueueButton({ label, disabled, onQueue, minWidth = 110 }: { label: string; disabled?: boolean; onQueue: (front: boolean) => void; minWidth?: number }) {
+  return <Tip label="Shift+click: queue at the top · Ctrl+Enter, Shift+Enter">
+    <Button tone="primary" miw={minWidth} data-autofocus disabled={disabled} onClick={e => onQueue(e.shiftKey)}>{label}</Button>
+  </Tip>;
+}
+
+/** Puts a setting back to the app's own value; hidden (keeping its place) while it is. */
+export function AutoButton({ active, title, onClick, disabled }: { active: boolean; title: string; onClick: () => void; disabled?: boolean }) {
+  return <GhostButton title={title} disabled={disabled} style={{ visibility: active ? undefined : 'hidden' }} onClick={onClick}>Auto</GhostButton>;
+}
+
+/** ‹ label ›: previous and next (pages, prompts). */
+export function Pager({ label, onPrev, onNext, canPrev, canNext, what = 'page', size = 30 }: {
+  label: React.ReactNode; onPrev: () => void; onNext: () => void; canPrev: boolean; canNext: boolean; what?: string; size?: number }) {
+  return <Group gap={6} c="dimmed" wrap="nowrap">
+    <IconButton icon="prev" tone="default" size={size} label={`Previous ${what}`} tip={false} disabled={!canPrev} onClick={onPrev} />
+    {label}
+    <IconButton icon="next" tone="default" size={size} label={`Next ${what}`} tip={false} disabled={!canNext} onClick={onNext} />
+  </Group>;
+}
+
+/** "Sort [newest]": a toolbar's label and its control. */
+export function ToolbarField({ label, title, children }: { label: string; title?: string; children: React.ReactNode }) {
+  return <Group gap={6} wrap="nowrap" title={title}><Text size="sm" c="dimmed">{label}</Text>{children}</Group>;
+}
+
+/** Text saved when you leave the field or press Enter, if it changed; outlined once saved. suggestions:
+ * offered as you type (any text is fine). */
+export function InlineEdit({ value, save, placeholder, label, suggestions, maxLength, w }: {
+  value: string; save: (v: string) => Promise<unknown>; placeholder?: string; label?: string; suggestions?: string[]; maxLength?: number; w?: number }) {
+  const [v, setV] = useState(value), [saved, setSaved] = useState(false);
+  useEffect(() => { setV(value); setSaved(false); }, [value]);
+  const commit = () => { const x = v.trim(); if (x === value) return; save(x).then(() => setSaved(true), toastError); };
+  const p = { size: 'xs' as const, value: v, label, placeholder, maxLength, w, title: v, classNames: { input: saved ? s.saved : undefined } };
+  const blurOnEnter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.defaultPrevented) (e.currentTarget as HTMLInputElement).blur(); };
+  return suggestions
+    ? <Suggest {...p} data={suggestions} onChange={x => { setV(x); setSaved(false); }} onBlur={commit} onKeyDown={blurOnEnter} />
+    : <TextField {...p} onChange={x => { setV(x); setSaved(false); }} onBlur={commit} onKeyDown={blurOnEnter} />;
+}
+
+/** A download link; when its file name says nothing (diffusion_pytorch_model.safetensors), what to save it as, and where. */
+export function DownloadLink({ url, file, folder, label = 'download' }: { url: string | null; file?: string; folder?: string | null; label?: string }) {
+  if (!url) return null;
+  const path = url.split('?')[0];
+  return <><Link href={url}>{label}</Link>{file && path.endsWith('.safetensors') && !path.endsWith('/' + file) && <> as <Code>{file}</Code></>}
+    {folder && <> to {folder}</>}</>;
+}
+
+export interface Needed { name: string; url: string; where: string; optional?: string | null }
+/** What ComfyUI lacks, each with where to get it and where it goes. blocking: can't go on without them. */
+export function MissingNotice({ items, blocking }: { items: Needed[]; blocking: boolean }) {
+  return <Notice tone={blocking ? 'error' : 'warn'} title={blocking ? 'ComfyUI needs' : 'Optional'}>
+    <List size="sm">{items.map(m => <List.Item key={m.name}><Link href={m.url}>{m.name}</Link> → {m.where}{m.optional ? ` (${m.optional})` : ''}</List.Item>)}</List>
+    <Text size="xs" c="dimmed" mt={4}>Restart ComfyUI after installing</Text>
+  </Notice>;
+}
+
+export type KeyValue = [string, React.ReactNode, string?];  // key, value, tooltip
+/** Settings and facts as two columns (key, value). compact: the live preview's overlay. */
+export function KeyValues({ rows, compact }: { rows: KeyValue[]; compact?: boolean }) {
+  return <dl className={s.kv} data-compact={compact || undefined}>{rows.map(([k, v, tip]) =>
+    <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd title={tip || undefined}>{v}</dd></div>)}</dl>;
+}

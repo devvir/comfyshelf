@@ -1,16 +1,13 @@
 // The entries of the filter lists (sidebar and the "All values" window): prompts, prompt categories and chips.
 import { useRef, useState } from 'react';
-import { Autocomplete, Tooltip } from '@mantine/core';
 import type { FacetItem, PromptItem } from '../../api/types';
 import { num } from '../../lib/format';
 import { useUi } from '../../store/ui';
 import { session } from '../../store/session';
-import { showMenu } from '../../components/ContextMenu';
+import { AliasText, ExpandButton, showMenu, Suggest, Tag, toastError } from '../../ui';
 import { usePref } from '../../api/queries';
-import { toastError } from '../../components/notify';
 import { catOpen, saveAlias, saveCategory } from '../names/aliases';
 import { useAliasOptions } from '../names/useAliasOptions';
-import { AliasText } from '../../components/AliasText';
 import { pick, setSel, undoDoubleClick } from './selection';
 import s from './FilterItems.module.css';
 
@@ -37,7 +34,7 @@ function AliasEdit({ o, done }: { o: PromptItem; done: () => void }) {
     if (!keep || alias === (o.alias || '')) return;
     try { if (o.category) await saveCategory(o.alias!, alias); else await saveAlias(o.hashes || [], alias, [o.value]); } catch (e) { toastError(e); }
   };
-  return <Autocomplete size="xs" autoFocus value={v} onChange={setV} data={options} limit={30} aria-label="Prompt alias" classNames={{ input: s.aliasInput }}
+  return <Suggest size="xs" autoFocus value={v} onChange={setV} data={options} aria-label="Prompt alias" classNames={{ input: s.aliasInput }}
     placeholder={o.category ? 'category' : (o.members || 1) > 1 ? 'alias for these prompts' : 'alias for #' + (o.hashes?.[0] || '').slice(0, 8)}
     onClick={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
     onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); }}
@@ -56,10 +53,10 @@ export function PromptEntry({ o, wide, label, main }: { o: PromptItem; wide?: bo
   const on = useOn('prompt', o.value);
   const [editing, setEditing] = useState(false);
   const name = editing ? <AliasEdit o={o} done={() => setEditing(false)} />
-    : o.exact ? <><span className={s.lbl}><AliasText alias={o.alias} /></span> <span className="hash">#{o.label}</span><span className={s.tag} data-exact>exact</span></>
+    : o.exact ? <><span className={s.lbl}><AliasText alias={o.alias} /></span> <span className="hash">#{o.label}</span><Tag tone="info">exact</Tag></>
     : main ? <span className={`${s.lbl} muted`}>(main)</span>
     : o.alias ? <span className={s.lbl}>{label ?? o.label}</span>
-    : <><span className={`${s.lbl} hash`}>#{o.label}</span><span className={s.tag}>unnamed</span></>;
+    : <><span className={`${s.lbl} hash`}>#{o.label}</span><Tag>unnamed</Tag></>;
   return (
     <div className={s.prompt} data-on={on || undefined} data-unnamed={!o.alias || undefined} role="button" tabIndex={0} data-v={o.value}
       title={`${o.text || ''}${o.negative ? '\nNegative: ' + o.negative : ''}\n\nDouble-click or F2: name it`}
@@ -100,12 +97,9 @@ export function CategoryEntry({ o, wide, searching }: { o: PromptItem; wide?: bo
           if (e.key === 'F2') setEditing(true);
         }}
         onContextMenu={e => { e.preventDefault(); promptMenu(o, () => setEditing(true), e.clientX, e.clientY); }}>
-        <Tooltip label={`${open ? 'Hide' : 'Show'} its names`}>
-          <button className={s.arrow} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the names in ${o.label}`}
-            onClick={e => { e.stopPropagation(); catOpen.toggle(o.alias!); }}>{open ? '▾' : '▸'}</button>
-        </Tooltip>
+        <ExpandButton open={open} label={`${open ? 'Hide' : 'Show'} its names`} className={s.arrow} onToggle={() => catOpen.toggle(o.alias!)} />
         {editing ? <AliasEdit o={o} done={() => setEditing(false)} /> : <>
-          <span className={s.lbl}>{o.label}</span> <span className={s.tag}>{o.children?.length} names</span> <small className="muted">{o.count}</small></>}
+          <span className={s.lbl}>{o.label}</span> <Tag>{o.children?.length} names</Tag> <small className="muted">{o.count}</small></>}
       </div>
       {open && <div className={s.children}>
         {kids.map(ch => <PromptEntry key={ch.value} o={ch} wide={wide} main={ch.alias === o.alias} label={ch.alias!.slice(o.alias!.length + 1)} />)}

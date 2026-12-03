@@ -1,0 +1,3 @@
+.body { display: grid; gap: 18px; align-items: start; }
+.aside, .main { min-width: 0; }
+@media (max-width: 800px) { .body { grid-template-columns: minmax(0, 1fr) !important; } }

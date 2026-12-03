@@ -1,7 +1,7 @@
 // The Queue tab: ComfyUI's queue, whoever queued the jobs. Select like files, move (buttons, menu, drag),
 // cancel, filter, group, remove duplicates; when each job should start; the finished ones below.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionIcon, Button, Group, Progress, Select, Text, TextInput, Tooltip } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { create } from 'zustand';
 import { post } from '../../api/client';
@@ -11,12 +11,10 @@ import { at, dur } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
-import { showMenu, menuOpen } from '../../components/ContextMenu';
-import { SelectionBar } from '../../components/SelectionBar';
-import { AliasText } from '../../components/AliasText';
-import { Icon } from '../../components/Icon';
-import { TabView } from '../../components/TabView';
-import { toast, toastError } from '../../components/notify';
+import {
+  AliasText, Button, Dropdown, ExpandButton, IconButton, Pager, ProgressBar, SectionTitle, SelectionBar, Table, Tag, TabView, TextField, Tip, ToolbarField,
+  menuOpen, showMenu, tableText, toast, toastError,
+} from '../../ui';
 import s from './QueueView.module.css';
 
 const PAGE = 100;
@@ -30,7 +28,7 @@ const nameOf = (d: QueueData, id: string) => [d.running, ...d.pending, ...d.fini
 
 function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
   return <>
-    <td className={s.t} title={j.positive || ''}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || <span className="muted">?</span>}{tags}</td>
+    <td className={`${tableText.prompt} ${s.t}`} title={j.positive || ''}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || <span className="muted">?</span>}{tags}</td>
     <td className="mono">{j.model || '?'}</td><td>{lorasOf(j)}</td><td className="mono">{j.size || ''}</td><td>{settingsOf(j)}</td><td className="mono">{j.seed ?? ''}</td>
   </>;
 }
@@ -53,9 +51,9 @@ function Running({ j }: { j: QueueJob }) {
       <span className={`muted ${s.ellipsis}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
       <span style={{ flex: 1 }} />
       <span className="mono">{p ? `step ${p.value}/${p.max} · ` : ''}{dur(j.elapsed)}{j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
-      <Button size="compact-sm" color="red" variant="light" onClick={() => cancel([j.id])}>Cancel</Button>
+      <Button size="compact-sm" tone="danger" onClick={() => cancel([j.id])}>Cancel</Button>
     </Group>
-    <Progress value={pct} size="sm" mt={8} />
+    <ProgressBar value={pct} mt={8} />
   </div>;
 }
 
@@ -175,27 +173,25 @@ export function QueueView() {
   let last: string | null = null;
   return (
     <TabView tools={<>
-        <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <Tooltip label="Paused in ComfyUI Queue Manager"><span className="warn">⏸ paused</span></Tooltip></>
+        <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <Tip label="Paused in ComfyUI Queue Manager"><span className="warn">⏸ paused</span></Tip></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
-          {d.unknown > 0 && <Tooltip label="No finished job of these models yet"><span> · {d.unknown} not estimated</span></Tooltip>}
-          {d.unread > 0 && <Tooltip label={d.unread_sample || ''}><span className="warn"> ⚠ {d.unread} more ComfyUI reports, unreadable</span></Tooltip>}</Text>
-        {d.dups.length > 0 && <Button size="compact-sm" color="red" variant="light" title="Same job as one ahead, or its image is already in the gallery"
+          {d.unknown > 0 && <Tip label="No finished job of these models yet"><span> · {d.unknown} not estimated</span></Tip>}
+          {d.unread > 0 && <Tip label={d.unread_sample || ''}><span className="warn"> ⚠ {d.unread} more ComfyUI reports, unreadable</span></Tip>}</Text>
+        {d.dups.length > 0 && <Button size="compact-sm" tone="danger" title="Same job as one ahead, or its image is already in the gallery"
           onClick={() => removeDups(d)}>Remove {d.dups.length} duplicate{d.dups.length > 1 ? 's' : ''}</Button>}
         <span style={{ flex: 1 }} />
-        {pages > 1 && <Group gap={6} c="dimmed" wrap="nowrap">
-          <ActionIcon variant="default" disabled={!page} aria-label="Previous page" onClick={() => setOffset(Math.max(0, offset - PAGE))}><Icon name="prev" /></ActionIcon>
-          {d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}
-          <ActionIcon variant="default" disabled={page >= pages - 1} aria-label="Next page" onClick={() => setOffset(offset + PAGE)}><Icon name="next" /></ActionIcon></Group>}
-        <TextInput w={200} type="search" placeholder="Filter" value={q} onChange={e => { setQ(e.currentTarget.value); applyQ(e.currentTarget.value); }} />
-        <Group gap={6} title="The list's order, not the queue's"><Text size="sm" c="dimmed">Order</Text>
-          <Select size="xs" w={100} value={u.qsort} allowDeselect={false} data={SORTS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qsort: v || '', qdesc: false }); setOffset(0); }} />
-          <ActionIcon variant="subtle" color="gray" disabled={!u.qsort} title="Direction" onClick={() => { u.set({ qdesc: !u.qdesc }); setOffset(0); }}>{u.qdesc ? '▾' : '▴'}</ActionIcon></Group>
-        <Group gap={6}><Text size="sm" c="dimmed">Group by</Text>
-          <Select size="xs" w={100} value={u.qgroup} allowDeselect={false} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v || '' }); setOffset(0); }} /></Group>
+        {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
+          onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />}
+        <TextField w={200} type="search" placeholder="Filter" value={q} onChange={v => { setQ(v); applyQ(v); }} />
+        <ToolbarField label="Order" title="The list's order, not the queue's">
+          <Dropdown size="xs" w={100} value={u.qsort} data={SORTS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qsort: v, qdesc: false }); setOffset(0); }} />
+          <IconButton icon={u.qdesc ? '▾' : '▴'} label="Direction" disabled={!u.qsort} onClick={() => { u.set({ qdesc: !u.qdesc }); setOffset(0); }} /></ToolbarField>
+        <ToolbarField label="Group by">
+          <Dropdown size="xs" w={100} value={u.qgroup} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v }); setOffset(0); }} /></ToolbarField>
       </>}>
       <div ref={table}>
         {d.running ? <Running j={d.running} /> : <p className="muted">Nothing running</p>}
-        {d.pending.length ? <table className={s.list} data-sorted={u.qsort || undefined}
+        {d.pending.length ? <Table className={s.list} data-sorted={u.qsort || undefined}
           onDragOver={e => { if (!dragging) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
           onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>
           <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('prompt', 'Prompt')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('settings', 'Settings')}
@@ -224,21 +220,20 @@ export function QueueView() {
                   document.body.appendChild(ghost); e.dataTransfer.setDragImage(ghost, -14, -10); setTimeout(() => ghost.remove());
                 }}
                 onDragEnd={() => { setDragging(false); setDrop(null); }}>
-                <td><ActionIcon variant="subtle" color="gray" size="sm" aria-expanded={open} title="Details"
-                  onClick={e => { e.stopPropagation(); const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }}>{open ? '▾' : '▸'}</ActionIcon></td>
+                <td><ExpandButton open={open} label="Details" onToggle={() => { const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }} /></td>
                 <td className={`mono ${s.pos}`}>{j.pos}</td>
-                <Cells j={j} tags={<>{j.dup_of && <span className={s.tag} title="Same job as one ahead">repeat</span>}{j.made && <span className={s.tag} title="Its image is in the gallery">made</span>}</>} />
+                <Cells j={j} tags={<>{j.dup_of && <Tag title="Same job as one ahead">repeat</Tag>}{j.made && <Tag title="Its image is in the gallery">made</Tag>}</>} />
                 <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused ? '' : j.starts ? at(j.starts) : '?'}</td>
               </tr>
               {open && <tr className={s.det}><td /><td /><td colSpan={8}><Details j={j} /></td></tr>}
             </Fragment>;
           })}</tbody>
-        </table> : <p className="muted">{d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>}
+        </Table> : <p className="muted">{d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>}
         {d.shown < d.total && d.pending.length > 0 && <p className="muted">{d.total - d.shown} hidden by the filter</p>}
 
         {d.finished.length > 0 && <>
-          <h3 className={s.title}>Finished</h3>
-          <table className={`${s.list} ${s.done}`}>
+          <SectionTitle apart>Finished</SectionTitle>
+          <Table className={`${s.list} ${s.done}`}>
             <thead><tr><th /><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Took</th><th>At</th></tr></thead>
             <tbody>{d.finished.slice(0, 40).map(j => <Fragment key={j.id}>
               <tr draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id))); e.dataTransfer.effectAllowed = 'copy'; }}
@@ -248,7 +243,7 @@ export function QueueView() {
               </tr>
               {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={8} className="warn">{j.error}</td></tr>}
             </Fragment>)}</tbody>
-          </table>
+          </Table>
         </>}
       </div>
       {st.sel.size > 0 && <SelectionBar count={st.sel.size} actions={[

@@ -1,12 +1,11 @@
 // The sidebar: search, and per field its values to filter by (prompts first), picked like files.
 import { useEffect, useMemo, useState } from 'react';
-import { SegmentedControl, TextInput, Tooltip } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useFacets, usePref } from '../../api/queries';
 import type { Facets } from '../../api/types';
 import { filterQuery, useUi } from '../../store/ui';
 import { session } from '../../store/session';
-import { toast } from '../../components/notify';
+import { Segmented, TextField, Tip, toast } from '../../ui';
 import { seedsOk, tidySeeds } from '../../lib/seeds';
 import { FilterEntry } from './FilterItems';
 import { clearSel } from './selection';
@@ -22,7 +21,7 @@ function Search() {
   const [v, setV] = useState(q);
   useEffect(() => setV(q), [q]);
   const apply = useDebouncedCallback((x: string) => set({ q: x.trim() }), 300);
-  return <TextInput placeholder="Search prompt, path or #hash" value={v} onChange={e => { setV(e.currentTarget.value); apply(e.currentTarget.value); }} />;
+  return <TextField placeholder="Search prompt, path or #hash" value={v} onChange={x => { setV(x); apply(x); }} />;
 }
 
 function SeedSpec() {
@@ -31,8 +30,8 @@ function SeedSpec() {
   useEffect(() => setV(seeds), [seeds]);
   const apply = useDebouncedCallback((x: string) => set({ seeds: tidySeeds(x) }), 300);
   const ok = seedsOk(v);
-  return <TextInput size="xs" mt={6} placeholder="2-8,100,2300-2400" title="Seeds and ranges" value={v} error={!ok}
-    onChange={e => { const x = e.currentTarget.value; setV(x); if (seedsOk(x)) apply(x); }} />;
+  return <TextField size="xs" mt={6} placeholder="2-8,100,2300-2400" title="Seeds and ranges" value={v} error={!ok}
+    onChange={x => { setV(x); if (seedsOk(x)) apply(x); }} />;
 }
 
 function Section({ k, F }: { k: string; F: Facets }) {
@@ -46,8 +45,7 @@ function Section({ k, F }: { k: string; F: Facets }) {
       <h3 className={s.h}>
         {LABELS[k]}
         {k === 'prompt' && F.unnamed > 0 && <button className={s.todo} title="Prompts without an alias" onClick={() => session().set({ list: { key: 'prompt', unnamed: true } })}>{F.unnamed} unnamed</button>}
-        {k === 'stars' && <SegmentedControl size="xs" value={starsby} onChange={v => set({ starsby: v as typeof starsby })}
-          data={[{ value: '', label: 'all' }, { value: 'me', label: 'mine' }, { value: 'auto', label: 'auto' }]} className={s.seg} />}
+        {k === 'stars' && <Segmented size="xs" value={starsby} onChange={v => set({ starsby: v })} data={[['', 'all'], ['me', 'mine'], ['auto', 'auto']]} className={s.seg} />}
         <span className={s.sp} />
         <button className={s.clear} onClick={() => { clearSel(k); if (k === 'seed') set({ seeds: '' }); }}>clear</button>
       </h3>
@@ -55,7 +53,7 @@ function Section({ k, F }: { k: string; F: Facets }) {
         {f.items.length ? f.items.map(o => <FilterEntry key={String(o.value)} k={k} o={o} />) : <small className="muted">nothing yet</small>}
       </div>
       {k === 'stars' && sc && (sc.status || sc.done < sc.of) &&
-        <Tooltip label={sc.status || 'Automatic scores'}><small className={`${s.note} muted`}>{sc.status.startsWith('error') ? 'Scoring failed' : sc.status ? 'Scorer loading…' : `Scored ${sc.done}/${sc.of}`}</small></Tooltip>}
+        <Tip label={sc.status || 'Automatic scores'}><small className={`${s.note} muted`}>{sc.status.startsWith('error') ? 'Scoring failed' : sc.status ? 'Scorer loading…' : `Scored ${sc.done}/${sc.of}`}</small></Tip>}
       {k === 'seed' ? <SeedSpec /> : short != null && f.total > short &&
         <button className={s.more} onClick={() => session().set({ list: { key: k, unnamed: false } })}>All {f.total}, search...</button>}
     </section>
@@ -64,7 +62,7 @@ function Section({ k, F }: { k: string; F: Facets }) {
 
 export function Sidebar() {
   const u = useUi();
-  const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.meta, u.starsby, u.seeds]);
+  const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.meta, u.starsby, u.seeds]);  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: F } = useFacets(filters);
 
   // a picked value without images left (deleted, renamed elsewhere) would only give an empty gallery: drop it

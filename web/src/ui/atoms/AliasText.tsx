@@ -1,5 +1,5 @@
 // A prompt alias, its category ("category/name") dimmed.
-import { aliasParts } from '../lib/format';
+import { aliasParts } from '../../lib/format';
 
 export function AliasText({ alias, className }: { alias: string | null | undefined; className?: string }) {
   const [cat, name] = aliasParts(alias);

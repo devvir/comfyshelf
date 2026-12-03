@@ -2,7 +2,7 @@
 import { memo, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { num, stars } from '../../lib/format';
-import { AliasText } from '../../components/AliasText';
+import { AliasText } from '../../ui';
 import s from './Card.module.css';
 
 export const PromptTag = ({ it }: { it: CardT }) => it.prompt_alias

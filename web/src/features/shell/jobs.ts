@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JobState } from '../../api/types';
 import { refresh } from '../../api/queries';
-import { toast } from '../../components/notify';
+import { toast } from '../../ui';
 
 export const LABEL: Record<string, string> = { scan: 'Scanning', move: 'Moving', 'scan+move': 'Scan + move' };
 const DONE: Record<string, string> = { scan: 'Scan', move: 'Move', 'scan+move': 'Scan + move' };

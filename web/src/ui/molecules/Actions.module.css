@@ -1,0 +1,5 @@
+.saved { border-color: var(--cs-acc) !important; }
+.kv { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 4px 10px; font-size: 13px; margin: 8px 0 12px; }
+.kv dt { color: var(--cs-muted); }
+.kv dd { margin: 0; font-family: var(--cs-mono); overflow-wrap: anywhere; white-space: pre-line; }
+.kv[data-compact] { grid-template-columns: 60px 1fr; gap: 2px 8px; font-size: 12px; margin: 0 0 6px; }

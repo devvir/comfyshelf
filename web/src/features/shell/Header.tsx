@@ -1,12 +1,9 @@
 // The top bar: the tabs, a running job's progress (only while it runs), and the tools: scan, move, log, settings.
-import { ActionIcon, Progress, Tooltip } from '@mantine/core';
 import { post } from '../../api/client';
 import { useJobs, useStatus, useWorkflows } from '../../api/queries';
 import { useSession } from '../../store/session';
 import { useUi, type Tab } from '../../store/ui';
-import { Icon } from '../../components/Icon';
-import { showMenuAt } from '../../components/ContextMenu';
-import { toastError } from '../../components/notify';
+import { IconButton, ProgressBar, Tip, showMenuAt, toastError, type IconName } from '../../ui';
 import { queryClient } from '../../api/queries';
 import { useJobToasts, LABEL } from './jobs';
 import s from './Header.module.css';
@@ -24,10 +21,10 @@ export async function runJob(name: string, dryRun = false) {
 function QueueCount() {
   const { data: st } = useStatus();
   if (!st) return null;
-  if (!st.ok) return <Tooltip label={st.error || 'ComfyUI offline'}><span className={s.count} data-off>offline</span></Tooltip>;
+  if (!st.ok) return <Tip label={st.error || 'ComfyUI offline'}><span className={s.count} data-off>offline</span></Tip>;
   const q = st.running + st.pending;
-  return q ? <Tooltip label={`${q} in ComfyUI's queue${st.ours ? `, ${st.ours} from here` : ''}${st.failed_24h ? ` · ${st.failed_24h} failed in 24 h` : ''}`}>
-    <span className={s.count}>{q}</span></Tooltip> : null;
+  return q ? <Tip label={`${q} in ComfyUI's queue${st.ours ? `, ${st.ours} from here` : ''}${st.failed_24h ? ` · ${st.failed_24h} failed in 24 h` : ''}`}>
+    <span className={s.count}>{q}</span></Tip> : null;
 }
 
 export function Header() {
@@ -36,20 +33,20 @@ export function Header() {
   const attention = useWorkflows().data?.families.some(f => f.attention);
   const shown = useJobToasts(job);
   const running = !!job?.running;
-  const tool = (label: string, icon: Parameters<typeof Icon>[0]['name'], onClick: (e: React.MouseEvent) => void, busy = false, disabled = false) =>
-    <Tooltip label={label}><ActionIcon variant="subtle" color="gray" size={36} aria-label={label} onClick={onClick} disabled={disabled}
-      className={busy ? `${s.busy} ${icon === 'scan' ? s.spin : ''}` : undefined}><Icon name={icon} size={20} /></ActionIcon></Tooltip>;
+  const tool = (label: string, icon: IconName, onClick: (e: React.MouseEvent) => void, busy = false, disabled = false) =>
+    <IconButton icon={icon} iconSize={20} size={36} label={label} onClick={onClick} disabled={disabled}
+      className={busy ? `${s.busy} ${icon === 'scan' ? s.spin : ''}` : undefined} />;
   return (
     <header className={s.header}>
       <h1 className={s.brand}>ComfyShelf</h1>
       <nav className={s.tabs} role="tablist">
         {TABS.map(([k, label]) => <button key={k} role="tab" className={s.tab} aria-selected={tab === k} onClick={() => set({ tab: k })}>
-          {label}{k === 'queue' && <QueueCount />}{k === 'workflows' && attention && <Tooltip label="Needs attention"><span className="warn">⚠</span></Tooltip>}
+          {label}{k === 'queue' && <QueueCount />}{k === 'workflows' && attention && <Tip label="Needs attention"><span className="warn">⚠</span></Tip>}
         </button>)}
       </nav>
       <span className={s.spacer} />
       {shown && <span className={s.job}>{LABEL[job!.name!] || job!.name} {job!.done}/{job!.total || '…'}
-        <Progress w={120} size="sm" value={job!.running ? (job!.total ? 100 * job!.done / job!.total : 0) : 100} /></span>}
+        <ProgressBar w={120} value={job!.running ? (job!.total ? 100 * job!.done / job!.total : 0) : 100} /></span>}
       <span className={s.tools}>
         {tool('Scan for new images', 'scan', () => runJob('scan'), running && job?.name !== 'move', running)}
         {tool('Sort into folders', 'move', e => showMenuAt(e.currentTarget, [{ h: 'Sort into folders' },

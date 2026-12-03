@@ -1,0 +1,2 @@
+.section { padding: 2px 0 12px; }
+.section + .section { border-top: 1px solid var(--cs-line); }

@@ -1,12 +1,12 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
 import { useEffect, useRef, useState } from 'react';
-import { Button, Group } from '@mantine/core';
+import { Group } from '@mantine/core';
 import { useUi } from '../../store/ui';
 import { useSession } from '../../store/session';
 import { dragToComfy, imageUrl } from '../../lib/comfy';
 import { Body } from './Body';
 import { Toolbar, Pager } from './Toolbar';
-import { SelectionBar } from '../../components/SelectionBar';
+import { Button, SelectionBar } from '../../ui';
 import { cardMenu, clickCard, deleteImages, doubleClickCard, setFilters } from './actions';
 import { nameImages } from '../names/aliases';
 import { useGallery } from './useGallery';

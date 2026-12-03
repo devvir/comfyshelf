@@ -1,6 +1,6 @@
 // The Gallery tab: the filters, a handle to size them, the images.
 import { useUi } from '../../store/ui';
-import { Resizer, clamp } from '../../components/Resizer';
+import { Resizer, clamp } from '../../ui';
 import { Sidebar } from './Sidebar';
 import { GalleryView } from './GalleryView';
 

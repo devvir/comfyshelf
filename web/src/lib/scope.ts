@@ -1,8 +1,7 @@
-// Which images a window acts on: this one, the selection, or everything shown in the gallery.
-import { Group, Radio } from '@mantine/core';
+// Which images a window acts on: this one, the selection, or everything shown in the gallery (the picker is ui's ScopePicker).
 import { get, query } from '../api/client';
 import { filterQuery, focusOf, ui } from '../store/ui';
-import { toast } from './notify';
+import { toast } from '../ui/notify';
 
 export type Scope = 'one' | 'sel' | 'all';
 
@@ -21,11 +20,4 @@ export async function scopeIds(scope: Scope, one: number, sel: number[]): Promis
   const r = await get<{ ids: number[]; usable: number }>('/api/images/ids?' + query({ ...filterQuery(u), focus: focus || '', sort: u.sort }));
   if (r.usable > r.ids.length) toast(`The first ${r.ids.length} of ${r.usable}`);
   return r.ids;
-}
-
-export function ScopePicker({ value, onChange, options }: { value: Scope; onChange: (s: Scope) => void; options: [Scope, string, number][] }) {
-  if (options.length < 2) return null;
-  return <Radio.Group value={value} onChange={v => onChange(v as Scope)} label="Images" labelProps={{ c: "dimmed", fw: 400, fz: 13 }}>
-    <Group gap="md" mt={4}>{options.map(([v, label]) => <Radio key={v} value={v} label={label} />)}</Group>
-  </Radio.Group>;
 }

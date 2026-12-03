@@ -2,8 +2,7 @@
 import { useUi } from './store/ui';
 import { Header } from './features/shell/Header';
 import { LogDrawer } from './features/shell/LogDrawer';
-import { ContextMenuHost } from './components/ContextMenu';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { ContextMenuHost, ErrorBoundary } from './ui';
 import { GalleryPage } from './features/gallery/GalleryPage';
 import { QueueView } from './features/queue/QueueView';
 import { ModelsView } from './features/models/ModelsView';

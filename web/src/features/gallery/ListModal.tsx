@@ -1,10 +1,11 @@
 // A filter's "All values" window: every value, searched on the server, picked like in the sidebar.
 import { useState } from 'react';
-import { Chip as MChip, Group, Modal, Text, TextInput } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useFacetValues } from '../../api/queries';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
+import { ChipToggle, Dialog, Hint, TextField } from '../../ui';
 import { FilterEntry } from './FilterItems';
 import { LABELS } from './Sidebar';
 import s from './Sidebar.module.css';
@@ -16,8 +17,8 @@ function List({ k, unnamed, setUnnamed }: { k: string; unnamed: boolean; setUnna
   const n = useUi(u => (u.f[k] || []).length);
   return <>
     <Group gap="sm" mb="sm">
-      <TextInput data-autofocus placeholder="Search" value={q} onChange={e => setQ(e.currentTarget.value)} style={{ flex: 1 }} />
-      {k === 'prompt' && <MChip checked={unnamed} onChange={setUnnamed}>Unnamed only</MChip>}
+      <TextField data-autofocus placeholder="Search" value={q} onChange={setQ} style={{ flex: 1 }} />
+      {k === 'prompt' && <ChipToggle checked={unnamed} onChange={setUnnamed}>Unnamed only</ChipToggle>}
       <Text size="sm" c="dimmed">{n} selected</Text>
     </Group>
     <div className={k === 'prompt' ? s.plist : s.chips} data-list={k} style={{ opacity: isFetching ? .55 : 1, transition: 'opacity .15s' }}>
@@ -31,10 +32,11 @@ function List({ k, unnamed, setUnnamed }: { k: string; unnamed: boolean; setUnna
 export function ListModal() {
   const list = useSession(s => s.list), set = useSession(s => s.set);
   return (
-    <Modal opened={!!list} onClose={() => set({ list: null })} title={list ? LABELS[list.key] : ''} size="xl"
-      styles={{ body: { maxHeight: '70vh', overflow: 'auto' } }}>
-      {list && <List k={list.key} unnamed={list.unnamed} setUnnamed={v => set({ list: { ...list, unnamed: v } })} />}
-      <Text size="xs" c="dimmed" mt="md">Click selects · Ctrl+click adds · Shift+click range{list?.key === 'prompt' ? ' · Double-click: name it' : ''}</Text>
-    </Modal>
+    <Dialog opened={!!list} onClose={() => set({ list: null })} title={list ? LABELS[list.key] : ''} size="xl">
+      <div style={{ maxHeight: '70vh', overflow: 'auto' }}>
+        {list && <List k={list.key} unnamed={list.unnamed} setUnnamed={v => set({ list: { ...list, unnamed: v } })} />}
+        <Hint mt="md">Click selects · Ctrl+click adds · Shift+click range{list?.key === 'prompt' ? ' · Double-click: name it' : ''}</Hint>
+      </div>
+    </Dialog>
   );
 }

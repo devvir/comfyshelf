@@ -1,0 +1,10 @@
+.seeds { border: 1px solid var(--cs-line); border-radius: 10px; padding: 10px 12px; background: rgba(255, 255, 255, .015); }
+.rate { margin-bottom: 4px; }
+.star { font-size: 22px; line-height: 1; color: #3a414d; padding: 0 1px; transition: color .1s, transform .1s; }
+.star:hover { color: #ffd166; transform: scale(1.1); }
+.star[data-on] { color: #ffcc4d; text-shadow: 0 0 8px rgba(255, 190, 60, .45); }
+.star[data-auto] { color: transparent; -webkit-text-stroke: 1px #ffcc4d; }
+.axis { font-weight: 600; }
+.pick { display: block; width: 100%; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+.pick:hover { background: var(--cs-panel2); }
+.pick[data-on] { color: var(--cs-acc); }

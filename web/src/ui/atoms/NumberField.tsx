@@ -1,0 +1,28 @@
+// A number. kind sets its range and step once for the whole app (denoise, CFG, steps, seed, size...);
+// onCommit: called with the value when you leave the field or press Enter (fields saved as you go).
+import { NumberInput, type NumberInputProps } from '@mantine/core';
+
+export type NumberKind = 'int' | 'float' | 'denoise' | 'cfg' | 'steps' | 'seed' | 'size' | 'count' | 'strength';
+const KINDS: Record<NumberKind, Partial<NumberInputProps>> = {
+  int: { step: 1, decimalScale: 0 },
+  float: { step: 0.05, decimalScale: 3 },
+  denoise: { step: 0.05, min: 0.05, max: 1, decimalScale: 2 },
+  cfg: { step: 0.5, min: 0, max: 30, decimalScale: 2 },
+  steps: { step: 1, min: 1, max: 150, decimalScale: 0 },
+  seed: { step: 1, min: 0, decimalScale: 0 },
+  size: { step: 16, min: 64, decimalScale: 0 },
+  count: { step: 1, min: 1, max: 1000, decimalScale: 0 },
+  strength: { step: 0.05, min: -5, max: 5, decimalScale: 2 },
+};
+
+export interface NumberFieldProps extends Omit<NumberInputProps, 'onChange'> {
+  kind?: NumberKind;
+  onChange?: (v: number | string) => void;
+  onCommit?: (v: number | string) => void;
+}
+
+export function NumberField({ kind = 'float', onCommit, onChange, value, ...p }: NumberFieldProps) {
+  return <NumberInput {...KINDS[kind]} {...p} value={value} onChange={v => onChange?.(v)}
+    onBlur={e => { onCommit?.(value ?? ''); p.onBlur?.(e); }}
+    onKeyDown={e => { if (e.key === 'Enter') onCommit?.(value ?? ''); p.onKeyDown?.(e); }} />;
+}

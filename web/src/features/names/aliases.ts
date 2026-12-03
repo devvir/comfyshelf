@@ -3,7 +3,7 @@
 import { put } from '../../api/client';
 import { refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
-import { toast } from '../../components/notify';
+import { toast } from '../../ui';
 import { session } from '../../store/session';
 import { ui } from '../../store/ui';
 

@@ -3,7 +3,7 @@
 // image; Esc closes the side panel, then clears the selection.
 import { session, windowOpen } from '../../store/session';
 import { ui } from '../../store/ui';
-import { menuOpen } from '../../components/ContextMenu';
+import { menuOpen } from '../../ui';
 import { closeDetail, deleteImages, openDetail, rate, targets, walk } from '../gallery/actions';
 import { galleryItems } from '../gallery/useGallery';
 import { detailZoom } from '../detail/zoomRef';

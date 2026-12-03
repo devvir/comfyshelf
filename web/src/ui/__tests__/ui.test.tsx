@@ -1,0 +1,60 @@
+// The shared behaviour the views count on: the dropdown's select-all and auto entry, the form row's hint line
+// and Auto, the queue button's Shift.
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MantineProvider } from '@mantine/core';
+import { AutoButton, Dropdown, FormRow, QueueButton } from '..';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root | null = null, host: HTMLDivElement;
+beforeAll(() => {  // what jsdom lacks and Mantine uses
+  window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) as any;
+  (globalThis as any).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+  window.HTMLElement.prototype.scrollIntoView ??= () => {};
+});
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; });
+function render(ui: React.ReactNode) {
+  host = document.createElement('div'); document.body.appendChild(host);
+  act(() => { root = createRoot(host); root.render(<MantineProvider>{ui}</MantineProvider>); });
+  return host;
+}
+const frame = () => act(() => new Promise(r => requestAnimationFrame(() => r(null))));
+
+describe('Dropdown', () => {
+  it('selects its text on click when searchable, so typing replaces it', async () => {
+    const el = render(<Dropdown searchable value="juggernautXL" onChange={() => {}} data={['juggernautXL', 'sdxl_base']} aria-label="m" />);
+    const input = el.querySelector('input[aria-label="m"]') as HTMLInputElement;
+    act(() => { input.focus(); input.click(); });
+    await frame();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'juggernautXL'.length]);
+  });
+  it("shows the auto entry for '' and lists a value that isn't among the options", () => {
+    const el = render(<Dropdown value="" auto="Each image's own" onChange={() => {}} data={['a']} aria-label="m" />);
+    expect((el.querySelector('input[aria-label="m"]') as HTMLInputElement).value).toBe("Each image's own");
+    const gone = render(<Dropdown value="gone.safetensors" onChange={() => {}} data={['a']} aria-label="g" />);
+    expect((gone.querySelector('input[aria-label="g"]') as HTMLInputElement).value).toBe('gone.safetensors');
+  });
+});
+
+describe('FormRow', () => {
+  it('keeps a hint line when given one (Saved replaces it), none otherwise', () => {
+    const el = render(<><FormRow label="A" hint="">x</FormRow><FormRow label="B">y</FormRow><FormRow label="C" hint="h" status={{ ok: true }}>z</FormRow></>);
+    const texts = [...el.querySelectorAll('p')].map(p => p.textContent);
+    expect(texts).toEqual(['', 'Saved']);
+  });
+  it("Auto keeps its place while it's hidden", () => {
+    const el = render(<AutoButton active={false} title="Back to 1" onClick={() => {}} />);
+    expect((el.querySelector('button') as HTMLButtonElement).style.visibility).toBe('hidden');
+  });
+});
+
+describe('QueueButton', () => {
+  it('queues at the top on Shift+click', () => {
+    const onQueue = vi.fn();
+    const el = render(<QueueButton label="Queue" onQueue={onQueue} />);
+    const b = el.querySelector('button')!;
+    act(() => { b.dispatchEvent(new MouseEvent('click', { bubbles: true })); b.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })); });
+    expect(onQueue.mock.calls).toEqual([[false], [true]]);
+  });
+});

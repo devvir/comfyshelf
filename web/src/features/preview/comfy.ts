@@ -1,8 +1,7 @@
 // ComfyUI's running task: cancelling it, and its menu (the live preview, the side panel).
 import { post } from '../../api/client';
 import { refresh } from '../../api/queries';
-import { showMenu } from '../../components/ContextMenu';
-import { toast, toastError } from '../../components/notify';
+import { showMenu, toast, toastError } from '../../ui';
 import { session } from '../../store/session';
 
 export async function cancelTask(id: string | null | undefined) {

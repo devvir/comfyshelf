@@ -1,20 +1,17 @@
 // The gallery's toolbar: mode, group by / compare axes, the prompt navigator, the count, pages, sort, size.
 import { useState } from 'react';
-import { ActionIcon, Button, Group, Popover, SegmentedControl, Select, Slider, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import type { NavPrompt } from '../../api/types';
 import { AXES, MAX_AXES, axisLabel } from '../../lib/compare';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
-import { showMenuAt } from '../../components/ContextMenu';
-import { GhostButton } from '../../components/GhostButton';
-import { Icon } from '../../components/Icon';
-import { copy } from '../../components/notify';
+import { Button, Dropdown, GhostButton, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, Tip, ToolbarField, copy, showMenuAt } from '../../ui';
 import { useGalleryPage } from './useGallery';
 import { setFilters } from './actions';
 import s from './Toolbar.module.css';
 
 export const SORTS = [['new', 'newest'], ['stars', 'stars'], ['old', 'oldest'], ['seed', 'seed'], ['cfg', 'CFG'], ['steps', 'steps']];
 
-/** Up to MAX_AXES fields, in order (the first sorts first); stays open while picking. */
+/** Up to MAX_AXES fields, in order (the first sorts first). */
 function AxisPicker({ isX }: { isX: boolean }) {
   const x = useUi(u => u.x), y = useUi(u => u.y);
   const cur = isX ? x : y, options = isX ? AXES : AXES.filter(([v]) => !x.includes(v));
@@ -26,23 +23,8 @@ function AxisPicker({ isX }: { isX: boolean }) {
     else return;
     if (isX) setAxes(next, y.filter(f => !next.includes(f))); else setAxes(x, next);
   };
-  return (
-    <Popover position="bottom-start" shadow="xl">
-      <Popover.Target>
-        <Tooltip label={`Up to ${MAX_AXES} fields: every combination`}>
-          <Button size="compact-sm" className={s.axis} rightSection="▾">{cur.length ? axisLabel(cur) : 'none'}</Button>
-        </Tooltip>
-      </Popover.Target>
-      <Popover.Dropdown p={4}>
-        {options.map(([v, label]) => {
-          const k = cur.indexOf(v);
-          return <UnstyledButton key={v} className={s.pick} data-on={k >= 0 || undefined} role="menuitemcheckbox" aria-checked={k >= 0} onClick={() => toggle(v)}>
-            {k >= 0 ? `${k + 1} · ` : ''}{label}</UnstyledButton>;
-        })}
-        <Text size="xs" c="dimmed" px={8} py={4}>Up to {MAX_AXES}; {isX ? 'at least one' : 'none'}</Text>
-      </Popover.Dropdown>
-    </Popover>
-  );
+  return <OrderedPicker options={options} value={cur} onToggle={toggle} label={cur.length ? axisLabel(cur) : 'none'}
+    tip={`Up to ${MAX_AXES} fields: every combination`} note={`Up to ${MAX_AXES}; ${isX ? 'at least one' : 'none'}`} />;
 }
 
 /** ‹ abcd1234 (4/18) ›: steps through the exact prompts in the filters ("All" first; wraps around). */
@@ -56,14 +38,13 @@ function PromptNav({ nav, focus }: { nav: NavPrompt[]; focus: string | null }) {
     ...nav.map(q => ({ label: `${q.hash.slice(0, 8)}${q.alias ? ' · ' + q.alias : ''} · ${q.count}${cmp ? ` · ${q.span} ${axisLabel(x)}` : ''}`, on: q.hash === focus, run: () => go(q.hash) }))]);
   return (
     <Group gap={4} wrap="nowrap">
-      <ActionIcon variant="default" size={30} disabled={stops.length < 2} aria-label="Previous prompt" onClick={() => step(-1)}><Icon name="prev" /></ActionIcon>
-      <Tooltip label={tip}><Button size="compact-sm" className={s.cur} onClick={e => list(e.currentTarget)}>
-        {p ? <>{p.hash.slice(0, 8)} <small>({nav.indexOf(p) + 1}/{nav.length})</small></> : <>All <small>({nav.length})</small></>}
-      </Button></Tooltip>
-      <ActionIcon variant="default" size={30} disabled={stops.length < 2} aria-label="Next prompt" onClick={() => step(1)}><Icon name="next" /></ActionIcon>
+      <PagerUi what="prompt" canPrev={stops.length > 1} canNext={stops.length > 1} onPrev={() => step(-1)} onNext={() => step(1)}
+        label={<Tip label={tip}><Button size="compact-sm" className={s.cur} onClick={e => list(e.currentTarget)}>
+          {p ? <>{p.hash.slice(0, 8)} <small>({nav.indexOf(p) + 1}/{nav.length})</small></> : <>All <small>({nav.length})</small></>}
+        </Button></Tip>} />
       {p && <>
-        <Tooltip label="All prompts"><ActionIcon variant="subtle" color="gray" aria-label="All prompts" onClick={() => go('')}><Icon name="all" /></ActionIcon></Tooltip>
-        <Tooltip label="Copy hash"><ActionIcon variant="subtle" color="gray" aria-label="Copy hash" onClick={() => copy(p.hash, 'Hash')}><Icon name="copy" /></ActionIcon></Tooltip>
+        <IconButton icon="all" label="All prompts" onClick={() => go('')} />
+        <IconButton icon="copy" label="Copy hash" onClick={() => copy(p.hash, 'Hash')} />
         <GhostButton onClick={() => setFilters({ ...ui().f, prompt: [p.hash] })}>Filter by this prompt</GhostButton>
       </>}
     </Group>
@@ -76,11 +57,7 @@ export function Pager({ total, size }: { total: number; size: number }) {
   if (pages < 2) return null;
   const a = page * size + 1, b = Math.min(total, a + size - 1);
   const go = (d: number) => { useGalleryPage.setState({ page: page + d }); document.querySelector('[data-scroll]')?.scrollTo({ top: 0 }); };
-  return <Group gap={6} c="dimmed" wrap="nowrap">
-    <ActionIcon variant="default" size={30} disabled={!page} aria-label="Previous page" onClick={() => go(-1)}><Icon name="prev" /></ActionIcon>
-    page {page + 1} of {pages} <small>({a}–{b})</small>
-    <ActionIcon variant="default" size={30} disabled={page + 1 >= pages} aria-label="Next page" onClick={() => go(1)}><Icon name="next" /></ActionIcon>
-  </Group>;
+  return <PagerUi label={<>page {page + 1} of {pages} <small>({a}–{b})</small></>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => go(-1)} onNext={() => go(1)} />;
 }
 
 export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: string | null; total: number; size: number }) {
@@ -88,19 +65,18 @@ export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: 
   const [t, setT] = useState(thumb);
   return (
     <Group gap="md" className={s.tools} wrap="wrap">
-      <SegmentedControl size="sm" value={mode} onChange={v => focusOn({ mode: v as typeof mode })} data={[{ value: 'gallery', label: 'Gallery' }, { value: 'compare', label: 'Compare' }]} />
+      <Segmented size="sm" value={mode} onChange={v => focusOn({ mode: v })} data={[['gallery', 'Gallery'], ['compare', 'Compare']]} />
       {mode === 'compare'
         ? <Group gap={6}><Text size="sm">Compare</Text><AxisPicker isX /><Text size="sm">across</Text><AxisPicker isX={false} /></Group>
-        : <Group gap={6}><Text size="sm">Group by</Text><Select size="xs" w={120} value={group} onChange={v => set({ group: v || '' })} allowDeselect={false}
-            data={[{ value: '', label: 'none' }, ...AXES.map(([value, label]) => ({ value, label }))]} /></Group>}
+        : <ToolbarField label="Group by"><Dropdown size="xs" w={120} value={group} onChange={v => set({ group: v })}
+            data={[{ value: '', label: 'none' }, ...AXES.map(([value, label]) => ({ value, label }))]} /></ToolbarField>}
       <PromptNav nav={nav} focus={focus} />
       <span className={s.sp} />
       <Text size="sm" c="dimmed"><b className={s.total}>{total}</b> images</Text>
       <Pager total={total} size={size} />
-      <Group gap={6}><Text size="sm" c="dimmed">Sort</Text><Select size="xs" w={100} value={sort} onChange={v => set({ sort: v || 'new' })} allowDeselect={false}
-        data={SORTS.map(([value, label]) => ({ value, label }))} /></Group>
-      <Group gap={6}><Text size="sm" c="dimmed">Size</Text>
-        <Slider w={110} min={120} max={420} step={20} value={t} onChange={v => { setT(v); set({ thumb: v }); }} label={null} size="sm" /></Group>
+      <ToolbarField label="Sort"><Dropdown size="xs" w={100} value={sort} onChange={v => set({ sort: v || 'new' })}
+        data={SORTS.map(([value, label]) => ({ value, label }))} /></ToolbarField>
+      <ToolbarField label="Size"><Slider w={110} min={120} max={420} step={20} value={t} onChange={v => { setT(v); set({ thumb: v }); }} /></ToolbarField>
     </Group>
   );
 }

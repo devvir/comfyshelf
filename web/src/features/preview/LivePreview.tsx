@@ -1,7 +1,6 @@
 // The live preview: the running task's latest frame (zoomable), its settings on hover, step progress.
 // Minimised, it's a pill in the corner. It opens by itself when tasks from here run, unless you closed it.
 import { useEffect, useRef, useState } from 'react';
-import { ActionIcon } from '@mantine/core';
 import { create } from 'zustand';
 import { useStatus } from '../../api/queries';
 import type { ComfyStatus, LiveTask } from '../../api/types';
@@ -9,10 +8,7 @@ import { clockDur, num, speed } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { autoOpenPreview, closePreview, openPreview, useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
-import { Zoomable } from '../../components/Zoomable';
-import { Resizer, clamp } from '../../components/Resizer';
-import { Icon } from '../../components/Icon';
-import { toast } from '../../components/notify';
+import { IconButton, KeyValues, Resizer, Zoomable, clamp, toast } from '../../ui';
 import { taskMenu } from './comfy';
 import s from './LivePreview.module.css';
 
@@ -60,7 +56,7 @@ function Info({ t }: { t: LiveTask | null }) {
     ['loras', (t.loras || []).map(l => `${l.name} ${num(l.strength)}`).join(', ')], ['seed', t.seed], ['steps', t.steps],
     ['cfg', t.cfg == null ? null : num(t.cfg)], ['sampler', t.sampler ? `${t.sampler} | ${t.scheduler}` : null],
     ['denoise', t.denoise != null && t.denoise !== 1 ? num(t.denoise) : null], ['size', t.size]];
-  return <div className={s.info}><dl>{rows.filter(([, v]) => v != null && v !== '').map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
+  return <div className={s.info}><KeyValues compact rows={rows.filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])} />
     {t.positive && <p>{t.positive}</p>}</div>;
 }
 
@@ -91,7 +87,7 @@ export function LivePreview() {
     <div ref={box} className={s.pv} style={{ width: clamp(pvw, 200, Math.min(1400, innerWidth - 32)) }} aria-label="Live preview">
       <Resizer corner label="Resize preview" get={() => box.current?.offsetWidth || pvw} set={w => set({ pvw: clamp(w, 200, Math.min(1400, innerWidth - 32)) })} reset={300} sign={-1} />
       <header className={s.head}><b>Live preview</b><span className="muted">{q ? `· ${q} queued` : '· idle'}</span><span style={{ flex: 1 }} />
-        <ActionIcon variant="subtle" color="gray" size="sm" onClick={closePreview} aria-label="Minimise preview" title="Minimise to the corner"><Icon name="minus" size={15} /></ActionIcon></header>
+        <IconButton icon="minus" iconSize={15} size="sm" label="Minimise preview" tip="Minimise to the corner" onClick={closePreview} /></header>
       <Zoomable src={msg ? null : url} alt="Latest preview" className={s.img} imgStyle={{ width: '100%', maxHeight: maxH }} onImgLoad={fit} draggable
         onDragStart={e => {  // dragged out (onto ComfyUI's canvas), it carries its task's workflow
           if (!t?.prompt_id || (e.target as Element).closest('[data-ztools]')) return e.preventDefault();

@@ -1,12 +1,13 @@
 // Zoom and pan for an image inside a box: wheel or trackpad pinch, touch pinch, drag to pan, and − + reset
 // in the corner (on hover). The view stays while the image's src changes (the live preview's frames).
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { ActionIcon, Button } from '@mantine/core';
-import { Icon } from './Icon';
-import type { ZoomApi } from '../features/detail/zoomRef';
+import { Button, IconButton } from '../atoms';
 import s from './Zoomable.module.css';
 
 const MAX = 8, STEP = 1.5;
+
+/** Zoom from outside (keys + − 0). */
+export interface ZoomApi { in: () => void; out: () => void; reset: () => void }
 
 interface Props extends React.HTMLAttributes<HTMLDivElement> { src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode }
 
@@ -93,10 +94,10 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
       {src && <img ref={img} src={src} alt={alt} draggable={false} style={imgStyle} onLoad={() => { apply(); onImgLoad?.(); }} />}
       {children}
       {src && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
-        <ActionIcon variant="subtle" color="gray" size="sm" aria-label="Zoom out" title="Zoom out (−)" onClick={api.out}><Icon name="minus" size={15} /></ActionIcon>
+        <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />
         <span className={s.pct}>{pct}</span>
-        <ActionIcon variant="subtle" color="gray" size="sm" aria-label="Zoom in" title="Zoom in (+)" onClick={api.in}><Icon name="plus" size={15} /></ActionIcon>
-        <Button variant="subtle" color="gray" size="compact-xs" title="Reset (0)" onClick={api.reset}>Reset</Button>
+        <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" keys="+" onClick={api.in} />
+        <Button tone="quiet" size="compact-xs" title="Reset (0)" onClick={api.reset}>Reset</Button>
       </div>}
     </div>
   );
