@@ -16,7 +16,7 @@ import { closeDetail, imageMenu, rateItems, setFilters, walk } from '../gallery/
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { saveAlias } from '../names/aliases';
 import { useAliasOptions } from '../names/useAliasOptions';
-import { cancelTask } from '../preview/comfy';
+import { cancelTask, taskMenu } from '../preview/comfy';
 import { usePreviewUrl } from '../preview/LivePreview';
 import { setDetailZoom } from './zoomRef';
 import s from './DetailPanel.module.css';
@@ -174,7 +174,8 @@ export function DetailPanel() {
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
       <Zoomable ref={zoom} src={src} className={s.img} imgStyle={{ maxHeight: '100vh' }}
         onDoubleClick={e => { if ((e.target as Element).closest('[data-nozoom]')) return; set({ gen: target.kind === 'task' ? { task: target.id } : { image: target.id } }); }}
-        onContextMenu={e => {  // the same menu as its card, for this image alone
+        onContextMenu={e => {  // the same menu as its card, for this image alone; a running task's own
+          if (target.kind === 'task') { e.preventDefault(); return taskMenu(target.id, e.clientX, e.clientY, true); }
           const it = imageId != null ? galleryItems().find(x => x.id === imageId) || d : null;
           if (it) { e.preventDefault(); imageMenu(it, [it], e.clientX, e.clientY); }
         }}>

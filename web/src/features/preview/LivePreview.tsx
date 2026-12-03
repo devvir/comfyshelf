@@ -94,6 +94,7 @@ export function LivePreview() {
           dragToComfy(e, jobWorkflowUrl(t.prompt_id, t.prompt_alias));
           e.dataTransfer.effectAllowed = 'copy';
         }}
+        onSingleClick={() => st?.running_id ? useSession.getState().set({ detail: { kind: 'task', id: st.running_id } }) : toast('Nothing running')}
         onDoubleClick={() => st?.running_id ? useSession.getState().set({ gen: { task: st.running_id } }) : toast('Nothing running')}
         onContextMenu={e => { e.preventDefault(); taskMenu(st?.running_id || null, e.clientX, e.clientY); }}>
         {msg && <div className={s.msg}>{msg}</div>}

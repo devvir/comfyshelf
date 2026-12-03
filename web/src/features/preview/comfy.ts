@@ -10,9 +10,10 @@ export async function cancelTask(id: string | null | undefined) {
 }
 
 /** The running task's menu; it acts on this task even if another starts meanwhile. */
-export function taskMenu(id: string | null, x: number, y: number) {
+/** The running task's menu (inPanel: it's the side panel's already). */
+export function taskMenu(id: string | null, x: number, y: number, inPanel = false) {
   if (!id) return showMenu(x, y, [{ h: 'Nothing running' }]);
   showMenu(x, y, [{ label: 'New task...', run: () => session().set({ gen: { task: id } }) },
-    { label: 'Show in side panel', run: () => session().set({ detail: { kind: 'task', id } }) },
+    ...(inPanel ? [] : [{ label: 'Show in side panel', run: () => session().set({ detail: { kind: 'task', id } }) }]),
     { label: 'Cancel this task', danger: true, run: () => cancelTask(id) }]);
 }

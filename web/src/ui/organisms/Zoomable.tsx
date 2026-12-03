@@ -9,9 +9,14 @@ const MAX = 8, STEP = 1.5;
 /** Zoom from outside (keys + − 0). */
 export interface ZoomApi { in: () => void; out: () => void; reset: () => void }
 
-interface Props extends React.HTMLAttributes<HTMLDivElement> { src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode }
+interface Props extends React.HTMLAttributes<HTMLDivElement> {
+  src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode;
+  onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
+}
+const DBL_MS = 250, STILL = 4;  // ms to wait for a second click; px a click may move
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt = '', imgStyle, onImgLoad, children, className, ...rest }, ref) {
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt = '', imgStyle, onImgLoad, onSingleClick, children, className, ...rest }, ref) {
+  const down = useRef<{ x: number; y: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
   const z = useRef({ s: 1, x: 0, y: 0 });
   const [pct, setPct] = useState('1×');
@@ -74,6 +79,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
   return (
     <div ref={box} className={`${s.box} ${className || ''}`} data-zoomed={zoomed || undefined} data-panning={panning || undefined} {...rest}
       onPointerDown={e => {
+        down.current = { x: e.clientX, y: e.clientY };
         if (!img.current || (e.target as Element).closest('[data-ztools], [data-nozoom]') || (e.pointerType === 'mouse' && e.button !== 0)) return;
         if (z.current.s === 1 && e.pointerType === 'mouse') return;  // nothing to pan; leaves clicks and double-clicks alone
         e.preventDefault();
@@ -90,7 +96,14 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         if (g.d && l.d) zoomAt(g.d / l.d, g.x, g.y); else apply();
         last.current = g;
       }}
-      onPointerUp={up} onPointerCancel={up}>
+      onPointerUp={up} onPointerCancel={up}
+      onClick={e => {
+        rest.onClick?.(e);
+        const d = down.current;
+        if (!onSingleClick || !img.current || (e.target as Element).closest('[data-ztools], [data-nozoom]') || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > STILL) return;
+        clearTimeout(single.current);
+        if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
+      }}>
       {src && <img ref={img} src={src} alt={alt} draggable={false} style={imgStyle} onLoad={() => { apply(); onImgLoad?.(); }} />}
       {children}
       {src && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
