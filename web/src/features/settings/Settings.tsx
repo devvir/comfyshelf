@@ -2,13 +2,15 @@
 import { useEffect, useState } from 'react';
 import { Group, Modal, NumberInput, Select, Switch, Text, TextInput } from '@mantine/core';
 import { errorText, put } from '../../api/client';
-import { queryClient, refresh, usePrefs } from '../../api/queries';
+import { queryClient, refresh, useComfyOptions, usePrefs } from '../../api/queries';
 import type { Pref } from '../../api/types';
 import { useSession } from '../../store/session';
 import { GhostButton } from '../../components/GhostButton';
 import s from './Settings.module.css';
 
-const shown = (p: Pref, v: any) => p.kind === 'names' || p.kind === 'cuts' ? (v as unknown[]).join(', ') : String(v);
+const shown = (p: Pref, v: any) => p.kind === 'names' || p.kind === 'cuts' ? (v as unknown[]).join(', ') : p.kind === 'checkpoint' && !v ? OWN : String(v);
+const OWN = "Each image's own";
+const COMFY = { checkpoint: 'checkpoints', sampler: 'samplers', scheduler: 'schedulers' } as const;  // kinds listing one of ComfyUI's
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 // what else changes on screen when a setting does
@@ -32,7 +34,11 @@ function Row({ p }: { p: Pref }) {
       APPLY[p.key]?.();
     } catch (e) { setState({ error: errorText(e) }); }
   };
-  const field = p.kind === 'bool' ? <Switch checked={!!v} onChange={e => { setV(e.currentTarget.checked); save(e.currentTarget.checked); }} aria-label={p.label} />
+  const comfy = useComfyOptions(p.kind in COMFY).data;
+  const field = p.kind in COMFY ? <Select value={String(p.value) || OWN} allowDeselect={false} searchable nothingFoundMessage="Not in ComfyUI"
+        data={[...(p.kind === 'checkpoint' ? [OWN] : []), ...new Set([...(comfy?.[COMFY[p.kind as keyof typeof COMFY]] || []), ...(p.value ? [String(p.value)] : [])])]}
+        onChange={x => x && save(x === OWN ? '' : x)} error={!!state.error} aria-label={p.label} />
+    : p.kind === 'bool' ? <Switch checked={!!v} onChange={e => { setV(e.currentTarget.checked); save(e.currentTarget.checked); }} aria-label={p.label} />
     : p.kind === 'select' ? <Select value={String(v)} allowDeselect={false} data={p.options.map(o => ({ value: String(o), label: `${o}×` }))} onChange={x => x && save(Number(x))} aria-label={p.label} />
     : p.kind === 'int' || p.kind === 'float' ? <NumberInput value={v} min={p.min ?? undefined} max={p.max ?? undefined} step={p.kind === 'int' ? 1 : 0.05}
         decimalScale={p.kind === 'int' ? 0 : 3} onChange={setV} onBlur={() => save(v)} onKeyDown={e => { if (e.key === 'Enter') save(v); }} error={!!state.error} aria-label={p.label} />

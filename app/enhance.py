@@ -8,8 +8,10 @@
 
 The image's graph keeps its loaders, LoRAs and prompt encoders (so the result files under the same
 prompt); its sampler, empty latent and outputs make way for these nodes, which start from the image
-uploaded to ComfyUI's input folder. Words added to the prompt get their own encoder, concatenated
-to the prompt's conditioning, so the prompt itself stays as it was.
+uploaded to ComfyUI's input folder. Or, with an enhance model set (gear > Enhance), one checkpoint does
+every image whatever made it (img2img works from the pixels): its own encoder types the same prompt,
+with the sampler, steps and CFG set for it. Words added to the prompt get their own encoder,
+concatenated to the prompt's conditioning, so the prompt itself stays as it was.
 """
 from __future__ import annotations
 
@@ -136,6 +138,27 @@ def parts(graph: dict) -> dict:
     return p
 
 
+def sampling_prefs() -> dict:
+    """How the enhance model samples (gear > Enhance)."""
+    return {"sampler_name": prefs.get("enhance_sampler"), "scheduler": prefs.get("enhance_scheduler"),
+            "steps": prefs.get("enhance_steps"), "cfg": prefs.get("enhance_cfg")}
+
+
+def _use_model(g: dict, src: dict, p: dict, model: str, size: tuple[int, int]) -> None:
+    """Another checkpoint does the pass: its model, its encoder typing the image's prompt, its VAE."""
+    ck = _new(g, "CheckpointLoaderSimple", {"ckpt_name": model})[0]
+    clip, m = [ck, 1], comfymeta.parse_graph(src)
+    pg, pl = m["positive_g"], m["positive_l"]
+    if pg is not None and pl and comfymeta.normalize_text(pg) != comfymeta.normalize_text(pl):  # SDXL's two prompts, kept apart
+        w, h = size
+        pos = _new(g, "CLIPTextEncodeSDXL", {"clip": clip, "text_g": pg, "text_l": pl, "width": w, "height": h, "crop_w": 0, "crop_h": 0,
+                                             "target_width": w, "target_height": h})
+    else:
+        pos = _new(g, "CLIPTextEncode", {"text": m["positive"] or "", "clip": clip})
+    neg = _new(g, "CLIPTextEncode", {"text": m["negative"] or "", "clip": clip})
+    p.update(model=[ck, 0], clip=clip, vae=[ck, 2], positive=pos, negative=neg, family=families.of_file(model) or "sdxl")
+
+
 def _prefix(graph: dict) -> str:
     return next((n["inputs"]["filename_prefix"] for n in graph.values()
                  if n.get("class_type") == "SaveImage" and isinstance(n.get("inputs", {}).get("filename_prefix"), str)), "ComfyUI")
@@ -193,9 +216,10 @@ def _textures(g: dict, p: dict, img: list, sampling: dict, o: dict, size: tuple[
 
 def build(src: dict, kind: str, image: str, size: tuple[int, int], opts: dict, nodes: dict | None = None) -> dict:
     """The enhance job. image: its name in ComfyUI's input folder; size: its width and height.
-    opts: seed (None: the image's), steps: {step: {denoise, add (words added to the prompt), face: detector;
-    textures: scale, upscaler (None: a plain resize)}}. nodes: ComfyUI's definitions of FaceDetailer (for its
-    other inputs' defaults)."""
+    opts: seed (None: the image's), model (a checkpoint for the pass, with sampling: {sampler_name, scheduler,
+    steps, cfg}; none: the image's own model and sampling), steps: {step: {denoise, add (words added to the
+    prompt), face: detector; textures: scale, upscaler (None: a plain resize)}}. nodes: ComfyUI's definitions
+    of FaceDetailer (for its other inputs' defaults)."""
     if kind not in STEPS:
         raise GenError(f"unknown enhancement {kind}")
     p = parts(src)
@@ -205,6 +229,9 @@ def build(src: dict, kind: str, image: str, size: tuple[int, int], opts: dict, n
             "steps": num(p["steps"], 20, int), "cfg": num(p["cfg"], 1.0, float),
             "sampler_name": p["sampler"] if isinstance(p["sampler"], str) else "euler",
             "scheduler": p["scheduler"] if isinstance(p["scheduler"], str) else "simple"}
+    if opts.get("model"):
+        _use_model(g, src, p, opts["model"], size)
+        base |= opts["sampling"]
     img = _new(g, "LoadImage", {"image": image})
     for step in STEPS[kind]:
         o = {**defaults(step), **{k: v for k, v in ((opts.get("steps") or {}).get(step) or {}).items() if v is not None}}
@@ -223,6 +250,7 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
     out = {"kind": kind, "label": KINDS[kind], "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]),
            "size": [row["width"], row["height"]], "seed": comfymeta.parse_graph(src)["seed"],
            "steps": [{"step": st, "label": KINDS[st], **defaults(st), **({"scales": list(SCALES)} if st == "textures" else {})} for st in STEPS[kind]],
+           "model": prefs.get("enhance_model"), "models": [], "sampling": sampling_prefs(),
            "missing": [], "problem": None, "comfy": {"ok": True, "error": None, "url": client.url}}
     try:
         parts(src)
@@ -231,6 +259,7 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
     try:
         have = check(client, kind)
         out["missing"] = have["missing"]
+        out["models"] = client.options()["checkpoints"]
         for st in out["steps"]:
             st |= {k: v for k, v in have["steps"][st["step"]].items() if k != "missing"}
     except comfy.ComfyError as e:
@@ -257,7 +286,8 @@ def submit(c, ids: list[int], kind: str, req: dict, client: comfy.Client) -> dic
     if "textures" in steps:
         t, ups = steps["textures"], have["steps"]["textures"]["upscalers"]
         t["upscaler"] = t.get("upscaler") if t.get("upscaler") in ups else (ups or [None])[0]
-    opts = {"seed": req.get("seed") if len(ids) == 1 else None, "steps": steps}
+    model = req.get("model") if req.get("model") is not None else prefs.get("enhance_model")
+    opts = {"seed": req.get("seed") if len(ids) == 1 else None, "steps": steps, "model": model or None, "sampling": sampling_prefs()}
     nodes = {"FaceDetailer": client.node("FaceDetailer")} if "face" in steps else None
     out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "error": None}
     reasons: Counter = Counter()

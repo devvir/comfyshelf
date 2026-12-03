@@ -88,7 +88,10 @@ export interface EnhanceStep {
 export interface EnhanceInfo {
   kind: 'face' | 'textures' | 'all'; label: string; image_id: number; thumb: string; size: [number, number]; seed: number | null;
   steps: EnhanceStep[]; missing: Missing[]; problem: string | null; comfy: { ok: boolean; error: string | null; url: string };
+  model: string; models: string[]; sampling: EnhanceSampling;
 }
+export interface EnhanceSampling { sampler_name: string; scheduler: string; steps: number; cfg: number }
+export interface ComfyOptions { checkpoints: string[]; samplers: string[]; schedulers: string[]; loras: string[] }
 export interface EnhanceResult { sent: number; exists: number; queued: number; failed: number; reasons: string[]; error: string | null; not_sent: number }
 
 // ---------------------------------------------------------------- Queue

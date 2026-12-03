@@ -170,6 +170,9 @@ class Graph:
                 return {"g": self.value(inp.get("text_g")) or "", "l": self.value(inp.get("text_l")) or ""}
             if "text" in inp and ("clip" in inp or n["class_type"].startswith("CLIPTextEncode")):
                 return {"text": self.value(inp["text"]) or ""}
+            if "prompt" in inp and "clip" in inp:  # an encoder taking the prompt with the image (Qwen Image, Mage, MiniMax): its second output is the negative
+                key = "negative_prompt" if cur[1] == 1 and "negative_prompt" in inp else "prompt"
+                return {"text": self.value(inp[key]) or ""}
             if n["class_type"] == "ConditioningZeroOut":  # an empty negative made from the positive (Z-Image, Flux)
                 return {"text": ""}
             nxt = None

@@ -22,7 +22,7 @@ class Pref:
     key: str
     group: str
     label: str
-    kind: str          # int | float | bool | text | url | names | cuts | seeds | folder | select
+    kind: str          # int | float | bool | text | url | names | cuts | seeds | folder | select | checkpoint | sampler | scheduler
     default: Any
     hint: str = ""
     min: float | None = None
@@ -42,6 +42,11 @@ PREFS = [
     Pref("star_cuts", "Scores", "Star cuts", "cuts", [4.5, 5.2, 5.8, 6.4], "aesthetic score where 2, 3, 4, 5 stars start"),
     Pref("gen_random_count", "New task", "Random seeds", "int", 10, "how many, to start with", 1, 1000),
     Pref("gen_range", "New task", "Seed range", "seeds", "1-100", "to start with"),
+    Pref("enhance_model", "Enhance", "Model", "checkpoint", "", "Does every image, whatever made it"),
+    Pref("enhance_sampler", "Enhance", "Sampler", "sampler", "dpmpp_2m", "With that model"),
+    Pref("enhance_scheduler", "Enhance", "Scheduler", "scheduler", "karras", "With that model"),
+    Pref("enhance_steps", "Enhance", "Steps", "int", 25, "With that model", 1, 150),
+    Pref("enhance_cfg", "Enhance", "CFG", "float", 5.0, "With that model", 0, 30),
     Pref("face_denoise", "Enhance", "Face denoise", "float", 0.3, "", 0.05, 1),
     Pref("face_add", "Enhance", "Face: add to prompt", "text", "detailed eyes"),
     Pref("textures_denoise", "Enhance", "Textures denoise", "float", 0.35, "", 0.05, 1),
@@ -110,6 +115,10 @@ def check(p: Pref, v: Any) -> Any:
             if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", v):
                 raise PrefError("like http://127.0.0.1:8188")
             return v.rstrip("/")
+        if p.kind in ("checkpoint", "sampler", "scheduler"):  # one of ComfyUI's (the window lists them); a checkpoint may be none
+            if not v and p.kind != "checkpoint":
+                raise PrefError("pick one")
+            return v
         if p.kind == "folder":
             if not v or v in (".", "..") or re.search(r"[/\\]", v):
                 raise PrefError("one folder name")

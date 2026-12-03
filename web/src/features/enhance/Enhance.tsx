@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Anchor, Button, Image, List, Modal, NumberInput, Select, Text, TextInput, Tooltip } from '@mantine/core';
 import { errorText, post } from '../../api/client';
 import { refresh, useEnhanceInfo } from '../../api/queries';
-import type { EnhanceInfo, EnhanceResult, EnhanceStep } from '../../api/types';
+import type { EnhanceInfo, EnhanceResult, EnhanceSampling, EnhanceStep } from '../../api/types';
 import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
 import { ui } from '../../store/ui';
 import { toast, toastError } from '../../components/notify';
@@ -46,6 +46,9 @@ function StepFields({ st, o, set, size, prefix }: { st: EnhanceStep; o: StepOpts
   </>;
 }
 
+const OWN = "Each image's own";
+const sampled = (x: EnhanceSampling) => `${x.sampler_name} · ${x.scheduler} · ${x.steps} steps · CFG ${x.cfg}`;
+
 function Form({ req, t }: { req: EnhanceRequest; t: EnhanceInfo }) {
   const set = useSession(x => x.set);
   const total = useGalleryPage(p => p.total);
@@ -53,6 +56,7 @@ function Form({ req, t }: { req: EnhanceRequest; t: EnhanceInfo }) {
   const options = scopes(sel.length, total, ui().tab === 'gallery');
   const [scope, setScope] = useState<Scope>(sel.length ? 'sel' : 'one');
   const [opts, setOpts] = useState<Record<string, StepOpts>>(() => Object.fromEntries(t.steps.map(st => [st.step, stepOpts(st)])));
+  const [model, setModel] = useState(t.model || OWN);
   const [seed, setSeed] = useState<number | string>(t.seed ?? ''), [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
   const n = (options.find(o => o[0] === scope) || [, , 1])[2];
   const send = async (front: boolean) => {
@@ -61,7 +65,7 @@ function Form({ req, t }: { req: EnhanceRequest; t: EnhanceInfo }) {
     try {
       const ids = await scopeIds(scope, req.it.id, sel);
       const steps = Object.fromEntries(Object.entries(opts).map(([k, o]) => [k, { ...o, denoise: Number(o.denoise) || null, scale: Number(o.scale) || null }]));
-      const ok = await submit(t, ids, { steps, seed: ids.length === 1 && seed !== '' ? Number(seed) : null }, front);
+      const ok = await submit(t, ids, { steps, model: model === OWN ? '' : model, seed: ids.length === 1 && seed !== '' ? Number(seed) : null }, front);
       if (ok) set({ enhance: null });
     } catch (e) { setError(errorText(e)); }
     finally { setSending(false); }
@@ -77,6 +81,10 @@ function Form({ req, t }: { req: EnhanceRequest; t: EnhanceInfo }) {
           <Text size="xs" c="dimmed" mt={4}>Restart ComfyUI after installing</Text>
         </Alert>}
         {options.length > 1 && <div className={s.full}><ScopePicker value={scope} onChange={setScope} options={options} /></div>}
+        <label className={s.lbl}>Model</label><div>
+          <Select value={model} onChange={v => v && setModel(v)} allowDeselect={false} searchable
+            data={[OWN, ...new Set([...t.models, ...(t.model ? [t.model] : [])])]} />
+          <Text size="xs" c="dimmed" mt={2}>{model === OWN ? "Its LoRAs and sampling" : sampled(t.sampling)}</Text></div>
         {t.steps.map(st => <StepFields key={st.step} st={st} o={opts[st.step]} set={o => setOpts({ ...opts, [st.step]: o })} size={t.size}
           prefix={t.steps.length > 1 ? `${st.label}: ` : ''} />)}
         <label className={s.lbl}>Seed</label>{scope === 'one' ? <NumberInput min={0} value={seed} onChange={setSeed} /> : <Text size="sm" c="dimmed">each image's own</Text>}

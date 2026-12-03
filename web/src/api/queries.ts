@@ -3,9 +3,8 @@
 import { QueryClient, keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get, query } from './client';
 import type {
-  ComfyStatus, EnhanceInfo, Facet, Facets, GenTemplate, ImageDetail, ImagesPage, JobState, Models, NavPrompt, Pref,
-  PromptItem, PromptRow, QueueData, WorkflowFile, WorkflowsOverview,
-} from './types';
+  ComfyOptions, ComfyStatus, EnhanceInfo, Facet, Facets, GenTemplate, ImageDetail, ImagesPage, JobState, Models, NavPrompt, Pref,
+  PromptItem, PromptRow, QueueData, WorkflowFile, WorkflowsOverview } from './types';
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: 1 } },
@@ -29,6 +28,7 @@ export const useFacetValues = (key: string, q: string, unnamed: boolean) =>
   useQuery({ queryKey: ['facet', key, q, unnamed], queryFn: () => get<Facet<PromptItem>>(`/api/facets/${key}?` + query({ q, unnamed: unnamed || '' })),
     placeholderData: keepPreviousData });
 
+export const useComfyOptions = (on: boolean) => useQuery({ queryKey: ['comfy-options'], queryFn: () => get<ComfyOptions>('/api/comfy/options'), enabled: on, staleTime: 60_000 });
 export const usePrefs = () => useQuery({ queryKey: ['prefs'], queryFn: () => get<Pref[]>('/api/prefs'), staleTime: Infinity });
 /** The settings' values: P.key. */
 export function usePref<T = any>(key: string): T | undefined {

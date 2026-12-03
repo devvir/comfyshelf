@@ -60,6 +60,14 @@ def test_whitespace_does_not_change_hash():
     assert a == b
 
 
+def test_encoder_with_prompt_and_negative_in_one_node():  # Qwen Image, Mage: outputs 0 and 1 are positive and negative
+    recipe = json.loads((Path(__file__).parent.parent / "app/recipes/qwen_image2/txt2img.json").read_text())
+    g = recipe.get("prompt", recipe) if isinstance(recipe.get("prompt"), dict) else recipe
+    g["2"]["inputs"].update(prompt="a cat", negative_prompt="blur")
+    m = comfymeta.parse_graph(g)
+    assert (m["positive"], m["negative"]) == ("a cat", "blur")
+
+
 def test_no_sampler():
     with pytest.raises(comfymeta.ParseError):
         comfymeta.parse_graph({"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "x"}}})

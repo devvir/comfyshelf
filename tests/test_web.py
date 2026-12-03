@@ -210,6 +210,15 @@ def _enhance(c, fc, it):
     assert r["sent"] == 3 and r["failed"] == 0 and len(fc.uploads) == 3  # the face one was uploaded already
     seeds = [n["inputs"]["seed"] for g in fc.received[-3:] for n in g.values() if n["class_type"] == "KSampler"]
     assert len(seeds) == 3 and 5 not in seeds  # a batch: each image's own seed
+    assert c.put("/api/prefs", json={"key": "enhance_model", "value": "sdxl_base.safetensors"}).status_code == 200
+    assert c.get("/api/enhance/face", params={"image": it["id"]}).json()["model"] == "sdxl_base.safetensors"
+    assert c.post("/api/enhance", json={"image_ids": [shown["ids"][3]], "kind": "textures"}).json()["sent"] == 1
+    loaders = [n["inputs"]["ckpt_name"] for n in fc.received[-1].values() if n["class_type"] == "CheckpointLoaderSimple"]
+    ks = next(n["inputs"] for n in fc.received[-1].values() if n["class_type"] == "KSampler")
+    assert loaders == ["sdxl_base.safetensors"] and (ks["sampler_name"], ks["steps"]) == ("dpmpp_2m", 25)  # the setting's model and sampling
+    assert c.post("/api/enhance", json={"image_ids": [shown["ids"][4]], "kind": "textures", "model": ""}).json()["sent"] == 1
+    assert "sdxl_base.safetensors" not in str(fc.received[-1])  # "": the image's own
+    c.put("/api/prefs", json={"key": "enhance_model", "value": None})
     for _ in range(200):
         if c.get("/api/comfy/status").json()["ours"] == 0:
             break

@@ -107,6 +107,12 @@ def model_family(body: FamilyIn):
     return {"ok": True}
 
 
+@router.get("/api/comfy/options")
+def comfy_options():
+    """ComfyUI's checkpoints, samplers and schedulers (the settings window lists them)."""
+    return _errors(lambda: context.comfy_client.options())
+
+
 @router.get("/api/comfy/task/{prompt_id}")
 def comfy_task(prompt_id: str):
     """A ComfyUI task's settings and prompts (the side panel's view of the running task)."""
@@ -160,6 +166,7 @@ class EnhanceIn(BaseModel):
     image_ids: list[int]
     kind: str                   # face | textures | all
     seed: int | None = None     # None (and always in a batch): each image's own
+    model: str | None = None    # a checkpoint for every image ("": each image's own); None: the setting
     steps: dict[str, dict] = {} # per step: denoise, add (words added to the prompt); face: detector; textures: scale, upscaler
     front: bool = False
 
