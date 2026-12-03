@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Anchor, Button, Image, List, Modal, NumberInput, Select, Text, TextInput, Tooltip } from '@mantine/core';
 import { errorText, post } from '../../api/client';
 import { refresh, useEnhanceInfo } from '../../api/queries';
-import type { EnhanceInfo, EnhanceResult, EnhanceSampling, EnhanceStep } from '../../api/types';
+import type { EnhanceInfo, EnhanceResult, EnhanceStep } from '../../api/types';
+import { shortName } from '../../lib/format';
 import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
 import { ui } from '../../store/ui';
 import { toast, toastError } from '../../components/notify';
@@ -47,7 +48,8 @@ function StepFields({ st, o, set, size, prefix }: { st: EnhanceStep; o: StepOpts
 }
 
 const OWN = "Each image's own";
-const sampled = (x: EnhanceSampling) => `${x.sampler_name} · ${x.scheduler} · ${x.steps} steps · CFG ${x.cfg}`;
+const sampled = ({ loras, sampling: x }: EnhanceInfo) =>
+  [...loras.map(l => `${shortName(l.name)} ×${l.strength}`), x.sampler_name, x.scheduler, `${x.steps} steps`, `CFG ${x.cfg}`].join(' · ');
 
 function Form({ req, t }: { req: EnhanceRequest; t: EnhanceInfo }) {
   const set = useSession(x => x.set);
@@ -84,7 +86,7 @@ function Form({ req, t }: { req: EnhanceRequest; t: EnhanceInfo }) {
         <label className={s.lbl}>Model</label><div>
           <Select value={model} onChange={v => v && setModel(v)} allowDeselect={false} searchable
             data={[OWN, ...new Set([...t.models, ...(t.model ? [t.model] : [])])]} />
-          <Text size="xs" c="dimmed" mt={2}>{model === OWN ? "Its LoRAs and sampling" : sampled(t.sampling)}</Text></div>
+          <Text size="xs" c="dimmed" mt={2}>{model === OWN ? "Its LoRAs and sampling" : sampled(t)}</Text></div>
         {t.steps.map(st => <StepFields key={st.step} st={st} o={opts[st.step]} set={o => setOpts({ ...opts, [st.step]: o })} size={t.size}
           prefix={t.steps.length > 1 ? `${st.label}: ` : ''} />)}
         <label className={s.lbl}>Seed</label>{scope === 'one' ? <NumberInput min={0} value={seed} onChange={setSeed} /> : <Text size="sm" c="dimmed">each image's own</Text>}

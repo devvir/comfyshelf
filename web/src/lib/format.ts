@@ -34,6 +34,8 @@ export function aliasParts(a: string | null | undefined): [string, string] {
 
 /** A file's name without its folders. */
 export const baseName = (f: string) => f.replace(/^.*[\\/]/, '');
+/** A model or LoRA file as names show it: no folder, no extension. */
+export const shortName = (f: string) => baseName(f).replace(/\.(safetensors|ckpt|pt|pth|bin|gguf|sft)$/i, '');
 
 /** Natural A-Z: case ignored, numbers as numbers. */
 export const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });

@@ -230,15 +230,17 @@ def test_enhance_keeps_the_prompt_and_chains():
     ks = next(n["inputs"] for n in both.values() if n["class_type"] == "KSampler")
     assert up["image"] == [fd, 0] and ks["denoise"] == 0.2  # face first, its image into the textures pass
     sampling = {"sampler_name": "dpmpp_2m", "scheduler": "karras", "steps": 25, "cfg": 5.0}
-    other = enhance.build(src, "all", "x.png", (832, 1216), {"model": "SDXL/base.safetensors", "sampling": sampling,
+    other = enhance.build(src, "all", "x.png", (832, 1216), {"model": "SDXL/base.safetensors", "sampling": sampling, "loras": [{"name": "detail.safetensors", "strength": 0.5}],
                                                                "steps": {"face": {"detector": "d"}}}, spec)
     kinds = [n["class_type"] for n in other.values()]
-    assert kinds.count("CheckpointLoaderSimple") == 1 and "LoraLoader" not in kinds and "LoraLoaderModelOnly" not in kinds  # only the enhance model
+    assert kinds.count("CheckpointLoaderSimple") == 1 and kinds.count("LoraLoader") == 1 and "LoraLoaderModelOnly" not in kinds  # only the enhance model's
     ck = next(k for k, n in other.items() if n["class_type"] == "CheckpointLoaderSimple")
     assert other[ck]["inputs"]["ckpt_name"] == "SDXL/base.safetensors"
     fd = next(n["inputs"] for n in other.values() if n["class_type"] == "FaceDetailer")
     ks = next(n["inputs"] for n in other.values() if n["class_type"] == "KSampler")
+    lo = next(k for k, n in other.items() if n["class_type"] == "LoraLoader")
+    assert other[lo]["inputs"]["model"] == [ck, 0] and other[lo]["inputs"]["strength_model"] == 0.5
     for s in (fd, ks):
-        assert s["model"] == [ck, 0] and s["seed"] == 123456 and (s["sampler_name"], s["scheduler"], s["steps"], s["cfg"]) == ("dpmpp_2m", "karras", 25, 5.0)
+        assert s["model"] == [lo, 0] and s["seed"] == 123456 and (s["sampler_name"], s["scheduler"], s["steps"], s["cfg"]) == ("dpmpp_2m", "karras", 25, 5.0)
     m2 = comfymeta.parse_graph(other)
-    assert m2["prompt_hash"] == m0["prompt_hash"] and m2["model"] == "base" and m2["loras"] == []
+    assert m2["prompt_hash"] == m0["prompt_hash"] and m2["model"] == "base" and [l["short"] for l in m2["loras"]] == ["detail"]

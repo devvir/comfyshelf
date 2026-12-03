@@ -58,7 +58,7 @@ export interface ComfyStatus {
 }
 
 export interface Pref {
-  key: string; group: string; label: string; kind: string; default: any; hint: string;
+  key: string; group: string; section: string; label: string; kind: string; default: any; hint: string;
   min: number | null; max: number | null; options: number[]; value: any;
 }
 
@@ -88,8 +88,9 @@ export interface EnhanceStep {
 export interface EnhanceInfo {
   kind: 'face' | 'textures' | 'all'; label: string; image_id: number; thumb: string; size: [number, number]; seed: number | null;
   steps: EnhanceStep[]; missing: Missing[]; problem: string | null; comfy: { ok: boolean; error: string | null; url: string };
-  model: string; models: string[]; sampling: EnhanceSampling;
+  model: string; models: string[]; loras: PrefLora[]; sampling: EnhanceSampling;
 }
+export interface PrefLora { name: string; strength: number }
 export interface EnhanceSampling { sampler_name: string; scheduler: string; steps: number; cfg: number }
 export interface ComfyOptions { checkpoints: string[]; samplers: string[]; schedulers: string[]; loras: string[] }
 export interface EnhanceResult { sent: number; exists: number; queued: number; failed: number; reasons: string[]; error: string | null; not_sent: number }

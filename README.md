@@ -43,7 +43,7 @@ From any image (double-click, right-click, or the side panel), any prompt (right
 
 ### Enhance
 
-Right-click an image (or the side panel's image) > **Enhance** > All, Face or Textures: a light second pass over the image itself, with its own model, LoRAs, prompt, sampler, steps and CFG, or with one model set for every enhancement (gear > Enhance > Model, or the window's Model), whatever made the image: img2img works from the pixels, so a plain SDXL base can add texture to a Flux or Z-Image picture. That model types the image's prompt with its own encoder and samples with the sampler, scheduler, steps and CFG set beside it (a distilled model's 1 CFG and few steps tend to make a second pass look painted). The image's LoRAs aren't used then, so a character LoRA's likeness can drift at higher denoise. The result files under the same prompt.
+Right-click an image (or the side panel's image) > **Enhance** > All, Face or Textures: a light second pass over the image itself, with its own model, LoRAs, prompt, sampler, steps and CFG, or with one model set for every enhancement (gear > Enhance > Model, or the window's Model), whatever made the image: img2img works from the pixels, so a plain SDXL base can add texture to a Flux or Z-Image picture. That model, with any LoRAs set for it, types the image's prompt with its own encoder and samples with the sampler, scheduler, steps and CFG set beside it (a distilled model's 1 CFG and few steps tend to make a second pass look painted). The image's LoRAs aren't used then, so a character LoRA's likeness can drift at higher denoise. The result files under the same prompt.
 
 - **Face**: Impact Pack's FaceDetailer finds the faces (Impact Subpack's YOLO detector, `face_yolov8m.pt`) and redraws each larger. Denoise 0.3, "detailed eyes" added to the prompt.
 - **Textures**: an upscale model (4x-UltraSharp first, else a plain resize) to 1.25, 1.5 or 2× the size, then a pass at denoise 0.35 over the whole image. Built-in nodes only.
@@ -129,14 +129,13 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765 (Node
 
 ## Settings
 
-The gear (top right) holds what the app does; each change is saved and applies at once:
+The gear (top right) holds what the app does, a page per part (a sidebar; tabs on a phone), each page's settings under headings. Each change is saved and applies at once:
 
 - **ComfyUI**: its address (new tasks, the queue, the live preview).
-- **Scanning**: scan every N minutes (0: only by hand), move after each scan, leave files younger than N seconds (ComfyUI may still be writing them), folders to skip (hidden ones always are), the sorted folder's name in `output/` (new moves only).
-- **Scores**: on or off, threads (never more than the machine has), the star cuts (aesthetic score where 2, 3, 4 and 5 predicted stars start).
+- **Library**: Scan: every N minutes (0: only by hand), leave files younger than N seconds (ComfyUI may still be writing them), folders to skip (hidden ones always are). Move: after each scan, the sorted folder's name in `output/` (new moves only).
+- **Gallery**: Sidebar: how many prompts it lists, and names per category, before Show all. Scores: on or off, threads (never more than the machine has), the star cuts (aesthetic score where 2, 3, 4 and 5 predicted stars start).
 - **New task**: the random seed count and range it starts with.
-- **Enhance**: the model for every enhancement (empty: each image's own) with its sampler, scheduler, steps and CFG; Face and Textures denoise, Face's words added to the prompt, Textures' scale.
-- **Gallery**: how many prompts the sidebar lists, and names per category, before Show all.
+- **Enhance**: Model: the one for every enhancement (empty: each image's own), LoRAs on it with a strength each, its sampler, scheduler, steps and CFG. Face and Textures: denoise, words added to the prompt; Textures' scale.
 
 `.env` only says where things are:
 

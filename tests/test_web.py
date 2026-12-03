@@ -351,9 +351,13 @@ def _prefs(c, ids):
     keys = {p["key"]: p for p in c.get("/api/prefs").json()}
     assert keys["comfy_url"]["group"] == "ComfyUI" and keys["star_cuts"]["value"] == [4.5, 5.2, 5.8, 6.4]
     for key, bad in (("star_cuts", "6, 5, 4, 3"), ("score_threads", 0), ("comfy_url", "localhost"), ("sorted_subdir", "a/b"),
-                     ("gen_range", "1-x"), ("textures_scale", 3), ("auto_move", "yes"), ("nope", 1)):
+                     ("gen_range", "1-x"), ("textures_scale", 3), ("auto_move", "yes"), ("nope", 1), ("enhance_loras", "x"),
+                     ("enhance_loras", [{"name": "a", "strength": 9}]), ("enhance_sampler", "")):
         assert c.put("/api/prefs", json={"key": key, "value": bad}).status_code == 400, key
     assert c.put("/api/prefs", json={"key": "exclude_dirs", "value": " a, ,b "}).json()["value"] == ["a", "b"]
+    assert c.put("/api/prefs", json={"key": "enhance_loras", "value": [{"name": " d.safetensors ", "strength": "0.5"}, {"name": ""}]}).json()["value"] \
+        == [{"name": "d.safetensors", "strength": 0.5}]
+    c.put("/api/prefs", json={"key": "enhance_loras"})
     c.put("/api/prefs", json={"key": "exclude_dirs"})  # back to the default
     assert prefs.get("exclude_dirs") == []
     before = c.get(f"/api/images/{ids[1]}").json()["auto"]

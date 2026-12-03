@@ -22,37 +22,40 @@ class Pref:
     key: str
     group: str
     label: str
-    kind: str          # int | float | bool | text | url | names | cuts | seeds | folder | select | checkpoint | sampler | scheduler
+    kind: str          # int | float | bool | text | url | names | cuts | seeds | folder | select | checkpoint | sampler | scheduler | loras
     default: Any
     hint: str = ""
     min: float | None = None
     max: float | None = None
     options: tuple = ()
+    section: str = ""
 
 
-PREFS = [
+PREFS = [  # group: a page of the settings window; section: a heading on it
     Pref("comfy_url", "ComfyUI", "Address", "url", "http://127.0.0.1:8188", "new tasks, queue, live preview"),
-    Pref("auto_scan_minutes", "Scanning", "Scan every", "int", 1, "minutes; 0: only by hand", 0, 1440),
-    Pref("auto_move", "Scanning", "Move after each scan", "bool", False),
-    Pref("min_age_seconds", "Scanning", "Leave files younger than", "int", 5, "seconds", 0, 3600),
-    Pref("exclude_dirs", "Scanning", "Folders to skip", "names", [], "names, comma separated; hidden ones always"),
-    Pref("sorted_subdir", "Scanning", "Sorted folder", "folder", "sorted", "in output/; new moves only"),
-    Pref("scores", "Scores", "Automatic scores", "bool", True, "in the background, lowest priority"),
-    Pref("score_threads", "Scores", "Threads", "int", 4, "never more than the machine has", 1, 64),
-    Pref("star_cuts", "Scores", "Star cuts", "cuts", [4.5, 5.2, 5.8, 6.4], "aesthetic score where 2, 3, 4, 5 stars start"),
-    Pref("gen_random_count", "New task", "Random seeds", "int", 10, "how many, to start with", 1, 1000),
-    Pref("gen_range", "New task", "Seed range", "seeds", "1-100", "to start with"),
-    Pref("enhance_model", "Enhance", "Model", "checkpoint", "", "Does every image, whatever made it"),
-    Pref("enhance_sampler", "Enhance", "Sampler", "sampler", "dpmpp_2m", "With that model"),
-    Pref("enhance_scheduler", "Enhance", "Scheduler", "scheduler", "karras", "With that model"),
-    Pref("enhance_steps", "Enhance", "Steps", "int", 25, "With that model", 1, 150),
-    Pref("enhance_cfg", "Enhance", "CFG", "float", 5.0, "With that model", 0, 30),
-    Pref("face_denoise", "Enhance", "Face denoise", "float", 0.3, "", 0.05, 1),
-    Pref("face_add", "Enhance", "Face: add to prompt", "text", "detailed eyes"),
-    Pref("textures_denoise", "Enhance", "Textures denoise", "float", 0.35, "", 0.05, 1),
-    Pref("textures_scale", "Enhance", "Textures scale", "select", 1.5, "", options=(1.25, 1.5, 2.0)),
-    Pref("sidebar_prompts", "Gallery", "Prompts in the sidebar", "int", 10, "before Show all", 3, 100),
-    Pref("category_names", "Gallery", "Names per category", "int", 10, "before Show all", 3, 100),
+    Pref("auto_scan_minutes", "Library", "Scan every", "int", 1, "minutes; 0: only by hand", 0, 1440, section="Scan"),
+    Pref("min_age_seconds", "Library", "Leave files younger than", "int", 5, "seconds", 0, 3600, section="Scan"),
+    Pref("exclude_dirs", "Library", "Folders to skip", "names", [], "names, comma separated; hidden ones always", section="Scan"),
+    Pref("auto_move", "Library", "Move after each scan", "bool", False, section="Move"),
+    Pref("sorted_subdir", "Library", "Sorted folder", "folder", "sorted", "in output/; new moves only", section="Move"),
+    Pref("sidebar_prompts", "Gallery", "Prompts in the sidebar", "int", 10, "before Show all", 3, 100, section="Sidebar"),
+    Pref("category_names", "Gallery", "Names per category", "int", 10, "before Show all", 3, 100, section="Sidebar"),
+    Pref("scores", "Gallery", "Automatic scores", "bool", True, "in the background, lowest priority", section="Scores"),
+    Pref("score_threads", "Gallery", "Threads", "int", 4, "never more than the machine has", 1, 64, section="Scores"),
+    Pref("star_cuts", "Gallery", "Star cuts", "cuts", [4.5, 5.2, 5.8, 6.4], "aesthetic score where 2, 3, 4, 5 stars start", section="Scores"),
+    Pref("gen_random_count", "New task", "Random seeds", "int", 10, "how many, to start with", 1, 1000, section="Seeds"),
+    Pref("gen_range", "New task", "Seed range", "seeds", "1-100", "to start with", section="Seeds"),
+    Pref("enhance_model", "Enhance", "Model", "checkpoint", "", "Does every image, whatever made it", section="Model"),
+    Pref("enhance_loras", "Enhance", "LoRAs", "loras", [], "With that model", section="Model"),
+    Pref("enhance_sampler", "Enhance", "Sampler", "sampler", "dpmpp_2m", "With that model", section="Model"),
+    Pref("enhance_scheduler", "Enhance", "Scheduler", "scheduler", "karras", "With that model", section="Model"),
+    Pref("enhance_steps", "Enhance", "Steps", "int", 25, "With that model", 1, 150, section="Model"),
+    Pref("enhance_cfg", "Enhance", "CFG", "float", 5.0, "With that model", 0, 30, section="Model"),
+    Pref("face_denoise", "Enhance", "Denoise", "float", 0.3, "", 0.05, 1, section="Face"),
+    Pref("face_add", "Enhance", "Add to prompt", "text", "detailed eyes", section="Face"),
+    Pref("textures_denoise", "Enhance", "Denoise", "float", 0.35, "", 0.05, 1, section="Textures"),
+    Pref("textures_add", "Enhance", "Add to prompt", "text", "", section="Textures"),
+    Pref("textures_scale", "Enhance", "Scale", "select", 1.5, "", options=(1.25, 1.5, 2.0), section="Textures"),
 ]
 BY_KEY = {p.key: p for p in PREFS}
 KEY = "pref:"
@@ -110,6 +113,13 @@ def check(p: Pref, v: Any) -> Any:
             if x not in p.options:
                 raise PrefError("one of " + ", ".join(f"{o:g}" for o in p.options))
             return x
+        if p.kind == "loras":  # [{name, strength}]: names are ComfyUI's (the window lists them)
+            if not isinstance(v, list) or not all(isinstance(x, dict) and isinstance(x.get("name"), str) for x in v):
+                raise PrefError("a list of LoRAs")
+            out = [{"name": x["name"].strip(), "strength": round(float(x.get("strength", 1)), 3)} for x in v if x["name"].strip()]
+            if any(not -5 <= x["strength"] <= 5 for x in out):
+                raise PrefError("strength -5 to 5")
+            return out
         v = v if isinstance(v, list) else str(v).strip()
         if p.kind == "url":
             if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", v):
