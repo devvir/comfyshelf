@@ -19,6 +19,9 @@ export function targets(): Card[] {
   return galleryItems().filter(x => picked.size ? picked.has(x.id) : x.id === current);
 }
 
+/** Every card shown (this page). */
+export const selectAll = () => session().set({ picked: new Set(galleryItems().map(x => x.id)) });
+
 export function setCurrent(i: number) {
   const it = galleryItems()[i]; if (!it) return;
   session().set({ current: it.id });
@@ -145,7 +148,8 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
         { label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
       '-');
   }
-  E.push({ label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
+  E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
+    { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await get<{ full_path: string }>(`/api/images/${it.id}`)).full_path, 'Path') },
     '-',
     { label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => deleteImages(sel) });

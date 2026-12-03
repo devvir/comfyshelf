@@ -1,10 +1,10 @@
 // Keys for the page (windows and menus handle their own). Gallery: arrows move between cards (Shift: select),
-// Enter opens the side panel, Space a new task, Delete deletes, 1-5 give stars; + − 0 zoom the side panel's
+// Ctrl+A selects every card shown, Enter opens the side panel, Space a new task, Delete deletes, 1-5 give stars; + − 0 zoom the side panel's
 // image; Esc closes the side panel, then clears the selection.
 import { session, windowOpen } from '../../store/session';
 import { ui } from '../../store/ui';
 import { menuOpen } from '../../ui';
-import { closeDetail, deleteImages, openDetail, rate, targets, walk } from '../gallery/actions';
+import { closeDetail, deleteImages, openDetail, rate, selectAll, targets, walk } from '../gallery/actions';
 import { galleryItems } from '../gallery/useGallery';
 import { detailZoom } from '../detail/zoomRef';
 
@@ -25,6 +25,7 @@ function onKey(e: KeyboardEvent) {
   }
   const zk = ({ '+': 'in', '=': 'in', '-': 'out', '0': 'reset' } as const)[e.key as '+'], zm = detailZoom();
   if (zk && zm && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return zm[zk](); }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a' && ui().tab === 'gallery' && !s.detail) { e.preventDefault(); return selectAll(); }
   if (e.altKey || e.ctrlKey || e.metaKey || ui().tab !== 'gallery' || s.detail?.kind === 'task') return;
   const dir = ARROWS[e.key];
   if (dir) {

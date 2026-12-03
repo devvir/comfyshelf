@@ -7,7 +7,7 @@ import { dragToComfy, imageUrl } from '../../lib/comfy';
 import { Body } from './Body';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, SelectionBar } from '../../ui';
-import { cardMenu, clickCard, deleteImages, doubleClickCard, setFilters } from './actions';
+import { cardMenu, clickCard, deleteImages, doubleClickCard, selectAll, setFilters } from './actions';
 import { nameImages } from '../names/aliases';
 import { useGallery } from './useGallery';
 import s from './GalleryView.module.css';
@@ -61,6 +61,7 @@ export function GalleryView() {
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         { label: 'Name prompts...', run: () => nameImages(sel) },
         { label: 'Delete...', danger: true, run: () => deleteImages(sel) },
+        ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
         { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]} />}
     </section>
   );
