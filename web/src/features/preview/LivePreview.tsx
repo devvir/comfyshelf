@@ -8,7 +8,7 @@ import { clockDur, num, speed } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { autoOpenPreview, closePreview, openPreview, useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
-import { IconButton, KeyValues, Resizer, Zoomable, clamp, toast } from '../../ui';
+import { IconButton, KeyValues, Resizer, Zoomable, clamp, dragGhost, toast } from '../../ui';
 import { taskMenu } from './comfy';
 import s from './LivePreview.module.css';
 
@@ -93,6 +93,7 @@ export function LivePreview() {
           if (!t?.prompt_id || (e.target as Element).closest('[data-ztools]')) return e.preventDefault();
           dragToComfy(e, jobWorkflowUrl(t.prompt_id, t.prompt_alias));
           e.dataTransfer.effectAllowed = 'copy';
+          dragGhost(e, { img: e.currentTarget.querySelector('img') });
         }}
         onSingleClick={() => st?.running_id ? useSession.getState().set({ detail: { kind: 'task', id: st.running_id } }) : toast('Nothing running')}
         onDoubleClick={() => st?.running_id ? useSession.getState().set({ gen: { task: st.running_id } }) : toast('Nothing running')}

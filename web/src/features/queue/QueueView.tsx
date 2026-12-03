@@ -12,7 +12,7 @@ import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
-  AliasText, ask, Button, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField,
+  AliasText, ask, Button, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField,
 } from '../../ui';
 import s from './QueueView.module.css';
 
@@ -44,7 +44,7 @@ function Details({ j }: { j: QueueJob }) {
 
 function Running({ j }: { j: QueueJob }) {
   const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && j.elapsed ? Math.min(99, 100 * j.elapsed / j.estimate) : 0;
-  return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; }}>
+  return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}>
     <Group gap="sm" wrap="nowrap">
       <b className="acc">Running</b><span className={s.ellipsis}>{promptOf(j)}</span>
       <span className={`muted ${s.ellipsis}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
@@ -216,9 +216,8 @@ export function QueueView() {
                   e.dataTransfer.effectAllowed = 'copyMove';
                   e.dataTransfer.setData('text/plain', j.id);
                   dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id)));
-                  const n = useSel.getState().sel.size, ghost = document.createElement('div');  // a label beside the cursor: the rows stay visible
-                  ghost.className = s.ghost; ghost.textContent = `${n} job${n > 1 ? 's' : ''}`;
-                  document.body.appendChild(ghost); e.dataTransfer.setDragImage(ghost, -14, -10); setTimeout(() => ghost.remove());
+                  const n = useSel.getState().sel.size;
+                  dragGhost(e, { label: `${n} job${n > 1 ? 's' : ''}` });
                 }}
                 onDragEnd={() => { setDragging(false); setDrop(null); }}>
                 <td><ExpandButton open={open} label="Details" onToggle={() => { const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }} /></td>
@@ -237,7 +236,7 @@ export function QueueView() {
           <Table className={`${s.list} ${s.done}`}>
             <thead><tr><th /><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Took</th><th>At</th></tr></thead>
             <tbody>{d.finished.slice(0, 40).map(j => <Fragment key={j.id}>
-              <tr draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id))); e.dataTransfer.effectAllowed = 'copy'; }}
+              <tr draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id))); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
                 onDoubleClick={() => session().set({ gen: { task: j.id } })}>
                 <td>{j.status === 'done' ? <span className="ok">✓</span> : <span className="warn">✗</span>}</td>
                 <Cells j={j} /><td className="mono">{dur(j.seconds)}</td><td className="mono">{j.finished ? at(j.finished) : ''}</td>

@@ -7,3 +7,4 @@ export * from './molecules';
 export * from './organisms';
 export * from './templates';
 export { toast, toastError, copy } from './notify';
+export { dragGhost } from './dragGhost';

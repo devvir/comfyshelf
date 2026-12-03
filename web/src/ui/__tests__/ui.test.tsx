@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MantineProvider } from '@mantine/core';
-import { AutoButton, ConfirmHost, Dropdown, FormRow, QueueButton, ask, asking } from '..';
+import { AutoButton, ConfirmHost, Dropdown, FormRow, QueueButton, ask, asking, dragGhost } from '..';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null, host: HTMLDivElement;
@@ -73,5 +73,18 @@ describe('ask', () => {
     expect(asking()).toBe(true);
     await act(() => new Promise(r => setTimeout(r, 5)));
     expect(asking()).toBe(false);
+  });
+});
+
+describe('dragGhost', () => {
+  it('drags a miniature beside the cursor, not the image', () => {
+    const img = Object.assign(document.createElement('img'), { src: 'data:,' });
+    Object.defineProperties(img, { complete: { value: true }, naturalWidth: { value: 1024 }, naturalHeight: { value: 1536 } });
+    let ghost: HTMLElement | undefined, at: number[] = [];
+    const e = { dataTransfer: { setDragImage: (el: HTMLElement, x: number, y: number) => { ghost = el; at = [x, y]; } } } as unknown as React.DragEvent;
+    dragGhost(e, { img });
+    const c = ghost!.querySelector('canvas')!;
+    expect([c.style.width, c.style.height]).toEqual(['32px', '48px']);
+    expect(at[0]).toBeLessThan(0);
   });
 });

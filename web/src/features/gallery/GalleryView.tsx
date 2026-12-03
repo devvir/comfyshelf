@@ -6,7 +6,7 @@ import { useSession } from '../../store/session';
 import { dragToComfy, imageUrl } from '../../lib/comfy';
 import { Body } from './Body';
 import { Toolbar, Pager } from './Toolbar';
-import { Button, SelectionBar } from '../../ui';
+import { Button, SelectionBar, dragGhost } from '../../ui';
 import { cardMenu, clickCard, deleteImages, doubleClickCard, selectAll, setFilters } from './actions';
 import { nameImages } from '../names/aliases';
 import { useGallery } from './useGallery';
@@ -50,7 +50,7 @@ export function GalleryView() {
           const i = cardIndex(e), it = g.items[i]; if (!it) return;
           dragToComfy(e, imageUrl(it.id, it.path));
           e.dataTransfer.effectAllowed = 'copy';
-          const img = (e.target as Element).querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20);
+          dragGhost(e, { img: (e.target as Element).querySelector('img') });
         }}
         onMouseDown={e => { if (e.shiftKey && (e.target as Element).closest('[data-i]')) e.preventDefault(); }}>
         {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
