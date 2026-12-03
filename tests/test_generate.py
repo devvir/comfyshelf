@@ -221,6 +221,9 @@ def test_enhance_keeps_the_prompt_and_chains():
     scale = next(n["inputs"] for n in tex.values() if n["class_type"] == "ImageScale")
     assert ks["seed"] == 7 and ks["denoise"] == 0.35 and (scale["width"], scale["height"]) == (1248, 1824)
     assert "ImageUpscaleWithModel" not in {n["class_type"] for n in tex.values()}  # no upscaler: a plain resize
+    one = enhance.build(src, "textures", "x.png", (832, 1216), {"steps": {"textures": {"scale": 1, "upscaler": "4x.pth"}}})
+    kinds = {n["class_type"] for n in one.values()}
+    assert "ImageScale" not in kinds and "ImageUpscaleWithModel" not in kinds and "KSampler" in kinds  # 1×: the pass alone
     assert comfymeta.parse_graph(tex)["prompt_hash"] == m0["prompt_hash"]
     with pytest.raises(generate.GenError):  # a node needing an input we can't give: say so, don't send it broken
         enhance.build(src, "face", "x.png", (8, 8), {"steps": {"face": {"detector": "d"}}}, {"FaceDetailer": {"input": {"required": {"hook": ["DETAILER_HOOK"]}}}})

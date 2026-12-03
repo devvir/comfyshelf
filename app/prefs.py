@@ -29,10 +29,11 @@ class Pref:
     max: float | None = None
     options: tuple = ()
     section: str = ""
+    needs: str = ""    # another setting that must be set for this one to matter (shown disabled until then)
 
 
 PREFS = [  # group: a page of the settings window; section: a heading on it
-    Pref("comfy_url", "ComfyUI", "Address", "url", "http://127.0.0.1:8188", "new tasks, queue, live preview"),
+    Pref("comfy_url", "ComfyUI", "Address", "url", "http://127.0.0.1:8188"),
     Pref("auto_scan_minutes", "Library", "Scan every", "int", 1, "minutes; 0: only by hand", 0, 1440, section="Scan"),
     Pref("min_age_seconds", "Library", "Leave files younger than", "int", 5, "seconds", 0, 3600, section="Scan"),
     Pref("exclude_dirs", "Library", "Folders to skip", "names", [], "names, comma separated; hidden ones always", section="Scan"),
@@ -40,22 +41,22 @@ PREFS = [  # group: a page of the settings window; section: a heading on it
     Pref("sorted_subdir", "Library", "Sorted folder", "folder", "sorted", "in output/; new moves only", section="Move"),
     Pref("sidebar_prompts", "Gallery", "Prompts in the sidebar", "int", 10, "before Show all", 3, 100, section="Sidebar"),
     Pref("category_names", "Gallery", "Names per category", "int", 10, "before Show all", 3, 100, section="Sidebar"),
-    Pref("scores", "Gallery", "Automatic scores", "bool", True, "in the background, lowest priority", section="Scores"),
-    Pref("score_threads", "Gallery", "Threads", "int", 4, "never more than the machine has", 1, 64, section="Scores"),
+    Pref("scores", "Gallery", "Automatic scores", "bool", True, section="Scores"),
+    Pref("score_threads", "Gallery", "Threads", "int", 4, "", 1, 64, section="Scores"),
     Pref("star_cuts", "Gallery", "Star cuts", "cuts", [4.5, 5.2, 5.8, 6.4], "aesthetic score where 2, 3, 4, 5 stars start", section="Scores"),
     Pref("gen_random_count", "New task", "Random seeds", "int", 10, "how many, to start with", 1, 1000, section="Seeds"),
     Pref("gen_range", "New task", "Seed range", "seeds", "1-100", "to start with", section="Seeds"),
-    Pref("enhance_model", "Enhance", "Model", "checkpoint", "", "Does every image, whatever made it", section="Model"),
-    Pref("enhance_loras", "Enhance", "LoRAs", "loras", [], "With that model", section="Model"),
-    Pref("enhance_sampler", "Enhance", "Sampler", "sampler", "dpmpp_2m", "With that model", section="Model"),
-    Pref("enhance_scheduler", "Enhance", "Scheduler", "scheduler", "karras", "With that model", section="Model"),
-    Pref("enhance_steps", "Enhance", "Steps", "int", 25, "With that model", 1, 150, section="Model"),
-    Pref("enhance_cfg", "Enhance", "CFG", "float", 5.0, "With that model", 0, 30, section="Model"),
+    Pref("enhance_model", "Enhance", "Default", "checkpoint", "", section="Model"),
+    Pref("enhance_loras", "Enhance", "LoRAs", "loras", [], section="Sampling", needs="enhance_model"),
+    Pref("enhance_sampler", "Enhance", "Sampler", "sampler", "dpmpp_2m", section="Sampling", needs="enhance_model"),
+    Pref("enhance_scheduler", "Enhance", "Scheduler", "scheduler", "karras", section="Sampling", needs="enhance_model"),
+    Pref("enhance_steps", "Enhance", "Steps", "int", 25, "", 1, 150, section="Sampling", needs="enhance_model"),
+    Pref("enhance_cfg", "Enhance", "CFG", "float", 5.0, "", 0, 30, section="Sampling", needs="enhance_model"),
     Pref("face_denoise", "Enhance", "Denoise", "float", 0.3, "", 0.05, 1, section="Face"),
     Pref("face_add", "Enhance", "Add to prompt", "text", "detailed eyes", section="Face"),
     Pref("textures_denoise", "Enhance", "Denoise", "float", 0.35, "", 0.05, 1, section="Textures"),
     Pref("textures_add", "Enhance", "Add to prompt", "text", "", section="Textures"),
-    Pref("textures_scale", "Enhance", "Scale", "select", 1.5, "", options=(1.25, 1.5, 2.0), section="Textures"),
+    Pref("textures_scale", "Enhance", "Scale", "select", 1.5, "", options=(1.0, 1.25, 1.5, 2.0), section="Textures"),
 ]
 BY_KEY = {p.key: p for p in PREFS}
 KEY = "pref:"

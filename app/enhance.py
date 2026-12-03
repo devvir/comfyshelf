@@ -209,11 +209,12 @@ def _face(g: dict, p: dict, img: list, sampling: dict, o: dict, nodes: dict) -> 
 def _textures(g: dict, p: dict, img: list, sampling: dict, o: dict, size: tuple[int, int]) -> list:
     pos, neg = _conditioning(g, p, o.get("add", ""))
     scale = float(o.get("scale") or defaults("textures")["scale"])
-    w, h = (max(64, round(x * scale / 8) * 8) for x in size)
-    if o.get("upscaler"):
-        m = _new(g, "UpscaleModelLoader", {"model_name": o["upscaler"]})
-        img = _new(g, "ImageUpscaleWithModel", {"upscale_model": m, "image": img})
-    img = _new(g, "ImageScale", {"image": img, "upscale_method": "lanczos", "width": w, "height": h, "crop": "disabled"})
+    if scale != 1:  # 1×: the pass alone, at the image's size
+        w, h = (max(64, round(x * scale / 8) * 8) for x in size)
+        if o.get("upscaler"):
+            m = _new(g, "UpscaleModelLoader", {"model_name": o["upscaler"]})
+            img = _new(g, "ImageUpscaleWithModel", {"upscale_model": m, "image": img})
+        img = _new(g, "ImageScale", {"image": img, "upscale_method": "lanczos", "width": w, "height": h, "crop": "disabled"})
     lat = _new(g, "VAEEncode", {"pixels": img, "vae": p["vae"]})
     ks = _new(g, "KSampler", {"model": p["model"], "positive": pos, "negative": neg, "latent_image": lat, **sampling})
     return _new(g, "VAEDecode", {"samples": ks, "vae": p["vae"]})

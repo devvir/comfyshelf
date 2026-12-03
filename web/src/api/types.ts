@@ -58,7 +58,7 @@ export interface ComfyStatus {
 }
 
 export interface Pref {
-  key: string; group: string; section: string; label: string; kind: string; default: any; hint: string;
+  key: string; group: string; section: string; needs: string; label: string; kind: string; default: any; hint: string;
   min: number | null; max: number | null; options: number[]; value: any;
 }
 

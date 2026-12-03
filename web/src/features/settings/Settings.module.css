@@ -23,3 +23,5 @@
   .hint { grid-column: 1; }
   .panel { padding: 4px 14px 16px; }
 }
+.row[data-off] > label { color: var(--cs-muted); }
+.auto { height: 36px; display: flex; align-items: center; }

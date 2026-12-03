@@ -1,6 +1,6 @@
 // The Workflows tab: ComfyShelf's workflows per model family, what each needs that ComfyUI doesn't have
 // (download link, or pick which of your files it is), the optional LoRAs, and the families not installed.
-import { Alert, Anchor, Button, Code, Group, Paper, Select, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Code, Group, Paper, Text, Title } from '@mantine/core';
 import { put } from '../../api/client';
 import { refresh, useWorkflows } from '../../api/queries';
 import type { FamilyWorkflows, ShelfWorkflow } from '../../api/types';
@@ -8,6 +8,7 @@ import { natural } from '../../lib/format';
 import { TabView, tab } from '../../components/TabView';
 import { toastError } from '../../components/notify';
 import s from './WorkflowsView.module.css';
+import { SearchSelect } from '../../components/SearchSelect';
 
 const Ok = () => <span className="ok">✓</span>, Warn = () => <span className="warn">⚠</span>;
 
@@ -20,7 +21,7 @@ function Download({ url, folder, file }: { url: string | null; folder: string | 
 }
 
 function UseMine({ have, onPick }: { have: string[]; onPick: (f: string) => void }) {
-  return <Select size="xs" w={260} placeholder="or use one of yours…" data={have} value={null} onChange={v => v && onPick(v)} searchable />;
+  return <SearchSelect size="xs" w={260} placeholder="or use one of yours…" data={have} value={null} onChange={v => v && onPick(v)} />;
 }
 
 const save = (fn: () => Promise<unknown>) => fn().then(() => refresh.workflows()).catch(toastError);

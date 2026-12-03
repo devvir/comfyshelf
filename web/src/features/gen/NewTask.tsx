@@ -19,6 +19,7 @@ import { ScopePicker, scopeIds, scopes, type Scope } from '../../components/Scop
 import { useGalleryPage } from '../gallery/useGallery';
 import { usePreviewUrl } from '../preview/LivePreview';
 import s from './NewTask.module.css';
+import { SearchSelect } from '../../components/SearchSelect';
 
 type Seeds = { mode: 'same' | 'random' | 'list'; count: number; spec: string };
 interface Form {
@@ -246,7 +247,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           {tt.missing.length > 0 && <Alert color="red" className={s.full}>Missing: {tt.missing.map(m => m.file).join(', ')} · <Anchor component="button" c="sky.4"
             onClick={() => { set({ gen: null }); ui().set({ tab: 'workflows' }); }}>Workflows</Anchor></Alert>}
           <label className={s.lbl}>Model</label>
-          <Select searchable value={batch && !batchModel ? OWN : tt.model} allowDeselect={false} maxDropdownHeight={420}
+          <SearchSelect value={batch && !batchModel ? OWN : tt.model} allowDeselect={false} maxDropdownHeight={420}
             data={[...(batch ? [{ value: OWN, label: "Each image's own" }] : []),
               ...tt.models.map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))]}
             onChange={v => {
@@ -310,7 +311,7 @@ function SettingField({ x, value, batch, set, onChange }: { x: GenTemplate['sett
   return <>
     <label className={s.lbl}>{x.label}</label>
     {x.type === 'select'
-      ? <Select searchable value={shown ?? null} placeholder={batch ? 'each image\'s own' : undefined} allowDeselect={false}
+      ? <SearchSelect value={shown ?? null} placeholder={batch ? 'each image\'s own' : undefined} allowDeselect={false}
           data={[...new Set([...(x.options || []), ...(value != null && !batch ? [String(value)] : [])])]} onChange={v => v && onChange(v)} />
       : <NumberInput value={shown ?? ''} placeholder={batch ? 'each image\'s own' : undefined} step={x.type === 'int' ? 1 : 0.05} min={0} decimalScale={x.type === 'int' ? 0 : 3}
           onChange={v => onChange(v === '' ? '' : Number(v))} />}

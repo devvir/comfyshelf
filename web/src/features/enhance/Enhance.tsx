@@ -13,6 +13,7 @@ import { toast, toastError } from '../../components/notify';
 import { ScopePicker, scopeIds, scopes, type Scope } from '../../components/Scope';
 import { useGalleryPage } from '../gallery/useGallery';
 import s from './Enhance.module.css';
+import { SearchSelect } from '../../components/SearchSelect';
 
 const blocked = (t: EnhanceInfo) => !t.comfy.ok || !!t.problem || t.missing.some(m => !m.optional);
 
@@ -38,8 +39,8 @@ function StepFields({ st, o, set, size, prefix }: { st: EnhanceStep; o: StepOpts
     {st.step === 'textures' && <>
       <label className={s.lbl}>{prefix}Scale</label><Select value={o.scale} onChange={v => v && set({ ...o, scale: v })} allowDeselect={false}
         data={(st.scales || []).map(k => ({ value: String(k), label: scaled(k) }))} />
-      <label className={s.lbl}>{prefix}Upscaler</label>{st.upscalers?.length ? <Select value={o.upscaler} onChange={v => set({ ...o, upscaler: v })} allowDeselect={false} data={st.upscalers} />
-        : <Text size="sm" c="dimmed">none: plain resize</Text>}
+      {o.scale !== '1' && <><label className={s.lbl}>{prefix}Upscaler</label>{st.upscalers?.length ? <Select value={o.upscaler} onChange={v => set({ ...o, upscaler: v })} allowDeselect={false} data={st.upscalers} />
+        : <Text size="sm" c="dimmed">none: plain resize</Text>}</>}
     </>}
     {st.step === 'face' && (st.detectors?.length || 0) > 1 && <><label className={s.lbl}>{prefix}Detector</label>
       <Select value={o.detector} onChange={v => set({ ...o, detector: v })} allowDeselect={false} data={st.detectors!} /></>}
@@ -84,7 +85,7 @@ function Form({ req, t }: { req: EnhanceRequest; t: EnhanceInfo }) {
         </Alert>}
         {options.length > 1 && <div className={s.full}><ScopePicker value={scope} onChange={setScope} options={options} /></div>}
         <label className={s.lbl}>Model</label><div>
-          <Select value={model} onChange={v => v && setModel(v)} allowDeselect={false} searchable
+          <SearchSelect value={model} onChange={v => v && setModel(v)} allowDeselect={false}
             data={[OWN, ...new Set([...t.models, ...(t.model ? [t.model] : [])])]} />
           <Text size="xs" c="dimmed" mt={2}>{model === OWN ? "Its LoRAs and sampling" : sampled(t)}</Text></div>
         {t.steps.map(st => <StepFields key={st.step} st={st} o={opts[st.step]} set={o => setOpts({ ...opts, [st.step]: o })} size={t.size}
