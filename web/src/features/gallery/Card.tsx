@@ -16,6 +16,7 @@ export const Card = memo(function Card({ it, i, current, picked }: { it: CardT; 
       style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
       <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
       <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>
+      {(it.auto_state === 'queued' || it.auto_state === 'passed') && <span className={s.autoTag} title="Auto enhance">{it.auto_state === 'queued' ? 'enhanced' : 'would pass'}</span>}
       <div className={s.cap}>
         {it.has_meta ? <>
           <div className={s.p}><PromptTag it={it} /> · {it.model_alias || it.model}{loras ? ' | ' + loras : ''}</div>

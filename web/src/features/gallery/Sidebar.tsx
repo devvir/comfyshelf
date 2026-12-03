@@ -11,7 +11,7 @@ import { FilterEntry } from './FilterItems';
 import { clearSel } from './selection';
 import s from './Sidebar.module.css';
 
-export const FIELDS: [keyof Facets, string][] = [['stars', 'Stars'], ['model', 'Model'], ['lora', 'LoRA'], ['steps', 'Steps (S)'], ['cfg', 'CFG'],
+export const FIELDS: [keyof Facets, string][] = [['stars', 'Stars'], ['auto', 'Auto enhance'], ['model', 'Model'], ['lora', 'LoRA'], ['steps', 'Steps (S)'], ['cfg', 'CFG'],
   ['sampler', 'Sampler'], ['scheduler', 'Scheduler'], ['seed', 'Seed (Z)']];
 export const LABELS: Record<string, string> = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
 const SHORT: Record<string, number> = { model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 6 };  // as the server sends them
@@ -40,6 +40,7 @@ function Section({ k, F }: { k: string; F: Facets }) {
   const limit = usePref<number>('sidebar_prompts') ?? 10;
   const sc = F.scores;
   const short = k === 'prompt' ? limit : SHORT[k];
+  if (k === 'auto' && !f.items.length) return null;  // until automatic enhancement has decided something
   return (
     <section>
       <h3 className={s.h}>

@@ -1,14 +1,14 @@
 // The side panel: one image (its prompts and graph load only here), or the task running in ComfyUI.
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
-import { get } from '../../api/client';
-import { useImage, useTask } from '../../api/queries';
+import { get, post } from '../../api/client';
+import { refresh, useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
 import { num, dateTime } from '../../lib/format';
 import { useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
-  AliasText, Button, Clickable, Collapsible, IconButton, KeyValues, Link, Resizer, StarRating, Suggest, Tag, TextBlock, Zoomable, clamp, copy, toast,
+  AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Suggest, Tag, TextBlock, Zoomable, clamp, copy, toast,
   toastError, type KeyValue,
 } from '../../ui';
 import { axisLabel } from '../../lib/compare';
@@ -36,6 +36,23 @@ function Part({ id, title, aside, children }: { id: string; title: string; aside
   const open = !shut.includes(id);
   return <Collapsible title={title} open={open} aside={aside}
     onToggle={() => set({ shutDetail: open ? [...shut, id] : shut.filter(x => x !== id) })}>{children}</Collapsible>;
+}
+
+const AUTO_LABELS: Record<string, string> = {
+  waiting: 'waiting', passed: 'would pass', failed: 'failed', queued: 'enhanced', error: "couldn't queue", skipped: 'skipped' };
+
+/** What automatic enhancement decided for this image, and why; Enhance anyway when it wasn't. */
+function AutoLine({ d }: { d: ImageDetail }) {
+  if (!d.auto_state) return null;
+  const run = async () => {
+    try { const r = await post<{ sent: number }>('/api/auto/run', { image_ids: [d.id] }); toast(r.sent ? 'Auto enhance: queued' : 'Done already'); refresh.queue(); refresh.images(); }
+    catch (e) { toastError(e); }
+  };
+  return <Group gap={6} mb="xs" wrap="nowrap">
+    <Text size="xs" c="dimmed">Auto: <Text span size="xs" c={d.auto_state === 'failed' || d.auto_state === 'error' ? 'red.4' : undefined}>{AUTO_LABELS[d.auto_state] ?? d.auto_state}</Text>
+      {d.auto_reason ? ` · ${d.auto_reason}` : ''}</Text>
+    {['failed', 'passed', 'error', 'waiting'].includes(d.auto_state) && <GhostButton onClick={run}>Enhance anyway</GhostButton>}
+  </Group>;
 }
 
 /** Positive and negative, each under its own small label. */
@@ -88,6 +105,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
   return <>
     <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} />
     <Text size="xs" c="dimmed" mb="sm" title="When it was made · aesthetic score (about 1-10) · prompt match">{facts}</Text>
+    <AutoLine d={d} />
     <Group gap={6} mb="xs">
       <Button tone="primary" disabled={!d.has_meta} title="Or double-click the image" onClick={() => set({ gen: { image: d.id } })}>New task...</Button>
       <Link href={d.file} size="sm">Full size</Link>

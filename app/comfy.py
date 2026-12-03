@@ -136,6 +136,7 @@ class Client:
             "samplers": self.combo("KSampler", "sampler_name"),
             "schedulers": self.combo("KSampler", "scheduler"),
             "loras": files(self.combo("LoraLoaderModelOnly", "lora_name")),
+            "upscalers": files(self.combo("UpscaleModelLoader", "model_name")),
         }
 
     def upload_image(self, path: Path, name: str) -> str:

@@ -8,6 +8,8 @@ from .query import AXIS, COLUMNS, ImageFilter, axis_sql
 SHORT = {"model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 6}  # prompts: a setting; steps and cfg: always all
 TEXT_CUT, NEG_CUT = 160, 120
 KEYS = ["prompt", *COLUMNS, "lora"]
+AUTO_LABELS = {"waiting": "waiting", "passed": "would pass (dry run)", "failed": "failed", "queued": "enhanced",
+               "error": "couldn't queue", "skipped": "skipped"}
 
 
 def _prompt_item(r, alias=None, exact=False) -> dict:
@@ -121,7 +123,7 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False, starsby: str = "
         order = col if key in ("steps", "cfg") else "n DESC, last DESC" if key == "seed" else "last DESC"  # seeds: the most used
         rows = c.execute(f"""SELECT {col} v, COUNT(*) n, MAX(made_at) last FROM images
                              WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {order}""").fetchall()
-        label = {"model": lambda v: al.get(("model", v)), "stars": lambda v: "★" * v if v else "none"}.get(key, lambda v: None)
+        label = {"model": lambda v: al.get(("model", v)), "stars": lambda v: "★" * v if v else "none", "auto": AUTO_LABELS.get}.get(key, lambda v: None)
         out = [{"value": r["v"], "count": r["n"], "label": label(r["v"])} for r in rows]
     if ql:
         out = [o for o in out if ql in str(o["value"]).lower() or ql in str(o.get("label") or "").lower()]

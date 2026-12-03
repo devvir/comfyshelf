@@ -6,7 +6,7 @@ import { seedsOk, tidySeeds } from '../seeds';
 
 const card = (p: Partial<Card>): Card => ({
   id: 1, v: '', thumb: '', file: '', path: '', width: 1, height: 1, model: 'm', model_alias: null, loras: [], seed: 1, steps: 8, cfg: 1,
-  sampler: 's', scheduler: 'k', prompt_hash: 'abcdef0123', prompt_alias: null, has_meta: 1, parse_error: null, stars: 0, auto: null, family: null, family_label: null, ...p,
+  sampler: 's', scheduler: 'k', prompt_hash: 'abcdef0123', prompt_alias: null, has_meta: 1, parse_error: null, stars: 0, auto: null, auto_state: null, family: null, family_label: null, ...p,
 });
 
 describe('compare', () => {

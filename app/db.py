@@ -84,6 +84,14 @@ CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   status     TEXT NOT NULL DEFAULT 'queued',  -- queued | done | error
   error      TEXT
 );
+CREATE TABLE IF NOT EXISTS auto (   -- automatic enhancement: what was decided for each new image (see auto.py)
+  image_id   INTEGER PRIMARY KEY,
+  state      TEXT NOT NULL,              -- waiting | failed | passed (dry run) | queued | error | skipped
+  reason     TEXT,
+  prompt_id  TEXT,                       -- its enhancement's job, once queued
+  at         REAL
+);
+CREATE INDEX IF NOT EXISTS ix_auto_state ON auto(state);
 CREATE TABLE IF NOT EXISTS durations (   -- how long finished ComfyUI jobs took, for estimates
   prompt_id  TEXT PRIMARY KEY,
   model      TEXT,
@@ -120,6 +128,11 @@ def init(path: Path) -> None:
         c.execute("ALTER TABLE images ADD COLUMN gen_sig TEXT")
     if "family" not in cols:  # added with support for other model families; filled by reindex.migrate()
         c.execute("ALTER TABLE images ADD COLUMN family TEXT")
+    sub = {r["name"] for r in c.execute("PRAGMA table_info(submissions)")}
+    if "kind" not in sub:  # what sent the job (task | enhance | auto) and which submit it was part of
+        c.execute("ALTER TABLE submissions ADD COLUMN kind TEXT")
+        c.execute("ALTER TABLE submissions ADD COLUMN batch TEXT")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_sub_batch ON submissions(batch)")
     _no_id_reuse(c)
     sql = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aliases'").fetchone()[0]
     if "CHECK" in sql:  # it only allowed models and LoRAs

@@ -11,6 +11,7 @@ import json
 import random
 import re
 import time
+import uuid
 
 from . import comfy, comfymeta, db, families, workflow
 from . import shelf as shelf_mod
@@ -336,15 +337,16 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
 
 def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -> tuple[int, list[str], str | None]:
     """Queue (row, job) pairs; each job sent to the front goes ahead of the previous ones, so send in reverse
-    to keep the order. Stops at the first refusal. (sent, prompt ids, error)"""
-    sent, ids = 0, []
+    to keep the order. Stops at the first refusal. They make one batch (automatic enhancement ranks within it).
+    (sent, prompt ids, error)"""
+    sent, ids, batch = 0, [], uuid.uuid4().hex
     for row, job in (reversed(jobs) if front else jobs):
         try:
             pid = client.queue_prompt(job["graph"], front=front)
         except comfy.ComfyError as e:
             return sent, ids, str(e)
-        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created) VALUES (?,?,?,?,?)",
-                  (pid, job["sig"], row["id"], job["seed"], time.time()))
+        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch) VALUES (?,?,?,?,?,'task',?)",
+                  (pid, job["sig"], row["id"], job["seed"], time.time(), batch))
         c.commit()
         sent += 1
         ids.append(pid)

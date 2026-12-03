@@ -51,6 +51,17 @@ Right-click an image (or the side panel's image) > **Enhance** > All, Face or Te
 
 The window sets the model, denoise, words added to the prompt (their own encoder, so the prompt stays the same prompt), the seed (the image's), and for Textures the scale and upscaler. Images: this one, the selection, or everything shown (a whole category: filter by it), up to 1000; a batch keeps each image's seed; done ones are skipped. Ctrl+click in the menu (or Ctrl+Enter on the item) queues at once with the defaults (Shift+click: at the top of the queue), unless ComfyUI lacks something: then the window opens and lists it, with download links and where each goes. The image is uploaded to ComfyUI's input folder (`shelf-<hash>.png`, once per image).
 
+### Automatic enhancement
+
+Gear > **Auto enhance** enhances the good ones among new images by itself, so a batch comes back curated. Once an image is scored (the background scorer, on the CPU), it's judged: stars (yours, else predicted), aesthetic and prompt match against their minimums (0: any); in a New task batch, only the best N or top % pass, once the whole batch is done. One that passes gets its steps queued (Face, Textures, and an Upscale step: an upscale model or a plain resize, no diffusion), with this page's own model, sampling and step settings: they start from Enhance's but are never tied to them.
+
+- **Mode**: Off, **Dry run** (marks images, queues nothing: for tuning the minimums), On. Only images seen after you switch it on count; an enhancement's result is never judged.
+- **Images**: from New task only, or every new image (made in ComfyUI directly too; best N and top % apply to New task batches).
+- **Preset**: CPU only (best 2 of a batch, Face and a plain 2× resize), Balanced, GPU fast, GPU quality (slow). A preset sets every setting on the page; change one and it reads Custom.
+- Under the minimums, a line says how many of your last 200 images they'd let through, and why the others wouldn't.
+
+Each decision is kept with its reason: the sidebar's **Auto enhance** filter (enhanced, failed, waiting, would pass, skipped), an "enhanced" tag on cards, and in the side panel the decision with **Enhance anyway**. Giving an image fewer stars than the minimum takes back its enhancement while it still waits in ComfyUI's queue.
+
 ### Model families and the Workflows tab
 
 Every open-weight text-to-image family ComfyUI ships a template for: SDXL (Pony V6, Illustrious, NoobAI), SD 1.5, Flux (dev, schnell, Krea dev), Flux.2 dev, Flux.2 Klein 9B and 4B, Flux 3 Klein, Chroma, Chroma Radiance, Z-Image (turbo, base, NitroFusion2 in 1 or 2 steps), Qwen-Image (v1, 2512), Qwen-Image 2 (2.0, 2.1), Krea 2, AuraFlow (Pony V7), SD 3.5, HiDream (I1 full/dev/fast), HiDream O1, Lumina 2 (NetaYume), NewBie, Anima, ERNIE-Image, Ideogram 4, MiniMax H3, P-H3, MOSS-Image, Lens, Boogu, Mage-Flow, Ming Image, LongCat, Ovis, Kandinsky 5, Capybara, PixelDiT, OmniGen2. Settings are found wherever a workflow keeps them: a single KSampler, or ComfyUI's split nodes (SamplerCustomAdvanced with RandomNoise, KSamplerSelect, BasicScheduler, CFGGuider), FluxGuidance, ModelSampling shift.
@@ -136,6 +147,7 @@ The gear (top right) holds what the app does, a page per part (a sidebar; tabs o
 - **Gallery**: Sidebar: how many prompts it lists, and names per category, before Show all. Scores: on or off, threads (never more than the machine has), the star cuts (aesthetic score where 2, 3, 4 and 5 predicted stars start).
 - **New task**: the random seed count and range it starts with.
 - **Enhance**: Model: the default for every enhancement (Auto: each image's own). Sampling, with that model only: LoRAs on it with a strength each, sampler, scheduler, steps, CFG. Face and Textures: denoise, words added to the prompt; Textures' scale (1× to 2×).
+- **Auto enhance**: mode, which images, a preset; minimums and best of each batch; the steps; the model, sampling, Face, Textures and Upscale settings it uses.
 
 `.env` only says where things are:
 

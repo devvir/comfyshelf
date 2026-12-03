@@ -10,14 +10,14 @@ export interface Card {
   seed: number | null; steps: number | null; cfg: number | null; sampler: string | null; scheduler: string | null;
   prompt_hash: string | null; prompt_alias: string | null;
   has_meta: number; parse_error: string | null;
-  stars: number; auto: number | null; family: string | null; family_label: string | null;
+  stars: number; auto: number | null; auto_state: string | null; family: string | null; family_label: string | null;
 }
 
 /** One image with everything (the side panel). */
 export interface ImageDetail extends Card {
   positive: string | null; negative: string | null; sha256: string; size: number; full_path: string;
   denoise: number | null; made_at: number; aesthetic: number | null; match: number | null; graph_nodes: number;
-  guidance: number | null; shift: number | null; target: string | null;
+  guidance: number | null; shift: number | null; target: string | null; auto_reason: string | null;
 }
 
 export interface ImagesPage { total: number; items: Card[] }
@@ -31,7 +31,7 @@ export interface FacetItem { value: string | number; count: number; label?: stri
 export interface Facet<T = FacetItem> { items: T[]; total: number }
 export interface Facets {
   prompt: Facet<PromptItem>; model: Facet; lora: Facet; steps: Facet; cfg: Facet; seed: Facet;
-  sampler: Facet; scheduler: Facet; stars: Facet;
+  sampler: Facet; scheduler: Facet; stars: Facet; auto: Facet;
   unnamed: number; aliases: string[];
   counts: { total: number; with_meta: number; missing: number };
   scores: { done: number; of: number; status: string } | null;
@@ -59,7 +59,7 @@ export interface ComfyStatus {
 
 export interface Pref {
   key: string; group: string; section: string; needs: string; label: string; kind: string; default: any; hint: string;
-  min: number | null; max: number | null; options: number[]; value: any;
+  min: number | null; max: number | null; options: (number | [string, string])[]; value: any;
 }
 
 // ---------------------------------------------------------------- New task
@@ -92,7 +92,8 @@ export interface EnhanceInfo {
 }
 export interface PrefLora { name: string; strength: number }
 export interface EnhanceSampling { sampler_name: string; scheduler: string; steps: number; cfg: number }
-export interface ComfyOptions { checkpoints: string[]; samplers: string[]; schedulers: string[]; loras: string[] }
+export interface ComfyOptions { checkpoints: string[]; samplers: string[]; schedulers: string[]; loras: string[]; upscalers: string[] }
+export interface AutoPreview { of: number; passed: number; failed: { stars: number; aesthetic: number; match: number }; unscored: number }
 export interface EnhanceResult { sent: number; exists: number; queued: number; failed: number; reasons: string[]; error: string | null; not_sent: number }
 
 // ---------------------------------------------------------------- Queue

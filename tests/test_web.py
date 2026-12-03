@@ -165,6 +165,7 @@ def test_generate_and_preview_endpoints():
             assert c.post("/api/gen/plan", json={**body, "seed_spec": "1-x"}).status_code == 400
             _batch(c, fc)
             _enhance(c, fc, it)
+            _auto(c, fc, it)
     finally:
         srv.shutdown()
 
@@ -228,6 +229,65 @@ def _enhance(c, fc, it):
     assert any(c.get(f"/api/images/{x['id']}").json().get("denoise") == 0.3 for x in made)  # the result files under the same prompt
 
 
+def _idle(c):
+    for _ in range(200):
+        if c.get("/api/comfy/status").json()["ours"] == 0:
+            break
+        time.sleep(0.05)
+    _wait(c)
+
+
+def _auto(c, fc, it):
+    """A New task batch of three: the best one (by aesthetic) gets its face enhanced, the others are marked;
+    the result isn't judged again; your low stars take back a queued enhancement."""
+    from app import auto, context, scores
+    con = db.connect()
+    for k, v in (("auto_best_n", 1), ("auto_min_stars", 0), ("auto_face", True), ("auto_textures", False), ("auto_upscale", False)):
+        prefs.put(k, v)
+    assert c.put("/api/prefs", json={"key": "auto_preset", "value": "balanced"}).json()["value"] == "balanced"
+    assert prefs.get("auto_best_n") == 3 and [p["value"] for p in c.get("/api/prefs").json() if p["key"] == "auto_preset"] == ["balanced"]
+    for k, v in (("auto_best_n", 1), ("auto_min_stars", 0), ("auto_textures", False)):
+        prefs.put(k, v)
+    assert [p["value"] for p in c.get("/api/prefs").json() if p["key"] == "auto_preset"] == [""]  # changed: Custom
+    prefs.put("auto_mode", "on")  # from now on
+    r = c.post("/api/gen/submit", json={"image_id": it["id"], "seed_mode": "list", "seed_spec": "901-903"}).json()
+    assert r["sent"] == 3
+    _idle(c)
+    new = con.execute("SELECT id, sha256 FROM images WHERE made_at >= ? ORDER BY id", (float(db.get_setting(con, auto.SINCE)),)).fetchall()
+    assert len(new) == 3
+    auto.tick(con, context.comfy_client)
+    assert {s for (s,) in con.execute(f"SELECT state FROM auto WHERE image_id IN ({','.join(str(r['id']) for r in new)})")} == {"waiting"}  # no scores yet
+    for r, aes in zip(new, (5.0, 6.5, 5.5)):
+        con.execute("INSERT INTO scores(sha256, model, aesthetic, match, at) VALUES (?,?,?,?,?)", (r["sha256"], scores.MODEL, aes, 25.0, time.time()))
+    con.commit()
+    n = len(fc.received)
+    auto.tick(con, context.comfy_client)
+    got = {r["image_id"]: (r["state"], r["reason"]) for r in con.execute("SELECT * FROM auto WHERE image_id IN (?,?,?)", [r["id"] for r in new])}
+    assert got[new[1]["id"]][0] == "queued" and got[new[0]["id"]] == got[new[2]["id"]] == ("failed", "not in the best 1 of its batch")
+    assert len(fc.received) == n + 1 and any(n["class_type"] == "FaceDetailer" for n in fc.received[-1].values())
+    assert c.get(f"/api/images/{new[0]['id']}").json()["auto_reason"] == "not in the best 1 of its batch"
+    f = {o["value"]: o["count"] for o in c.get("/api/facets").json()["auto"]["items"]}
+    assert f["failed"] == 2 and f["queued"] == 1
+    assert c.get("/api/images", params={"auto": ["failed"]}).json()["total"] == 2
+    _idle(c)
+    auto.tick(con, context.comfy_client)
+    assert con.execute("SELECT COUNT(*) FROM auto WHERE state='skipped' AND reason='an enhancement'").fetchone()[0] == 1  # its result
+    pv = c.get("/api/auto/preview").json()
+    assert pv["of"] > 3 and pv["passed"] + pv["unscored"] + sum(pv["failed"].values()) == pv["of"]
+    # enhance anyway, held in the queue; then 1 star (below the minimum) takes it back
+    prefs.put("auto_min_stars", 3)
+    fc.paused = True
+    try:
+        assert c.post("/api/auto/run", json={"image_ids": [new[0]["id"]]}).json()["sent"] == 1
+        assert con.execute("SELECT state, reason FROM auto WHERE image_id=?", (new[0]["id"],)).fetchone()[:] == ("queued", "by hand")
+        c.post("/api/images/rate", json={"ids": [new[0]["id"]], "stars": 1})
+        assert con.execute("SELECT state, reason FROM auto WHERE image_id=?", (new[0]["id"],)).fetchone()[:] == ("failed", "your 1★ < 3★")
+        assert not fc.pending
+    finally:
+        fc.paused = False
+    prefs.put("auto_mode", None)
+
+
 def test_exact_prompt_inside_a_group_stays_selectable():
     import app.web as web
     from app import context
@@ -275,7 +335,7 @@ def test_live_task_over_websocket():
                 if context.monitor.connected:
                     break
                 time.sleep(0.05)
-            it = c.get("/api/images", params={"meta": "with", "limit": 1}).json()["items"][0]
+            it = c.get("/api/images", params={"meta": "with", "limit": 1, "sort": "old"}).json()["items"][0]  # a plain one, not an enhancement
             assert c.post("/api/gen/submit", json={"image_id": it["id"], "seed_mode": "list", "seed_spec": "777"}).json()["sent"] == 1
             prog = None
             for _ in range(100):

@@ -22,7 +22,8 @@ class Pref:
     key: str
     group: str
     label: str
-    kind: str          # int | float | bool | text | url | names | cuts | seeds | folder | select | checkpoint | sampler | scheduler | loras
+    kind: str          # int | float | bool | text | url | names | cuts | seeds | folder | select (numbers) | choice ((value, label) pairs)
+                       # | checkpoint | sampler | scheduler | upscaler | loras | preset (sets the others on its page: PRESETS)
     default: Any
     hint: str = ""
     min: float | None = None
@@ -57,7 +58,49 @@ PREFS = [  # group: a page of the settings window; section: a heading on it
     Pref("textures_denoise", "Enhance", "Denoise", "float", 0.35, "", 0.05, 1, section="Textures"),
     Pref("textures_add", "Enhance", "Add to prompt", "text", "", section="Textures"),
     Pref("textures_scale", "Enhance", "Scale", "select", 1.5, "", options=(1.0, 1.25, 1.5, 2.0), section="Textures"),
+    # automatic enhancement of good candidates (auto.py): its own settings, starting from Enhance's defaults
+    Pref("auto_mode", "Auto enhance", "Mode", "choice", "", options=(("", "Off"), ("dry", "Dry run: mark only"), ("on", "On")), section="When"),
+    Pref("auto_source", "Auto enhance", "Images", "choice", "tasks", options=(("tasks", "From New task"), ("all", "Every new image")), section="When"),
+    Pref("auto_preset", "Auto enhance", "Preset", "preset", "", options=(("cpu", "CPU only"), ("balanced", "Balanced"), ("gpu_fast", "GPU fast"),
+                                                                       ("gpu_quality", "GPU quality (slow)")), section="When"),
+    Pref("auto_min_stars", "Auto enhance", "Stars at least", "int", 3, "yours, else predicted; 0: any", 0, 5, section="Quality"),
+    Pref("auto_min_aesthetic", "Auto enhance", "Aesthetic at least", "float", 0.0, "0: any", 0, 10, section="Quality"),
+    Pref("auto_min_match", "Auto enhance", "Prompt match at least", "float", 0.0, "0: any", 0, 100, section="Quality"),
+    Pref("auto_best_n", "Auto enhance", "Best of each batch", "int", 0, "0: all that pass", 0, 1000, section="Quality"),
+    Pref("auto_best_pct", "Auto enhance", "Top % of each batch", "int", 0, "0: all that pass", 0, 100, section="Quality"),
+    Pref("auto_face", "Auto enhance", "Face", "bool", True, section="Steps"),
+    Pref("auto_textures", "Auto enhance", "Textures", "bool", True, section="Steps"),
+    Pref("auto_upscale", "Auto enhance", "Upscale", "bool", False, section="Steps"),
+    Pref("auto_front", "Auto enhance", "Queue at the top", "bool", False, section="Steps"),
+    Pref("auto_model", "Auto enhance", "Model", "checkpoint", "", section="Model"),
+    Pref("auto_loras", "Auto enhance", "LoRAs", "loras", [], section="Model", needs="auto_model"),
+    Pref("auto_sampler", "Auto enhance", "Sampler", "sampler", "dpmpp_2m", section="Model", needs="auto_model"),
+    Pref("auto_scheduler", "Auto enhance", "Scheduler", "scheduler", "karras", section="Model", needs="auto_model"),
+    Pref("auto_steps", "Auto enhance", "Steps", "int", 25, "", 1, 150, section="Model", needs="auto_model"),
+    Pref("auto_cfg", "Auto enhance", "CFG", "float", 5.0, "", 0, 30, section="Model", needs="auto_model"),
+    Pref("auto_face_denoise", "Auto enhance", "Denoise", "float", 0.3, "", 0.05, 1, section="Face", needs="auto_face"),
+    Pref("auto_face_add", "Auto enhance", "Add to prompt", "text", "detailed eyes", section="Face", needs="auto_face"),
+    Pref("auto_textures_denoise", "Auto enhance", "Denoise", "float", 0.35, "", 0.05, 1, section="Textures", needs="auto_textures"),
+    Pref("auto_textures_add", "Auto enhance", "Add to prompt", "text", "", section="Textures", needs="auto_textures"),
+    Pref("auto_textures_scale", "Auto enhance", "Scale", "select", 1.5, "", options=(1.0, 1.25, 1.5, 2.0), section="Textures", needs="auto_textures"),
+    Pref("auto_upscale_model", "Auto enhance", "Model", "upscaler", "", section="Upscale", needs="auto_upscale"),
+    Pref("auto_upscale_scale", "Auto enhance", "Scale", "select", 2.0, "", options=(1.5, 2.0, 3.0, 4.0), section="Upscale", needs="auto_upscale"),
 ]
+
+# a preset sets every setting it names; the preset shown is the one all of whose values are in use, else none
+# (Custom). Upscaler '': the best installed one, '-': a plain resize.
+_AUTO = {"auto_min_stars": 3, "auto_min_aesthetic": 0.0, "auto_min_match": 0.0, "auto_best_n": 0, "auto_best_pct": 0,
+         "auto_face": True, "auto_textures": True, "auto_upscale": False, "auto_model": "", "auto_loras": [],
+         "auto_sampler": "dpmpp_2m", "auto_scheduler": "karras", "auto_steps": 25, "auto_cfg": 5.0,
+         "auto_face_denoise": 0.3, "auto_face_add": "detailed eyes", "auto_textures_denoise": 0.35, "auto_textures_add": "",
+         "auto_textures_scale": 1.5, "auto_upscale_model": "", "auto_upscale_scale": 2.0}
+PRESETS = {"auto_preset": {
+    # few images get through, each with the cheapest passes: a face fix and a plain resize
+    "cpu": _AUTO | {"auto_best_n": 2, "auto_textures": False, "auto_upscale": True, "auto_upscale_model": "-"},
+    "balanced": _AUTO | {"auto_best_n": 3, "auto_textures_scale": 1.25, "auto_textures_denoise": 0.3},
+    "gpu_fast": _AUTO,
+    "gpu_quality": _AUTO | {"auto_face_denoise": 0.35, "auto_upscale": True},
+}}
 BY_KEY = {p.key: p for p in PREFS}
 KEY = "pref:"
 
@@ -109,6 +152,14 @@ def check(p: Pref, v: Any) -> Any:
             if (p.min is not None and x < p.min) or (p.max is not None and x > p.max):
                 raise PrefError(f"{p.min:g} to {p.max:g}")
             return x
+        if p.kind == "preset":
+            if v not in PRESETS[p.key]:
+                raise PrefError("one of " + ", ".join(label for _, label in p.options))
+            return v
+        if p.kind == "choice":
+            if v not in [o for o, _ in p.options]:
+                raise PrefError("one of " + ", ".join(label for _, label in p.options))
+            return v
         if p.kind == "select":
             x = float(v)
             if x not in p.options:
@@ -126,8 +177,8 @@ def check(p: Pref, v: Any) -> Any:
             if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", v):
                 raise PrefError("like http://127.0.0.1:8188")
             return v.rstrip("/")
-        if p.kind in ("checkpoint", "sampler", "scheduler"):  # one of ComfyUI's (the window lists them); a checkpoint may be none
-            if not v and p.kind != "checkpoint":
+        if p.kind in ("checkpoint", "sampler", "scheduler", "upscaler"):  # one of ComfyUI's (the window lists them); some may be none
+            if not v and p.kind not in ("checkpoint", "upscaler"):
                 raise PrefError("pick one")
             return v
         if p.kind == "folder":
@@ -164,6 +215,11 @@ def put(key: str, value: Any) -> Any:
     p = BY_KEY.get(key)
     if not p:
         raise PrefError(f"no setting {key}")
+    if p.kind == "preset":  # not kept: it sets the settings it names
+        name = check(p, value)
+        for k, x in PRESETS[key][name].items():
+            put(k, None if x == BY_KEY[k].default else x)
+        return name
     v = p.default if value is None else check(p, value)
     c = db.connect()
     if value is None:
@@ -185,7 +241,14 @@ def on(keys: str | tuple[str, ...], fn: Callable[[Any], None]) -> None:
         _hooks.setdefault(k, []).append(fn)
 
 
+def preset_in_use(key: str) -> str:
+    """The preset whose values are all in use, or '' (Custom)."""
+    vals = _load()
+    return next((name for name, sets in PRESETS[key].items() if all(vals[k] == x for k, x in sets.items())), "")
+
+
 def listing() -> list[dict]:
     """For the settings window: each setting with its value."""
     vals = _load()
-    return [asdict(p) | {"value": vals[p.key], "options": list(p.options)} for p in PREFS]
+    return [asdict(p) | {"value": preset_in_use(p.key) if p.kind == "preset" else vals[p.key],
+                         "options": [list(o) if isinstance(o, tuple) else o for o in p.options]} for p in PREFS]

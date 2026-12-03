@@ -3,7 +3,7 @@
 import { QueryClient, keepPreviousData, useQuery } from '@tanstack/react-query';
 import { get, query } from './client';
 import type {
-  ComfyOptions, ComfyStatus, EnhanceInfo, Facet, Facets, GenTemplate, ImageDetail, ImagesPage, JobState, Models, NavPrompt, Pref,
+  AutoPreview, ComfyOptions, ComfyStatus, EnhanceInfo, Facet, Facets, GenTemplate, ImageDetail, ImagesPage, JobState, Models, NavPrompt, Pref,
   PromptItem, PromptRow, QueueData, WorkflowFile, WorkflowsOverview } from './types';
 
 export const queryClient = new QueryClient({
@@ -29,6 +29,7 @@ export const useFacetValues = (key: string, q: string, unnamed: boolean) =>
     placeholderData: keepPreviousData });
 
 export const useComfyOptions = (on: boolean) => useQuery({ queryKey: ['comfy-options'], queryFn: () => get<ComfyOptions>('/api/comfy/options'), enabled: on, staleTime: 60_000 });
+export const useAutoPreview = (key: unknown[]) => useQuery({ queryKey: ['auto-preview', ...key], queryFn: () => get<AutoPreview>('/api/auto/preview') });
 export const usePrefs = () => useQuery({ queryKey: ['prefs'], queryFn: () => get<Pref[]>('/api/prefs'), staleTime: Infinity });
 /** The settings' values: P.key. */
 export function usePref<T = any>(key: string): T | undefined {

@@ -27,7 +27,9 @@ def stars_sql(by: str = "") -> str:
     return {"me": f"coalesce({MINE}, 0)", "auto": f"coalesce({auto_sql()}, 0)"}.get(by, f"coalesce({MINE}, {auto_sql()}, 0)")
 
 # filter param -> images column (prompt and lora have their own rules below)
-COLUMNS = {"model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed", "sampler": "sampler", "scheduler": "scheduler", "stars": None}  # stars: stars_sql()
+AUTO_STATE = "(SELECT state FROM auto WHERE auto.image_id = images.id)"  # automatic enhancement's decision (auto.py)
+COLUMNS = {"model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed", "sampler": "sampler", "scheduler": "scheduler", "stars": None,  # stars: stars_sql()
+           "auto": AUTO_STATE}
 # what a compare axis counts, per dimension
 AXIS = {**COLUMNS, "lora": "coalesce(lora_names, '')", "prompt": "prompt_hash"}
 
@@ -125,9 +127,10 @@ def parse_seeds(spec: str) -> list[tuple[int, int]]:
 def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), prompt: list[str] = Query(None),
                  steps: list[str] = Query(None), cfg: list[str] = Query(None), seed: list[str] = Query(None),
                  sampler: list[str] = Query(None), scheduler: list[str] = Query(None), stars: list[str] = Query(None),
-                 q: str = "", meta: str = "", missing: bool = False, focus: str = "", starsby: str = "", seeds: str = "") -> ImageFilter:
+                 auto: list[str] = Query(None), q: str = "", meta: str = "", missing: bool = False, focus: str = "", starsby: str = "", seeds: str = "") -> ImageFilter:
     """FastAPI dependency: the filter from the query string."""
-    vals = {"model": model, "lora": lora, "prompt": prompt, "steps": steps, "cfg": cfg, "seed": seed, "sampler": sampler, "scheduler": scheduler, "stars": stars}
+    vals = {"model": model, "lora": lora, "prompt": prompt, "steps": steps, "cfg": cfg, "seed": seed, "sampler": sampler, "scheduler": scheduler, "stars": stars,
+            "auto": auto}
     try:
         ranges = parse_seeds(seeds)
     except ValueError as e:
@@ -138,7 +141,7 @@ def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), 
 # a card needs only these; prompts, the graph and file details load when an image is opened
 def card_cols() -> str:
     return ("id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, "
-            f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto")
+            f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state")
 
 
 def card(r, aliases: dict, prompt_aliases: dict) -> dict:
@@ -151,5 +154,6 @@ def card(r, aliases: dict, prompt_aliases: dict) -> dict:
         "seed": r["seed"], "steps": r["steps"], "cfg": r["cfg"], "sampler": r["sampler"], "scheduler": r["scheduler"],
         "prompt_hash": r["prompt_hash"], "prompt_alias": prompt_aliases.get(r["prompt_hash"] or ""),
         "has_meta": r["has_meta"], "parse_error": r["parse_error"], "stars": r["stars"], "auto": r["auto"],
+        "auto_state": r["auto_state"] if "auto_state" in r.keys() else None,
         "family": r["family"], "family_label": anatomy.label(r["family"]) if r["family"] else None,
     }

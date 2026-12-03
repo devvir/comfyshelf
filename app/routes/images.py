@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from .. import comfymeta, db, facets, naming, prefs
+from .. import auto, comfymeta, context, db, facets, naming, prefs
 from ..scanner import sha256_file
 from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_filter
@@ -52,7 +52,8 @@ def prompt_nav(f: ImageFilter = Depends(image_filter), axis: str = ""):
 @router.get("/api/images/{iid}")
 def image_detail(iid: int):
     c = db.connect()
-    r = c.execute(f"""SELECT *, coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {SCORE('aesthetic')} AS aesthetic, {SCORE('match')} AS match
+    r = c.execute(f"""SELECT *, coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {SCORE('aesthetic')} AS aesthetic, {SCORE('match')} AS match,
+                      (SELECT state FROM auto WHERE image_id=images.id) AS auto_state, (SELECT reason FROM auto WHERE image_id=images.id) AS auto_reason
                       FROM images WHERE id=?""", (iid,)).fetchone()
     if not r:
         raise HTTPException(404)
@@ -60,7 +61,7 @@ def image_detail(iid: int):
     d = card(r, al, pal)
     d.update(positive=r["positive"], positive_g=r["positive_g"], positive_l=r["positive_l"], negative=r["negative"],
              sha256=r["sha256"], size=r["size"], full_path=r["path"], denoise=r["denoise"], made_at=r["made_at"],
-             aesthetic=r["aesthetic"], match=r["match"],
+             aesthetic=r["aesthetic"], match=r["match"], auto_reason=r["auto_reason"],
              graph_nodes=len(json.loads(r["graph_json"])) if r["graph_json"] else 0)
     if r["has_meta"]:  # settings some families have and the index doesn't keep
         try:
@@ -105,6 +106,7 @@ def rate_images(body: RateIn):
     else:
         c.executemany("DELETE FROM ratings WHERE sha256=?", [(h,) for h in shas])
     c.commit()
+    auto.rated(c, body.ids, body.stars, context.comfy_client)
     return {"rated": len(shas), "stars": body.stars}
 
 
