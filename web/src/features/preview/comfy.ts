@@ -1,11 +1,12 @@
 // ComfyUI's running task: cancelling it, and its menu (the live preview, the side panel).
 import { post } from '../../api/client';
 import { refresh } from '../../api/queries';
-import { showMenu, toast, toastError } from '../../ui';
+import { ask, showMenu, toast, toastError } from '../../ui';
 import { session } from '../../store/session';
 
 export async function cancelTask(id: string | null | undefined) {
   if (!id) return toast('Nothing running');
+  if (!await ask({ title: 'Cancel the running task?', message: 'It stops now; its image is lost.', action: 'Cancel task', danger: true, cancel: 'Keep' })) return;
   try { await post('/api/comfy/interrupt', { prompt_id: id }); toast('Task cancelled'); refresh.queue(); } catch (e) { toastError(e); }
 }
 
