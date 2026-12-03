@@ -1,0 +1,61 @@
+// What the gallery shows: the prompts in the filters (for the navigator), the focused prompt (fixed up
+// when it's no longer there), and the page of images.
+import { useEffect, useMemo, useRef } from 'react';
+import { create } from 'zustand';
+import { useImages, usePromptNav } from '../../api/queries';
+import type { Card, NavPrompt } from '../../api/types';
+import { filterQuery, focusOn, useUi } from '../../store/ui';
+import { session } from '../../store/session';
+
+export const pageSize = (mode: string) => mode === 'compare' ? 1000 : 200;
+/** The page shown, and its images (for the keys, menus and the side panel). */
+export const useGalleryPage = create<{ page: number; items: Card[]; nav: NavPrompt[]; total: number }>(() => ({ page: 0, items: [], nav: [], total: 0 }));
+export const galleryItems = () => useGalleryPage.getState().items;
+
+export function useGallery() {
+  const u = useUi();
+  const page = useGalleryPage(p => p.page);
+  const cmp = u.mode === 'compare';
+  const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.meta, u.starsby, u.seeds]);
+  const nav = usePromptNav(filters, cmp ? u.x.join(',') : '');
+  const navList = useMemo(() => (nav.data || []).filter(p => !cmp || p.span >= 2), [nav.data, cmp]);
+  const focus = u.focus[u.mode];
+  const valid = !!nav.data && !nav.isPlaceholderData && (focus === '' ? true : focus !== null && navList.some(p => p.hash === focus));
+
+  // a prompt no longer listed falls back: gallery to All, compare to its first prompt (also the first time).
+  // Compare takes that prompt's own axes once; if those leave it out too, the next one is taken as it is.
+  const fixed = useRef(false);
+  useEffect(() => {
+    if (!nav.data || nav.isPlaceholderData) return;
+    if (valid) { fixed.current = false; return; }
+    const to = cmp ? navList[0]?.hash || '' : '';
+    if (!fixed.current && cmp) { fixed.current = true; focusOn({ focus: to }); }
+    else useUi.getState().set({ focus: { ...useUi.getState().focus, [u.mode]: to } });
+  }, [nav.data, nav.isPlaceholderData, valid, cmp, navList, u.mode]);
+
+  const size = pageSize(u.mode);
+  const params = useMemo(() => ({ ...filters, focus: focus || '', sort: u.sort, limit: size, offset: page * size }), [filters, focus, u.sort, size, page]);
+  const images = useImages(params, valid);
+
+  // new filters, focus, order: the first page, nothing selected
+  const key = JSON.stringify([filters, focus, u.sort, u.mode]);
+  const lastKey = useRef(key);
+  useEffect(() => {
+    if (lastKey.current === key) return;
+    lastKey.current = key;
+    useGalleryPage.setState({ page: 0 });
+    session().set({ picked: new Set(), anchor: null });
+  }, [key]);
+  useEffect(() => { session().set({ picked: new Set() }); }, [page]);
+
+  // past the last page (images deleted): the last one there is
+  const total = images.data?.total ?? 0;
+  useEffect(() => {
+    if (images.data && page > 0 && page * size >= total) useGalleryPage.setState({ page: Math.max(0, Math.ceil(total / size) - 1) });
+  }, [images.data, page, size, total]);
+
+  const items: Card[] = useMemo(() => images.data?.items ?? [], [images.data]);
+  useEffect(() => { useGalleryPage.setState({ items, total }); }, [items, total]);
+  useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
+  return { items, total, navList, focus, page, size, loading: nav.isFetching || images.isFetching || !valid, error: nav.error || images.error };
+}

@@ -1,0 +1,7 @@
+.bar { width: 6px; cursor: col-resize; touch-action: none; background: var(--cs-line); border-inline: 2px solid var(--cs-panel); flex: none; }
+.bar:hover, .bar:focus-visible, .bar[data-drag] { background: var(--cs-acc); outline: none; }
+.corner {
+  position: absolute; left: 0; top: 0; width: 18px; height: 18px; cursor: nwse-resize; z-index: 2; touch-action: none;
+  border-left: 3px solid #5a6270; border-top: 3px solid #5a6270; border-top-left-radius: 12px;
+}
+.corner:hover, .corner:focus-visible, .corner[data-drag] { border-color: var(--cs-acc); outline: none; }

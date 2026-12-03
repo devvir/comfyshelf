@@ -9,7 +9,7 @@ Index, browse and sort ComfyUI images by the settings that made them.
 
   Each mode remembers its own prompt, and in Compare each prompt its own axes (All uses the general ones, also the start for a prompt not set yet). Next to the navigator: back to All, copy the hash, "Filter by this prompt". The side panel shows the image's prompt hash: click it to show that prompt, or type a hash (6+ characters, `#` optional) in the search box. Its image and the live preview zoom and pan: wheel or pinch to zoom, drag to pan, −/+/Reset in the corner on hover (keys `+`, `-`, `0` in the side panel).
   Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a list searched on the server. Seeds show the six most used, and a box takes any others as seeds and ranges (`2-8,100,2300-2400`), together with the picked ones. Double-click a prompt (or press F2 on it) to name it. Prompts without an alias are marked "unnamed" and counted at the top of the Prompt filter. The sidebar is resizable.
-  The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu: show only this prompt, model, LoRA, seed…, name the prompts of the selected images, copy, delete. Delete moves files to `.trash/` in the images folder, and only files that are still the version shown on the page. Image ids are never reused and image URLs carry the file's hash, so a cached thumbnail can't show a different image.
+  The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu, its groups in submenus beside it like a file manager's: New task, Enhance (All, Face, Textures), Show only (this prompt, model, LoRA, seed…), Prompt (name the selected images' prompts, copy), then open, copy the path, delete. Delete moves files to `.trash/` in the images folder, and only files that are still the version shown on the page. Image ids are never reused and image URLs carry the file's hash, so a cached thumbnail can't show a different image.
   **Prompt categories**: an alias "category/name" (e.g. `outdoors/park`) puts the name in a category; the bare category (`outdoors`) is its main name. In the Prompt filter a category is one entry: picking it filters by all its names and opens it; its arrow only opens or closes it (several can stay open, to pick names across categories). Open, it lists its names (10, then "Show all"), picked like any entry. The All list and the Prompts tab group names the same way. Renaming a category (double-click or F2 on it, or its field in the Prompts tab) renames every name in it. Folders follow: `outdoors/park` is a folder inside `outdoors`. The sidebar shows 10 prompts.
   **New task keys**: Ctrl+Enter queues at the end, Shift+Enter at the top (like ComfyUI), focus staying where it is: pick the next model, queue again.
   **Naming prompts ahead**: in the Queue, name a waiting job's prompt (right-click, the selection bar or the job's details); its images arrive already named.
@@ -39,14 +39,17 @@ From any image (double-click, right-click, or the side panel), any prompt (right
 - **LoRAs**: the family's optional speed/quality LoRAs, on or off (SDXL: DMD2; Chroma: Hyper low-step and rescaled CFG; Flux: Turbo Alpha; Flux.2: Turbo; Qwen-Image: Lightning v1 and 2512; Anima: Turbo).
 - **Seeds**: the same seed, N random, or a range like `1-100, 250`.
 
+**Several images at once**: right-click a selection > New task for N images, or pick Images: Selected / All shown in the window (a whole category: filter by it). Each image keeps its own prompt and size (at a new family's native area when the model's family differs); model, settings and LoRAs are each image's own unless set for all (a LoRA: own / on / off); the seed options apply to each image ("same" keeps each one's seed: the same images with another model). Up to 1000 jobs at once; images that can't be done are counted, with why.
+
 ### Enhance
 
-Right-click an image (or the side panel's image) > **Enhance** > Face or Textures: a light second pass over the image itself, with its own model, LoRAs, prompt, sampler, steps and CFG. The result files under the same prompt.
+Right-click an image (or the side panel's image) > **Enhance** > All, Face or Textures: a light second pass over the image itself, with its own model, LoRAs, prompt, sampler, steps and CFG. The result files under the same prompt.
 
 - **Face**: Impact Pack's FaceDetailer finds the faces (Impact Subpack's YOLO detector, `face_yolov8m.pt`) and redraws each larger. Denoise 0.3, "detailed eyes" added to the prompt.
 - **Textures**: an upscale model (4x-UltraSharp first, else a plain resize) to 1.25, 1.5 or 2× the size, then a pass at denoise 0.35 over the whole image. Built-in nodes only.
+- **All**: every standard enhancement in one job, one after the other (Face, then Textures), each with its own settings in the window.
 
-The window sets denoise, words added to the prompt (their own encoder, so the prompt stays the same prompt), the seed (the image's), and for Textures the scale and upscaler. Images: this one, the selection, or everything shown (a whole category: filter by it), up to 1000; a batch keeps each image's seed; done ones are skipped. Ctrl+click in the menu queues at once with the defaults (Shift+click: at the top of the queue), unless ComfyUI lacks something: then the window opens and lists it, with download links and where each goes. The image is uploaded to ComfyUI's input folder (`shelf-<hash>.png`, once per image).
+The window sets denoise, words added to the prompt (their own encoder, so the prompt stays the same prompt), the seed (the image's), and for Textures the scale and upscaler. Images: this one, the selection, or everything shown (a whole category: filter by it), up to 1000; a batch keeps each image's seed; done ones are skipped. Ctrl+click in the menu (or Ctrl+Enter on the item) queues at once with the defaults (Shift+click: at the top of the queue), unless ComfyUI lacks something: then the window opens and lists it, with download links and where each goes. The image is uploaded to ComfyUI's input folder (`shelf-<hash>.png`, once per image).
 
 ### Model families and the Workflows tab
 
@@ -87,9 +90,9 @@ mkdir -p data             # so it is owned by you, not root
 docker compose up -d --build
 ```
 
-Open http://localhost:8765. The container uses host networking, so it reaches a ComfyUI that only listens on 127.0.0.1, while its own page is served on 127.0.0.1 only.
+Open http://localhost:8765. Two containers: `comfyshelf` (the API: scanning, moving, the database, ComfyUI) and `web` (the page, served by Vite from `web/`, passing `/api` on to the API). Both use host networking, so they reach a ComfyUI that only listens on 127.0.0.1, and serve on 127.0.0.1 only.
 
-**Updating:** `git pull`. The container runs the code straight from the repo's `app/` folder and the server restarts itself when a file changes; for the page, refresh the browser. Only a change to `requirements.txt` or the Dockerfile needs `docker compose up -d --build` (the live preview's websocket added one: rebuild once). A restart stops a running scan or move; each file's move and database update happen together, so just press the button again.
+**Updating:** `git pull`. Both containers run the code straight from the repo: the API restarts itself when a file in `app/` changes, and the page updates in place (hot reload) when one in `web/` does. A change to `web/package.json` needs `docker compose restart web` (it installs the new packages on start); one to `requirements.txt` or the Dockerfile, `docker compose up -d --build`. A restart stops a running scan or move; each file's move and database update happen together, so just start it again.
 
 New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now). The move icon's **Preview** shows the plan in the log, **Move now** applies it; or let each scan move (Settings).
 
@@ -108,7 +111,8 @@ docker compose exec comfyshelf python -m app reparse   # re-read metadata from t
 ```bash
 python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 export COMFYUI_DIR=$HOME/ComfyUI APP_DATA_DIR=./data
-python -m app serve        # or: scan, move --dry-run, move, undo BATCH
+python -m app serve        # the API on 127.0.0.1:8764; or: scan, move --dry-run, move, undo BATCH
+cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765 (Node 20+)
 ```
 
 ## How the pieces behave
@@ -140,7 +144,8 @@ The gear (top right) holds what the app does; each change is saved and applies a
 |---|---|---|
 | `COMFYUI_DIR` | required | ComfyUI's folder, mounted at `/comfyui`: images from `output/` (recursively), workflows in `user/default/workflows/shelf/` |
 | `DATA_DIR` | `./data` | sqlite database (settings included) and thumbnail cache |
-| `PORT` | `8765` | served on 127.0.0.1 only |
+| `PORT` | `8765` | the page, served on 127.0.0.1 only |
+| `API_PORT` | `8764` | the API (the page passes `/api` to it) |
 | `PUID` / `PGID` | `1000` | the container runs as this user, so files stay yours |
 
 If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder and set `SCAN_DIRS` to it in `docker-compose.yml`. Moving from the old `IMAGES_DIR` setting needs no rescan: the stored paths follow.
@@ -153,11 +158,12 @@ If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder
 
 ## Code
 
-Backend: `app/routes/` (one FastAPI router per area), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, how they're told apart, optional LoRAs), `app/recipes/` (each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks), `app/queue.py` (the Queue tab: moving jobs, estimates), `app/scores.py` (automatic scores). Frontend: plain ES modules in `app/static/js/` (`main.js` starts it), styles in `app/static/css/app.css`, no build step.
+Backend: `app/routes/` (one FastAPI router per area), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, how they're told apart, optional LoRAs), `app/recipes/` (each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks), `app/queue.py` (the Queue tab: moving jobs, estimates), `app/scores.py` (automatic scores). Frontend (`web/`): React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). One folder per part in `src/features/` (gallery, detail, preview, gen, enhance, settings, queue, models, workflows, prompts, names, shell); shared pieces in `src/components/` (the context menu, selection bar, zoomable image, resize handles, the image scope picker...) and `src/lib/` (formatting, compare-table values, seeds).
 
 ## Tests
 
 ```bash
 pip install -r requirements-dev.txt && python -m pytest -q
+cd web && npm test && npm run typecheck
 python -m tests.samples demo_images   # a folder of fake ComfyUI PNGs to play with
 ```

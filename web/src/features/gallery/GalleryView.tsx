@@ -1,0 +1,67 @@
+// The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
+import { useEffect, useRef, useState } from 'react';
+import { Button, Group } from '@mantine/core';
+import { useUi } from '../../store/ui';
+import { useSession } from '../../store/session';
+import { dragToComfy, imageUrl } from '../../lib/comfy';
+import { Body } from './Body';
+import { Toolbar, Pager } from './Toolbar';
+import { SelectionBar } from '../../components/SelectionBar';
+import { cardMenu, clickCard, deleteImages, doubleClickCard, setFilters } from './actions';
+import { nameImages } from '../names/aliases';
+import { useGallery } from './useGallery';
+import s from './GalleryView.module.css';
+
+const cardIndex = (e: React.SyntheticEvent) => {
+  const el = (e.target as Element).closest<HTMLElement>('[data-i]');
+  return el ? +el.dataset.i! : -1;
+};
+
+/** Blurred while loading, but only after a moment: fast answers don't flicker. */
+function useSlow(on: boolean, ms = 120) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { if (!on) { setSlow(false); return; } const t = setTimeout(() => setSlow(true), ms); return () => clearTimeout(t); }, [on, ms]);
+  return slow;
+}
+
+export function GalleryView() {
+  const g = useGallery();
+  const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb);
+  const filtered = useUi(u => Object.keys(u.f).length > 0 || !!u.q);
+  const picked = useSession(s => s.picked);
+  const slow = useSlow(g.loading);
+  const tools = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null);
+  useEffect(() => {  // the compare table's headers stick below the toolbar
+    const el = tools.current; if (!el) return;
+    const ro = new ResizeObserver(() => view.current?.style.setProperty('--toolbar-h', el.offsetHeight + 'px'));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const sel = g.items.filter(x => picked.has(x.id));
+  return (
+    <section ref={view} className={s.view} data-scroll data-loading={g.loading || undefined} style={{ '--thumb': thumb + 'px' } as React.CSSProperties}>
+      <div className={s.bar} />
+      <div ref={tools} className={s.tools}><Toolbar nav={g.navList} focus={g.focus} total={g.total} size={g.size} /></div>
+      <div className={s.gal} data-gallery data-slow={slow || undefined}
+        onClick={e => { const i = cardIndex(e); if (i >= 0) clickCard(i, e); }}
+        onDoubleClick={e => { const i = cardIndex(e); if (i >= 0) doubleClickCard(i); }}
+        onContextMenu={e => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); cardMenu(i, e.clientX, e.clientY); } }}
+        onDragStart={e => {  // a card dragged out (onto ComfyUI: its workflow) carries the full image, named as on disk
+          const i = cardIndex(e), it = g.items[i]; if (!it) return;
+          dragToComfy(e, imageUrl(it.id, it.path));
+          e.dataTransfer.effectAllowed = 'copy';
+          const img = (e.target as Element).querySelector('img'); if (img) e.dataTransfer.setDragImage(img, 20, 20);
+        }}
+        onMouseDown={e => { if (e.shiftKey && (e.target as Element).closest('[data-i]')) e.preventDefault(); }}>
+        {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
+          : !g.loading && <div className={s.empty}>No images{filtered ? <> match these filters<br /><br />
+            <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : '. Run a scan.'}</div>}
+        {g.total > g.size && <Group justify="center" mt="lg"><Pager total={g.total} size={g.size} /></Group>}
+      </div>
+      {sel.length > 0 && <SelectionBar count={sel.length} actions={[
+        { label: 'Name prompts...', run: () => nameImages(sel) },
+        { label: 'Delete...', danger: true, run: () => deleteImages(sel) },
+        { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]} />}
+    </section>
+  );
+}

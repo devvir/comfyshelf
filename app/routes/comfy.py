@@ -12,6 +12,7 @@ router = APIRouter()
 
 class GenIn(BaseModel):
     image_id: int | None = None
+    image_ids: list[int] | None = None  # a batch: each image keeps its own prompt and size (and what isn't set for all)
     task_id: str | None = None  # a ComfyUI task (e.g. the running one) instead of an image
     model: str | None = None
     workflow: str | None = None  # "own" (the image's) or a shelf workflow of the model's family
@@ -134,6 +135,10 @@ def gen_template(image: int | None = None, prompt: str | None = None, task: str 
 def gen_plan(body: GenIn):
     def run():
         c = db.connect()
+        if body.image_ids:
+            p = generate.plan_many(c, body.image_ids, body.model_dump(), context.comfy_client, context.shelf)
+            return {"send": p["send"], "seeds": [], "exist": p["exist"], "exist_seeds": [], "queued": p["queued"], "edits": [],
+                    "images": len(p["plans"]), "failed": p["failed"], "reasons": p["reasons"]}
         p = generate.plan(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client, context.shelf)
         return {"send": len(p["send"]), "seeds": [j["seed"] for j in p["send"][:30]], "exist": len(p["exist"]),
                 "exist_seeds": p["exist"][:30], "queued": len(p["queued"]), "edits": p["edits"]}
@@ -144,19 +149,17 @@ def gen_plan(body: GenIn):
 def gen_submit(body: GenIn):
     def run():
         c = db.connect()
+        if body.image_ids:
+            return generate.submit_many(c, body.image_ids, body.model_dump(), context.comfy_client, context.shelf)
         return generate.submit(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client, context.shelf)
     return _errors(run)
 
 
 class EnhanceIn(BaseModel):
     image_ids: list[int]
-    kind: str                   # face | textures
+    kind: str                   # face | textures | all
     seed: int | None = None     # None (and always in a batch): each image's own
-    denoise: float | None = None
-    add: str = ""               # words added to the prompt
-    scale: float | None = None  # textures
-    upscaler: str | None = None
-    detector: str | None = None
+    steps: dict[str, dict] = {} # per step: denoise, add (words added to the prompt); face: detector; textures: scale, upscaler
     front: bool = False
 
 

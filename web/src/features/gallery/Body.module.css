@@ -1,0 +1,14 @@
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--thumb), 1fr)); gap: 12px; }
+.group { margin: 20px 0 8px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; }
+.group small { color: var(--cs-muted); font-weight: 400; }
+.matrix { border-collapse: collapse; }
+.matrix th {
+  position: sticky; top: var(--toolbar-h, 0px); z-index: 1; padding: 6px; text-align: left;
+  background: var(--mantine-color-body); font: 600 12px var(--cs-mono); color: var(--cs-acc);
+}
+.matrix td { vertical-align: top; padding: 10px 4px; }
+.matrix th.r { position: sticky; left: -16px; vertical-align: top; padding-top: 16px; min-width: 180px; max-width: 240px; white-space: normal; overflow-wrap: anywhere; }
+/* one row per value: a line, and every other row a shade lighter, so each starts clearly */
+.matrix tbody tr > * { border-top: 1px solid #232832; }
+.matrix tbody tr:nth-child(odd) > td, .matrix tbody tr:nth-child(odd) > th.r { background: #12161c; }
+.cell { display: grid; gap: 6px; width: var(--thumb); }

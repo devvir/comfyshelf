@@ -163,14 +163,30 @@ def test_generate_and_preview_endpoints():
             fc.preview_enabled = False
             assert "publish_last_preview" in c.get("/api/comfy/preview").json()["detail"]
             assert c.post("/api/gen/plan", json={**body, "seed_spec": "1-x"}).status_code == 400
+            _batch(c, fc)
             _enhance(c, fc, it)
     finally:
         srv.shutdown()
 
 
+def _batch(c, fc):
+    ids = c.get("/api/images/ids", params={"meta": "with"}).json()["ids"][:3]
+    same = c.post("/api/gen/plan", json={"image_ids": ids, "seed_mode": "same"}).json()
+    assert same["images"] == 3 and same["send"] + same["queued"] == 0 and same["exist"] == 3  # each one's own seed: they exist
+    body = {"image_ids": ids + [999999], "seed_mode": "random", "count": 2, "settings": {"steps": 5}}
+    p = c.post("/api/gen/plan", json=body).json()
+    assert p["send"] == 6 and p["failed"] == 1 and p["reasons"] == ["no ComfyUI workflow"]
+    n = len(fc.received)
+    r = c.post("/api/gen/submit", json=body).json()
+    assert r["sent"] == 6 and len(fc.received) == n + 6
+    steps = {n["inputs"]["steps"] for g in fc.received[-6:] for n in g.values() if n["class_type"] == "KSampler" and "steps" in n["inputs"]}
+    assert steps == {5}  # set for all
+
+
 def _enhance(c, fc, it):
     t = c.get("/api/enhance/face", params={"image": it["id"]}).json()
-    assert t["missing"] == [] and t["detectors"] == ["bbox/face_yolov8m.pt"] and t["denoise"] == 0.3 and t["seed"] == it["seed"]
+    assert t["missing"] == [] and t["steps"][0]["detectors"] == ["bbox/face_yolov8m.pt"] and t["steps"][0]["denoise"] == 0.3 and t["seed"] == it["seed"]
+    assert [st["step"] for st in c.get("/api/enhance/all", params={"image": it["id"]}).json()["steps"]] == ["face", "textures"]
     fc.impact, fc.upscalers = False, []
     assert [m["name"] for m in c.get("/api/enhance/face", params={"image": it["id"]}).json()["missing"]] == \
         ["ComfyUI Impact Pack", "ComfyUI Impact Subpack", "face_yolov8m.pt"]
@@ -178,9 +194,9 @@ def _enhance(c, fc, it):
     assert [m["name"] for m in up] == ["4x-UltraSharp"] and up[0]["optional"]  # it works without: a plain resize
     assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face"}).status_code == 400
     fc.impact = True
-    r = c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "add": "detailed eyes"}).json()
+    r = c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()
     assert r["sent"] == 1 and len(fc.uploads) == 1
-    assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "add": "detailed eyes"}).json()["queued"] == 1
+    assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()["queued"] == 1
     shown = c.get("/api/images/ids", params={"meta": "with"}).json()
     ids = shown["ids"][:3]
     r = c.post("/api/enhance", json={"image_ids": ids, "kind": "textures", "seed": 5}).json()

@@ -1,0 +1,2 @@
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+.main { min-height: 0; display: flex; overflow: hidden; }

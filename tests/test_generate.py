@@ -208,7 +208,7 @@ def test_enhance_keeps_the_prompt_and_chains():
     from tests.fake_comfy import FACE_DETAILER
     src = graph()
     spec = {"FaceDetailer": {"name": "FaceDetailer", "input": {"required": FACE_DETAILER}}}
-    face = enhance.build(src, "face", "shelf-a.png", (832, 1216), {"detector": "bbox/face_yolov8m.pt", "add": "detailed eyes"}, spec)
+    face = enhance.build(src, "face", "shelf-a.png", (832, 1216), {"steps": {"face": {"detector": "bbox/face_yolov8m.pt"}}}, spec)
     fd = next(n["inputs"] for n in face.values() if n["class_type"] == "FaceDetailer")
     assert fd["denoise"] == 0.3 and fd["seed"] == 123456 and fd["steps"] == 8 and fd["guide_size"] == 1024 and fd["max_size"] == 1024
     assert fd["wildcard"] == "" and fd["sam_detection_hint"] == "center-1" and fd["cycle"] == 1  # ComfyUI's defaults
@@ -216,11 +216,16 @@ def test_enhance_keeps_the_prompt_and_chains():
     assert "KSampler" not in kinds and "EmptyLatentImage" not in kinds and "LoadImage" in kinds  # the old start is gone
     m0, m1 = comfymeta.parse_graph(src), comfymeta.parse_graph(face)
     assert m1["prompt_hash"] == m0["prompt_hash"] and m1["loras"] == m0["loras"] and m1["model"] == m0["model"] and m1["denoise"] == 0.3
-    tex = enhance.build(face, "textures", "shelf-b.png", (832, 1216), {"upscaler": None, "seed": 7})  # an enhanced image again
+    tex = enhance.build(face, "textures", "shelf-b.png", (832, 1216), {"seed": 7, "steps": {"textures": {"upscaler": None}}})  # an enhanced image again
     ks = next(n["inputs"] for n in tex.values() if n["class_type"] == "KSampler")
     scale = next(n["inputs"] for n in tex.values() if n["class_type"] == "ImageScale")
     assert ks["seed"] == 7 and ks["denoise"] == 0.35 and (scale["width"], scale["height"]) == (1248, 1824)
     assert "ImageUpscaleWithModel" not in {n["class_type"] for n in tex.values()}  # no upscaler: a plain resize
     assert comfymeta.parse_graph(tex)["prompt_hash"] == m0["prompt_hash"]
     with pytest.raises(generate.GenError):  # a node needing an input we can't give: say so, don't send it broken
-        enhance.build(src, "face", "x.png", (8, 8), {"detector": "d"}, {"FaceDetailer": {"input": {"required": {"hook": ["DETAILER_HOOK"]}}}})
+        enhance.build(src, "face", "x.png", (8, 8), {"steps": {"face": {"detector": "d"}}}, {"FaceDetailer": {"input": {"required": {"hook": ["DETAILER_HOOK"]}}}})
+    both = enhance.build(src, "all", "x.png", (832, 1216), {"steps": {"face": {"detector": "d"}, "textures": {"denoise": 0.2}}}, spec)
+    fd = next(k for k, n in both.items() if n["class_type"] == "FaceDetailer")
+    up = next(n["inputs"] for n in both.values() if n["class_type"] == "ImageScale")
+    ks = next(n["inputs"] for n in both.values() if n["class_type"] == "KSampler")
+    assert up["image"] == [fd, 0] and ks["denoise"] == 0.2  # face first, its image into the textures pass

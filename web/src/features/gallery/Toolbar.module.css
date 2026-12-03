@@ -1,0 +1,9 @@
+.tools { color: var(--cs-muted); }
+.sp { flex: 1; }
+.total { color: var(--cs-ink); }
+.axis { font-weight: 600; }
+.cur { font: 12.5px var(--cs-mono); min-width: 150px; }
+.cur small { color: var(--cs-muted); }
+.pick { display: block; width: 100%; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+.pick:hover { background: var(--cs-panel2); }
+.pick[data-on] { color: var(--cs-acc); }

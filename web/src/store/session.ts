@@ -1,0 +1,39 @@
+// What lives only while the page is open: the gallery's selection and current card, the side panel,
+// which window is open.
+import { create } from 'zustand';
+import type { Card } from '../api/types';
+
+export type DetailTarget = { kind: 'image'; id: number } | { kind: 'task'; id: string } | null;
+export type GenSource = { image?: number; prompt?: string; task?: string; images?: number[] };
+export interface EnhanceRequest { kind: 'face' | 'textures' | 'all'; it: Card; sel: Card[]; now: 'end' | 'top' | null }
+export interface AliasRequest { hashes: string[]; current: string; text: string; save: (alias: string) => Promise<{ alias: string | null }> }
+
+interface Session {
+  picked: Set<number>;       // selected cards (ids)
+  anchor: number | null;     // where a Shift+click or Shift+arrow range starts (card index)
+  current: number | null;    // the outlined card (id): arrows move it, the side panel shows it
+  detail: DetailTarget;
+  gen: GenSource | null;
+  enhance: EnhanceRequest | null;
+  settings: boolean;
+  alias: AliasRequest | null;
+  list: { key: string; unnamed: boolean } | null;  // a filter's "All values" window
+  log: boolean;
+  preview: { open: boolean; closedByUser: boolean };
+  set: (p: Partial<Session>) => void;
+}
+
+export const useSession = create<Session>()(set => ({
+  picked: new Set(), anchor: null, current: null, detail: null,
+  gen: null, enhance: null, settings: false, alias: null, list: null, log: false,
+  preview: { open: false, closedByUser: false },
+  set: p => set(p),
+}));
+export const session = () => useSession.getState();
+
+/** A window is open over the page: the page's own keys stay quiet. */
+export const windowOpen = (s = session()) => !!(s.gen || s.enhance || s.settings || s.alias || s.list);
+
+export function openPreview() { session().set({ preview: { open: true, closedByUser: false } }); }
+export function closePreview() { session().set({ preview: { open: false, closedByUser: true } }); }
+export function autoOpenPreview() { const p = session().preview; if (!p.open && !p.closedByUser) openPreview(); }

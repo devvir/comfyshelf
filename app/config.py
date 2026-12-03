@@ -17,7 +17,7 @@ class Settings:
     scan_dirs: list[Path] = field(default_factory=list)
     # sqlite database + thumbnail cache
     data_dir: Path = Path("/data")
-    port: int = 8765
+    port: int = 8764  # the API; the page is served by the web app (PORT)
     host: str = "0.0.0.0"
     # ComfyUI's folder (inside the container: the mounted /comfyui); None when only SCAN_DIRS is set
     comfy_dir: Path | None = None
@@ -45,7 +45,7 @@ def load() -> Settings:
     s = Settings(
         scan_dirs=[Path(p) for p in _list(os.environ.get("SCAN_DIRS"), default_scan)],
         data_dir=Path(os.environ.get("DATA_DIR_IN_CONTAINER") or os.environ.get("APP_DATA_DIR") or "/data"),
-        port=int(os.environ.get("APP_PORT", "8765")),
+        port=int(os.environ.get("APP_PORT", "8764")),
         host=os.environ.get("APP_HOST", "0.0.0.0"),
         comfy_dir=comfy_dir,
         shelf_dir=Path(shelf) if shelf else None,

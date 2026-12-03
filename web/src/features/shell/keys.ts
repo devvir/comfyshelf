@@ -1,0 +1,46 @@
+// Keys for the page (windows and menus handle their own). Gallery: arrows move between cards (Shift: select),
+// Enter opens the side panel, Space a new task, Delete deletes, 1-5 give stars; + − 0 zoom the side panel's
+// image; Esc closes the side panel, then clears the selection.
+import { session, windowOpen } from '../../store/session';
+import { ui } from '../../store/ui';
+import { menuOpen } from '../../components/ContextMenu';
+import { closeDetail, deleteImages, openDetail, rate, targets, walk } from '../gallery/actions';
+import { galleryItems } from '../gallery/useGallery';
+import { detailZoom } from '../detail/zoomRef';
+
+const ARROWS: Record<string, 'left' | 'right' | 'up' | 'down'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable]');
+
+/** A dropdown (a select's list, a popover) is open: its keys are its own. */
+const dropdownOpen = () => [...document.querySelectorAll('.mantine-Popover-dropdown')].some(e => e.checkVisibility());
+
+function onKey(e: KeyboardEvent) {
+  const s = session();
+  if (windowOpen(s) || menuOpen() || dropdownOpen()) return;
+  if (typing(e.target)) return;
+  if (e.key === 'Escape') {
+    if (s.detail) return closeDetail();
+    if (ui().tab === 'gallery' && s.picked.size) return s.set({ picked: new Set() });
+    return;
+  }
+  const zk = ({ '+': 'in', '=': 'in', '-': 'out', '0': 'reset' } as const)[e.key as '+'], zm = detailZoom();
+  if (zk && zm && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return zm[zk](); }
+  if (e.altKey || e.ctrlKey || e.metaKey || ui().tab !== 'gallery' || s.detail?.kind === 'task') return;
+  const dir = ARROWS[e.key];
+  if (dir) {
+    if (e.target instanceof Element && e.target.closest('[role=separator]')) return;  // arrows resize a focused handle
+    e.preventDefault();
+    if (document.activeElement instanceof HTMLElement && document.activeElement.matches('button, a, summary')) document.activeElement.blur();  // so Enter and Space reach the cards
+    return walk(dir, e.shiftKey);
+  }
+  if (e.target instanceof Element && e.target.closest('button, a, summary, [role=button]')) return;  // Enter and Space press a focused control
+  const items = galleryItems(), i = items.findIndex(x => x.id === s.current), it = items[i];
+  if (e.key === 'Enter' && it && !s.detail) { e.preventDefault(); return openDetail(i); }
+  if (e.key === ' ' && it) { e.preventDefault(); if (it.has_meta) s.set({ gen: { image: it.id } }); return; }
+  if (e.key === 'Delete' && targets().length) { e.preventDefault(); return deleteImages(targets()); }
+  if (/^[1-5]$/.test(e.key) && !e.shiftKey) { e.preventDefault(); return rate(+e.key); }
+}
+
+// Registered when the page loads, before any window's own listener: an Esc that closes a window is seen
+// here while that window is still open, so it doesn't also close the side panel.
+window.addEventListener('keydown', onKey, true);

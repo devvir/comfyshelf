@@ -1,0 +1,260 @@
+// The Queue tab: ComfyUI's queue, whoever queued the jobs. Select like files, move (buttons, menu, drag),
+// cancel, filter, group, remove duplicates; when each job should start; the finished ones below.
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { ActionIcon, Button, Group, Progress, Select, Text, TextInput, Tooltip } from '@mantine/core';
+import { useDebouncedCallback } from '@mantine/hooks';
+import { create } from 'zustand';
+import { post } from '../../api/client';
+import { refresh, useQueue } from '../../api/queries';
+import type { QueueData, QueueJob } from '../../api/types';
+import { at, dur } from '../../lib/format';
+import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
+import { session, windowOpen } from '../../store/session';
+import { useUi } from '../../store/ui';
+import { showMenu, menuOpen } from '../../components/ContextMenu';
+import { SelectionBar } from '../../components/SelectionBar';
+import { AliasText } from '../../components/AliasText';
+import { Icon } from '../../components/Icon';
+import { TabView } from '../../components/TabView';
+import { toast, toastError } from '../../components/notify';
+import s from './QueueView.module.css';
+
+const PAGE = 100;
+const SORTS = [['', 'queue'], ['prompt', 'prompt'], ['model', 'model'], ['loras', 'LoRAs'], ['size', 'size'], ['settings', 'settings'], ['seed', 'seed'], ['takes', 'time']];
+const GROUPS = [['', 'none'], ['prompt', 'prompt'], ['model', 'model'], ['family', 'family'], ['loras', 'LoRAs'], ['source', 'source']];
+
+const promptOf = (j: QueueJob) => j.prompt_alias || j.positive || '';
+const lorasOf = (j: QueueJob) => (j.loras || []).map(l => l.name + (l.strength != null && l.strength !== 1 ? ` ${l.strength}` : '')).join(', ');
+const settingsOf = (j: QueueJob) => [j.steps != null && `${j.steps} steps`, j.cfg != null && `cfg ${j.cfg}`, j.sampler, j.scheduler].filter(Boolean).join(' · ');
+const nameOf = (d: QueueData, id: string) => [d.running, ...d.pending, ...d.finished].find(x => x?.id === id)?.prompt_alias || id.slice(0, 8);
+
+function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
+  return <>
+    <td className={s.t} title={j.positive || ''}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || <span className="muted">?</span>}{tags}</td>
+    <td className="mono">{j.model || '?'}</td><td>{lorasOf(j)}</td><td className="mono">{j.size || ''}</td><td>{settingsOf(j)}</td><td className="mono">{j.seed ?? ''}</td>
+  </>;
+}
+
+function Details({ j }: { j: QueueJob }) {
+  return <div className={s.details}>
+    <div>{j.positive}</div>
+    <div className="muted">{[j.family_label, j.denoise != null && j.denoise !== 1 && `denoise ${j.denoise}`, j.guidance != null && `guidance ${j.guidance}`,
+      j.shift != null && `shift ${j.shift}`, j.source, j.id].filter(Boolean).join(' · ')}</div>
+    <Group gap={6} mt={4}><Button size="compact-sm" onClick={() => session().set({ gen: { task: j.id } })}>New task...</Button>
+      <Button size="compact-sm" onClick={() => nameJobs(qState.data!, [j.id])}>{j.prompt_alias ? 'Rename' : 'Name'} prompt...</Button></Group>
+  </div>;
+}
+
+function Running({ j }: { j: QueueJob }) {
+  const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && j.elapsed ? Math.min(99, 100 * j.elapsed / j.estimate) : 0;
+  return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; }}>
+    <Group gap="sm" wrap="nowrap">
+      <b className="acc">Running</b><span className={s.ellipsis}>{promptOf(j)}</span>
+      <span className={`muted ${s.ellipsis}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
+      <span style={{ flex: 1 }} />
+      <span className="mono">{p ? `step ${p.value}/${p.max} · ` : ''}{dur(j.elapsed)}{j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
+      <Button size="compact-sm" color="red" variant="light" onClick={() => cancel([j.id])}>Cancel</Button>
+    </Group>
+    <Progress value={pct} size="sm" mt={8} />
+  </div>;
+}
+
+// ---------------------------------------------------------------- state outside React: the menus and keys use it too
+const qState = { data: null as QueueData | null };
+interface Sel { sel: Set<string>; anchor: string | null; focus: string | null; open: Set<string> }
+const useSel = create<Sel>(() => ({ sel: new Set(), anchor: null, focus: null, open: new Set() }));
+
+const order = () => qState.data?.ids || [];  // every job shown (all pages), in the order listed
+const selected = () => order().filter(i => useSel.getState().sel.has(i));  // as listed: moved as one block in this order
+
+async function act<T>(fn: () => Promise<T>, done?: (r: T) => string) {
+  try { const r = await fn(); if (done) toast(done(r)); } catch (e) { toastError(e); }
+  finally { refresh.queue(); }
+}
+function move(ids: string[], to: string, ref?: string) {
+  if (!ids.length) return;
+  return act(() => post<{ moved: number; skipped: number }>('/api/queue/move', { ids, to, ref }), r => r.skipped ? `${r.moved} moved, ${r.skipped} had started` : `${r.moved} moved`);
+}
+function cancel(ids: string[]) {
+  if (!ids.length || !confirm(`Cancel ${ids.length} job${ids.length > 1 ? 's' : ''}?`)) return;
+  const sel = new Set(useSel.getState().sel); ids.forEach(i => sel.delete(i)); useSel.setState({ sel });
+  return act(() => post<{ cancelled: number }>('/api/queue/cancel', { ids }), r => `${r.cancelled} cancelled`);
+}
+function removeDups(d: QueueData) {
+  const made = d.dups.length - d.repeats;
+  const why = [d.repeats && `${d.repeats} repeat a job ahead`, made && `${made} already in the gallery`].filter(Boolean).join(', ');
+  if (!confirm(`Remove ${d.dups.length} duplicate job${d.dups.length > 1 ? 's' : ''}? (${why})`)) return;
+  act(() => post<{ cancelled: number }>('/api/queue/cancel', { ids: d.dups }), r => `${r.cancelled} removed`);
+}
+/** Name the prompts of jobs not run yet: their images arrive already named. */
+function nameJobs(d: QueueData, ids: string[]) {
+  const jobs = [d.running, ...d.pending, ...d.finished].filter((j): j is QueueJob => !!j && ids.includes(j.id) && !!j.prompt_hash);
+  if (!jobs.length) return toast('No prompt to name');
+  const hashes = [...new Set(jobs.map(j => j.prompt_hash!))], aliases = [...new Set(jobs.map(j => j.prompt_alias || ''))];
+  session().set({ alias: { hashes, current: aliases.length === 1 ? aliases[0] : '',
+    text: `${ids.length} job${ids.length > 1 ? 's' : ''}, ${hashes.length} prompt${hashes.length > 1 ? 's' : ''}`,
+    save: async alias => { const r = await post<{ alias: string | null }>('/api/queue/name', { ids: jobs.map(j => j.id), alias }); refresh.names(); return r; } } });
+}
+function pick(id: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
+  const all = order(), st = useSel.getState();
+  if (e.shiftKey && st.anchor && all.includes(st.anchor)) {
+    const a = all.indexOf(st.anchor), b = all.indexOf(id), sel = e.ctrlKey || e.metaKey ? new Set(st.sel) : new Set<string>();
+    all.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(i => sel.add(i));
+    useSel.setState({ sel, focus: id });
+  } else if (e.ctrlKey || e.metaKey) { const sel = new Set(st.sel); if (sel.has(id)) sel.delete(id); else sel.add(id); useSel.setState({ sel, anchor: id, focus: id }); }
+  else useSel.setState({ sel: new Set([id]), anchor: id, focus: id });
+}
+
+export function QueueView() {
+  const u = useUi(), st = useSel();
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const params = useMemo(() => ({ q: u.qq, group: u.qgroup, offset, limit: PAGE, sort: u.qsort, desc: u.qdesc }), [u.qq, u.qgroup, offset, u.qsort, u.qdesc]);
+  const { data: d, error } = useQueue(params, !dragging);
+  qState.data = d || null;
+  const [q, setQ] = useState(u.qq);
+  const applyQ = useDebouncedCallback((v: string) => { u.set({ qq: v }); setOffset(0); }, 250);
+  const [drop, setDrop] = useState<{ id: string; to: 'before' | 'after' } | null>(null);
+  const table = useRef<HTMLDivElement>(null);
+
+  // gone (ran, cancelled) or filtered out: no longer selected
+  useEffect(() => { if (!d) return; const ids = new Set(d.ids); const sel = [...st.sel].filter(i => ids.has(i)); if (sel.length < st.sel.size) useSel.setState({ sel: new Set(sel) }); if (d.offset !== offset) setOffset(d.offset); }, [d]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // keys: Delete cancels, Esc clears, Ctrl+A every page, arrows move the selection (Shift: grow it), Alt+arrows move the jobs
+  useEffect(() => {
+    const walk = (by: number, extend: boolean) => {
+      const all = order(), x = useSel.getState(), sel = selected();
+      const from = all.indexOf(x.focus!) < 0 ? all.indexOf(sel[by < 0 ? 0 : sel.length - 1]) : all.indexOf(x.focus!);
+      const i = Math.min(all.length - 1, Math.max(0, from + by)), id = all[i];
+      if (id === undefined || (i === from && x.sel.size === 1)) return;
+      if (extend && x.anchor && all.includes(x.anchor)) { const a = all.indexOf(x.anchor); useSel.setState({ focus: id, sel: new Set(all.slice(Math.min(a, i), Math.max(a, i) + 1)) }); }
+      else useSel.setState({ focus: id, sel: new Set([id]), anchor: id });
+      const page = Math.floor(i / PAGE) * PAGE;  // the job is on another page: go there
+      if (page !== offset) setOffset(page);
+      requestAnimationFrame(() => table.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!qState.data || windowOpen() || menuOpen() || (e.target instanceof Element && e.target.closest('input, textarea, select'))) return;
+      const x = useSel.getState();
+      if (e.key === 'Delete' && x.sel.size) { e.preventDefault(); cancel(selected()); }
+      else if (e.key === 'Escape' && x.sel.size) useSel.setState({ sel: new Set() });
+      else if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); useSel.setState({ sel: new Set(qState.data.ids) }); }
+      else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); move(selected(), e.key === 'ArrowUp' ? 'up' : 'down'); }
+      else if (!e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); walk(e.key === 'ArrowUp' ? -1 : 1, e.shiftKey); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [offset]);
+
+  if (!d) return <TabView tools={error ? <Text c="red">{String((error as Error).message)}</Text> : <Text c="dimmed">Loading…</Text>}>{null}</TabView>;
+
+  const pages = Math.ceil(d.shown / d.limit), page = Math.floor(d.offset / d.limit);
+  const sortBy = (k: string) => {  // asc, desc, back to the queue's order
+    if (!k || u.qsort !== k) u.set({ qsort: k, qdesc: false }); else if (!u.qdesc) u.set({ qdesc: true }); else u.set({ qsort: '', qdesc: false });
+    setOffset(0);
+  };
+  const th = (k: string, label: string) => <th className={s.sortable} data-on={u.qsort === k || undefined} title="Sort the list (not the queue)" onClick={() => sortBy(k)}>
+    {label}{u.qsort === k ? (u.qdesc ? ' ▾' : ' ▴') : ''}</th>;
+  const dropAt = (e: React.DragEvent) => {
+    const tr = (e.target as Element).closest<HTMLElement>('tr[data-job]');
+    if (!tr || st.sel.has(tr.dataset.id!)) return null;
+    const r = tr.getBoundingClientRect();
+    return { id: tr.dataset.id!, to: e.clientY < r.top + r.height / 2 ? 'before' as const : 'after' as const };
+  };
+  const menu = (j: QueueJob, x: number, y: number) => {
+    if (!st.sel.has(j.id)) useSel.setState({ sel: new Set([j.id]), anchor: j.id, focus: j.id });
+    const n = useSel.getState().sel.size;
+    showMenu(x, y, [
+      { label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-',
+      { label: 'New task...', run: () => session().set({ gen: { task: j.id } }) },
+      { label: n > 1 ? 'Name prompts...' : j.prompt_alias ? 'Rename prompt...' : 'Name prompt...', run: () => nameJobs(d, selected()) },
+      { label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }]);
+  };
+
+  let last: string | null = null;
+  return (
+    <TabView tools={<>
+        <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <Tooltip label="Paused in ComfyUI Queue Manager"><span className="warn">⏸ paused</span></Tooltip></>
+          : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
+          {d.unknown > 0 && <Tooltip label="No finished job of these models yet"><span> · {d.unknown} not estimated</span></Tooltip>}
+          {d.unread > 0 && <Tooltip label={d.unread_sample || ''}><span className="warn"> ⚠ {d.unread} more ComfyUI reports, unreadable</span></Tooltip>}</Text>
+        {d.dups.length > 0 && <Button size="compact-sm" color="red" variant="light" title="Same job as one ahead, or its image is already in the gallery"
+          onClick={() => removeDups(d)}>Remove {d.dups.length} duplicate{d.dups.length > 1 ? 's' : ''}</Button>}
+        <span style={{ flex: 1 }} />
+        {pages > 1 && <Group gap={6} c="dimmed" wrap="nowrap">
+          <ActionIcon variant="default" disabled={!page} aria-label="Previous page" onClick={() => setOffset(Math.max(0, offset - PAGE))}><Icon name="prev" /></ActionIcon>
+          {d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}
+          <ActionIcon variant="default" disabled={page >= pages - 1} aria-label="Next page" onClick={() => setOffset(offset + PAGE)}><Icon name="next" /></ActionIcon></Group>}
+        <TextInput w={200} type="search" placeholder="Filter" value={q} onChange={e => { setQ(e.currentTarget.value); applyQ(e.currentTarget.value); }} />
+        <Group gap={6} title="The list's order, not the queue's"><Text size="sm" c="dimmed">Order</Text>
+          <Select size="xs" w={100} value={u.qsort} allowDeselect={false} data={SORTS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qsort: v || '', qdesc: false }); setOffset(0); }} />
+          <ActionIcon variant="subtle" color="gray" disabled={!u.qsort} title="Direction" onClick={() => { u.set({ qdesc: !u.qdesc }); setOffset(0); }}>{u.qdesc ? '▾' : '▴'}</ActionIcon></Group>
+        <Group gap={6}><Text size="sm" c="dimmed">Group by</Text>
+          <Select size="xs" w={100} value={u.qgroup} allowDeselect={false} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v || '' }); setOffset(0); }} /></Group>
+      </>}>
+      <div ref={table}>
+        {d.running ? <Running j={d.running} /> : <p className="muted">Nothing running</p>}
+        {d.pending.length ? <table className={s.list} data-sorted={u.qsort || undefined}
+          onDragOver={e => { if (!dragging) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
+          onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>
+          <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('prompt', 'Prompt')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('settings', 'Settings')}
+            {th('seed', 'Seed')}{th('takes', 'Takes')}<th className={s.sortable} data-on={!u.qsort || undefined} title="Queue order" onClick={() => sortBy('')}>Starts</th></tr></thead>
+          <tbody>{d.pending.map(j => {
+            const head = u.qgroup && j.group !== last ? d.groups.find(x => x.key === j.group) : null;
+            last = j.group || null;
+            const open = st.open.has(j.id);
+            return <Fragment key={j.id}>
+              {head && <tr className={s.group} onClick={e => {  // a group header selects its jobs, on every page (Ctrl: adds them)
+                const sel = e.ctrlKey || e.metaKey ? new Set(st.sel) : new Set<string>(); head.ids.forEach(i => sel.add(i)); useSel.setState({ sel });
+              }}><td colSpan={10}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
+              <tr data-job data-id={j.id} className={s.job} data-sel={st.sel.has(j.id) || undefined} data-moving={(dragging && st.sel.has(j.id)) || undefined}
+                data-drop={drop?.id === j.id ? drop.to : undefined} draggable
+                onClick={e => pick(j.id, e)} onDoubleClick={() => session().set({ gen: { task: j.id } })}
+                onContextMenu={e => { e.preventDefault(); menu(j, e.clientX, e.clientY); }}
+                onMouseDown={e => { if (e.shiftKey) e.preventDefault(); }}
+                onDragStart={e => {  // the selection if the row is in it, else that row: moved here, or its workflow opened in ComfyUI
+                  if (!st.sel.has(j.id)) useSel.setState({ sel: new Set([j.id]), anchor: j.id, focus: j.id });
+                  setDragging(true);
+                  e.dataTransfer.effectAllowed = 'copyMove';
+                  e.dataTransfer.setData('text/plain', j.id);
+                  dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id)));
+                  const n = useSel.getState().sel.size, ghost = document.createElement('div');  // a label beside the cursor: the rows stay visible
+                  ghost.className = s.ghost; ghost.textContent = `${n} job${n > 1 ? 's' : ''}`;
+                  document.body.appendChild(ghost); e.dataTransfer.setDragImage(ghost, -14, -10); setTimeout(() => ghost.remove());
+                }}
+                onDragEnd={() => { setDragging(false); setDrop(null); }}>
+                <td><ActionIcon variant="subtle" color="gray" size="sm" aria-expanded={open} title="Details"
+                  onClick={e => { e.stopPropagation(); const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }}>{open ? '▾' : '▸'}</ActionIcon></td>
+                <td className={`mono ${s.pos}`}>{j.pos}</td>
+                <Cells j={j} tags={<>{j.dup_of && <span className={s.tag} title="Same job as one ahead">repeat</span>}{j.made && <span className={s.tag} title="Its image is in the gallery">made</span>}</>} />
+                <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused ? '' : j.starts ? at(j.starts) : '?'}</td>
+              </tr>
+              {open && <tr className={s.det}><td /><td /><td colSpan={8}><Details j={j} /></td></tr>}
+            </Fragment>;
+          })}</tbody>
+        </table> : <p className="muted">{d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>}
+        {d.shown < d.total && d.pending.length > 0 && <p className="muted">{d.total - d.shown} hidden by the filter</p>}
+
+        {d.finished.length > 0 && <>
+          <h3 className={s.title}>Finished</h3>
+          <table className={`${s.list} ${s.done}`}>
+            <thead><tr><th /><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Took</th><th>At</th></tr></thead>
+            <tbody>{d.finished.slice(0, 40).map(j => <Fragment key={j.id}>
+              <tr draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id))); e.dataTransfer.effectAllowed = 'copy'; }}
+                onDoubleClick={() => session().set({ gen: { task: j.id } })}>
+                <td>{j.status === 'done' ? <span className="ok">✓</span> : <span className="warn">✗</span>}</td>
+                <Cells j={j} /><td className="mono">{dur(j.seconds)}</td><td className="mono">{j.finished ? at(j.finished) : ''}</td>
+              </tr>
+              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={8} className="warn">{j.error}</td></tr>}
+            </Fragment>)}</tbody>
+          </table>
+        </>}
+      </div>
+      {st.sel.size > 0 && <SelectionBar count={st.sel.size} actions={[
+        { label: 'Top', title: 'Run first', run: () => move(selected(), 'top') }, { label: 'Up', run: () => move(selected(), 'up') },
+        { label: 'Down', run: () => move(selected(), 'down') }, { label: 'Bottom', title: 'Run last', run: () => move(selected(), 'bottom') },
+        { label: 'Name prompts...', run: () => nameJobs(d, selected()) }, { label: 'Cancel', danger: true, run: () => cancel(selected()) },
+        { label: 'Clear selection', run: () => useSel.setState({ sel: new Set() }) }]} />}
+    </TabView>
+  );
+}

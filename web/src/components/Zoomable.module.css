@@ -1,0 +1,11 @@
+.box { position: relative; overflow: hidden; touch-action: none; display: grid; place-items: center; }
+.box img { transform-origin: 0 0; -webkit-user-drag: none; user-select: none; max-width: 100%; object-fit: contain; }
+.box[data-zoomed] { cursor: grab; }
+.box[data-panning] { cursor: grabbing; }
+.tools {
+  position: absolute; top: 8px; right: 8px; z-index: 2; display: flex; gap: 2px; align-items: center; padding: 3px; border-radius: 8px;
+  background: rgba(0, 0, 0, .7); backdrop-filter: blur(6px); opacity: 0; transition: opacity .15s;
+}
+.box:hover .tools, .tools:focus-within { opacity: 1; }
+.pct { font: 12px var(--cs-mono); color: #ccc; min-width: 34px; text-align: center; }
+@media (hover: none) { .tools { opacity: 1; } }

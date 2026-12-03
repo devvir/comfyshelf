@@ -1,0 +1,27 @@
+// One image in the gallery: the picture (its own aspect), stars (yours, else predicted, outlined), and its settings.
+import { memo, useState } from 'react';
+import type { Card as CardT } from '../../api/types';
+import { num, stars } from '../../lib/format';
+import { AliasText } from '../../components/AliasText';
+import s from './Card.module.css';
+
+export const PromptTag = ({ it }: { it: CardT }) => it.prompt_alias
+  ? <AliasText alias={it.prompt_alias} className="alias" /> : <span className="hash">#{(it.prompt_hash || '').slice(0, 8)}</span>;
+
+export const Card = memo(function Card({ it, i, current, picked }: { it: CardT; i: number; current: boolean; picked: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  const loras = it.loras.map(l => l.alias || l.name).join('+');
+  return (
+    <div className={s.card} data-i={i} data-current={current || undefined} data-picked={picked || undefined} draggable
+      style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
+      <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
+      <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>
+      <div className={s.cap}>
+        {it.has_meta ? <>
+          <div className={s.p}><PromptTag it={it} /> · {it.model_alias || it.model}{loras ? ' | ' + loras : ''}</div>
+          S={num(it.steps)} Z={num(it.seed)} CFG={num(it.cfg)}<br />{it.sampler} | {it.scheduler}
+        </> : <><div className="bad">{it.parse_error || 'no metadata'}</div>{it.path}</>}
+      </div>
+    </div>
+  );
+});

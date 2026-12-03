@@ -1,0 +1,80 @@
+// What the app shows and how, remembered between visits: the tab, the gallery's filters and view,
+// the panels' sizes, what is open.
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { AXES, MAX_AXES } from '../lib/compare';
+
+export type Tab = 'gallery' | 'queue' | 'models' | 'workflows' | 'prompts';
+export type Mode = 'gallery' | 'compare';
+export type Filters = Record<string, string[]>;
+export interface Axes { x: string[]; y: string[] }
+
+export interface UiState {
+  tab: Tab;
+  // the gallery's filters (sidebar)
+  f: Filters; q: string; meta: 'with' | 'without' | ''; starsby: '' | 'me' | 'auto'; seeds: string;
+  // the gallery's view
+  mode: Mode; x: string[]; y: string[];
+  axes: Record<string, Axes>;                     // compare axes per prompt hash; '' for All and prompts never set
+  group: string;                                  // gallery: group by this field ('' none)
+  focus: { gallery: string; compare: string | null }; // one exact prompt per mode ('' all; null: not picked yet)
+  sort: string; thumb: number;
+  // panels
+  side: number; dw: number; mw: number; pvw: number;
+  openCats: string[]; openGroups: string[]; openPromptGroups: string[];
+  modelsTab: 'denoisers' | 'loras' | 'others';
+  qq: string; qgroup: string; qsort: string; qdesc: boolean;
+  set: (p: Partial<UiState>) => void;
+}
+
+const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? [v] : [])]
+  .filter(a => AXES.some(([x]) => x === a)).slice(0, MAX_AXES) as string[];
+
+export const useUi = create<UiState>()(persist(set => ({
+  tab: 'gallery',
+  f: {}, q: '', meta: 'with', starsby: '', seeds: '',
+  mode: 'gallery', x: ['model'], y: ['seed'], axes: {}, group: '', focus: { gallery: '', compare: null },
+  sort: 'new', thumb: 200,
+  side: 300, dw: 980, mw: 340, pvw: 300,
+  openCats: [], openGroups: [], openPromptGroups: [],
+  modelsTab: 'denoisers',
+  qq: '', qgroup: '', qsort: '', qdesc: false,
+  set: p => set(p),
+}), {
+  name: 'comfyshelf',
+  partialize: ({ set: _, ...s }) => s,
+  merge: (saved, cur) => {
+    const s = { ...cur, ...(saved as Partial<UiState>) };
+    s.x = axList(s.x); if (!s.x.length) s.x = ['model'];
+    s.y = axList(s.y).filter(a => !s.x.includes(a));
+    return s;
+  },
+}));
+
+export const ui = () => useUi.getState();
+export const focusOf = (s: Pick<UiState, 'focus' | 'mode'>) => s.focus[s.mode];
+
+/** Compare: each prompt keeps its own axes; All, and a prompt never set, use the general ones. */
+export function axesFor(s: Pick<UiState, 'axes' | 'x' | 'y'>, mode: Mode, focus: string | null): Axes {
+  const a = s.axes[(mode === 'compare' && focus) || ''] || s.axes[''] || { x: s.x, y: s.y };
+  const x = axList(a.x);
+  return x.length ? { x, y: axList(a.y).filter(v => !x.includes(v)) } : { x: s.x, y: s.y };
+}
+
+/** Switch mode or focused prompt, taking that prompt's own compare axes. */
+export function focusOn(p: { mode?: Mode; focus?: string | null }) {
+  const s = ui(), mode = p.mode ?? s.mode;
+  const focus = { ...s.focus, ...('focus' in p ? { [mode]: p.focus } : {}) };
+  s.set({ mode, focus, ...axesFor(s, mode, focus[mode]) });
+}
+
+/** Change the compare axes (kept for the prompt in focus, or for All). */
+export function setAxes(x: string[], y: string[]) {
+  const s = ui(), key = (s.mode === 'compare' && s.focus.compare) || '';
+  s.set({ x, y, axes: { ...s.axes, [key]: { x, y } } });
+}
+
+/** The sidebar's filters as query parameters (not the focused prompt). */
+export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'meta' | 'starsby' | 'seeds'>) {
+  return { ...s.f, q: s.q, meta: s.meta, starsby: s.starsby, seeds: s.seeds };
+}

@@ -334,24 +334,78 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
     return {"send": send, "exist": exist, "queued": queued, "edits": sorted(edits)}
 
 
-def submit(c, row, req: dict, client: comfy.Client, shelf: Shelf | None = None) -> dict:
-    p = plan(c, row, req, client, shelf)
-    sent, ids, error = 0, [], None
-    front = bool(req.get("front"))
-    # each job sent to the front goes ahead of the previous ones: send in reverse to keep the seed order
-    for job in (reversed(p["send"]) if front else p["send"]):
+def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -> tuple[int, list[str], str | None]:
+    """Queue (row, job) pairs; each job sent to the front goes ahead of the previous ones, so send in reverse
+    to keep the order. Stops at the first refusal. (sent, prompt ids, error)"""
+    sent, ids = 0, []
+    for row, job in (reversed(jobs) if front else jobs):
         try:
             pid = client.queue_prompt(job["graph"], front=front)
         except comfy.ComfyError as e:
-            error = str(e)
-            break
+            return sent, ids, str(e)
         c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created) VALUES (?,?,?,?,?)",
                   (pid, job["sig"], row["id"], job["seed"], time.time()))
         c.commit()
         sent += 1
         ids.append(pid)
+    return sent, ids, None
+
+
+def submit(c, row, req: dict, client: comfy.Client, shelf: Shelf | None = None) -> dict:
+    p = plan(c, row, req, client, shelf)
+    sent, ids, error = _send(c, [(row, j) for j in p["send"]], client, bool(req.get("front")))
     return {"sent": sent, "skipped_existing": len(p["exist"]), "skipped_queued": len(p["queued"]),
             "not_sent": len(p["send"]) - sent, "prompt_ids": ids, "error": error}
+
+
+# ---------------------------------------------------------------- many images at once
+def batch_req(c, row, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
+    """One image's request in a batch. Each keeps its own prompt and size (at a new family's native area
+    when the model's family differs) and, unless set for all, its model, settings and LoRAs."""
+    t = template_info(c, row, client, shelf, req.get("model") or None, req.get("workflow") or None,
+                      prefer_shelf=bool(req.get("model")) and req.get("workflow") != OWN)
+    if t["comfy"]["error"]:
+        raise comfy.ComfyError(t["comfy"]["error"])
+    p = t["prompt"]
+    prompt = None
+    if p["editable"]:
+        prompt = {"g": p["g"], "l": p["l"]} if p["kind"] == "gl" else {"positive": p["positive"]}
+        prompt["negative"] = p["negative"]
+    has = {s["key"] for s in t["settings"]}
+    return {"model": t["model"], "workflow": t["workflow"], "prompt": prompt, "size": t["size"] if t["resizable"] else None,
+            "settings": {k: v for k, v in (req.get("settings") or {}).items() if k in has and v not in (None, "")},
+            "loras": {k: v for k, v in (req.get("loras") or {}).items() if k in {l["key"] for l in t["loras"]}},
+            "seed_mode": req.get("seed_mode", "same"), "seed_spec": req.get("seed_spec", ""), "count": req.get("count", 1)}
+
+
+def plan_many(c, ids: list[int], req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
+    """Each image's plan; the ones that can't be done are counted with their reasons. {plans: [(row, plan)], ...}"""
+    if not ids:
+        raise GenError("no images")
+    if len(ids) > MAX_JOBS:
+        raise GenError(f"{len(ids)} images: at most {MAX_JOBS} at once")
+    plans, reasons = [], {}
+    for iid in ids:
+        r = c.execute("SELECT * FROM images WHERE id=?", (iid,)).fetchone()
+        try:
+            if not r or not r["graph_json"]:
+                raise GenError("no ComfyUI workflow")
+            plans.append((r, plan(c, r, batch_req(c, r, req, client, shelf), client, shelf)))
+        except (GenError, comfymeta.ParseError, ValueError) as e:
+            reasons[str(e)] = reasons.get(str(e), 0) + 1
+    send = sum(len(p["send"]) for _, p in plans)
+    if send > MAX_JOBS:
+        raise GenError(f"{send} new jobs: at most {MAX_JOBS} at once")
+    return {"plans": plans, "send": send, "exist": sum(len(p["exist"]) for _, p in plans), "queued": sum(len(p["queued"]) for _, p in plans),
+            "failed": sum(reasons.values()), "reasons": [f"{n} × {why}" if n > 1 else why for why, n in sorted(reasons.items(), key=lambda x: -x[1])[:4]]}
+
+
+def submit_many(c, ids: list[int], req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
+    p = plan_many(c, ids, req, client, shelf)
+    jobs = [(row, j) for row, pl in p["plans"] for j in pl["send"]]
+    sent, pids, error = _send(c, jobs, client, bool(req.get("front")))
+    return {"sent": sent, "skipped_existing": p["exist"], "skipped_queued": p["queued"], "not_sent": len(jobs) - sent,
+            "prompt_ids": pids, "error": error, "failed": p["failed"], "reasons": p["reasons"]}
 
 
 def refresh(c, client: comfy.Client) -> dict:

@@ -1,0 +1,4 @@
+.family { padding: 10px 14px; margin-bottom: 10px; background: var(--cs-gloss), var(--cs-panel); border-color: var(--cs-line); }
+.h { font-size: 15px; margin: 0 0 6px; }
+.row { padding: 4px 0; font-size: 13.5px; }
+.miss { font-size: 13px; }

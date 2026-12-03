@@ -1,0 +1,163 @@
+// What can be done to images: select (like files), move between them, open the side panel, stars,
+// delete, and their menu.
+import { get, post } from '../../api/client';
+import { queryClient, refresh } from '../../api/queries';
+import type { Card, ImagesPage } from '../../api/types';
+import { showMenu, type MenuEntry, type MenuEvent } from '../../components/ContextMenu';
+import { copy, toast, toastError } from '../../components/notify';
+import { num, stars } from '../../lib/format';
+import { session } from '../../store/session';
+import { ui, type Filters } from '../../store/ui';
+import { nameImages, saveAlias } from '../names/aliases';
+import { galleryItems } from './useGallery';
+import { neighbour, range, scrollToCard } from './nav';
+
+const indexOf = (id: number | null) => galleryItems().findIndex(x => x.id === id);
+
+/** What the keys act on: the selection, or else the current card. */
+export function targets(): Card[] {
+  const { picked, current } = session();
+  return galleryItems().filter(x => picked.size ? picked.has(x.id) : x.id === current);
+}
+
+export function setCurrent(i: number) {
+  const it = galleryItems()[i]; if (!it) return;
+  session().set({ current: it.id });
+  requestAnimationFrame(() => scrollToCard(i));
+}
+
+export function openDetail(i: number) {
+  const it = galleryItems()[i]; if (!it) return;
+  session().set({ current: it.id, detail: { kind: 'image', id: it.id } });
+  requestAnimationFrame(() => scrollToCard(i));
+}
+export const detailOpen = () => session().detail !== null;
+export const closeDetail = () => session().set({ detail: null });
+
+/** Arrows: the next card; Shift+arrows: grow or shrink the selection from where it started. The side panel, if open, follows. */
+export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
+  const s = session(), items = galleryItems(), i = indexOf(s.current), j = neighbour(i, dir);
+  if (j < 0 || j === i) return;
+  if (extend) {
+    const anchor = s.anchor != null && items[s.anchor] ? s.anchor : i < 0 ? j : i;
+    s.set({ anchor, picked: new Set(range(anchor, j).map(k => items[k].id)) });
+  } else s.set({ anchor: j, picked: new Set() });
+  if (s.detail?.kind === 'image') openDetail(j); else setCurrent(j);
+}
+
+let openT: ReturnType<typeof setTimeout> | undefined;
+const DBL_MS = 250;
+
+/** A click on card i, like a file manager: Ctrl toggles, Shift adds a range (in the order shown). */
+export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; detail: number }) {
+  const s = session(), items = galleryItems(), it = items[i];
+  if (!it) return;
+  if (!s.detail) setCurrent(i);
+  if (e.shiftKey && s.anchor != null) {
+    const picked = e.ctrlKey || e.metaKey ? new Set(s.picked) : new Set<number>();
+    range(s.anchor, i).forEach(k => picked.add(items[k].id));
+    return s.set({ picked });
+  }
+  if (e.ctrlKey || e.metaKey) {
+    const picked = new Set(s.picked);
+    if (picked.has(it.id)) picked.delete(it.id); else picked.add(it.id);
+    return s.set({ anchor: i, picked });
+  }
+  s.set({ anchor: i, ...(s.picked.size ? { picked: new Set() } : {}) });
+  // a double click is New task, not also the side panel: with the panel closed, wait to see which it is
+  clearTimeout(openT);
+  if (s.detail) openDetail(i); else if (e.detail === 1) openT = setTimeout(() => openDetail(i), DBL_MS);
+}
+export function doubleClickCard(i: number) {
+  clearTimeout(openT);
+  const it = galleryItems()[i];
+  if (it?.has_meta) session().set({ gen: { image: it.id } });
+}
+
+// ------------------------------------------------ stars
+function patchCards(ids: number[], patch: Partial<Card>) {
+  const set = new Set(ids);
+  queryClient.setQueriesData<ImagesPage>({ queryKey: ['images'] }, d => d && { ...d, items: d.items.map(x => set.has(x.id) ? { ...x, ...patch } : x) });
+  for (const id of ids) queryClient.setQueryData<Card>(['image', id], d => d && { ...d, ...patch });
+}
+
+/** Stars for some images; the same stars again take them off. */
+export async function rateItems(its: Card[], n: number) {
+  if (!its.length) return;
+  const to = its.every(x => x.stars === n) ? 0 : n;
+  try { await post('/api/images/rate', { ids: its.map(x => x.id), stars: to }); } catch (e) { return toastError(e); }
+  patchCards(its.map(x => x.id), { stars: to });
+  if (its.length > 1) toast(to ? `${stars(to)} · ${its.length} images` : `Stars off · ${its.length} images`);
+  refresh.stars();
+}
+export const rate = (n: number) => rateItems(targets(), n);
+
+// ------------------------------------------------ delete
+export async function deleteImages(its: Card[]) {
+  if (!its.length || !confirm(`Move ${its.length} image${its.length > 1 ? 's' : ''} to the trash folder (.trash in your images folder)?`)) return;
+  try {
+    // the server checks each file is still the version shown here
+    const r = await post<{ trashed: number; trash: string; changed: number }>('/api/images/delete', { items: its.map(x => ({ id: x.id, v: x.v })) });
+    toast(`${r.trashed} moved to ${r.trash}${r.changed ? `. ${r.changed} kept: changed since shown` : ''}`);
+  } catch (e) { return toastError(e); }
+  session().set({ picked: new Set(), detail: null });
+  refresh.images();
+}
+
+// ------------------------------------------------ filters from an image
+export function setFilters(f: Filters, q = ui().q) { ui().set({ f, q }); }
+const only = (f: Filters) => () => setFilters({ ...ui().f, ...f });
+
+/** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
+ * (Enhance, Show only, Prompt) open beside it, so the menu itself stays short. */
+export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
+  const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
+  if (it.has_meta && it.prompt_hash) {
+    const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
+    const enhance = (kind: 'all' | 'face' | 'textures', label: string, title?: string) => ({
+      label, title: (title ? title + ' · ' : '') + 'Ctrl+click: queue now · Shift+click: at the top',
+      run: (ev: MenuEvent) => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
+    });
+    const named = sel.filter(x => x.prompt_hash), hashes = [...new Set(named.map(x => x.prompt_hash!))];
+    const aliases = [...new Set(named.map(x => x.prompt_alias || ''))];
+    const what = hashes.length > 1 ? `${hashes.length} prompts` : 'prompt';
+    E.push({ label: 'New task...', run: () => session().set({ gen: { image: it.id } }) },
+      ...(many ? [{ label: `New task for ${n} images...`, run: () => session().set({ gen: { image: it.id, images: ids } }) }] : []),
+      { label: many ? `Enhance ${n} images` : 'Enhance', sub: [
+        enhance('all', 'All...', 'Face, then textures'), '-', enhance('face', 'Face...'), enhance('textures', 'Textures...')] },
+      '-',
+      { label: 'Show only', sub: [
+        ...(cat ? [{ label: `Category “${cat}”`, run: only({ prompt: ['cat:' + cat] }) }] : []),
+        ...(it.prompt_alias ? [{ label: `Prompt group “${it.prompt_alias}”`, run: only({ prompt: ['alias:' + it.prompt_alias] }) }] : []),
+        { label: `${it.prompt_alias ? 'Exact prompt' : 'Prompt'} #${it.prompt_hash.slice(0, 8)}`, run: only({ prompt: [it.prompt_hash] }) }, '-',
+        { label: `Model ${it.model_alias || it.model}`, run: only({ model: [String(it.model)] }) },
+        ...(it.loras.length ? it.loras.map(l => ({ label: `LoRA ${l.alias || l.name}`, run: only({ lora: [l.name] }) })) : [{ label: 'No LoRA', run: only({ lora: ['(none)'] }) }]),
+        { label: `Seed ${it.seed}`, run: only({ seed: [String(it.seed)] }) },
+        { label: `CFG ${num(it.cfg)} · steps ${it.steps}`, run: only({ cfg: [String(it.cfg)], steps: [String(it.steps)] }) },
+        { label: `Sampler ${it.sampler} | ${it.scheduler}`, run: only({ sampler: [String(it.sampler)], scheduler: [String(it.scheduler)] }) }, '-',
+        { label: 'Clear all filters', run: () => setFilters({}, '') }] },
+      { label: 'Prompt', sub: [
+        { label: aliases.length === 1 && aliases[0] ? `Rename “${aliases[0]}”...` : `Name ${what}...`, run: () => nameImages(sel) },
+        ...(aliases.some(Boolean) ? [{ label: `Remove alias from ${what}`, run: async () => {
+          await saveAlias(hashes, '', [...new Set(named.map(x => x.prompt_alias ? 'alias:' + x.prompt_alias : x.prompt_hash!))]); toast('Alias removed'); } }] : []),
+        '-',
+        { label: 'Copy hash', run: () => copy(it.prompt_hash, 'Hash') },
+        { label: 'Copy positive prompt', run: async () => copy((await get<{ positive: string }>(`/api/images/${it.id}`)).positive || '', 'Prompt') },
+        { label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
+      '-');
+  }
+  E.push({ label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
+    { label: 'Copy file path', run: async () => copy((await get<{ full_path: string }>(`/api/images/${it.id}`)).full_path, 'Path') },
+    '-',
+    { label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => deleteImages(sel) });
+  showMenu(x, y, E);
+}
+
+/** Right-click on card i: an unselected card is selected alone first. */
+export function cardMenu(i: number, x: number, y: number) {
+  const s = session(), items = galleryItems(), it = items[i];
+  if (!it) return;
+  if (!s.picked.has(it.id)) s.set({ picked: new Set([it.id]), anchor: i });
+  const picked = session().picked;
+  imageMenu(it, items.filter(c => picked.has(c.id)), x, y);
+}

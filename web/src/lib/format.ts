@@ -1,0 +1,39 @@
+// How numbers, times and names are shown.
+
+/** A setting's value: whole numbers as they are, others to 3 decimals; nothing: NA. */
+export const num = (v: unknown) => v == null ? 'NA' : typeof v === 'number' && !Number.isInteger(v) ? String(+v.toFixed(3)) : String(v);
+
+/** A duration, roughly: 40 s, 12 min, 1 h 05. */
+export const dur = (s: number | null | undefined) => s == null ? '?' : s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min`
+  : `${Math.floor(s / 3600)} h ${String(Math.round(s % 3600 / 60)).padStart(2, '0')}`;
+
+/** A duration as a clock: 40 s, 3:05, 1:02:05. */
+export const clockDur = (s: number | null | undefined) => s == null ? '' : s < 60 ? `${Math.round(s)} s`
+  : s < 3600 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+  : `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+/** A moment: its time today, else its weekday and time. */
+export function at(t: number) {
+  const d = new Date(t * 1000), now = new Date();
+  const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === now.toDateString() ? hm : `${d.toLocaleDateString([], { weekday: 'short' })} ${hm}`;
+}
+
+/** Sampler speed: seconds per step, or steps per second when faster. */
+export const speed = (sps?: number) => !sps ? '' : sps >= 1 ? `${sps.toFixed(1)} s/it` : `${(1 / sps).toFixed(1)} it/s`;
+
+export const stars = (n: number | null | undefined) => n ? '★'.repeat(n) : '';
+
+export const plural = (n: number, word: string, many = word + 's') => `${n} ${n === 1 ? word : many}`;
+
+/** "category/name" -> ["category/", "name"]; no category: ["", alias]. */
+export function aliasParts(a: string | null | undefined): [string, string] {
+  const s = a || '', i = s.indexOf('/');
+  return i < 0 ? ['', s] : [s.slice(0, i + 1), s.slice(i + 1)];
+}
+
+/** A file's name without its folders. */
+export const baseName = (f: string) => f.replace(/^.*[\\/]/, '');
+
+/** Natural A-Z: case ignored, numbers as numbers. */
+export const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });

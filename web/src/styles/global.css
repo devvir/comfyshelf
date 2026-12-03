@@ -1,0 +1,44 @@
+/* The page: background, scrollbars, and the sheen on raised surfaces (Mantine's own parts). */
+html, body, #root { height: 100%; margin: 0; }
+body {
+  overflow: hidden;
+  background:
+    radial-gradient(1200px 600px at 75% -10%, rgba(92, 203, 255, .07), transparent 60%),
+    radial-gradient(900px 500px at 0% 110%, rgba(255, 178, 36, .05), transparent 60%),
+    var(--mantine-color-body);
+}
+* { scrollbar-width: thin; scrollbar-color: #3d4553 transparent; }
+
+/* raised surfaces: a faint top light and depth */
+.mantine-Modal-content, .mantine-Menu-dropdown, .mantine-Popover-dropdown, .mantine-Notification-root, .mantine-Combobox-dropdown {
+  background-image: var(--cs-gloss);
+  box-shadow: var(--cs-shadow), var(--cs-hi);
+  border: 1px solid #313845;
+}
+.mantine-Modal-header { background: linear-gradient(90deg, rgba(255,178,36,.10), rgba(92,203,255,.06) 60%, transparent), var(--mantine-color-body); }
+.mantine-Modal-content { background-color: var(--cs-panel); }
+.mantine-Modal-header { background-color: var(--cs-panel); }
+.mantine-Button-root[data-variant="default"] { background-image: var(--cs-gloss); box-shadow: var(--cs-hi); }
+.mantine-Button-root[data-variant="filled"] {
+  background-image: linear-gradient(180deg, #ffc84d, #ff9f1c); color: #1a1204;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 4px 14px rgba(255,160,30,.22);
+}
+.mantine-Button-root[data-variant="filled"]:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 6px 20px rgba(255,160,30,.36); }
+.mantine-Button-root[data-variant="filled"]:disabled, .mantine-Button-root[data-variant="filled"][data-disabled] { background-image: none; box-shadow: none; }
+.mantine-Input-input { background-color: #11151b; box-shadow: inset 0 1px 2px rgba(0,0,0,.35); }
+.mantine-Menu-item[data-danger] { color: #ff9d92; }
+
+/* text helpers */
+.mono { font-family: var(--cs-mono); }
+.muted { color: var(--cs-muted); }
+.acc { color: var(--cs-acc); }
+.hash { color: var(--cs-hash); font-family: var(--cs-mono); }
+.alias { color: var(--cs-acc); font-weight: 600; }
+.alias-cat { opacity: .62; font-weight: 500; }
+.ok { color: var(--cs-ok); }
+.warn { color: var(--cs-acc); }
+.bad { color: var(--cs-bad); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* messages sit above a selection's bar, never under it */
+body:has([role="toolbar"][aria-label="Selection"]) .mantine-Notifications-root[data-position="bottom-center"] { bottom: 78px !important; }

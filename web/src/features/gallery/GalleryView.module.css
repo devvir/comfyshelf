@@ -1,0 +1,11 @@
+.view { position: relative; overflow: auto; flex: 1; min-width: 0; height: 100%; scrollbar-gutter: stable; }
+.tools {
+  position: sticky; top: 0; z-index: 2; padding: 10px 16px;
+  background: rgba(14, 16, 20, .88); backdrop-filter: blur(8px); border-bottom: 1px solid #1e232c;
+}
+.bar { position: absolute; left: 0; top: 0; height: 2px; width: 0; z-index: 3; opacity: 0; transition: opacity .2s; background: linear-gradient(90deg, var(--cs-acc), var(--cs-acc2)); }
+.view[data-loading] .bar { opacity: 1; animation: vb 1.1s ease-in-out infinite; }
+@keyframes vb { 0% { left: 0; width: 0 } 50% { left: 20%; width: 50% } 100% { left: 100%; width: 0 } }
+.gal { padding: 14px 16px 80px; transition: filter .15s, opacity .15s; }
+.gal[data-slow] { filter: blur(3px) grayscale(.4); opacity: .55; pointer-events: none; }
+.empty { color: var(--cs-muted); padding: 40px 0; text-align: center; }

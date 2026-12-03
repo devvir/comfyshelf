@@ -4,6 +4,7 @@
             redraws each one larger, then pastes it back.
   textures  an upscale model (else a plain resize) to the new size, then a low-denoise pass over
             the whole image (built-in nodes only).
+  all       every standard enhancement, one after the other in one job (face, then textures).
 
 The image's graph keeps its loaders, LoRAs and prompt encoders (so the result files under the same
 prompt); its sampler, empty latent and outputs make way for these nodes, which start from the image
@@ -23,13 +24,14 @@ from .anatomy import Anatomy
 from .comfymeta import CONDITIONING_FOLLOW, _is_link
 from .generate import MAX_JOBS, GenError, _taken
 
-KINDS = {"face": "Face", "textures": "Textures"}
+KINDS = {"face": "Face", "textures": "Textures", "all": "All"}
+STEPS = {"face": ["face"], "textures": ["textures"], "all": ["face", "textures"]}  # in the order they run
 SCALES = prefs.BY_KEY["textures_scale"].options
 
 
-def defaults(kind: str) -> dict:
-    """Denoise, words added to the prompt, scale: the settings (gear > Enhance)."""
-    if kind == "face":
+def defaults(step: str) -> dict:
+    """A step's denoise, words added to the prompt, scale: the settings (gear > Enhance)."""
+    if step == "face":
         return {"denoise": prefs.get("face_denoise"), "add": prefs.get("face_add")}
     return {"denoise": prefs.get("textures_denoise"), "add": "", "scale": prefs.get("textures_scale")}
 
@@ -54,9 +56,9 @@ def upscalers(client: comfy.Client) -> list[str]:
     return sorted(names, key=lambda f: "ultrasharp" not in f.lower())
 
 
-def check(client: comfy.Client, kind: str) -> dict:
-    """What this kind needs and ComfyUI lacks: [{name, url, where, optional?}] (optional: it works without)."""
-    if kind == "face":
+def check_step(client: comfy.Client, step: str) -> dict:
+    """What a step needs and ComfyUI lacks: [{name, url, where, optional?}] (optional: it works without), and its choices."""
+    if step == "face":
         missing = [p for p, node in ((IMPACT, "FaceDetailer"), (SUBPACK, "UltralyticsDetectorProvider")) if client.node(node, 0) is None]
         dets = detectors(client) if SUBPACK not in missing else []
         if not dets:
@@ -64,6 +66,12 @@ def check(client: comfy.Client, kind: str) -> dict:
         return {"missing": missing, "detectors": dets}
     ups = upscalers(client)
     return {"missing": [] if ups else [UPSCALER], "upscalers": ups}
+
+
+def check(client: comfy.Client, kind: str) -> dict:
+    """Every step's needs: {missing (all steps'), steps: {step: its choices}}."""
+    steps = {st: check_step(client, st) for st in STEPS[kind]}
+    return {"missing": [m for c in steps.values() for m in c["missing"]], "steps": steps}
 
 
 def blocking(missing: list[dict]) -> list[dict]:
@@ -145,70 +153,86 @@ def _prune(g: dict, keep: str) -> dict:
     return {k: v for k, v in g.items() if k in need}
 
 
-def build(src: dict, kind: str, image: str, size: tuple[int, int], opts: dict, nodes: dict | None = None) -> dict:
-    """The enhance job. image: its name in ComfyUI's input folder; size: its width and height.
-    opts: seed, denoise, add (words added to the prompt); face: detector; textures: scale, upscaler (None: resize).
-    nodes: ComfyUI's definitions of FaceDetailer (for its other inputs' defaults)."""
-    p = parts(src)
-    g = copy.deepcopy(src)
+def _conditioning(g: dict, p: dict, add: str) -> tuple[list, list]:
+    """The prompt's conditioning (with words added in their own encoder) and the negative's (zeroed when it has none)."""
     pos = p["positive"]
     neg = p["negative"] if _is_link(p["negative"]) else _new(g, "ConditioningZeroOut", {"conditioning": pos})
-    if (opts.get("add") or "").strip():
+    if add.strip():
         if not _is_link(p["clip"]):
             raise GenError("can't add words to this image's prompt")
-        words = _new(g, "CLIPTextEncode", {"text": opts["add"].strip(), "clip": p["clip"]})
+        words = _new(g, "CLIPTextEncode", {"text": add.strip(), "clip": p["clip"]})
         pos = _new(g, "ConditioningConcat", {"conditioning_to": pos, "conditioning_from": words})
-    num = lambda v, d, t: t(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else d
-    sampling = {"seed": int(opts["seed"]) if opts.get("seed") not in (None, "") else num(p["seed"], 0, int),
-                "steps": num(p["steps"], 20, int), "cfg": num(p["cfg"], 1.0, float),
-                "sampler_name": p["sampler"] if isinstance(p["sampler"], str) else "euler",
-                "scheduler": p["scheduler"] if isinstance(p["scheduler"], str) else "simple",
-                "denoise": float(opts.get("denoise") or defaults(kind)["denoise"])}
-    img = _new(g, "LoadImage", {"image": image})
-    if kind == "face":
-        if not _is_link(p["clip"]):
-            raise GenError("can't find this image's text encoder in its workflow")
-        det = _new(g, "UltralyticsDetectorProvider", {"model_name": opts["detector"]})
-        side = max(512, round(families.native_area(p["family"]) ** 0.5 / 8) * 8) if p["family"] in families.FAMILIES else 1024
-        spec = (nodes or {}).get("FaceDetailer") or {"input": {"required": {}}}
-        given = {"image": img, "model": p["model"], "clip": p["clip"], "vae": p["vae"], "positive": pos, "negative": neg,
-                 "bbox_detector": det, "guide_size": side, **sampling}
-        inputs = _defaults(spec, given)
-        inputs["max_size"] = max(inputs.get("max_size") or 0, side)
-        out = _new(g, "FaceDetailer", inputs)
-    elif kind == "textures":
-        scale = float(opts.get("scale") or defaults("textures")["scale"])
-        w, h = (max(64, round(x * scale / 8) * 8) for x in size)
-        if opts.get("upscaler"):
-            m = _new(g, "UpscaleModelLoader", {"model_name": opts["upscaler"]})
-            img = _new(g, "ImageUpscaleWithModel", {"upscale_model": m, "image": img})
-        img = _new(g, "ImageScale", {"image": img, "upscale_method": "lanczos", "width": w, "height": h, "crop": "disabled"})
-        lat = _new(g, "VAEEncode", {"pixels": img, "vae": p["vae"]})
-        ks = _new(g, "KSampler", {"model": p["model"], "positive": pos, "negative": neg, "latent_image": lat, **sampling})
-        out = _new(g, "VAEDecode", {"samples": ks, "vae": p["vae"]})
-    else:
+    return pos, neg
+
+
+def _face(g: dict, p: dict, img: list, sampling: dict, o: dict, nodes: dict) -> list:
+    if not _is_link(p["clip"]):
+        raise GenError("can't find this image's text encoder in its workflow")
+    pos, neg = _conditioning(g, p, o.get("add", ""))
+    det = _new(g, "UltralyticsDetectorProvider", {"model_name": o["detector"]})
+    side = max(512, round(families.native_area(p["family"]) ** 0.5 / 8) * 8) if p["family"] in families.FAMILIES else 1024
+    spec = nodes.get("FaceDetailer") or {"input": {"required": {}}}
+    inputs = _defaults(spec, {"image": img, "model": p["model"], "clip": p["clip"], "vae": p["vae"], "positive": pos, "negative": neg,
+                              "bbox_detector": det, "guide_size": side, **sampling})
+    inputs["max_size"] = max(inputs.get("max_size") or 0, side)
+    return _new(g, "FaceDetailer", inputs)
+
+
+def _textures(g: dict, p: dict, img: list, sampling: dict, o: dict, size: tuple[int, int]) -> list:
+    pos, neg = _conditioning(g, p, o.get("add", ""))
+    scale = float(o.get("scale") or defaults("textures")["scale"])
+    w, h = (max(64, round(x * scale / 8) * 8) for x in size)
+    if o.get("upscaler"):
+        m = _new(g, "UpscaleModelLoader", {"model_name": o["upscaler"]})
+        img = _new(g, "ImageUpscaleWithModel", {"upscale_model": m, "image": img})
+    img = _new(g, "ImageScale", {"image": img, "upscale_method": "lanczos", "width": w, "height": h, "crop": "disabled"})
+    lat = _new(g, "VAEEncode", {"pixels": img, "vae": p["vae"]})
+    ks = _new(g, "KSampler", {"model": p["model"], "positive": pos, "negative": neg, "latent_image": lat, **sampling})
+    return _new(g, "VAEDecode", {"samples": ks, "vae": p["vae"]})
+
+
+def build(src: dict, kind: str, image: str, size: tuple[int, int], opts: dict, nodes: dict | None = None) -> dict:
+    """The enhance job. image: its name in ComfyUI's input folder; size: its width and height.
+    opts: seed (None: the image's), steps: {step: {denoise, add (words added to the prompt), face: detector;
+    textures: scale, upscaler (None: a plain resize)}}. nodes: ComfyUI's definitions of FaceDetailer (for its
+    other inputs' defaults)."""
+    if kind not in STEPS:
         raise GenError(f"unknown enhancement {kind}")
-    save = _new(g, "SaveImage", {"images": out, "filename_prefix": _prefix(src)})
+    p = parts(src)
+    g = copy.deepcopy(src)
+    num = lambda v, d, t: t(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else d
+    base = {"seed": int(opts["seed"]) if opts.get("seed") not in (None, "") else num(p["seed"], 0, int),
+            "steps": num(p["steps"], 20, int), "cfg": num(p["cfg"], 1.0, float),
+            "sampler_name": p["sampler"] if isinstance(p["sampler"], str) else "euler",
+            "scheduler": p["scheduler"] if isinstance(p["scheduler"], str) else "simple"}
+    img = _new(g, "LoadImage", {"image": image})
+    for step in STEPS[kind]:
+        o = {**defaults(step), **{k: v for k, v in ((opts.get("steps") or {}).get(step) or {}).items() if v is not None}}
+        sampling = {**base, "denoise": float(o["denoise"])}
+        img = _face(g, p, img, sampling, o, nodes or {}) if step == "face" else _textures(g, p, img, sampling, o, size)
+    save = _new(g, "SaveImage", {"images": img, "filename_prefix": _prefix(src)})
     return _prune(g, save[0])
 
 
 # ---------------------------------------------------------------- the window and the job
 def info(c, row, kind: str, client: comfy.Client) -> dict:
-    """What the Enhance window shows."""
+    """What the Enhance window shows: each step's defaults and choices, and what ComfyUI lacks for them."""
     if kind not in KINDS:
         raise GenError(f"unknown enhancement {kind}")
     src = json.loads(row["graph_json"])
     out = {"kind": kind, "label": KINDS[kind], "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]),
-           "size": [row["width"], row["height"]], **defaults(kind), "seed": comfymeta.parse_graph(src)["seed"],
+           "size": [row["width"], row["height"]], "seed": comfymeta.parse_graph(src)["seed"],
+           "steps": [{"step": st, "label": KINDS[st], **defaults(st), **({"scales": list(SCALES)} if st == "textures" else {})} for st in STEPS[kind]],
            "missing": [], "problem": None, "comfy": {"ok": True, "error": None, "url": client.url}}
-    if kind == "textures":
-        out["scales"] = list(SCALES)
     try:
         parts(src)
     except (GenError, comfymeta.ParseError) as e:
         out["problem"] = str(e)
     try:
-        out |= check(client, kind)
+        have = check(client, kind)
+        out["missing"] = have["missing"]
+        for st in out["steps"]:
+            st |= {k: v for k, v in have["steps"][st["step"]].items() if k != "missing"}
     except comfy.ComfyError as e:
         out["comfy"] = {"ok": False, "error": str(e), "url": client.url}
     return out
@@ -226,15 +250,15 @@ def submit(c, ids: list[int], kind: str, req: dict, client: comfy.Client) -> dic
     have = check(client, kind)
     if blocking(have["missing"]):
         raise GenError("ComfyUI lacks " + ", ".join(m["name"] for m in blocking(have["missing"])))
-    opts = dict(req)
-    if len(ids) > 1:
-        opts["seed"] = None
-    if kind == "face":
-        opts["detector"] = opts.get("detector") if opts.get("detector") in have["detectors"] else have["detectors"][0]
-        nodes = {"FaceDetailer": client.node("FaceDetailer")}
-    else:
-        opts["upscaler"] = opts.get("upscaler") if opts.get("upscaler") in have["upscalers"] else (have["upscalers"] or [None])[0]
-        nodes = None
+    steps = {st: dict((req.get("steps") or {}).get(st) or {}) for st in STEPS[kind]}
+    if "face" in steps:
+        f = steps["face"]
+        f["detector"] = f.get("detector") if f.get("detector") in have["steps"]["face"]["detectors"] else have["steps"]["face"]["detectors"][0]
+    if "textures" in steps:
+        t, ups = steps["textures"], have["steps"]["textures"]["upscalers"]
+        t["upscaler"] = t.get("upscaler") if t.get("upscaler") in ups else (ups or [None])[0]
+    opts = {"seed": req.get("seed") if len(ids) == 1 else None, "steps": steps}
+    nodes = {"FaceDetailer": client.node("FaceDetailer")} if "face" in steps else None
     out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "error": None}
     reasons: Counter = Counter()
     jobs, seen = [], set()
