@@ -284,7 +284,7 @@ details.pcatg>summary b{color:var(--acc)}details.pcatg>details.pgroup{margin-lef
 #enh footer button{flex:none;white-space:nowrap}#esend{min-width:110px}
 
 /* header tools: icon buttons; the running job's progress beside them, only while it runs */
-.tools{display:flex;gap:2px}
+.htools{display:flex;gap:2px}
 button.tool{display:grid;place-items:center;width:36px;height:36px;padding:0;background:none;border-color:transparent;color:var(--muted)}
 button.tool:hover{color:var(--ink);background:var(--panel2);border-color:var(--line)}
 .ico{width:20px;height:20px;display:block}
