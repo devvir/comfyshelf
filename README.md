@@ -46,7 +46,7 @@ Right-click an image (or the side panel's image) > **Enhance** > Face or Texture
 - **Face**: Impact Pack's FaceDetailer finds the faces (Impact Subpack's YOLO detector, `face_yolov8m.pt`) and redraws each larger. Denoise 0.3, "detailed eyes" added to the prompt.
 - **Textures**: an upscale model (4x-UltraSharp first, else a plain resize) to 1.25, 1.5 or 2× the size, then a pass at denoise 0.35 over the whole image. Built-in nodes only.
 
-The window sets denoise, words added to the prompt (their own encoder, so the prompt stays the same prompt), the seed (the image's), and for Textures the scale and upscaler. Images: this one, the selection, or everything shown (a whole category: filter by it), up to 1000; a batch keeps each image's seed; done ones are skipped. Shift+click in the menu queues at once with the defaults, unless ComfyUI lacks something: then the window opens and lists it, with download links and where each goes. The image is uploaded to ComfyUI's input folder (`shelf-<hash>.png`, once per image).
+The window sets denoise, words added to the prompt (their own encoder, so the prompt stays the same prompt), the seed (the image's), and for Textures the scale and upscaler. Images: this one, the selection, or everything shown (a whole category: filter by it), up to 1000; a batch keeps each image's seed; done ones are skipped. Ctrl+click in the menu queues at once with the defaults (Shift+click: at the top of the queue), unless ComfyUI lacks something: then the window opens and lists it, with download links and where each goes. The image is uploaded to ComfyUI's input folder (`shelf-<hash>.png`, once per image).
 
 ### Model families and the Workflows tab
 

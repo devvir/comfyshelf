@@ -161,7 +161,8 @@ export function imageMenu(it, sel, x, y) {
     E.push({ label: 'New task...', run: () => openGen({ image: it.id }) }, '-',
       { h: many ? `Enhance (${n} selected)` : 'Enhance' },
       ...Object.entries({ face: 'Face...', textures: 'Textures...' }).map(([k, label]) =>
-        ({ label, title: 'Shift+click: queue now', run: ev => openEnhance(k, it, sel, ev?.shiftKey) })), '-',
+        ({ label, title: 'Ctrl+click: queue now · Shift+click: at the top',
+          run: ev => openEnhance(k, it, sel, ev?.shiftKey ? 'top' : ev?.ctrlKey || ev?.metaKey ? 'end' : null) })), '-',
       { h: 'Show only' },
       ...(it.prompt_alias?.includes('/') ? [{ label: `Category “${it.prompt_alias.split('/')[0]}”`, run: only({ prompt: ['cat:' + it.prompt_alias.split('/')[0]] }) }] : []),
       ...(it.prompt_alias ? [{ label: `Prompt group “${it.prompt_alias}”`, run: only({ prompt: ['alias:' + it.prompt_alias] }) }] : []),

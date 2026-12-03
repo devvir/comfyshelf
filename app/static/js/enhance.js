@@ -1,6 +1,6 @@
 // The Enhance window: a light second pass over images (Face: FaceDetailer; Textures: upscale + low denoise),
-// for one image, the selection, or everything shown. Shift+click in the menu queues at once, unless ComfyUI
-// lacks something: then the window opens to say what, with links.
+// for one image, the selection, or everything shown. Ctrl+click in the menu queues at once (Shift+click: at the
+// top), unless ComfyUI lacks something: then the window opens to say what, with links.
 import { $, esc, api, jpost, toast, errText, closeOutside } from './util.js';
 import { st, filterParams, focus } from './state.js';
 import { pollComfy } from './comfy.js';
@@ -13,13 +13,13 @@ const val = id => $('#' + id)?.value ?? '';
 const fail = e => { const m = esc(typeof e === 'string' ? e : errText(e)); $('#eplan').innerHTML = `<div style="color:var(--bad)" title="${m}">${m}</div>`; };
 const blocked = t => !t.comfy.ok || t.problem || t.missing.some(m => !m.optional);
 
-// it: the image clicked; sel: the selected images (it may be one of them)
-export async function openEnhance(kind, it, sel, direct = false) {
+// it: the image clicked; sel: the selected images (it may be one of them); now: 'end' | 'top' to queue at once
+export async function openEnhance(kind, it, sel, now = null) {
   let t;
   try { t = await api(`/api/enhance/${kind}?image=${it.id}`); }
   catch (e) { return toast(errText(e)); }
   E.t = t; E.it = it; E.sel = sel.length > 1 && sel.some(x => x.id === it.id) ? sel : [];
-  if (direct && !blocked(t) && !t.missing.length) return send(false, true);
+  if (now && !blocked(t) && !t.missing.length) return send(now === 'top', true);
   draw();
   $('#enh').classList.add('open');
   $('#esend').focus();
