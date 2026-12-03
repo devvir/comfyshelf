@@ -13,6 +13,7 @@ router = APIRouter()
 class GenIn(BaseModel):
     image_id: int | None = None
     image_ids: list[int] | None = None  # a batch: each image keeps its own prompt and size (and what isn't set for all)
+    task_ids: list[str] | None = None   # a batch of ComfyUI jobs (the Queue tab's selection), the same way
     task_id: str | None = None  # a ComfyUI task (e.g. the running one) instead of an image
     model: str | None = None
     workflow: str | None = None  # "own" (the image's) or a shelf workflow of the model's family
@@ -135,8 +136,8 @@ def gen_template(image: int | None = None, prompt: str | None = None, task: str 
 def gen_plan(body: GenIn):
     def run():
         c = db.connect()
-        if body.image_ids:
-            p = generate.plan_many(c, body.image_ids, body.model_dump(), context.comfy_client, context.shelf)
+        if body.image_ids or body.task_ids:
+            p = generate.plan_many(c, body.model_dump(), context.comfy_client, context.shelf)
             return {"send": p["send"], "seeds": [], "exist": p["exist"], "exist_seeds": [], "queued": p["queued"], "edits": [],
                     "images": len(p["plans"]), "failed": p["failed"], "reasons": p["reasons"]}
         p = generate.plan(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client, context.shelf)
@@ -149,8 +150,8 @@ def gen_plan(body: GenIn):
 def gen_submit(body: GenIn):
     def run():
         c = db.connect()
-        if body.image_ids:
-            return generate.submit_many(c, body.image_ids, body.model_dump(), context.comfy_client, context.shelf)
+        if body.image_ids or body.task_ids:
+            return generate.submit_many(c, body.model_dump(), context.comfy_client, context.shelf)
         return generate.submit(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client, context.shelf)
     return _errors(run)
 

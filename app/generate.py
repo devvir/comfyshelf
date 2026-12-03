@@ -378,18 +378,30 @@ def batch_req(c, row, req: dict, client: comfy.Client, shelf: Shelf | None) -> d
             "seed_mode": req.get("seed_mode", "same"), "seed_spec": req.get("seed_spec", ""), "count": req.get("count", 1)}
 
 
-def plan_many(c, ids: list[int], req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
-    """Each image's plan; the ones that can't be done are counted with their reasons. {plans: [(row, plan)], ...}"""
-    if not ids:
-        raise GenError("no images")
-    if len(ids) > MAX_JOBS:
-        raise GenError(f"{len(ids)} images: at most {MAX_JOBS} at once")
-    plans, reasons = [], {}
-    for iid in ids:
-        r = c.execute("SELECT * FROM images WHERE id=?", (iid,)).fetchone()
+def _batch_rows(c, req: dict, client: comfy.Client):
+    """The batch's images (image_ids) or ComfyUI jobs (task_ids), each as a row, or the reason it can't be one."""
+    for pid in req.get("task_ids") or []:
         try:
-            if not r or not r["graph_json"]:
-                raise GenError("no ComfyUI workflow")
+            yield task_row(client, pid)
+        except GenError as e:
+            yield e
+    for iid in req.get("image_ids") or []:
+        r = c.execute("SELECT * FROM images WHERE id=?", (iid,)).fetchone()
+        yield r if r and r["graph_json"] else GenError("no ComfyUI workflow")
+
+
+def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
+    """Each image's (or job's) plan; the ones that can't be done are counted with their reasons. {plans: [(row, plan)], ...}"""
+    n = len(req.get("image_ids") or []) + len(req.get("task_ids") or [])
+    if not n:
+        raise GenError("no images")
+    if n > MAX_JOBS:
+        raise GenError(f"{n} images: at most {MAX_JOBS} at once")
+    plans, reasons = [], {}
+    for r in _batch_rows(c, req, client):
+        try:
+            if isinstance(r, GenError):
+                raise r
             plans.append((r, plan(c, r, batch_req(c, r, req, client, shelf), client, shelf)))
         except (GenError, comfymeta.ParseError, ValueError) as e:
             reasons[str(e)] = reasons.get(str(e), 0) + 1
@@ -400,8 +412,8 @@ def plan_many(c, ids: list[int], req: dict, client: comfy.Client, shelf: Shelf |
             "failed": sum(reasons.values()), "reasons": [f"{n} × {why}" if n > 1 else why for why, n in sorted(reasons.items(), key=lambda x: -x[1])[:4]]}
 
 
-def submit_many(c, ids: list[int], req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
-    p = plan_many(c, ids, req, client, shelf)
+def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
+    p = plan_many(c, req, client, shelf)
     jobs = [(row, j) for row, pl in p["plans"] for j in pl["send"]]
     sent, pids, error = _send(c, jobs, client, bool(req.get("front")))
     return {"sent": sent, "skipped_existing": p["exist"], "skipped_queued": p["queued"], "not_sent": len(jobs) - sent,

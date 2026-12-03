@@ -167,6 +167,7 @@ export function QueueView() {
     showMenu(x, y, [
       { label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-',
       { label: 'New task...', run: () => session().set({ gen: { task: j.id } }) },
+      ...(n > 1 ? [{ label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }] : []),
       { label: n > 1 ? 'Name prompts...' : j.prompt_alias ? 'Rename prompt...' : 'Name prompt...', run: () => nameJobs(d, selected()) },
       { label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }]);
   };
@@ -253,6 +254,7 @@ export function QueueView() {
       {st.sel.size > 0 && <SelectionBar count={st.sel.size} actions={[
         { label: 'Top', title: 'Run first', run: () => move(selected(), 'top') }, { label: 'Up', run: () => move(selected(), 'up') },
         { label: 'Down', run: () => move(selected(), 'down') }, { label: 'Bottom', title: 'Run last', run: () => move(selected(), 'bottom') },
+        ...(st.sel.size > 1 ? [{ label: 'New task...', run: () => session().set({ gen: { task: selected()[0], tasks: selected() } }) }] : []),
         { label: 'Name prompts...', run: () => nameJobs(d, selected()) }, { label: 'Cancel', danger: true, run: () => cancel(selected()) },
         { label: 'Clear selection', run: () => useSel.setState({ sel: new Set() }) }]} />}
     </TabView>

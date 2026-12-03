@@ -74,7 +74,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const sel = src.images || [];
   const options = src.image != null && !src.task ? scopes(sel.length, total, inGallery) : [];
   const [scope, setScope] = useState<Scope>(sel.length > 1 ? 'sel' : 'one');
-  const batch = scope !== 'one';
+  const jobs = (src.tasks?.length || 0) > 1 ? src.tasks! : null;  // jobs selected in the Queue tab
+  const batch = scope !== 'one' || !!jobs;
 
   const [pick, setPick] = useState({ model: '', workflow: '', shelfFirst: false, by: null as null | 'model' | 'workflow' });
   const params = useMemo(() => ({ image: src.image, prompt: src.prompt, task: src.task, model: pick.model, workflow: pick.workflow, shelf_first: pick.shelfFirst }), [src, pick]);
@@ -140,7 +141,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     scopeIds(scope, src.image!, sel).then(x => { if (alive) setIds(x); }).catch(toastError);
     return () => { alive = false; };
   }, [scope]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const body = useMemo(() => req && (batch ? ids && { ...req, image_ids: ids } : req), [req, batch, ids]);
+  const body = useMemo(() => req && (jobs ? { ...req, task_ids: jobs } : batch ? ids && { ...req, image_ids: ids } : req), [req, batch, ids, jobs]);
   const [debounced] = useDebouncedValue(body, 300);
   const [plan, setPlan] = useState<GenPlan | null>(null), [planError, setPlanError] = useState<string | null>(null), [nonce, setNonce] = useState(0);
   const blocked = !t || !!t.problem || t.missing.length > 0 || !t.comfy.ok;
@@ -200,7 +201,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
 
   const tt = shown, p = tt.prompt;
   const n = batch ? ids?.length ?? 0 : 1;
-  const sub = tt.task_id ? 'from the running task' : batch ? `${n} images` : `from image #${tt.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
+  const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : batch ? `${n} images` : `from image #${tt.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   return <div>
     <Modal.Header><Modal.Title>New task <Text span size="sm" c="dimmed" ml={8}>{sub}</Text></Modal.Title><Modal.CloseButton onClick={close} /></Modal.Header>
     <Modal.Body pt="xs">
@@ -213,7 +214,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
               <ScopePicker value={scope} onChange={setScope} options={options} />
             </Stack>
           </Group>
-          {batch ? <Text size="sm" c="dimmed" mt="sm">Each image keeps its own prompt and size.</Text> : !p.editable
+          {batch ? <Text size="sm" c="dimmed" mt="sm">Each {jobs ? 'job' : 'image'} keeps its own prompt and size.</Text> : !p.editable
             ? <><h4 className={s.h}>Prompt <small className="muted">built from several nodes</small></h4><div className={s.txt}>{p.positive}</div></>
             : <>
               {p.kind === 'gl' ? <>

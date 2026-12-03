@@ -181,6 +181,13 @@ def _batch(c, fc):
     assert r["sent"] == 6 and len(fc.received) == n + 6
     steps = {n["inputs"]["steps"] for g in fc.received[-6:] for n in g.values() if n["class_type"] == "KSampler" and "steps" in n["inputs"]}
     assert steps == {5}  # set for all
+    fc.paused = True  # jobs as templates, while they wait
+    try:
+        tasks = r["prompt_ids"][:2] + ["gone"]
+        q = c.post("/api/gen/plan", json={"task_ids": tasks, "seed_mode": "random", "count": 1}).json()
+        assert q["send"] == 2 and q["failed"] == 1 and q["reasons"] == ["that task is no longer in ComfyUI"]
+    finally:
+        fc.paused = False
 
 
 def _enhance(c, fc, it):

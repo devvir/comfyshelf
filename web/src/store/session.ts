@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import type { Card } from '../api/types';
 
 export type DetailTarget = { kind: 'image'; id: number } | { kind: 'task'; id: string } | null;
-export type GenSource = { image?: number; prompt?: string; task?: string; images?: number[] };
+export type GenSource = { image?: number; prompt?: string; task?: string; images?: number[]; tasks?: string[] };  // images/tasks: a batch
 export interface EnhanceRequest { kind: 'face' | 'textures' | 'all'; it: Card; sel: Card[]; now: 'end' | 'top' | null }
 export interface AliasRequest { hashes: string[]; current: string; text: string; save: (alias: string) => Promise<{ alias: string | null }> }
 

@@ -39,7 +39,7 @@ From any image (double-click, right-click, or the side panel), any prompt (right
 - **LoRAs**: the family's optional speed/quality LoRAs, on or off (SDXL: DMD2; Chroma: Hyper low-step and rescaled CFG; Flux: Turbo Alpha; Flux.2: Turbo; Qwen-Image: Lightning v1 and 2512; Anima: Turbo).
 - **Seeds**: the same seed, N random, or a range like `1-100, 250`.
 
-**Several images at once**: right-click a selection > New task for N images, or pick Images: Selected / All shown in the window (a whole category: filter by it). Each image keeps its own prompt and size (at a new family's native area when the model's family differs); model, settings and LoRAs are each image's own unless set for all (a LoRA: own / on / off); the seed options apply to each image ("same" keeps each one's seed: the same images with another model). Up to 1000 jobs at once; images that can't be done are counted, with why.
+**Several images at once**: right-click a selection > New task for N images, or pick Images: Selected / All shown in the window (a whole category: filter by it); in the Queue tab, the same for selected jobs (right-click, or the selection bar). Each image keeps its own prompt and size (at a new family's native area when the model's family differs); model, settings and LoRAs are each image's own unless set for all (a LoRA: own / on / off); the seed options apply to each image ("same" keeps each one's seed: the same images with another model). Up to 1000 jobs at once; images that can't be done are counted, with why.
 
 ### Enhance
 
