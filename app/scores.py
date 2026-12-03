@@ -136,9 +136,10 @@ _proc: subprocess.Popen | None = None
 def start(settings) -> None:
     """Its own Python process (python -m app.scores), so torch never loads in the web server."""
     global _proc
-    if not settings.scores:
+    from . import prefs
+    if not prefs.get("scores"):
         return
-    _proc = subprocess.Popen([sys.executable, "-m", "app.scores", str(settings.db_path), str(settings.models_dir), str(settings.score_threads)],
+    _proc = subprocess.Popen([sys.executable, "-m", "app.scores", str(settings.db_path), str(settings.models_dir), str(prefs.get("score_threads"))],
                              cwd=Path(__file__).resolve().parent.parent)
 
 

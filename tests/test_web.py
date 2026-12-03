@@ -5,12 +5,11 @@ import time
 from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp())
-os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"), MIN_AGE_SECONDS="0", AUTO_SCAN_MINUTES="0",
-                  SCORES="off")  # scored by hand below, with a stand-in scorer
+os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import db  # noqa: E402
+from app import db, prefs  # noqa: E402
 from tests.samples import make_demo  # noqa: E402
 
 
@@ -28,6 +27,9 @@ def test_api_end_to_end():
     import app.web as web
     from app import context
     db.init(context.settings.db_path)
+    prefs.forget()
+    for k, v in (("min_age_seconds", 0), ("auto_scan_minutes", 0), ("scores", False)):  # scored by hand below, with a stand-in scorer
+        prefs.put(k, v)
     with TestClient(web.app) as c:
         c.post("/api/jobs/scan"); j = _wait(c)
         assert j["result"]["new"] == 29
@@ -55,6 +57,7 @@ def test_api_end_to_end():
         c.post("/api/images/rate", json={"ids": ids, "stars": 0})
         assert c.get(f"/api/images/{ids[0]}").json()["stars"] == 0
         _scores(c, ids)
+        _prefs(c, ids)
         _seeds(c)
         _categories(c)
         assert c.get(f"/thumb/{iid}").headers["content-type"] == "image/webp"
@@ -297,10 +300,9 @@ def _scores(c, ids):
     assert both == 28 and all(o["value"] for o in c.get("/api/facets", params={"starsby": "auto"}).json()["stars"]["items"])
     c.post("/api/images/rate", json={"ids": [ids[0]], "stars": 0})
     # the background process: here without the scorer installed, so it says so
-    from types import SimpleNamespace
-    from app import context
     con.execute("DELETE FROM scores WHERE sha256=?", (sha,)); con.commit()
-    scores.start(SimpleNamespace(scores=True, db_path=context.settings.db_path, models_dir=TMP / "data" / "models", score_threads=1))
+    prefs.put("score_threads", 1)
+    prefs.put("scores", True)  # switching it on starts it
     try:
         for _ in range(150):
             status = c.get("/api/facets").json()["scores"]["status"]
@@ -309,7 +311,29 @@ def _scores(c, ids):
             time.sleep(0.1)
         assert status.startswith("error: No module named"), status
     finally:
-        scores.stop()
+        prefs.put("scores", False)
+
+
+def _prefs(c, ids):
+    from app import context
+    keys = {p["key"]: p for p in c.get("/api/prefs").json()}
+    assert keys["comfy_url"]["group"] == "ComfyUI" and keys["star_cuts"]["value"] == [4.5, 5.2, 5.8, 6.4]
+    for key, bad in (("star_cuts", "6, 5, 4, 3"), ("score_threads", 0), ("comfy_url", "localhost"), ("sorted_subdir", "a/b"),
+                     ("gen_range", "1-x"), ("textures_scale", 3), ("auto_move", "yes"), ("nope", 1)):
+        assert c.put("/api/prefs", json={"key": key, "value": bad}).status_code == 400, key
+    assert c.put("/api/prefs", json={"key": "exclude_dirs", "value": " a, ,b "}).json()["value"] == ["a", "b"]
+    c.put("/api/prefs", json={"key": "exclude_dirs"})  # back to the default
+    assert prefs.get("exclude_dirs") == []
+    before = c.get(f"/api/images/{ids[1]}").json()["auto"]
+    c.put("/api/prefs", json={"key": "star_cuts", "value": "0.1, 0.2, 0.3, 0.4"})  # every scored image: 5 predicted stars
+    assert c.get(f"/api/images/{ids[1]}").json()["auto"] == 5 != before
+    c.put("/api/prefs", json={"key": "star_cuts"})
+    was = context.comfy_client.url
+    c.put("/api/prefs", json={"key": "comfy_url", "value": "http://10.0.0.9:8188/"})
+    assert context.comfy_client.url == "http://10.0.0.9:8188" and context.monitor.ws_url.startswith("ws://10.0.0.9:8188/ws")
+    c.put("/api/prefs", json={"key": "comfy_url", "value": was})
+    assert c.put("/api/prefs", json={"key": "sidebar_prompts", "value": 3}).json()["value"] == 3
+    c.put("/api/prefs", json={"key": "sidebar_prompts"})
 
 
 def _seeds(c):

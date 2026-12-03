@@ -18,11 +18,13 @@
     <button data-tab="prompts" aria-selected="false">Prompts</button>
   </nav>
   <span class="sp"></span>
-  <span class="job" id="job"><span id="jobtxt">idle</span><span class="bar"><i id="jobbar"></i></span></span>
-  <button id="bScan">Scan</button>
-  <button id="bPlan">Preview move</button>
-  <button id="bMove" class="primary">Move</button>
-  <button id="bLog">Log</button>
+  <span class="job" id="job" hidden><span id="jobtxt"></span><span class="bar"><i id="jobbar"></i></span></span>
+  <span class="tools">
+    <button class="tool" id="bScan" title="Scan for new images" aria-label="Scan"></button>
+    <button class="tool" id="bMove" title="Sort into folders" aria-label="Move" aria-haspopup="menu"></button>
+    <button class="tool" id="bLog" title="Log" aria-label="Log"></button>
+    <button class="tool" id="bSet" title="Settings" aria-label="Settings"></button>
+  </span>
 </header>
 <main id="main">
   <aside id="filters"></aside>
@@ -51,6 +53,11 @@
   <header><b id="etitle">Enhance</b></header>
   <div class="body" id="ebody"></div>
   <footer><span class="plan" id="eplan"></span><button id="ecancel">Close</button><button id="esend" class="primary" title="Shift+click: queue at the top · Ctrl+Enter, Shift+Enter">Queue</button></footer>
+</div></div>
+<div id="set" class="overlay" role="dialog" aria-modal="true" aria-labelledby="stitle"><div class="box">
+  <header><b id="stitle">Settings</b><span class="sp"></span><small style="color:var(--muted)">Saved as you change them</small></header>
+  <div class="body" id="sbody"></div>
+  <footer><span class="sp"></span><button id="sclose">Close</button></footer>
 </div></div>
 <div id="pv" aria-label="Live preview"><div class="grip" role="separator" aria-label="Resize preview" tabindex="0" title="Drag to resize, double-click to reset"></div><header><b>Live preview</b><span id="pvq" style="color:var(--muted)"></span><span class="sp"></span><button id="pvclose" aria-label="Minimise preview" title="Minimise to the corner">–</button></header>
   <div class="pimg" id="pvimg"><div class="pmsg">Waiting for ComfyUI…</div><div class="pinfo" id="pvinfo"></div></div>

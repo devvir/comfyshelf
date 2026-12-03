@@ -24,6 +24,4 @@ def job_state():
     if isinstance(s.get("result"), dict) and "plan" in s["result"]:
         s["result"] = {k: v for k, v in s["result"].items() if k != "plan"} | {"plan_preview": [
             {"src": rel(m["src"]), "dst": rel(m["dst"])} for m in s["result"]["plan"][:300]]}
-    return s | {"log": list(jobs.log_lines)[-120:], "settings": {
-        "scan_dirs": [str(p) for p in settings.scan_dirs], "sorted_dir": str(settings.sorted_dir),
-        "auto_scan_minutes": settings.auto_scan_minutes, "auto_move": settings.auto_move, "min_age_seconds": settings.min_age_seconds}}
+    return s | {"log": list(jobs.log_lines)[-120:]}

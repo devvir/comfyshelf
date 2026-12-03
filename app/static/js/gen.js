@@ -4,6 +4,7 @@ import { showCtx } from './menu.js';
 import { showTab } from './tabs.js';
 import { pollComfy } from './comfy.js';
 import { previewUrl, autoOpenPreview } from './preview.js';
+import { P } from './prefs.js';
 
 const G = { src: null, t: null, ctl: null, seedPicked: false };
 let planT;
@@ -69,8 +70,8 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
         : `<input id="g_${s.key}" data-set="${s.key}" data-type="${s.type}" type="number" step="${s.type === 'int' ? 1 : 0.05}" min="0" value="${s.value ?? ''}">`}`).join('')}
       ${t.seedable ? `<div class="seeds" role="radiogroup" aria-label="Seeds">
         <label class="nofield"><input type="radio" name="gseed" value="same" id="g_same"> <span>This same seed (${t.seed})</span></label>
-        <label><input type="radio" name="gseed" value="random" id="g_rnd" checked> <input type="number" id="g_random" min="1" max="1000" value="10"> random seeds</label>
-        <label><input type="radio" name="gseed" value="list"> <input type="text" id="g_list" placeholder="1-100, 250" value="1-100" autocomplete="off"> range</label>
+        <label><input type="radio" name="gseed" value="random" id="g_rnd" checked> <input type="number" id="g_random" min="1" max="1000" value="${P.gen_random_count}"> random seeds</label>
+        <label><input type="radio" name="gseed" value="list"> <input type="text" id="g_list" placeholder="1-100, 250" value="${esc(P.gen_range)}" autocomplete="off"> range</label>
         ${muted('Done tasks are skipped')}
       </div>` : `<div class="seeds">${muted('No seed in this workflow: one task')}</div>`}
     </div>`;

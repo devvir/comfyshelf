@@ -9,8 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import context, jobs, scores
-from .routes import comfy, filters, images, jobs as job_routes, models, names, queue as queue_routes
+from . import context, jobs, prefs, scores
+from .routes import comfy, filters, images, jobs as job_routes, models, names, prefs as pref_routes, queue as queue_routes
 
 STATIC = Path(__file__).parent / "static"
 
@@ -25,10 +25,11 @@ async def lifespan(_app):
     context.monitor.stop()
 
 
+prefs.on(("scores", "score_threads"), lambda _: (scores.stop(), scores.start(context.settings)))
 app = FastAPI(title="ComfyShelf", lifespan=lifespan)
 # ComfyUI's page downloads what's dragged from here onto its canvas (an image, a job's workflow)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
-for r in (images.router, filters.router, names.router, models.router, job_routes.router, comfy.router, queue_routes.router):
+for r in (images.router, filters.router, names.router, models.router, job_routes.router, comfy.router, queue_routes.router, pref_routes.router):
     app.include_router(r)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 

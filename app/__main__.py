@@ -2,7 +2,7 @@
 
   serve            web gallery (default in Docker)
   scan             index new / moved / removed images
-  move [--dry-run] sort indexed images into SORTED_DIR (needs a scan first)
+  move [--dry-run] sort indexed images into the sorted folder (needs a scan first)
   undo BATCH       put back the files of one move batch (batch ids are in the move log)
   reparse          re-read metadata from the graphs stored in the database (after parser updates)
 """
@@ -10,7 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import config, db
+from . import config, db, prefs
 
 
 def main(argv=None):
@@ -37,19 +37,19 @@ def main(argv=None):
                     reload=True, reload_dirs=[str(Path(__file__).parent)])
     elif cmd == "scan":
         from .scanner import scan
-        scan(s.scan_dirs, s.exclude_names)
+        scan(s.scan_dirs, prefs.get("exclude_dirs"))
     elif cmd == "move":
         from .mover import move
         from .scanner import scan
         if a.scan:
-            scan(s.scan_dirs, s.exclude_names)
-        move(s.sorted_dir, s.scan_dirs, s.min_age_seconds, dry_run=a.dry_run)
+            scan(s.scan_dirs, prefs.get("exclude_dirs"))
+        move(prefs.sorted_dir(s), s.scan_dirs, prefs.get("min_age_seconds"), dry_run=a.dry_run)
     elif cmd == "reparse":
         from .reindex import reparse_all
         reparse_all()
     elif cmd == "undo":
         from .mover import undo
-        undo(a.batch, [*s.scan_dirs, s.sorted_dir])
+        undo(a.batch, [*s.scan_dirs, prefs.sorted_dir(s)])
     return 0
 
 

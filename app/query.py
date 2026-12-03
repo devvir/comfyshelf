@@ -7,22 +7,33 @@ from dataclasses import dataclass, field
 
 from fastapi import HTTPException, Query
 
-from . import anatomy, db, scores
-from .context import rel, settings
+from . import anatomy, db, prefs, scores
+from .context import rel
 
-# stars: yours, else the ones predicted from the automatic aesthetic score (fixed cut points, so an image's
-# predicted stars never depend on the rest of the library); 0: neither
+# stars: yours, else the ones predicted from the automatic aesthetic score (fixed cut points, a setting, so an
+# image's predicted stars never depend on the rest of the library); 0: neither
 SCORE = lambda col: f"(SELECT {col} FROM scores WHERE scores.sha256 = images.sha256 AND scores.model = '{scores.MODEL}')"
 MINE = "(SELECT stars FROM ratings WHERE ratings.sha256 = images.sha256)"
-AUTO = (f"(SELECT CASE WHEN aesthetic IS NULL THEN NULL "
-        + " ".join(f"WHEN aesthetic < {cut} THEN {k + 1}" for k, cut in enumerate(settings.star_cuts))
-        + f" ELSE 5 END FROM scores WHERE scores.sha256 = images.sha256 AND scores.model = '{scores.MODEL}')")
-STARS_BY = {"": f"coalesce({MINE}, {AUTO}, 0)", "me": f"coalesce({MINE}, 0)", "auto": f"coalesce({AUTO}, 0)"}
+
+
+def auto_sql() -> str:
+    return (f"(SELECT CASE WHEN aesthetic IS NULL THEN NULL "
+            + " ".join(f"WHEN aesthetic < {float(cut)} THEN {k + 1}" for k, cut in enumerate(prefs.get("star_cuts")))
+            + f" ELSE 5 END FROM scores WHERE scores.sha256 = images.sha256 AND scores.model = '{scores.MODEL}')")
+
+
+def stars_sql(by: str = "") -> str:
+    """"": yours, else predicted; "me": only yours; "auto": only predicted."""
+    return {"me": f"coalesce({MINE}, 0)", "auto": f"coalesce({auto_sql()}, 0)"}.get(by, f"coalesce({MINE}, {auto_sql()}, 0)")
 
 # filter param -> images column (prompt and lora have their own rules below)
-COLUMNS = {"model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed", "sampler": "sampler", "scheduler": "scheduler", "stars": STARS_BY[""]}
+COLUMNS = {"model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed", "sampler": "sampler", "scheduler": "scheduler", "stars": None}  # stars: stars_sql()
 # what a compare axis counts, per dimension
 AXIS = {**COLUMNS, "lora": "coalesce(lora_names, '')", "prompt": "prompt_hash"}
+
+
+def axis_sql(key: str) -> str:
+    return stars_sql() if key == "stars" else AXIS[key]
 HASH_RE = re.compile(r"#?([0-9a-f]{6,64})", re.I)
 ORDER = {"new": "made_at DESC, id DESC", "old": "made_at ASC, id ASC", "seed": "seed, made_at", "cfg": "cfg, made_at", "steps": "steps, made_at"}
 
@@ -39,7 +50,7 @@ class ImageFilter:
     seeds: list = field(default_factory=list)  # typed seeds: (from, to) ranges, besides the picked ones
 
     def column(self, key: str) -> str:
-        return STARS_BY.get(self.starsby, STARS_BY[""]) if key == "stars" else COLUMNS[key]
+        return stars_sql(self.starsby) if key == "stars" else COLUMNS[key]
 
     def order(self, sort: str) -> str:
         return f"{self.column('stars')} DESC, made_at DESC, id DESC" if sort == "stars" else ORDER.get(sort, ORDER["new"])
@@ -125,7 +136,9 @@ def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), 
 
 
 # a card needs only these; prompts, the graph and file details load when an image is opened
-CARD_COLS = "id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, coalesce(" + MINE + ", 0) AS stars, " + AUTO + " AS auto"
+def card_cols() -> str:
+    return ("id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, "
+            f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto")
 
 
 def card(r, aliases: dict, prompt_aliases: dict) -> dict:

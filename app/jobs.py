@@ -6,11 +6,11 @@ import time
 import traceback
 from collections import deque
 
-from . import mover, scanner
+from . import mover, prefs, scanner
 from .config import Settings
 
 _lock = threading.Lock()
-state = {"name": None, "running": False, "started": None, "finished": None, "done": 0, "total": 0, "result": None, "error": None}
+state = {"name": None, "auto": False, "running": False, "started": None, "finished": None, "done": 0, "total": 0, "result": None, "error": None}
 log_lines: deque[str] = deque(maxlen=400)
 
 
@@ -23,11 +23,11 @@ def _progress(done: int, total: int) -> None:
     state["done"], state["total"] = done, total
 
 
-def start(name: str, settings: Settings, **kw) -> bool:
-    """Start a job; False if one is already running."""
+def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
+    """Start a job; False if one is already running. auto: started by the app itself (periodic, or after tasks)."""
     if not _lock.acquire(blocking=False):
         return False
-    state.update(name=name, running=True, started=time.time(), finished=None, done=0, total=0, result=None, error=None)
+    state.update(name=name, auto=auto, running=True, started=time.time(), finished=None, done=0, total=0, result=None, error=None)
 
     def run():
         try:
@@ -44,27 +44,32 @@ def start(name: str, settings: Settings, **kw) -> bool:
 
 
 def run_now(name: str, settings: Settings, **kw):
+    scan = lambda: scanner.scan(settings.scan_dirs, prefs.get("exclude_dirs"), log=_log, progress=_progress)
+    move = lambda dry=False: mover.move(prefs.sorted_dir(settings), settings.scan_dirs, prefs.get("min_age_seconds"),
+                                        dry_run=dry, log=_log, progress=_progress)
     if name == "scan":
-        return scanner.scan(settings.scan_dirs, settings.exclude_names, log=_log, progress=_progress)
+        return scan()
     if name == "move":
-        res = mover.move(settings.sorted_dir, settings.scan_dirs, settings.min_age_seconds,
-                         dry_run=kw.get("dry_run", False), log=_log, progress=_progress)
-        return res
+        return move(kw.get("dry_run", False))
     if name == "scan+move":
-        a = scanner.scan(settings.scan_dirs, settings.exclude_names, log=_log, progress=_progress)
-        b = mover.move(settings.sorted_dir, settings.scan_dirs, settings.min_age_seconds, log=_log, progress=_progress)
-        return {"scan": a, "move": b}
+        return {"scan": scan(), "move": move()}
     raise ValueError(name)
 
 
-def auto_loop(settings: Settings) -> None:
-    """Periodic scan (and move, if AUTO_MOVE) while the web server runs."""
-    if settings.auto_scan_minutes <= 0:
-        return
+def after_scan() -> str:
+    """The job to run when new images may be there: a scan, and a move when that's on."""
+    return "scan+move" if prefs.get("auto_move") else "scan"
 
+
+def auto_loop(settings: Settings) -> None:
+    """Scan every N minutes (the setting, read as it goes) while the web server runs."""
     def loop():
+        last = 0.0
         while True:
-            start("scan+move" if settings.auto_move else "scan", settings)
-            time.sleep(settings.auto_scan_minutes * 60)
+            every = prefs.get("auto_scan_minutes")
+            if every > 0 and time.time() - last >= every * 60:
+                last = time.time()
+                start(after_scan(), settings, auto=True)
+            time.sleep(5)
 
     threading.Thread(target=loop, daemon=True, name="auto-scan").start()

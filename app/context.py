@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 
-from . import comfy, config, db, reindex
+from . import comfy, config, db, prefs, reindex
 from .monitor import Monitor
 from .shelf import Shelf
 
@@ -24,10 +24,11 @@ def _client_id() -> str:
     return cid
 
 
-comfy_client = comfy.Client(settings.comfy_url, client_id=_client_id(),
+comfy_client = comfy.Client(prefs.get("comfy_url"), client_id=_client_id(),
                             models_dir=settings.comfy_dir / "models" if settings.comfy_dir else None)
-monitor = Monitor(settings.comfy_url, comfy_client.client_id)  # started with the web app
+monitor = Monitor(prefs.get("comfy_url"), comfy_client.client_id)  # started with the web app
 shelf = Shelf(settings.shelf_dir)
+prefs.on("comfy_url", lambda url: (comfy_client.set_url(url), monitor.set_url(url)))
 
 
 def rel(path: str) -> str:

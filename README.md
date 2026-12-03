@@ -15,7 +15,7 @@ Index, browse and sort ComfyUI images by the settings that made them.
   **Naming prompts ahead**: in the Queue, name a waiting job's prompt (right-click, the selection bar or the job's details); its images arrive already named.
   **To ComfyUI**: drag an image, a queue row (waiting, running or finished) or the live preview onto ComfyUI's canvas to open its workflow there, in a new tab named after it (the layout too when ComfyUI's editor queued it; ComfyUI lays out the rest). Hold Alt while dropping an image for a Load Image node instead (ComfyUI's own rule).
   Keys in the gallery: arrows move the current card (outlined), Shift+arrows select, Enter opens the side panel (then arrows move it), Space opens New task, Delete deletes, 1–5 give stars (the same again: off) to the selection or the current card; the side panel has them to click too. Stars are kept by file content, so they survive moves and rescans; filter by them in the sidebar or sort by them.
-  **Automatic scores**: every image also gets predicted stars, outlined until you give yours (the same number confirms them). They come from an aesthetic score (about 1 to 10) mapped by fixed cut points (`STAR_CUTS`), so an image's predicted stars never depend on the rest of the library. The Stars filter counts yours where you gave them, else the predicted ones (all), or only yours (mine), or only the predicted (auto). The side panel shows the score and how well the image matches its prompt.
+  **Automatic scores**: every image also gets predicted stars, outlined until you give yours (the same number confirms them). They come from an aesthetic score (about 1 to 10) mapped by fixed cut points (a setting), so an image's predicted stars never depend on the rest of the library. The Stars filter counts yours where you gave them, else the predicted ones (all), or only yours (mine), or only the predicted (auto). The side panel shows the score and how well the image matches its prompt.
 - **Move** sorts files into folders and renames them:
 
 ```
@@ -77,7 +77,7 @@ ComfyUI's whole queue, whoever queued the jobs (the tab shows how many wait). Wi
 
 For tasks sent from here everything comes from ComfyUI's websocket: the node running, step x/y with a progress bar, speed, time left on the node, and the sampler previews. ComfyUI sends progress and previews only to the client that queued a task, so for tasks queued in ComfyUI's own page the app shows their settings and elapsed time, and the preview only with [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh) (`publish_last_preview: true` in its `blehconfig.yaml`). Tasks sent from here ask ComfyUI for previews (`preview_method: auto`); for the others it depends on ComfyUI's own setting.
 
-Requirements: `COMFYUI_DIR` and `COMFY_URL` in `.env`.
+Requirements: `COMFYUI_DIR` in `.env`, ComfyUI's address in Settings (default `http://127.0.0.1:8188`).
 
 ## Run with Docker
 
@@ -91,7 +91,7 @@ Open http://localhost:8765. The container uses host networking, so it reaches a 
 
 **Updating:** `git pull`. The container runs the code straight from the repo's `app/` folder and the server restarts itself when a file changes; for the page, refresh the browser. Only a change to `requirements.txt` or the Dockerfile needs `docker compose up -d --build` (the live preview's websocket added one: rebuild once). A restart stops a running scan or move; each file's move and database update happen together, so just press the button again.
 
-With `AUTO_SCAN_MINUTES` set, new images are indexed on their own; **Preview move** shows the plan, **Move** applies it.
+New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now). The move icon's **Preview** shows the plan in the log, **Move now** applies it; or let each scan move (Settings).
 
 Command line inside the container:
 
@@ -121,25 +121,27 @@ python -m app serve        # or: scan, move --dry-run, move, undo BATCH
 
 **Upgrades.** The database stores each image's graph, so a parser or hash change only needs `reparse`, not a rescan of the files. It runs by itself when the hash format changes (aliases move to the new hashes).
 
-**Mover** (`app/mover.py`). Works only from the database, so scan first. Skips files younger than `MIN_AGE_SECONDS` (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment), files already in the right place with the right name, and images without ComfyUI metadata. Numbers files in generation order and never overwrites. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty: anything written there meanwhile keeps the folder; scan roots and the sorted folder always stay). Change an alias and run Move again to rename folders.
+**Mover** (`app/mover.py`). Works only from the database, so scan first. Skips files younger than the setting (Leave files younger than) (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment), files already in the right place with the right name, and images without ComfyUI metadata. Numbers files in generation order and never overwrites. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty: anything written there meanwhile keeps the folder; scan roots and the sorted folder always stay). Change an alias and run Move again to rename folders.
 
-## Settings (.env)
+## Settings
+
+The gear (top right) holds what the app does; each change is saved and applies at once:
+
+- **ComfyUI**: its address (new tasks, the queue, the live preview).
+- **Scanning**: scan every N minutes (0: only by hand), move after each scan, leave files younger than N seconds (ComfyUI may still be writing them), folders to skip (hidden ones always are), the sorted folder's name in `output/` (new moves only).
+- **Scores**: on or off, threads (never more than the machine has), the star cuts (aesthetic score where 2, 3, 4 and 5 predicted stars start).
+- **New task**: the random seed count and range it starts with.
+- **Enhance**: Face and Textures denoise, Face's words added to the prompt, Textures' scale.
+- **Gallery**: how many prompts the sidebar lists, and names per category, before Show all.
+
+`.env` only says where things are:
 
 | Variable | Default | |
 |---|---|---|
 | `COMFYUI_DIR` | required | ComfyUI's folder, mounted at `/comfyui`: images from `output/` (recursively), workflows in `user/default/workflows/shelf/` |
-| `DATA_DIR` | `./data` | sqlite database and thumbnail cache |
+| `DATA_DIR` | `./data` | sqlite database (settings included) and thumbnail cache |
 | `PORT` | `8765` | served on 127.0.0.1 only |
-| `COMFY_URL` | `http://127.0.0.1:8188` | ComfyUI, for new jobs and the live preview |
 | `PUID` / `PGID` | `1000` | the container runs as this user, so files stay yours |
-| `SORTED_SUBDIR` | `sorted` | inside `output/`, so moves are plain renames |
-| `EXCLUDE_DIRS` | | folder names to skip; hidden folders are always skipped |
-| `MIN_AGE_SECONDS` | `10` | the mover leaves newer files alone |
-| `AUTO_SCAN_MINUTES` | `0` | periodic scan while running |
-| `AUTO_MOVE` | `false` | run the mover after each automatic scan |
-| `SCORES` | `on` | automatic scores in the background |
-| `SCORE_THREADS` | `4` | threads for scoring (never more than the machine has) |
-| `STAR_CUTS` | `4.5,5.2,5.8,6.4` | aesthetic score to predicted stars: below the first 1 star, above the last 5 |
 
 If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder and set `SCAN_DIRS` to it in `docker-compose.yml`. Moving from the old `IMAGES_DIR` setting needs no rescan: the stored paths follow.
 

@@ -20,7 +20,8 @@ FORMATS = {1: "image/jpeg", 2: "image/png"}
 
 class Monitor:
     def __init__(self, url: str, client_id: str, ws_url: str | None = None):
-        self.ws_url = (ws_url or url.rstrip("/").replace("http", "ws", 1) + "/ws") + f"?clientId={client_id}"
+        self.client_id = client_id
+        self.ws_url = (ws_url or self._ws(url)) + f"?clientId={client_id}"
         self.lock = threading.Lock()
         self.connected = False
         self.error: str | None = None
@@ -28,6 +29,15 @@ class Monitor:
         self.frame: dict | None = None   # latest preview: n, prompt_id, mime, data
         self.frames = 0
         self._stop = threading.Event()
+        self._moved = threading.Event()  # another address: drop the connection, connect there
+
+    @staticmethod
+    def _ws(url: str) -> str:
+        return url.rstrip("/").replace("http", "ws", 1) + "/ws"
+
+    def set_url(self, url: str) -> None:
+        self.ws_url = self._ws(url) + f"?clientId={self.client_id}"
+        self._moved.set()
 
     def start(self) -> "Monitor":
         threading.Thread(target=self._run, name="comfy-monitor", daemon=True).start()
@@ -35,16 +45,18 @@ class Monitor:
 
     def stop(self) -> None:
         self._stop.set()
+        self._moved.set()
 
     def _run(self) -> None:
         wait = 1.0
         while not self._stop.is_set():
+            self._moved.clear()
             try:
                 with connect(self.ws_url, open_timeout=5, max_size=2 ** 25) as ws:
                     with self.lock:
                         self.connected, self.error = True, None
                     wait = 1.0
-                    while not self._stop.is_set():
+                    while not self._stop.is_set() and not self._moved.is_set():
                         try:
                             msg = ws.recv(timeout=1)
                         except TimeoutError:
@@ -56,7 +68,7 @@ class Monitor:
             except Exception as e:  # ComfyUI down or restarting: try again, slower and slower
                 with self.lock:
                     self.connected, self.error, self.task = False, str(e) or type(e).__name__, None
-                self._stop.wait(wait)
+                self._moved.wait(wait)
                 wait = min(wait * 2, 30)
 
     def _event(self, m: dict) -> None:

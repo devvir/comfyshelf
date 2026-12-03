@@ -15,7 +15,6 @@ services:
       APP_DATA_DIR: /data
       APP_HOST: 127.0.0.1
       APP_PORT: ${PORT:-8765}
-      COMFY_URL: ${COMFY_URL:-http://127.0.0.1:8188}
     volumes:
       # the code runs from the repo: after `git pull` the server reloads by itself
       - ./app:/srv/app:ro

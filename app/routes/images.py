@@ -12,10 +12,10 @@ from fastapi.responses import FileResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from .. import comfymeta, db, facets, naming
+from .. import comfymeta, db, facets, naming, prefs
 from ..scanner import sha256_file
 from ..context import rel, settings
-from ..query import AUTO, CARD_COLS, MINE, SCORE, ImageFilter, card, image_filter
+from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_filter
 
 router = APIRouter()
 
@@ -25,7 +25,7 @@ def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int
     c = db.connect()
     w, a = f.where()
     total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
-    rows = c.execute(f"SELECT {CARD_COLS} FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?",
+    rows = c.execute(f"SELECT {card_cols()} FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?",
                      a + [min(limit, 1000), offset]).fetchall()
     al, pal = db.aliases(c), db.prompt_aliases(c)
     return {"total": total, "items": [card(r, al, pal) for r in rows]}
@@ -52,7 +52,7 @@ def prompt_nav(f: ImageFilter = Depends(image_filter), axis: str = ""):
 @router.get("/api/images/{iid}")
 def image_detail(iid: int):
     c = db.connect()
-    r = c.execute(f"""SELECT *, coalesce({MINE}, 0) AS stars, {AUTO} AS auto, {SCORE('aesthetic')} AS aesthetic, {SCORE('match')} AS match
+    r = c.execute(f"""SELECT *, coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {SCORE('aesthetic')} AS aesthetic, {SCORE('match')} AS match
                       FROM images WHERE id=?""", (iid,)).fetchone()
     if not r:
         raise HTTPException(404)
@@ -69,7 +69,7 @@ def image_detail(iid: int):
         except Exception:
             pass
     if r["has_meta"]:
-        d["target"] = rel(str(naming.target_dir(r, settings.sorted_dir, al, pal) / (naming.base_name(r) + "_NNNNN" + Path(r["path"]).suffix)))
+        d["target"] = rel(str(naming.target_dir(r, prefs.sorted_dir(settings), al, pal) / (naming.base_name(r) + "_NNNNN" + Path(r["path"]).suffix)))
     return d
 
 

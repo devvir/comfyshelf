@@ -6,6 +6,7 @@ import { editAlias, findPrompt, catOpen } from './aliases.js';
 import { showCtx } from './menu.js';
 import { openGen } from './gen.js';
 import { openModal, modal, drawModalList } from './modal.js';
+import { P } from './prefs.js';
 
 const promptLabel = o => o.exact ? `<span class="lbl">${aliasHtml(o.alias)}</span> <span class="hs">#${esc(o.label)}</span><span class="tag" style="color:var(--acc2);border-color:#1d4a63">exact</span>`
   : o.main ? '<span class="lbl main">(main)</span>'  // a category's own name: "outdoors" in outdoors
@@ -14,12 +15,12 @@ const isOn = (k, v) => (st.f[k] || []).map(String).includes(String(v));
 
 // a category: selecting it filters by all its names and opens it; its arrow only opens or closes it
 // (several stay open, so names from different categories can be picked together). Open, it shows its
-// names (up to CAT_SHOWN, then "Show all") right below, to pick from like any other entry.
-const CAT_SHOWN = 10, catAll = new Set();
+// names (up to the setting, then "Show all") right below, to pick from like any other entry.
+const catAll = new Set();
 const partly = o => !isOn('prompt', o.value) && o.children.some(ch => isOn('prompt', ch.value));
 function catHtml(o, wide) {
   const open = catOpen.has(o.alias) || (wide && $('#msearch').value.trim());
-  const kids = catAll.has(o.alias) ? o.children : o.children.slice(0, CAT_SHOWN);
+  const kids = catAll.has(o.alias) ? o.children : o.children.slice(0, P.category_names);
   const name = ch => ({ ...ch, label: ch.alias.slice(o.alias.length + 1), main: ch.alias === o.alias });
   return `<div class="pitem pcat${isOn('prompt', o.value) ? ' on' : ''}${partly(o) ? ' part' : ''}" role="button" tabindex="0" data-k="prompt" data-v="${esc(o.value)}"
     title="All of “${esc(o.label)}”&#10;&#10;Double-click or F2: rename the category"><button class="catbtn" data-cat="${esc(o.alias)}" aria-expanded="${!!open}"

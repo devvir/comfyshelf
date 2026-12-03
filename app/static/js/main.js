@@ -6,10 +6,11 @@ import { showTab, markWorkflows } from './tabs.js';
 import { api } from './util.js';
 import { pollJobs } from './jobs.js';
 import { pollComfy } from './comfy.js';
+import { loadPrefs } from './prefs.js';
 import './keys.js';
 
 initLayout();
-loadFacets().then(() => showTab(st.tab));
+loadPrefs().catch(() => {}).then(loadFacets).then(() => showTab(st.tab));
 pollJobs();
 api('/api/workflows').then(markWorkflows).catch(() => {});  // the ⚠ on the Workflows tab
 pollComfy();

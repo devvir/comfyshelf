@@ -1,11 +1,11 @@
 """Values for the sidebar filters, and per-prompt counts for the prompt navigator."""
 from __future__ import annotations
 
-from . import db, naming, scores
+from . import db, naming, prefs, scores
 from .comfymeta import natural
-from .query import AXIS, COLUMNS, ImageFilter
+from .query import AXIS, COLUMNS, ImageFilter, axis_sql
 
-SHORT = {"prompt": 10, "model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 6}  # steps and cfg: always all
+SHORT = {"model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 6}  # prompts: a setting; steps and cfg: always all
 TEXT_CUT, NEG_CUT = 160, 120
 KEYS = ["prompt", *COLUMNS, "lora"]
 
@@ -134,7 +134,7 @@ def sidebar(c, selected: dict[str, list[str]], starsby: str = "") -> dict:
     for key in KEYS:
         everything = all_values(c, key, starsby=starsby)
         sel = set(selected.get(key, []))
-        lim = SHORT.get(key)
+        lim = prefs.get("sidebar_prompts") if key == "prompt" else SHORT.get(key)
         chosen = lambda o: str(o["value"]) in sel or any(ch["value"] in sel for ch in o.get("children", []))  # a name in a category
         items = everything[:lim] + [o for o in everything[lim:] if chosen(o)] if lim else list(everything)
         if key == "prompt":  # an exact prompt selected inside an alias group gets its own entry
@@ -163,7 +163,7 @@ def prompt_nav(c, f: ImageFilter, axis: str = "") -> list[dict]:
     given (what compare mode compares), how many different values of it each prompt has.
     Prompts that have something to compare come first, then newest first."""
     w, a = f.where()
-    cols = [AXIS[x] for x in axis.split(",") if x in AXIS]  # several fields: their combinations
+    cols = [axis_sql(x) for x in axis.split(",") if x in AXIS]  # several fields: their combinations
     span = (f"COUNT(DISTINCT {cols[0]})" if len(cols) == 1
             else "COUNT(DISTINCT " + " || '|' || ".join(f"coalesce({c}, '')" for c in cols) + ")" if cols else "1")
     rows = c.execute(f"""SELECT prompt_hash h, COUNT(*) n, {span} span, MAX(made_at) last FROM images

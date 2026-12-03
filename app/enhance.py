@@ -18,14 +18,20 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import comfy, comfymeta, db, families, workflow
+from . import comfy, comfymeta, db, families, prefs, workflow
 from .anatomy import Anatomy
 from .comfymeta import CONDITIONING_FOLLOW, _is_link
 from .generate import MAX_JOBS, GenError, _taken
 
 KINDS = {"face": "Face", "textures": "Textures"}
-DEFAULTS = {"face": {"denoise": 0.3, "add": "detailed eyes"}, "textures": {"denoise": 0.35, "add": "", "scale": 1.5}}
-SCALES = (1.25, 1.5, 2.0)
+SCALES = prefs.BY_KEY["textures_scale"].options
+
+
+def defaults(kind: str) -> dict:
+    """Denoise, words added to the prompt, scale: the settings (gear > Enhance)."""
+    if kind == "face":
+        return {"denoise": prefs.get("face_denoise"), "add": prefs.get("face_add")}
+    return {"denoise": prefs.get("textures_denoise"), "add": "", "scale": prefs.get("textures_scale")}
 
 IMPACT = {"name": "ComfyUI Impact Pack", "url": "https://github.com/ltdrdata/ComfyUI-Impact-Pack", "where": "custom_nodes"}
 SUBPACK = {"name": "ComfyUI Impact Subpack", "url": "https://github.com/ltdrdata/ComfyUI-Impact-Subpack", "where": "custom_nodes"}
@@ -157,7 +163,7 @@ def build(src: dict, kind: str, image: str, size: tuple[int, int], opts: dict, n
                 "steps": num(p["steps"], 20, int), "cfg": num(p["cfg"], 1.0, float),
                 "sampler_name": p["sampler"] if isinstance(p["sampler"], str) else "euler",
                 "scheduler": p["scheduler"] if isinstance(p["scheduler"], str) else "simple",
-                "denoise": float(opts.get("denoise") or DEFAULTS[kind]["denoise"])}
+                "denoise": float(opts.get("denoise") or defaults(kind)["denoise"])}
     img = _new(g, "LoadImage", {"image": image})
     if kind == "face":
         if not _is_link(p["clip"]):
@@ -171,7 +177,7 @@ def build(src: dict, kind: str, image: str, size: tuple[int, int], opts: dict, n
         inputs["max_size"] = max(inputs.get("max_size") or 0, side)
         out = _new(g, "FaceDetailer", inputs)
     elif kind == "textures":
-        scale = float(opts.get("scale") or DEFAULTS["textures"]["scale"])
+        scale = float(opts.get("scale") or defaults("textures")["scale"])
         w, h = (max(64, round(x * scale / 8) * 8) for x in size)
         if opts.get("upscaler"):
             m = _new(g, "UpscaleModelLoader", {"model_name": opts["upscaler"]})
@@ -193,7 +199,7 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
         raise GenError(f"unknown enhancement {kind}")
     src = json.loads(row["graph_json"])
     out = {"kind": kind, "label": KINDS[kind], "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]),
-           "size": [row["width"], row["height"]], **DEFAULTS[kind], "seed": comfymeta.parse_graph(src)["seed"],
+           "size": [row["width"], row["height"]], **defaults(kind), "seed": comfymeta.parse_graph(src)["seed"],
            "missing": [], "problem": None, "comfy": {"ok": True, "error": None, "url": client.url}}
     if kind == "textures":
         out["scales"] = list(SCALES)

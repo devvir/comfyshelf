@@ -33,6 +33,11 @@ class Client:
         self.timeout = timeout
         self._cache: dict[str, tuple[float, object]] = {}
 
+    def set_url(self, url: str) -> None:
+        """Another ComfyUI (the setting changed): nothing cached from the old one."""
+        self.url = url.rstrip("/")
+        self._cache.clear()
+
     def _req(self, method: str, path: str, body: dict | None = None):
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + path, data=data, method=method, headers={"content-type": "application/json"})

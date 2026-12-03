@@ -188,7 +188,7 @@ def comfy_status():
     except comfy.ComfyError as e:
         return {"ok": False, "error": str(e), "url": client.url}
     if r["finished_now"] and not jobs.state["running"]:
-        jobs.start("scan+move" if context.settings.auto_move else "scan", context.settings)
+        jobs.start(jobs.after_scan(), context.settings, auto=True)
     return {"ok": True, "url": client.url, **r, **task}
 
 

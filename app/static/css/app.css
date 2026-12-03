@@ -282,3 +282,32 @@ details.pcatg>summary b{color:var(--acc)}details.pcatg>details.pgroup{margin-lef
 #enh footer{display:flex;gap:10px;align-items:center;height:62px}
 #enh .plan{flex:1;min-width:0;font-size:13px}#enh .plan>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #enh footer button{flex:none;white-space:nowrap}#esend{min-width:110px}
+
+/* header tools: icon buttons; the running job's progress beside them, only while it runs */
+.tools{display:flex;gap:2px}
+button.tool{display:grid;place-items:center;width:36px;height:36px;padding:0;background:none;border-color:transparent;color:var(--muted)}
+button.tool:hover{color:var(--ink);background:var(--panel2);border-color:var(--line)}
+.ico{width:20px;height:20px;display:block}
+button.tool.busy{color:var(--acc)}button.tool.busy:disabled{opacity:1}
+#bScan.busy .ico{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.job[hidden]{display:none}
+
+/* settings window */
+#set .box{width:min(640px,100%);max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#set .body{overflow:auto;padding:4px 18px 14px}
+#set section{padding:10px 0;border-bottom:1px solid var(--line)}#set section:last-child{border:0}
+#set h3{margin:4px 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
+#set .row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:2px 14px;align-items:center;padding:5px 0}
+#set .row label{color:var(--ink);font-size:13.5px}
+#set .val{display:flex;gap:8px;align-items:center}#set .val input[type=text],#set .val input[type=number],#set .val select{flex:1}
+#set .reset{flex:none;min-height:28px;padding:2px 8px;font-size:12.5px}
+#set .hint{grid-column:2;margin:0;color:var(--muted);font-size:12px;min-height:1.3em}
+#set .row.bad .hint{color:var(--bad)}#set .row.ok .hint{color:#7ddc8a}#set .row.bad input{border-color:var(--bad)}
+#set footer{display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line)}
+.switch{position:relative;display:inline-block;width:40px;height:22px}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;min-height:0}
+.switch i{position:absolute;inset:0;border-radius:11px;background:var(--panel2);border:1px solid var(--line);transition:background .15s}
+.switch i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.switch input:checked+i{background:var(--acc);border-color:var(--acc)}.switch input:checked+i::after{transform:translateX(18px);background:#111}
+.switch input:focus-visible+i{outline:2px solid var(--acc2);outline-offset:1px}
