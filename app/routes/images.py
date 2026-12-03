@@ -25,8 +25,9 @@ def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int
     c = db.connect()
     w, a = f.where()
     total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
-    rows = c.execute(f"SELECT {card_cols()} FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?",
-                     a + [min(limit, 1000), offset]).fetchall()
+    # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
+    rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?)
+                         ORDER BY {f.order(sort)}""", a + [min(limit, 1000), offset]).fetchall()
     al, pal = db.aliases(c), db.prompt_aliases(c)
     return {"total": total, "items": [card(r, al, pal) for r in rows]}
 

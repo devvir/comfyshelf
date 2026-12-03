@@ -16,15 +16,24 @@ SCORE = lambda col: f"(SELECT {col} FROM scores WHERE scores.sha256 = images.sha
 MINE = "(SELECT stars FROM ratings WHERE ratings.sha256 = images.sha256)"
 
 
+def predicted(aesthetic: str) -> str:
+    """Stars from an aesthetic score (the star cuts), NULL without one."""
+    return (f"CASE WHEN {aesthetic} IS NULL THEN NULL "
+            + " ".join(f"WHEN {aesthetic} < {float(cut)} THEN {k + 1}" for k, cut in enumerate(prefs.get("star_cuts"))) + " ELSE 5 END")
+
+
 def auto_sql() -> str:
-    return (f"(SELECT CASE WHEN aesthetic IS NULL THEN NULL "
-            + " ".join(f"WHEN aesthetic < {float(cut)} THEN {k + 1}" for k, cut in enumerate(prefs.get("star_cuts")))
-            + f" ELSE 5 END FROM scores WHERE scores.sha256 = images.sha256 AND scores.model = '{scores.MODEL}')")
+    return f"(SELECT {predicted('aesthetic')} FROM scores WHERE scores.sha256 = images.sha256 AND scores.model = '{scores.MODEL}')"
+
+
+def stars_case(by: str, mine: str, auto: str) -> str:
+    """"": yours, else predicted; "me": only yours; "auto": only predicted (mine, auto: the SQL for each)."""
+    return {"me": f"coalesce({mine}, 0)", "auto": f"coalesce({auto}, 0)"}.get(by, f"coalesce({mine}, {auto}, 0)")
 
 
 def stars_sql(by: str = "") -> str:
-    """"": yours, else predicted; "me": only yours; "auto": only predicted."""
-    return {"me": f"coalesce({MINE}, 0)", "auto": f"coalesce({auto_sql()}, 0)"}.get(by, f"coalesce({MINE}, {auto_sql()}, 0)")
+    """The stars of the image in a query over images (looked up per row)."""
+    return stars_case(by, MINE, auto_sql())
 
 # filter param -> images column (prompt and lora have their own rules below)
 AUTO_STATE = "(SELECT state FROM auto WHERE auto.image_id = images.id)"  # automatic enhancement's decision (auto.py)
@@ -57,9 +66,39 @@ class ImageFilter:
     def order(self, sort: str) -> str:
         return f"{self.column('stars')} DESC, made_at DESC, id DESC" if sort == "stars" else ORDER.get(sort, ORDER["new"])
 
+    def stars_where(self, vals: list[int]) -> tuple[str, list]:
+        """Images with these stars, as sets of hashes (each subquery read once) rather than looked up row by row."""
+        cuts = [float(x) for x in prefs.get("star_cuts")]
+        bounds = lambda k: (cuts[k - 2] if k >= 2 else None, cuts[k - 1] if k <= len(cuts) else None)  # predicted k: aesthetic in [lo, hi)
+        rated = "sha256 IN (SELECT sha256 FROM ratings)"
+        scored = f"sha256 IN (SELECT sha256 FROM scores WHERE model = '{scores.MODEL}' AND aesthetic IS NOT NULL)"
+        mine = [k for k in vals if k] if self.starsby != "auto" else []
+        parts, a = [], []
+        if mine:
+            parts.append(f"sha256 IN (SELECT sha256 FROM ratings WHERE stars IN ({','.join('?' * len(mine))}))")
+            a += mine
+        if self.starsby != "me":
+            ranges = []
+            for k in (k for k in vals if k):
+                lo, hi = bounds(k)
+                ranges.append(" AND ".join(x for x in ("aesthetic IS NOT NULL", lo is not None and f"aesthetic >= {lo}", hi is not None and f"aesthetic < {hi}") if x))
+            if ranges:
+                pred = f"sha256 IN (SELECT sha256 FROM scores WHERE model = '{scores.MODEL}' AND (" + " OR ".join(f"({r})" for r in ranges) + "))"
+                parts.append(pred if self.starsby == "auto" else f"(NOT {rated} AND {pred})")
+        if 0 in vals:  # none: neither yours nor predicted (or only the one counted)
+            parts.append({"me": f"NOT {rated}", "auto": f"NOT {scored}"}.get(self.starsby, f"(NOT {rated} AND NOT {scored})"))
+        return "(" + " OR ".join(parts) + ")", a
+
     def where(self) -> tuple[str, list]:
         w, a = ["missing = ?"], [1 if self.missing else 0]
+        stars = [int(v) for v in self.values.get("stars") or []]
+        if stars:
+            sw, sa = self.stars_where(stars)
+            w.append(sw)
+            a += sa
         for key in COLUMNS:
+            if key == "stars":
+                continue
             vals, col = self.values.get(key) or [], self.column(key)
             ranges = self.seeds if key == "seed" else []
             if vals or ranges:  # picked values or typed ranges: any of them

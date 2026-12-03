@@ -31,8 +31,21 @@ CREATE TABLE IF NOT EXISTS images (
   family      TEXT                -- model family of the workflow (anatomy.FAMILIES): sdxl, flux, chroma...
 );
 CREATE INDEX IF NOT EXISTS ix_images_sha ON images(sha256);
-CREATE INDEX IF NOT EXISTS ix_images_prompt ON images(prompt_hash);
-CREATE INDEX IF NOT EXISTS ix_images_model ON images(model);
+-- the gallery's pages and the sidebar's counts read these instead of the rows (which carry whole graphs and prompts):
+-- a page in date order walks ix_images_new and stops; each filter's values are counted from its own index
+CREATE INDEX IF NOT EXISTS ix_images_new ON images(missing, made_at, id);
+CREATE INDEX IF NOT EXISTS ix_images_meta ON images(missing, has_meta, sha256, made_at);
+CREATE INDEX IF NOT EXISTS ix_images_prompt2 ON images(prompt_hash, missing, made_at);
+CREATE INDEX IF NOT EXISTS ix_images_model2 ON images(model, missing, has_meta, made_at);
+CREATE INDEX IF NOT EXISTS ix_images_steps ON images(steps, missing, has_meta, made_at);
+CREATE INDEX IF NOT EXISTS ix_images_cfg ON images(cfg, missing, has_meta, made_at);
+CREATE INDEX IF NOT EXISTS ix_images_seed ON images(seed, missing, has_meta, made_at);
+CREATE INDEX IF NOT EXISTS ix_images_sampler ON images(sampler, missing, has_meta, made_at);
+CREATE INDEX IF NOT EXISTS ix_images_scheduler ON images(scheduler, missing, has_meta, made_at);
+CREATE INDEX IF NOT EXISTS ix_images_loras ON images(lora_names, missing, has_meta, made_at);
+DROP INDEX IF EXISTS ix_images_prompt;
+DROP INDEX IF EXISTS ix_images_model;
+
 
 CREATE TABLE IF NOT EXISTS prompts (
   hash       TEXT PRIMARY KEY,    -- full sha256; names use the first 8 characters
@@ -64,6 +77,7 @@ CREATE TABLE IF NOT EXISTS scores (    -- automatic scores, by content (see scor
   emb       BLOB,                      -- the CLIP image embedding (float16), for a model of your taste later
   at        REAL
 );
+CREATE INDEX IF NOT EXISTS ix_scores_aes ON scores(model, aesthetic, sha256);  -- star filters: without reading the embeddings
 
 CREATE TABLE IF NOT EXISTS notes (     -- a few words of your own about a model, LoRA, VAE, text encoder or prompt
   kind TEXT NOT NULL,                  -- model | lora | vae | text_encoder | prompt
@@ -107,6 +121,30 @@ CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
 CREATE TABLE IF NOT EXISTS moves (
   id INTEGER PRIMARY KEY, image_id INTEGER, src TEXT, dst TEXT, at REAL, batch TEXT
 );
+-- what the sidebar counts changed, per table: bumped by these triggers, so each count is kept until a table it
+-- reads changes (facets.py)
+CREATE TABLE IF NOT EXISTS changed (tbl TEXT PRIMARY KEY, n INTEGER NOT NULL);
+DROP TABLE IF EXISTS changes;
+INSERT OR IGNORE INTO changed VALUES ('images', 0), ('prompts', 0), ('aliases', 0), ('ratings', 0), ('scores', 0), ('auto', 0);
+CREATE TRIGGER IF NOT EXISTS ch_images_ins AFTER INSERT ON images BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'images'; END;
+CREATE TRIGGER IF NOT EXISTS ch_images_upd AFTER UPDATE ON images WHEN OLD.missing IS NOT NEW.missing OR OLD.has_meta IS NOT NEW.has_meta OR OLD.made_at IS NOT NEW.made_at OR OLD.sha256 IS NOT NEW.sha256 OR OLD.model IS NOT NEW.model OR OLD.steps IS NOT NEW.steps OR OLD.cfg IS NOT NEW.cfg OR OLD.seed IS NOT NEW.seed OR OLD.sampler IS NOT NEW.sampler OR OLD.scheduler IS NOT NEW.scheduler OR OLD.lora_names IS NOT NEW.lora_names OR OLD.prompt_hash IS NOT NEW.prompt_hash
+  BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'images'; END;
+CREATE TRIGGER IF NOT EXISTS ch_images_del AFTER DELETE ON images BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'images'; END;
+CREATE TRIGGER IF NOT EXISTS ch_prompts_ins AFTER INSERT ON prompts BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'prompts'; END;
+CREATE TRIGGER IF NOT EXISTS ch_prompts_upd AFTER UPDATE ON prompts BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'prompts'; END;
+CREATE TRIGGER IF NOT EXISTS ch_prompts_del AFTER DELETE ON prompts BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'prompts'; END;
+CREATE TRIGGER IF NOT EXISTS ch_aliases_ins AFTER INSERT ON aliases BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'aliases'; END;
+CREATE TRIGGER IF NOT EXISTS ch_aliases_upd AFTER UPDATE ON aliases BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'aliases'; END;
+CREATE TRIGGER IF NOT EXISTS ch_aliases_del AFTER DELETE ON aliases BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'aliases'; END;
+CREATE TRIGGER IF NOT EXISTS ch_ratings_ins AFTER INSERT ON ratings BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'ratings'; END;
+CREATE TRIGGER IF NOT EXISTS ch_ratings_upd AFTER UPDATE ON ratings BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'ratings'; END;
+CREATE TRIGGER IF NOT EXISTS ch_ratings_del AFTER DELETE ON ratings BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'ratings'; END;
+CREATE TRIGGER IF NOT EXISTS ch_scores_ins AFTER INSERT ON scores BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'scores'; END;
+CREATE TRIGGER IF NOT EXISTS ch_scores_upd AFTER UPDATE ON scores BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'scores'; END;
+CREATE TRIGGER IF NOT EXISTS ch_scores_del AFTER DELETE ON scores BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'scores'; END;
+CREATE TRIGGER IF NOT EXISTS ch_auto_ins AFTER INSERT ON auto BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'auto'; END;
+CREATE TRIGGER IF NOT EXISTS ch_auto_upd AFTER UPDATE ON auto BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'auto'; END;
+CREATE TRIGGER IF NOT EXISTS ch_auto_del AFTER DELETE ON auto BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'auto'; END;
 """
 
 DEFAULT_ALIASES = [
@@ -140,6 +178,7 @@ def init(path: Path) -> None:
                            CREATE TABLE aliases (kind TEXT NOT NULL, name TEXT NOT NULL, alias TEXT NOT NULL, PRIMARY KEY (kind, name));
                            INSERT INTO aliases SELECT kind, name, alias FROM aliases_old; DROP TABLE aliases_old;""")
     c.execute("CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig)")
+    c.executescript(SCHEMA)  # indexes and triggers a rebuilt table above lost
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
     c.commit()
 
@@ -155,14 +194,21 @@ def _no_id_reuse(c: sqlite3.Connection) -> None:
     top = c.execute("""SELECT max(coalesce((SELECT max(id) FROM images), 0), coalesce((SELECT max(image_id) FROM moves), 0),
                                   coalesce((SELECT max(source_id) FROM submissions), 0))""").fetchone()[0]
     c.execute("ALTER TABLE images RENAME TO images_old")
-    for ix in ("ix_images_sha", "ix_images_prompt", "ix_images_model", "ix_images_sig"):
-        c.execute(f"DROP INDEX IF EXISTS {ix}")
+    for kind, name in c.execute("SELECT type, name FROM sqlite_master WHERE tbl_name='images_old' AND type IN ('index', 'trigger') AND sql IS NOT NULL").fetchall():
+        c.execute(f"DROP {kind.upper()} IF EXISTS {name}")  # they went with the old table: made again on the new one
     c.executescript(SCHEMA)
     c.execute(f"INSERT INTO images({cols}) SELECT {cols} FROM images_old")
     c.execute("DROP TABLE images_old")
     c.execute("DELETE FROM sqlite_sequence WHERE name='images'")
     c.execute("INSERT INTO sqlite_sequence(name, seq) VALUES ('images', ?)", (top,))
     c.commit()
+
+
+def changes(c: sqlite3.Connection, *tables: str) -> tuple:
+    """Numbers that grow whenever these tables change in what the sidebar counts (images, prompts, aliases, ratings,
+    scores, auto): the triggers in SCHEMA keep them."""
+    got = dict(c.execute(f"SELECT tbl, n FROM changed WHERE tbl IN ({','.join('?' * len(tables))})", tables).fetchall())
+    return tuple(got.get(t, 0) for t in tables)
 
 
 def media_url(kind: str, iid: int, sha: str) -> str:
