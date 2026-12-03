@@ -32,6 +32,7 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
   G.src = src;
   $('#gplan').textContent = ''; $('#gsub').textContent = '';
   $('#gsend').disabled = true; $('#gsend').textContent = 'Queue';
+  G.loading = true; if (!again) G.pending = null;
   if (!again) $('#gbody').innerHTML = '<p style="color:var(--muted)">Loading…</p>';
   $('#gen').classList.add('open');
   let t;
@@ -77,8 +78,10 @@ export async function openGen(src, model = '', workflow = '', shelfFirst = false
   if (ks && t.seedable) { const r = $(`input[name=gseed][value=${ks.mode}]`); if (r && !r.disabled) r.checked = true; $('#g_random').value = ks.count; $('#g_list').value = ks.spec; }
   syncSame();
   if (focus) $('#' + focus)?.focus();  // keep arrowing through the list
-  if (t.problem || t.missing.length) { $('#gplan').innerHTML = '<div>Can\'t queue this</div><small></small>'; return; }
+  G.loading = false;
+  if (t.problem || t.missing.length) { G.pending = null; $('#gplan').innerHTML = '<div>Can\'t queue this</div><small></small>'; return; }
   plan();
+  if (G.pending != null) { const front = G.pending; G.pending = null; send(front); }  // Ctrl/Shift+Enter pressed while it loaded
 }
 
 const wfLabel = w => w.name === 'own' ? "This image's" : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
@@ -217,16 +220,29 @@ export function askClose() {
 }
 $('#gcancel').onclick = askClose;
 closeOutside($('#gen'), askClose);
-$('#gsend').onclick = async e => {
-  const front = e.shiftKey;  // like ComfyUI's own Queue button
+$('#gsend').onclick = e => send(e.shiftKey);  // Shift: at the top, like ComfyUI's own Queue button
+
+// like ComfyUI: Ctrl+Enter queues at the end, Shift+Enter (or Ctrl+Shift+Enter) at the top. Focus stays
+// where it is, so: pick the next model, queue again. Pressed while another model loads, it queues that one.
+$('#gen').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey || e.shiftKey) || e.target.closest('#dlg')) return;
+  e.preventDefault();
+  send(e.shiftKey);
+});
+
+async function send(front) {
+  if (G.loading) { G.pending = front; return; }
+  if (!G.t || G.t.problem || G.t.missing.length || !G.t.comfy.ok || G.sending) return;
+  G.sending = true;
   $('#gsend').disabled = true;
   const key = sentKey();  // as sent, even if edited while it goes
   try {
     const r = await jpost('/api/gen/submit', { ...req(), front });
-    if (r.error && !r.sent) { fail(r.error); $('#gsend').disabled = false; return; }
+    if (r.error && !r.sent) { fail(r.error); $('#gsend').disabled = false; return; }  // (finally: not sending)
     G.sent = key;  // queued now or already there: nothing to lose
     const skipped = r.skipped_existing + r.skipped_queued;  // the window stays open for the next variation
     toast(`Queued ${r.sent} job${r.sent === 1 ? '' : 's'}${front ? ' at the top' : ''}${skipped ? `, skipped ${skipped}` : ''}${r.error ? `. Stopped early: ${r.error}` : ''}`);
     autoOpenPreview(); pollComfy(); plan();
   } catch (e) { fail(e); $('#gsend').disabled = false; }
-};
+  finally { G.sending = false; }
+}
