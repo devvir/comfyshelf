@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from collections import Counter
 
-from . import db, naming, prefs, scores
+from . import counts, db, naming, prefs
 from .comfymeta import natural
-from .query import AXIS, COLUMNS, ImageFilter, axis_sql, predicted
+from .query import AXIS, COLUMNS, ImageFilter, axis_sql
 
 SHORT = {"model": 6, "lora": 6, "sampler": 6, "scheduler": 6, "seed": 6}  # prompts: a setting; steps and cfg: always all
 TEXT_CUT, NEG_CUT = 160, 120
@@ -14,45 +14,40 @@ AUTO_LABELS = {"waiting": "waiting", "passed": "would pass (dry run)", "failed":
                "error": "couldn't queue", "skipped": "skipped"}
 
 
-# what the sidebar counts is kept until the library changes (db.changes()): picking a filter, clearing them,
-# paging don't count the whole library again
-_kept: dict[tuple, tuple[int, object]] = {}
-
-
-# the tables each count reads
-READS = {"prompt": ("images", "prompts"), "model": ("images", "aliases"), "lora": ("images", "aliases"), "stars": ("images", "ratings", "scores"),
-         "stars-base": ("images", "scores"),
-         "auto": ("images", "auto"), "totals": ("images", "prompts", "scores")}
-
-
-def kept(c, what: tuple, count):
-    n = db.changes(c, *READS.get(what[1] if what[0] == "values" else what[0], ("images",)))
-    hit = _kept.get(what)
-    if hit and hit[0] == n:
-        return hit[1]
-    v = count()
-    _kept[what] = (n, v)
-    return v
-
-
 def _stars(c, starsby: str) -> Counter:
-    """Images per stars (yours, else predicted; or only one of them), without reading every image when you rate
-    one: the predicted count of the whole library is kept until images or scores change, and the rated images
-    (few) trade their predicted stars for yours."""
-    pred = f"coalesce({predicted('s.aesthetic')}, 0)"
-    whole = kept(c, ("stars-base", tuple(prefs.get("star_cuts"))), lambda: Counter(dict(c.execute(
-        f"""SELECT {pred} v, COUNT(*) FROM images i LEFT JOIN scores s ON s.sha256 = i.sha256 AND s.model = ?
-            WHERE i.missing=0 AND i.has_meta=1 GROUP BY v""", (scores.MODEL,)).fetchall())))
+    """Images per stars (yours, else predicted; or only one of them), from the kept counts (counts.py):
+    predicted from scores counted by hundredths; a rated image trades its predicted stars for yours."""
+    cuts = [round(float(x) * 100) for x in prefs.get("star_cuts")]
+    star = lambda b: 1 + sum(b >= cut for cut in cuts)
+    shown, mine = counts.of(c, "image", "shown"), Counter(counts.of(c, "mine"))
+    if starsby == "me":
+        return mine + Counter({0: shown - sum(mine.values())})
+    pred = Counter()
+    for b, n in counts.of(c, "aes").items():
+        pred[star(b)] += n
+    pred[0] = shown - sum(pred.values())
     if starsby == "auto":
-        return whole
-    rated = c.execute(f"""SELECT r.stars mine, {pred} p FROM ratings r JOIN images i ON i.sha256 = r.sha256 AND i.missing=0 AND i.has_meta=1
-                          LEFT JOIN scores s ON s.sha256 = i.sha256 AND s.model = ?""", (scores.MODEL,)).fetchall()
-    out = Counter({0: sum(whole.values()) - len(rated)}) if starsby == "me" else Counter(whole)
-    for r in rated:
-        if starsby != "me":
-            out[r["p"]] -= 1
-        out[r["mine"]] += 1
-    return out
+        return pred
+    rated = Counter()  # the rated images' predicted stars
+    for b, n in counts.of(c, "raes").items():
+        rated[star(b)] += n
+    rated[0] = sum(mine.values()) - sum(rated.values())
+    pred.subtract(rated)
+    return pred + mine
+
+
+def _column(c, key: str, limit: int | None = None, values: list[str] | None = None) -> list:
+    """A filter's values with their image counts (counts.py): the most recent first (steps and cfg in value
+    order, seeds most used first), only the first few, or only these values."""
+    col = COLUMNS.get(key, "lora_names")
+    order = "value" if key in ("steps", "cfg") else "n DESC, last DESC" if key == "seed" else "last DESC"
+    if values is not None:  # as typed in the address: numbers as numbers
+        num = lambda v: int(v) if v.lstrip("-").isdigit() else float(v) if v.replace(".", "", 1).lstrip("-").isdigit() else v
+        vals = [num(v) for v in values]
+        return c.execute(f"SELECT value v, n, last FROM counts WHERE key = ? AND value IN ({','.join('?' * len(vals))})",
+                         [col, *vals]).fetchall() if vals else []
+    return c.execute(f"SELECT value v, n, last FROM counts WHERE key = ? ORDER BY {order}" + (" LIMIT ?" if limit else ""),
+                     [col] + ([limit] if limit else [])).fetchall()
 
 
 def _prompt_item(r, alias=None, exact=False) -> dict:
@@ -68,9 +63,9 @@ def _groups(c, aliases: list[str]) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for i in range(0, len(aliases), 500):  # SQLite's limit on parameters
         part = aliases[i:i + 500]
-        for r in c.execute(f"""SELECT p.alias, p.hash, p.text, p.negative, COUNT(i.id) n FROM prompts p
-                               JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
-                               WHERE p.alias IN ({','.join('?' * len(part))}) GROUP BY p.hash ORDER BY MAX(i.made_at) DESC""", part):
+        for r in c.execute(f"""SELECT p.alias, p.hash, p.text, p.negative, k.n FROM prompts p
+                               JOIN counts k ON k.key = 'prompt' AND k.value = p.hash
+                               WHERE p.alias IN ({','.join('?' * len(part))}) ORDER BY k.last DESC""", part):
             g = out.get(r["alias"])
             if g is None:
                 g = out[r["alias"]] = {"value": "alias:" + r["alias"], "alias": r["alias"], "label": r["alias"], "count": 0, "members": 0,
@@ -131,9 +126,8 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False, starsby: str = "
             a = [f"%{ql.lstrip('#')}%"] + [f"%{ql}%"] * 3
         if unnamed:
             w += " AND (p.alias IS NULL OR p.alias = '')"
-        rows = c.execute(f"""SELECT p.hash, p.alias, p.text, p.negative, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
-                             JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
-                             WHERE 1=1 {w} GROUP BY p.hash ORDER BY last DESC""", a).fetchall()
+        rows = c.execute(f"""SELECT p.hash, p.alias, p.text, p.negative, k.n, k.last FROM counts k
+                             JOIN prompts p ON p.hash = k.value WHERE k.key = 'prompt' {w} ORDER BY k.last DESC""", a).fetchall()
         groups: dict[str, dict] = {}
         out = []
         for r in rows:  # prompts sharing an alias are one entry
@@ -152,41 +146,48 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False, starsby: str = "
             full = _groups(c, [g["alias"] for g in out if g["alias"]])
             out = [full.get(g["alias"], g) if g["alias"] else g for g in out]
         return _fold(out)
-    if key == "lora":
+    if key == "lora":  # counted per combination of LoRAs
         lc: dict[str, list] = {}
-        for r in c.execute("SELECT lora_names, MAX(made_at) last, COUNT(*) n FROM images WHERE missing=0 AND has_meta=1 GROUP BY lora_names"):
-            for n in [x for x in (r["lora_names"] or "").split("|") if x] or ["(none)"]:
+        for r in _column(c, "lora"):
+            for n in [x for x in r["v"].split("|") if x] or ["(none)"]:
                 e = lc.setdefault(n, [0, 0])
                 e[0] += r["n"]
                 e[1] = max(e[1], r["last"] or 0)
-        out = [{"value": k, "count": v[0], "last": v[1], "label": "no LoRA" if k == "(none)" else al.get(("lora", k))} for k, v in lc.items()]
-        out.sort(key=lambda x: -(x["last"] or 0))
+        out = [{"value": k, "count": v[0], "label": "no LoRA" if k == "(none)" else al.get(("lora", k))}
+               for k, v in sorted(lc.items(), key=lambda x: -x[1][1])]
     elif key == "stars":
-        rows = [{"v": v, "n": n} for v, n in _stars(c, starsby).items() if n]
-    elif key == "auto":  # the decisions, few, each to its image
-        rows = c.execute("""SELECT a.state v, COUNT(*) n, MAX(i.made_at) last FROM auto a JOIN images i ON i.id = a.image_id
-                            WHERE i.missing=0 AND i.has_meta=1 GROUP BY a.state ORDER BY last DESC""").fetchall()
-    else:  # each read from its own index (db.SCHEMA)
-        col = COLUMNS[key]
-        order = col if key in ("steps", "cfg") else "n DESC, last DESC" if key == "seed" else "last DESC"  # seeds: the most used
-        rows = c.execute(f"""SELECT {col} v, COUNT(*) n, MAX(made_at) last FROM images
-                             WHERE missing=0 AND has_meta=1 AND {col} IS NOT NULL GROUP BY {col} ORDER BY {order}""").fetchall()
-    if key not in ("prompt", "lora"):
-        label = {"model": lambda v: al.get(("model", v)), "stars": lambda v: "★" * v if v else "none", "auto": AUTO_LABELS.get}.get(key, lambda v: None)
-        out = [{"value": r["v"], "count": r["n"], "label": label(r["v"])} for r in rows]
+        out = _out(al, key, [{"v": v, "n": n} for v, n in _stars(c, starsby).items() if n])
+    elif key == "auto":
+        n = counts.of(c, "auto")
+        out = _out(al, key, [{"v": v, "n": n[v]} for v in AUTO_LABELS if n.get(v)])
+    else:
+        out = _out(al, key, _column(c, key))
     if ql:
         out = [o for o in out if ql in str(o["value"]).lower() or ql in str(o.get("label") or "").lower()]
     return out
 
 
+def _out(al: dict, key: str, rows) -> list[dict]:
+    """Values with their counts (rows of v, n) as entries, labelled."""
+    label = {"model": lambda v: al.get(("model", v)), "stars": lambda v: "★" * v if v else "none", "auto": AUTO_LABELS.get}.get(key, lambda v: None)
+    return [{"value": r["v"], "count": r["n"], "label": label(r["v"])} for r in rows]
+
+
 def sidebar(c, selected: dict[str, list[str]], starsby: str = "") -> dict:
     """Per filter: the most recent few values (seeds: the most used) plus the selected ones, and totals."""
     out = {}
-    cuts = tuple(prefs.get("star_cuts"))
+    al = db.aliases(c)
     for key in KEYS:
-        everything = kept(c, ("values", key, starsby, cuts), lambda key=key: all_values(c, key, starsby=starsby))
         sel = set(selected.get(key, []))
         lim = prefs.get("sidebar_prompts") if key == "prompt" else SHORT.get(key)
+        if key in COLUMNS and lim:  # a column with many values (seeds: one per image): only the few shown are read
+            items = _out(al, key, _column(c, key, limit=lim))
+            have = {str(o["value"]) for o in items}
+            items += _out(al, key, _column(c, key, values=sorted(sel - have)))
+            total = c.execute("SELECT COUNT(*) FROM counts WHERE key = ?", (COLUMNS[key],)).fetchone()[0]
+            out[key] = {"items": alphabetical(items, key), "total": total}
+            continue
+        everything = all_values(c, key, starsby=starsby)
         chosen = lambda o: str(o["value"]) in sel or any(ch["value"] in sel for ch in o.get("children", []))  # a name in a category
         items = everything[:lim] + [o for o in everything[lim:] if chosen(o)] if lim else list(everything)
         if key == "prompt":  # an exact prompt selected inside an alias group gets its own entry
@@ -194,26 +195,26 @@ def sidebar(c, selected: dict[str, list[str]], starsby: str = "") -> dict:
             for v in sel - have:
                 if v.startswith("alias:"):
                     continue
-                r = c.execute("""SELECT p.hash, p.alias, p.text, p.negative, COUNT(i.id) n FROM prompts p
-                                 JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0 WHERE p.hash = ? GROUP BY p.hash""", (v,)).fetchone()
+                r = c.execute("""SELECT p.hash, p.alias, p.text, p.negative, k.n FROM prompts p
+                                 JOIN counts k ON k.key = 'prompt' AND k.value = p.hash WHERE p.hash = ?""", (v,)).fetchone()
                 if r:
                     items.append(_prompt_item(r, alias=r["alias"], exact=True))
         out[key] = {"items": alphabetical(items, key), "total": len(everything)}  # the recent few, shown A-Z
-    out |= kept(c, ("totals",), lambda: totals(c))
+    out |= totals(c)
     out["scores"] = {**out["scores"], "status": db.get_setting(c, "scores_status") or ""}
     return out
 
 
 def totals(c) -> dict:
     """The sidebar's other numbers: unnamed prompts, every alias, image counts, how many are scored."""
+    n = dict(c.execute("SELECT value, n FROM counts WHERE key = 'image'").fetchall())
+    present = n.get("all", 0) - n.get("missing", 0)
     return {
-        "unnamed": c.execute("""SELECT COUNT(DISTINCT p.hash) FROM prompts p JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
-                                WHERE p.alias IS NULL OR p.alias = ''""").fetchone()[0],
+        "unnamed": c.execute("""SELECT COUNT(*) FROM counts k JOIN prompts p ON p.hash = k.value
+                                WHERE k.key = 'prompt' AND (p.alias IS NULL OR p.alias = '')""").fetchone()[0],
         "aliases": [r[0] for r in c.execute("SELECT DISTINCT alias FROM prompts WHERE alias IS NOT NULL AND alias != '' ORDER BY lower(alias)")],
-        "counts": dict(c.execute("SELECT COUNT(*) total, SUM(has_meta) with_meta, SUM(missing) missing FROM images").fetchone()),
-        "scores": {"done": c.execute("""SELECT COUNT(*) FROM scores s WHERE s.model = ?
-                                        AND EXISTS (SELECT 1 FROM images i WHERE i.sha256 = s.sha256 AND i.missing = 0)""", (scores.MODEL,)).fetchone()[0],
-                   "of": c.execute("SELECT COUNT(DISTINCT sha256) FROM images WHERE missing = 0").fetchone()[0]},
+        "counts": {"total": n.get("all", 0), "with_meta": n.get("meta", 0), "missing": n.get("missing", 0)},
+        "scores": {"done": counts.of(c, "scored", "done"), "of": present},
     }
 
 

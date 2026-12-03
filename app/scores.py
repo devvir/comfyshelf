@@ -91,7 +91,9 @@ def score_batch(c, scorer, n: int = BATCH) -> int:
     now = time.time()
     out = [(r["sha256"], MODEL, a, m, e, now) for (r, _), (a, m, e) in zip(ok, scorer.score([im for _, im in ok], [r["positive"] for r, _ in ok]) if ok else [])]
     out += [(r["sha256"], MODEL, None, None, None, now) for r in bad]
-    c.executemany("INSERT OR REPLACE INTO scores (sha256, model, aesthetic, match, emb, at) VALUES (?,?,?,?,?,?)", out)
+    c.executemany("""INSERT INTO scores (sha256, model, aesthetic, match, emb, at) VALUES (?,?,?,?,?,?)
+                         ON CONFLICT (sha256) DO UPDATE SET model = excluded.model, aesthetic = excluded.aesthetic,
+                         match = excluded.match, emb = excluded.emb, at = excluded.at""", out)
     c.commit()
     return len(rows)
 

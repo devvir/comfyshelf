@@ -189,7 +189,7 @@ def check(p: Pref, v: Any) -> Any:
             names = v if isinstance(v, list) else [x.strip() for x in v.split(",")]
             return [x for x in names if x]
         if p.kind == "cuts":
-            cuts = [float(x) for x in (v if isinstance(v, list) else re.split(r"[,\s]+", v)) if str(x).strip()]
+            cuts = [round(float(x), 2) for x in (v if isinstance(v, list) else re.split(r"[,\s]+", v)) if str(x).strip()]
             if len(cuts) != 4 or cuts != sorted(set(cuts)):
                 raise PrefError("four rising numbers")
             return cuts

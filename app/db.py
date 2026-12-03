@@ -121,30 +121,6 @@ CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
 CREATE TABLE IF NOT EXISTS moves (
   id INTEGER PRIMARY KEY, image_id INTEGER, src TEXT, dst TEXT, at REAL, batch TEXT
 );
--- what the sidebar counts changed, per table: bumped by these triggers, so each count is kept until a table it
--- reads changes (facets.py)
-CREATE TABLE IF NOT EXISTS changed (tbl TEXT PRIMARY KEY, n INTEGER NOT NULL);
-DROP TABLE IF EXISTS changes;
-INSERT OR IGNORE INTO changed VALUES ('images', 0), ('prompts', 0), ('aliases', 0), ('ratings', 0), ('scores', 0), ('auto', 0);
-CREATE TRIGGER IF NOT EXISTS ch_images_ins AFTER INSERT ON images BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'images'; END;
-CREATE TRIGGER IF NOT EXISTS ch_images_upd AFTER UPDATE ON images WHEN OLD.missing IS NOT NEW.missing OR OLD.has_meta IS NOT NEW.has_meta OR OLD.made_at IS NOT NEW.made_at OR OLD.sha256 IS NOT NEW.sha256 OR OLD.model IS NOT NEW.model OR OLD.steps IS NOT NEW.steps OR OLD.cfg IS NOT NEW.cfg OR OLD.seed IS NOT NEW.seed OR OLD.sampler IS NOT NEW.sampler OR OLD.scheduler IS NOT NEW.scheduler OR OLD.lora_names IS NOT NEW.lora_names OR OLD.prompt_hash IS NOT NEW.prompt_hash
-  BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'images'; END;
-CREATE TRIGGER IF NOT EXISTS ch_images_del AFTER DELETE ON images BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'images'; END;
-CREATE TRIGGER IF NOT EXISTS ch_prompts_ins AFTER INSERT ON prompts BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'prompts'; END;
-CREATE TRIGGER IF NOT EXISTS ch_prompts_upd AFTER UPDATE ON prompts BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'prompts'; END;
-CREATE TRIGGER IF NOT EXISTS ch_prompts_del AFTER DELETE ON prompts BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'prompts'; END;
-CREATE TRIGGER IF NOT EXISTS ch_aliases_ins AFTER INSERT ON aliases BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'aliases'; END;
-CREATE TRIGGER IF NOT EXISTS ch_aliases_upd AFTER UPDATE ON aliases BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'aliases'; END;
-CREATE TRIGGER IF NOT EXISTS ch_aliases_del AFTER DELETE ON aliases BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'aliases'; END;
-CREATE TRIGGER IF NOT EXISTS ch_ratings_ins AFTER INSERT ON ratings BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'ratings'; END;
-CREATE TRIGGER IF NOT EXISTS ch_ratings_upd AFTER UPDATE ON ratings BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'ratings'; END;
-CREATE TRIGGER IF NOT EXISTS ch_ratings_del AFTER DELETE ON ratings BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'ratings'; END;
-CREATE TRIGGER IF NOT EXISTS ch_scores_ins AFTER INSERT ON scores BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'scores'; END;
-CREATE TRIGGER IF NOT EXISTS ch_scores_upd AFTER UPDATE ON scores BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'scores'; END;
-CREATE TRIGGER IF NOT EXISTS ch_scores_del AFTER DELETE ON scores BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'scores'; END;
-CREATE TRIGGER IF NOT EXISTS ch_auto_ins AFTER INSERT ON auto BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'auto'; END;
-CREATE TRIGGER IF NOT EXISTS ch_auto_upd AFTER UPDATE ON auto BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'auto'; END;
-CREATE TRIGGER IF NOT EXISTS ch_auto_del AFTER DELETE ON auto BEGIN UPDATE changed SET n = n + 1 WHERE tbl = 'auto'; END;
 """
 
 DEFAULT_ALIASES = [
@@ -181,6 +157,8 @@ def init(path: Path) -> None:
     c.executescript(SCHEMA)  # indexes and triggers a rebuilt table above lost
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
     c.commit()
+    from . import counts  # it reads the scorer's name, and scores.py needs this module
+    counts.setup(c)
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:
@@ -199,16 +177,10 @@ def _no_id_reuse(c: sqlite3.Connection) -> None:
     c.executescript(SCHEMA)
     c.execute(f"INSERT INTO images({cols}) SELECT {cols} FROM images_old")
     c.execute("DROP TABLE images_old")
+    c.execute("DELETE FROM settings WHERE key = 'counts_version'")  # filled without the counting triggers: counted again
     c.execute("DELETE FROM sqlite_sequence WHERE name='images'")
     c.execute("INSERT INTO sqlite_sequence(name, seq) VALUES ('images', ?)", (top,))
     c.commit()
-
-
-def changes(c: sqlite3.Connection, *tables: str) -> tuple:
-    """Numbers that grow whenever these tables change in what the sidebar counts (images, prompts, aliases, ratings,
-    scores, auto): the triggers in SCHEMA keep them."""
-    got = dict(c.execute(f"SELECT tbl, n FROM changed WHERE tbl IN ({','.join('?' * len(tables))})", tables).fetchall())
-    return tuple(got.get(t, 0) for t in tables)
 
 
 def media_url(kind: str, iid: int, sha: str) -> str:
