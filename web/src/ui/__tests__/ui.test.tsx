@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MantineProvider } from '@mantine/core';
-import { AutoButton, ConfirmHost, Dropdown, FormRow, QueueButton, ask, asking, dragGhost } from '..';
+import { AutoButton, ConfirmHost, Dropdown, FormRow, NumberField, QueueButton, ask, asking, dragGhost } from '..';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null, host: HTMLDivElement;
@@ -86,5 +86,14 @@ describe('dragGhost', () => {
     const c = ghost!.querySelector('canvas')!;
     expect([c.style.width, c.style.height]).toEqual(['32px', '48px']);
     expect(at[0]).toBeLessThan(0);
+  });
+});
+
+describe('NumberField', () => {
+  it('selects its number when entered, so typing replaces it', async () => {
+    const el = render(<NumberField kind="size" value={1024} onChange={() => {}} />).querySelector('input')!;
+    act(() => el.focus());
+    await act(() => new Promise(r => setTimeout(r, 10)));  // the input library handles focus a tick later
+    expect([el.selectionStart, el.selectionEnd]).toEqual([0, el.value.length]);
   });
 });

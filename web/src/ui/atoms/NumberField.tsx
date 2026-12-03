@@ -1,5 +1,6 @@
 // A number. kind sets its range and step once for the whole app (denoise, CFG, steps, seed, size...);
 // onCommit: called with the value when you leave the field or press Enter (fields saved as you go).
+// Entering it (Tab or click) selects the number, so typing replaces it.
 import { NumberInput, type NumberInputProps } from '@mantine/core';
 
 export type NumberKind = 'int' | 'float' | 'denoise' | 'cfg' | 'steps' | 'seed' | 'size' | 'count' | 'strength';
@@ -23,6 +24,7 @@ export interface NumberFieldProps extends Omit<NumberInputProps, 'onChange'> {
 
 export function NumberField({ kind = 'float', onCommit, onChange, value, ...p }: NumberFieldProps) {
   return <NumberInput {...KINDS[kind]} {...p} value={value} onChange={v => onChange?.(v)}
+    onFocus={e => { e.currentTarget.select(); p.onFocus?.(e); }}
     onBlur={e => { onCommit?.(value ?? ''); p.onBlur?.(e); }}
     onKeyDown={e => { if (e.key === 'Enter') onCommit?.(value ?? ''); p.onKeyDown?.(e); }} />;
 }
