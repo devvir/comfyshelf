@@ -45,13 +45,13 @@ function AliasSave({ d }: { d: ImageDetail }) {
   const [v, setV] = useState(d.prompt_alias || ''), [saved, setSaved] = useState(false);
   const options = useAliasOptions();
   useEffect(() => { setV(d.prompt_alias || ''); setSaved(false); }, [d.id, d.prompt_alias]);
-  const save = async () => {
-    try { await saveAlias([d.prompt_hash!], v.trim(), [d.prompt_alias ? 'alias:' + d.prompt_alias : d.prompt_hash!]); setSaved(true); } catch (e) { toastError(e); }
+  const save = async (alias = v) => {
+    try { await saveAlias([d.prompt_hash!], alias.trim(), [d.prompt_alias ? 'alias:' + d.prompt_alias : d.prompt_hash!]); setSaved(true); } catch (e) { toastError(e); }
   };
   return <Group gap={6} mt={6} wrap="nowrap">
     <Suggest style={{ flex: 1 }} size="sm" value={v} onChange={x => { setV(x); setSaved(false); }} data={options} placeholder="alias (folder name)"
-      onKeyDown={e => { if (e.key === 'Enter' && !e.defaultPrevented) save(); }} />
-    <Button size="sm" onClick={save}>{saved ? 'Saved' : 'Save'}</Button>
+      onCommit={save} />
+    <Button size="sm" onClick={() => save()}>{saved ? 'Saved' : 'Save'}</Button>
   </Group>;
 }
 

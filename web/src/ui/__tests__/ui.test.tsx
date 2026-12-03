@@ -58,3 +58,4 @@ describe('QueueButton', () => {
     expect(onQueue.mock.calls).toEqual([[false], [true]]);
   });
 });
+

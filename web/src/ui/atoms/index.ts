@@ -6,7 +6,7 @@ export { Dropdown, type DropdownProps } from './Dropdown';
 export { NumberField, type NumberFieldProps, type NumberKind } from './NumberField';
 export { TextField, type TextFieldProps } from './TextField';
 export { TextArea } from './TextArea';
-export { Suggest } from './Suggest';
+export { Suggest, type SuggestProps } from './Suggest';
 export { Toggle, Check, Radio, RadioGroup, Segmented, Slider, ChipToggle } from './Choice';
 export { SectionTitle, Hint, Tag, TextBlock, Code, Link, Clickable } from './Text';
 export { Thumb, Notice, ProgressBar, Tip, ExpandButton, Table, tableText, Accordion } from './Visual';

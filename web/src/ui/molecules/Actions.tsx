@@ -1,7 +1,7 @@
 // Small groups of controls with one job each: QueueButton (Shift: at the top), AutoButton (back to the app's
 // own value), Pager (‹ where you are ›), ToolbarField (a label and its control in a toolbar), InlineEdit
 // (text saved when you leave it), DownloadLink, MissingNotice (what ComfyUI needs, with links), KeyValues.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Group, List, Text } from '@mantine/core';
 import { Button, Code, GhostButton, IconButton, Link, Notice, Suggest, TextField, Tip } from '../atoms';
 import { toastError } from '../notify';
@@ -39,13 +39,17 @@ export function ToolbarField({ label, title, children }: { label: string; title?
 export function InlineEdit({ value, save, placeholder, label, suggestions, maxLength, w }: {
   value: string; save: (v: string) => Promise<unknown>; placeholder?: string; label?: string; suggestions?: string[]; maxLength?: number; w?: number }) {
   const [v, setV] = useState(value), [saved, setSaved] = useState(false);
-  useEffect(() => { setV(value); setSaved(false); }, [value]);
-  const commit = () => { const x = v.trim(); if (x === value) return; save(x).then(() => setSaved(true), toastError); };
+  const sent = useRef<string | null>(null);  // Enter saves, then leaving the field doesn't save it again
+  useEffect(() => { setV(value); setSaved(false); sent.current = null; }, [value]);
+  const commit = (text = v) => {
+    const x = text.trim(); if (x === value || x === sent.current) return;
+    sent.current = x; save(x).then(() => setSaved(true), toastError);
+  };
   const p = { size: 'xs' as const, value: v, label, placeholder, maxLength, w, title: v, classNames: { input: saved ? s.saved : undefined } };
   const blurOnEnter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.defaultPrevented) (e.currentTarget as HTMLInputElement).blur(); };
   return suggestions
-    ? <Suggest {...p} data={suggestions} onChange={x => { setV(x); setSaved(false); }} onBlur={commit} onKeyDown={blurOnEnter} />
-    : <TextField {...p} onChange={x => { setV(x); setSaved(false); }} onBlur={commit} onKeyDown={blurOnEnter} />;
+    ? <Suggest {...p} data={suggestions} onChange={x => { setV(x); setSaved(false); }} onBlur={() => commit()} onCommit={commit} />
+    : <TextField {...p} onChange={x => { setV(x); setSaved(false); }} onBlur={() => commit()} onKeyDown={blurOnEnter} />;
 }
 
 /** A download link; when its file name says nothing (diffusion_pytorch_model.safetensors), what to save it as, and where. */

@@ -12,19 +12,19 @@ export function AliasDialog() {
   const options = useAliasOptions();
   useEffect(() => { if (req) setValue(req.current); }, [req]);
   const close = () => set({ alias: null });
-  const ok = async () => {
+  const ok = async (v = value) => {
     if (!req) return;
     close();
-    try { const r = await req.save(value.trim()); toast(r.alias ? `Named “${r.alias}”` : 'Alias removed'); } catch (e) { toastError(e); }
+    try { const r = await req.save(v.trim()); toast(r.alias ? `Named “${r.alias}”` : 'Alias removed'); } catch (e) { toastError(e); }
   };
   return (
     <Dialog opened={!!req} onClose={close} title={req && req.hashes.length > 1 ? `Name ${req.hashes.length} prompts` : 'Name prompt'} size="sm">
       <Stack gap="sm">
         <Text size="sm" c="dimmed">{req?.text}</Text>
         <Suggest data-autofocus aria-label="Alias" value={value} onChange={setValue} data={options}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.defaultPrevented) ok(); }} />
+          onCommit={ok} />
         <Hint>Existing alias: joins that group. Empty: removes it.</Hint>
-        <Group justify="flex-end"><Button onClick={close}>Cancel</Button><Button tone="primary" onClick={ok}>Save</Button></Group>
+        <Group justify="flex-end"><Button onClick={close}>Cancel</Button><Button tone="primary" onClick={() => ok()}>Save</Button></Group>
       </Stack>
     </Dialog>
   );

@@ -27,17 +27,17 @@ function AliasEdit({ o, done }: { o: PromptItem; done: () => void }) {
   const [v, setV] = useState(o.alias || '');
   const options = useAliasOptions();
   const finished = useRef(false);
-  const finish = async (keep: boolean) => {
+  const finish = async (keep: boolean, value = v) => {
     if (finished.current) return; finished.current = true;
     done();
-    const alias = v.trim();
+    const alias = value.trim();
     if (!keep || alias === (o.alias || '')) return;
     try { if (o.category) await saveCategory(o.alias!, alias); else await saveAlias(o.hashes || [], alias, [o.value]); } catch (e) { toastError(e); }
   };
   return <Suggest size="xs" autoFocus value={v} onChange={setV} data={options} aria-label="Prompt alias" classNames={{ input: s.aliasInput }}
     placeholder={o.category ? 'category' : (o.members || 1) > 1 ? 'alias for these prompts' : 'alias for #' + (o.hashes?.[0] || '').slice(0, 8)}
     onClick={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
-    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); }}
+    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') finish(false); }} onCommit={x => finish(true, x)}
     onBlur={() => finish(true)} />;
 }
 
