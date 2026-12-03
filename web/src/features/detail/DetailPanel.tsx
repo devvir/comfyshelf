@@ -4,7 +4,7 @@ import { Group, Text } from '@mantine/core';
 import { get } from '../../api/client';
 import { useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
-import { num } from '../../lib/format';
+import { num, dateTime } from '../../lib/format';
 import { useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
@@ -70,6 +70,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     ['score', d.aesthetic == null ? 'not yet' : `${d.aesthetic.toFixed(2)}${d.match == null ? '' : ` · match ${d.match.toFixed(1)}`}`, 'Aesthetic (about 1-10) · prompt match'],
     ['model', d.model_alias || d.model || '—', d.model_alias ? d.model! : ''],
     ['loras', d.loras.map(l => `${l.alias || l.name} (${num(l.strength)})`).join('\n') || '—', d.loras.some(l => l.alias) ? d.loras.map(l => l.name).join('\n') : ''],
+    ['created', d.made_at ? dateTime(d.made_at) : '—'],
     ['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sorted as', d.target || '—'], ['sha256', d.sha256.slice(0, 16) + '…']];
   return <>
     <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} />
