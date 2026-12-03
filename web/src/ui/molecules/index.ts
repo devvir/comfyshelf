@@ -1,5 +1,6 @@
 // Molecules: a few atoms that work as one unit (a form row, a picker, the queue button).
 export { FormGrid, FormRow, type FormRowProps } from './Form';
+export { Collapsible } from './Collapsible';
 export { ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, StarRating, OrderedPicker,
   type LoraValue, type LoraSwitch, type Seeds } from './Pickers';
 export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, DownloadLink, MissingNotice, KeyValues,

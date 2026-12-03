@@ -22,6 +22,7 @@ export interface UiState {
   // panels
   side: number; dw: number; mw: number; pvw: number;
   openCats: string[]; openGroups: string[]; openPromptGroups: string[];
+  shutDetail: string[];                           // side panel groups closed
   modelsTab: 'denoisers' | 'loras' | 'others';
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   set: (p: Partial<UiState>) => void;
@@ -36,7 +37,7 @@ export const useUi = create<UiState>()(persist(set => ({
   mode: 'gallery', x: ['model'], y: ['seed'], axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'new', thumb: 200,
   side: 300, dw: 980, mw: 340, pvw: 300,
-  openCats: [], openGroups: [], openPromptGroups: [],
+  openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
   modelsTab: 'denoisers',
   qq: '', qgroup: '', qsort: '', qdesc: false,
   set: p => set(p),
