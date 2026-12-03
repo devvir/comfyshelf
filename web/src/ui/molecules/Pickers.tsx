@@ -84,9 +84,10 @@ export function StarRating({ value, predicted, onRate }: { value: number; predic
 export function OrderedPicker({ options, value, onToggle, label, tip, note }: {
   options: [string, string][]; value: string[]; onToggle: (v: string) => void; label: string; tip: string; note: string }) {
   return <Popover position="bottom-start" shadow="xl">
-    <Popover.Target>
-      <Tip label={tip}><Button size="compact-sm" className={s.axis} rightSection="▾">{label}</Button></Tip>
-    </Popover.Target>
+    {/* the tooltip outside the target: inside, it would keep the button's click from the popover */}
+    <Tip label={tip}><Popover.Target>
+      <Button size="compact-sm" className={s.axis} rightSection="▾">{label}</Button>
+    </Popover.Target></Tip>
     <Popover.Dropdown p={4}>
       {options.map(([v, name]) => {
         const k = value.indexOf(v);
