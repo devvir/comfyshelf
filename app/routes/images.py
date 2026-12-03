@@ -31,6 +31,17 @@ def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int
     return {"total": total, "items": [card(r, al, pal) for r in rows]}
 
 
+@router.get("/api/images/ids")
+def image_ids(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int = 1000):
+    """Every image shown (not just a page) that has a ComfyUI workflow, for a batch: {ids (the first limit), usable}."""
+    c = db.connect()
+    w, a = f.where()
+    usable = c.execute(f"SELECT COUNT(*) FROM images WHERE {w} AND graph_json IS NOT NULL", a).fetchone()[0]
+    ids = [r[0] for r in c.execute(f"SELECT id FROM images WHERE {w} AND graph_json IS NOT NULL ORDER BY {f.order(sort)} LIMIT ?",
+                                   a + [min(limit, 1000)])]
+    return {"ids": ids, "usable": usable}
+
+
 @router.get("/api/prompt-nav")
 def prompt_nav(f: ImageFilter = Depends(image_filter), axis: str = ""):
     """Exact prompts in the current filters (without focus), with how much each has to compare along an axis."""

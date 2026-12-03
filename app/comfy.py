@@ -1,6 +1,6 @@
 """Minimal ComfyUI HTTP client (standard library only).
 
-Endpoints used: GET /object_info/<Node>, POST /prompt, GET /queue, GET /history/<prompt_id>.
+Endpoints used: GET /object_info/<Node>, POST /prompt, GET /queue, GET /history/<prompt_id>, POST /upload/image.
 """
 from __future__ import annotations
 
@@ -93,9 +93,12 @@ class Client:
             return None
 
     # ---- what ComfyUI offers
-    def combo(self, node: str, field: str) -> list[str]:
-        info = self.get(f"/object_info/{node}", cache_s=60) or {}
-        spec = (info.get(node, {}).get("input", {}).get("required", {}) or {}).get(field)
+    def node(self, name: str, cache_s: float = 60) -> dict | None:
+        """A node's definition (inputs, outputs), or None when ComfyUI doesn't have it (custom node not installed)."""
+        return (self.get(f"/object_info/{name}", cache_s=cache_s) or {}).get(name)
+
+    def combo(self, node: str, field: str, cache_s: float = 60) -> list[str]:
+        spec = ((self.node(node, cache_s) or {}).get("input", {}).get("required", {}) or {}).get(field)
         if not spec:
             return []
         first = spec[0]
@@ -129,6 +132,24 @@ class Client:
             "schedulers": self.combo("KSampler", "scheduler"),
             "loras": files(self.combo("LoraLoaderModelOnly", "lora_name")),
         }
+
+    def upload_image(self, path: Path, name: str) -> str:
+        """Put an image into ComfyUI's input folder (for a LoadImage node); returns its name there."""
+        boundary = uuid.uuid4().hex
+        part = lambda field, value: f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"\r\n\r\n{value}\r\n".encode()
+        body = (part("type", "input") + part("overwrite", "true")
+                + f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{name}\"\r\n"
+                  f"Content-Type: image/png\r\n\r\n".encode() + Path(path).read_bytes() + f"\r\n--{boundary}--\r\n".encode())
+        req = urllib.request.Request(self.url + "/upload/image", data=body, method="POST",
+                                     headers={"content-type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urllib.request.urlopen(req, timeout=max(self.timeout, 60)) as r:
+                out = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            raise ComfyError(f"ComfyUI refused the image upload ({e.code})") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
+        return out["name"]
 
     # ---- jobs
     def queue_prompt(self, graph: dict, front: bool = False) -> str:

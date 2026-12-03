@@ -39,6 +39,15 @@ From any image (double-click, right-click, or the side panel), any prompt (right
 - **LoRAs**: the family's optional speed/quality LoRAs, on or off (SDXL: DMD2; Chroma: Hyper low-step and rescaled CFG; Flux: Turbo Alpha; Flux.2: Turbo; Qwen-Image: Lightning v1 and 2512; Anima: Turbo).
 - **Seeds**: the same seed, N random, or a range like `1-100, 250`.
 
+### Enhance
+
+Right-click an image (or the side panel's image) > **Enhance** > Face or Textures: a light second pass over the image itself, with its own model, LoRAs, prompt, sampler, steps and CFG. The result files under the same prompt.
+
+- **Face**: Impact Pack's FaceDetailer finds the faces (Impact Subpack's YOLO detector, `face_yolov8m.pt`) and redraws each larger. Denoise 0.3, "detailed eyes" added to the prompt.
+- **Textures**: an upscale model (4x-UltraSharp first, else a plain resize) to 1.25, 1.5 or 2× the size, then a pass at denoise 0.35 over the whole image. Built-in nodes only.
+
+The window sets denoise, words added to the prompt (their own encoder, so the prompt stays the same prompt), the seed (the image's), and for Textures the scale and upscaler. Images: this one, the selection, or everything shown (a whole category: filter by it), up to 1000; a batch keeps each image's seed; done ones are skipped. Shift+click in the menu queues at once with the defaults, unless ComfyUI lacks something: then the window opens and lists it, with download links and where each goes. The image is uploaded to ComfyUI's input folder (`shelf-<hash>.png`, once per image).
+
 ### Model families and the Workflows tab
 
 Every open-weight text-to-image family ComfyUI ships a template for: SDXL (Pony V6, Illustrious, NoobAI), SD 1.5, Flux (dev, schnell, Krea dev), Flux.2 dev, Flux.2 Klein 9B and 4B, Flux 3 Klein, Chroma, Chroma Radiance, Z-Image (turbo, base, NitroFusion2 in 1 or 2 steps), Qwen-Image (v1, 2512), Qwen-Image 2 (2.0, 2.1), Krea 2, AuraFlow (Pony V7), SD 3.5, HiDream (I1 full/dev/fast), HiDream O1, Lumina 2 (NetaYume), NewBie, Anima, ERNIE-Image, Ideogram 4, MiniMax H3, P-H3, MOSS-Image, Lens, Boogu, Mage-Flow, Ming Image, LongCat, Ovis, Kandinsky 5, Capybara, PixelDiT, OmniGen2. Settings are found wherever a workflow keeps them: a single KSampler, or ComfyUI's split nodes (SamplerCustomAdvanced with RandomNoise, KSamplerSelect, BasicScheduler, CFGGuider), FluxGuidance, ModelSampling shift.

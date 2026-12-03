@@ -30,6 +30,13 @@ OPTIONS = {
     "DualCLIPLoader": {"clip_name1": ["clip_l.safetensors", "t5xxl_fp8_e4m3fn_scaled.safetensors"], "clip_name2": ["clip_l.safetensors", "t5xxl_fp8_e4m3fn_scaled.safetensors"]},
     "VAELoader": {"vae_name": ["ae.safetensors", "sdxl_vae.safetensors"]},
 }
+# Impact Pack's FaceDetailer, in short: links, a few settings with defaults, a list, a text
+FACE_DETAILER = {"image": ["IMAGE"], "model": ["MODEL"], "clip": ["CLIP"], "vae": ["VAE"], "positive": ["CONDITIONING"],
+                 "negative": ["CONDITIONING"], "bbox_detector": ["BBOX_DETECTOR"], "guide_size": ["FLOAT", {"default": 512}],
+                 "max_size": ["FLOAT", {"default": 1024}], "seed": ["INT", {"default": 0}], "steps": ["INT", {"default": 20}],
+                 "cfg": ["FLOAT", {"default": 8.0}], "sampler_name": [["euler", "lcm"]], "scheduler": [["simple", "karras"]],
+                 "denoise": ["FLOAT", {"default": 0.5}], "sam_detection_hint": [["center-1", "none"]],
+                 "wildcard": ["STRING", {"multiline": True}], "cycle": ["INT", {"default": 1}]}
 
 
 class FakeComfy:
@@ -46,6 +53,9 @@ class FakeComfy:
         self.db_id = 0
         self.history: dict[str, dict] = {}
         self.received: list[dict] = []
+        self.impact = True  # Impact Pack and Subpack installed, with a face detector
+        self.upscalers = ["4x-UltraSharp.safetensors"]
+        self.uploads: dict[str, bytes] = {}  # ComfyUI's input folder
         self.reject = None  # set to an error dict to make /prompt fail
         self.preview: bytes | None = None
         self.lock = threading.Lock()
@@ -139,8 +149,13 @@ class FakeComfy:
                 p = self.path.split("?")[0]
                 if p.startswith("/object_info/"):
                     node = p.rsplit("/", 1)[1]
-                    req = {k: [v, {}] for k, v in OPTIONS.get(node, {}).items()}
-                    return self._json(200, {node: {"input": {"required": req}}} if node in OPTIONS else {})
+                    opts = OPTIONS | {"UpscaleModelLoader": {"model_name": fake.upscalers}}
+                    if fake.impact:
+                        opts["UltralyticsDetectorProvider"] = {"model_name": ["bbox/face_yolov8m.pt", "segm/person_yolov8m-seg.pt"]}
+                    if node == "FaceDetailer" and fake.impact:
+                        return self._json(200, {node: {"name": node, "input": {"required": FACE_DETAILER}}})
+                    req = {k: [v, {}] for k, v in opts.get(node, {}).items()}
+                    return self._json(200, {node: {"input": {"required": req}}} if node in opts else {})
                 if p == "/queue":
                     with fake.lock:
                         run = [[0, fake.running[0], fake.running[1], {}, []]] if fake.running else []
@@ -182,7 +197,15 @@ class FakeComfy:
                 self._json(404, {"error": "not found"})
 
             def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
+                raw = self.rfile.read(int(self.headers.get("content-length") or 0))
+                if self.path == "/upload/image":  # multipart: the file into the input folder
+                    from email.parser import BytesParser
+                    from email.policy import default
+                    msg = BytesParser(policy=default).parsebytes(b"Content-Type: " + self.headers["content-type"].encode() + b"\r\n\r\n" + raw)
+                    f = next(part for part in msg.iter_parts() if part.get_filename())
+                    fake.uploads[f.get_filename()] = f.get_content()
+                    return self._json(200, {"name": f.get_filename(), "subfolder": "", "type": "input"})
+                body = json.loads(raw or b"{}")
                 if self.path == "/interrupt":
                     with fake.lock:
                         if fake.running and fake.running[0] == body.get("prompt_id"):

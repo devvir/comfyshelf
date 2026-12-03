@@ -160,8 +160,37 @@ def test_generate_and_preview_endpoints():
             fc.preview_enabled = False
             assert "publish_last_preview" in c.get("/api/comfy/preview").json()["detail"]
             assert c.post("/api/gen/plan", json={**body, "seed_spec": "1-x"}).status_code == 400
+            _enhance(c, fc, it)
     finally:
         srv.shutdown()
+
+
+def _enhance(c, fc, it):
+    t = c.get("/api/enhance/face", params={"image": it["id"]}).json()
+    assert t["missing"] == [] and t["detectors"] == ["bbox/face_yolov8m.pt"] and t["denoise"] == 0.3 and t["seed"] == it["seed"]
+    fc.impact, fc.upscalers = False, []
+    assert [m["name"] for m in c.get("/api/enhance/face", params={"image": it["id"]}).json()["missing"]] == \
+        ["ComfyUI Impact Pack", "ComfyUI Impact Subpack", "face_yolov8m.pt"]
+    up = c.get("/api/enhance/textures", params={"image": it["id"]}).json()["missing"]
+    assert [m["name"] for m in up] == ["4x-UltraSharp"] and up[0]["optional"]  # it works without: a plain resize
+    assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face"}).status_code == 400
+    fc.impact = True
+    r = c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "add": "detailed eyes"}).json()
+    assert r["sent"] == 1 and len(fc.uploads) == 1
+    assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "add": "detailed eyes"}).json()["queued"] == 1
+    shown = c.get("/api/images/ids", params={"meta": "with"}).json()
+    ids = shown["ids"][:3]
+    r = c.post("/api/enhance", json={"image_ids": ids, "kind": "textures", "seed": 5}).json()
+    assert r["sent"] == 3 and r["failed"] == 0 and len(fc.uploads) == 3  # the face one was uploaded already
+    seeds = [n["inputs"]["seed"] for g in fc.received[-3:] for n in g.values() if n["class_type"] == "KSampler"]
+    assert len(seeds) == 3 and 5 not in seeds  # a batch: each image's own seed
+    for _ in range(200):
+        if c.get("/api/comfy/status").json()["ours"] == 0:
+            break
+        time.sleep(0.05)
+    _wait(c)
+    made = c.get("/api/images", params={"prompt": [it["prompt_hash"]], "sort": "new"}).json()["items"]
+    assert any(c.get(f"/api/images/{x['id']}").json().get("denoise") == 0.3 for x in made)  # the result files under the same prompt
 
 
 def test_exact_prompt_inside_a_group_stays_selectable():

@@ -267,3 +267,18 @@ table.list:not(.fixed) input.note{min-width:220px}
 .lbl.main{color:var(--muted);font-style:italic}.catall{justify-self:start;min-height:0;padding:2px 8px;font-size:12px}
 details.pcatg>summary b{color:var(--acc)}details.pcatg>details.pgroup{margin-left:16px}
 .axbtn{min-height:0;padding:5px 10px;font-weight:400}
+
+/* Enhance window */
+#enh .box{width:min(620px,100%)}
+#enh .body{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:14px 16px;overflow:auto;align-items:start}
+#enh .body>img{width:96px;border-radius:6px;background:#0c0c0c}
+#enh .form{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;align-content:start}
+#enh .form label,#enh .form .lbl{color:var(--muted);font-size:13px}
+#enh .form select,#enh .form input[type=number],#enh .form input[type=text]{width:100%}
+#enh .form [hidden]{display:none}
+#enh .scope{display:flex;flex-wrap:wrap;gap:4px 14px}#enh .scope label{color:var(--ink);display:flex;gap:6px;align-items:center}
+#enh .scope input{min-height:0;margin:0}
+#enh .warnbox ul{margin:4px 0 4px 18px;padding:0}#enh .warnbox a{color:var(--acc2)}
+#enh footer{display:flex;gap:10px;align-items:center;height:62px}
+#enh .plan{flex:1;min-width:0;font-size:13px}#enh .plan>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#enh footer button{flex:none;white-space:nowrap}#esend{min-width:110px}

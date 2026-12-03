@@ -8,7 +8,7 @@ export function closeCtx() { ctx.classList.remove('open'); }
 export function showCtx(x, y, entries) {
   ctx.innerHTML = entries.map((e, n) => e === '-' ? '<hr>' : e.h ? `<div class="h">${esc(e.h)}</div>` :
     `<button role="menuitem" data-n="${n}" class="${e.danger ? 'danger' : ''}${e.on ? ' on' : ''}" title="${esc(e.title || e.label)}">${e.on ? '● ' : ''}${esc(e.label)}</button>`).join('');
-  ctx.onclick = ev => { const b = ev.target.closest('[data-n]'); if (!b) return; closeCtx(); entries[+b.dataset.n].run(); };
+  ctx.onclick = ev => { const b = ev.target.closest('[data-n]'); if (!b) return; closeCtx(); entries[+b.dataset.n].run(ev); };
   ctx.classList.add('open');
   ctx.scrollTop = 0;
   const w = ctx.offsetWidth, h = ctx.offsetHeight;

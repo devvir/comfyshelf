@@ -8,6 +8,7 @@ import { modal, closeModal } from './modal.js';
 import { detailOpen, closeDetail, openDetail, detailZoom } from './detail.js';
 import { markCards, walk, rate, targets, doAction } from './gallery/cards.js';
 import { genOpen, askClose, openGen } from './gen.js';
+import { enhOpen, closeEnhance } from './enhance.js';
 
 const ARROWS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
@@ -17,14 +18,15 @@ document.addEventListener('keydown', e => {
     if (ctxOpen()) return closeCtx();
     if (dialogOpen()) return closeDialog();
     if (genOpen()) return askClose();
+    if (enhOpen()) return closeEnhance();
     if (modal.key && !e.target.matches('.ainput')) return closeModal();
     if (detailOpen()) return closeDetail();
     if (st.picked.size) { st.picked.clear(); return markCards(); }
     return;
   }
   const zk = { '+': 'in', '=': 'in', '-': 'out', '0': 'reset' }[e.key], zm = detailZoom();
-  if (zk && zm && !e.ctrlKey && !e.metaKey && !e.altKey && !modal.key && !genOpen() && !dialogOpen()) { e.preventDefault(); return zm[zk](); }
-  if (e.altKey || e.ctrlKey || e.metaKey || ctxOpen() || modal.key || genOpen() || dialogOpen() || st.tab !== 'gallery') return;
+  if (zk && zm && !e.ctrlKey && !e.metaKey && !e.altKey && !modal.key && !genOpen() && !enhOpen() && !dialogOpen()) { e.preventDefault(); return zm[zk](); }
+  if (e.altKey || e.ctrlKey || e.metaKey || ctxOpen() || modal.key || genOpen() || enhOpen() || dialogOpen() || st.tab !== 'gallery') return;
   if (detailOpen() && $('#detail').dataset.task) return;  // the running task: no cards behind it
   const dir = ARROWS[e.key];
   if (dir) {

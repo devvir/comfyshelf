@@ -8,6 +8,7 @@ import { saveAlias, nameImages } from '../aliases.js';
 import { loadImages, drawTools } from './view.js';
 import { openDetail, closeDetail, detailOpen } from '../detail.js';
 import { openGen } from '../gen.js';
+import { openEnhance } from '../enhance.js';
 
 export function selbarHtml() {
   const n = st.picked.size;
@@ -156,7 +157,11 @@ export function imageMenu(it, sel, x, y) {
   const E = [];
   if (it.has_meta) {
     const h8 = it.prompt_hash.slice(0, 8);
+    const many = n > 1 && ids.includes(it.id);
     E.push({ label: 'New task...', run: () => openGen({ image: it.id }) }, '-',
+      { h: many ? `Enhance (${n} selected)` : 'Enhance' },
+      ...Object.entries({ face: 'Face...', textures: 'Textures...' }).map(([k, label]) =>
+        ({ label, title: 'Shift+click: queue now', run: ev => openEnhance(k, it, sel, ev?.shiftKey) })), '-',
       { h: 'Show only' },
       ...(it.prompt_alias?.includes('/') ? [{ label: `Category “${it.prompt_alias.split('/')[0]}”`, run: only({ prompt: ['cat:' + it.prompt_alias.split('/')[0]] }) }] : []),
       ...(it.prompt_alias ? [{ label: `Prompt group “${it.prompt_alias}”`, run: only({ prompt: ['alias:' + it.prompt_alias] }) }] : []),

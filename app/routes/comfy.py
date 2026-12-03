@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .. import comfy, comfymeta, context, db, generate, jobs, live, shelf
+from .. import comfy, comfymeta, context, db, enhance, generate, jobs, live, shelf
 
 router = APIRouter()
 
@@ -145,6 +145,35 @@ def gen_submit(body: GenIn):
     def run():
         c = db.connect()
         return generate.submit(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client, context.shelf)
+    return _errors(run)
+
+
+class EnhanceIn(BaseModel):
+    image_ids: list[int]
+    kind: str                   # face | textures
+    seed: int | None = None     # None (and always in a batch): each image's own
+    denoise: float | None = None
+    add: str = ""               # words added to the prompt
+    scale: float | None = None  # textures
+    upscaler: str | None = None
+    detector: str | None = None
+    front: bool = False
+
+
+@router.get("/api/enhance/{kind}")
+def enhance_info(kind: str, image: int):
+    """The Enhance window: the defaults, and what ComfyUI lacks for it (with links)."""
+    def run():
+        c = db.connect()
+        return enhance.info(c, generate.template_row(c, image), kind, context.comfy_client)
+    return _errors(run)
+
+
+@router.post("/api/enhance")
+def enhance_submit(body: EnhanceIn):
+    def run():
+        c = db.connect()
+        return enhance.submit(c, body.image_ids, body.kind, body.model_dump(exclude={"image_ids", "kind"}), context.comfy_client)
     return _errors(run)
 
 

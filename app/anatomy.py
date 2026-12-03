@@ -17,6 +17,7 @@ from .comfymeta import CONDITIONING_FOLLOW, STRING_KEYS, Graph, ParseError, _is_
 from .families import DIFFUSION, detect, label, loader_kind, of_file as family_of_file  # noqa: F401 (re-exported)
 
 SAMPLERS = ("KSampler", "KSamplerAdvanced", "SamplerCustomAdvanced", "SamplerCustom")
+DETAILERS = ("FaceDetailer",)  # Impact Pack: samples like a KSampler (an enhanced image's only sampler)
 LITERAL_KEYS = ("value", "seed", "noise_seed", "int", "float", "number", "values.a") + STRING_KEYS
 TEXT_KEYS = ("text", "prompt", "user_prompt")  # where an encoder takes the words
 MODEL_KEYS = ("ckpt_name", "unet_name")
@@ -37,7 +38,8 @@ class Anatomy:
         self.graph = graph
         self.g = Graph(graph)
         self.nodes = self.g.nodes
-        ks = sorted((k for k, n in self.nodes.items() if n["class_type"] in SAMPLERS), key=lambda x: (len(x), x))
+        ks = sorted((k for k, n in self.nodes.items() if n["class_type"] in SAMPLERS), key=lambda x: (len(x), x)) \
+            or sorted((k for k, n in self.nodes.items() if n["class_type"] in DETAILERS), key=lambda x: (len(x), x))
         if not ks:
             raise ParseError("no sampler (KSampler or SamplerCustom) in the graph")
         self.warnings = [f"{len(ks)} samplers found, used node {ks[0]}"] if len(ks) > 1 else []
