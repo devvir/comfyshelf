@@ -1,6 +1,8 @@
 // The one context menu: opened at the cursor (or under a button) with a list of entries; an entry with
-// `sub` opens a submenu beside it (hover, click or →), like a file manager's. Ctrl/Shift+click on an entry,
-// or Ctrl/Shift+Enter on it, reaches its action with the modifiers.
+// `sub` opens a submenu beside it (hover, click or →), like a file manager's: to the right, or to the left
+// without room, moved up as far as it needs to fit; it opens after a short rest on its entry, and while the
+// pointer heads for an open submenu the entries it crosses don't take over. Ctrl/Shift+click on an entry, or
+// Ctrl/Shift+Enter on it, reaches its action with the modifiers.
 import { Menu } from '@mantine/core';
 import { create } from 'zustand';
 
@@ -11,12 +13,17 @@ export type MenuEntry =
   | { h: string }
   | '-';
 
+const OPEN_DELAY = 220, CLOSE_DELAY = 150;  // ms: passing over an entry doesn't open its submenu
+
+/** A list scrolls only if no entry has a submenu: a scrolling list would keep its submenus inside it, on top of it. */
+const scroll = (entries: MenuEntry[]) => entries.some(e => typeof e === 'object' && 'sub' in e) ? undefined : { maxHeight: '70vh', overflowY: 'auto' as const };
+
 function Entries({ entries }: { entries: MenuEntry[] }) {
   return <>{entries.map((e, i) => e === '-' ? <Menu.Divider key={i} />
     : 'h' in e ? <Menu.Label key={i}>{e.h}</Menu.Label>
-    : 'sub' in e ? <Menu.Sub key={i} openDelay={80} closeDelay={150}>
+    : 'sub' in e ? <Menu.Sub key={i} openDelay={OPEN_DELAY} closeDelay={CLOSE_DELAY} offset={4}>
         <Menu.Sub.Target><Menu.Sub.Item title={e.title || e.label}>{e.label}</Menu.Sub.Item></Menu.Sub.Target>
-        <Menu.Sub.Dropdown mah="70vh" style={{ overflowY: 'auto' }}><Entries entries={e.sub} /></Menu.Sub.Dropdown>
+        <Menu.Sub.Dropdown miw={200} style={scroll(e.sub)}><Entries entries={e.sub} /></Menu.Sub.Dropdown>
       </Menu.Sub>
     : <Menu.Item key={i} title={e.title || e.label} disabled={e.disabled} data-danger={e.danger || undefined} closeMenuOnClick={!e.keep}
         color={e.on ? 'amber' : undefined} leftSection={e.on ? '●' : undefined}
@@ -42,7 +49,7 @@ export function ContextMenuHost() {
     <Menu opened={!!at} onChange={o => { if (!o) closeMenu(); }} position="bottom-start" offset={2} width={280} returnFocus={false}
       transitionProps={{ duration: 80 }}>
       <Menu.Target><div style={{ position: 'fixed', left: at?.x ?? 0, top: at?.y ?? 0, width: 1, height: 1, pointerEvents: 'none' }} /></Menu.Target>
-      <Menu.Dropdown mah="70vh" style={{ overflowY: 'auto' }}>
+      <Menu.Dropdown style={scroll(entries)}>
         <Entries entries={entries} />
       </Menu.Dropdown>
     </Menu>
