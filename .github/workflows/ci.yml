@@ -75,6 +75,9 @@ jobs:
                             "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "ci"}}}}'
           for i in $(seq 60); do ls data/comfy/output/ci_*.png 2> /dev/null && break; sleep 2; done
           ls data/comfy/output/ci_*.png
+      - name: The engine's node definitions, in the log (tests/fixtures/engine_object_info.json.gz is made from them)
+        run: |
+          echo "OBJECT_INFO_BEGIN"; gzip -9c object_info.json | base64 -w 0; echo; echo "OBJECT_INFO_END"
       - name: The page, and the API through it
         run: |
           web=http://127.0.0.1:8865
