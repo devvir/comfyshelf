@@ -101,7 +101,7 @@ export async function deleteImages(its: Card[]) {
   try {
     // the server checks each file is still the version shown here
     const r = await ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } }));
-    toast(`${r.trashed} moved to ${r.trash}${r.changed ? `. ${r.changed} kept: changed since shown` : ''}`);
+    toast(`${r.trashed} moved to ${r.trash}${r.changed ? `. ${r.changed} kept: changed since shown` : ''}${r.read_only ? `. ${r.read_only} kept: read-only` : ''}`);
   } catch (e) { return toastError(e); }
   session().set({ picked: new Set(), detail: null });
   refresh.images();

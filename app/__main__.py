@@ -49,13 +49,13 @@ def main(argv=None):
         from .scanner import scan
         if a.scan:
             scan(s.scan_dirs, prefs.now().library.scan.skip)
-        move(prefs.sorted_dir(s), s.scan_dirs, prefs.now().library.scan.min_age, dry_run=a.dry_run)
+        move(prefs.sorted_dir(s), s.move_dirs, prefs.now().library.scan.min_age, dry_run=a.dry_run)
     elif cmd == "reparse":
         from .reindex import reparse_all
         reparse_all()
     elif cmd == "undo":
         from .mover import undo
-        undo(a.batch, [*s.scan_dirs, prefs.sorted_dir(s)])
+        undo(a.batch, [*s.move_dirs, prefs.sorted_dir(s)])
     elif cmd == "canvas-check":
         from .canvas_check import check
         return check(a.limit)

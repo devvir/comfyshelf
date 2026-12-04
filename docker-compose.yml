@@ -28,6 +28,8 @@ services:
     network_mode: host
     environment:
       COMFYUI_DIR: /comfyui
+      SCAN_DIRS: /comfyui/output,/library   # the engine's images, and yours from before
+      READ_ONLY_DIRS: /library              # never moved or changed
       COMFY_URL: http://127.0.0.1:${ENGINE_PORT:-8288}
       APP_DATA_DIR: /data
       APP_HOST: 127.0.0.1
@@ -36,6 +38,7 @@ services:
       - ${DATA_DIR:-./data}/comfy:/comfyui
       - ${MODELS_DIR:?set MODELS_DIR in .env}:/comfyui/models:ro
       - ${DATA_DIR:-./data}/shelf:/data
+      - ${LIBRARY_DIR:-./data/library}:/library:ro
     depends_on: [engine]
     restart: unless-stopped
 

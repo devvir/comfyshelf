@@ -96,6 +96,7 @@ class Deleted(Out):
     trashed: int
     already_gone: int
     changed: int
+    read_only: int  # in a read-only folder (images made before): kept
     trash: str
 
 

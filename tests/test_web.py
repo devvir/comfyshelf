@@ -601,11 +601,14 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     break
                 time.sleep(0.1)
             jobs_mod.run_now("scan", context.settings)
-            img = next(i for i in c.get("/api/images", params={"limit": 50}).json()["items"] if i["has_meta"] and i["model"])
+            img = next(i for i in c.get("/api/images", params={"limit": 50}).json()["items"] if i["has_meta"])
             r = c.get(f"/api/canvas/image/{img['id']}")
             assert r.status_code == 200, r.json()
-            wf = r.json()
-            assert wf["nodes"] and wf["links"]
+            assert r.json()["nodes"] and r.json()["links"]
+            from tests import samples
+            r = c.post("/api/canvas/open", json={"data": samples.graph(ckpt="juggernautXL_ragnarok.safetensors", loras=())})
+            wf = r.json()  # a job (the API format) laid out, as a workflow file
+            assert len(wf["nodes"]) == 15 and wf["links"]
             nodes = c.get("/api/canvas/nodes").json()
             assert {"name": "control_after_generate", "input": None, "prompt": False, "control_of": "seed",
                     "default": "randomize"} in nodes["widgets"]["KSampler"]

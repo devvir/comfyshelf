@@ -26,11 +26,17 @@ setup() {  # .env the first time, and the data folders (made by you, so they're 
     read -r models
     models=${models:-$guess}
     [ -d "$models" ] || die "No folder $models"
-    sed -e "s|^MODELS_DIR=.*|MODELS_DIR=$models|" -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
+    out=$(dirname "$models")/output
+    printf 'Images you already have (their folder, shown read-only; empty for none)%s: ' "${out:+ [$out]}"
+    read -r library
+    library=${library:-$out}
+    [ -z "$library" ] || [ -d "$library" ] || die "No folder $library"
+    sed -e "s|^MODELS_DIR=.*|MODELS_DIR=$models|" -e "s|^LIBRARY_DIR=.*|LIBRARY_DIR=${library:-./data/library}|" \
+        -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
     say "Settings in .env (ports, hardware, ComfyUI's options): change them there any time."
   fi
   data=$(sed -n 's/^DATA_DIR=//p' .env)
-  mkdir -p "${data:-./data}/comfy" "${data:-./data}/shelf"
+  mkdir -p "${data:-./data}/comfy" "${data:-./data}/shelf" "${data:-./data}/library"
 }
 
 port() { sed -n "s/^$1=//p" .env; }

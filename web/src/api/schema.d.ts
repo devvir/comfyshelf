@@ -1254,6 +1254,8 @@ export interface components {
             already_gone: number;
             /** Changed */
             changed: number;
+            /** Read Only */
+            read_only: number;
             /** Trash */
             trash: string;
             /** Trashed */

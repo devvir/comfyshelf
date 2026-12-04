@@ -45,7 +45,7 @@ def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
 
 def run_now(name: str, settings: Settings, **kw):
     scan = lambda: scanner.scan(settings.scan_dirs, prefs.now().library.scan.skip, log=_log, progress=_progress)
-    move = lambda dry=False: mover.move(prefs.sorted_dir(settings), settings.scan_dirs, prefs.now().library.scan.min_age,
+    move = lambda dry=False: mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age,
                                         dry_run=dry, log=_log, progress=_progress)
     if name == "scan":
         return scan()

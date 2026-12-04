@@ -119,13 +119,16 @@ def delete_images(body: DeleteIn):
     Only what the page showed: a file whose content isn't the version on screen is left alone."""
     c = db.connect()
     trash = settings.scan_dirs[0] / ".trash" / time.strftime("%Y%m%d-%H%M%S")
-    moved, gone, changed = 0, 0, 0
+    moved, gone, changed, kept = 0, 0, 0, 0
     for it in body.items:
         r = c.execute("SELECT path, sha256 FROM images WHERE id=?", (it.id,)).fetchone()
         if not r or not it.v or not r["sha256"].startswith(it.v):
             changed += 1
             continue
         src = Path(r["path"])
+        if any(src.is_relative_to(d) for d in settings.read_only):  # images from before: never changed here
+            kept += 1
+            continue
         if src.exists():
             if not sha256_file(src).startswith(it.v):  # overwritten since the last scan
                 changed += 1
@@ -143,7 +146,7 @@ def delete_images(body: DeleteIn):
             gone += 1
         c.execute("DELETE FROM images WHERE id=?", (it.id,))
     c.commit()
-    return {"trashed": moved, "already_gone": gone, "changed": changed, "trash": rel(str(trash))}
+    return {"trashed": moved, "already_gone": gone, "changed": changed, "read_only": kept, "trash": rel(str(trash))}
 
 
 def _file(iid: int, v: str = "") -> tuple[Path, str]:

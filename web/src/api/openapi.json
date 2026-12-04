@@ -847,6 +847,10 @@
       "title": "Changed",
       "type": "integer"
      },
+     "read_only": {
+      "title": "Read Only",
+      "type": "integer"
+     },
      "trash": {
       "title": "Trash",
       "type": "string"
@@ -860,6 +864,7 @@
      "trashed",
      "already_gone",
      "changed",
+     "read_only",
      "trash"
     ],
     "title": "Deleted",

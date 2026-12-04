@@ -23,6 +23,8 @@ class Settings:
     comfy_dir: Path | None = None
     # ComfyShelf's workflows, one folder per model family (ComfyUI's user/default/workflows/shelf)
     shelf_dir: Path | None = None
+    # scanned, never changed (images made before, mounted read-only): READ_ONLY_DIRS
+    read_only: tuple[Path, ...] = ()
 
     @property
     def db_path(self) -> Path:
@@ -31,6 +33,11 @@ class Settings:
     @property
     def thumb_dir(self) -> Path:
         return self.data_dir / "thumbs"
+
+    @property
+    def move_dirs(self) -> list[Path]:
+        """The scanned folders the mover may sort (all but the read-only ones)."""
+        return [d for d in self.scan_dirs if d not in self.read_only]
 
     @property
     def models_dir(self) -> Path:  # the scorer's weights
@@ -49,6 +56,7 @@ def load() -> Settings:
         host=os.environ.get("APP_HOST", "0.0.0.0"),
         comfy_dir=comfy_dir,
         shelf_dir=Path(shelf) if shelf else None,
+        read_only=tuple(Path(p) for p in _list(os.environ.get("READ_ONLY_DIRS"), [])),
     )
     s.data_dir.mkdir(parents=True, exist_ok=True)
     s.thumb_dir.mkdir(parents=True, exist_ok=True)
