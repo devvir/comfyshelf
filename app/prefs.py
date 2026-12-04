@@ -9,6 +9,7 @@ presets and the checks all come from here. A setting is named by its path: page.
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 from pathlib import Path
@@ -120,7 +121,7 @@ def section(cls: type[Section], title: str) -> Any:
 
 # ---------------------------------------------------------------- the settings
 class Server(Section):
-    url: Url = S("http://127.0.0.1:8188", "Address", "url")
+    url: Url = S(os.environ.get("COMFY_URL", "http://127.0.0.1:8188"), "Address", "url")  # Docker: the stack's engine
 
 
 class Comfy(Page):

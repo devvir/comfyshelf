@@ -1,0 +1,54 @@
+#!/bin/sh
+# ComfyShelf: start, stop, update and use it. It runs in containers (Docker); this is all you need to know of them.
+#
+#   ./comfyshelf            start it (the first time: asks where your models are, then builds everything)
+#   ./comfyshelf update     get the latest version and start it
+#   ./comfyshelf stop       stop it
+#   ./comfyshelf restart    stop and start it
+#   ./comfyshelf status     what's running
+#   ./comfyshelf logs [engine|api|web]    what they say (follows; Ctrl+C to leave)
+#   ./comfyshelf scan | move [--dry-run] | undo BATCH | reparse    the command-line tools
+set -e
+cd "$(dirname "$0")"
+
+say() { printf '%s\n' "$*"; }
+die() { say "$*" >&2; exit 1; }
+
+command -v docker > /dev/null || die "ComfyShelf runs in Docker: install it first (https://docs.docker.com/engine/install/)."
+docker compose version > /dev/null 2>&1 || die "Docker's compose plugin is missing: https://docs.docker.com/compose/install/linux/"
+dc() { docker compose "$@"; }
+
+setup() {  # .env the first time, and the data folders (made by you, so they're yours)
+  if [ ! -f .env ]; then
+    guess=""
+    for d in "$HOME/ComfyUI/models" /data/GenAI/ComfyUI/models "$HOME/comfyui/models"; do [ -d "$d" ] && guess=$d && break; done
+    printf 'Your models folder (checkpoints, loras...)%s: ' "${guess:+ [$guess]}"
+    read -r models
+    models=${models:-$guess}
+    [ -d "$models" ] || die "No folder $models"
+    sed -e "s|^MODELS_DIR=.*|MODELS_DIR=$models|" -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
+    say "Settings in .env (ports, hardware, ComfyUI's options): change them there any time."
+  fi
+  data=$(sed -n 's/^DATA_DIR=//p' .env)
+  mkdir -p "${data:-./data}/comfy" "${data:-./data}/shelf"
+}
+
+port() { sed -n "s/^$1=//p" .env; }
+
+up() {
+  setup
+  dc up -d --build --remove-orphans
+  say "ComfyShelf: http://localhost:$(port PORT)"
+}
+
+case "${1:-up}" in
+  up|start) up ;;
+  update) git pull --ff-only && up ;;
+  stop|down) dc down ;;
+  restart) dc down && up ;;
+  status) dc ps ;;
+  logs) shift; dc logs -f --tail 200 "$@" ;;
+  scan|move|undo|reparse) dc exec api python -m app "$@" ;;
+  help|-h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "Unknown: $1 (./comfyshelf help)" ;;
+esac

@@ -93,17 +93,31 @@ For tasks sent from here everything comes from ComfyUI's websocket: the node run
 
 Requirements: `COMFYUI_DIR` in `.env`, ComfyUI's address in Settings (default `http://127.0.0.1:8188`).
 
-## Run with Docker
+## Run it
+
+You need Docker (with its compose plugin). Then:
 
 ```bash
-cp .env.example .env      # set COMFYUI_DIR, PUID/PGID (`id -u`, `id -g`)
-mkdir -p data             # so it is owned by you, not root
-docker compose up -d --build
+./comfyshelf            # the first time: asks where your models are, writes .env, builds and starts everything
 ```
 
-Open http://localhost:8765. Two containers, each built with everything it needs (what runs is what was built and tested): `comfyshelf` (the API: scanning, moving, the database, ComfyUI) and `web` (the page, built into its image and served by nginx, which passes `/api`, `/file` and `/thumb` on to the API). Both use host networking, so they reach a ComfyUI that only listens on 127.0.0.1, and serve on 127.0.0.1 only.
+Open http://localhost:8865. `./comfyshelf help` lists the rest: `update` (pull the latest and start it), `stop`,
+`restart`, `status`, `logs`, and the command-line tools (`scan`, `move --dry-run`, `move`, `undo BATCH`, `reparse`).
 
-**Updating:** `git pull && docker compose up -d --build`, whatever changed (code, packages, Dockerfiles). CI builds and runs both images on every push. A restart stops a running scan or move; each file's move and database update happen together, so just start it again.
+Three containers, each built with everything it needs (what runs is what was built and tested), all on 127.0.0.1:
+
+- `engine`: ComfyUI's backend at the release pinned in `engine/Dockerfile`, with the node packs in `engine/custom_nodes.txt`,
+  on port 8288 (ComfyUI's own page is there too). Your models folder is mounted read-only; its output, input and user
+  folders are in `data/comfy/`. PyTorch for your hardware and ComfyUI's options are in `.env` (`TORCH`, `COMFY_ARGS`).
+- `api`: scanning, moving, the database (in `data/shelf/`), the jobs it sends the engine. Port 8864.
+- `web`: the page, built and served by nginx, which passes `/api`, `/file` and `/thumb` on to the API. Port 8865.
+
+**Beside the current ComfyShelf.** This is the `next` branch: its own ports, images, containers and data, so it runs
+next to the one on `main` (and next to your own ComfyUI) without touching them:
+
+```bash
+git worktree add ../comfyshelf-next next && cd ../comfyshelf-next && ./comfyshelf
+```
 
 New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now). The move icon's **Preview** shows the plan in the log, **Move now** applies it; or let each scan move (Settings).
 

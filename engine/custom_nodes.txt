@@ -1,0 +1,7 @@
+# The custom node packs in the engine: a git URL and a commit each, installed when the image is built
+# (install_nodes.sh). A pack's own install script doesn't run: what it needs goes here or in the Dockerfile.
+
+# FaceDetailer (Enhance: face)
+https://github.com/ltdrdata/ComfyUI-Impact-Pack 7185cc86a2552fbc2b50f5d1161c8396055474e6
+# its face and person detectors (UltralyticsDetectorProvider)
+https://github.com/ltdrdata/ComfyUI-Impact-Subpack b4bf952cde06df01eb3deff27d6dc6a9fc9d464a

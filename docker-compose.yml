@@ -1,37 +1,53 @@
+# ComfyShelf: the engine (ComfyUI's backend, pinned), the API and the page, each built into its own image.
+# Run it with ./comfyshelf (it makes .env the first time). Everything listens on 127.0.0.1 only.
+name: comfyshelf-next
+
 services:
-  # the API: scanning, moving, the database, ComfyUI
-  comfyshelf:
-    build: .
-    image: comfyshelf:latest
-    container_name: comfyshelf
-    # run as you, so moved files and new folders stay yours
+  # ComfyUI's backend at the release and with the node packs in engine/: your models, read-only; its
+  # output, input and user folders in DATA_DIR/comfy
+  engine:
+    build: { context: ./engine, args: { TORCH: "${TORCH:-cpu}" } }
+    image: comfyshelf-next-engine:latest
+    container_name: comfyshelf-next-engine
     user: "${PUID:-1000}:${PGID:-1000}"
-    env_file: .env
-    # host networking: the container reaches a ComfyUI that only listens on 127.0.0.1,
-    # and everything here is served on 127.0.0.1 only
     network_mode: host
     environment:
-      # paths inside the container; the host paths are the volumes below
-      COMFYUI_DIR: /comfyui
-      APP_DATA_DIR: /data
-      APP_HOST: 127.0.0.1
-      APP_PORT: ${API_PORT:-8764}
+      PORT: ${ENGINE_PORT:-8288}
+      COMFY_ARGS: ${COMFY_ARGS:---cpu --preview-method taesd --use-pytorch-cross-attention}
     volumes:
-      # ComfyUI's folder: images in output/, ComfyShelf's workflows in user/default/workflows/shelf/
-      - ${COMFYUI_DIR:?set COMFYUI_DIR in .env}:/comfyui
-      - ${DATA_DIR:-./data}:/data
+      - ${MODELS_DIR:?set MODELS_DIR in .env (./comfyshelf does)}:/models:ro
+      - ${DATA_DIR:-./data}/comfy:/comfy
     restart: unless-stopped
 
-  # the page (open http://localhost:PORT): built into its image and served by nginx, which passes /api,
-  # /file and /thumb on to the API
+  # the API: scanning, moving, the database, the jobs it sends the engine
+  api:
+    build: .
+    image: comfyshelf-next:latest
+    container_name: comfyshelf-next-api
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    environment:
+      COMFYUI_DIR: /comfyui
+      COMFY_URL: http://127.0.0.1:${ENGINE_PORT:-8288}
+      APP_DATA_DIR: /data
+      APP_HOST: 127.0.0.1
+      APP_PORT: ${API_PORT:-8864}
+    volumes:
+      - ${DATA_DIR:-./data}/comfy:/comfyui
+      - ${MODELS_DIR:?set MODELS_DIR in .env}:/comfyui/models:ro
+      - ${DATA_DIR:-./data}/shelf:/data
+    depends_on: [engine]
+    restart: unless-stopped
+
+  # the page (open http://localhost:PORT): built and served by nginx, passing /api, /file and /thumb to the API
   web:
     build: ./web
-    image: comfyshelf-web:latest
-    container_name: comfyshelf-web
+    image: comfyshelf-next-web:latest
+    container_name: comfyshelf-next-web
     network_mode: host
     environment:
       HOST: 127.0.0.1
-      PORT: ${PORT:-8765}
-      API_URL: http://127.0.0.1:${API_PORT:-8764}
-    depends_on: [comfyshelf]
+      PORT: ${PORT:-8865}
+      API_URL: http://127.0.0.1:${API_PORT:-8864}
+    depends_on: [api]
     restart: unless-stopped
