@@ -20,13 +20,16 @@ RUN v=$(grep -v '^\s*#' /opt/comfyui.txt | grep . | head -1) && git init -q /opt
  && git -C /opt/comfyui fetch -q --depth 1 https://github.com/Comfy-Org/ComfyUI "$v" && git -C /opt/comfyui checkout -q FETCH_HEAD \
  && rm -rf /opt/comfyui/.git
 WORKDIR /opt/comfyui
-RUN if [ "$TORCH" != preinstalled ]; then \
-      pip install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/${TORCH}; fi \
- && pip install --no-cache-dir -r requirements.txt
+# downloads are kept between builds (cache mounts: outside the image), so a rebuild fetches only what's new
+RUN --mount=type=cache,target=/root/.cache/pip \
+    if [ "$TORCH" != preinstalled ]; then \
+      pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/${TORCH}; fi \
+ && pip install -r requirements.txt
 
 COPY install_nodes.sh /opt/
 COPY --from=config packs.txt /opt/packs.txt
-RUN sh /opt/install_nodes.sh /opt/packs.txt /opt/comfyui/custom_nodes
+RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/cache/packs \
+    sh /opt/install_nodes.sh /opt/packs.txt /opt/comfyui/custom_nodes /var/cache/packs
 
 COPY start.sh /opt/start.sh
 # where things live: models (yours, read-only), and the engine's own output, input and user folders
