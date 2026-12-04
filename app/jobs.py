@@ -44,8 +44,8 @@ def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
 
 
 def run_now(name: str, settings: Settings, **kw):
-    scan = lambda: scanner.scan(settings.scan_dirs, prefs.get("exclude_dirs"), log=_log, progress=_progress)
-    move = lambda dry=False: mover.move(prefs.sorted_dir(settings), settings.scan_dirs, prefs.get("min_age_seconds"),
+    scan = lambda: scanner.scan(settings.scan_dirs, prefs.now().library.scan.skip, log=_log, progress=_progress)
+    move = lambda dry=False: mover.move(prefs.sorted_dir(settings), settings.scan_dirs, prefs.now().library.scan.min_age,
                                         dry_run=dry, log=_log, progress=_progress)
     if name == "scan":
         return scan()
@@ -58,7 +58,7 @@ def run_now(name: str, settings: Settings, **kw):
 
 def after_scan() -> str:
     """The job to run when new images may be there: a scan, and a move when that's on."""
-    return "scan+move" if prefs.get("auto_move") else "scan"
+    return "scan+move" if prefs.now().library.move.after_scan else "scan"
 
 
 def periodic(settings: Settings):
@@ -67,7 +67,7 @@ def periodic(settings: Settings):
     last = [0.0]
 
     def tick():
-        every = prefs.get("auto_scan_minutes")
+        every = prefs.now().library.scan.every_minutes
         if every > 0 and time.time() - last[0] >= every * 60:
             last[0] = time.time()
             start(after_scan(), settings, auto=True)

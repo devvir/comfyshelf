@@ -64,7 +64,7 @@ const OWN = "Each image's own";
 
 function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObject<() => void> }) {
   const set = useSession(x => x.set);
-  const randomDefault = usePref<number>('gen_random_count') ?? 10, rangeDefault = usePref<string>('gen_range') ?? '1-100';
+  const randomDefault = usePref<number>('new_task.seeds.random_count') ?? 10, rangeDefault = usePref<string>('new_task.seeds.range') ?? '1-100';
   const total = useGalleryPage(p => p.total), inGallery = ui().tab === 'gallery';
   const sel = src.images || [];
   const options = src.image != null && !src.task ? scopes(sel.length, total, inGallery) : [];

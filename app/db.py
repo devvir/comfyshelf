@@ -198,7 +198,34 @@ def statements(sql: str) -> list[str]:
     return out
 
 
-MIGRATIONS = [_m1_before_versions]
+_PREF_PATHS = {  # the settings as named before they had pages and sections (prefs.py)
+    "comfy_url": "comfy.server.url", "auto_scan_minutes": "library.scan.every_minutes", "min_age_seconds": "library.scan.min_age",
+    "exclude_dirs": "library.scan.skip", "auto_move": "library.move.after_scan", "sorted_subdir": "library.move.folder",
+    "sidebar_prompts": "gallery.sidebar.prompts", "category_names": "gallery.sidebar.names_per_category",
+    "scores": "gallery.scores.on", "score_threads": "gallery.scores.threads", "star_cuts": "gallery.scores.star_cuts",
+    "gen_random_count": "new_task.seeds.random_count", "gen_range": "new_task.seeds.range",
+    "enhance_model": "enhance.model.model", "enhance_loras": "enhance.sampling.loras", "enhance_sampler": "enhance.sampling.sampler",
+    "enhance_scheduler": "enhance.sampling.scheduler", "enhance_steps": "enhance.sampling.steps", "enhance_cfg": "enhance.sampling.cfg",
+    "face_denoise": "enhance.face.denoise", "face_add": "enhance.face.add", "textures_denoise": "enhance.textures.denoise",
+    "textures_add": "enhance.textures.add", "textures_scale": "enhance.textures.scale",
+    "auto_mode": "auto.when.mode", "auto_source": "auto.when.source", "auto_min_stars": "auto.quality.min_stars",
+    "auto_min_aesthetic": "auto.quality.min_aesthetic", "auto_min_match": "auto.quality.min_match", "auto_best_n": "auto.quality.best_n",
+    "auto_best_pct": "auto.quality.best_pct", "auto_face": "auto.steps.face", "auto_textures": "auto.steps.textures",
+    "auto_upscale": "auto.steps.upscale", "auto_front": "auto.steps.front", "auto_model": "auto.model.model",
+    "auto_loras": "auto.sampling.loras", "auto_sampler": "auto.sampling.sampler", "auto_scheduler": "auto.sampling.scheduler",
+    "auto_steps": "auto.sampling.steps", "auto_cfg": "auto.sampling.cfg", "auto_face_denoise": "auto.face.denoise",
+    "auto_face_add": "auto.face.add", "auto_textures_denoise": "auto.textures.denoise", "auto_textures_add": "auto.textures.add",
+    "auto_textures_scale": "auto.textures.scale", "auto_upscale_model": "auto.upscale.model", "auto_upscale_scale": "auto.upscale.scale",
+}
+
+
+def _m2_pref_paths(c: sqlite3.Connection) -> None:
+    """Settings named by their page, section and name."""
+    for old, new in _PREF_PATHS.items():
+        c.execute("UPDATE settings SET key = ? WHERE key = ?", ("pref:" + new, "pref:" + old))
+
+
+MIGRATIONS = [_m1_before_versions, _m2_pref_paths]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

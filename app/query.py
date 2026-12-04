@@ -19,7 +19,7 @@ MINE = "(SELECT stars FROM ratings WHERE ratings.sha256 = images.sha256)"
 def predicted(aesthetic: str) -> str:
     """Stars from an aesthetic score (the star cuts), NULL without one."""
     return (f"CASE WHEN {aesthetic} IS NULL THEN NULL "
-            + " ".join(f"WHEN {aesthetic} < {float(cut)} THEN {k + 1}" for k, cut in enumerate(prefs.get("star_cuts"))) + " ELSE 5 END")
+            + " ".join(f"WHEN {aesthetic} < {float(cut)} THEN {k + 1}" for k, cut in enumerate(prefs.now().gallery.scores.star_cuts)) + " ELSE 5 END")
 
 
 def auto_sql() -> str:
@@ -68,7 +68,7 @@ class ImageFilter:
 
     def stars_where(self, vals: list[int]) -> tuple[str, list]:
         """Images with these stars, as sets of hashes (each subquery read once) rather than looked up row by row."""
-        cuts = [float(x) for x in prefs.get("star_cuts")]
+        cuts = [float(x) for x in prefs.now().gallery.scores.star_cuts]
         bounds = lambda k: (cuts[k - 2] if k >= 2 else None, cuts[k - 1] if k <= len(cuts) else None)  # predicted k: aesthetic in [lo, hi)
         rated = "sha256 IN (SELECT sha256 FROM ratings)"
         scored = f"sha256 IN (SELECT sha256 FROM scores WHERE model = '{scores.MODEL}' AND aesthetic IS NOT NULL)"

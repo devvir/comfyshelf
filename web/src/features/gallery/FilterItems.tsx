@@ -81,7 +81,7 @@ export function CategoryEntry({ o, wide, searching }: { o: PromptItem; wide?: bo
   const on = useOn('prompt', o.value);
   const open = useUi(u => u.openCats.includes(o.alias!)) || !!searching;
   const part = useUi(u => !(u.f.prompt || []).includes(o.value) && (o.children || []).some(ch => (u.f.prompt || []).includes(ch.value)));
-  const limit = usePref<number>('category_names') ?? 10;
+  const limit = usePref<number>('gallery.sidebar.names_per_category') ?? 10;
   const [all, setAll] = useState(false);
   const [editing, setEditing] = useState(false);
   const kids = all ? o.children || [] : (o.children || []).slice(0, limit);

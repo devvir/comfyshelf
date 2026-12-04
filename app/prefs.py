@@ -1,14 +1,21 @@
 """Settings changed in the app (the gear, top right), kept in the database; .env only says where things are
 (ComfyUI's folder, the data folder, the port, the user). Each one applies at once: code reads them when it
-needs them, and a few have a hook to redo something (reconnect to ComfyUI, restart the scorer).
+needs them (now().auto.face.denoise), and a few have a hook to redo something (reconnect, restart the scorer).
+
+The models below are the settings: a page of the window per Page, a heading per Section, a row per field.
+Each field's type checks a value; S() adds how the window shows it. The window's listing, the defaults, the
+presets and the checks all come from here. A setting is named by its path: page.section.field.
 """
 from __future__ import annotations
 
 import json
 import re
 import threading
-from dataclasses import asdict, dataclass
-from typing import Any, Callable
+from typing import Annotated, Any, Callable, Literal
+
+from annotated_types import Ge, Le
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, Strict, ValidationError
+from pydantic_core import PydanticCustomError
 
 from . import db
 
@@ -17,238 +24,437 @@ class PrefError(ValueError):
     pass
 
 
-@dataclass(frozen=True)
-class Pref:
-    key: str
-    group: str
-    label: str
-    kind: str          # int | float | bool | text | url | names | cuts | seeds | folder | select (numbers) | choice ((value, label) pairs)
-                       # | checkpoint | sampler | scheduler | upscaler | loras | preset (sets the others on its page: PRESETS)
-    default: Any
-    hint: str = ""
-    min: float | None = None
-    max: float | None = None
-    options: tuple = ()
-    section: str = ""
-    needs: str = ""    # another setting that must be set for this one to matter (shown disabled until then)
+def _bad(msg: str):
+    raise PydanticCustomError("pref", msg)
 
 
-PREFS = [  # group: a page of the settings window; section: a heading on it
-    Pref("comfy_url", "ComfyUI", "Address", "url", "http://127.0.0.1:8188"),
-    Pref("auto_scan_minutes", "Library", "Scan every", "int", 1, "minutes; 0: only by hand", 0, 1440, section="Scan"),
-    Pref("min_age_seconds", "Library", "Leave files younger than", "int", 5, "seconds", 0, 3600, section="Scan"),
-    Pref("exclude_dirs", "Library", "Folders to skip", "names", [], "names, comma separated; hidden ones always", section="Scan"),
-    Pref("auto_move", "Library", "Move after each scan", "bool", False, section="Move"),
-    Pref("sorted_subdir", "Library", "Sorted folder", "folder", "sorted", "in output/; new moves only", section="Move"),
-    Pref("sidebar_prompts", "Gallery", "Prompts in the sidebar", "int", 10, "before Show all", 3, 100, section="Sidebar"),
-    Pref("category_names", "Gallery", "Names per category", "int", 10, "before Show all", 3, 100, section="Sidebar"),
-    Pref("scores", "Gallery", "Automatic scores", "bool", True, section="Scores"),
-    Pref("score_threads", "Gallery", "Threads", "int", 4, "", 1, 64, section="Scores"),
-    Pref("star_cuts", "Gallery", "Star cuts", "cuts", [4.5, 5.2, 5.8, 6.4], "aesthetic score where 2, 3, 4, 5 stars start", section="Scores"),
-    Pref("gen_random_count", "New task", "Random seeds", "int", 10, "how many, to start with", 1, 1000, section="Seeds"),
-    Pref("gen_range", "New task", "Seed range", "seeds", "1-100", "to start with", section="Seeds"),
-    Pref("enhance_model", "Enhance", "Default", "checkpoint", "", section="Model"),
-    Pref("enhance_loras", "Enhance", "LoRAs", "loras", [], section="Sampling", needs="enhance_model"),
-    Pref("enhance_sampler", "Enhance", "Sampler", "sampler", "dpmpp_2m", section="Sampling", needs="enhance_model"),
-    Pref("enhance_scheduler", "Enhance", "Scheduler", "scheduler", "karras", section="Sampling", needs="enhance_model"),
-    Pref("enhance_steps", "Enhance", "Steps", "int", 25, "", 1, 150, section="Sampling", needs="enhance_model"),
-    Pref("enhance_cfg", "Enhance", "CFG", "float", 5.0, "", 0, 30, section="Sampling", needs="enhance_model"),
-    Pref("face_denoise", "Enhance", "Denoise", "float", 0.3, "", 0.05, 1, section="Face"),
-    Pref("face_add", "Enhance", "Add to prompt", "text", "detailed eyes", section="Face"),
-    Pref("textures_denoise", "Enhance", "Denoise", "float", 0.35, "", 0.05, 1, section="Textures"),
-    Pref("textures_add", "Enhance", "Add to prompt", "text", "", section="Textures"),
-    Pref("textures_scale", "Enhance", "Scale", "select", 1.5, "", options=(1.0, 1.25, 1.5, 2.0), section="Textures"),
-    # automatic enhancement of good candidates (auto.py): its own settings, starting from Enhance's defaults
-    Pref("auto_mode", "Auto enhance", "Mode", "choice", "", options=(("", "Off"), ("dry", "Dry run: mark only"), ("on", "On")), section="When"),
-    Pref("auto_source", "Auto enhance", "Images", "choice", "tasks", options=(("tasks", "From New task"), ("all", "Every new image")), section="When"),
-    Pref("auto_preset", "Auto enhance", "Preset", "preset", "", options=(("cpu", "CPU only"), ("balanced", "Balanced"), ("gpu_fast", "GPU fast"),
-                                                                       ("gpu_quality", "GPU quality (slow)")), section="When"),
-    Pref("auto_min_stars", "Auto enhance", "Stars at least", "int", 3, "yours, else predicted; 0: any", 0, 5, section="Quality"),
-    Pref("auto_min_aesthetic", "Auto enhance", "Aesthetic at least", "float", 0.0, "0: any", 0, 10, section="Quality"),
-    Pref("auto_min_match", "Auto enhance", "Prompt match at least", "float", 0.0, "0: any", 0, 100, section="Quality"),
-    Pref("auto_best_n", "Auto enhance", "Best of each batch", "int", 0, "0: all that pass", 0, 1000, section="Quality"),
-    Pref("auto_best_pct", "Auto enhance", "Top % of each batch", "int", 0, "0: all that pass", 0, 100, section="Quality"),
-    Pref("auto_face", "Auto enhance", "Face", "bool", True, section="Steps"),
-    Pref("auto_textures", "Auto enhance", "Textures", "bool", True, section="Steps"),
-    Pref("auto_upscale", "Auto enhance", "Upscale", "bool", False, section="Steps"),
-    Pref("auto_front", "Auto enhance", "Queue at the top", "bool", False, section="Steps"),
-    Pref("auto_model", "Auto enhance", "Model", "checkpoint", "", section="Model"),
-    Pref("auto_loras", "Auto enhance", "LoRAs", "loras", [], section="Model", needs="auto_model"),
-    Pref("auto_sampler", "Auto enhance", "Sampler", "sampler", "dpmpp_2m", section="Model", needs="auto_model"),
-    Pref("auto_scheduler", "Auto enhance", "Scheduler", "scheduler", "karras", section="Model", needs="auto_model"),
-    Pref("auto_steps", "Auto enhance", "Steps", "int", 25, "", 1, 150, section="Model", needs="auto_model"),
-    Pref("auto_cfg", "Auto enhance", "CFG", "float", 5.0, "", 0, 30, section="Model", needs="auto_model"),
-    Pref("auto_face_denoise", "Auto enhance", "Denoise", "float", 0.3, "", 0.05, 1, section="Face", needs="auto_face"),
-    Pref("auto_face_add", "Auto enhance", "Add to prompt", "text", "detailed eyes", section="Face", needs="auto_face"),
-    Pref("auto_textures_denoise", "Auto enhance", "Denoise", "float", 0.35, "", 0.05, 1, section="Textures", needs="auto_textures"),
-    Pref("auto_textures_add", "Auto enhance", "Add to prompt", "text", "", section="Textures", needs="auto_textures"),
-    Pref("auto_textures_scale", "Auto enhance", "Scale", "select", 1.5, "", options=(1.0, 1.25, 1.5, 2.0), section="Textures", needs="auto_textures"),
-    Pref("auto_upscale_model", "Auto enhance", "Model", "upscaler", "", section="Upscale", needs="auto_upscale"),
-    Pref("auto_upscale_scale", "Auto enhance", "Scale", "select", 2.0, "", options=(1.5, 2.0, 3.0, 4.0), section="Upscale", needs="auto_upscale"),
-]
+def S(default: Any, label: str, kind: str, hint: str = "", options: tuple = (), needs: str = "", **constraints) -> Any:
+    """A setting: its default, its row in the window (label, kind: which field, hint, options) and another
+    setting of its page that must be set for this one to matter (needs, as section.field)."""
+    return Field(default, title=label, description=hint,
+                 json_schema_extra={"kind": kind, "options": [list(o) if isinstance(o, tuple) else o for o in options], "needs": needs},
+                 **constraints)
 
-# a preset sets every setting it names; the preset shown is the one all of whose values are in use, else none
-# (Custom). Upscaler '': the best installed one, '-': a plain resize.
-_AUTO = {"auto_min_stars": 3, "auto_min_aesthetic": 0.0, "auto_min_match": 0.0, "auto_best_n": 0, "auto_best_pct": 0,
-         "auto_face": True, "auto_textures": True, "auto_upscale": False, "auto_model": "", "auto_loras": [],
-         "auto_sampler": "dpmpp_2m", "auto_scheduler": "karras", "auto_steps": 25, "auto_cfg": 5.0,
-         "auto_face_denoise": 0.3, "auto_face_add": "detailed eyes", "auto_textures_denoise": 0.35, "auto_textures_add": "",
-         "auto_textures_scale": 1.5, "auto_upscale_model": "", "auto_upscale_scale": 2.0}
-PRESETS = {"auto_preset": {
+
+# ---------------------------------------------------------------- value types: what each kind accepts
+def _url(v: str) -> str:
+    v = v.strip()
+    if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", v):
+        _bad("like http://127.0.0.1:8188")
+    return v.rstrip("/")
+
+
+def _folder(v: str) -> str:
+    v = v.strip()
+    if not v or v in (".", "..") or re.search(r"[/\\]", v):
+        _bad("one folder name")
+    return v
+
+
+def _names(v: Any) -> list:
+    return [x.strip() for x in (v if isinstance(v, list) else str(v).split(",")) if str(x).strip()]
+
+
+def _cuts(v: Any) -> list:
+    try:
+        cuts = [round(float(x), 2) for x in (v if isinstance(v, list) else re.split(r"[,\s]+", str(v))) if str(x).strip()]
+    except (TypeError, ValueError):
+        _bad("four rising numbers")
+    if len(cuts) != 4 or cuts != sorted(set(cuts)):  # by hundredths: counts.py counts scores so
+        _bad("four rising numbers")
+    return cuts
+
+
+def _seeds(v: str) -> str:
+    from .generate import GenError, parse_seed_spec
+    try:
+        if not parse_seed_spec(v):
+            _bad("some seeds, like 1-100")
+    except GenError as e:
+        _bad(str(e))
+    return v.strip()
+
+
+def _picked(v: str) -> str:
+    if not v.strip():
+        _bad("pick one")
+    return v.strip()
+
+
+def _loras(v: list) -> list:
+    return [x for x in v if x.name]
+
+
+class Lora(BaseModel):
+    name: Annotated[str, AfterValidator(str.strip)]  # ComfyUI's (the window lists them)
+    strength: Annotated[float, AfterValidator(lambda x: round(x, 3)), Ge(-5), Le(5)] = 1.0
+
+
+Bool = Annotated[bool, Strict()]  # on or off, not "yes"
+Url = Annotated[str, AfterValidator(_url)]
+Folder = Annotated[str, AfterValidator(_folder)]
+Names = Annotated[list[str], BeforeValidator(_names)]
+Cuts = Annotated[list[float], BeforeValidator(_cuts)]
+Seeds = Annotated[str, AfterValidator(_seeds)]
+Picked = Annotated[str, AfterValidator(_picked)]  # one of ComfyUI's, never none
+Text = Annotated[str, AfterValidator(str.strip), Field(max_length=200)]
+Loras = Annotated[list[Lora], AfterValidator(_loras)]
+
+
+class Section(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class Page(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+def page(title: str, icon: str) -> ConfigDict:
+    return ConfigDict(frozen=True, extra="forbid", title=title, json_schema_extra={"icon": icon})
+
+
+def section(cls: type[Section], title: str) -> Any:
+    return Field(default_factory=cls, title=title)
+
+
+# ---------------------------------------------------------------- the settings
+class Server(Section):
+    url: Url = S("http://127.0.0.1:8188", "Address", "url")
+
+
+class Comfy(Page):
+    model_config = page("ComfyUI", "comfy")
+    server: Server = section(Server, "")
+
+
+class Scan(Section):
+    every_minutes: int = S(1, "Scan every", "int", "minutes; 0: only by hand", ge=0, le=1440)
+    min_age: int = S(5, "Leave files younger than", "int", "seconds", ge=0, le=3600)
+    skip: Names = S([], "Folders to skip", "names", "names, comma separated; hidden ones always")
+
+
+class Move(Section):
+    after_scan: Bool = S(False, "Move after each scan", "bool")
+    folder: Folder = S("sorted", "Sorted folder", "folder", "in output/; new moves only")
+
+
+class Library(Page):
+    model_config = page("Library", "library")
+    scan: Scan = section(Scan, "Scan")
+    move: Move = section(Move, "Move")
+
+
+class SidebarPrefs(Section):
+    prompts: int = S(10, "Prompts in the sidebar", "int", "before Show all", ge=3, le=100)
+    names_per_category: int = S(10, "Names per category", "int", "before Show all", ge=3, le=100)
+
+
+class Scores(Section):
+    on: Bool = S(True, "Automatic scores", "bool")
+    threads: int = S(4, "Threads", "int", ge=1, le=64)
+    star_cuts: Cuts = S([4.5, 5.2, 5.8, 6.4], "Star cuts", "cuts", "aesthetic score where 2, 3, 4, 5 stars start")
+
+
+class Gallery(Page):
+    model_config = page("Gallery", "gallery")
+    sidebar: SidebarPrefs = section(SidebarPrefs, "Sidebar")
+    scores: Scores = section(Scores, "Scores")
+
+
+class SeedPrefs(Section):
+    random_count: int = S(10, "Random seeds", "int", "how many, to start with", ge=1, le=1000)
+    range: Seeds = S("1-100", "Seed range", "seeds", "to start with")
+
+
+class NewTask(Page):
+    model_config = page("New task", "plus")
+    seeds: SeedPrefs = section(SeedPrefs, "Seeds")
+
+
+# enhancement: by hand (Enhance) and automatic (Auto enhance) have the same shape, never tied to each other
+class ModelPick(Section):
+    model: str = S("", "Default", "checkpoint")  # '': each image's own
+
+
+class Sampling(Section):
+    loras: Loras = S([], "LoRAs", "loras", needs="model.model")
+    sampler: Picked = S("dpmpp_2m", "Sampler", "sampler", needs="model.model")
+    scheduler: Picked = S("karras", "Scheduler", "scheduler", needs="model.model")
+    steps: int = S(25, "Steps", "int", ge=1, le=150, needs="model.model")
+    cfg: float = S(5.0, "CFG", "float", ge=0, le=30, needs="model.model")
+
+
+SCALES = (1.0, 1.25, 1.5, 2.0)
+Scale = Annotated[float, AfterValidator(lambda x: x if x in SCALES else _bad("one of " + ", ".join(f"{o:g}" for o in SCALES)))]
+
+
+class Face(Section):
+    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1)
+    add: Text = S("detailed eyes", "Add to prompt", "text")
+
+
+class Textures(Section):
+    denoise: float = S(0.35, "Denoise", "float", ge=0.05, le=1)
+    add: Text = S("", "Add to prompt", "text")
+    scale: Scale = S(1.5, "Scale", "select", options=SCALES)
+
+
+class Enhance(Page):
+    model_config = page("Enhance", "enhance")
+    model: ModelPick = section(ModelPick, "Model")
+    sampling: Sampling = section(Sampling, "Sampling")
+    face: Face = section(Face, "Face")
+    textures: Textures = section(Textures, "Textures")
+
+
+UPSCALES = (1.5, 2.0, 3.0, 4.0)
+UpScale = Annotated[float, AfterValidator(lambda x: x if x in UPSCALES else _bad("one of " + ", ".join(f"{o:g}" for o in UPSCALES)))]
+
+
+class AutoWhen(Section):
+    mode: Literal["", "dry", "on"] = S("", "Mode", "choice", options=(("", "Off"), ("dry", "Dry run: mark only"), ("on", "On")))
+    source: Literal["tasks", "all"] = S("tasks", "Images", "choice", options=(("tasks", "From New task"), ("all", "Every new image")))
+    preset: str = S("", "Preset", "preset", options=(("cpu", "CPU only"), ("balanced", "Balanced"), ("gpu_fast", "GPU fast"),
+                                                    ("gpu_quality", "GPU quality (slow)")))  # not kept: see PRESETS
+
+
+class Quality(Section):
+    min_stars: int = S(3, "Stars at least", "int", "yours, else predicted; 0: any", ge=0, le=5)
+    min_aesthetic: float = S(0.0, "Aesthetic at least", "float", "0: any", ge=0, le=10)
+    min_match: float = S(0.0, "Prompt match at least", "float", "0: any", ge=0, le=100)
+    best_n: int = S(0, "Best of each batch", "int", "0: all that pass", ge=0, le=1000)
+    best_pct: int = S(0, "Top % of each batch", "int", "0: all that pass", ge=0, le=100)
+
+
+class AutoSteps(Section):
+    face: Bool = S(True, "Face", "bool")
+    textures: Bool = S(True, "Textures", "bool")
+    upscale: Bool = S(False, "Upscale", "bool")
+    front: Bool = S(False, "Queue at the top", "bool")
+
+
+class AutoFace(Face):
+    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1, needs="steps.face")
+    add: Text = S("detailed eyes", "Add to prompt", "text", needs="steps.face")
+
+
+class AutoTextures(Textures):
+    denoise: float = S(0.35, "Denoise", "float", ge=0.05, le=1, needs="steps.textures")
+    add: Text = S("", "Add to prompt", "text", needs="steps.textures")
+    scale: Scale = S(1.5, "Scale", "select", options=SCALES, needs="steps.textures")
+
+
+class Upscale(Section):
+    model: str = S("", "Model", "upscaler", needs="steps.upscale")  # '': the best installed, '-': a plain resize
+    scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES, needs="steps.upscale")
+
+
+class Auto(Page):
+    model_config = page("Auto enhance", "auto")
+    when: AutoWhen = section(AutoWhen, "When")
+    quality: Quality = section(Quality, "Quality")
+    steps: AutoSteps = section(AutoSteps, "Steps")
+    model: ModelPick = section(ModelPick, "Model")
+    sampling: Sampling = section(Sampling, "Sampling")
+    face: AutoFace = section(AutoFace, "Face")
+    textures: AutoTextures = section(AutoTextures, "Textures")
+    upscale: Upscale = section(Upscale, "Upscale")
+
+
+class Prefs(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    comfy: Comfy = Field(default_factory=Comfy)
+    library: Library = Field(default_factory=Library)
+    gallery: Gallery = Field(default_factory=Gallery)
+    new_task: NewTask = Field(default_factory=NewTask)
+    enhance: Enhance = Field(default_factory=Enhance)
+    auto: Auto = Field(default_factory=Auto)
+
+
+def _walk():
+    """(path, page class, section class, field name, field info) of every setting, in the window's order."""
+    for pn, pf in Prefs.model_fields.items():
+        for sn, sf in pf.annotation.model_fields.items():
+            for fn, f in sf.annotation.model_fields.items():
+                yield f"{pn}.{sn}.{fn}", pf.annotation, sf, fn, f
+
+
+FIELDS = {path: (pcls, sf, fn, f) for path, pcls, sf, fn, f in _walk()}
+DEFAULTS = Prefs()
+
+
+def _value(p: BaseModel, path: str) -> Any:
+    for part in path.split("."):
+        p = getattr(p, part)
+    return p
+
+
+def default(path: str) -> Any:
+    return _value(DEFAULTS, path)
+
+
+def options(path: str) -> list:
+    return FIELDS[path][3].json_schema_extra["options"]
+
+
+# A preset sets every setting of its page but those in its own section: the defaults, with its changes. The
+# preset shown is the one all of whose values are in use, else none (Custom). Upscaler '-': a plain resize.
+def _preset(changes: dict[str, Any]) -> dict[str, Any]:
+    out = {p: default(p) for p in FIELDS if p.startswith("auto.") and not p.startswith("auto.when.")}
+    return out | {f"auto.{k}": v for k, v in changes.items()}
+
+
+PRESETS = {"auto.when.preset": {
     # few images get through, each with the cheapest passes: a face fix and a plain resize
-    "cpu": _AUTO | {"auto_best_n": 2, "auto_textures": False, "auto_upscale": True, "auto_upscale_model": "-"},
-    "balanced": _AUTO | {"auto_best_n": 3, "auto_textures_scale": 1.25, "auto_textures_denoise": 0.3},
-    "gpu_fast": _AUTO,
-    "gpu_quality": _AUTO | {"auto_face_denoise": 0.35, "auto_upscale": True},
+    "cpu": _preset({"quality.best_n": 2, "steps.textures": False, "steps.upscale": True, "upscale.model": "-"}),
+    "balanced": _preset({"quality.best_n": 3, "textures.scale": 1.25, "textures.denoise": 0.3}),
+    "gpu_fast": _preset({}),
+    "gpu_quality": _preset({"face.denoise": 0.35, "steps.upscale": True}),
 }}
-BY_KEY = {p.key: p for p in PREFS}
-KEY = "pref:"
 
-_cache: dict[str, Any] | None = None
+KEY = "pref:"
+_now: Prefs | None = None
 _lock = threading.Lock()
 _hooks: dict[str, list[Callable[[Any], None]]] = {}
 
 
-def _load() -> dict[str, Any]:
-    global _cache
+def _build(values: dict[str, Any]) -> Prefs:
+    """Prefs from {path: value} (missing: the default)."""
+    tree: dict = {}
+    for path, v in values.items():
+        page, sec, name = path.split(".")
+        tree.setdefault(page, {}).setdefault(sec, {})[name] = v
+    return Prefs.model_validate(tree)
+
+
+def now() -> Prefs:
+    """The settings in use (read once, then kept up to date by put())."""
+    global _now
     with _lock:
-        if _cache is None:
+        if _now is None:
             rows = db.connect().execute("SELECT key, value FROM settings WHERE key LIKE ?", (KEY + "%",)).fetchall()
             stored = {r["key"][len(KEY):]: json.loads(r["value"]) for r in rows}
-            _cache = {p.key: stored.get(p.key, p.default) for p in PREFS}
-        return _cache
+            ok = {}
+            for path, v in stored.items():  # one that no longer checks (or no longer exists) is back to its default
+                if path in FIELDS and not FIELDS[path][3].json_schema_extra["kind"] == "preset":
+                    try:
+                        _build({path: v})
+                        ok[path] = v
+                    except ValidationError:
+                        pass
+            _now = _build(ok)
+        return _now
 
 
-def get(key: str) -> Any:
-    return _load()[key]
+def get(path: str) -> Any:
+    return _value(now(), path)
 
 
 def sorted_dir(settings) -> "Path":
     """Where the mover sorts to: a folder in the first scanned folder (ComfyUI's output/), so moves are renames."""
-    return settings.scan_dirs[0] / get("sorted_subdir")
+    return settings.scan_dirs[0] / now().library.move.folder
 
 
 def forget() -> None:
     """Read them again (another database: tests)."""
-    global _cache
-    _cache = None
+    global _now
+    _now = None
 
 
-def check(p: Pref, v: Any) -> Any:
+def _message(e: ValidationError, f) -> str:
+    """What's wrong, in a few words."""
+    err = e.errors()[0]
+    kind, lo, hi = err["type"], next((m.ge for m in f.metadata if isinstance(m, Ge)), None), next((m.le for m in f.metadata if isinstance(m, Le)), None)
+    if kind == "pref":
+        return err["msg"]
+    if kind in ("greater_than_equal", "less_than_equal"):
+        inner = [x for x in err["loc"][3:] if isinstance(x, str)]  # a part of the value (a LoRA's strength)
+        if inner or lo is None or hi is None:
+            bound = f"at least {err['ctx']['ge']:g}" if "ge" in err["ctx"] else f"at most {err['ctx']['le']:g}"
+            return f"{inner[-1]}: {bound}" if inner else bound
+        return f"{lo:g} to {hi:g}"
+    if kind in ("int_from_float",):
+        return "a whole number"
+    if kind.startswith(("int_", "float_")):
+        return "a number"
+    if kind.startswith("bool"):
+        return "on or off"
+    if kind == "literal_error":
+        return "one of " + ", ".join(label for _, label in f.json_schema_extra["options"])
+    if kind == "string_too_long":
+        return "at most 200 characters"
+    return err["msg"]
+
+
+def check(path: str, value: Any) -> Any:
     """The value as stored, or PrefError saying what's wrong."""
+    if path not in FIELDS:
+        raise PrefError(f"no setting {path}")
+    f = FIELDS[path][3]
+    if f.json_schema_extra["kind"] in ("int", "float") and (isinstance(value, bool) or value in (None, "")):
+        raise PrefError("a number")
     try:
-        if p.kind == "bool":
-            if not isinstance(v, bool):
-                raise PrefError("on or off")
-            return v
-        if p.kind in ("int", "float"):
-            if isinstance(v, bool) or v in (None, ""):
-                raise PrefError("a number")
-            x = float(v)
-            if p.kind == "int":
-                if not x.is_integer():
-                    raise PrefError("a whole number")
-                x = int(x)
-            if (p.min is not None and x < p.min) or (p.max is not None and x > p.max):
-                raise PrefError(f"{p.min:g} to {p.max:g}")
-            return x
-        if p.kind == "preset":
-            if v not in PRESETS[p.key]:
-                raise PrefError("one of " + ", ".join(label for _, label in p.options))
-            return v
-        if p.kind == "choice":
-            if v not in [o for o, _ in p.options]:
-                raise PrefError("one of " + ", ".join(label for _, label in p.options))
-            return v
-        if p.kind == "select":
-            x = float(v)
-            if x not in p.options:
-                raise PrefError("one of " + ", ".join(f"{o:g}" for o in p.options))
-            return x
-        if p.kind == "loras":  # [{name, strength}]: names are ComfyUI's (the window lists them)
-            if not isinstance(v, list) or not all(isinstance(x, dict) and isinstance(x.get("name"), str) for x in v):
-                raise PrefError("a list of LoRAs")
-            out = [{"name": x["name"].strip(), "strength": round(float(x.get("strength", 1)), 3)} for x in v if x["name"].strip()]
-            if any(not -5 <= x["strength"] <= 5 for x in out):
-                raise PrefError("strength -5 to 5")
-            return out
-        v = v if isinstance(v, list) else str(v).strip()
-        if p.kind == "url":
-            if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", v):
-                raise PrefError("like http://127.0.0.1:8188")
-            return v.rstrip("/")
-        if p.kind in ("checkpoint", "sampler", "scheduler", "upscaler"):  # one of ComfyUI's (the window lists them); some may be none
-            if not v and p.kind not in ("checkpoint", "upscaler"):
-                raise PrefError("pick one")
-            return v
-        if p.kind == "folder":
-            if not v or v in (".", "..") or re.search(r"[/\\]", v):
-                raise PrefError("one folder name")
-            return v
-        if p.kind == "names":
-            names = v if isinstance(v, list) else [x.strip() for x in v.split(",")]
-            return [x for x in names if x]
-        if p.kind == "cuts":
-            cuts = [round(float(x), 2) for x in (v if isinstance(v, list) else re.split(r"[,\s]+", v)) if str(x).strip()]
-            if len(cuts) != 4 or cuts != sorted(set(cuts)):
-                raise PrefError("four rising numbers")
-            return cuts
-        if p.kind == "seeds":
-            from .generate import GenError, parse_seed_spec
-            try:
-                if not parse_seed_spec(v):
-                    raise PrefError("some seeds, like 1-100")
-            except GenError as e:
-                raise PrefError(str(e)) from None
-            return v
-        if len(v) > 200:
-            raise PrefError("at most 200 characters")
-        return v
-    except (TypeError, ValueError) as e:
-        if isinstance(e, PrefError):
-            raise
-        raise PrefError("a number" if p.kind in ("int", "float", "select", "cuts") else str(e)) from None
+        v = _value(_build({path: value}), path)
+    except ValidationError as e:
+        raise PrefError(_message(e, f)) from None
+    return v.model_dump() if isinstance(v, BaseModel) else [x.model_dump() if isinstance(x, BaseModel) else x for x in v] if isinstance(v, list) else v
 
 
-def put(key: str, value: Any) -> Any:
+def put(path: str, value: Any) -> Any:
     """Store a setting (None: back to the default) and run its hooks. Returns the value now in use."""
-    p = BY_KEY.get(key)
-    if not p:
-        raise PrefError(f"no setting {key}")
-    if p.kind == "preset":  # not kept: it sets the settings it names
-        name = check(p, value)
-        for k, x in PRESETS[key][name].items():
-            put(k, None if x == BY_KEY[k].default else x)
-        return name
-    v = p.default if value is None else check(p, value)
+    global _now
+    if path not in FIELDS:
+        raise PrefError(f"no setting {path}")
+    if FIELDS[path][3].json_schema_extra["kind"] == "preset":  # not kept: it sets the settings it names
+        if value not in PRESETS[path]:
+            raise PrefError("one of " + ", ".join(label for _, label in options(path)))
+        for k, x in PRESETS[path][value].items():
+            put(k, None if x == default(k) else x)
+        return value
+    v = default(path) if value is None else check(path, value)
     c = db.connect()
     if value is None:
-        c.execute("DELETE FROM settings WHERE key=?", (KEY + key,))
+        c.execute("DELETE FROM settings WHERE key=?", (KEY + path,))
     else:
-        db.set_setting(c, KEY + key, json.dumps(v))
+        db.set_setting(c, KEY + path, json.dumps(v))
     c.commit()
-    old = _load()[key]
-    _load()[key] = v
-    if v != old:
-        for fn in _hooks.get(key, []):
-            fn(v)
-    return v
+    old = get(path)
+    with _lock:
+        values = {p: _dump(_value(_now, p)) for p in FIELDS if FIELDS[p][3].json_schema_extra["kind"] != "preset"} | {path: v}
+        _now = _build(values)
+    if get(path) != old:
+        for fn in _hooks.get(path, []):
+            fn(get(path))
+    return _dump(get(path))
 
 
-def on(keys: str | tuple[str, ...], fn: Callable[[Any], None]) -> None:
+def _dump(v: Any) -> Any:
+    return [x.model_dump() if isinstance(x, BaseModel) else x for x in v] if isinstance(v, list) else v
+
+
+def on(paths: str | tuple[str, ...], fn: Callable[[Any], None]) -> None:
     """Call fn(new value) when one of these settings changes."""
-    for k in (keys,) if isinstance(keys, str) else keys:
+    for k in (paths,) if isinstance(paths, str) else paths:
+        assert k in FIELDS, k
         _hooks.setdefault(k, []).append(fn)
 
 
-def preset_in_use(key: str) -> str:
+def preset_in_use(path: str) -> str:
     """The preset whose values are all in use, or '' (Custom)."""
-    vals = _load()
-    return next((name for name, sets in PRESETS[key].items() if all(vals[k] == x for k, x in sets.items())), "")
+    return next((name for name, sets in PRESETS[path].items() if all(_dump(get(k)) == x for k, x in sets.items())), "")
 
 
 def listing() -> list[dict]:
-    """For the settings window: each setting with its value."""
-    vals = _load()
-    return [asdict(p) | {"value": preset_in_use(p.key) if p.kind == "preset" else vals[p.key],
-                         "options": [list(o) if isinstance(o, tuple) else o for o in p.options]} for p in PREFS]
+    """For the settings window: each setting, how to show it, and its value (the window is drawn from this)."""
+    out = []
+    for path, (pcls, sf, name, f) in FIELDS.items():
+        x = f.json_schema_extra
+        pg = path.split(".")[0]
+        out.append({
+            "key": path, "group": pcls.model_config["title"], "icon": pcls.model_config["json_schema_extra"]["icon"],
+            "section": sf.title, "label": f.title, "kind": x["kind"], "hint": f.description or "",
+            "default": _dump(default(path)), "options": x["options"], "needs": f"{pg}.{x['needs']}" if x["needs"] else "",
+            "min": next((m.ge for m in f.metadata if isinstance(m, Ge)), None), "max": next((m.le for m in f.metadata if isinstance(m, Le)), None),
+            "value": preset_in_use(path) if x["kind"] == "preset" else _dump(get(path)),
+        })
+    return out

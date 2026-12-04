@@ -31,29 +31,19 @@ KINDS = {"face": "Face", "textures": "Textures", "all": "All"}  # the Enhance me
 STEPS = {"face": ["face"], "textures": ["textures"], "all": ["face", "textures"]}  # in the order they run
 LABELS = {"face": "Face", "textures": "Textures", "upscale": "Upscale"}
 ORDER = ["face", "textures", "upscale"]
-SCALES = prefs.BY_KEY["textures_scale"].options
-
-# Two sets of settings with the same shape: the Enhance window's (gear > Enhance) and automatic enhancement's
-# (gear > Auto enhance), which starts from the same values but is never tied to it.
-_PROFILES = {
-    "manual": {"model": "enhance_model", "loras": "enhance_loras", "sampler": "enhance_sampler", "scheduler": "enhance_scheduler",
-               "steps": "enhance_steps", "cfg": "enhance_cfg", "face_denoise": "face_denoise", "face_add": "face_add",
-               "textures_denoise": "textures_denoise", "textures_add": "textures_add", "textures_scale": "textures_scale"},
-    "auto": {"model": "auto_model", "loras": "auto_loras", "sampler": "auto_sampler", "scheduler": "auto_scheduler",
-             "steps": "auto_steps", "cfg": "auto_cfg", "face_denoise": "auto_face_denoise", "face_add": "auto_face_add",
-             "textures_denoise": "auto_textures_denoise", "textures_add": "auto_textures_add", "textures_scale": "auto_textures_scale",
-             "upscale_model": "auto_upscale_model", "upscale_scale": "auto_upscale_scale"},
-}
+SCALES = prefs.SCALES
 
 
 def profile(which: str = "manual") -> dict:
-    """One set of settings: {model, loras, sampling, steps: {step: its defaults}}."""
-    v = {k: prefs.get(key) for k, key in _PROFILES[which].items()}
-    return {"model": v["model"], "loras": v["loras"],
-            "sampling": {"sampler_name": v["sampler"], "scheduler": v["scheduler"], "steps": v["steps"], "cfg": v["cfg"]},
-            "steps": {"face": {"denoise": v["face_denoise"], "add": v["face_add"]},
-                      "textures": {"denoise": v["textures_denoise"], "add": v["textures_add"], "scale": v["textures_scale"]},
-                      "upscale": {"scale": v.get("upscale_scale", 2.0), "upscaler": v.get("upscale_model", "")}}}
+    """One set of settings (gear > Enhance, or gear > Auto enhance: the same shape, never tied to each other):
+    {model, loras, sampling, steps: {step: its defaults}}."""
+    p = prefs.now().enhance if which == "manual" else prefs.now().auto
+    up = prefs.now().auto.upscale if which == "auto" else None
+    return {"model": p.model.model, "loras": [l.model_dump() for l in p.sampling.loras],
+            "sampling": {"sampler_name": p.sampling.sampler, "scheduler": p.sampling.scheduler, "steps": p.sampling.steps, "cfg": p.sampling.cfg},
+            "steps": {"face": {"denoise": p.face.denoise, "add": p.face.add},
+                      "textures": {"denoise": p.textures.denoise, "add": p.textures.add, "scale": p.textures.scale},
+                      "upscale": {"scale": up.scale if up else 2.0, "upscaler": up.model if up else ""}}}
 
 
 def defaults(step: str, which: str = "manual") -> dict:
@@ -287,7 +277,7 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
     out = {"kind": kind, "label": KINDS[kind], "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]),
            "size": [row["width"], row["height"]], "seed": comfymeta.parse_graph(src)["seed"],
            "steps": [{"step": st, "label": LABELS[st], **defaults(st), **({"scales": list(SCALES)} if st == "textures" else {})} for st in STEPS[kind]],
-           "model": prefs.get("enhance_model"), "models": [], "loras": prefs.get("enhance_loras"), "sampling": profile()["sampling"],
+           "model": profile()["model"], "models": [], "loras": profile()["loras"], "sampling": profile()["sampling"],
            "missing": [], "problem": None, "comfy": {"ok": True, "error": None, "url": client.url}}
     try:
         parts(src)

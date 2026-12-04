@@ -20,7 +20,7 @@ async def lifespan(_app):
     workers.stop_all()
 
 
-prefs.on(("scores", "score_threads"), lambda _: workers.get("scores").restart())
+prefs.on(("gallery.scores.on", "gallery.scores.threads"), lambda _: workers.get("scores").restart())
 app = FastAPI(title="ComfyShelf", lifespan=lifespan)
 # ComfyUI's page downloads what's dragged from here onto its canvas (an image, a job's workflow)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])

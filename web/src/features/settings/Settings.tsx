@@ -12,7 +12,6 @@ import {
 
 const OWN = "Each image's own", BEST = 'Best installed', PLAIN = 'Plain resize', CUSTOM = 'Custom';
 const COMFY = { checkpoint: 'checkpoints', sampler: 'samplers', scheduler: 'schedulers', loras: 'loras', upscaler: 'upscalers' } as const;  // kinds listing one of ComfyUI's
-const PAGES: Record<string, IconName> = { ComfyUI: 'comfy', Library: 'library', Gallery: 'gallery', 'New task': 'plus', Enhance: 'enhance', 'Auto enhance': 'auto' };
 const pairs = (p: Pref) => p.options as [string, string][];  // a choice's or preset's (value, label)
 const label = (p: Pref, v: string) => pairs(p).find(o => o[0] === v)?.[1] ?? v;
 
@@ -26,10 +25,10 @@ const local = (p: Pref, v: any) => p.kind === 'bool' || p.kind === 'loras' ? v :
 
 // what else changes on screen when a setting does
 const APPLY: Record<string, () => void> = {
-  sidebar_prompts: () => queryClient.invalidateQueries({ queryKey: ['facets'] }),
-  star_cuts: () => refresh.images(),
-  comfy_url: () => refresh.queue(),
-  scores: () => queryClient.invalidateQueries({ queryKey: ['facets'] }),
+  'gallery.sidebar.prompts': () => queryClient.invalidateQueries({ queryKey: ['facets'] }),
+  'gallery.scores.star_cuts': () => refresh.images(),
+  'comfy.server.url': () => refresh.queue(),
+  'gallery.scores.on': () => queryClient.invalidateQueries({ queryKey: ['facets'] }),
 };
 
 /** One setting: its field by kind, saved as you change it (text and numbers when you leave them). */
@@ -101,6 +100,6 @@ export function Settings() {
   const pages = [...new Set((data || []).map(p => p.group))];
   return <Dialog opened={open} onClose={() => set({ settings: false })} size={940} fullScreen={phone} flush title="Settings" subtitle="Saved as you change them">
     {data && <SidebarLayout value={page} onChange={setPage}
-      pages={pages.map(g => ({ key: g, label: g, icon: PAGES[g] ?? 'settings', content: <Page prefs={data.filter(p => p.group === g)} all={data} /> }))} />}
+      pages={pages.map(g => ({ key: g, label: g, icon: data.find(p => p.group === g)!.icon as IconName, content: <Page prefs={data.filter(p => p.group === g)} all={data} /> }))} />}
   </Dialog>;
 }

@@ -37,13 +37,13 @@ def main(argv=None):
                     reload=True, reload_dirs=[str(Path(__file__).parent)])
     elif cmd == "scan":
         from .scanner import scan
-        scan(s.scan_dirs, prefs.get("exclude_dirs"))
+        scan(s.scan_dirs, prefs.now().library.scan.skip)
     elif cmd == "move":
         from .mover import move
         from .scanner import scan
         if a.scan:
-            scan(s.scan_dirs, prefs.get("exclude_dirs"))
-        move(prefs.sorted_dir(s), s.scan_dirs, prefs.get("min_age_seconds"), dry_run=a.dry_run)
+            scan(s.scan_dirs, prefs.now().library.scan.skip)
+        move(prefs.sorted_dir(s), s.scan_dirs, prefs.now().library.scan.min_age, dry_run=a.dry_run)
     elif cmd == "reparse":
         from .reindex import reparse_all
         reparse_all()

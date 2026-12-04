@@ -17,7 +17,7 @@ AUTO_LABELS = {"waiting": "waiting", "passed": "would pass (dry run)", "failed":
 def _stars(c, starsby: str) -> Counter:
     """Images per stars (yours, else predicted; or only one of them), from the kept counts (counts.py):
     predicted from scores counted by hundredths; a rated image trades its predicted stars for yours."""
-    cuts = [round(float(x) * 100) for x in prefs.get("star_cuts")]
+    cuts = [round(float(x) * 100) for x in prefs.now().gallery.scores.star_cuts]
     star = lambda b: 1 + sum(b >= cut for cut in cuts)
     shown, mine = counts.of(c, "image", "shown"), Counter(counts.of(c, "mine"))
     if starsby == "me":
@@ -179,7 +179,7 @@ def sidebar(c, selected: dict[str, list[str]], starsby: str = "") -> dict:
     al = db.aliases(c)
     for key in KEYS:
         sel = set(selected.get(key, []))
-        lim = prefs.get("sidebar_prompts") if key == "prompt" else SHORT.get(key)
+        lim = prefs.now().gallery.sidebar.prompts if key == "prompt" else SHORT.get(key)
         if key in COLUMNS and lim:  # a column with many values (seeds: one per image): only the few shown are read
             items = _out(al, key, _column(c, key, limit=lim))
             have = {str(o["value"]) for o in items}

@@ -28,7 +28,7 @@ def test_api_end_to_end():
     from app import context
     db.init(context.settings.db_path)
     prefs.forget()
-    for k, v in (("min_age_seconds", 0), ("auto_scan_minutes", 0), ("scores", False)):  # scored by hand below, with a stand-in scorer
+    for k, v in (("library.scan.min_age", 0), ("library.scan.every_minutes", 0), ("gallery.scores.on", False)):  # scored by hand below, with a stand-in scorer
         prefs.put(k, v)
     with TestClient(web.app) as c:
         c.post("/api/jobs/scan"); j = _wait(c)
@@ -211,7 +211,7 @@ def _enhance(c, fc, it):
     assert r["sent"] == 3 and r["failed"] == 0 and len(fc.uploads) == 3  # the face one was uploaded already
     seeds = [n["inputs"]["seed"] for g in fc.received[-3:] for n in g.values() if n["class_type"] == "KSampler"]
     assert len(seeds) == 3 and 5 not in seeds  # a batch: each image's own seed
-    assert c.put("/api/prefs", json={"key": "enhance_model", "value": "sdxl_base.safetensors"}).status_code == 200
+    assert c.put("/api/prefs", json={"key": "enhance.model.model", "value": "sdxl_base.safetensors"}).status_code == 200
     assert c.get("/api/enhance/face", params={"image": it["id"]}).json()["model"] == "sdxl_base.safetensors"
     assert c.post("/api/enhance", json={"image_ids": [shown["ids"][3]], "kind": "textures"}).json()["sent"] == 1
     loaders = [n["inputs"]["ckpt_name"] for n in fc.received[-1].values() if n["class_type"] == "CheckpointLoaderSimple"]
@@ -219,7 +219,7 @@ def _enhance(c, fc, it):
     assert loaders == ["sdxl_base.safetensors"] and (ks["sampler_name"], ks["steps"]) == ("dpmpp_2m", 25)  # the setting's model and sampling
     assert c.post("/api/enhance", json={"image_ids": [shown["ids"][4]], "kind": "textures", "model": ""}).json()["sent"] == 1
     assert "sdxl_base.safetensors" not in str(fc.received[-1])  # "": the image's own
-    c.put("/api/prefs", json={"key": "enhance_model", "value": None})
+    c.put("/api/prefs", json={"key": "enhance.model.model", "value": None})
     for _ in range(200):
         if c.get("/api/comfy/status").json()["ours"] == 0:
             break
@@ -242,14 +242,14 @@ def _auto(c, fc, it):
     the result isn't judged again; your low stars take back a queued enhancement."""
     from app import auto, context, scores
     con = db.connect()
-    for k, v in (("auto_best_n", 1), ("auto_min_stars", 0), ("auto_face", True), ("auto_textures", False), ("auto_upscale", False)):
+    for k, v in (("auto.quality.best_n", 1), ("auto.quality.min_stars", 0), ("auto.steps.face", True), ("auto.steps.textures", False), ("auto.steps.upscale", False)):
         prefs.put(k, v)
-    assert c.put("/api/prefs", json={"key": "auto_preset", "value": "balanced"}).json()["value"] == "balanced"
-    assert prefs.get("auto_best_n") == 3 and [p["value"] for p in c.get("/api/prefs").json() if p["key"] == "auto_preset"] == ["balanced"]
-    for k, v in (("auto_best_n", 1), ("auto_min_stars", 0), ("auto_textures", False)):
+    assert c.put("/api/prefs", json={"key": "auto.when.preset", "value": "balanced"}).json()["value"] == "balanced"
+    assert prefs.get("auto.quality.best_n") == 3 and [p["value"] for p in c.get("/api/prefs").json() if p["key"] == "auto.when.preset"] == ["balanced"]
+    for k, v in (("auto.quality.best_n", 1), ("auto.quality.min_stars", 0), ("auto.steps.textures", False)):
         prefs.put(k, v)
-    assert [p["value"] for p in c.get("/api/prefs").json() if p["key"] == "auto_preset"] == [""]  # changed: Custom
-    prefs.put("auto_mode", "on")  # from now on
+    assert [p["value"] for p in c.get("/api/prefs").json() if p["key"] == "auto.when.preset"] == [""]  # changed: Custom
+    prefs.put("auto.when.mode", "on")  # from now on
     r = c.post("/api/gen/submit", json={"image_id": it["id"], "seed_mode": "list", "seed_spec": "901-903"}).json()
     assert r["sent"] == 3
     _idle(c)
@@ -275,7 +275,7 @@ def _auto(c, fc, it):
     pv = c.get("/api/auto/preview").json()
     assert pv["of"] > 3 and pv["passed"] + pv["unscored"] + sum(pv["failed"].values()) == pv["of"]
     # enhance anyway, held in the queue; then 1 star (below the minimum) takes it back
-    prefs.put("auto_min_stars", 3)
+    prefs.put("auto.quality.min_stars", 3)
     fc.paused = True
     try:
         assert c.post("/api/auto/run", json={"image_ids": [new[0]["id"]]}).json()["sent"] == 1
@@ -285,7 +285,7 @@ def _auto(c, fc, it):
         assert not fc.pending
     finally:
         fc.paused = False
-    prefs.put("auto_mode", None)
+    prefs.put("auto.when.mode", None)
 
 
 def test_exact_prompt_inside_a_group_stays_selectable():
@@ -395,8 +395,8 @@ def _scores(c, ids):
     c.post("/api/images/rate", json={"ids": [ids[0]], "stars": 0})
     # the background process: here without the scorer installed, so it says so
     con.execute("DELETE FROM scores WHERE sha256=?", (sha,)); con.commit()
-    prefs.put("score_threads", 1)
-    prefs.put("scores", True)  # switching it on starts it
+    prefs.put("gallery.scores.threads", 1)
+    prefs.put("gallery.scores.on", True)  # switching it on starts it
     try:
         for _ in range(150):
             status = c.get("/api/facets").json()["scores"]["status"]
@@ -405,33 +405,33 @@ def _scores(c, ids):
             time.sleep(0.1)
         assert status.startswith("error: No module named"), status
     finally:
-        prefs.put("scores", False)
+        prefs.put("gallery.scores.on", False)
 
 
 def _prefs(c, ids):
     from app import context
     keys = {p["key"]: p for p in c.get("/api/prefs").json()}
-    assert keys["comfy_url"]["group"] == "ComfyUI" and keys["star_cuts"]["value"] == [4.5, 5.2, 5.8, 6.4]
-    for key, bad in (("star_cuts", "6, 5, 4, 3"), ("score_threads", 0), ("comfy_url", "localhost"), ("sorted_subdir", "a/b"),
-                     ("gen_range", "1-x"), ("textures_scale", 3), ("auto_move", "yes"), ("nope", 1), ("enhance_loras", "x"),
-                     ("enhance_loras", [{"name": "a", "strength": 9}]), ("enhance_sampler", "")):
+    assert keys["comfy.server.url"]["group"] == "ComfyUI" and keys["gallery.scores.star_cuts"]["value"] == [4.5, 5.2, 5.8, 6.4]
+    for key, bad in (("gallery.scores.star_cuts", "6, 5, 4, 3"), ("gallery.scores.threads", 0), ("comfy.server.url", "localhost"), ("library.move.folder", "a/b"),
+                     ("new_task.seeds.range", "1-x"), ("enhance.textures.scale", 3), ("library.move.after_scan", "yes"), ("nope", 1), ("enhance.sampling.loras", "x"),
+                     ("enhance.sampling.loras", [{"name": "a", "strength": 9}]), ("enhance.sampling.sampler", "")):
         assert c.put("/api/prefs", json={"key": key, "value": bad}).status_code == 400, key
-    assert c.put("/api/prefs", json={"key": "exclude_dirs", "value": " a, ,b "}).json()["value"] == ["a", "b"]
-    assert c.put("/api/prefs", json={"key": "enhance_loras", "value": [{"name": " d.safetensors ", "strength": "0.5"}, {"name": ""}]}).json()["value"] \
+    assert c.put("/api/prefs", json={"key": "library.scan.skip", "value": " a, ,b "}).json()["value"] == ["a", "b"]
+    assert c.put("/api/prefs", json={"key": "enhance.sampling.loras", "value": [{"name": " d.safetensors ", "strength": "0.5"}, {"name": ""}]}).json()["value"] \
         == [{"name": "d.safetensors", "strength": 0.5}]
-    c.put("/api/prefs", json={"key": "enhance_loras"})
-    c.put("/api/prefs", json={"key": "exclude_dirs"})  # back to the default
-    assert prefs.get("exclude_dirs") == []
+    c.put("/api/prefs", json={"key": "enhance.sampling.loras"})
+    c.put("/api/prefs", json={"key": "library.scan.skip"})  # back to the default
+    assert prefs.get("library.scan.skip") == []
     before = c.get(f"/api/images/{ids[1]}").json()["auto"]
-    c.put("/api/prefs", json={"key": "star_cuts", "value": "0.1, 0.2, 0.3, 0.4"})  # every scored image: 5 predicted stars
+    c.put("/api/prefs", json={"key": "gallery.scores.star_cuts", "value": "0.1, 0.2, 0.3, 0.4"})  # every scored image: 5 predicted stars
     assert c.get(f"/api/images/{ids[1]}").json()["auto"] == 5 != before
-    c.put("/api/prefs", json={"key": "star_cuts"})
+    c.put("/api/prefs", json={"key": "gallery.scores.star_cuts"})
     was = context.comfy_client.url
-    c.put("/api/prefs", json={"key": "comfy_url", "value": "http://10.0.0.9:8188/"})
+    c.put("/api/prefs", json={"key": "comfy.server.url", "value": "http://10.0.0.9:8188/"})
     assert context.comfy_client.url == "http://10.0.0.9:8188" and context.monitor.ws_url.startswith("ws://10.0.0.9:8188/ws")
-    c.put("/api/prefs", json={"key": "comfy_url", "value": was})
-    assert c.put("/api/prefs", json={"key": "sidebar_prompts", "value": 3}).json()["value"] == 3
-    c.put("/api/prefs", json={"key": "sidebar_prompts"})
+    c.put("/api/prefs", json={"key": "comfy.server.url", "value": was})
+    assert c.put("/api/prefs", json={"key": "gallery.sidebar.prompts", "value": 3}).json()["value"] == 3
+    c.put("/api/prefs", json={"key": "gallery.sidebar.prompts"})
 
 
 def _seeds(c):

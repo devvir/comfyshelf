@@ -33,27 +33,28 @@ def _switched(mode: str) -> None:
     c.commit()
 
 
-prefs.on("auto_mode", _switched)
+prefs.on("auto.when.mode", _switched)
 
 
 def steps() -> list[str]:
-    return [st for st in enhance.ORDER if prefs.get(f"auto_{st}")]
+    return [st for st in enhance.ORDER if getattr(prefs.now().auto.steps, st)]
 
 
 # ---------------------------------------------------------------- judging one image
 def _stars(mine: int | None, aesthetic: float | None) -> int:
     if mine:
         return mine
-    return 0 if aesthetic is None else 1 + sum(aesthetic >= cut for cut in prefs.get("star_cuts"))
+    return 0 if aesthetic is None else 1 + sum(aesthetic >= cut for cut in prefs.now().gallery.scores.star_cuts)
 
 
 def judge(r) -> tuple[str, str | None, str | None]:
     """(state, reason, what failed) on quality alone: passed, failed or waiting (for its score).
     r: mine (your stars), scored (it has scores), aesthetic, match."""
-    stars, aes, match = prefs.get("auto_min_stars"), prefs.get("auto_min_aesthetic"), prefs.get("auto_min_match")
-    ranked = prefs.get("auto_best_n") or prefs.get("auto_best_pct")
+    q = prefs.now().auto.quality
+    stars, aes, match = q.min_stars, q.min_aesthetic, q.min_match
+    ranked = q.best_n or q.best_pct
     if not r["scored"] and (aes or match or ranked or (stars and not r["mine"])):
-        return "waiting", "waiting for its score" if prefs.get("scores") else "automatic scores are off", None
+        return "waiting", "waiting for its score" if prefs.now().gallery.scores.on else "automatic scores are off", None
     got = _stars(r["mine"], r["aesthetic"])
     if stars and got < stars:
         return "failed", f"{'your ' if r['mine'] else ''}{got}★ < {stars}★", "stars"
@@ -91,7 +92,7 @@ def _rank(c, batch: str, open_ids: set[int]) -> dict[int, tuple[str, str | None]
     judged = {r["id"]: judge(r) for r in rows}
     if any(j[0] == "waiting" for j in judged.values()):
         return wait("waiting for its batch's scores")
-    n, pct = prefs.get("auto_best_n"), prefs.get("auto_best_pct")
+    n, pct = prefs.now().auto.quality.best_n, prefs.now().auto.quality.best_pct
     keep = min(n or len(rows), math.ceil(len(rows) * pct / 100) if pct else len(rows))
     good = sorted((r for r in rows if judged[r["id"]][0] == "passed"), key=lambda r: (r["mine"] or 0, r["aesthetic"] or 0), reverse=True)
     best = {r["id"] for r in good[:keep]}
@@ -105,7 +106,8 @@ def decide(c) -> list[int]:
     rows = c.execute(_ROW + """ LEFT JOIN auto a ON a.image_id = i.id
                      WHERE i.missing=0 AND i.has_meta=1 AND i.graph_json IS NOT NULL AND i.made_at >= ?
                        AND (a.state IS NULL OR a.state = 'waiting')""", (since,)).fetchall()
-    source, ranked = prefs.get("auto_source"), bool(prefs.get("auto_best_n") or prefs.get("auto_best_pct"))
+    a = prefs.now().auto
+    source, ranked = a.when.source, bool(a.quality.best_n or a.quality.best_pct)
     passed, batches = [], {}
     for r in rows:
         if r["kind"] in ("enhance", "auto"):
@@ -141,7 +143,7 @@ def send(c, ids: list[int], client: comfy.Client, by_hand: bool = False) -> dict
     for i in range(0, len(ids), generate.MAX_JOBS):
         chunk = ids[i:i + generate.MAX_JOBS]
         try:
-            r = enhance.submit(c, chunk, order, {"front": prefs.get("auto_front")}, client, which="auto")
+            r = enhance.submit(c, chunk, order, {"front": prefs.now().auto.steps.front}, client, which="auto")
         except (GenError, comfy.ComfyError) as e:  # ComfyUI lacks a node, or is away: try again later
             for iid in chunk:
                 _set(c, iid, "waiting" if not by_hand else "error", str(e))
@@ -164,7 +166,7 @@ def send(c, ids: list[int], client: comfy.Client, by_hand: bool = False) -> dict
 
 
 def tick(c, client: comfy.Client) -> None:
-    mode = prefs.get("auto_mode")
+    mode = prefs.now().auto.when.mode
     if not mode:
         return
     try:
@@ -178,7 +180,7 @@ def tick(c, client: comfy.Client) -> None:
 
 def rated(c, ids: list[int], stars: int, client: comfy.Client) -> None:
     """Your stars, given below the minimum, take back an enhancement still waiting in ComfyUI's queue."""
-    need = prefs.get("auto_min_stars")
+    need = prefs.now().auto.quality.min_stars
     if not (stars and need and stars < need and ids):
         return
     rows = c.execute(f"SELECT image_id, prompt_id FROM auto WHERE state='queued' AND prompt_id IS NOT NULL AND image_id IN ({','.join('?' * len(ids))})",

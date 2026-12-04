@@ -37,7 +37,7 @@ function SeedSpec() {
 function Section({ k, F }: { k: string; F: Facets }) {
   const f = (F as unknown as Record<string, { items: any[]; total: number }>)[k] || { items: [], total: 0 };
   const starsby = useUi(u => u.starsby), set = useUi(u => u.set);
-  const limit = usePref<number>('sidebar_prompts') ?? 10;
+  const limit = usePref<number>('gallery.sidebar.prompts') ?? 10;
   const sc = F.scores;
   const short = k === 'prompt' ? limit : SHORT[k];
   if (k === 'auto' && !f.items.length) return null;  // until automatic enhancement has decided something

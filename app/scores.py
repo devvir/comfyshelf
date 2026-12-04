@@ -135,8 +135,8 @@ def worker(settings):
     """Its own Python process (python -m app.scores), so torch never loads in the web server; while scores are on."""
     from . import prefs
     from .workers import Process
-    return Process("scores", "app.scores", lambda: [str(settings.db_path), str(settings.models_dir), str(prefs.get("score_threads"))],
-                   enabled=lambda: bool(prefs.get("scores")))
+    return Process("scores", "app.scores", lambda: [str(settings.db_path), str(settings.models_dir), str(prefs.now().gallery.scores.threads)],
+                   enabled=lambda: prefs.now().gallery.scores.on)
 
 
 if __name__ == "__main__":

@@ -24,11 +24,11 @@ def _client_id() -> str:
     return cid
 
 
-comfy_client = comfy.Client(prefs.get("comfy_url"), client_id=_client_id(),
+comfy_client = comfy.Client(prefs.now().comfy.server.url, client_id=_client_id(),
                             models_dir=settings.comfy_dir / "models" if settings.comfy_dir else None)
-monitor = Monitor(prefs.get("comfy_url"), comfy_client.client_id)  # started with the web app
+monitor = Monitor(prefs.now().comfy.server.url, comfy_client.client_id)  # started with the web app
 shelf = Shelf(settings.shelf_dir)
-prefs.on("comfy_url", lambda url: (comfy_client.set_url(url), monitor.set_url(url)))
+prefs.on("comfy.server.url", lambda url: (comfy_client.set_url(url), monitor.set_url(url)))
 
 
 def rel(path: str) -> str:
