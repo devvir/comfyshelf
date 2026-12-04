@@ -232,7 +232,7 @@ def test_every_nodes_widgets_as_the_page_makes_them():
     for t, ws in PAGE.items():
         if t not in DEFS:
             continue
-        theirs = [(name, sent and kind != "button") for name, kind, kept, sent in ws if kept]
+        theirs = [(name, sent) for name, kind, kept, sent in ws if kept]
         mine = [(w["name"], w["prompt"]) for w in widgets(DEFS[t])]
         if mine != theirs:
             wrong.append((t, mine, theirs))

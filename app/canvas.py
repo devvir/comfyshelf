@@ -107,8 +107,8 @@ def widgets(d: dict, values: list | None = None) -> list[dict]:
     page = PAGE_WIDGETS.get(d.get("name", ""))
     if page is not None:
         specs = dict(input_specs(d))
-        return [{"name": w["name"], "input": w["name"] if w["sent"] and w["type"] != "button" else None,
-                 "prompt": w["sent"] and w["type"] != "button", "spec": specs.get(w["name"]), "page": w["type"]} for w in page]
+        return [{"name": w["name"], "input": w["name"] if w["sent"] else None,  # as the page: its buttons' values too
+                 "prompt": w["sent"], "spec": specs.get(w["name"]), "page": w["type"]} for w in page]
     out: list[dict] = []
     for name, spec in input_specs(d):
         if _is_widget(spec):
@@ -450,6 +450,8 @@ def to_api(workflow: dict, defs: Defs, rng: random.Random = random) -> dict:
         for name, v in {**widget_values(n, d), **n.get("_set", {})}.items():
             if isinstance(v, str) and _spec_options(specs.get(name, [])).get("dynamicPrompts"):
                 v = dynamic_prompt(v, rng)
+            if _spec_type(specs.get(name, [])) == "CURVE" and v is not None:  # as the page sends a curve
+                v = {"__type__": "CURVE", "__value__": v}
             inputs[name] = {"__value__": v} if isinstance(v, list) else v
         for i, slot in enumerate(n.get("inputs") or []):
             src = g.resolve_input(n, i, set())
