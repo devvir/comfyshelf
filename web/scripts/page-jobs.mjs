@@ -36,6 +36,18 @@ for (const f of files.sort()) {
     results[name] = { error: String(e?.message ?? e).slice(0, 300) };
   }
 }
+// every node type's widgets as the page makes them for a new node (those kept in widgets_values, in order)
+const widgets = await page.evaluate(() => {
+  const out = {};
+  for (const type of Object.keys(window.LiteGraph.registered_node_types)) {
+    try {
+      const n = window.LiteGraph.createNode(type);
+      out[type] = (n?.widgets ?? []).map(w => ({ name: w.name, type: w.type, kept: w.serialize !== false, sent: w.options?.serialize !== false }));
+    } catch (e) { out[type] = { error: String(e).slice(0, 200) }; }
+  }
+  return out;
+});
 writeFileSync(out, JSON.stringify(results));
+writeFileSync(out.replace(/\.json$/, '') + '-widgets.json', JSON.stringify(widgets));
 console.log(`${Object.keys(results).length} workflows`);
 await browser.close();

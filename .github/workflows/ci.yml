@@ -96,7 +96,7 @@ jobs:
           cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium > /dev/null
           node scripts/page-jobs.mjs http://127.0.0.1:8288 /tmp/fe/browser_tests/assets /tmp/page-jobs.json
           cd .. && python3 -m tools.conformance object_info.json /tmp/page-jobs.json --detail 60
-          echo "PAGE_JOBS_BEGIN"; gzip -9c /tmp/page-jobs.json | base64 -w 0; echo; echo "PAGE_JOBS_END"
+          echo "PAGE_WIDGETS_BEGIN"; gzip -9c /tmp/page-jobs-widgets.json | base64 -w 0; echo; echo "PAGE_WIDGETS_END"
       - name: The engine's node definitions, in the log (tests/fixtures/engine_object_info.json.gz is made from them)
         run: |
           echo "OBJECT_INFO_BEGIN"; gzip -9c object_info.json | base64 -w 0; echo; echo "OBJECT_INFO_END"

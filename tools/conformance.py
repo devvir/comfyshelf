@@ -44,6 +44,24 @@ def main(defs_file: str, jobs_file: str, detail: int = 40) -> int:
         if d and shown < detail:
             print(f"DIFFERENT {name}:\n  " + "\n  ".join(d[:8]))
             shown += 1
+    widgets_file = jobs_file.removesuffix(".json") + "-widgets.json"
+    try:
+        page_widgets = json.load(open(widgets_file))
+    except OSError:
+        page_widgets = {}
+    if page_widgets:
+        wrong = []
+        for t, ws in sorted(page_widgets.items()):
+            d = defs.get(t)
+            if d is None or not isinstance(ws, list):
+                continue
+            theirs = [w["name"] for w in ws if w["kept"]]
+            mine = [w["name"] for w in canvas.widgets(d)]
+            if theirs != mine:
+                wrong.append((t, mine, theirs, [w for w in ws if w["kept"]]))
+        print(f"\nwidgets: {len(page_widgets)} node types on the page, {len(wrong)} laid out differently here")
+        for t, mine, theirs, ws in wrong[:detail * 3]:
+            print(f"  {t}: here {mine}\n  {' ' * len(t)}  page {theirs} {[w['type'] for w in ws]}")
     print("\n" + ", ".join(f"{k}: {v}" for k, v in tally.most_common()))
     print("as saved: " + ", ".join(f"{k}: {v}" for k, v in as_saved.most_common()))
     for k, v in why.most_common(25):
