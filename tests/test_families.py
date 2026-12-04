@@ -171,7 +171,7 @@ def test_workflows_are_created_for_families_with_models(env):
 
 def test_new_task_in_another_family(env):
     c, client, sh = env
-    sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' LIMIT 1").fetchone()
+    sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' AND lora_names LIKE '%dmd2%' ORDER BY path LIMIT 1").fetchone()  # whatever the scan's order
     t = generate.template_info(c, sdxl, client, sh)
     assert t["workflow"] == "own" and t["family"] == "sdxl" and [l["key"] for l in t["loras"]] == ["dmd2"] and t["loras"][0]["on"]
     assert [w["name"] for w in t["workflows"]] == ["own", "txt2img", "txt2img-gl"] and t["models"][0]["family"] == "sdxl"
@@ -200,7 +200,7 @@ def test_new_task_in_another_family(env):
 
 def test_own_workflow_untouched_is_a_duplicate(env):
     c, client, sh = env
-    sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' ORDER BY id LIMIT 1").fetchone()
+    sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' AND lora_names LIKE '%dmd2%' ORDER BY path LIMIT 1").fetchone()
     t = generate.template_info(c, sdxl, client, sh)
     req = {"model": t["model"], "workflow": "own", "seed_mode": "same", "prompt": {"positive": t["prompt"]["positive"], "negative": t["prompt"]["negative"]},
            "size": t["size"], "settings": {s["key"]: s["value"] for s in t["settings"]}, "loras": {"dmd2": True}}

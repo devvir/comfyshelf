@@ -395,6 +395,12 @@ def _scores(c, ids):
     c.post("/api/images/rate", json={"ids": [ids[0]], "stars": 0})
     # the background process: here without the scorer installed, so it says so
     con.execute("DELETE FROM scores WHERE sha256=?", (sha,)); con.commit()
+    # the scorer's package made unloadable, installed or not
+    stub = TMP / "no_scorer" / "open_clip"
+    stub.mkdir(parents=True, exist_ok=True)
+    (stub / "__init__.py").write_text("raise ModuleNotFoundError(\"No module named 'open_clip'\")\n")
+    was = os.environ.get("PYTHONPATH")
+    os.environ["PYTHONPATH"] = str(stub.parent) + (os.pathsep + was if was else "")
     prefs.put("gallery.scores.threads", 1)
     prefs.put("gallery.scores.on", True)  # switching it on starts it
     try:
@@ -406,6 +412,7 @@ def _scores(c, ids):
         assert status.startswith("error: No module named"), status
     finally:
         prefs.put("gallery.scores.on", False)
+        os.environ.pop("PYTHONPATH") if was is None else os.environ.update(PYTHONPATH=was)
 
 
 def _prefs(c, ids):

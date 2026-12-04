@@ -36,6 +36,7 @@ services:
       WEB_HOST: 127.0.0.1
       WEB_PORT: ${PORT:-8765}
       API_URL: http://127.0.0.1:${API_PORT:-8764}
+      RESTART_ON_DEPS: "1"  # a pull that adds a package: the server stops, restarts, installs it (vite.config.ts)
     volumes:
       - ./web:/web
     # installs what package.json asks for (quick when nothing changed), then serves
