@@ -1,16 +1,18 @@
 // What a workflow needs that the engine lacks: node types (the packs that have them, from ComfyUI-Manager's map,
-// added to the engine here) and model files (downloaded into the models folder: from the link the workflow
-// carries for it, else from ComfyUI-Manager's list).
+// installed from here) and model files (one you have instead, the workflow's own link, one found in the model
+// sources, or a link you give; nothing is downloaded without a click).
 import { useEffect, useMemo, useState } from 'react';
 import { Group } from '@mantine/core';
 import { client, ok } from '../../api/client';
-import { queryClient, useBuild, useCanvasNodes } from '../../api/queries';
-import { ask, Button, Check, Code, Dialog, Hint, Link, Notice, ProgressBar, Table, Tag, toast, toastError } from '../../ui';
+import { queryClient, useBuild, useCanvasNodes, useDownloads } from '../../api/queries';
+import { ask, askText, Button, Check, Code, Dialog, Dropdown, Hint, Link, Notice, ProgressBar, Table, toast, toastError } from '../../ui';
 import { download, installPacks, short } from '../manager/actions';
 import { BuildLog } from '../manager/BuildLog';
+import { ModelSearch } from '../manager/ModelSearch';
+import { folderOf } from './modelFolders';
 import { comboOptions, inputSpecs, specOpts, specType, VIRTUAL, type NodeDef, type WfNode, type Workflow } from './doc';
-import { definitions } from './subgraph';
-import { useCanvas } from './store';
+import { definitions, swapValue } from './subgraph';
+import { edit, useCanvas } from './store';
 import s from './Canvas.module.css';
 
 interface File { node: string; input: string; value: string; url?: string; folder?: string }
@@ -100,13 +102,43 @@ function PacksFor({ types, onClose }: { types: string[]; onClose: () => void }) 
   </>;
 }
 
-function Files({ files }: { files: File[] }) {
-  return <Table><tbody>{files.map(f => <tr key={f.value}>
-    <td><Code>{f.value}</Code><Hint>{f.node} · {f.input}</Hint></td>
-    <td style={{ textAlign: 'right' }}>{f.url
-      ? <Button size="xs" onClick={() => download(f.url!, f.folder || 'checkpoints', f.value.split('/').pop())}>Download to {f.folder}</Button>
-      : <Tag tone="info" title="The workflow has no link for it: find it in the Manager's models">no link</Tag>}</td>
-  </tr>)}</tbody></Table>;
+/** One missing model: use one you have (the input's list), download the workflow's own link for it, find one in the
+ * model sources, or give a link. A download is used once it's there (the node definitions reloaded). */
+function FileRow({ f, have }: { f: File; have: string[] }) {
+  const [finding, setFinding] = useState(false), [q, setQ] = useState(f.value.split('/').pop()!.replace(/\.[^.]+$/, ''));
+  const { data: dl } = useDownloads();
+  const folder = folderOf(f.node, f.input) ?? f.folder;
+  const get = (url: string, into: string, name: string) => {
+    void download(url, into, name);
+    if (name !== f.value) edit(g => swapValue(g, f.value, name), 'model');
+  };
+  const byLink = async () => {
+    const url = await askText({ title: 'Download from a link', action: 'Download', input: { label: 'URL', value: 'https://' } });
+    if (url?.startsWith('https://')) get(url, folder || 'checkpoints', decodeURIComponent(url.split('?')[0].split('/').pop() || f.value));
+  };
+  const going = dl?.find(d => (d.state === 'downloading' || d.state === 'queued') && f.value.endsWith(d.filename));
+  return <>
+    <tr>
+      <td><Code>{f.value}</Code><Hint>{f.node} · {f.input}</Hint></td>
+      <td className={s.fileActions}>{going ? <span className={s.installing}>Downloading<ProgressBar w={100} value={going.total ? 100 * going.done / going.total : 0} /></span> : <>
+        {have.length > 0 && <Dropdown size="xs" w={200} placeholder="Use one you have" searchable aria-label={`Instead of ${f.value}`}
+          data={have} value={null} onChange={v => v && edit(g => swapValue(g, f.value, v), 'model')} />}
+        {f.url && <Button size="xs" tone="primary" title={f.url} onClick={() => get(f.url!, f.folder || folder || 'checkpoints', f.value.split('/').pop()!)}>Download</Button>}
+        <Button size="xs" onClick={() => setFinding(x => !x)}>Find...</Button>
+        <Button size="xs" onClick={byLink}>Link...</Button>
+      </>}</td>
+    </tr>
+    {finding && <tr><td colSpan={2}><ModelSearch q={q} setQ={setQ} autoFocus
+      action={m => <Button size="xs" onClick={() => { get(m.url, folder ?? m.folder, m.filename); setFinding(false); }}>Use</Button>} /></td></tr>}
+  </>;
+}
+
+function Files({ files, defs }: { files: File[]; defs: Record<string, NodeDef> }) {
+  const { data: dl } = useDownloads();
+  const done = dl?.filter(d => d.state === 'done').length ?? 0;
+  useEffect(() => { if (done) void reloadNodes(); }, [done]);  // a download finished: the loaders list it now
+  const have = (f: File) => { const spec = new Map(inputSpecs(defs[f.node])).get(f.input); return spec ? comboOptions(spec).map(String) : []; };
+  return <Table><tbody>{files.map(f => <FileRow key={f.value} f={f} have={have(f)} />)}</tbody></Table>;
 }
 
 /** A line over the canvas when the workflow needs what the engine lacks, opening what to do about it. */
@@ -118,12 +150,12 @@ export function MissingBar() {
   if (!need.types.length && !need.files.length) return null;
   return <div className={s.missing}>
     {need.types.length > 0 && <span><b>{need.types.length}</b> node type{need.types.length === 1 ? '' : 's'} missing <Button size="compact-xs" onClick={() => setOpen('nodes')}>Install...</Button></span>}
-    {need.files.length > 0 && <span><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} missing <Button size="compact-xs" onClick={() => setOpen('files')}>Get them...</Button></span>}
+    {need.files.length > 0 && <span><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} missing <Button size="compact-xs" onClick={() => setOpen('files')}>Get...</Button></span>}
     <Dialog opened={open === 'nodes'} onClose={() => setOpen(null)} title="Missing nodes" subtitle={need.types.join(', ')} size={760}>
       {open === 'nodes' && <PacksFor types={need.types} onClose={() => setOpen(null)} />}
     </Dialog>
-    <Dialog opened={open === 'files'} onClose={() => setOpen(null)} title="Missing models" size={760}>
-      <Files files={need.files} />
+    <Dialog opened={open === 'files'} onClose={() => setOpen(null)} title="Missing models" size={1000}>
+      <Files files={need.files} defs={data?.nodes as unknown as Record<string, NodeDef>} />
     </Dialog>
   </div>;
 }

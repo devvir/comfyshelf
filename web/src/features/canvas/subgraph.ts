@@ -39,7 +39,7 @@ export function withGraph(wf: Workflow, path: number[], g: Workflow): Workflow {
 }
 
 /** Every graph changed by fn: the workflow and each definition. */
-function eachGraph(wf: Workflow, fn: (g: Workflow) => Workflow): Workflow {
+export function eachGraph(wf: Workflow, fn: (g: Workflow) => Workflow): Workflow {
   const mapDefs = (g: Workflow): Workflow => g.definitions?.subgraphs
     ? { ...g, definitions: { ...g.definitions, subgraphs: g.definitions.subgraphs.map(d => mapDefs(fn(d))) } } : g;
   return mapDefs(fn(wf));
@@ -297,3 +297,9 @@ export function ioSpec(def: Workflow, k: number, defs: Record<string, NodeDef> |
   return spec && isWidget(spec) ? { spec, value, type: specType(spec) } : null;
 }
 
+
+/** Every widget value equal to `from` set to `to`, in the workflow and its subgraphs (a model swapped for another). */
+export function swapValue(wf: Workflow, from: string, to: string): Workflow {
+  return eachGraph(wf, g => ({ ...g, nodes: g.nodes.map(n => Array.isArray(n.widgets_values) && n.widgets_values.includes(from)
+    ? { ...n, widgets_values: n.widgets_values.map(v => v === from ? to : v) } : n) }));
+}

@@ -129,6 +129,30 @@ test('a workflow needing nodes the engine lacks says so, and installs their pack
 }
 );
 
+test('a missing model: one you have used instead, or one found and downloaded', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menu').getByText('From file...').click();
+  const loader = (id: number, v: string) => ({ id, type: 'CheckpointLoaderSimple', pos: [id * 320, 0], size: [300, 100], flags: {}, order: 0, mode: 0, inputs: [],
+    outputs: [{ name: 'MODEL', type: 'MODEL', links: [] }, { name: 'CLIP', type: 'CLIP', links: [] }, { name: 'VAE', type: 'VAE', links: [] }],
+    properties: v === 'gone.safetensors' ? { models: [{ name: v, url: 'https://example.com/gone.safetensors', directory: 'checkpoints' }] } : {}, widgets_values: [v] });
+  const wf = { last_node_id: 2, last_link_id: 0, links: [], groups: [], version: 0.4, nodes: [loader(1, 'gone.safetensors'), loader(2, 'other.safetensors')] };
+  await (await chooser).setFiles({ name: 'models.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wf)) });
+  await expect(page.getByText('models missing')).toBeVisible();
+  await page.getByRole('button', { name: 'Get...' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Missing models' });
+  const gone = dialog.getByRole('row').filter({ hasText: 'gone.safetensors' });
+  await expect(gone.getByRole('button', { name: 'Download' })).toBeVisible();  // the workflow's own link
+  await dialog.locator('input[aria-label="Instead of gone.safetensors"]').click();
+  await page.getByRole('option', { name: 'sdxl_base.safetensors' }).click();
+  await expect(gone).toBeHidden();
+  await dialog.getByRole('row').filter({ hasText: 'other.safetensors' }).getByRole('button', { name: 'Find...' }).click();
+  await dialog.getByLabel('Search models').fill('ultrasharp');
+  await dialog.getByRole('row').filter({ hasText: '4x UltraSharp' }).getByRole('button', { name: 'Use' }).click();
+  await expect(dialog.getByText('4x-UltraSharp.pth')).toBeVisible();  // the workflow uses it now; downloading
+});
+
 test("ComfyUI's templates open on the canvas", async ({ page }) => {
   await page.getByRole('tab', { name: 'Canvas' }).click();
   await page.getByRole('button', { name: 'Open', exact: true }).click();

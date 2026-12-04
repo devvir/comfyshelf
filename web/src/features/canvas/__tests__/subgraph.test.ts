@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { add, connect, empty, linkOf, SUB_IN, SUB_OUT, type CanvasWidget, type NodeDef, type Workflow } from '../doc';
-import { addIO, definitions, graphAt, removeIO, toSubgraph, unpack } from '../subgraph';
+import { addIO, definitions, graphAt, removeIO, swapValue, toSubgraph, unpack } from '../subgraph';
 
 const DEFS: Record<string, NodeDef> = {
   Src: { name: 'Src', output: ['MODEL'] },
@@ -60,5 +60,17 @@ describe('subgraphs', () => {
     expect(m.type).toBe('Mid');
     expect(m.widgets_values).toEqual([9]);
     expect(wf3.links.map(linkOf).map(l => [l[1], l[3]]).sort()).toEqual([[1, made[0]], [made[0], 3]].sort());
+  });
+});
+
+describe('swapValue', () => {
+  it('swaps a model everywhere it is used, subgraphs included', () => {
+    const node = (id: number, v: string) => ({ id, type: 'CheckpointLoaderSimple', pos: [0, 0], size: [100, 50], flags: {}, order: 0, mode: 0,
+      inputs: [], outputs: [], properties: {}, widgets_values: [v] });
+    const wf = { ...empty(), nodes: [node(1, 'a.safetensors'), node(2, 'b.safetensors')],
+      definitions: { subgraphs: [{ ...empty(), id: 'sub', nodes: [node(3, 'a.safetensors')] }] } } as unknown as Workflow;
+    const out = swapValue(wf, 'a.safetensors', 'c.safetensors');
+    expect(out.nodes.map(n => n.widgets_values)).toEqual([['c.safetensors'], ['b.safetensors']]);
+    expect(definitions(out).get('sub')!.nodes[0].widgets_values).toEqual(['c.safetensors']);
   });
 });
