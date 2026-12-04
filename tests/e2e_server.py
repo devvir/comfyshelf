@@ -15,7 +15,7 @@ SHA = "c" * 40
 
 
 def manager_world() -> None:
-    """The engine's config as ./comfyshelf makes it (built as set), ComfyUI-Manager's lists (a few made-up
+    """The engine's config as ./shelf makes it (built as set), ComfyUI-Manager's lists (a few made-up
     entries, as if fetched today), and a builder that "builds" in a second."""
     import json
     import shutil

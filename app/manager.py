@@ -275,7 +275,7 @@ def _builder(method: str, path: str) -> tuple[int, dict]:
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read() or b"{}")
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise ManagerError(f"the builder isn't running ({getattr(e, 'reason', e)}): ./comfyshelf restart") from None
+        raise ManagerError(f"the builder isn't running ({getattr(e, 'reason', e)}): ./shelf restart") from None
 
 
 def apply() -> None:

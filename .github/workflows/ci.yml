@@ -63,7 +63,7 @@ jobs:
           mkdir -p /tmp/models data/comfy data/shelf
           python -m tests.samples data/comfy/output
           sed -e "s|^MODELS_DIR=.*|MODELS_DIR=/tmp/models|" -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
-      - run: ./comfyshelf up   # .env is there: nothing asked
+      - run: ./shelf up   # .env is there: nothing asked
       - name: The engine runs a job (no model needed)
         run: |
           engine=http://127.0.0.1:8288

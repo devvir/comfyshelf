@@ -1,4 +1,4 @@
-"""./comfyshelf finds the machine's GPU and builds the engine for it: a made-up /sys (SYS_ROOT) and a stand-in
+"""./shelf finds the machine's GPU and builds the engine for it: a made-up /sys (SYS_ROOT) and a stand-in
 docker, in a copy of the project."""
 import os
 import shutil
@@ -14,12 +14,12 @@ ROOT = Path(__file__).resolve().parent.parent
 def project(tmp_path):
     p = tmp_path / "shelf"
     p.mkdir()
-    for f in ("comfyshelf", ".env.example", "docker-compose.yml"):
+    for f in ("shelf", ".env.example", "docker-compose.yml"):
         shutil.copy(ROOT / f, p / f)
     shutil.copytree(ROOT / "engine", p / "engine")
     models = tmp_path / "models"
     models.mkdir()
-    env = (ROOT / ".env.example").read_text().replace("MODELS_DIR=/home/you/ComfyUI/models", f"MODELS_DIR={models}")
+    env = (ROOT / ".env.example").read_text().replace("MODELS_DIR=", f"MODELS_DIR={models}")
     (p / ".env").write_text(env)
     bin_ = tmp_path / "bin"
     bin_.mkdir()
@@ -38,7 +38,7 @@ def gpu(sys: Path, card: str, vendor: str, device: str):
 
 def run(project, **env):
     p, sys, path = project
-    out = subprocess.run(["sh", "comfyshelf", "hardware"], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys), **env},
+    out = subprocess.run(["sh", "shelf", "hardware"], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys), **env},
                          capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
     vals = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
@@ -79,3 +79,54 @@ def test_a_hardware_set_in_env_is_kept(project):
     (p / ".env").write_text((p / ".env").read_text().replace("HARDWARE=auto", "HARDWARE=cpu"))
     gpu(project[1], "card0", "0x8086", "0xe223")
     assert run(project)[1]["HW_USED"] == "cpu"
+
+
+def comfyui(root: Path) -> Path:
+    """A ComfyUI install: models, images, a workflow, an input, a node pack (a git clone)."""
+    c = root / "ComfyUI"
+    for d in ("comfy", "custom_nodes", "models/checkpoints", "models/loras", "output/2026-12-01", "user/default/workflows", "input"):
+        (c / d).mkdir(parents=True)
+    (c / "main.py").write_text("")
+    (c / "models/checkpoints/big.safetensors").write_bytes(b"x" * 1000)
+    (c / "models/loras/style.safetensors").write_bytes(b"y" * 100)
+    (c / "output/2026-12-01/ComfyUI_00001_.png").write_bytes(b"png")
+    (c / "user/default/workflows/mine.json").write_text("{}")
+    (c / "input/face.png").write_bytes(b"in")
+    pack = c / "custom_nodes" / "Some-Pack"
+    subprocess.run(["git", "init", "-q", str(pack)], check=True)
+    subprocess.run(["git", "-C", str(pack), "remote", "add", "origin", "https://github.com/someone/Some-Pack.git"], check=True)
+    subprocess.run(["git", "-C", str(pack), "-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "i"], check=True)
+    return c
+
+
+def run_import(project, cui, **env):
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    out = subprocess.run(["sh", "shelf", "import", str(cui)], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys), **env},
+                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    assert out.returncode == 0, out.stdout + out.stderr
+    vals = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+    return out.stdout + out.stderr, vals
+
+
+def test_a_comfyui_brought_in_on_the_same_disk_is_linked(project, tmp_path):
+    cui = comfyui(tmp_path)
+    said, env = run_import(project, cui)
+    data = Path(env["DATA_DIR"])
+    model = data / "models/checkpoints/big.safetensors"
+    assert env["MODELS_DIR"] == str(data / "models") and model.stat().st_ino == (cui / "models/checkpoints/big.safetensors").stat().st_ino
+    assert (data / "comfy/output/2026-12-01/ComfyUI_00001_.png").exists() and env["LIBRARY_DIR"] == str(data / "library")
+    assert (data / "comfy/user/default/workflows/mine.json").exists() and (data / "comfy/input/face.png").exists()
+    packs = (data / "engine/packs.txt").read_text()
+    assert "https://github.com/someone/Some-Pack " in packs and "2 linked" in said
+    shutil.rmtree(cui)  # ComfyUI gone: ComfyShelf has all it needs
+    assert model.read_bytes() == b"x" * 1000
+
+
+def test_on_another_disk_it_copies_unless_told_to_use_them_in_place(project, tmp_path):
+    cui = comfyui(tmp_path)
+    said, env = run_import(project, cui, SHELF_NO_LINKS="1")  # nobody to answer: copied
+    data = Path(env["DATA_DIR"])
+    copy = data / "models/loras/style.safetensors"
+    assert copy.read_bytes() == b"y" * 100 and copy.stat().st_ino != (cui / "models/loras/style.safetensors").stat().st_ino
+    assert "another disk" in said and "1 copied" in said

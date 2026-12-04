@@ -118,22 +118,27 @@ into your models folder (Hugging Face and Civitai tokens in Settings). The engin
 You need Docker (with its compose plugin). Then:
 
 ```bash
-./comfyshelf            # the first time: asks where your models are, writes .env, builds and starts everything
+./shelf            # builds and starts everything; the first time, offers to bring in a ComfyUI it finds
 ```
 
-Open http://localhost:8865. `./comfyshelf help` lists the rest: `update` (pull the latest and start it), `stop`,
-`restart`, `status`, `logs`, `import` (your ComfyUI's workflows and input images, copied, and its node packs, added
-to the engine's list for the Manager to apply), and the command-line tools (`scan`, `move --dry-run`, `move`,
-`undo BATCH`, `reparse`, `canvas-check`).
+Open http://localhost:8865. Everything ComfyShelf has lives in its `data/` folder, models included (ComfyUI's
+folder layout), so it needs nothing outside it. **Bringing in a ComfyUI install** (offered on the first run, or
+`./shelf import [FOLDER]`): its models and images are hard-linked when they're on the same disk (the same files, no
+space used twice, and deleting the ComfyUI folder later takes nothing from ComfyShelf); on another disk it asks
+whether to copy them or use them where they are. Its workflows and input images come along, and its node packs are
+added to the engine's list for the Manager to apply (ComfyUI-Manager excepted). Nothing in the ComfyUI folder changes.
 
-Four containers, each built with everything it needs (what runs is what was built and tested), all on 127.0.0.1:
+`./shelf help` lists the rest: `update` (pull the latest and start it), `stop`, `restart`, `status`, `logs`,
+`hardware`, and the command-line tools (`scan`, `move --dry-run`, `move`, `undo BATCH`, `reparse`, `canvas-check`).
+
+Four containers, each built with everything it needs (what runs is what was built and tested):
 
 - `engine`: ComfyUI's backend, built from `data/engine/` (`comfyui.txt`: the release; `packs.txt`: the node packs; made
-  from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too). It reads your
+  from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too). It reads the
   models folder; its output, input and user folders are in `data/comfy/`. It's built for the machine's GPU:
-  `./comfyshelf` looks at the hardware each time it starts (Intel Arc, NVIDIA, AMD, or none: the CPU) and, when it
+  `./shelf` looks at the hardware each time it starts (Intel Arc, NVIDIA, AMD, or none: the CPU) and, when it
   changes, builds the engine with that GPU's runtime and PyTorch and gives it the device (`compose.hardware.yml`, made
-  for this machine; `HARDWARE` in `.env` to choose yourself; `./comfyshelf hardware` says what it found).
+  for this machine; `HARDWARE` in `.env` to choose yourself; `./shelf hardware` says what it found).
   ComfyUI's own options: `COMFY_ARGS` in `.env`.
 - `api`: scanning, moving, the database (in `data/shelf/`), the jobs it sends the engine, the Manager (model downloads
   go into your models folder). Port 8864.
@@ -145,7 +150,7 @@ Four containers, each built with everything it needs (what runs is what was buil
 next to the one on `main` (and next to your own ComfyUI) without touching them:
 
 ```bash
-git worktree add ../comfyshelf-next next && cd ../comfyshelf-next && ./comfyshelf
+git worktree add ../shelf-next next && cd ../shelf-next && ./shelf
 ```
 
 New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now). The move icon's **Preview** shows the plan in the log, **Move now** applies it; or let each scan move (Settings).
