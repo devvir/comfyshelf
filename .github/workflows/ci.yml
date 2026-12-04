@@ -48,18 +48,6 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
-      - name: The Manager adds a node pack, the builder rebuilds the engine with it
-        run: |
-          web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288
-          curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert d['pending']['known'] and not d['pending']['added'], d; assert all(p['loaded'] for p in d['packs']), d"
-          curl -sf -X POST $web/api/manager/packs -H 'content-type: application/json' -d '{"url": "https://github.com/evanspearman/ComfyMath"}'
-          curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert d['pending']['added'] == ['https://github.com/evanspearman/ComfyMath'], d"
-          curl -sf -X POST $web/api/manager/apply
-          for i in $(seq 300); do curl -sf $web/api/manager/build > /tmp/build.json && grep -q '"running":false' /tmp/build.json && break; sleep 3; done
-          python3 -c "import json; d = json.load(open('/tmp/build.json')); print('\n'.join(d['log'][-30:])); assert d['ok'], d['step']"
-          for i in $(seq 120); do curl -sf $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt && break; sleep 2; done
-          curl -sf $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt
-          curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert not d['pending']['added'] and all(p['loaded'] for p in d['packs']), d"
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: browser-test-results, path: web/test-results, retention-days: 7 }
@@ -113,6 +101,18 @@ jobs:
           curl -sf "$web/api/images?limit=1" > /tmp/page.json
           python3 -c "import json; d = json.load(open('/tmp/page.json')); assert d['total'] >= 28, d; open('/tmp/thumb', 'w').write(d['items'][0]['thumb'])"
           curl -sf "$web$(cat /tmp/thumb)" -o /tmp/t.webp && test -s /tmp/t.webp
+      - name: The Manager adds a node pack, the builder rebuilds the engine with it
+        run: |
+          web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288
+          curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert d['pending']['known'] and not d['pending']['added'], d; assert all(p['loaded'] for p in d['packs']), d"
+          curl -sf -X POST $web/api/manager/packs -H 'content-type: application/json' -d '{"url": "https://github.com/evanspearman/ComfyMath"}'
+          curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert d['pending']['added'] == ['https://github.com/evanspearman/ComfyMath'], d"
+          curl -sf -X POST $web/api/manager/apply
+          for i in $(seq 300); do curl -sf $web/api/manager/build > /tmp/build.json && grep -q '"running":false' /tmp/build.json && break; sleep 3; done
+          python3 -c "import json; d = json.load(open('/tmp/build.json')); print('\n'.join(d['log'][-30:])); assert d['ok'], d['step']"
+          for i in $(seq 120); do curl -sf $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt && break; sleep 2; done
+          curl -sf $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt
+          curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert not d['pending']['added'] and all(p['loaded'] for p in d['packs']), d"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: engine-object-info, path: object_info.json, if-no-files-found: ignore, retention-days: 30 }
