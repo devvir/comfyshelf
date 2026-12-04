@@ -9,26 +9,7 @@ import json
 from collections import Counter
 
 from . import canvas, comfymeta, context, db
-
-
-def _diff(mine: dict, page: dict, wf: dict) -> list[str]:
-    wild = {str(n["id"]) for n in wf.get("nodes") or [] if any(isinstance(v, str) and "{" in v for v in (n.get("widgets_values") or []) if not isinstance(n.get("widgets_values"), dict))}
-    out = []
-    for k in sorted(set(mine) | set(page)):
-        if k not in mine or k not in page:
-            out.append(f"node {k}: {'only on the page' if k in page else 'only here'}")
-            continue
-        if mine[k]["class_type"] != page[k]["class_type"]:
-            out.append(f"node {k}: {mine[k]['class_type']} vs {page[k]['class_type']}")
-            continue
-        a, b = mine[k]["inputs"], page[k]["inputs"]
-        for name in sorted(set(a) | set(b)):
-            x, y = a.get(name), b.get(name)
-            if isinstance(x, list) and isinstance(y, list):
-                x, y = [str(x[0]), x[1]], [str(y[0]), y[1]]
-            if x != y and not (k in wild and isinstance(y, str)):
-                out.append(f"{page[k]['class_type']} ({k}) {name}: {x!r} here, {y!r} on the page")
-    return out
+from .canvas import diff_jobs as _diff
 
 
 def check(limit: int = 0) -> int:

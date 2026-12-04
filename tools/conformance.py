@@ -12,7 +12,7 @@ import sys
 from collections import Counter
 
 from app import canvas
-from app.canvas_check import _diff
+from app.canvas import diff_jobs as _diff
 
 
 def main(defs_file: str, jobs_file: str, detail: int = 40) -> int:
