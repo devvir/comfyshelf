@@ -116,3 +116,11 @@ test('a workflow needing nodes the engine lacks says so, and finds their pack', 
 }
 );
 
+test("ComfyUI's templates open on the canvas", async ({ page }) => {
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByRole('menu').getByText('Templates...').click();
+  await page.getByRole('dialog').getByText('Image generation').click();
+  await expect(nodes(page)).toHaveCount(1);
+  await expect(nodes(page).getByText('Empty Latent Image')).toBeVisible();
+});

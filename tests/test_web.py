@@ -639,6 +639,10 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                      for _ in range(2)]
             assert names == ["in.png", "in (1).png"] and fc.uploads["in.png"] == png
             assert c.get("/api/canvas/view", params={"filename": "in.png", "type": "input"}).content == png
+            t = c.get("/api/canvas/templates").json()  # ComfyUI's templates, through the engine
+            assert t["core"][0]["templates"][0]["name"] == "default" and t["packs"] == {"some-pack": ["example"]}
+            assert c.get("/api/canvas/template", params={"path": "default.json"}).json()["nodes"][0]["type"] == "EmptyLatentImage"
+            assert c.get("/api/canvas/template", params={"path": "../x"}).status_code == 400
     finally:
         srv.shutdown(); ws.shutdown(); context.monitor.stop()
 

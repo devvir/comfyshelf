@@ -157,3 +157,34 @@ async def upload(request: Request, name: str):
     safe = name.replace("\\", "/").split("/")[-1].strip() or "upload.png"
     mime = request.headers.get("content-type") or "application/octet-stream"
     return {"name": _comfy(lambda: context.comfy_client.upload(data, safe, mime, overwrite=False))}
+
+
+# ---------------------------------------------------------------- ComfyUI's workflow templates (the engine has them)
+@router.get("/api/canvas/templates", response_model=S.Json)
+def templates():
+    """The templates' index: groups of templates (name, title, description, media...), as the engine serves it,
+    with the packs' own (by pack: names)."""
+    code, body, _ = _comfy(lambda: context.comfy_client.get_raw("/templates/index.json"))
+    index = json.loads(body) if code == 200 else []
+    try:
+        packs = context.comfy_client.get("/api/workflow_templates") or {}
+    except comfy.ComfyError:
+        packs = {}
+    return {"core": index if isinstance(index, list) else [], "packs": packs if isinstance(packs, dict) else {}}
+
+
+def _template_path(path: str) -> str:
+    """A template's file at the engine: a core one (name.json, a thumbnail) or a pack's (pack/name.json)."""
+    if not path or ".." in path or path.startswith("/"):
+        raise HTTPException(400, "a template")
+    pack, _, name = path.partition("/")
+    return ("/templates/" + urllib.parse.quote(path)) if not name else f"/api/workflow_templates/{urllib.parse.quote(pack)}/{urllib.parse.quote(name)}"
+
+
+@router.get("/api/canvas/template")
+def template_file(path: str):
+    """A template's workflow (name.json) or its thumbnail."""
+    code, body, headers = _comfy(lambda: context.comfy_client.get_raw(_template_path(path)))
+    if code != 200:
+        raise HTTPException(404, "no such template")
+    return Response(body, media_type=headers.get("Content-Type", "application/octet-stream"), headers={"Cache-Control": "max-age=3600"})

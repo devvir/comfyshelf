@@ -28,6 +28,11 @@ const tryOpen = async (load: () => Promise<unknown>, name: string | null) => {
 export const openNew = () => tryOpen(async () => empty(), null);
 export const openSaved = (path: string) => tryOpen(() => ok(client.GET('/api/canvas/workflow', { params: { query: { path } } })), path);
 export const openImage = (iid: number) => tryOpen(() => ok(client.GET('/api/canvas/image/{iid}', { params: { path: { iid } } })), null);
+export const openTemplate = (path: string, _title?: string) => tryOpen(async () => {
+  const r = await fetch(`/api/canvas/template?${new URLSearchParams({ path })}`);
+  if (!r.ok) throw new Error(`no template ${path}`);
+  return ok(client.POST('/api/canvas/open', { body: { data: await r.json() } }));
+}, null);
 export const openFile = (f: File) => tryOpen(async () => ok(client.POST('/api/canvas/open', { body: { data: await readWorkflowFile(f) } })), null);
 
 /** Pick a file (a workflow's JSON, or a PNG that carries one) and open it. */
@@ -89,15 +94,20 @@ async function follow(pid: string) {
   }
 }
 
+/** The workflow queued count times (canvas().count), "control after generate" moving values on after each, as
+ * the page does (a new seed each time); the first run followed node by node, the others in the queue. */
 export async function run(front = false) {
+  let first: string | null = null;
   try {
-    const sent = canvas().wf;
-    const { prompt_id } = await ok(client.POST('/api/canvas/run', { body: { workflow: sent as unknown as Record<string, unknown>, front } }));
     const { nodes, widgets } = await nodeDefs();
-    // the page moves "control after generate" values on once queued (a new seed for the next run)
-    const s = canvas(), next = afterRun(s.wf, nodes as unknown as Record<string, NodeDef>, widgets);
-    s.set({ wf: next, dirty: s.dirty || next !== s.wf && JSON.stringify(next) !== JSON.stringify(s.wf), run: { pid: prompt_id, state: null } });
-    void follow(prompt_id);
+    for (let i = 0; i < Math.max(1, canvas().count); i++) {
+      const sent = canvas().wf;
+      const { prompt_id } = await ok(client.POST('/api/canvas/run', { body: { workflow: sent as unknown as Record<string, unknown>, front } }));
+      first ??= prompt_id;
+      const s = canvas(), next = afterRun(s.wf, nodes as unknown as Record<string, NodeDef>, widgets);
+      s.set({ wf: next, dirty: s.dirty || next !== s.wf && JSON.stringify(next) !== JSON.stringify(s.wf), ...(i === 0 && { run: { pid: prompt_id, state: null } }) });
+      if (i === 0) void follow(prompt_id);
+    }
   } catch (e) { toastError(e); }
 }
 

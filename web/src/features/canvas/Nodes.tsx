@@ -38,15 +38,26 @@ const status = (id: number) => (st: CanvasState) => {
   return r.done.includes(k) ? 'done' : '';
 };
 
-type Images = { images?: { filename: string; subfolder?: string; type?: string }[] };
-const view = (i: NonNullable<Images['images']>[number]) =>
+type Media = { filename: string; subfolder?: string; type?: string };
+type Ui = { images?: Media[]; gifs?: Media[]; video?: Media[]; audio?: Media[]; text?: unknown[] };
+const view = (i: Media) =>
   `/api/canvas/view?${new URLSearchParams({ filename: i.filename, subfolder: i.subfolder ?? '', type: i.type ?? 'output' })}`;
+const VIDEO = /\.(mp4|webm|mov|mkv)$/i, AUDIO = /\.(flac|mp3|wav|ogg|opus|m4a)$/i;
 
+/** What a node showed after running: images, videos, sounds, texts. */
 function Outputs({ id }: { id: number }) {
-  const out = useCanvas(st => st.run?.state?.outputs[exec(st, id)]) as Images | undefined;
-  if (!out?.images?.length) return null;
-  return <div className={s.images}>{out.images.map(i => <a key={i.filename} href={view(i)} target="_blank" rel="noopener" className="nodrag">
-    <img src={view(i)} alt={i.filename} /></a>)}</div>;
+  const out = useCanvas(st => st.run?.state?.outputs[exec(st, id)]) as Ui | undefined;
+  if (!out) return null;
+  const media = [...out.images ?? [], ...out.gifs ?? [], ...out.video ?? [], ...out.audio ?? []];
+  const texts = (out.text ?? []).map(t => typeof t === 'string' ? t : JSON.stringify(t));
+  if (!media.length && !texts.length) return null;
+  return <>
+    {media.length > 0 && <div className={s.images}>{media.map(i => VIDEO.test(i.filename)
+      ? <video key={i.filename} className="nodrag" src={view(i)} controls loop muted />
+      : AUDIO.test(i.filename) ? <audio key={i.filename} className="nodrag" src={view(i)} controls />
+      : <a key={i.filename} href={view(i)} target="_blank" rel="noopener" className="nodrag"><img src={view(i)} alt={i.filename} /></a>)}</div>}
+    {texts.map((t, k) => <pre key={k} className={`${s.text} nodrag nowheel`}>{t}</pre>)}
+  </>;
 }
 
 function Progress({ id }: { id: number }) {

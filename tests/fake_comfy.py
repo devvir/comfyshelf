@@ -171,6 +171,15 @@ class FakeComfy:
                 qs = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
                 if p == "/object_info":
                     return self._json(200, {k: d for k in dict.fromkeys([*REAL, *DEFS, *OPTIONS, "FaceDetailer"]) if (d := fake.node_def(k))})
+                if p == "/templates/index.json":  # ComfyUI's workflow templates: one, with its workflow and thumbnail
+                    return self._json(200, [{"moduleName": "default", "title": "Basics", "type": "image", "templates": [
+                        {"name": "default", "title": "Image generation", "description": "Text to image", "mediaType": "image", "mediaSubtype": "webp"}]}])
+                if p == "/templates/default.json":
+                    return self._json(200, {"last_node_id": 1, "last_link_id": 0, "links": [], "groups": [], "version": 0.4, "nodes": [
+                        {"id": 1, "type": "EmptyLatentImage", "pos": [0, 0], "size": [300, 100], "flags": {}, "order": 0, "mode": 0,
+                         "inputs": [], "outputs": [{"name": "LATENT", "type": "LATENT", "links": []}], "properties": {}, "widgets_values": [512, 512, 1]}]})
+                if p == "/api/workflow_templates":
+                    return self._json(200, {"some-pack": ["example"]})
                 if p == "/system_stats":
                     return self._json(200, {"system": {"comfyui_version": "0.47.2", "os": "posix", "python_version": "3.12"}, "devices": []})
                 if p == "/userdata":  # ComfyUI's user folder: names under a folder

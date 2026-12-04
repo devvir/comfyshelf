@@ -18,16 +18,18 @@ export interface CanvasState {
   picked: number[];         // selected node ids (in the graph shown)
   run: { pid: string; state: CanvasRun | null } | null;
   search: { x: number; y: number; from?: { node: number; slot: number; type: string } } | null;  // adding a node
+  templates: boolean;       // the templates window is open
+  count: number;            // runs per Run
   past: Workflow[]; future: Workflow[];  // undo, redo
   set: (p: Partial<CanvasState>) => void;
 }
 
 export const useCanvas = create<CanvasState>()(persist(set => ({
-  wf: empty(), name: null, dirty: false, opened: 0, path: [], picked: [], run: null, search: null, past: [], future: [],
+  wf: empty(), name: null, dirty: false, opened: 0, path: [], picked: [], run: null, search: null, templates: false, count: 1, past: [], future: [],
   set: p => set(p),
 }), {
   name: 'comfyshelf-canvas',
-  partialize: ({ wf, name, dirty, path }) => ({ wf, name, dirty, path }),
+  partialize: ({ wf, name, dirty, path, count }) => ({ wf, name, dirty, path, count }),
 }));
 
 export const canvas = () => useCanvas.getState();

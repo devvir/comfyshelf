@@ -6592,6 +6592,65 @@
     "summary": "Run State"
    }
   },
+  "/api/canvas/template": {
+   "get": {
+    "description": "A template's workflow (name.json) or its thumbnail.",
+    "operationId": "template_file_api_canvas_template_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Template File"
+   }
+  },
+  "/api/canvas/templates": {
+   "get": {
+    "description": "The templates' index: groups of templates (name, title, description, media...), as the engine serves it,\nwith the packs' own (by pack: names).",
+    "operationId": "templates_api_canvas_templates_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Templates Api Canvas Templates Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Templates"
+   }
+  },
   "/api/canvas/upload": {
    "post": {
     "description": "A file (the request's body) into the engine's input folder, for a node that loads one; a name taken\nby another file gets a new one.",

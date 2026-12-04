@@ -10,13 +10,14 @@ import {
 import '@xyflow/react/dist/style.css';
 import { client, ok } from '../../api/client';
 import { queryClient, useCanvasNodes } from '../../api/queries';
-import { asking, Button, IconButton, ProgressBar, QueueButton, TabView, showMenuAt } from '../../ui';
+import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabView, Tip, showMenuAt } from '../../ui';
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, disconnect, fits, inputSpecs, linkOf, move, MUTED, specType, xy, type NodeDef, type Workflow } from './doc';
 import { download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, stop } from './actions';
 import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleMode } from './menus';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
 import { MissingBar } from './Missing';
+import { Templates } from './Templates';
 import { canvas, commit, edit, graph, prepared, redo, undo, useCanvas, useGraph } from './store';
 import { addIO, definitions, graphAt, withGraph } from './subgraph';
 import s from './Canvas.module.css';
@@ -220,6 +221,7 @@ async function openMenu(el: Element) {
   showMenuAt(el, [
     { label: 'New', run: openNew },
     { label: 'From file...', title: 'JSON, or a PNG with a workflow', run: pickFile },
+    { label: 'Templates...', run: () => canvas().set({ templates: true }) },
     ...(saved.length ? ['-' as const, { h: 'Saved' }, ...saved.map(p => ({ label: p.replace(/\.json$/, ''), run: () => openSaved(p) }))] : []),
   ]);
 }
@@ -297,6 +299,7 @@ function Tools() {
     {dirty && <span className="acc" title="Unsaved changes">•</span>}
     <span className={s.spacer} />
     <RunState />
+    <RunCount />
     <QueueButton label="Run" minWidth={90} onQueue={front => void run(front)} />
   </>;
 }
@@ -327,10 +330,22 @@ function useKeys() {
   }, []);
 }
 
+function RunCount() {
+  const count = useCanvas(c => c.count);
+  return <Tip label="Runs per Run"><NumberField kind="count" size="sm" w={72} aria-label="Runs" prefix="×" value={count}
+    onChange={v => canvas().set({ count: Math.max(1, Math.min(100, Number(v) || 1)) })} /></Tip>;
+}
+
+function TemplatesHost() {
+  const open = useCanvas(c => c.templates);
+  return <Templates opened={open} onClose={() => canvas().set({ templates: false })} />;
+}
+
 export function CanvasView() {
   useKeys();
   return <ReactFlowProvider>
     <TabView flush tools={<Tools />}><Flow /></TabView>
     <NodeSearch />
+    <TemplatesHost />
   </ReactFlowProvider>;
 }

@@ -66,3 +66,9 @@
   padding: 6px 12px; border-radius: 8px; background: rgba(60, 44, 10, .92); border: 1px solid #6a5420; color: #f2dfae; font-size: 13px; }
 .missing > span { display: inline-flex; gap: 6px; align-items: center; }
 .typesCell { color: var(--cs-muted); font-size: 12px; }
+.templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.template { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 8px; border: 1px solid #2a303a; background: #161b23; text-align: left; }
+.template:hover { border-color: var(--cs-acc); }
+.template img, .noThumb { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: #0f1318; }
+.images video, .images audio { max-width: 100%; border-radius: 4px; }
+.text { margin: 6px 10px 0; padding: 6px 8px; max-height: 220px; overflow: auto; background: #11151b; border-radius: 4px; font-size: 11px; white-space: pre-wrap; user-select: text; }
