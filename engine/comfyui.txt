@@ -1,0 +1,2 @@
+# ComfyUI at this release (a tag, or a commit), when the engine is built. The Manager changes it.
+v0.47.2

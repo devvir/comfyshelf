@@ -102,6 +102,76 @@
     "title": "AutoSent",
     "type": "object"
    },
+   "BuildState": {
+    "additionalProperties": false,
+    "properties": {
+     "finished": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished"
+     },
+     "log": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Log",
+      "type": "array"
+     },
+     "ok": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ok"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "started": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started"
+     },
+     "step": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Step"
+     }
+    },
+    "required": [
+     "running",
+     "ok",
+     "started",
+     "finished",
+     "step",
+     "log"
+    ],
+    "title": "BuildState",
+    "type": "object"
+   },
    "BulkAliasIn": {
     "properties": {
      "alias": {
@@ -596,6 +666,89 @@
     "title": "Card",
     "type": "object"
    },
+   "CatalogModel": {
+    "additionalProperties": false,
+    "properties": {
+     "base": {
+      "title": "Base",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "filename": {
+      "title": "Filename",
+      "type": "string"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "string"
+     },
+     "type": {
+      "title": "Type",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "type",
+     "base",
+     "filename",
+     "url",
+     "size",
+     "description",
+     "folder"
+    ],
+    "title": "CatalogModel",
+    "type": "object"
+   },
+   "CatalogPack": {
+    "additionalProperties": false,
+    "properties": {
+     "added": {
+      "title": "Added",
+      "type": "boolean"
+     },
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "title",
+     "author",
+     "description",
+     "added"
+    ],
+    "title": "CatalogPack",
+    "type": "object"
+   },
    "CategoryIn": {
     "properties": {
      "new": {
@@ -882,6 +1035,109 @@
      "trash"
     ],
     "title": "Deleted",
+    "type": "object"
+   },
+   "DownloadIn": {
+    "properties": {
+     "filename": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Filename"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "folder"
+    ],
+    "title": "DownloadIn",
+    "type": "object"
+   },
+   "EnginePack": {
+    "additionalProperties": false,
+    "properties": {
+     "commit": {
+      "title": "Commit",
+      "type": "string"
+     },
+     "dir": {
+      "title": "Dir",
+      "type": "string"
+     },
+     "loaded": {
+      "title": "Loaded",
+      "type": "boolean"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "commit",
+     "dir",
+     "notes",
+     "loaded"
+    ],
+    "title": "EnginePack",
+    "type": "object"
+   },
+   "EngineState": {
+    "additionalProperties": false,
+    "properties": {
+     "comfyui": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comfyui"
+     },
+     "packs": {
+      "items": {
+       "$ref": "#/components/schemas/EnginePack"
+      },
+      "title": "Packs",
+      "type": "array"
+     },
+     "pending": {
+      "$ref": "#/components/schemas/Pending"
+     },
+     "running": {
+      "$ref": "#/components/schemas/Running"
+     }
+    },
+    "required": [
+     "comfyui",
+     "packs",
+     "pending",
+     "running"
+    ],
+    "title": "EngineState",
     "type": "object"
    },
    "EnhanceIn": {
@@ -3414,6 +3670,67 @@
     "title": "ModelAliasIn",
     "type": "object"
    },
+   "ModelDownload": {
+    "additionalProperties": false,
+    "properties": {
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "filename": {
+      "title": "Filename",
+      "type": "string"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "started": {
+      "title": "Started",
+      "type": "number"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "url",
+     "folder",
+     "filename",
+     "total",
+     "done",
+     "state",
+     "error",
+     "started"
+    ],
+    "title": "ModelDownload",
+    "type": "object"
+   },
    "ModelFile": {
     "additionalProperties": false,
     "properties": {
@@ -3881,6 +4198,120 @@
      "data"
     ],
     "title": "OpenIn",
+    "type": "object"
+   },
+   "PackIn": {
+    "properties": {
+     "commit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commit"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "PackIn",
+    "type": "object"
+   },
+   "PackRef": {
+    "additionalProperties": false,
+    "properties": {
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "title"
+    ],
+    "title": "PackRef",
+    "type": "object"
+   },
+   "Pending": {
+    "additionalProperties": false,
+    "properties": {
+     "added": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Added",
+      "type": "array"
+     },
+     "changed": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changed",
+      "type": "array"
+     },
+     "comfyui": {
+      "anyOf": [
+       {
+        "items": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comfyui"
+     },
+     "known": {
+      "title": "Known",
+      "type": "boolean"
+     },
+     "removed": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Removed",
+      "type": "array"
+     }
+    },
+    "required": [
+     "known",
+     "comfyui",
+     "added",
+     "removed",
+     "changed"
+    ],
+    "title": "Pending",
     "type": "object"
    },
    "PlannedMove": {
@@ -4951,6 +5382,40 @@
     "title": "RunIn",
     "type": "object"
    },
+   "Running": {
+    "additionalProperties": false,
+    "properties": {
+     "dirs": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Dirs",
+      "type": "array"
+     },
+     "up": {
+      "title": "Up",
+      "type": "boolean"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "required": [
+     "up",
+     "version",
+     "dirs"
+    ],
+    "title": "Running",
+    "type": "object"
+   },
    "SaveIn": {
     "properties": {
      "path": {
@@ -5423,6 +5888,22 @@
     "title": "TaskIn",
     "type": "object"
    },
+   "TypesIn": {
+    "properties": {
+     "types": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Types",
+      "type": "array"
+     }
+    },
+    "required": [
+     "types"
+    ],
+    "title": "TypesIn",
+    "type": "object"
+   },
    "ValidationError": {
     "properties": {
      "loc": {
@@ -5454,6 +5935,19 @@
      "type"
     ],
     "title": "ValidationError",
+    "type": "object"
+   },
+   "VersionIn": {
+    "properties": {
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "VersionIn",
     "type": "object"
    },
    "WorkerState": {
@@ -7681,6 +8175,486 @@
      }
     },
     "summary": "Run Job"
+   }
+  },
+  "/api/manager/apply": {
+   "post": {
+    "description": "Rebuild the engine with its release and packs as set, and restart it.",
+    "operationId": "apply_api_manager_apply_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Apply"
+   }
+  },
+  "/api/manager/build": {
+   "get": {
+    "operationId": "build_api_manager_build_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BuildState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Build"
+   }
+  },
+  "/api/manager/catalog": {
+   "get": {
+    "operationId": "catalog_api_manager_catalog_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 60,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CatalogPack"
+         },
+         "title": "Response Catalog Api Manager Catalog Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Catalog"
+   }
+  },
+  "/api/manager/comfyui": {
+   "put": {
+    "operationId": "comfy_version_api_manager_comfyui_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VersionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Comfy Version"
+   }
+  },
+  "/api/manager/comfyui/releases": {
+   "get": {
+    "operationId": "comfy_releases_api_manager_comfyui_releases_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Comfy Releases Api Manager Comfyui Releases Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Comfy Releases"
+   }
+  },
+  "/api/manager/downloads": {
+   "get": {
+    "operationId": "downloads_api_manager_downloads_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ModelDownload"
+         },
+         "title": "Response Downloads Api Manager Downloads Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Downloads"
+   },
+   "post": {
+    "operationId": "download_api_manager_downloads_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DownloadIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelDownload"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download"
+   }
+  },
+  "/api/manager/downloads/{did}": {
+   "delete": {
+    "operationId": "download_cancel_api_manager_downloads__did__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "did",
+      "required": true,
+      "schema": {
+       "title": "Did",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download Cancel"
+   }
+  },
+  "/api/manager/engine": {
+   "get": {
+    "description": "The engine's release and packs: as set (applied at the next build), as built, and running.",
+    "operationId": "engine_api_manager_engine_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EngineState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Engine"
+   }
+  },
+  "/api/manager/missing": {
+   "post": {
+    "description": "The packs that have these node types.",
+    "operationId": "missing_api_manager_missing_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TypesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "items": {
+           "$ref": "#/components/schemas/PackRef"
+          },
+          "type": "array"
+         },
+         "title": "Response Missing Api Manager Missing Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Missing"
+   }
+  },
+  "/api/manager/models": {
+   "get": {
+    "operationId": "models_api_manager_models_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 80,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CatalogModel"
+         },
+         "title": "Response Models Api Manager Models Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Models"
+   }
+  },
+  "/api/manager/packs": {
+   "delete": {
+    "operationId": "pack_remove_api_manager_packs_delete",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "url",
+      "required": true,
+      "schema": {
+       "title": "Url",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pack Remove"
+   },
+   "post": {
+    "operationId": "pack_add_api_manager_packs_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PackIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pack Add"
+   }
+  },
+  "/api/manager/packs/update": {
+   "post": {
+    "operationId": "pack_update_api_manager_packs_update_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PackIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pack Update"
    }
   },
   "/api/models": {

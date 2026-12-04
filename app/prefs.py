@@ -124,9 +124,15 @@ class Server(Section):
     url: Url = S(os.environ.get("COMFY_URL", "http://127.0.0.1:8188"), "Address", "url")  # Docker: the stack's engine
 
 
+class Tokens(Section):  # for model downloads (the Manager) that need an account
+    huggingface: Text = S("", "Hugging Face token", "secret", "For gated models")
+    civitai: Text = S("", "Civitai API key", "secret")
+
+
 class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
+    tokens: Tokens = section(Tokens, "Downloads")
 
 
 class Scan(Section):

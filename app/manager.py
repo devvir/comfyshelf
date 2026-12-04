@@ -1,0 +1,405 @@
+"""The Manager: what the engine is built with (ComfyUI's release, custom node packs), the catalogue of packs and
+models to choose from, model downloads, and applying changes (the builder rebuilds and restarts the engine).
+
+The engine is an image built from two files in ENGINE_CONFIG (DATA_DIR/engine): comfyui.txt (a release tag or a
+commit) and packs.txt (a git URL and a commit per line, comments above each). What the running engine was built
+from is in built/ (written after each successful build): the difference is what "Apply" would change.
+Catalogues: ComfyUI-Manager's lists (custom nodes, which pack has which node, models), cached for a day."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+
+MANAGER_RAW = "https://raw.githubusercontent.com/Comfy-Org/ComfyUI-Manager/main/"
+LISTS = {"nodes": "custom-node-list.json", "node_map": "extension-node-map.json", "models": "model-list.json"}
+RELEASES = "https://api.github.com/repos/Comfy-Org/ComfyUI/releases?per_page=15"
+CACHE_S = 24 * 3600
+UA = {"User-Agent": "ComfyShelf"}
+
+
+class ManagerError(ValueError):
+    pass
+
+
+def config_dir() -> Path:
+    return Path(os.environ.get("ENGINE_CONFIG") or "/engine")
+
+
+# ---------------------------------------------------------------- the engine's config
+@dataclass
+class Pack:
+    url: str
+    commit: str
+    notes: list[str] = field(default_factory=list)  # the comment lines above it
+
+    @property
+    def dir(self) -> str:
+        """Its folder in custom_nodes (what object_info's python_module names)."""
+        return self.url.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1]
+
+
+def _norm(url: str) -> str:
+    return url.strip().rstrip("/").removesuffix(".git").lower()
+
+
+def read_packs(folder: Path | None = None) -> tuple[list[str], list[Pack]]:
+    """The packs list: its header comments, and each pack (with the comments just above it)."""
+    f = (folder or config_dir()) / "packs.txt"
+    if not f.exists():
+        return [], []
+    head, packs, notes, started = [], [], [], False
+    for line in f.read_text().splitlines():
+        s = line.strip()
+        if not s:
+            if not started:
+                head += notes + [""]
+                notes = []
+            continue
+        if s.startswith("#"):
+            notes.append(s)
+            continue
+        url, _, commit = s.partition(" ")
+        packs.append(Pack(url, commit.strip(), notes))
+        notes, started = [], True
+    return [h for h in head if h or head], packs
+
+
+def write_packs(head: list[str], packs: list[Pack]) -> None:
+    lines = [*head]
+    if lines and lines[-1] != "":
+        lines.append("")
+    for p in packs:
+        lines += [*p.notes, f"{p.url} {p.commit}"]
+    (config_dir() / "packs.txt").write_text("\n".join(lines).rstrip("\n") + "\n")
+
+
+def read_version(folder: Path | None = None) -> str | None:
+    f = (folder or config_dir()) / "comfyui.txt"
+    if not f.exists():
+        return None
+    return next((s.strip() for s in f.read_text().splitlines() if s.strip() and not s.strip().startswith("#")), None)
+
+
+def write_version(v: str) -> None:
+    f = config_dir() / "comfyui.txt"
+    keep = [s for s in (f.read_text().splitlines() if f.exists() else []) if s.strip().startswith("#")]
+    f.write_text("\n".join([*keep, v.strip()]) + "\n")
+
+
+def pending() -> dict:
+    """What applying would change: the release, and packs added, removed or moved to another commit."""
+    built = config_dir() / "built"
+    now_v, then_v = read_version(), read_version(built) if built.exists() else None
+    _, now = read_packs()
+    _, then = read_packs(built) if built.exists() else ([], [])
+    a, b = {_norm(p.url): p for p in now}, {_norm(p.url): p for p in then}
+    return {
+        "known": built.exists(),
+        "comfyui": [then_v, now_v] if then_v != now_v else None,
+        "added": [a[k].url for k in a if k not in b],
+        "removed": [b[k].url for k in b if k not in a],
+        "changed": [a[k].url for k in a if k in b and a[k].commit != b[k].commit],
+    }
+
+
+# ---------------------------------------------------------------- a repository's latest commit (git's own HTTP)
+def head_commit(url: str, timeout: float = 20) -> str:
+    """The commit a repository's default branch points at (git ls-remote, over git's smart HTTP)."""
+    u = url.strip().rstrip("/").removesuffix(".git") + ".git/info/refs?service=git-upload-pack"
+    if not _web(u) or not re.match(r"^https?://[\w.:-]+/[\w./~-]+$", u.split("?")[0]):
+        raise ManagerError(f"not a git URL: {url}")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=timeout) as r:
+            body = r.read()
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise ManagerError(f"couldn't reach {url} ({getattr(e, 'reason', e)})") from None
+    sha = head_of(body)
+    if not sha:
+        raise ManagerError(f"{url} has no default branch")
+    return sha
+
+
+def _web(url: str) -> bool:
+    """https, or plain http to this machine."""
+    p = urllib.parse.urlparse(url)
+    return p.scheme == "https" or (p.scheme == "http" and p.hostname in ("127.0.0.1", "localhost"))
+
+
+def head_of(body: bytes) -> str | None:
+    """The HEAD commit in git's ref advertisement: pkt-lines "# service=...", a flush, then
+    "<sha> HEAD\0capabilities", "<sha> refs/..."."""
+    i = 0
+    while i + 4 <= len(body):
+        n = int(body[i:i + 4], 16) if body[i:i + 4] != b"0000" else 0
+        if n == 0:
+            i += 4
+            continue
+        line = body[i + 4:i + n].split(b"\0")[0].decode(errors="replace").strip()
+        i += n
+        sha, _, ref = line.partition(" ")
+        if ref == "HEAD" and re.fullmatch(r"[0-9a-f]{40}", sha):
+            return sha
+    return None
+
+
+# ---------------------------------------------------------------- catalogues
+def _cache_dir() -> Path:
+    from . import context
+    d = context.settings.data_dir / "manager"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+_lists: dict[str, tuple[float, object]] = {}
+_lists_lock = threading.Lock()
+
+
+def catalogue(name: str, fresh: bool = False):
+    """One of ComfyUI-Manager's lists, cached a day (in memory and on disk); the cached one when offline."""
+    with _lists_lock:
+        hit = _lists.get(name)
+        if hit and not fresh and time.time() - hit[0] < CACHE_S:
+            return hit[1]
+        f = _cache_dir() / LISTS[name]
+        if f.exists() and not fresh and time.time() - f.stat().st_mtime < CACHE_S:
+            data = json.loads(f.read_text())
+        else:
+            try:
+                with urllib.request.urlopen(urllib.request.Request(MANAGER_RAW + LISTS[name], headers=UA), timeout=30) as r:
+                    raw = r.read()
+                data = json.loads(raw)
+                f.write_bytes(raw)
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+                if not f.exists():
+                    raise ManagerError(f"the {name} list isn't reachable ({getattr(e, 'reason', e)})") from None
+                data = json.loads(f.read_text())
+        _lists[name] = (time.time(), data)
+        return data
+
+
+def _git_packs() -> list[dict]:
+    """Packs that install by cloning their repository (what the engine's build can do)."""
+    out = []
+    for p in catalogue("nodes").get("custom_nodes", []):
+        if p.get("install_type") != "git-clone":
+            continue
+        url = next((f for f in p.get("files") or [] if f.startswith("https://")), p.get("reference"))
+        if url:
+            out.append({"url": url.rstrip("/").removesuffix(".git"), "title": p.get("title") or url.rsplit("/", 1)[-1],
+                        "author": p.get("author") or "", "description": re.sub(r"<[^>]+>", "", p.get("description") or "")[:400]})
+    return out
+
+
+def search_packs(q: str, limit: int = 60) -> list[dict]:
+    words = q.lower().split()
+    have = {_norm(p.url) for p in read_packs()[1]}
+    hits = []
+    for p in _git_packs():
+        text = f"{p['title']} {p['author']} {p['url']} {p['description']}".lower()
+        if all(w in text for w in words):
+            score = (10 if words and all(w in p["title"].lower() for w in words) else 0)
+            hits.append((-score, p["title"].lower(), {**p, "added": _norm(p["url"]) in have}))
+    hits.sort(key=lambda h: h[:2])
+    return [h[2] for h in hits[:limit]]
+
+
+def packs_for(types: list[str]) -> dict[str, list[dict]]:
+    """Which packs have these node types (ComfyUI-Manager's map, and the patterns some packs declare)."""
+    m = catalogue("node_map")
+    titles = {_norm(p["url"]): p["title"] for p in _git_packs()}
+    out: dict[str, list[dict]] = {}
+    for t in types:
+        found = []
+        for url, (names, meta) in m.items():
+            pat = (meta or {}).get("nodename_pattern")
+            if t in names or (pat and re.search(pat, t)):
+                found.append({"url": url, "title": titles.get(_norm(url)) or (meta or {}).get("title_aux") or url.rsplit("/", 1)[-1]})
+        out[t] = found
+    return out
+
+
+def releases() -> list[str]:
+    """ComfyUI's latest release tags, newest first."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(RELEASES, headers={**UA, "Accept": "application/vnd.github+json"}), timeout=20) as r:
+            return [x["tag_name"] for x in json.loads(r.read()) if not x.get("prerelease") and not x.get("draft")]
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        raise ManagerError(f"ComfyUI's releases aren't reachable ({getattr(e, 'reason', e)})") from None
+
+
+# ---------------------------------------------------------------- packs: add, remove, update
+def add_pack(url: str, commit: str | None = None, note: str | None = None) -> Pack:
+    url = url.strip().rstrip("/").removesuffix(".git")
+    head, packs = read_packs()
+    if any(_norm(p.url) == _norm(url) for p in packs):
+        raise ManagerError("already in the engine's packs")
+    p = Pack(url, commit or head_commit(url), [f"# {note}"] if note else [])
+    write_packs(head, [*packs, p])
+    return p
+
+
+def remove_pack(url: str) -> None:
+    head, packs = read_packs()
+    keep = [p for p in packs if _norm(p.url) != _norm(url)]
+    if len(keep) == len(packs):
+        raise ManagerError("not in the engine's packs")
+    write_packs(head, keep)
+
+
+def update_pack(url: str) -> Pack:
+    head, packs = read_packs()
+    p = next((p for p in packs if _norm(p.url) == _norm(url)), None)
+    if p is None:
+        raise ManagerError("not in the engine's packs")
+    p.commit = head_commit(p.url)
+    write_packs(head, packs)
+    return p
+
+
+# ---------------------------------------------------------------- the builder
+def _builder(method: str, path: str) -> tuple[int, dict]:
+    base = os.environ.get("BUILDER_URL") or "http://127.0.0.1:8866"
+    req = urllib.request.Request(base + path, method=method, data=b"" if method == "POST" else None)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise ManagerError(f"the builder isn't running ({getattr(e, 'reason', e)}): ./comfyshelf restart") from None
+
+
+def apply() -> None:
+    code, body = _builder("POST", "/build")
+    if code == 409:
+        raise ManagerError("a build is running already")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"the builder answered {code}")
+
+
+def build_status() -> dict:
+    return _builder("GET", "/status")[1]
+
+
+# ---------------------------------------------------------------- models: the catalogue, downloads
+FOLDERS = {"checkpoint": "checkpoints", "checkpoints": "checkpoints", "lora": "loras", "loras": "loras", "vae": "vae",
+           "upscale": "upscale_models", "upscale_models": "upscale_models", "controlnet": "controlnet", "clip": "text_encoders",
+           "text_encoders": "text_encoders", "unet": "diffusion_models", "diffusion_model": "diffusion_models",
+           "diffusion_models": "diffusion_models", "embeddings": "embeddings", "embedding": "embeddings", "clip_vision": "clip_vision",
+           "ipadapter": "ipadapter", "gligen": "gligen", "vae_approx": "vae_approx", "taesd": "vae_approx", "sam": "sams",
+           "ultralytics": "ultralytics", "photomaker": "photomaker", "style_models": "style_models", "hypernetwork": "hypernetworks",
+           "ip-adapter": "ipadapter", "t2i-adapter": "controlnet", "insightface": "insightface", "animatediff": "animatediff_models",
+           "motion_lora": "animatediff_motion_lora", "face_restore": "facerestore_models", "sam2": "sams", "sam2.1": "sams", "unclip": "checkpoints"}
+
+
+def model_folder(m: dict) -> str:
+    """Where a catalogue model goes in the models folder."""
+    sp = (m.get("save_path") or "default").strip("/")
+    if sp and sp != "default":
+        return sp.removeprefix("models/")
+    t = (m.get("type") or "").lower().replace(" ", "_")
+    return FOLDERS.get(t, t or "other")
+
+
+def search_models(q: str, limit: int = 80) -> list[dict]:
+    words, out = q.lower().split(), []
+    for m in catalogue("models").get("models", []):
+        text = f"{m.get('name', '')} {m.get('filename', '')} {m.get('type', '')} {m.get('base', '')} {m.get('description', '')}".lower()
+        if all(w in text for w in words):
+            out.append({"name": m.get("name") or m.get("filename"), "type": m.get("type") or "", "base": m.get("base") or "",
+                        "filename": m.get("filename") or "", "url": m.get("url") or "", "size": m.get("size") or "",
+                        "description": (m.get("description") or "")[:300], "folder": model_folder(m)})
+        if len(out) >= limit:
+            break
+    return out
+
+
+@dataclass
+class Download:
+    id: str
+    url: str
+    folder: str
+    filename: str
+    total: int = 0
+    done: int = 0
+    state: str = "queued"  # queued, downloading, done, failed, cancelled
+    error: str | None = None
+    started: float = field(default_factory=time.time)
+
+
+downloads: dict[str, Download] = {}
+_dl_lock = threading.Lock()
+_SAFE = re.compile(r"^[\w .()+,@=-]+$")
+
+
+def _models_root() -> Path:
+    from . import context
+    root = (context.settings.comfy_dir / "models") if context.settings.comfy_dir else context.settings.data_dir / "models-downloads"
+    return root
+
+
+def start_download(url: str, folder: str, filename: str | None = None, token: str | None = None) -> Download:
+    if not _web(url):
+        raise ManagerError("an https URL")
+    name = filename or urllib.parse.unquote(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1])
+    parts = [p for p in folder.strip("/").split("/") if p]
+    if not name or not _SAFE.match(name) or not parts or any(p in ("..", ".") or not _SAFE.match(p) for p in parts):
+        raise ManagerError("a file name and a folder in the models folder (like loras, or checkpoints/sdxl)")
+    dest = _models_root().joinpath(*parts, name)
+    if dest.exists():
+        raise ManagerError(f"{'/'.join(parts)}/{name} is there already")
+    d = Download(uuid.uuid4().hex[:12], url, "/".join(parts), name)
+    with _dl_lock:
+        if any(x.state in ("queued", "downloading") and x.folder == d.folder and x.filename == name for x in downloads.values()):
+            raise ManagerError("being downloaded already")
+        downloads[d.id] = d
+    threading.Thread(target=_download, args=(d, dest, token), daemon=True).start()
+    return d
+
+
+def _download(d: Download, dest: Path, token: str | None) -> None:
+    part = dest.with_name(dest.name + ".part")
+    headers = dict(UA)
+    host = urllib.parse.urlparse(d.url).hostname or ""
+    if token and (host.endswith("huggingface.co") or host.endswith("civitai.com")):
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        d.state = "downloading"
+        with urllib.request.urlopen(urllib.request.Request(d.url, headers=headers), timeout=60) as r, open(part, "wb") as f:
+            d.total = int(r.headers.get("content-length") or 0)
+            while True:
+                if d.state == "cancelled":
+                    raise InterruptedError
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+                d.done += len(chunk)
+        part.replace(dest)
+        d.state = "done"
+    except InterruptedError:
+        part.unlink(missing_ok=True)
+    except urllib.error.HTTPError as e:
+        part.unlink(missing_ok=True)
+        d.state, d.error = "failed", f"{e.code} {e.reason}" + (" (a token may be needed: Settings)" if e.code in (401, 403) else "")
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        part.unlink(missing_ok=True)
+        d.state, d.error = "failed", str(getattr(e, "reason", e))
+
+
+def cancel_download(did: str) -> None:
+    d = downloads.get(did)
+    if d is None:
+        raise ManagerError("no such download")
+    if d.state in ("queued", "downloading"):
+        d.state = "cancelled"

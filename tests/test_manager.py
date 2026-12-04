@@ -1,0 +1,138 @@
+"""The Manager (app/manager.py): the engine's config files, applying changes, catalogues (made up here, in the
+shape of ComfyUI-Manager's lists), git's ref advertisement, model downloads (from a server on this machine)."""
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from app import manager
+
+SHA1, SHA2 = "a" * 40, "b" * 40
+
+
+@pytest.fixture
+def cfg(tmp_path, monkeypatch):
+    d = tmp_path / "engine"
+    d.mkdir()
+    (d / "comfyui.txt").write_text("# the release\nv0.47.2\n")
+    (d / "packs.txt").write_text(f"# The packs\n# more words\n\n# FaceDetailer\nhttps://github.com/x/Impact {SHA1}\n# its detectors\nhttps://github.com/x/Sub {SHA2}\n")
+    monkeypatch.setenv("ENGINE_CONFIG", str(d))
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    monkeypatch.setattr(manager, "_cache_dir", lambda: cache)
+    monkeypatch.setattr(manager, "_models_root", lambda: tmp_path / "models")
+    manager._lists.clear()
+    return d
+
+
+def test_packs_read_and_written_back_with_their_comments(cfg):
+    head, packs = manager.read_packs()
+    assert head == ["# The packs", "# more words", ""]
+    assert [(p.url, p.commit, p.notes, p.dir) for p in packs] == [
+        ("https://github.com/x/Impact", SHA1, ["# FaceDetailer"], "Impact"), ("https://github.com/x/Sub", SHA2, ["# its detectors"], "Sub")]
+    before = (cfg / "packs.txt").read_text()
+    manager.write_packs(head, packs)
+    assert (cfg / "packs.txt").read_text() == before
+
+
+def test_what_applying_would_change(cfg):
+    assert manager.pending()["known"] is False
+    (cfg / "built").mkdir()
+    for f in ("comfyui.txt", "packs.txt"):
+        (cfg / "built" / f).write_text((cfg / f).read_text())
+    assert manager.pending() == {"known": True, "comfyui": None, "added": [], "removed": [], "changed": []}
+    manager.add_pack("https://github.com/y/Math.git/", commit=SHA2, note="maths")
+    manager.remove_pack("https://github.com/x/sub")  # the same repository, however written
+    manager.write_version("v0.48.0")
+    assert manager.pending() == {"known": True, "comfyui": ["v0.47.2", "v0.48.0"], "added": ["https://github.com/y/Math"],
+                                 "removed": ["https://github.com/x/Sub"], "changed": []}
+    assert "# maths\nhttps://github.com/y/Math " + SHA2 in (cfg / "packs.txt").read_text()
+    assert (cfg / "comfyui.txt").read_text() == "# the release\nv0.48.0\n"
+    with pytest.raises(manager.ManagerError, match="already"):
+        manager.add_pack("https://github.com/Y/math", commit=SHA1)
+    with pytest.raises(manager.ManagerError, match="not in"):
+        manager.remove_pack("https://github.com/nobody/none")
+
+
+def pkt(s: str) -> bytes:
+    return f"{len(s) + 4:04x}{s}".encode()
+
+
+def test_the_head_commit_from_gits_ref_advertisement():
+    body = pkt("# service=git-upload-pack\n") + b"0000" + pkt(f"{SHA2} HEAD\0multi_ack symref=HEAD:refs/heads/main\n") + pkt(f"{SHA2} refs/heads/main\n") + b"0000"
+    assert manager.head_of(body) == SHA2
+    assert manager.head_of(b"0000") is None
+    with pytest.raises(manager.ManagerError, match="not a git URL"):
+        manager.head_commit("ftp://example.com/x")
+
+
+def test_catalogues_search_and_missing_nodes(cfg):
+    cache = manager._cache_dir()
+    (cache / "custom-node-list.json").write_text(json.dumps({"custom_nodes": [
+        {"title": "Impact Pack", "author": "Dr.Lt.Data", "reference": "https://github.com/x/Impact", "files": ["https://github.com/x/Impact"],
+         "install_type": "git-clone", "description": "Detailers <b>and</b> more"},
+        {"title": "Math Nodes", "author": "someone", "reference": "https://github.com/y/Math", "files": ["https://github.com/y/Math.git"],
+         "install_type": "git-clone", "description": "Arithmetic"},
+        {"title": "A script", "author": "z", "reference": "https://example.com/a.py", "files": ["https://example.com/a.py"], "install_type": "copy"}]}))
+    (cache / "extension-node-map.json").write_text(json.dumps({
+        "https://github.com/x/Impact": [["FaceDetailer", "SAMLoader"], {"title_aux": "Impact"}],
+        "https://github.com/y/Math": [["CM_Add"], {"title_aux": "Math", "nodename_pattern": "^CM_"}]}))
+    (cache / "model-list.json").write_text(json.dumps({"models": [
+        {"name": "4x UltraSharp", "type": "upscale", "base": "upscale", "save_path": "default", "filename": "4x-UltraSharp.pth",
+         "url": "https://example.com/4x.pth", "size": "67MB", "description": ""},
+        {"name": "Face YOLO", "type": "Ultralytics", "base": "", "save_path": "ultralytics/bbox", "filename": "face_yolov8m.pt",
+         "url": "https://example.com/face.pt", "size": "50MB", "description": "faces"}]}))
+    found = manager.search_packs("detailers")
+    assert [(p["title"], p["added"], p["description"]) for p in found] == [("Impact Pack", True, "Detailers and more")]
+    assert [p["title"] for p in manager.search_packs("")] == ["Impact Pack", "Math Nodes"]  # a copied script can't be built in
+    assert manager.packs_for(["FaceDetailer", "CM_Mul", "Nope"]) == {
+        "FaceDetailer": [{"url": "https://github.com/x/Impact", "title": "Impact Pack"}],
+        "CM_Mul": [{"url": "https://github.com/y/Math", "title": "Math Nodes"}], "Nope": []}
+    assert [(m["name"], m["folder"]) for m in manager.search_models("")] == [("4x UltraSharp", "upscale_models"), ("Face YOLO", "ultralytics/bbox")]
+
+
+def test_model_downloads_into_the_models_folder(cfg, tmp_path):
+    data = b"x" * 3_000_000
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/m/model.safetensors":
+                self.send_response(404)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/m/model.safetensors"
+        d = manager.start_download(url, "loras/sdxl")
+        for _ in range(200):
+            if d.state not in ("queued", "downloading"):
+                break
+            time.sleep(0.02)
+        assert (d.state, d.done, d.total) == ("done", len(data), len(data))
+        assert (tmp_path / "models" / "loras" / "sdxl" / "model.safetensors").read_bytes() == data
+        with pytest.raises(manager.ManagerError, match="there already"):
+            manager.start_download(url, "loras/sdxl")
+        bad = manager.start_download(url.replace("model", "nothing"), "loras")
+        for _ in range(200):
+            if bad.state == "failed":
+                break
+            time.sleep(0.02)
+        assert bad.error.startswith("404") and not list((tmp_path / "models" / "loras").glob("*.part"))
+        for folder in ("../x", "", "loras/../.."):
+            with pytest.raises(manager.ManagerError):
+                manager.start_download(url, folder)
+        with pytest.raises(manager.ManagerError, match="https"):
+            manager.start_download("http://example.com/x.safetensors", "loras")
+    finally:
+        srv.shutdown()

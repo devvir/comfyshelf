@@ -613,6 +613,221 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manager/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply
+         * @description Rebuild the engine with its release and packs as set, and restart it.
+         */
+        post: operations["apply_api_manager_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Build */
+        get: operations["build_api_manager_build_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["catalog_api_manager_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/comfyui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Comfy Version */
+        put: operations["comfy_version_api_manager_comfyui_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/comfyui/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comfy Releases */
+        get: operations["comfy_releases_api_manager_comfyui_releases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Downloads */
+        get: operations["downloads_api_manager_downloads_get"];
+        put?: never;
+        /** Download */
+        post: operations["download_api_manager_downloads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/downloads/{did}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Download Cancel */
+        delete: operations["download_cancel_api_manager_downloads__did__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Engine
+         * @description The engine's release and packs: as set (applied at the next build), as built, and running.
+         */
+        get: operations["engine_api_manager_engine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Missing
+         * @description The packs that have these node types.
+         */
+        post: operations["missing_api_manager_missing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Models */
+        get: operations["models_api_manager_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pack Add */
+        post: operations["pack_add_api_manager_packs_post"];
+        /** Pack Remove */
+        delete: operations["pack_remove_api_manager_packs_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/packs/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pack Update */
+        post: operations["pack_update_api_manager_packs_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models": {
         parameters: {
             query?: never;
@@ -1064,6 +1279,21 @@ export interface components {
             /** Sent */
             sent: number;
         };
+        /** BuildState */
+        BuildState: {
+            /** Finished */
+            finished: number | null;
+            /** Log */
+            log: string[];
+            /** Ok */
+            ok: boolean | null;
+            /** Running */
+            running: boolean;
+            /** Started */
+            started: number | null;
+            /** Step */
+            step: string | null;
+        };
         /** BulkAliasIn */
         BulkAliasIn: {
             /**
@@ -1198,6 +1428,38 @@ export interface components {
             /** Width */
             width: number | null;
         };
+        /** CatalogModel */
+        CatalogModel: {
+            /** Base */
+            base: string;
+            /** Description */
+            description: string;
+            /** Filename */
+            filename: string;
+            /** Folder */
+            folder: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: string;
+            /** Type */
+            type: string;
+            /** Url */
+            url: string;
+        };
+        /** CatalogPack */
+        CatalogPack: {
+            /** Added */
+            added: boolean;
+            /** Author */
+            author: string;
+            /** Description */
+            description: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /** CategoryIn */
         CategoryIn: {
             /**
@@ -1286,6 +1548,37 @@ export interface components {
             trash: string;
             /** Trashed */
             trashed: number;
+        };
+        /** DownloadIn */
+        DownloadIn: {
+            /** Filename */
+            filename?: string | null;
+            /** Folder */
+            folder: string;
+            /** Url */
+            url: string;
+        };
+        /** EnginePack */
+        EnginePack: {
+            /** Commit */
+            commit: string;
+            /** Dir */
+            dir: string;
+            /** Loaded */
+            loaded: boolean;
+            /** Notes */
+            notes: string[];
+            /** Url */
+            url: string;
+        };
+        /** EngineState */
+        EngineState: {
+            /** Comfyui */
+            comfyui: string | null;
+            /** Packs */
+            packs: components["schemas"]["EnginePack"][];
+            pending: components["schemas"]["Pending"];
+            running: components["schemas"]["Running"];
         };
         /** EnhanceIn */
         EnhanceIn: {
@@ -1972,6 +2265,27 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ModelDownload */
+        ModelDownload: {
+            /** Done */
+            done: number;
+            /** Error */
+            error: string | null;
+            /** Filename */
+            filename: string;
+            /** Folder */
+            folder: string;
+            /** Id */
+            id: string;
+            /** Started */
+            started: number;
+            /** State */
+            state: string;
+            /** Total */
+            total: number;
+            /** Url */
+            url: string;
+        };
         /** ModelFile */
         ModelFile: {
             /** Alias */
@@ -2120,6 +2434,35 @@ export interface components {
             data: {
                 [key: string]: unknown;
             };
+        };
+        /** PackIn */
+        PackIn: {
+            /** Commit */
+            commit?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Url */
+            url: string;
+        };
+        /** PackRef */
+        PackRef: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** Pending */
+        Pending: {
+            /** Added */
+            added: string[];
+            /** Changed */
+            changed: string[];
+            /** Comfyui */
+            comfyui: (string | null)[] | null;
+            /** Known */
+            known: boolean;
+            /** Removed */
+            removed: string[];
         };
         /** PlannedMove */
         PlannedMove: {
@@ -2393,6 +2736,15 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Running */
+        Running: {
+            /** Dirs */
+            dirs: string[];
+            /** Up */
+            up: boolean;
+            /** Version */
+            version: string | null;
+        };
         /** SaveIn */
         SaveIn: {
             /** Path */
@@ -2528,6 +2880,11 @@ export interface components {
             /** Prompt Id */
             prompt_id: string;
         };
+        /** TypesIn */
+        TypesIn: {
+            /** Types */
+            types: string[];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2536,6 +2893,11 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionIn */
+        VersionIn: {
+            /** Version */
+            version: string;
         };
         /** WorkerState */
         WorkerState: {
@@ -3684,6 +4046,399 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_api_manager_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    build_api_manager_build_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildState"];
+                };
+            };
+        };
+    };
+    catalog_api_manager_catalog_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPack"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comfy_version_api_manager_comfyui_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comfy_releases_api_manager_comfyui_releases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    downloads_api_manager_downloads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownload"][];
+                };
+            };
+        };
+    };
+    download_api_manager_downloads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_cancel_api_manager_downloads__did__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                did: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    engine_api_manager_engine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineState"];
+                };
+            };
+        };
+    };
+    missing_api_manager_missing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TypesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["PackRef"][];
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    models_api_manager_models_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogModel"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pack_add_api_manager_packs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pack_remove_api_manager_packs_delete: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pack_update_api_manager_packs_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,146 @@
+"""The Manager: the engine's ComfyUI release and node packs (changes applied by rebuilding it), the catalogue of
+packs and models, which packs a workflow's missing nodes come from, model downloads."""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from .. import context, manager, prefs
+from .. import schemas as S
+
+router = APIRouter()
+
+
+def _m(fn):
+    try:
+        return fn()
+    except manager.ManagerError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+def _running() -> dict:
+    """What the engine runs now: its release, and the folders of the packs that gave it nodes."""
+    try:
+        info = context.comfy_client.object_info(cache_s=30)
+        stats = context.comfy_client.get("/system_stats", cache_s=30) or {}
+    except Exception:  # noqa: BLE001 — the engine may be restarting
+        return {"up": False, "version": None, "dirs": []}
+    mods = {str(d.get("python_module") or "") for d in info.values()}
+    dirs = sorted({m.split(".", 1)[1].split(".")[0] for m in mods if m.startswith("custom_nodes.")})
+    return {"up": True, "version": (stats.get("system") or {}).get("comfyui_version"), "dirs": dirs}
+
+
+@router.get("/api/manager/engine", response_model=S.EngineState)
+def engine():
+    """The engine's release and packs: as set (applied at the next build), as built, and running."""
+    _, packs = manager.read_packs()
+    run = _running()
+    return {"comfyui": manager.read_version(), "packs": [{"url": p.url, "commit": p.commit, "dir": p.dir, "notes": [n.lstrip("# ") for n in p.notes],
+                                                         "loaded": p.dir in run["dirs"]} for p in packs],
+            "pending": manager.pending(), "running": run}
+
+
+class PackIn(BaseModel):
+    url: str
+    commit: str | None = None
+    note: str | None = None
+
+
+@router.post("/api/manager/packs", response_model=S.Ok)
+def pack_add(body: PackIn):
+    _m(lambda: manager.add_pack(body.url, body.commit, body.note))
+    return {"ok": True}
+
+
+@router.delete("/api/manager/packs", response_model=S.Ok)
+def pack_remove(url: str):
+    _m(lambda: manager.remove_pack(url))
+    return {"ok": True}
+
+
+@router.post("/api/manager/packs/update", response_model=S.Ok)
+def pack_update(body: PackIn):
+    _m(lambda: manager.update_pack(body.url))
+    return {"ok": True}
+
+
+@router.get("/api/manager/catalog", response_model=list[S.CatalogPack])
+def catalog(q: str = "", limit: int = 60):
+    return _m(lambda: manager.search_packs(q, min(limit, 200)))
+
+
+class TypesIn(BaseModel):
+    types: list[str]
+
+
+@router.post("/api/manager/missing", response_model=dict[str, list[S.PackRef]])
+def missing(body: TypesIn):
+    """The packs that have these node types."""
+    return _m(lambda: manager.packs_for(body.types[:200]))
+
+
+class VersionIn(BaseModel):
+    version: str
+
+
+@router.get("/api/manager/comfyui/releases", response_model=list[str])
+def comfy_releases():
+    return _m(manager.releases)
+
+
+@router.put("/api/manager/comfyui", response_model=S.Ok)
+def comfy_version(body: VersionIn):
+    v = body.version.strip()
+    if not v or any(c.isspace() for c in v) or len(v) > 64:
+        raise HTTPException(400, "a release (like v0.47.2) or a commit")
+    manager.write_version(v)
+    return {"ok": True}
+
+
+@router.post("/api/manager/apply", response_model=S.Ok)
+def apply():
+    """Rebuild the engine with its release and packs as set, and restart it."""
+    _m(manager.apply)
+    return {"ok": True}
+
+
+@router.get("/api/manager/build", response_model=S.BuildState)
+def build():
+    return _m(manager.build_status)
+
+
+@router.get("/api/manager/models", response_model=list[S.CatalogModel])
+def models(q: str = "", limit: int = 80):
+    return _m(lambda: manager.search_models(q, min(limit, 300)))
+
+
+class DownloadIn(BaseModel):
+    url: str
+    folder: str
+    filename: str | None = None
+
+
+def _token(url: str) -> str | None:
+    host = url.split("/")[2] if url.count("/") >= 2 else ""
+    if host.endswith("huggingface.co"):
+        return prefs.get("comfy.tokens.huggingface") or None
+    if host.endswith("civitai.com"):
+        return prefs.get("comfy.tokens.civitai") or None
+    return None
+
+
+@router.post("/api/manager/downloads", response_model=S.ModelDownload)
+def download(body: DownloadIn):
+    d = _m(lambda: manager.start_download(body.url, body.folder, body.filename, _token(body.url)))
+    return vars(d)
+
+
+@router.get("/api/manager/downloads", response_model=list[S.ModelDownload])
+def downloads():
+    return [vars(d) for d in sorted(manager.downloads.values(), key=lambda d: -d.started)]
+
+
+@router.delete("/api/manager/downloads/{did}", response_model=S.Ok)
+def download_cancel(did: str):
+    _m(lambda: manager.cancel_download(did))
+    return {"ok": True}

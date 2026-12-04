@@ -641,3 +641,64 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             assert c.get("/api/canvas/view", params={"filename": "in.png", "type": "input"}).content == png
     finally:
         srv.shutdown(); ws.shutdown(); context.monitor.stop()
+
+
+def test_manager_routes_and_applying_through_the_builder(monkeypatch):
+    """The Manager's routes: the engine's state (as set, as built, as running), packs added and removed, and
+    Apply asking the builder (a stand-in here) to rebuild."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import app.web as web
+    from app import comfy, context
+    from tests.fake_comfy import FakeComfy
+    cfg = TMP / "engine"
+    (cfg / "built").mkdir(parents=True, exist_ok=True)
+    sha = "c" * 40
+    for d in (cfg, cfg / "built"):
+        (d / "comfyui.txt").write_text("v0.47.2\n")
+        (d / "packs.txt").write_text(f"# FaceDetailer\nhttps://github.com/ltdrdata/ComfyUI-Impact-Pack {sha}\n")
+    monkeypatch.setenv("ENGINE_CONFIG", str(cfg))
+    builds = []
+
+    class Builder(BaseHTTPRequestHandler):
+        def do_POST(self):
+            builds.append(self.path)
+            self.send_response(202 if len(builds) == 1 else 409)
+            self.end_headers()
+            self.wfile.write(b'{"started": true}' if len(builds) == 1 else b'{"error": "a build is running"}')
+
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps({"running": True, "ok": None, "started": 1.0, "finished": None, "step": "building", "log": ["#1 ..."]}).encode())
+
+        def log_message(self, *a):
+            pass
+
+    b = ThreadingHTTPServer(("127.0.0.1", 0), Builder)
+    threading.Thread(target=b.serve_forever, daemon=True).start()
+    monkeypatch.setenv("BUILDER_URL", f"http://127.0.0.1:{b.server_address[1]}")
+    fc = FakeComfy(TMP / "images" / "output")
+    srv = fc.serve()
+    context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    try:
+        with TestClient(web.app) as c:
+            e = c.get("/api/manager/engine").json()
+            assert e["comfyui"] == "v0.47.2" and e["running"]["up"]
+            assert [(p["dir"], p["notes"], p["loaded"]) for p in e["packs"]] == [("ComfyUI-Impact-Pack", ["FaceDetailer"], True)]
+            assert e["pending"] == {"known": True, "comfyui": None, "added": [], "removed": [], "changed": []}
+            assert c.post("/api/manager/packs", json={"url": "https://github.com/someone/Math", "commit": sha}).status_code == 200
+            assert c.post("/api/manager/packs", json={"url": "https://github.com/someone/math.git", "commit": sha}).status_code == 400
+            assert c.put("/api/manager/comfyui", json={"version": "v0.48.0"}).status_code == 200
+            assert c.put("/api/manager/comfyui", json={"version": "v 1"}).status_code == 400
+            p = c.get("/api/manager/engine").json()["pending"]
+            assert p["added"] == ["https://github.com/someone/Math"] and p["comfyui"] == ["v0.47.2", "v0.48.0"]
+            assert c.delete("/api/manager/packs", params={"url": "https://github.com/someone/Math"}).status_code == 200
+            assert c.post("/api/manager/apply").status_code == 200 and builds == ["/build"]
+            r = c.post("/api/manager/apply")
+            assert r.status_code == 400 and "running already" in r.json()["detail"]
+            assert c.get("/api/manager/build").json()["step"] == "building"
+            assert c.get("/api/manager/downloads").json() == []
+            assert c.post("/api/manager/downloads", json={"url": "https://example.com/x.safetensors", "folder": "../up"}).status_code == 400
+    finally:
+        srv.shutdown(); b.shutdown()

@@ -3,10 +3,13 @@
 name: comfyshelf-next
 
 services:
-  # ComfyUI's backend at the release and with the node packs in engine/: your models, read-only; its
-  # output, input and user folders in DATA_DIR/comfy
+  # ComfyUI's backend at the release and with the node packs in DATA_DIR/engine (the Manager's): your models,
+  # read-only; its output, input and user folders in DATA_DIR/comfy
   engine:
-    build: { context: ./engine, args: { TORCH: "${TORCH:-cpu}" } }
+    build:
+      context: ./engine
+      additional_contexts: { config: "${DATA_DIR:-./data}/engine" }
+      args: { TORCH: "${TORCH:-cpu}" }
     image: comfyshelf-next-engine:latest
     container_name: comfyshelf-next-engine
     user: "${PUID:-1000}:${PGID:-1000}"
@@ -34,12 +37,34 @@ services:
       APP_DATA_DIR: /data
       APP_HOST: 127.0.0.1
       APP_PORT: ${API_PORT:-8864}
+      ENGINE_CONFIG: /engine
+      BUILDER_URL: http://127.0.0.1:${BUILDER_PORT:-8866}
     volumes:
       - ${DATA_DIR:-./data}/comfy:/comfyui
-      - ${MODELS_DIR:?set MODELS_DIR in .env}:/comfyui/models:ro
+      - ${MODELS_DIR:?set MODELS_DIR in .env}:/comfyui/models   # the Manager downloads models into it
       - ${DATA_DIR:-./data}/shelf:/data
+      - ${DATA_DIR:-./data}/engine:/engine                     # the engine's packs and release (the Manager)
       - ${LIBRARY_DIR:-./data/library}:/library:ro
     depends_on: [engine]
+    restart: unless-stopped
+
+  # rebuilds and restarts the engine when the Manager changes its packs or release (through Docker's socket:
+  # it runs docker compose here, in this folder, as you would)
+  builder:
+    build: ./builder
+    image: comfyshelf-next-builder:latest
+    container_name: comfyshelf-next-builder
+    user: "${PUID:-1000}:${DOCKER_GID:-0}"
+    network_mode: host
+    working_dir: ${PROJECT_DIR:?run ./comfyshelf}
+    environment:
+      PORT: ${BUILDER_PORT:-8866}
+      ENGINE_CONFIG: ${DATA_DIR:-./data}/engine
+      HOME: /tmp
+    volumes:
+      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+      - ${PROJECT_DIR}:${PROJECT_DIR}:ro
+      - ${DATA_DIR:-./data}/engine:${DATA_DIR:-./data}/engine
     restart: unless-stopped
 
   # the page (open http://localhost:PORT): built and served by nginx, passing /api, /file and /thumb to the API

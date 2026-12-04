@@ -756,3 +756,78 @@ class CanvasRun(Out):
     error: CanvasError | None
     finished: bool
     progress: Progress | None
+
+
+# ---------------------------------------------------------------- the Manager
+class EnginePack(Out):
+    url: str
+    commit: str
+    dir: str
+    notes: list[str]
+    loaded: bool  # the running engine has nodes from it
+
+
+class Pending(Out):
+    known: bool                       # what the engine was built from is known
+    comfyui: list[str | None] | None  # [built, set] when they differ
+    added: list[str]
+    removed: list[str]
+    changed: list[str]
+
+
+class Running(Out):
+    up: bool
+    version: str | None
+    dirs: list[str]
+
+
+class EngineState(Out):
+    comfyui: str | None
+    packs: list[EnginePack]
+    pending: Pending
+    running: Running
+
+
+class CatalogPack(Out):
+    url: str
+    title: str
+    author: str
+    description: str
+    added: bool
+
+
+class PackRef(Out):
+    url: str
+    title: str
+
+
+class BuildState(Out):
+    running: bool
+    ok: bool | None
+    started: float | None
+    finished: float | None
+    step: str | None
+    log: list[str]
+
+
+class CatalogModel(Out):
+    name: str
+    type: str
+    base: str
+    filename: str
+    url: str
+    size: str
+    description: str
+    folder: str
+
+
+class ModelDownload(Out):
+    id: str
+    url: str
+    folder: str
+    filename: str
+    total: int
+    done: int
+    state: str
+    error: str | None
+    started: float

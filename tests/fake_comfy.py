@@ -171,6 +171,8 @@ class FakeComfy:
                 qs = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
                 if p == "/object_info":
                     return self._json(200, {k: d for k in dict.fromkeys([*REAL, *DEFS, *OPTIONS, "FaceDetailer"]) if (d := fake.node_def(k))})
+                if p == "/system_stats":
+                    return self._json(200, {"system": {"comfyui_version": "0.47.2", "os": "posix", "python_version": "3.12"}, "devices": []})
                 if p == "/userdata":  # ComfyUI's user folder: names under a folder
                     pre = qs.get("dir", "").rstrip("/") + "/"
                     return self._json(200, [k[len(pre):] for k in fake.user if k.startswith(pre)])

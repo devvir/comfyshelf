@@ -6,7 +6,7 @@
 #   ./comfyshelf stop       stop it
 #   ./comfyshelf restart    stop and start it
 #   ./comfyshelf status     what's running
-#   ./comfyshelf logs [engine|api|web]    what they say (follows; Ctrl+C to leave)
+#   ./comfyshelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
 #   ./comfyshelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 set -e
 cd "$(dirname "$0")"
@@ -36,7 +36,26 @@ setup() {  # .env the first time, and the data folders (made by you, so they're 
     say "Settings in .env (ports, hardware, ComfyUI's options): change them there any time."
   fi
   data=$(sed -n 's/^DATA_DIR=//p' .env)
-  mkdir -p "${data:-./data}/comfy" "${data:-./data}/shelf" "${data:-./data}/library"
+  data=${data:-./data}
+  case $data in /*) ;; *) data="$(pwd)/${data#./}"; setenv DATA_DIR "$data" ;; esac   # the builder needs it whole
+  mkdir -p "$data/comfy" "$data/shelf" "$data/library" "$data/engine"
+  # the engine's release and node packs: yours from the first run on (the Manager changes them)
+  [ -f "$data/engine/comfyui.txt" ] || cp engine/comfyui.txt "$data/engine/comfyui.txt"
+  [ -f "$data/engine/packs.txt" ] || cp engine/custom_nodes.txt "$data/engine/packs.txt"
+  setenv PROJECT_DIR "$(pwd)"
+  sock=$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null | sed -n 's|^unix://||p')
+  sock=${sock:-/var/run/docker.sock}
+  setenv DOCKER_SOCK "$sock"
+  setenv DOCKER_GID "$(stat -c %g "$sock" 2>/dev/null || echo 0)"
+}
+
+setenv() {  # KEY VALUE: set in .env (added if missing)
+  if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else printf '%s=%s\n' "$1" "$2" >> .env; fi
+}
+
+built() {  # what the engine was built from: what the Manager compares your changes with
+  data=$(port DATA_DIR)
+  mkdir -p "$data/engine/built" && cp "$data/engine/comfyui.txt" "$data/engine/packs.txt" "$data/engine/built/"
 }
 
 port() { sed -n "s/^$1=//p" .env; }
@@ -44,6 +63,7 @@ port() { sed -n "s/^$1=//p" .env; }
 up() {
   setup
   dc up -d --build --remove-orphans
+  built
   say "ComfyShelf: http://localhost:$(port PORT)"
 }
 

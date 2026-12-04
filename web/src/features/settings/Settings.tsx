@@ -62,7 +62,8 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
         onChange={x => save(Number(x))} aria-label={p.label} />
     : p.kind === 'int' || p.kind === 'float' ? <NumberField kind={p.kind} value={v} disabled={off} min={p.min ?? undefined} max={p.max ?? undefined}
         onChange={setV} onCommit={save} error={!!status.error} aria-label={p.label} />
-    : <TextField value={v} disabled={off} onChange={setV} onCommit={save} error={!!status.error} aria-label={p.label} />;
+    : <TextField value={v} disabled={off} onChange={setV} onCommit={save} error={!!status.error} aria-label={p.label}
+        type={p.kind === 'secret' ? 'password' : undefined} />;
   return <FormRow label={p.label} hint={p.hint} status={status} disabled={off}
     action={p.kind !== 'preset' && <AutoButton active={!same(p.value, p.default)} title={`Back to ${shown(p, p.default)}`} disabled={off} onClick={() => save(null)} />}>
     {field}
