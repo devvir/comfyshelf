@@ -7,6 +7,8 @@
 #   ./comfyshelf restart    stop and start it
 #   ./comfyshelf status     what's running
 #   ./comfyshelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
+#   ./comfyshelf import [COMFYUI_FOLDER]    bring what your ComfyUI has: its workflows and input images (copied),
+#                           its custom node packs (added to the engine's list: apply them in the Manager)
 #   ./comfyshelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 set -e
 cd "$(dirname "$0")"
@@ -67,6 +69,37 @@ up() {
   say "ComfyShelf: http://localhost:$(port PORT)"
 }
 
+copy_new() {  # FROM TO: the files of FROM that TO lacks; prints how many
+  (cd "$1" && find . -type f) | { n=0; while IFS= read -r f; do
+    [ -e "$2/$f" ] && continue
+    mkdir -p "$(dirname "$2/$f")" && cp -p "$1/$f" "$2/$f" && n=$((n + 1))
+  done; echo $n; }
+}
+
+import_comfyui() {  # [folder]: your ComfyUI's workflows, input images and node packs (nothing there is changed)
+  setup
+  src=${1:-$(dirname "$(port MODELS_DIR)")}
+  [ -f "$src/main.py" ] || die "No ComfyUI in $src: ./comfyshelf import /path/to/ComfyUI"
+  data=$(port DATA_DIR)
+  for d in user/default/workflows input; do
+    if [ -d "$src/$d" ]; then
+      n=$(copy_new "$src/$d" "$data/comfy/$d") && say "Copied $d: $n files (those already here kept)"
+    fi
+  done
+  added=0
+  for dir in "$src"/custom_nodes/*/; do
+    [ -d "$dir.git" ] || continue
+    url=$(git -C "$dir" remote get-url origin 2>/dev/null | sed -e 's|\.git$||' -e 's|/$||') || continue
+    commit=$(git -C "$dir" rev-parse HEAD 2>/dev/null) || continue
+    case $url in https://*) ;; *) say "Skipped $(basename "$dir") (not an https remote: $url)"; continue ;; esac
+    case $(basename "$url") in ComfyUI-Manager|comfyui-manager) continue ;; esac   # ComfyShelf's Manager does its work
+    if grep -qi "^$url[ .]" "$data/engine/packs.txt" || grep -qi "^$url.git " "$data/engine/packs.txt"; then continue; fi
+    printf '# from your ComfyUI (%s)\n%s %s\n' "$(basename "$dir")" "$url" "$commit" >> "$data/engine/packs.txt"
+    added=$((added + 1))
+  done
+  say "Node packs added: $added. Apply them in the Manager (its tab): the engine is rebuilt with them."
+}
+
 case "${1:-up}" in
   up|start) up ;;
   update) git pull --ff-only && up ;;
@@ -74,7 +107,8 @@ case "${1:-up}" in
   restart) dc down && up ;;
   status) dc ps ;;
   logs) shift; dc logs -f --tail 200 "$@" ;;
+  import) shift; import_comfyui "$@" ;;
   scan|move|undo|reparse|canvas-check) dc exec api python -m app "$@" ;;
-  help|-h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "Unknown: $1 (./comfyshelf help)" ;;
 esac
