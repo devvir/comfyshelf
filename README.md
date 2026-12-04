@@ -93,6 +93,26 @@ For tasks sent from here everything comes from ComfyUI's websocket: the node run
 
 Requirements: `COMFYUI_DIR` in `.env`, ComfyUI's address in Settings (default `http://127.0.0.1:8188`).
 
+### The Canvas tab
+
+ComfyShelf's own canvas for ComfyUI workflows, in place of ComfyUI's page. Open a saved workflow, ComfyUI's templates,
+a file (JSON, or a PNG that carries one), or an image from the gallery (its menu, or drop it on the canvas). Nodes have
+their sockets and fields as ComfyUI's page makes them (a dynamic list's choice brings its own; every widget can take a
+link); wire, add (search, or drop a link on empty canvas), mute, bypass, copy, paste, undo, group, colour, widen.
+Subgraphs open on their own canvas, nodes become a subgraph and back. Nodes that load an image take an upload and a
+painted mask. Run (a count beside it: seeds move on each time) shows each node's progress, the sampler's preview, and
+what the nodes made. What the workflow needs that the engine lacks shows over the canvas, with the packs that have the
+missing nodes and the models it links to. Jobs are made as ComfyUI's page makes them; CI checks that against the page
+itself, on its own test workflows and every node's widgets.
+
+### The Manager tab
+
+What the engine is built with: ComfyUI's release, and its node packs (each pinned to a commit). Find packs in
+ComfyUI-Manager's list (or add one by its git URL), update or remove them, pick another release; the changes are
+listed until you apply them, which rebuilds the engine's image with them and restarts it (the build's log is there; a
+failed build leaves the engine as it was). Models: find them in ComfyUI-Manager's list or give a URL, and they download
+into your models folder (Hugging Face and Civitai tokens in Settings). The engine's log, and freeing its memory.
+
 ## Run it
 
 You need Docker (with its compose plugin). Then:
@@ -102,15 +122,21 @@ You need Docker (with its compose plugin). Then:
 ```
 
 Open http://localhost:8865. `./comfyshelf help` lists the rest: `update` (pull the latest and start it), `stop`,
-`restart`, `status`, `logs`, and the command-line tools (`scan`, `move --dry-run`, `move`, `undo BATCH`, `reparse`).
+`restart`, `status`, `logs`, `import` (your ComfyUI's workflows and input images, copied, and its node packs, added
+to the engine's list for the Manager to apply), and the command-line tools (`scan`, `move --dry-run`, `move`,
+`undo BATCH`, `reparse`, `canvas-check`).
 
-Three containers, each built with everything it needs (what runs is what was built and tested), all on 127.0.0.1:
+Four containers, each built with everything it needs (what runs is what was built and tested), all on 127.0.0.1:
 
-- `engine`: ComfyUI's backend at the release pinned in `engine/Dockerfile`, with the node packs in `engine/custom_nodes.txt`,
-  on port 8288 (ComfyUI's own page is there too). Your models folder is mounted read-only; its output, input and user
-  folders are in `data/comfy/`. PyTorch for your hardware and ComfyUI's options are in `.env` (`TORCH`, `COMFY_ARGS`).
-- `api`: scanning, moving, the database (in `data/shelf/`), the jobs it sends the engine. Port 8864.
+- `engine`: ComfyUI's backend, built from `data/engine/` (`comfyui.txt`: the release; `packs.txt`: the node packs; made
+  from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too). It reads your
+  models folder; its output, input and user folders are in `data/comfy/`. PyTorch for your hardware and ComfyUI's
+  options are in `.env` (`TORCH`, `COMFY_ARGS`).
+- `api`: scanning, moving, the database (in `data/shelf/`), the jobs it sends the engine, the Manager (model downloads
+  go into your models folder). Port 8864.
 - `web`: the page, built and served by nginx, which passes `/api`, `/file` and `/thumb` on to the API. Port 8865.
+- `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
+  through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
 
 **Beside the current ComfyShelf.** This is the `next` branch: its own ports, images, containers and data, so it runs
 next to the one on `main` (and next to your own ComfyUI) without touching them:
