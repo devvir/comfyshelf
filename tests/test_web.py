@@ -611,7 +611,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             assert len(wf["nodes"]) == 15 and wf["links"]
             nodes = c.get("/api/canvas/nodes").json()
             assert {"name": "control_after_generate", "input": None, "prompt": False, "control_of": "seed",
-                    "default": "randomize"} in nodes["widgets"]["KSampler"]
+                    "default": "randomize", "page": None} in nodes["widgets"]["KSampler"]
             assert c.put("/api/canvas/workflow", json={"path": "tests/mine", "workflow": wf}).json() == {"ok": True}
             assert c.get("/api/canvas/workflows").json() == ["tests/mine.json"]
             assert c.get("/api/canvas/workflow", params={"path": "tests/mine.json"}).json() == wf
