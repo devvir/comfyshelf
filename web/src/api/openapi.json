@@ -408,6 +408,17 @@
       "title": "Name",
       "type": "string"
      },
+     "page": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
      "prompt": {
       "title": "Prompt",
       "type": "boolean"

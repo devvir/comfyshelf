@@ -220,3 +220,29 @@ def test_a_muted_or_bypassed_subgraph_runs_as_one_node():
     for mode in (canvas.NEVER, canvas.BYPASS):  # bypassed: none of its inputs is an IMAGE to pass on
         job = strip(to_api(subgraph_workflow(mode=mode), defs, Red()))
         assert set(job) == {"4", "5", "6", "7", "9"} and job["9"]["inputs"] == {"filename_prefix": "ComfyUI"}
+
+
+PAGE = json.loads(gzip.decompress((Path(__file__).parent / "fixtures" / "page_widgets.json.gz").read_bytes()))
+
+
+def test_every_nodes_widgets_as_the_page_makes_them():
+    """Each node type's widgets (those kept in a workflow file, in order; those sent in a job), as ComfyUI's
+    page made them for a new node in CI (web/scripts/page-jobs.mjs), for the engine's definitions."""
+    wrong = []
+    for t, ws in PAGE.items():
+        if t not in DEFS:
+            continue
+        theirs = [(name, sent and kind != "button") for name, kind, kept, sent in ws if kept]
+        mine = [(w["name"], w["prompt"]) for w in widgets(DEFS[t])]
+        if mine != theirs:
+            wrong.append((t, mine, theirs))
+    assert not wrong, wrong[:3]
+
+
+def test_a_dynamic_combos_widgets_follow_its_choice():
+    d = DEFS["ResizeImageMaskNode"]
+    first = [w["name"] for w in widgets(d)]
+    assert first[0] == "resize_type" and all(n.startswith("resize_type.") for n in first[1:-1])
+    keys = [o["key"] for o in d["input"]["required"]["resize_type"][1]["options"]]
+    other = next(k for k in keys if [w["name"] for w in widgets(d, [k])] != first)
+    assert [w["name"] for w in widgets(d, [other])][0] == "resize_type"

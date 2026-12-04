@@ -1371,6 +1371,8 @@ export interface components {
             input: string | null;
             /** Name */
             name: string;
+            /** Page */
+            page?: string | null;
             /** Prompt */
             prompt: boolean;
         };

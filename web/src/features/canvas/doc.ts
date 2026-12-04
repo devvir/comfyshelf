@@ -50,7 +50,107 @@ export function inputSpecs(d: NodeDef): [string, Spec][] {
 export const specType = (s: Spec) => Array.isArray(s[0]) ? 'COMBO' : String(s[0]);
 export const specOpts = (s: Spec) => (s[1] ?? {}) as Record<string, any>;
 export const comboOptions = (s: Spec): unknown[] => Array.isArray(s[0]) ? s[0] : (specOpts(s).options ?? []);
-export const isWidget = (s: Spec) => WIDGET_TYPES.has(specType(s)) && !specOpts(s).forceInput;
+export const DYNAMIC_COMBO = 'COMFY_DYNAMICCOMBO_V3', AUTOGROW = 'COMFY_AUTOGROW_V3', MATCHTYPE = 'COMFY_MATCHTYPE_V3';
+/** An input the page makes a widget for (as app/canvas.py's _is_widget). */
+export const isWidget = (s: Spec) => {
+  const o = specOpts(s);
+  return !o.forceInput && (WIDGET_TYPES.has(specType(s)) || specType(s) === DYNAMIC_COMBO || !!o.socketless || !!o.widgetType);
+};
+const UPLOADS = ['image_upload', 'video_upload', 'animated_image_upload', 'audio_upload', 'file_upload'];
+
+/** A widget as laid out on a node: its place in widgets_values, the input it sets (if any), its spec. */
+export interface Laid { name: string; input: string | null; prompt: boolean; control_of?: string | null; default?: string | null; spec?: Spec; page?: string | null }
+
+const hasDynamic = new WeakMap<NodeDef, boolean>();
+const dynamic = (d: NodeDef) => {
+  let v = hasDynamic.get(d);
+  if (v === undefined) hasDynamic.set(d, v = inputSpecs(d).some(([, sp]) => specType(sp) === DYNAMIC_COMBO));
+  return v;
+};
+const choiceOf = (spec: Spec, value: unknown) => {
+  const opts = (specOpts(spec).options ?? []) as { key: string; inputs?: { required?: Record<string, Spec>; optional?: Record<string, Spec> } }[];
+  const key = value ?? specOpts(spec).default ?? opts[0]?.key;
+  return opts.find(o => String(o.key) === String(key));
+};
+
+function lay(out: Laid[], name: string, spec: Spec, values: unknown[] | null, prefix: string) {
+  const t = specType(spec), o = specOpts(spec), full = prefix + name;
+  out.push({ name: full, input: full, prompt: true, spec });
+  let control = o.control_after_generate;
+  if (t === 'INT' && control == null) control = full === 'seed' || full === 'noise_seed';
+  if (control && ['INT', 'FLOAT', 'COMBO'].includes(t)) {
+    out.push({ name: 'control_after_generate', input: null, prompt: false, control_of: full, default: typeof control === 'string' ? control : 'randomize' });
+    if (t === 'COMBO') out.push({ name: 'control_filter_list', input: null, prompt: false });
+  }
+  if (t === 'COMBO' && UPLOADS.some(u => o[u])) out.push({ name: 'upload', input: null, prompt: false });
+  if (t === DYNAMIC_COMBO) {
+    const at = out.length - 1, choice = choiceOf(spec, values && at < values.length ? values[at] : undefined);
+    for (const part of ['required', 'optional'] as const)
+      for (const [k, sub] of Object.entries(choice?.inputs?.[part] ?? {})) if (isWidget(sub)) lay(out, k, sub, values, full + '.');
+  }
+}
+
+/** A node's widgets for its values (a dynamic combo's choice adds its own); base: the engine's layout for the type. */
+export function layoutOf(d: NodeDef, values: unknown[] | null, base: CanvasWidget[]): Laid[] {
+  if (!dynamic(d) || base.some(w => w.page)) {
+    const specs = new Map(inputSpecs(d));
+    return base.map(w => ({ ...w, spec: w.input ? specs.get(w.input) : undefined }));
+  }
+  const out: Laid[] = [];
+  for (const [name, spec] of inputSpecs(d)) if (isWidget(spec)) lay(out, name, spec, values, '');
+  return out;
+}
+
+/** The sockets a node of a type has (for its values): inputs that aren't widgets, a growing group's first
+ * entries, a dynamic combo's current choice's own. */
+export function socketsOf(d: NodeDef, values: unknown[] | null, base: CanvasWidget[]): { name: string; type: string }[] {
+  const out: { name: string; type: string }[] = [], laid = dynamic(d) ? layoutOf(d, values, base) : [];
+  const add = (name: string, spec: Spec, prefix: string) => {
+    const t = specType(spec), o = specOpts(spec), full = prefix + name;
+    if (t === AUTOGROW) {
+      const tpl = (o.template ?? {}) as { input?: { required?: Record<string, Spec>; optional?: Record<string, Spec> }; min?: number; names?: string[]; prefix?: string };
+      const specs = [...Object.entries(tpl.input?.required ?? {}), ...Object.entries(tpl.input?.optional ?? {})];
+      for (let i = 0; i < Math.max(tpl.min ?? 1, 1); i++)
+        for (const [k, sp] of specs) out.push({ name: `${full}.${tpl.names ? tpl.names[i] : (specs.length === 1 ? tpl.prefix ?? '' : k) + i}`, type: specType(sp) });
+    } else if (t === MATCHTYPE) out.push({ name: full, type: String((o.template as { allowed_types?: string } | undefined)?.allowed_types ?? '*') });
+    else if (t === DYNAMIC_COMBO) {
+      const at = laid.findIndex(w => w.name === full), choice = choiceOf(spec, at >= 0 && values ? values[at] : undefined);
+      for (const part of ['required', 'optional'] as const)
+        for (const [k, sub] of Object.entries(choice?.inputs?.[part] ?? {})) if (!isWidget(sub)) add(k, sub, full + '.');
+    } else if (!isWidget(spec)) out.push({ name: full, type: t });
+  };
+  for (const [name, spec] of inputSpecs(d)) add(name, spec, '');
+  return out;
+}
+
+/** A widget's value set; when the node's layout changes with it (a dynamic combo's choice), the other values
+ * follow by name and the sockets of the choice come and go (their links with them). */
+export function setValue(wf0: Workflow, id: number, index: number, value: unknown, d: NodeDef | undefined, base: CanvasWidget[]): Workflow {
+  const n0 = wf0.nodes.find(n => n.id === id);
+  if (!n0) return wf0;
+  const old = Array.isArray(n0.widgets_values) ? n0.widgets_values : [];
+  const next = [...old];
+  next[index] = value;
+  if (!d || !dynamic(d)) return setWidget(wf0, id, index, value);
+  const before = layoutOf(d, old, base), after = layoutOf(d, next, base);
+  if (before.map(w => w.name).join() === after.map(w => w.name).join()) return setWidget(wf0, id, index, value);
+  const byName = new Map(before.map((w, i) => [w.name + (w.control_of ?? ''), next[i]]));
+  const values = after.map(w => byName.has(w.name + (w.control_of ?? '')) ? byName.get(w.name + (w.control_of ?? ''))
+    : w.spec ? defaultOf(w.spec) : w.name === 'control_after_generate' ? w.default ?? 'randomize' : '');
+  let wf = setNode(wf0, id, { widgets_values: values });
+  const want = socketsOf(d, values, base), had = socketsOf(d, old, base);
+  const gone = had.filter(x => !want.some(y => y.name === x.name)).map(x => x.name), fresh = want.filter(x => !had.some(y => y.name === x.name));
+  for (const name of gone) {
+    const slot = wf.nodes.find(n => n.id === id)!.inputs?.find(x => x.name === name);
+    if (slot?.link != null) wf = disconnect(wf, slot.link);
+  }
+  // removing sockets moves those after them: links follow
+  const n = wf.nodes.find(x => x.id === id)!, keep = (n.inputs ?? []).filter(x => !gone.includes(x.name));
+  const inputs = [...keep, ...fresh.map(x => ({ name: x.name, type: x.type, link: null }))];
+  const slotOf = new Map(inputs.map((x, i) => [x.name, i]));
+  wf = { ...wf, links: withLinks(wf, links(wf).map(l => l[3] === id ? [l[0], l[1], l[2], l[3], slotOf.get(n.inputs![l[4]].name) ?? l[4], l[5]] as WfLink : l)) };
+  return setNode(wf, id, { inputs });
+}
 
 export function linkOf(l: WfLink | Record<string, any>): WfLink {
   return Array.isArray(l) ? l as WfLink : [l.id, l.origin_id, l.origin_slot, l.target_id, l.target_slot, l.type];
@@ -183,7 +283,7 @@ export function add(wf0: Workflow, type: string, def: NodeDef, widgets: CanvasWi
     : w.name === 'control_after_generate' ? (w.default ?? 'randomize') : w.name === 'upload' ? 'image' : '');
   const node: WfNode = {
     id, type, pos, size: [320, 60 + 26 * (specs.size + (def.output?.length ?? 0))], flags: {}, order: wf.nodes.length, mode: 0,
-    inputs: inputSpecs(def).filter(([, s]) => !isWidget(s)).map(([name, s]) => ({ name, type: specType(s), link: null })),
+    inputs: socketsOf(def, values, widgets).map(x => ({ ...x, link: null })),
     outputs: (def.output ?? []).map((t, i) => ({ name: def.output_name?.[i] ?? t, type: t, links: [], slot_index: i })),
     properties: { 'Node name for S&R': type }, widgets_values: values,
   };
@@ -224,12 +324,12 @@ export function afterRun(wf: Workflow, defs: Record<string, NodeDef>, layouts: R
       if (n.type === 'PrimitiveNode') {
         if (v.length > 1 && typeof v[0] === 'number') out[0] = controlled(v[0], v[1], null);
       } else {
-        const layout = layouts[n.type] ?? [], specs = new Map(defs[n.type] ? inputSpecs(defs[n.type]) : []);
+        const layout = defs[n.type] ? layoutOf(defs[n.type], v, layouts[n.type] ?? []) : [];
         layout.forEach((w, i) => {
           if (w.name !== 'control_after_generate' || !w.control_of) return;
           const at = layout.findIndex(x => x.name === w.control_of);
           if (at < 0 || n.inputs?.some(x => x.name === w.control_of && x.link != null)) return;
-          out[at] = controlled(v[at], v[i], specs.get(w.control_of) ?? null);
+          out[at] = controlled(v[at], v[i], layout[at].spec ?? null);
         });
       }
       return out.every((x, i) => x === v[i]) ? n : { ...n, widgets_values: out };

@@ -1,0 +1,622 @@
+{
+ "BuildJsonPromptIdeogram": [
+  {
+   "name": "high_level_description",
+   "sent": true,
+   "type": "customtext"
+  },
+  {
+   "name": "background",
+   "sent": true,
+   "type": "customtext"
+  },
+  {
+   "name": "style",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "aesthetics",
+   "sent": true,
+   "type": "text"
+  },
+  {
+   "name": "lighting",
+   "sent": true,
+   "type": "text"
+  },
+  {
+   "name": "medium",
+   "sent": true,
+   "type": "text"
+  },
+  {
+   "name": "color_palette",
+   "sent": true,
+   "type": "colors"
+  }
+ ],
+ "CameraAngle": [
+  {
+   "name": "horizontal_angle",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "vertical_angle",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "zoom",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "view",
+   "sent": false,
+   "type": "cameraAngle"
+  }
+ ],
+ "CreateBoundingBoxes": [
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "editor_state",
+   "sent": true,
+   "type": "boundingboxes"
+  },
+  {
+   "name": "last_incoming",
+   "sent": true,
+   "type": "boundingboxes"
+  }
+ ],
+ "CreateCameraInfo": [
+  {
+   "name": "mode",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "mode.yaw",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "mode.pitch",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "mode.distance",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "target_x",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "target_y",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "target_z",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "roll",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "fov",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "zoom",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "camera_type",
+   "sent": true,
+   "type": "combo"
+  }
+ ],
+ "CustomCombo": [
+  {
+   "name": "choice",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "index",
+   "sent": true,
+   "type": "hidden"
+  },
+  {
+   "name": "option1",
+   "sent": true,
+   "type": "string"
+  }
+ ],
+ "ImageCompare": [],
+ "ImageCropV2": [
+  {
+   "name": "crop_region",
+   "sent": true,
+   "type": "imagecrop"
+  },
+  {
+   "name": "x",
+   "sent": false,
+   "type": "number"
+  },
+  {
+   "name": "y",
+   "sent": false,
+   "type": "number"
+  },
+  {
+   "name": "width",
+   "sent": false,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": false,
+   "type": "number"
+  }
+ ],
+ "ImpactSEGSPicker": [
+  {
+   "name": "picks",
+   "sent": true,
+   "type": "customtext"
+  },
+  {
+   "name": "pick",
+   "sent": true,
+   "type": "button"
+  }
+ ],
+ "Load3D": [
+  {
+   "name": "model_file",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "upload 3d model",
+   "sent": true,
+   "type": "button"
+  },
+  {
+   "name": "upload extra resources",
+   "sent": true,
+   "type": "button"
+  },
+  {
+   "name": "clear",
+   "sent": true,
+   "type": "button"
+  },
+  {
+   "name": "image",
+   "sent": true,
+   "type": "load3D"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  }
+ ],
+ "Load3DAdvanced": [
+  {
+   "name": "model_file",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "viewport_state",
+   "sent": true,
+   "type": "load3DAdvanced"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  }
+ ],
+ "LoadImageMask": [
+  {
+   "name": "image",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "channel",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "upload",
+   "sent": false,
+   "type": "button"
+  }
+ ],
+ "LoadImageOutput": [
+  {
+   "name": "image",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "Auto-refresh after generation",
+   "sent": false,
+   "type": "toggle"
+  },
+  {
+   "name": "refresh",
+   "sent": true,
+   "type": "button"
+  },
+  {
+   "name": "upload",
+   "sent": false,
+   "type": "button"
+  }
+ ],
+ "LoadLoraModel": [
+  {
+   "name": "loras",
+   "sent": false,
+   "type": "number"
+  },
+  {
+   "name": "loras.0.lora_name",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "loras.0.strength",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "loras.0.enabled",
+   "sent": true,
+   "type": "toggle"
+  }
+ ],
+ "LoadLoraTextEncoder": [
+  {
+   "name": "loras",
+   "sent": false,
+   "type": "number"
+  },
+  {
+   "name": "loras.0.lora_name",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "loras.0.strength",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "loras.0.enabled",
+   "sent": true,
+   "type": "toggle"
+  }
+ ],
+ "MaskRectArea": [
+  {
+   "name": "x",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "y",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "blur_radius",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "mask-rect-area-canvas",
+   "sent": true,
+   "type": "customCanvas"
+  }
+ ],
+ "MaskRectAreaAdvanced": [
+  {
+   "name": "x",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "y",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "image_width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "image_height",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "blur_radius",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "mask-rect-area-canvas",
+   "sent": true,
+   "type": "customCanvas"
+  }
+ ],
+ "Preview3D": [
+  {
+   "name": "model_file",
+   "sent": true,
+   "type": "text"
+  },
+  {
+   "name": "image",
+   "sent": true,
+   "type": "load3D"
+  }
+ ],
+ "Preview3DAdvanced": [
+  {
+   "name": "viewport_state",
+   "sent": true,
+   "type": "load3D"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  }
+ ],
+ "PreviewGaussianSplat": [
+  {
+   "name": "viewport_state",
+   "sent": true,
+   "type": "load3D"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  }
+ ],
+ "PreviewPointCloud": [
+  {
+   "name": "viewport_state",
+   "sent": true,
+   "type": "load3D"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  }
+ ],
+ "RecordAudio": [
+  {
+   "name": "audio",
+   "sent": true,
+   "type": "audioUI"
+  },
+  {
+   "name": "audio",
+   "sent": false,
+   "type": "audiorecord"
+  }
+ ],
+ "ResolutionSelector": [
+  {
+   "name": "aspect_ratio",
+   "sent": true,
+   "type": "combo"
+  },
+  {
+   "name": "megapixels",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "multiple",
+   "sent": true,
+   "type": "number"
+  }
+ ],
+ "SamplingSizeDetailerHookProvider": [
+  {
+   "name": "resolutions",
+   "sent": true,
+   "type": "customtext"
+  },
+  {
+   "name": "preset",
+   "sent": false,
+   "type": "combo"
+  }
+ ],
+ "Save3DAdvanced": [
+  {
+   "name": "filename_prefix",
+   "sent": true,
+   "type": "text"
+  },
+  {
+   "name": "viewport_state",
+   "sent": true,
+   "type": "load3D"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  }
+ ],
+ "SaveGLB": [
+  {
+   "name": "filename_prefix",
+   "sent": true,
+   "type": "text"
+  },
+  {
+   "name": "image",
+   "sent": true,
+   "type": "load3D"
+  }
+ ],
+ "SaveGaussianSplat": [
+  {
+   "name": "filename_prefix",
+   "sent": true,
+   "type": "text"
+  },
+  {
+   "name": "viewport_state",
+   "sent": true,
+   "type": "load3D"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  }
+ ],
+ "SavePointCloud": [
+  {
+   "name": "filename_prefix",
+   "sent": true,
+   "type": "text"
+  },
+  {
+   "name": "viewport_state",
+   "sent": true,
+   "type": "load3D"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  }
+ ],
+ "WebcamCapture": [
+  {
+   "name": "image",
+   "sent": true,
+   "type": "WEBCAM"
+  },
+  {
+   "name": "width",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "height",
+   "sent": true,
+   "type": "number"
+  },
+  {
+   "name": "capture_on_queue",
+   "sent": true,
+   "type": "toggle"
+  },
+  {
+   "name": "waiting for camera...",
+   "sent": true,
+   "type": "button"
+  }
+ ]
+}

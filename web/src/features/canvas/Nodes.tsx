@@ -5,7 +5,7 @@ import { memo, useEffect, useState } from 'react';
 import { Handle, NodeResizeControl, NodeResizer, Position, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
 import { Button, IconButton, showMenuAt, TextArea, toastError } from '../../ui';
-import { BYPASSED, inputSpecs, linkOf, MUTED, setNode, setWidget, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type SubIO, type WfNode, type Workflow } from './doc';
+import { BYPASSED, DYNAMIC_COMBO, inputSpecs, layoutOf, linkOf, MUTED, setNode, setValue, setWidget, specOpts, specType, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type SubIO, type WfNode, type Workflow } from './doc';
 import { edit, useCanvas, type CanvasState } from './store';
 import { enter, groupMenu, ioMenu, nodeMenu } from './menus';
 import { definitions, ioSpec, widgetIndex } from './subgraph';
@@ -111,8 +111,10 @@ function Sockets({ ins, outs }: { ins: Slot[]; outs: Slot[] }) {
   </div>)}</>;
 }
 
-function EngineNode({ n, def, layout, selected }: { n: WfNode; def: NodeDef; layout: CanvasWidget[]; selected?: boolean }) {
-  const specs = new Map(inputSpecs(def)), values = Array.isArray(n.widgets_values) ? n.widgets_values : null;
+function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base: CanvasWidget[]; selected?: boolean }) {
+  const values = Array.isArray(n.widgets_values) ? n.widgets_values : null;
+  const layout = layoutOf(def, values, base);
+  const set = (id: number, i: number) => (v: unknown) => edit(wf => setValue(wf, id, i, v, def, base), `w:${id}:${i}`);
   const widgetInputs = new Set(layout.map(w => w.input).filter(Boolean) as string[]);
   const linked = new Set((n.inputs ?? []).filter(x => x.link != null).map(x => x.name));
   const sockets = (n.inputs ?? []).filter(x => !widgetInputs.has(x.name));
@@ -128,11 +130,15 @@ function EngineNode({ n, def, layout, selected }: { n: WfNode; def: NodeDef; lay
         <Button className="nodrag" size="compact-xs" onClick={() => pickUpload(upload)}>Upload...</Button></div>;
       if (w.name === 'control_after_generate') return w.control_of && linked.has(w.control_of) ? null
         : <div key={i} className={s.widget}><label>control</label><ControlField value={values[i]} onChange={set(n.id, i)} /></div>;
-      const spec = specs.get(w.input!) as Spec;
+      const spec = w.spec;
+      if (w.page && !spec) return <div key={i} className={s.widget}><label>{w.name}</label><span className="muted">{w.page}: not shown here</span></div>;
       return <div key={i} className={s.widget}>
-        <Socket kind="in" id={`in:${w.input}`} type={spec ? (Array.isArray(spec[0]) ? 'COMBO' : spec[0]) : '*'} />
-        <label title={w.name}>{w.name}</label>
-        {linked.has(w.input!) ? <span className="muted">linked</span> : spec ? <SpecField name={w.name} spec={spec} value={values[i]} onChange={set(n.id, i)} /> : null}
+        {w.input && <Socket kind="in" id={`in:${w.input}`} type={spec ? specType(spec) : '*'} />}
+        <label title={w.name}>{w.name.includes('.') ? w.name.split('.').pop() : w.name}</label>
+        {w.input && linked.has(w.input) ? <span className="muted">linked</span> : spec && specType(spec) !== DYNAMIC_COMBO
+          ? <SpecField name={w.name} spec={spec} value={values[i]} onChange={set(n.id, i)} />
+          : spec ? <SpecField name={w.name} spec={[(specOpts(spec).options ?? []).map((o: { key: string }) => o.key)]} value={values[i]} onChange={set(n.id, i)} />
+          : <PlainField name={w.name} value={values[i]} onChange={set(n.id, i)} />}
       </div>;
     }) : n.widgets_values ? <div className={s.note}>Widgets of its pack's page: not editable here</div> : null}
     {upload && typeof values?.[file] === 'string' && values[file] && !linked.has(layout[file].input!) &&
@@ -225,7 +231,7 @@ export const ComfyNode = memo(function ComfyNode({ data, selected }: NodeProps) 
   if (n.type === 'Note' || n.type === 'MarkdownNote') return <NoteNode n={n} selected={selected} />;
   const def = all?.[n.type];
   if (!def || n.type === 'PrimitiveNode') return <PlainNode n={n} defs={all} selected={selected} missing={!!all && !def && !['PrimitiveNode', 'SetNode', 'GetNode'].includes(n.type)} />;
-  return <EngineNode n={n} def={def} layout={defs!.widgets[n.type] ?? []} selected={selected} />;
+  return <EngineNode n={n} def={def} base={defs!.widgets[n.type] ?? []} selected={selected} />;
 });
 
 export const RerouteNode = memo(function RerouteNode({ data }: NodeProps) {

@@ -32,7 +32,7 @@ def _defs(fresh: bool = False) -> dict:
 def nodes(fresh: bool = False):
     """Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order)."""
     defs = _defs(fresh)
-    return {"nodes": defs, "widgets": {k: [{x: w[x] for x in ("name", "input", "prompt", "control_of", "default") if x in w}
+    return {"nodes": defs, "widgets": {k: [{x: w[x] for x in ("name", "input", "prompt", "control_of", "default", "page") if x in w}
                                             for w in canvas.widgets(d)] for k, d in defs.items()}}
 
 

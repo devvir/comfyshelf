@@ -11,8 +11,10 @@ group node, a subgraph not yet supported) is an error, never a guess.
 """
 from __future__ import annotations
 
+import json
 import random
 import re
+from pathlib import Path
 from typing import Any, Callable
 
 Defs = Callable[[str], "dict | None"]
@@ -50,25 +52,67 @@ def input_specs(d: dict) -> list[tuple[str, list]]:
     return out
 
 
-def widgets(d: dict) -> list[dict]:
+DYNAMIC_COMBO = "COMFY_DYNAMICCOMBO_V3"  # a list whose choice adds its own inputs (named "list.input")
+UPLOADS_OF = ("image_upload", "video_upload", "animated_image_upload", "audio_upload", "file_upload")
+
+
+def _is_widget(spec: list) -> bool:
+    t, o = _spec_type(spec), _spec_options(spec)
+    if o.get("forceInput"):
+        return False
+    return t in WIDGET_TYPES or t == DYNAMIC_COMBO or bool(o.get("socketless")) or bool(o.get("widgetType"))
+
+
+def _combo_keys(spec: list) -> list[str]:
+    return [str(x.get("key")) for x in _spec_options(spec).get("options") or []]
+
+
+def _add(out: list, name: str, spec: list, values: list | None, prefix: str) -> None:
+    """A widget (and the page's own ones it brings: control after generate, upload) and, for a dynamic combo,
+    the inputs of its current choice."""
+    t, o = _spec_type(spec), _spec_options(spec)
+    full = prefix + name
+    out.append({"name": full, "input": full, "prompt": True, "spec": spec})
+    control = o.get("control_after_generate")
+    if t == "INT" and control is None:
+        control = full in ("seed", "noise_seed")
+    if control and t in ("INT", "FLOAT", "COMBO"):
+        out.append({"name": "control_after_generate", "input": None, "prompt": False, "control_of": full,
+                    "default": control if isinstance(control, str) else "randomize"})
+        if t == "COMBO":
+            out.append({"name": "control_filter_list", "input": None, "prompt": False})
+    if t == "COMBO" and any(o.get(u) for u in UPLOADS_OF):
+        out.append({"name": "upload", "input": None, "prompt": False})
+    if t == DYNAMIC_COMBO:
+        at = len(out) - 1
+        keys = _combo_keys(spec)
+        chosen = values[at] if values is not None and at < len(values) else o.get("default", keys[0] if keys else None)
+        choice = next((x for x in o.get("options") or [] if str(x.get("key")) == str(chosen)), None)
+        for part in ("required", "optional"):
+            for k, sub in ((choice or {}).get("inputs") or {}).get(part, {}).items():
+                if _is_widget(sub):
+                    _add(out, k, sub, values, full + ".")
+
+
+# node types whose widgets the page's own code makes (3D viewers, a webcam, editors...): as the page made them
+# (tools/page_widgets.py, from CI)
+PAGE_WIDGETS: dict[str, list[dict]] = json.loads((Path(__file__).parent / "page_widgets.json").read_text()) \
+    if (Path(__file__).parent / "page_widgets.json").exists() else {}
+
+
+def widgets(d: dict, values: list | None = None) -> list[dict]:
     """The widgets ComfyUI's page makes for a node, in order: {name, input (the input it sets, if any), prompt
-    (sent in a job), spec}. widgets_values in a workflow file follow this order."""
-    out = []
+    (sent in a job), spec}. widgets_values in a workflow file follow this order. A dynamic combo's widgets
+    depend on its choice: read from values (a node's widgets_values) when given, else its default."""
+    page = PAGE_WIDGETS.get(d.get("name", ""))
+    if page is not None:
+        specs = dict(input_specs(d))
+        return [{"name": w["name"], "input": w["name"] if w["sent"] and w["type"] != "button" else None,
+                 "prompt": w["sent"] and w["type"] != "button", "spec": specs.get(w["name"]), "page": w["type"]} for w in page]
+    out: list[dict] = []
     for name, spec in input_specs(d):
-        t, o = _spec_type(spec), _spec_options(spec)
-        if t not in WIDGET_TYPES or o.get("forceInput"):
-            continue
-        out.append({"name": name, "input": name, "prompt": True, "spec": spec})
-        control = o.get("control_after_generate")
-        if t == "INT" and control is None:
-            control = name in ("seed", "noise_seed")
-        if control and t in ("INT", "FLOAT", "COMBO"):
-            out.append({"name": "control_after_generate", "input": None, "prompt": False, "control_of": name,
-                        "default": control if isinstance(control, str) else "randomize"})
-            if t == "COMBO":
-                out.append({"name": "control_filter_list", "input": None, "prompt": False})
-        if t == "COMBO" and (o.get("image_upload") or o.get("video_upload") or o.get("animated_image_upload")):
-            out.append({"name": "upload", "input": None, "prompt": False})
+        if _is_widget(spec):
+            _add(out, name, spec, values, "")
     return out
 
 
@@ -296,8 +340,8 @@ class _Graph:
 
 def widget_values(n: dict, d: dict) -> dict[str, Any]:
     """A node's widget values by input name (those sent in a job), from its widgets_values."""
-    ws = widgets(d)
     vals = n.get("widgets_values")
+    ws = widgets(d, vals if isinstance(vals, list) else None)
     if isinstance(vals, dict):  # some packs save them by name
         return {w["input"]: vals[w["name"]] for w in ws if w["prompt"] and w["name"] in vals}
     vals = vals or []

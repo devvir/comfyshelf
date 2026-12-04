@@ -728,6 +728,7 @@ class CanvasWidget(Out):
     prompt: bool
     control_of: str | None = None
     default: str | None = None
+    page: str | None = None  # made by the page's own code (its kind: load3D, webcam...), not from the definition
 
 
 class CanvasNodes(Out):
