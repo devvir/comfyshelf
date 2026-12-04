@@ -1,0 +1,72 @@
+// The canvas: workflows opened (from an image, from a file), edited, saved, run on the stand-in engine.
+import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });
+  page.on('pageerror', e => { throw e; });
+  await page.goto('/');
+  await page.evaluate(() => localStorage.removeItem('comfyshelf-canvas'));
+  await page.goto('/');
+  await expect(page.getByText('28 images')).toBeVisible();
+});
+
+const nodes = (page: Page) => page.locator('.react-flow__node-comfy');
+
+const JOB = {
+  '4': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'juggernautXL_ragnarok.safetensors' } },
+  '5': { class_type: 'EmptyLatentImage', inputs: { width: 512, height: 512, batch_size: 1 } },
+  '6': { class_type: 'CLIPTextEncode', inputs: { text: 'a lighthouse', clip: ['4', 1] } },
+  '7': { class_type: 'CLIPTextEncode', inputs: { text: '', clip: ['4', 1] } },
+  '3': { class_type: 'KSampler', inputs: { seed: 7, steps: 4, cfg: 2, sampler_name: 'euler', scheduler: 'normal', denoise: 1,
+    model: ['4', 0], positive: ['6', 0], negative: ['7', 0], latent_image: ['5', 0] } },
+  '8': { class_type: 'VAEDecode', inputs: { samples: ['3', 0], vae: ['4', 2] } },
+  '9': { class_type: 'SaveImage', inputs: { filename_prefix: 'canvas', images: ['8', 0] } },
+};
+
+test('an image opens in the canvas; a node is added and the workflow saved', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
+  await expect(nodes(page).filter({ hasText: 'KSampler' }).first()).toBeVisible();
+  const before = await nodes(page).count();
+
+  await page.getByRole('button', { name: 'Add node' }).click();
+  const search = page.getByRole('dialog');
+  await search.getByPlaceholder('Search nodes').fill('preview image');
+  await page.keyboard.press('Enter');
+  await expect(search).toBeHidden();
+  await expect(nodes(page)).toHaveCount(before + 1);
+  await expect(page.getByText('Unsaved workflow')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Save as...' }).click();
+  const ask = page.getByRole('dialog');
+  await ask.getByRole('textbox').fill('e2e/from-image');
+  await ask.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved e2e/from-image.json')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(page.getByRole('menu').getByText('e2e/from-image')).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
+test('a job file opens laid out, a widget is edited, and it runs on the engine', async ({ page, request }) => {
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menu').getByText('From file...').click();
+  await (await chooser).setFiles({ name: 'job.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(JOB)) });
+  await expect(nodes(page)).toHaveCount(7);
+
+  const sampler = nodes(page).filter({ hasText: 'KSampler' });
+  const steps = sampler.getByRole('textbox', { name: 'steps' });
+  await steps.fill('6');
+  await expect(steps).toHaveValue('6');
+
+  const started = page.waitForResponse(r => r.url().endsWith('/api/canvas/run') && r.status() === 200);
+  await page.getByRole('button', { name: 'Run' }).click();
+  const { prompt_id } = await (await started).json();
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+  const wf = await (await request.get(`/api/queue/${prompt_id}/workflow/job.json`)).json();  // the canvas went with the job
+  expect(wf.nodes.find((n: { type: string }) => n.type === 'KSampler').widgets_values).toContain(6);
+  await request.post('/api/queue/cancel', { data: { ids: [prompt_id] } });  // the stand-in's queue holds still: leave it as found
+});

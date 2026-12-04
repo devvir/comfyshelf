@@ -1,0 +1,233 @@
+// The Canvas tab: a ComfyUI workflow, edited here and run on the engine. Drag nodes (a group's frame moves
+// what is inside it), wire an output to an input (or to a widget, which it then feeds), drop a link on empty
+// canvas to add a node that takes it, double-click the canvas to add any node. Files (JSON, or a PNG with a
+// workflow) and gallery images dropped on it open.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow,
+  type Connection, type Edge, type EdgeChange, type FinalConnectionState, type Node, type NodeChange, type OnConnectEnd,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { client, ok } from '../../api/client';
+import { queryClient, useCanvasNodes } from '../../api/queries';
+import { asking, Button, ProgressBar, QueueButton, TabView, showMenuAt } from '../../ui';
+import { BYPASSED, connect, disconnect, fits, inputSpecs, linkOf, move, MUTED, specType, xy, type NodeDef, type Workflow } from './doc';
+import { download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, stop } from './actions';
+import { deleteNodes, duplicate, targets, toggleMode } from './menus';
+import { ComfyNode, GroupNode, RerouteNode, typeColor, type NodeData } from './Nodes';
+import { NodeSearch } from './NodeSearch';
+import { canvas, edit, useCanvas } from './store';
+import s from './Canvas.module.css';
+
+const TITLE = 30;  // a workflow file's node position is below its title bar
+const nodeTypes = { comfy: ComfyNode, reroute: RerouteNode, group: GroupNode };
+type Defs = Record<string, NodeDef>;
+
+// ---------------------------------------------------------------- the workflow as React Flow's nodes and edges
+function build(wf: Workflow, picked: number[], prev: Node[]): Node[] {
+  const before = new Map(prev.map(n => [n.id, n]));
+  const groups: Node[] = (wf.groups ?? []).map((g, i) => {
+    const id = `g:${i}`, [x, y, w, h] = g.bounding, p = before.get(id);
+    const data = { title: g.title, color: g.color, w, h };
+    return p && p.position.x === x && p.position.y === y && JSON.stringify(p.data) === JSON.stringify(data) ? p
+      : { ...p, id, type: 'group', position: { x, y }, data, zIndex: -1, selectable: true };
+  });
+  const nodes = wf.nodes.map(n => {
+    const id = String(n.id), p = before.get(id), sel = picked.includes(n.id), [x, y] = xy(n.pos);
+    if (p && (p.data as NodeData).n === n && !!p.selected === sel) return p;
+    return { ...p, id, type: n.type === 'Reroute' ? 'reroute' : 'comfy', position: { x, y: y - TITLE }, data: { n }, selected: sel };
+  });
+  return [...groups, ...nodes];
+}
+
+function inputType(wf: Workflow, defs: Defs | undefined, node: string, handle: string): unknown {
+  const n = wf.nodes.find(x => String(x.id) === node), name = handle.slice(3);
+  const slot = n?.inputs?.find(x => x.name === name);
+  if (slot) return slot.type;
+  const spec = n && defs?.[n.type] && inputSpecs(defs[n.type]).find(([k]) => k === name)?.[1];
+  return spec ? specType(spec) : '*';
+}
+function wire(w: Workflow, c: Connection, defs: Defs | undefined) {
+  const to = w.nodes.find(n => String(n.id) === c.target);
+  return connect(w, +c.source, +c.sourceHandle!.slice(4), +c.target, c.targetHandle!.slice(3), to && defs?.[to.type]);
+}
+const outputType = (wf: Workflow, node: string, handle: string) => wf.nodes.find(x => String(x.id) === node)?.outputs?.[+handle.slice(4)]?.type;
+
+function Flow() {
+  const wf = useCanvas(c => c.wf), picked = useCanvas(c => c.picked), opened = useCanvas(c => c.opened);
+  const { data: info } = useCanvasNodes();
+  const defs = info?.nodes as unknown as Defs | undefined;
+  const rf = useReactFlow();
+  const [nodes, setNodes] = useState<Node[]>([]);
+  const [edgeSel, setEdgeSel] = useState<string[]>([]);
+  const wrap = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { setNodes(prev => build(wf, picked, prev)); }, [wf, picked]);
+  useEffect(() => { const t = setTimeout(() => rf.fitView({ padding: 0.1 }), 60); return () => clearTimeout(t); }, [opened, rf]);
+
+  const edges: Edge[] = useMemo(() => wf.links.map(linkOf).map(l => {
+    const to = wf.nodes.find(n => n.id === l[3]), name = to?.inputs?.[l[4]]?.name ?? '';
+    const off = to?.mode === MUTED || to?.mode === BYPASSED;
+    return { id: String(l[0]), source: String(l[1]), sourceHandle: `out:${l[2]}`, target: String(l[3]), targetHandle: `in:${name}`,
+      selected: edgeSel.includes(String(l[0])), style: { stroke: typeColor(l[5]), strokeWidth: 2, opacity: off ? 0.35 : 1 } };
+  }), [wf, edgeSel]);
+
+  // ---- moving, selecting, deleting
+  const onNodesChange = useCallback((changes: NodeChange[]) => {
+    setNodes(n => applyNodeChanges(changes, n));
+    const sel = changes.filter(c => c.type === 'select');
+    if (sel.length) {
+      const now = new Set(canvas().picked);
+      for (const c of sel) if (c.type === 'select' && !c.id.startsWith('g:')) { if (c.selected) now.add(+c.id); else now.delete(+c.id); }
+      canvas().set({ picked: [...now] });
+    }
+    const gone = changes.flatMap(c => c.type === 'remove' && !c.id.startsWith('g:') ? [+c.id] : []);
+    if (gone.length) deleteNodes(gone);
+  }, []);
+
+  const inGroup = useRef<{ group: number; start: [number, number]; nodes: [number, [number, number]][] } | null>(null);
+  const onNodeDragStart = useCallback((_: unknown, node: Node) => {
+    if (!node.id.startsWith('g:')) { inGroup.current = null; return; }
+    const i = +node.id.slice(2), g = canvas().wf.groups![i], [gx, gy, gw, gh] = g.bounding;
+    const inside = canvas().wf.nodes.filter(n => { const [x, y] = xy(n.pos); return x >= gx && y >= gy && x < gx + gw && y < gy + gh; });
+    inGroup.current = { group: i, start: [gx, gy], nodes: inside.map(n => [n.id, xy(n.pos)]) };
+  }, []);
+  const onNodeDrag = useCallback((_: unknown, node: Node) => {
+    const g = inGroup.current;
+    if (!g || node.id !== `g:${g.group}`) return;
+    const dx = node.position.x - g.start[0], dy = node.position.y - g.start[1], at = new Map(g.nodes);
+    setNodes(ns => ns.map(n => at.has(+n.id) ? { ...n, position: { x: at.get(+n.id)![0] + dx, y: at.get(+n.id)![1] + dy - TITLE } } : n));
+  }, []);
+  const onNodeDragStop = useCallback((_: unknown, _node: Node, dragged: Node[]) => {
+    const g = inGroup.current;
+    edit(w => {
+      let out = w;
+      for (const d of dragged) {
+        if (d.id.startsWith('g:')) {
+          const i = +d.id.slice(2), [, , gw, gh] = out.groups![i].bounding;
+          out = { ...out, groups: out.groups!.map((x, k) => k === i ? { ...x, bounding: [d.position.x, d.position.y, gw, gh] as [number, number, number, number] } : x) };
+          if (g && g.group === i) {
+            const dx = d.position.x - g.start[0], dy = d.position.y - g.start[1];
+            for (const [id, [x, y]] of g.nodes) if (!dragged.some(o => o.id === String(id))) out = move(out, id, [x + dx, y + dy]);
+          }
+        } else out = move(out, +d.id, [d.position.x, d.position.y + TITLE]);
+      }
+      return out;
+    });
+    inGroup.current = null;
+  }, []);
+
+  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+    const sel = changes.filter(c => c.type === 'select');
+    if (sel.length) setEdgeSel(cur => { const now = new Set(cur); for (const c of sel) if (c.type === 'select') { if (c.selected) now.add(c.id); else now.delete(c.id); } return [...now]; });
+    const gone = changes.flatMap(c => c.type === 'remove' ? [+c.id] : []);
+    if (gone.length) edit(w => gone.reduce(disconnect, w));
+  }, []);
+
+  // ---- wiring
+  const valid = useCallback((c: Connection | Edge) => !!c.sourceHandle && !!c.targetHandle && c.source !== c.target
+    && fits(outputType(canvas().wf, c.source, c.sourceHandle), inputType(canvas().wf, defs, c.target, c.targetHandle)), [defs]);
+  const onConnect = useCallback((c: Connection) => edit(w => wire(w, c, defs)), [defs]);
+  const reconnected = useRef(true);
+  const onReconnect = useCallback((old: Edge, c: Connection) => { reconnected.current = true; edit(w => wire(disconnect(w, +old.id), c, defs)); }, [defs]);
+  const onConnectEnd: OnConnectEnd = useCallback((e: MouseEvent | TouchEvent, st: FinalConnectionState) => {
+    if (st.isValid || st.toHandle || st.fromHandle?.type !== 'source' || !st.fromNode) return;
+    const p = 'changedTouches' in e ? e.changedTouches[0] : e, at = rf.screenToFlowPosition({ x: p.clientX, y: p.clientY });
+    const slot = +(st.fromHandle.id ?? 'out:0').slice(4), type = String(outputType(canvas().wf, st.fromNode.id, `out:${slot}`) ?? '*');
+    canvas().set({ search: { x: at.x, y: at.y, from: { node: +st.fromNode.id, slot, type } } });
+  }, [rf]);
+
+  // ---- dropping files and gallery images
+  const onDrop = (e: React.DragEvent) => {
+    const f = e.dataTransfer.files[0], uri = e.dataTransfer.getData('text/uri-list');
+    const img = /\/file\/(\d+)\//.exec(uri ?? '');
+    if (f || img) e.preventDefault();
+    if (f) void openFile(f); else if (img) void openImage(+img[1]);
+  };
+
+  return <div ref={wrap} className={s.flow} onDragOver={e => e.preventDefault()} onDrop={onDrop}
+    onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
+    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} colorMode="dark" minZoom={0.05} maxZoom={3} zoomOnDoubleClick={false}
+      onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop}
+      onConnect={onConnect} isValidConnection={valid} onConnectEnd={onConnectEnd}
+      edgesReconnectable onReconnectStart={() => { reconnected.current = false; }} onReconnect={onReconnect}
+      onReconnectEnd={(_, edge) => { if (!reconnected.current) edit(w => disconnect(w, +edge.id)); reconnected.current = true; }}
+      deleteKeyCode={['Delete', 'Backspace']} multiSelectionKeyCode={['Control', 'Meta', 'Shift']}>
+      <Background gap={20} size={1} color="#2a303a" />
+      <Controls showInteractive={false} />
+      <MiniMap position="top-right" pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />
+    </ReactFlow>
+    {!wf.nodes.length && <div className={s.empty}><span className="muted">Empty workflow</span>
+      <Button onClick={() => addNodeAt(rf.screenToFlowPosition(center(wrap.current)))}>Add node</Button></div>}
+  </div>;
+}
+
+const center = (el: HTMLElement | null) => { const r = el?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 3 } : { x: 300, y: 200 }; };
+const addNodeAt = (p: { x: number; y: number }) => canvas().set({ search: { x: p.x, y: p.y } });
+
+// ---------------------------------------------------------------- the toolbar
+async function openMenu(el: Element) {
+  const saved = await queryClient.fetchQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')), staleTime: 0 }).catch(() => [] as string[]);
+  showMenuAt(el, [
+    { label: 'New', run: openNew },
+    { label: 'From file...', title: 'JSON, or a PNG with a workflow', run: pickFile },
+    ...(saved.length ? ['-' as const, { h: 'Saved' }, ...saved.map(p => ({ label: p.replace(/\.json$/, ''), run: () => openSaved(p) }))] : []),
+  ]);
+}
+
+function RunState() {
+  const r = useCanvas(c => c.run), wf = useCanvas(c => c.wf);
+  const { data } = useCanvasNodes();
+  if (!r || r.state?.finished) return r?.state?.error ? <span className="bad">Failed: {r.state.error.message}</span> : null;
+  const st = r.state, n = st?.node ? wf.nodes.find(x => String(x.id) === st.node) : null;
+  const name = n ? n.title || (data?.nodes[n.type] as { display_name?: string } | undefined)?.display_name || n.type : st ? 'Starting' : 'Queued';
+  return <span className={s.state}>{name}{st?.progress && ` ${st.progress.value}/${st.progress.max}`}
+    <ProgressBar w={100} value={st?.progress ? 100 * st.progress.value / st.progress.max : 0} />
+    <Button tone="quiet" size="xs" onClick={stop}>Stop</Button></span>;
+}
+
+function Tools() {
+  const name = useCanvas(c => c.name), dirty = useCanvas(c => c.dirty), picked = useCanvas(c => c.picked.length);
+  const rf = useReactFlow();
+  return <>
+    <Button onClick={e => openMenu(e.currentTarget)}>Open</Button>
+    <Button onClick={save} disabled={!dirty && !!name}>Save</Button>
+    <Button onClick={saveAs}>Save as...</Button>
+    <Button onClick={download}>Download</Button>
+    <span className={s.sep} />
+    <Button onClick={() => addNodeAt(rf.screenToFlowPosition(center(document.querySelector(`.${s.flow}`))))}>Add node</Button>
+    <Button disabled={!picked} onClick={() => deleteNodes(targets())}>Delete</Button>
+    <span className={s.name} title={name ?? undefined}>{name?.replace(/\.json$/, '') ?? 'Unsaved workflow'}{dirty && <span className="acc"> •</span>}</span>
+    <span className={s.spacer} />
+    <RunState />
+    <QueueButton label="Run" minWidth={90} onQueue={front => void run(front)} />
+  </>;
+}
+
+// ---------------------------------------------------------------- keys (each also a control: the toolbar, a node's menu)
+function useKeys() {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (asking() || document.querySelector('.mantine-Modal-root')) return;
+      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+      const typing = (e.target as Element).closest?.('input, textarea, [contenteditable]');
+      if (mod && k === 's') { e.preventDefault(); void (e.shiftKey ? saveAs() : save()); }
+      else if (mod && e.key === 'Enter' || e.shiftKey && e.key === 'Enter' && !typing) { e.preventDefault(); void run(e.shiftKey); }
+      else if (typing) return;
+      else if (mod && k === 'm') { e.preventDefault(); toggleMode(targets(), MUTED); }
+      else if (mod && k === 'b') { e.preventDefault(); toggleMode(targets(), BYPASSED); }
+      else if (mod && k === 'd') { e.preventDefault(); duplicate(targets()); }
+      else if (mod && k === 'a') { e.preventDefault(); canvas().set({ picked: canvas().wf.nodes.map(n => n.id) }); }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+}
+
+export function CanvasView() {
+  useKeys();
+  return <ReactFlowProvider>
+    <TabView flush tools={<Tools />}><Flow /></TabView>
+    <NodeSearch />
+  </ReactFlowProvider>;
+}

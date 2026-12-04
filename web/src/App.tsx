@@ -8,6 +8,7 @@ import { QueueView } from './features/queue/QueueView';
 import { ModelsView } from './features/models/ModelsView';
 import { WorkflowsView } from './features/workflows/WorkflowsView';
 import { PromptsView } from './features/prompts/PromptsView';
+import { CanvasView } from './features/canvas/CanvasView';
 import { DetailPanel } from './features/detail/DetailPanel';
 import { LivePreview } from './features/preview/LivePreview';
 import { NewTask } from './features/gen/NewTask';
@@ -25,7 +26,7 @@ export function App() {
       <Header />
       <main className={s.main}>
         <ErrorBoundary key={tab} name="This tab">
-          {tab === 'gallery' ? <GalleryPage /> : tab === 'queue' ? <QueueView /> : tab === 'models' ? <ModelsView />
+          {tab === 'gallery' ? <GalleryPage /> : tab === 'canvas' ? <CanvasView /> : tab === 'queue' ? <QueueView /> : tab === 'models' ? <ModelsView />
             : tab === 'workflows' ? <WorkflowsView /> : <PromptsView />}
         </ErrorBoundary>
       </main>

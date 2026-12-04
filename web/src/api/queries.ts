@@ -58,6 +58,9 @@ export const useQueue = (params: QueueQuery, enabled: boolean) => useQuery({
 export const useModels = () => useQuery({ queryKey: ['models'], queryFn: () => ok(client.GET('/api/models')) });
 export const useWorkflows = () => useQuery({ queryKey: ['workflows'], queryFn: () => ok(client.GET('/api/workflows')) });
 export const useWorkflowFiles = (enabled: boolean) => useQuery({ queryKey: ['workflow-files'], queryFn: () => ok(client.GET('/api/workflows/files')), enabled });
+// the canvas: the engine's nodes (with the widgets the page makes for each) and its saved workflows
+export const useCanvasNodes = () => useQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
+export const useCanvasWorkflows = (enabled: boolean) => useQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')), enabled, staleTime: 0 });
 export const usePrompts = () => useQuery({ queryKey: ['prompts'], queryFn: () => ok(client.GET('/api/prompts')) });
 
 export const useGenTemplate = (p: TemplateQuery | null) => useQuery({

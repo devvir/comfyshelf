@@ -9,6 +9,7 @@ import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
 import { nameImages, saveAlias } from '../names/aliases';
 import { galleryItems } from './useGallery';
+import { openImage } from '../canvas/actions';
 import { neighbour, range, scrollToCard } from './nav';
 
 const indexOf = (id: number | null) => galleryItems().findIndex(x => x.id === id);
@@ -150,6 +151,7 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
       '-');
   }
   E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
+    ...(it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',

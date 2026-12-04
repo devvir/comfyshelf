@@ -1,0 +1,109 @@
+// What the canvas's controls do: open (a saved workflow, an image's, a file), save, save as, download, run
+// and follow the run node by node, stop.
+import { client, ok } from '../../api/client';
+import { queryClient } from '../../api/queries';
+import { ask, askText, toast, toastError } from '../../ui';
+import { ui } from '../../store/ui';
+import { afterRun, empty, type NodeDef, type Workflow } from './doc';
+import { readWorkflowFile } from './png';
+import { canvas, useCanvas } from './store';
+
+export const nodeDefs = () => queryClient.fetchQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
+
+async function letGo(): Promise<boolean> {
+  return !canvas().dirty || ask({ title: 'Discard unsaved changes?', message: canvas().name || 'Unsaved workflow', action: 'Discard', danger: true });
+}
+
+function show(wf: Workflow, name: string | null) {
+  const s = canvas();
+  s.set({ wf, name, dirty: false, picked: [], run: null, opened: s.opened + 1 });
+  ui().set({ tab: 'canvas' });
+}
+
+const tryOpen = async (load: () => Promise<unknown>, name: string | null) => {
+  if (!await letGo()) return;
+  try { show(await load() as Workflow, name); } catch (e) { toastError(e); }
+};
+
+export const openNew = () => tryOpen(async () => empty(), null);
+export const openSaved = (path: string) => tryOpen(() => ok(client.GET('/api/canvas/workflow', { params: { query: { path } } })), path);
+export const openImage = (iid: number) => tryOpen(() => ok(client.GET('/api/canvas/image/{iid}', { params: { path: { iid } } })), null);
+export const openFile = (f: File) => tryOpen(async () => ok(client.POST('/api/canvas/open', { body: { data: await readWorkflowFile(f) } })), null);
+
+/** Pick a file (a workflow's JSON, or a PNG that carries one) and open it. */
+export function pickFile() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json,.png,image/png';
+  input.onchange = () => { const f = input.files?.[0]; if (f) void openFile(f); };
+  input.click();
+}
+
+async function saveTo(path: string) {
+  try {
+    await ok(client.PUT('/api/canvas/workflow', { body: { path, workflow: canvas().wf as unknown as Record<string, unknown> } }));
+    const name = path.endsWith('.json') ? path : path + '.json';
+    canvas().set({ name, dirty: false });
+    queryClient.invalidateQueries({ queryKey: ['canvas-workflows'] });
+    toast(`Saved ${name}`);
+  } catch (e) { toastError(e); }
+}
+
+export async function saveAs() {
+  const path = await askText({ title: 'Save workflow as', action: 'Save', input: { label: 'Name', value: canvas().name || 'untitled.json' } });
+  if (!path) return;
+  const exists = (await queryClient.fetchQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')) }).catch((): string[] => []))
+    .includes(path.endsWith('.json') ? path : path + '.json');
+  if (exists && path !== canvas().name && !await ask({ title: 'Replace it?', message: path, action: 'Replace', danger: true })) return;
+  await saveTo(path);
+}
+
+export const save = () => { const n = canvas().name; return n ? saveTo(n) : saveAs(); };
+
+export function download() {
+  const { wf, name } = canvas();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(wf, null, 2)], { type: 'application/json' }));
+  a.download = (name?.split('/').pop() || 'workflow.json');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------------------------------------------------------------- running
+let polling = 0;
+
+async function follow(pid: string) {
+  const me = ++polling;
+  for (;;) {
+    if (me !== polling || canvas().run?.pid !== pid) return;
+    try {
+      const state = await ok(client.GET('/api/canvas/run/{prompt_id}', { params: { path: { prompt_id: pid } } }));
+      if (canvas().run?.pid !== pid) return;
+      canvas().set({ run: { pid, state } });
+      if (state.finished) {
+        if (state.error) toastError(new Error(state.error.message || 'The run failed'));
+        return;
+      }
+    } catch (e) { toastError(e); return; }
+    await new Promise(r => setTimeout(r, 500));
+  }
+}
+
+export async function run(front = false) {
+  try {
+    const sent = canvas().wf;
+    const { prompt_id } = await ok(client.POST('/api/canvas/run', { body: { workflow: sent as unknown as Record<string, unknown>, front } }));
+    const { nodes, widgets } = await nodeDefs();
+    // the page moves "control after generate" values on once queued (a new seed for the next run)
+    const s = canvas(), next = afterRun(s.wf, nodes as unknown as Record<string, NodeDef>, widgets);
+    s.set({ wf: next, dirty: s.dirty || next !== s.wf && JSON.stringify(next) !== JSON.stringify(s.wf), run: { pid: prompt_id, state: null } });
+    void follow(prompt_id);
+  } catch (e) { toastError(e); }
+}
+
+export async function stop() {
+  const pid = canvas().run?.pid;
+  if (pid) try { await ok(client.POST('/api/comfy/interrupt', { body: { prompt_id: pid } })); } catch (e) { toastError(e); }
+}
+
+export const running = () => { const r = useCanvas.getState().run; return !!r && !r.state?.finished; };

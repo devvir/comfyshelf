@@ -8,7 +8,7 @@ import { queryClient } from '../../api/queries';
 import { useJobToasts, LABEL } from './jobs';
 import s from './Header.module.css';
 
-const TABS: [Tab, string][] = [['gallery', 'Gallery'], ['queue', 'Queue'], ['models', 'Models'], ['workflows', 'Workflows'], ['prompts', 'Prompts']];
+const TABS: [Tab, string][] = [['gallery', 'Gallery'], ['canvas', 'Canvas'], ['queue', 'Queue'], ['models', 'Models'], ['workflows', 'Workflows'], ['prompts', 'Prompts']];
 
 export async function runJob(name: string, dryRun = false) {
   try {
