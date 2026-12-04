@@ -83,8 +83,27 @@ export function instance(wf: Workflow, def: Workflow, pos: [number, number], id:
   };
 }
 
-/** The value index of an instance's input (inputs with a widget keep their values in order), or -1. */
-export const widgetIndex = (n: WfNode, input: number) => n.inputs?.[input]?.widget ? n.inputs.slice(0, input).filter(i => i.widget).length : -1;
+/** A subgraph's input k sets a widget inside (it shows as a widget on its instances). */
+export function setsWidget(def: Workflow, k: number): boolean {
+  return def.links.map(linkOf).some(l => l[1] === SUB_IN && l[2] === k && !!def.nodes.find(n => n.id === l[3])?.inputs?.[l[4]]?.widget);
+}
+
+/** An instance's widget values, as the page keeps them: in the order of properties.proxyWidgets ([node id,
+ * widget]; "-1": the instance's own input), else in the order of the subgraph's inputs that set a widget.
+ * Each: the value's place, its label, the subgraph input (by name) or the inner node it sets. */
+export interface Promoted { index: number; name: string; input: string | null; node: number | null }
+export function promoted(n: WfNode, def: Workflow): Promoted[] {
+  const proxies = n.properties?.proxyWidgets;
+  if (Array.isArray(proxies) && proxies.length)
+    return (proxies as [string | number, string][]).map(([id, name], index) => String(id) === '-1'
+      ? { index, name, input: name, node: null } : { index, name, input: null, node: Number(id) });
+  const out: Promoted[] = [];
+  (def.inputs ?? []).forEach((io, k) => { if (setsWidget(def, k)) out.push({ index: out.length, name: io.name, input: io.name, node: null }); });
+  return out;
+}
+
+/** An instance's socket for a subgraph input (instances list an input only once it's linked or added here). */
+const hostSlot = (n: WfNode, name: string) => (n.inputs ?? []).findIndex(i => i.name === name);
 
 /** The inner input a subgraph input feeds first: (node, input name), for its spec and current value. */
 export function innerTarget(def: Workflow, k: number): { node: WfNode; input: string } | null {
@@ -109,6 +128,8 @@ export function addIO(wf: Workflow, defId: string, kind: 'inputs' | 'outputs', n
       : {
         ...n, inputs: [...(n.inputs ?? []), { name: unique, type, link: null, ...(widget && { widget: { name: unique } }) }],
         ...(widget && { widgets_values: [...(Array.isArray(n.widgets_values) ? n.widgets_values : []), widget.value] }),
+        ...(widget && Array.isArray(n.properties?.proxyWidgets) && n.properties.proxyWidgets.length
+          && { properties: { ...n.properties, proxyWidgets: [...n.properties.proxyWidgets as unknown[], ['-1', unique]] } }),
       }),
   }));
   return [out, k];
@@ -116,7 +137,7 @@ export function addIO(wf: Workflow, defId: string, kind: 'inputs' | 'outputs', n
 
 /** A subgraph's input or output taken away, with its links inside and on every instance. */
 export function removeIO(wf: Workflow, defId: string, kind: 'inputs' | 'outputs', k: number): Workflow {
-  const def = definitions(wf).get(defId)!, io = kind === 'inputs' ? SUB_IN : SUB_OUT;
+  const def = definitions(wf).get(defId)!, io = kind === 'inputs' ? SUB_IN : SUB_OUT, name = def[kind]?.[k]?.name ?? '';
   const inner = def.links.map(linkOf).flatMap((l): WfLink[] => {
     const at = io === SUB_IN ? l[1] === SUB_IN && l[2] : l[3] === SUB_OUT && l[4];
     if (at === k) return [];
@@ -125,18 +146,23 @@ export function removeIO(wf: Workflow, defId: string, kind: 'inputs' | 'outputs'
   });
   let out = putDef(wf, relink({ ...def, [kind]: (def[kind] ?? []).filter((_, i) => i !== k), links: withLinks(def, inner) }));
   out = eachGraph(out, g => {
-    const ids = new Set(g.nodes.filter(n => n.type === defId).map(n => n.id));
-    if (!ids.size) return g;
+    const insts = g.nodes.filter(n => n.type === defId);
+    if (!insts.length) return g;
+    const slot = new Map(insts.map(n => [n.id, kind === 'inputs' ? hostSlot(n, name) : k]));  // the instance's own place for it
     const ls = g.links.map(linkOf).flatMap((l): WfLink[] => {
-      if (kind === 'inputs' && ids.has(l[3])) return l[4] === k ? [] : [l[4] > k ? [l[0], l[1], l[2], l[3], l[4] - 1, l[5]] : l];
-      if (kind === 'outputs' && ids.has(l[1])) return l[2] === k ? [] : [l[2] > k ? [l[0], l[1], l[2] - 1, l[3], l[4], l[5]] : l];
-      return [l];
+      const at = kind === 'inputs' ? slot.get(l[3]) : slot.get(l[1]);
+      if (at == null || at < 0) return [l];
+      if (kind === 'inputs') return l[4] === at ? [] : [l[4] > at ? [l[0], l[1], l[2], l[3], l[4] - 1, l[5]] : l];
+      return l[2] === at ? [] : [l[2] > at ? [l[0], l[1], l[2] - 1, l[3], l[4], l[5]] : l];
     });
     const nodes = g.nodes.map(n => {
-      if (!ids.has(n.id)) return n;
+      if (!slot.has(n.id)) return n;
       if (kind === 'outputs') return { ...n, outputs: n.outputs?.filter((_, i) => i !== k) };
-      const wi = widgetIndex(n, k), values = Array.isArray(n.widgets_values) ? n.widgets_values.filter((_, i) => i !== wi) : n.widgets_values;
-      return { ...n, inputs: n.inputs?.filter((_, i) => i !== k), widgets_values: values };
+      const p = promoted(n, def).find(x => x.input === name), at = slot.get(n.id)!;
+      const values = p && Array.isArray(n.widgets_values) ? n.widgets_values.filter((_, i) => i !== p.index) : n.widgets_values;
+      const proxies = Array.isArray(n.properties?.proxyWidgets) ? (n.properties!.proxyWidgets as unknown[]).filter((_, i) => i !== p?.index) : undefined;
+      return { ...n, inputs: at >= 0 ? n.inputs?.filter((_, i) => i !== at) : n.inputs, widgets_values: values,
+        ...(proxies && { properties: { ...n.properties, proxyWidgets: proxies } }) };
     });
     return relink({ ...g, nodes, links: withLinks(g, ls) });
   });
@@ -227,18 +253,20 @@ export function unpack(wf: Workflow, path: number[], instId: number, widgetAt: (
   });
   const gl = g.links.map(linkOf), dl = def.links.map(linkOf), out: WfLink[] = gl.filter(l => l[1] !== instId && l[3] !== instId);
   for (const l of dl) if (l[1] !== SUB_IN && l[3] !== SUB_OUT) out.push([++link, ids.get(l[1])!, l[2], ids.get(l[3])!, l[4], l[5]]);
-  (def.inputs ?? []).forEach((_, k) => {
-    const src = gl.find(l => l[3] === instId && l[4] === k), wi = widgetIndex(inst, k);
+  const values = Array.isArray(inst.widgets_values) ? inst.widgets_values : [], kept = promoted(inst, def);
+  const put = (node: WfNode | undefined, name: string | undefined, v: unknown) => {
+    const at = node && name ? widgetAt(node, name) : -1;
+    if (node && at >= 0 && Array.isArray(node.widgets_values) && v !== undefined) node.widgets_values[at] = v;
+  };
+  (def.inputs ?? []).forEach((io, k) => {
+    const slot = hostSlot(inst, io.name), src = gl.find(l => l[3] === instId && l[4] === slot), p = kept.find(x => x.input === io.name);
     for (const l of dl.filter(x => x[1] === SUB_IN && x[2] === k)) {
       const to = ids.get(l[3])!;
       if (src) out.push([++link, src[1], src[2], to, l[4], l[5]]);
-      else if (wi >= 0 && Array.isArray(inst.widgets_values) && wi < inst.widgets_values.length) {
-        const node = made.find(n => n.id === to)!, name = node.inputs?.[l[4]]?.widget?.name ?? node.inputs?.[l[4]]?.name;
-        const at = name ? widgetAt(node, name) : -1;
-        if (at >= 0 && Array.isArray(node.widgets_values)) node.widgets_values[at] = inst.widgets_values[wi];
-      }
+      else if (p) { const node = made.find(n => n.id === to); put(node, node?.inputs?.[l[4]]?.widget?.name ?? node?.inputs?.[l[4]]?.name, values[p.index]); }
     }
   });
+  for (const p of kept) if (p.node != null) put(made.find(n => n.id === ids.get(p.node!)), p.name, values[p.index]);  // a widget inside, set on the instance
   (def.outputs ?? []).forEach((_, k) => {
     const src = dl.find(l => l[3] === SUB_OUT && l[4] === k);
     if (!src || src[1] === SUB_IN) return;

@@ -246,3 +246,16 @@ def test_a_dynamic_combos_widgets_follow_its_choice():
     keys = [o["key"] for o in d["input"]["required"]["resize_type"][1]["options"]]
     other = next(k for k in keys if [w["name"] for w in widgets(d, [k])] != first)
     assert [w["name"] for w in widgets(d, [other])][0] == "resize_type"
+
+
+def test_an_instances_own_values_as_the_page_keeps_them():
+    """Its inputs that set a widget may be left out of its inputs (the page saves only linked ones); its values
+    follow properties.proxyWidgets when it has them: "-1" its own input, else a widget of a node inside."""
+    wf = subgraph_workflow()
+    inst = next(n for n in wf["nodes"] if n["id"] == 10)
+    inst["inputs"] = [i for i in inst["inputs"] if i["name"] != "seed"]
+    assert strip(to_api(wf, defs, Red()))["10:3"]["inputs"]["seed"] == 42  # by the subgraph's widget inputs
+    inst["properties"] = {"proxyWidgets": [["-1", "seed"], ["3", "steps"]]}
+    inst["widgets_values"] = [77, 9]
+    ks = strip(to_api(wf, defs, Red()))["10:3"]["inputs"]
+    assert (ks["seed"], ks["steps"]) == (77, 9)

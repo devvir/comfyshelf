@@ -8,7 +8,7 @@ import { Button, IconButton, showMenuAt, TextArea, toastError } from '../../ui';
 import { BYPASSED, DYNAMIC_COMBO, inputSpecs, layoutOf, linkOf, MUTED, setNode, setValue, setWidget, specOpts, specType, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type SubIO, type WfNode, type Workflow } from './doc';
 import { edit, useCanvas, type CanvasState } from './store';
 import { enter, groupMenu, ioMenu, nodeMenu } from './menus';
-import { definitions, ioSpec, widgetIndex } from './subgraph';
+import { definitions, ioSpec, promoted, type Promoted } from './subgraph';
 import { pickUpload, uploadFile } from './actions';
 import { ControlField, PlainField, SpecField } from './Widget';
 import s from './Canvas.module.css';
@@ -188,19 +188,28 @@ const nodeWidth = (n: WfNode) => Math.max(160, wh(n.size)[0]);
 function SubgraphNode({ n, sub, selected }: { n: WfNode; sub: Workflow; selected?: boolean }) {
   const { data: info } = useCanvasNodes();
   const defs = info?.nodes as unknown as Record<string, NodeDef> | undefined;
-  const ins = n.inputs ?? [], values = Array.isArray(n.widgets_values) ? n.widgets_values : [];
+  const values = Array.isArray(n.widgets_values) ? n.widgets_values : [], kept = promoted(n, sub);
+  const asWidget = new Set(kept.flatMap(p => p.input ? [p.input] : []));
+  const linked = new Set((n.inputs ?? []).filter(x => x.link != null).map(x => x.name));
+  const specOf = (p: Promoted) => {
+    if (p.input) return ioSpec(sub, (sub.inputs ?? []).findIndex(y => y.name === p.input), defs, info?.widgets);
+    const inner = sub.nodes.find(x => x.id === p.node), d = inner && defs?.[inner.type];
+    if (!inner || !d) return null;
+    const layout = layoutOf(d, Array.isArray(inner.widgets_values) ? inner.widgets_values : null, info?.widgets[inner.type] ?? []);
+    const at = layout.findIndex(w => w.name === p.name), spec = layout[at]?.spec;
+    return spec ? { spec, value: Array.isArray(inner.widgets_values) ? inner.widgets_values[at] : undefined } : null;
+  };
   return <Frame n={n} selected={selected} extra={s.subgraphNode}>
     <Head n={n} title={n.title || sub.name || 'Subgraph'} />
-    <Sockets ins={ins.filter(i => !i.widget)} outs={n.outputs ?? []} />
-    {ins.map((x, k) => {
-      if (!x.widget) return null;
-      const io = ioSpec(sub, (sub.inputs ?? []).findIndex(y => y.name === x.name), defs, info?.widgets), wi = widgetIndex(n, k);
-      return <div key={k} className={s.widget}>
-        <Socket kind="in" id={`in:${x.name}`} type={x.type} />
-        <label title={x.name}>{x.label as string || x.name}</label>
-        {x.link != null ? <span className="muted">linked</span>
-          : io ? <SpecField name={x.name} spec={io.spec} value={values[wi] ?? io.value} onChange={set(n.id, wi)} />
-          : <PlainField name={x.name} value={values[wi]} onChange={set(n.id, wi)} />}
+    <Sockets ins={(n.inputs ?? []).filter(i => !asWidget.has(i.name))} outs={n.outputs ?? []} />
+    {kept.map(p => {
+      const io = specOf(p), type = (sub.inputs ?? []).find(y => y.name === p.input)?.type ?? (io ? specType(io.spec) : '*');
+      return <div key={p.index} className={s.widget}>
+        {p.input && <Socket kind="in" id={`in:${p.input}`} type={type} />}
+        <label title={p.name}>{p.name}</label>
+        {p.input && linked.has(p.input) ? <span className="muted">linked</span>
+          : io ? <SpecField name={p.name} spec={io.spec} value={values[p.index] ?? io.value} onChange={set(n.id, p.index)} />
+          : <PlainField name={p.name} value={values[p.index]} onChange={set(n.id, p.index)} />}
       </div>;
     })}
     <div className={s.widget}><span /><Button className="nodrag" size="compact-xs" onClick={() => enter(n.id)}>Open</Button></div>

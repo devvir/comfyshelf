@@ -199,6 +199,60 @@ def subgraphs(wf: dict) -> dict[str, dict]:
     return out
 
 
+def _sets_widget(sub: dict, k: int) -> bool:
+    """A subgraph's input k feeds a widget inside (an input with a widget): it shows as a widget on instances."""
+    inner = {n["id"]: n for n in sub.get("nodes") or []}
+    for l in _links(sub).values():
+        if l["origin_id"] == SUB_IN and l["origin_slot"] == k:
+            slots = (inner.get(l["target_id"]) or {}).get("inputs") or []
+            if l["target_slot"] < len(slots) and slots[l["target_slot"]].get("widget"):
+                return True
+    return False
+
+
+def _promoted(n: dict, sub: dict, values: list) -> tuple[dict, dict]:
+    """An instance's widget values: by subgraph input name, and by inner node id and widget. The page keeps them
+    in the order of properties.proxyWidgets ([node id, widget]; "-1": the instance's own input), or else in the
+    order of the subgraph's inputs that set a widget."""
+    by_input: dict = {}
+    inner: dict[str, dict] = {}
+    proxies = (n.get("properties") or {}).get("proxyWidgets")
+    if isinstance(proxies, list) and proxies:
+        for i, p in enumerate(proxies):
+            if i >= len(values) or values[i] is None or not isinstance(p, list) or len(p) < 2:
+                continue
+            if str(p[0]) == "-1":
+                by_input[p[1]] = values[i]
+            else:
+                inner.setdefault(str(p[0]), {})[p[1]] = values[i]
+        return by_input, inner
+    for k, s in enumerate(sub.get("inputs") or []):
+        at = promoted_index(sub, k)
+        if 0 <= at < len(values) and values[at] is not None:
+            by_input[s.get("name")] = values[at]
+    return by_input, inner
+
+
+def _with_promoted(n: dict, sub: dict, own: dict) -> list:
+    """A nested instance's widget values with some set from the instance holding it."""
+    values = list(n.get("widgets_values") or []) if isinstance(n.get("widgets_values"), list) else []
+    proxies = (n.get("properties") or {}).get("proxyWidgets")
+    places = ([(i, p[1]) for i, p in enumerate(proxies) if isinstance(p, list) and len(p) > 1] if isinstance(proxies, list) and proxies
+              else [(promoted_index(sub, k), s.get("name")) for k, s in enumerate(sub.get("inputs") or [])])
+    for i, name in places:
+        if i >= 0 and name in own:
+            values += [None] * (i + 1 - len(values))
+            values[i] = own[name]
+    return values
+
+
+def promoted_index(sub: dict, k: int) -> int:
+    """Where an instance keeps the value of the subgraph's input k (-1: not a widget)."""
+    if not _sets_widget(sub, k):
+        return -1
+    return sum(1 for i in range(k) if _sets_widget(sub, i))
+
+
 def flatten(wf: dict) -> dict:
     """The workflow with its subgraphs opened up, as ComfyUI's page runs them: each instance's nodes in its
     place (ids "instance:node", nested the same way), its inputs and outputs as reroutes in between (an input
@@ -208,7 +262,7 @@ def flatten(wf: dict) -> dict:
     links: list[dict] = []
     ids = iter(range(1, 1 << 62))
 
-    def scope(w: dict, path: tuple, host: str | None, chain: tuple) -> None:
+    def scope(w: dict, path: tuple, host: str | None, chain: tuple, overrides: dict | None = None) -> None:
         P = lambda nid: ":".join([*path, str(nid)])  # noqa: E731
         lk = _links(w)
         flat = {lid: next(ids) for lid in lk}
@@ -228,6 +282,14 @@ def flatten(wf: dict) -> dict:
 
         for n in w.get("nodes") or []:
             sub = opened.get(n["id"])
+            own = (overrides or {}).get(str(n["id"]))
+            if own and sub is None:  # this instance's own value for one of the node's widgets (promoted onto it)
+                if n["type"] == "PrimitiveNode":
+                    n = {**n, "widgets_values": [own.get("value", (n.get("widgets_values") or [None])[0]), *(n.get("widgets_values") or [])[1:]]}
+                else:
+                    n = {**n, "_set": {**n.get("_set", {}), **own}}
+            elif own:
+                n = {**n, "widgets_values": _with_promoted(n, sub, own)}
             if sub is None:
                 nodes.append({**n, "id": P(n["id"]), "inputs": relink(n.get("inputs"), False), "outputs": relink(n.get("outputs"), True),
                               "_order": (*chain, n.get("order", 0))})
@@ -235,23 +297,21 @@ def flatten(wf: dict) -> dict:
             if sub["id"] in [c for c in chain if isinstance(c, str)]:
                 raise CanvasError(f"subgraph {sub.get('name') or sub['id']} holds itself")
             me, ins = P(n["id"]), n.get("inputs") or []
-            widget_of, k = {}, 0
-            for i, s in enumerate(ins):  # an instance keeps the values of its inputs that have a widget, in order
-                if s.get("widget"):
-                    widget_of[i], k = k, k + 1
             values = n.get("widgets_values") if isinstance(n.get("widgets_values"), list) else []
+            by_input, inner = _promoted(n, sub, values)
             for i, s in enumerate(sub.get("inputs") or []):
-                j = next((x for x, h in enumerate(ins) if h.get("name") == s.get("name")), i if i < len(ins) else None)
-                host_in = ins[j] if j is not None else {}
+                # the instance lists an input when linked (the page leaves out the others); its value, if the input
+                # sets a widget inside, is in its widgets_values by the order of such inputs in the subgraph
+                host_in = next((h for h in ins if h.get("name") == s.get("name")), {})
                 io = {"id": f"{me}:in:{i}", "type": "Reroute", "mode": 0, "_io": True, "inputs": [{"name": "", "type": s.get("type"), "link": None}],
                       "outputs": [{"name": "", "type": s.get("type"), "links": []}], "_order": (*chain, n.get("order", 0), "")}
-                if host_in.get("link") is None and j in widget_of and widget_of[j] < len(values):
-                    io["_value"] = values[widget_of[j]]
+                if host_in.get("link") is None and by_input.get(s.get("name")) is not None:
+                    io["_value"] = by_input[s.get("name")]
                 nodes.append(io)
             for i, s in enumerate(sub.get("outputs") or []):
                 nodes.append({"id": f"{me}:out:{i}", "type": "Reroute", "mode": 0, "_io": True, "inputs": [{"name": "", "type": s.get("type"), "link": None}],
                               "outputs": [{"name": "", "type": s.get("type"), "links": []}], "_order": (*chain, n.get("order", 0), "~")})
-            scope(sub, (*path, str(n["id"])), me, (*chain, n.get("order", 0), sub["id"]))
+            scope(sub, (*path, str(n["id"])), me, (*chain, n.get("order", 0), sub["id"]), inner)
 
         for l in lk.values():
             o, t = l["origin_id"], l["target_id"]
