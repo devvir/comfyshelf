@@ -4,7 +4,8 @@ What a successful build used is copied to DATA_DIR/engine/built/: what the engin
 
 It also brings in a ComfyUI install (the Manager's Import): GET /import?folder= says what that would do, POST /import
 does it. Both run ./shelf import on this machine itself (in a container that sees its whole disk, as you), so paths
-are yours and models are hard-linked where they can be; then the containers whose folders changed are restarted."""
+are yours and models are hard-linked where they can be; then, if it now uses folders where they are, the API and the
+engine start again with them."""
 import json
 import os
 import re
@@ -72,6 +73,11 @@ def on_host(*args: str, env: dict[str, str] | None = None) -> list[str]:
             f"--userspec={user}", f"--groups={os.environ.get('DOCKER_GID', '0')}", "/host", "/bin/sh", "-c", SHELL, "sh", os.getcwd(), *args]
 
 
+def folders() -> list[str]:
+    env = Path(".env").read_text() if Path(".env").exists() else ""
+    return [m.group(0) for m in re.finditer(r"^(MODELS_DIR|LIBRARY_DIR)=.*$", env, re.M)]
+
+
 def folder_ok(f: str) -> bool:
     return f.startswith("/") and "\0" not in f and "\n" not in f and not re.search(r"(^|/)\.\.(/|$)", f)
 
@@ -87,10 +93,11 @@ def check(folder: str) -> dict:
 def bring_in(folder: str, models: str, images: str) -> None:
     try:
         state["step"] = "bringing in"
+        before = folders()
         ok = stream(on_host("import", folder, env={"SHELF_MODELS": models, "SHELF_IMAGES": images}))
-        if ok:
+        if ok and folders() != before:   # models or images now used where they are: the API and the engine mount them
             state["step"] = "restarting"
-            ok = run("up", "-d")   # the containers whose folders changed (models, images) start again with them
+            ok = run("up", "-d", "--no-deps", "api", "engine")   # never all: compose would recreate this container too
         state["ok"] = ok
     except Exception as e:  # noqa: BLE001
         log.append(f"builder: {e}")

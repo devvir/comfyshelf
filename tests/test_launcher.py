@@ -192,4 +192,4 @@ exit 0
     env = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
     assert env["MODELS_DIR"] == str(cui / "models") and env["IMPORTED"] == str(cui)
     ran = calls.read_text().splitlines()
-    assert "--userspec=1000:1000" in ran[0] and "-v /:/host" in ran[0] and ran[-1] == "compose up -d"
+    assert "--userspec=1000:1000" in ran[0] and "-v /:/host" in ran[0] and ran[-1] == "compose up -d --no-deps api engine"
