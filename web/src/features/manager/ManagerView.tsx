@@ -7,6 +7,7 @@ import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useRele
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, Segmented, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
 import { ModelSearch } from './ModelSearch';
+import { ui, useUi } from '../../store/ui';
 import { BuildLog, task } from './BuildLog';
 import { addPack, addPackByUrl, apply, bringIn, cancelDownload, download, freeMemory, removePack, setRelease, short, updatePack } from './actions';
 import { useQuery } from '@tanstack/react-query';
@@ -164,7 +165,8 @@ function EngineLog({ opened, onClose }: { opened: boolean; onClose: () => void }
 }
 
 export function ManagerView() {
-  const [tab, setTab] = useState<Section>('packs'), [log, setLog] = useState(false);
+  const tab = useUi(u => u.managerTab) as Section, setTab = (t: Section) => ui().set({ managerTab: t });
+  const [log, setLog] = useState(false);
   const { data: build } = useBuild();
   const { data: e } = useEngine(!!build?.running);
   const running = !!build?.running;

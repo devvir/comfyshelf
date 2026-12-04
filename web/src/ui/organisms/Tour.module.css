@@ -1,0 +1,6 @@
+.ring { position: fixed; z-index: 500; border: 2px solid var(--cs-acc); border-radius: 10px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45), 0 0 18px rgba(255, 170, 40, .5); transition: all .2s ease; }
+.card { position: fixed; z-index: 501; width: 320px; padding: 14px 16px; border-radius: 12px; background: var(--cs-panel, #161b23);
+  border: 1px solid #2a303a; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); transition: left .2s ease, top .2s ease; }
+.card p { margin: 6px 0 12px; color: var(--cs-muted); font-size: 13px; line-height: 1.45; }
+.count { color: var(--cs-muted); font-size: 12px; }

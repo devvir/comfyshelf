@@ -259,3 +259,17 @@ def test_an_instances_own_values_as_the_page_keeps_them():
     inst["widgets_values"] = [77, 9]
     ks = strip(to_api(wf, defs, Red()))["10:3"]["inputs"]
     assert (ks["seed"], ks["steps"]) == (77, 9)
+
+
+def test_shipped_templates_make_valid_jobs():
+    """Every template ComfyShelf ships (templates/) converts to a job the engine accepts (its models aside)."""
+    from app import graph
+    files = sorted((Path(__file__).parent.parent / "templates").rglob("*.json"))
+    assert files
+    for f in files:
+        job = to_api(json.loads(f.read_text()), defs)
+        problems = [p for p in graph.check(job, defs) if "not in" not in p and "ckpt_name" not in p]
+        assert not problems, (f.name, problems)
+    job = to_api(json.loads((files[0]).read_text()), defs)
+    ks = next(n for n in job.values() if n["class_type"] == "KSampler")["inputs"]
+    assert (ks["steps"], ks["cfg"], ks["sampler_name"], ks["scheduler"]) == (25, 7, "dpmpp_2m", "karras") and isinstance(ks["model"], list)

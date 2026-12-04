@@ -7,3 +7,4 @@ export { ContextMenuHost, showMenu, showMenuAt, menuOpen, closeMenu, type MenuEn
 export { SelectionBar, type BarAction } from './SelectionBar';
 export { Zoomable, type ZoomApi } from './Zoomable';
 export { ErrorBoundary } from './ErrorBoundary';
+export { Tour, type TourStep } from './Tour';

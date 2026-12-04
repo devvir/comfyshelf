@@ -48,6 +48,8 @@ export async function saveAsTemplate() {
     toast(`${name}: in Templates, under Yours`);
   } catch (e) { toastError(e); }
 }
+/** A workflow (as files have it) on the canvas. */
+export const openData = (data: unknown) => tryOpen(async () => ok(client.POST('/api/canvas/open', { body: { data: data as Record<string, never> } })), null);
 export const openFile = (f: File) => tryOpen(async () => ok(client.POST('/api/canvas/open', { body: { data: await readWorkflowFile(f) } })), null);
 
 /** Pick a file (a workflow's JSON, or a PNG that carries one) and open it. */

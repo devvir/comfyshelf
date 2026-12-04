@@ -16,6 +16,8 @@ export default defineConfig({
     channel: process.env.PW_CHANNEL || undefined,
     viewport: { width: 1440, height: 900 },
     trace: 'retain-on-failure',
+    // a returning visitor's page (on the gallery); a first visit (Start) is tested on its own (start.spec.ts)
+    storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${WEB}`, localStorage: [{ name: 'comfyshelf', value: '{"state":{"tab":"gallery"},"version":0}' }] }] },
     screenshot: 'only-on-failure',
   },
   webServer: [

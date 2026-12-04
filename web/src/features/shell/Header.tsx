@@ -30,7 +30,7 @@ export function Header() {
     <header className={s.header}>
       <h1 className={s.brand}>ComfyShelf</h1>
       <nav className={s.tabs} role="tablist">
-        {TABS.map(({ id, label, Badge }) => <button key={id} role="tab" className={s.tab} aria-selected={tab === id} onClick={() => set({ tab: id })}>
+        {TABS.map(({ id, label, Badge }) => <button key={id} role="tab" data-tab={id} className={s.tab} aria-selected={tab === id} onClick={() => set({ tab: id })}>
           {label}{Badge && <Badge />}
         </button>)}
       </nav>

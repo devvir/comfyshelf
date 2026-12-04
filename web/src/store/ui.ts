@@ -25,6 +25,7 @@ export interface UiState {
   openCats: string[]; openGroups: string[]; openPromptGroups: string[];
   shutDetail: string[];                           // side panel groups closed
   modelsTab: 'denoisers' | 'loras' | 'others';
+  managerTab: string;                             // the Manager's section
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   set: (p: Partial<UiState>) => void;
 }
@@ -33,13 +34,13 @@ const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? 
   .filter(a => AXES.some(([x]) => x === a)).slice(0, MAX_AXES) as string[];
 
 export const useUi = create<UiState>()(persist(set => ({
-  tab: 'gallery',
+  tab: 'start',
   f: {}, q: '', meta: 'with', starsby: '', seeds: '',
   mode: 'gallery', x: ['model'], y: ['seed'], axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'new', thumb: 200,
   side: 300, dw: 980, mw: 340, pvw: 300,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
-  modelsTab: 'denoisers',
+  modelsTab: 'denoisers', managerTab: 'packs',
   qq: '', qgroup: '', qsort: '', qdesc: false,
   set: p => set(p),
 }), {
