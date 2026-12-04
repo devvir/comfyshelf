@@ -130,3 +130,66 @@ def test_on_another_disk_it_copies_unless_told_to_use_them_in_place(project, tmp
     copy = data / "models/loras/style.safetensors"
     assert copy.read_bytes() == b"y" * 100 and copy.stat().st_ino != (cui / "models/loras/style.safetensors").stat().st_ino
     assert "another disk" in said and "1 copied" in said
+
+
+def test_the_pages_choice_uses_them_in_place(project, tmp_path):
+    cui = comfyui(tmp_path)
+    said, env = run_import(project, cui, SHELF_NO_LINKS="1", SHELF_MODELS="use", SHELF_IMAGES="copy")
+    assert env["MODELS_DIR"] == str(cui / "models") and env["LIBRARY_DIR"] == str(Path(env["DATA_DIR"]) / "library")
+    assert "another disk" not in said  # nothing asked
+
+
+def check(project, folder, **env):
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    out = subprocess.run(["sh", "shelf", "import", "--check", str(folder)], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys), **env},
+                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    assert out.returncode == 0, out.stdout + out.stderr
+    return dict(line.split("=", 1) for line in out.stdout.splitlines())
+
+
+def test_check_says_what_bringing_it_in_would_do(project, tmp_path):
+    cui = comfyui(tmp_path)
+    c = check(project, cui)
+    assert c["comfyui"] == "yes" and c["models"] == "link" and c["models_files"] == "2" and c["images"] == "link"
+    assert c["workflows"] == "1" and c["packs"] == "1" and c["free"]
+    assert check(project, cui, SHELF_NO_LINKS="1")["models"] == "choose"
+    assert check(project, tmp_path / "nothing") == {"comfyui": "no"}
+    data = Path(dict(line.split("=", 1) for line in (project[0] / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))["DATA_DIR"])
+    assert not list(data.rglob(".shelf-link-test")) and not (data / "models/checkpoints/big.safetensors").exists()  # nothing brought in
+
+
+def test_the_builder_runs_shelf_import_for_the_page(project, tmp_path, monkeypatch):
+    """The Manager's Import: the builder runs ./shelf import on the machine (a stand-in docker runs what it would run
+    in its container, here), then restarts the containers."""
+    import importlib.util
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    calls = tmp_path / "calls"
+    (Path(path.split(":")[0]) / "docker").write_text(f'''#!/bin/sh
+echo "$*" >> {calls}
+case $1 in
+  run) shift; while [ "$1" != /host ]; do [ "$1" = -e ] && export "$2"; shift; done; shift; exec "$@" ;;
+  info) exit 0 ;;
+esac
+exit 0
+''')
+    cui = comfyui(tmp_path)
+    monkeypatch.setenv("PATH", path)
+    monkeypatch.setenv("SYS_ROOT", str(sys))
+    monkeypatch.setenv("SHELF_NO_LINKS", "1")
+    monkeypatch.setenv("ENGINE_CONFIG", str(tmp_path / "cfg"))
+    monkeypatch.chdir(p)
+    spec = importlib.util.spec_from_file_location("builder", ROOT / "builder" / "builder.py")
+    b = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(b)
+    b.ENV.update(SYS_ROOT=str(sys), SHELF_NO_LINKS="1")
+    assert b.check(str(cui))["models"] == "choose"
+    assert not b.folder_ok("relative/ComfyUI") and not b.folder_ok("/a/../etc") and b.folder_ok("/home/me/My ComfyUI")
+    b.state["running"] = True
+    b.bring_in(str(cui), "use", "copy")
+    assert b.state["ok"] and not b.state["running"], b.log
+    env = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+    assert env["MODELS_DIR"] == str(cui / "models") and env["IMPORTED"] == str(cui)
+    ran = calls.read_text().splitlines()
+    assert "--userspec=1000:1000" in ran[0] and "-v /:/host" in ran[0] and ran[-1] == "compose up -d"

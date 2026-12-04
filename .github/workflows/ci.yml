@@ -113,6 +113,24 @@ jobs:
           for i in $(seq 120); do curl -sf $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt && break; sleep 2; done
           curl -sf $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt
           curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert not d['pending']['added'] and all(p['loaded'] for p in d['packs']), d"
+      - name: The Manager's Import brings in a ComfyUI install (the builder runs ./shelf import here)
+        run: |
+          web=http://127.0.0.1:8865 c=$HOME/ComfyUI
+          mkdir -p $c/comfy $c/custom_nodes/Some-Pack $c/models/checkpoints $c/output $c/user/default/workflows
+          touch $c/main.py && echo model > $c/models/checkpoints/ci.safetensors && echo png > $c/output/ci.png && echo '{}' > $c/user/default/workflows/ci.json
+          git -C $c/custom_nodes/Some-Pack init -q && git -C $c/custom_nodes/Some-Pack remote add origin https://github.com/someone/Some-Pack.git
+          git -C $c/custom_nodes/Some-Pack -c user.email=a@b -c user.name=a commit -q --allow-empty -m i
+          curl -sf "$web/api/manager/import?folder=$c" | tee /tmp/check.json; echo
+          python3 -c "import json; d = json.load(open('/tmp/check.json')); assert d['comfyui'] and d['models_files'] == 1 and d['packs'] == 1 and d['workflows'] == 1, d"
+          curl -sf "$web/api/manager/import?folder=$HOME" | grep -q '"comfyui":false'
+          curl -sf -X POST $web/api/manager/import -H 'content-type: application/json' -d "{\"folder\": \"$c\"}"
+          for i in $(seq 100); do curl -sf $web/api/manager/build > /tmp/build.json && grep -q '"running":false' /tmp/build.json && break; sleep 3; done
+          python3 -c "import json; d = json.load(open('/tmp/build.json')); print('\n'.join(d['log'][-30:])); assert d['ok'] and d['task'] == 'import', d['step']"
+          data=$(sed -n 's/^DATA_DIR=//p' .env)
+          cmp $data/models/checkpoints/ci.safetensors $c/models/checkpoints/ci.safetensors && test -f $data/comfy/user/default/workflows/ci.json
+          rm -rf $c && test -s $data/models/checkpoints/ci.safetensors   # ComfyUI gone: ComfyShelf still has it
+          for i in $(seq 30); do curl -sf $web/api/manager/engine > /tmp/e.json && break; sleep 2; done
+          python3 -c "import json; d = json.load(open('/tmp/e.json')); assert d['pending']['added'] == ['https://github.com/someone/Some-Pack'], d['pending']"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: engine-object-info, path: object_info.json, if-no-files-found: ignore, retention-days: 30 }

@@ -837,6 +837,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manager/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Import Check
+         * @description What bringing in the ComfyUI install at FOLDER would do.
+         */
+        get: operations["import_check_api_manager_import_get"];
+        put?: never;
+        /**
+         * Import Start
+         * @description Bring in the ComfyUI install at FOLDER: models, images, workflows, inputs, node packs (the builder does it).
+         */
+        post: operations["import_start_api_manager_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manager/missing": {
         parameters: {
             query?: never;
@@ -1374,6 +1398,8 @@ export interface components {
             started: number | null;
             /** Step */
             step: string | null;
+            /** Task */
+            task?: string | null;
         };
         /** BulkAliasIn */
         BulkAliasIn: {
@@ -2191,6 +2217,52 @@ export interface components {
             items: components["schemas"]["Card"][];
             /** Total */
             total: number;
+        };
+        /** ImportCheck */
+        ImportCheck: {
+            /** Comfyui */
+            comfyui: boolean;
+            /** Free */
+            free?: string | null;
+            /** Images */
+            images: string;
+            /** Images Files */
+            images_files?: number | null;
+            /** Images Size */
+            images_size?: string | null;
+            /** Models */
+            models: string;
+            /** Models Files */
+            models_files?: number | null;
+            /** Models Size */
+            models_size?: string | null;
+            /**
+             * Packs
+             * @default 0
+             */
+            packs?: number;
+            /**
+             * Workflows
+             * @default 0
+             */
+            workflows?: number;
+        };
+        /** ImportIn */
+        ImportIn: {
+            /** Folder */
+            folder: string;
+            /**
+             * Images
+             * @default copy
+             * @enum {string}
+             */
+            images?: "copy" | "use";
+            /**
+             * Models
+             * @default copy
+             * @enum {string}
+             */
+            models?: "copy" | "use";
         };
         /** JobStarted */
         JobStarted: {
@@ -4465,6 +4537,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    import_check_api_manager_import_get: {
+        parameters: {
+            query: {
+                folder: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_start_api_manager_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

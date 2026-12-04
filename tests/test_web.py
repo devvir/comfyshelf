@@ -708,3 +708,46 @@ def test_manager_routes_and_applying_through_the_builder(monkeypatch):
             assert c.post("/api/manager/downloads", json={"url": "https://example.com/x.safetensors", "folder": "../up"}).status_code == 400
     finally:
         srv.shutdown(); b.shutdown()
+
+
+def test_importing_a_comfyui_asks_the_builder(monkeypatch):
+    """The Manager's Import: what bringing in a folder would do, then doing it (the builder, a stand-in here)."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from urllib.parse import parse_qs, urlsplit
+    import app.web as web
+    seen = []
+
+    class Builder(BaseHTTPRequestHandler):
+        def do_GET(self):
+            folder = parse_qs(urlsplit(self.path).query)["folder"][0]
+            body = {"comfyui": "yes", "models": "choose", "models_size": "212G", "models_files": "340", "images": "link",
+                    "images_size": "3.1G", "images_files": "2210", "free": "90G", "workflows": "12", "packs": "7"} \
+                if folder == "/srv/ComfyUI" else {"comfyui": "no"}
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(body).encode())
+
+        def do_POST(self):
+            seen.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
+            self.send_response(202)
+            self.end_headers()
+            self.wfile.write(b'{"started": true}')
+
+        def log_message(self, *a):
+            pass
+
+    b = ThreadingHTTPServer(("127.0.0.1", 0), Builder)
+    threading.Thread(target=b.serve_forever, daemon=True).start()
+    monkeypatch.setenv("BUILDER_URL", f"http://127.0.0.1:{b.server_address[1]}")
+    try:
+        with TestClient(web.app) as c:
+            r = c.get("/api/manager/import", params={"folder": " /srv/ComfyUI "}).json()
+            assert r["comfyui"] and r["models"] == "choose" and r["models_files"] == 340 and r["packs"] == 7
+            assert c.get("/api/manager/import", params={"folder": "/srv/nothing"}).json() == {"comfyui": False, "models": "none", "images": "none",
+                "models_size": None, "models_files": None, "images_size": None, "images_files": None, "free": None, "workflows": 0, "packs": 0}
+            assert c.post("/api/manager/import", json={"folder": "/srv/ComfyUI", "models": "use"}).json() == {"ok": True}
+            assert seen == [{"folder": "/srv/ComfyUI", "models": "use", "images": "copy"}]
+            assert c.post("/api/manager/import", json={"folder": "/srv/ComfyUI", "models": "move"}).status_code == 422
+    finally:
+        b.shutdown()

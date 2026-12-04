@@ -1,24 +1,38 @@
 """The builder (see Dockerfile): POST /build rebuilds the engine's image from its config (DATA_DIR/engine:
-comfyui.txt, packs.txt) and restarts it; GET /status says how that went, with the build's log. One build at a time.
-What a successful build used is copied to DATA_DIR/engine/built/: what the engine runs now."""
+comfyui.txt, packs.txt) and restarts it; GET /status says how that went, with its log. One task at a time.
+What a successful build used is copied to DATA_DIR/engine/built/: what the engine runs now.
+
+It also brings in a ComfyUI install (the Manager's Import): GET /import?folder= says what that would do, POST /import
+does it. Both run ./shelf import on this machine itself (in a container that sees its whole disk, as you), so paths
+are yours and models are hard-linked where they can be; then the containers whose folders changed are restarted."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 PORT = int(os.environ.get("PORT", "8866"))
 CONFIG = Path(os.environ["ENGINE_CONFIG"])
-state = {"running": False, "ok": None, "started": None, "finished": None, "step": None}
+state = {"running": False, "ok": None, "started": None, "finished": None, "step": None, "task": None}
 log: list[str] = []
 lock = threading.Lock()
 
 
+# compose reads its settings from .env: this container's own variables (PORT...) must not stand in for them
+ENV = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "DOCKER_HOST", "DOCKER_CONFIG")}
+
+
 def run(*cmd: str) -> bool:
-    p = subprocess.Popen(["docker", "compose", *cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    return stream(["docker", "compose", *cmd])
+
+
+def stream(cmd: list[str]) -> bool:
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env=ENV)
     for line in p.stdout:
         with lock:
             log.append(line.rstrip("\n"))
@@ -47,6 +61,44 @@ def build() -> None:
         (CONFIG / "build.log").write_text("\n".join(log) + "\n")
 
 
+# ./shelf on this machine: a container of this image that sees the whole disk at /host and changes into it as you
+SHELL = 'h=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6); export HOME="${h:-/tmp}"; cd "$1" && shift && ./shelf "$@"'
+
+
+def on_host(*args: str, env: dict[str, str] | None = None) -> list[str]:
+    e = [x for k, v in (env or {}).items() for x in ("-e", f"{k}={v}")]
+    user = f"{os.environ.get('PUID', '1000')}:{os.environ.get('PGID', '1000')}"
+    return ["docker", "run", "--rm", "-v", "/:/host", *e, "--entrypoint", "chroot", os.environ.get("BUILDER_IMAGE", "comfyshelf-next-builder:latest"),
+            f"--userspec={user}", f"--groups={os.environ.get('DOCKER_GID', '0')}", "/host", "/bin/sh", "-c", SHELL, "sh", os.getcwd(), *args]
+
+
+def folder_ok(f: str) -> bool:
+    return f.startswith("/") and "\0" not in f and "\n" not in f and not re.search(r"(^|/)\.\.(/|$)", f)
+
+
+def check(folder: str) -> dict:
+    p = subprocess.run(on_host("import", "--check", folder), capture_output=True, text=True, timeout=600, env=ENV)
+    out = dict(line.split("=", 1) for line in p.stdout.splitlines() if "=" in line and not line.startswith(" "))
+    if p.returncode or "comfyui" not in out:
+        return {"error": (p.stderr.strip().splitlines() or [f"./shelf answered {p.returncode}"])[-1]}
+    return out
+
+
+def bring_in(folder: str, models: str, images: str) -> None:
+    try:
+        state["step"] = "bringing in"
+        ok = stream(on_host("import", folder, env={"SHELF_MODELS": models, "SHELF_IMAGES": images}))
+        if ok:
+            state["step"] = "restarting"
+            ok = run("up", "-d")   # the containers whose folders changed (models, images) start again with them
+        state["ok"] = ok
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 class Handler(BaseHTTPRequestHandler):
     def _json(self, code: int, body: dict) -> None:
         data = json.dumps(body).encode()
@@ -57,21 +109,41 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path.split("?")[0] != "/status":
+        url = urlsplit(self.path)
+        if url.path == "/import":
+            folder = (parse_qs(url.query).get("folder") or [""])[0]
+            if not folder_ok(folder):
+                return self._json(400, {"error": "the folder's full path, like /home/you/ComfyUI"})
+            return self._json(200, check(folder))
+        if url.path != "/status":
             return self._json(404, {"error": "not found"})
         with lock:
             return self._json(200, {**state, "log": log[-300:]})
 
-    def do_POST(self):
-        if self.path != "/build":
-            return self._json(404, {"error": "not found"})
+    def _start(self, task: str, fn, *args) -> None:
         with lock:
             if state["running"]:
-                return self._json(409, {"error": "a build is running"})
+                return self._json(409, {"error": f"busy: {state['task']}"})
             log.clear()
-            state.update(running=True, ok=None, started=time.time(), finished=None, step="starting")
-        threading.Thread(target=build, daemon=True).start()
+            state.update(running=True, ok=None, started=time.time(), finished=None, step="starting", task=task)
+        threading.Thread(target=fn, args=args, daemon=True).start()
         return self._json(202, {"started": True})
+
+    def do_POST(self):
+        if self.path == "/build":
+            return self._start("build", build)
+        if self.path == "/import":
+            n = int(self.headers.get("content-length") or 0)
+            try:
+                body = json.loads(self.rfile.read(n) or b"{}")
+            except ValueError:
+                body = {}
+            folder = str(body.get("folder") or "")
+            pick = {k: "use" if body.get(k) == "use" else "copy" for k in ("models", "images")}
+            if not folder_ok(folder):
+                return self._json(400, {"error": "the folder's full path, like /home/you/ComfyUI"})
+            return self._start("import", bring_in, folder, pick["models"], pick["images"])
+        return self._json(404, {"error": "not found"})
 
     def log_message(self, *a):
         pass

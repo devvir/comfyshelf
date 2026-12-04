@@ -37,11 +37,23 @@ def manager_world() -> None:
     (cache / "model-list.json").write_text(json.dumps({"models": [
         {"name": "4x UltraSharp", "type": "upscale", "base": "upscale", "save_path": "default", "filename": "4x-UltraSharp.pth",
          "url": "https://example.com/4x.pth", "size": "67MB", "description": "An upscaler"}]}))
-    state = {"running": False, "ok": None, "started": None, "finished": None, "step": None, "log": []}
+    state = {"running": False, "ok": None, "started": None, "finished": None, "step": None, "task": None, "log": []}
 
     class Builder(BaseHTTPRequestHandler):
         def do_POST(self):
-            state.update(running=True, ok=None, step="building", log=["#1 building the engine"])
+            if self.path == "/import":  # brings in a pack, as ./shelf import does
+                state.update(running=True, ok=None, step="bringing in", task="import", log=["Bringing in ComfyUI from /srv/ComfyUI"])
+
+                def imported():
+                    with open(cfg / "packs.txt", "a") as f:
+                        f.write(f"# from your ComfyUI (Some-Pack)\nhttps://github.com/someone/Some-Pack {SHA}\n")
+                    state.update(running=False, ok=True, step=None, log=[*state["log"], "  node packs: 1 added"])
+                threading.Timer(1.0, imported).start()
+                self.send_response(202)
+                self.end_headers()
+                self.wfile.write(b"{}")
+                return
+            state.update(running=True, ok=None, step="building", task="build", log=["#1 building the engine"])
 
             def done():
                 for f in ("comfyui.txt", "packs.txt"):
@@ -55,6 +67,12 @@ def manager_world() -> None:
         def do_GET(self):
             self.send_response(200)
             self.end_headers()
+            if self.path.startswith("/import"):
+                found = "folder=%2Fsrv%2FComfyUI" in self.path
+                self.wfile.write(json.dumps({"comfyui": "yes", "models": "choose", "models_size": "212G", "models_files": "340", "images": "link",
+                                             "images_size": "3.1G", "images_files": "2210", "free": "90G", "workflows": "12", "packs": "1"}
+                                            if found else {"comfyui": "no"}).encode())
+                return
             self.wfile.write(json.dumps(state).encode())
 
         def log_message(self, *a):

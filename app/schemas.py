@@ -808,7 +808,27 @@ class BuildState(Out):
     started: float | None
     finished: float | None
     step: str | None
+    task: str | None = None
     log: list[str]
+
+
+class ImportCheck(Out):
+    comfyui: bool
+    models: str  # link (the same disk: no space used twice), choose (copy or use where they are), none
+    models_size: str | None = None
+    models_files: int | None = None
+    images: str
+    images_size: str | None = None
+    images_files: int | None = None
+    free: str | None = None
+    workflows: int = 0
+    packs: int = 0
+
+
+class ImportIn(BaseModel):
+    folder: str
+    models: Literal["copy", "use"] = "copy"
+    images: Literal["copy", "use"] = "copy"
 
 
 class CatalogModel(Out):

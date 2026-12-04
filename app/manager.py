@@ -266,11 +266,12 @@ def update_pack(url: str) -> Pack:
 
 
 # ---------------------------------------------------------------- the builder
-def _builder(method: str, path: str) -> tuple[int, dict]:
+def _builder(method: str, path: str, body: dict | None = None, timeout: float = 10) -> tuple[int, dict]:
     base = os.environ.get("BUILDER_URL") or "http://127.0.0.1:8866"
-    req = urllib.request.Request(base + path, method=method, data=b"" if method == "POST" else None)
+    data = json.dumps(body).encode() if body is not None else b"" if method == "POST" else None
+    req = urllib.request.Request(base + path, method=method, data=data, headers={"content-type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read() or b"{}")
@@ -288,6 +289,24 @@ def apply() -> None:
 
 def build_status() -> dict:
     return _builder("GET", "/status")[1]
+
+
+# ---------------------------------------------------------------- bringing in a ComfyUI install (./shelf import)
+def import_check(folder: str) -> dict:
+    """What bringing in the ComfyUI at FOLDER would do: whether it is one, its models' and images' size and files,
+    whether they can be hard-linked here (link) or must be copied or used where they are (choose), workflows, packs."""
+    code, body = _builder("GET", "/import?" + urllib.parse.urlencode({"folder": folder}), timeout=600)
+    if code >= 300 or "error" in body:
+        raise ManagerError(body.get("error") or f"the builder answered {code}")
+    return body
+
+
+def start_import(folder: str, models: str, images: str) -> None:
+    code, body = _builder("POST", "/import", {"folder": folder, "models": models, "images": images})
+    if code == 409:
+        raise ManagerError("the builder is busy: try again when it's done")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"the builder answered {code}")
 
 
 # ---------------------------------------------------------------- models: the catalogue, downloads

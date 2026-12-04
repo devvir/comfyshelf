@@ -159,6 +159,17 @@
        }
       ],
       "title": "Step"
+     },
+     "task": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task"
      }
     },
     "required": [
@@ -3047,6 +3058,126 @@
      "items"
     ],
     "title": "ImagesPage",
+    "type": "object"
+   },
+   "ImportCheck": {
+    "additionalProperties": false,
+    "properties": {
+     "comfyui": {
+      "title": "Comfyui",
+      "type": "boolean"
+     },
+     "free": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Free"
+     },
+     "images": {
+      "title": "Images",
+      "type": "string"
+     },
+     "images_files": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Images Files"
+     },
+     "images_size": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Images Size"
+     },
+     "models": {
+      "title": "Models",
+      "type": "string"
+     },
+     "models_files": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Models Files"
+     },
+     "models_size": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Models Size"
+     },
+     "packs": {
+      "default": 0,
+      "title": "Packs",
+      "type": "integer"
+     },
+     "workflows": {
+      "default": 0,
+      "title": "Workflows",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "comfyui",
+     "models",
+     "images"
+    ],
+    "title": "ImportCheck",
+    "type": "object"
+   },
+   "ImportIn": {
+    "properties": {
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "images": {
+      "default": "copy",
+      "enum": [
+       "copy",
+       "use"
+      ],
+      "title": "Images",
+      "type": "string"
+     },
+     "models": {
+      "default": "copy",
+      "enum": [
+       "copy",
+       "use"
+      ],
+      "title": "Models",
+      "type": "string"
+     }
+    },
+    "required": [
+     "folder"
+    ],
+    "title": "ImportIn",
     "type": "object"
    },
    "JobStarted": {
@@ -8564,6 +8695,83 @@
      }
     },
     "summary": "Free Memory"
+   }
+  },
+  "/api/manager/import": {
+   "get": {
+    "description": "What bringing in the ComfyUI install at FOLDER would do.",
+    "operationId": "import_check_api_manager_import_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "folder",
+      "required": true,
+      "schema": {
+       "title": "Folder",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportCheck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Import Check"
+   },
+   "post": {
+    "description": "Bring in the ComfyUI install at FOLDER: models, images, workflows, inputs, node packs (the builder does it).",
+    "operationId": "import_start_api_manager_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Import Start"
    }
   },
   "/api/manager/missing": {

@@ -8,7 +8,7 @@
 #   ./shelf status     what's running
 #   ./shelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
 #   ./shelf hardware   what it found here, and what the engine uses (it looks again each time it starts)
-#   ./shelf import [COMFYUI_FOLDER]    bring in a ComfyUI install (found, or this one): its models and images (linked
+#   ./shelf import [COMFYUI_FOLDER] (or the Manager's tab)    bring in a ComfyUI install (found, or this one): its models and images (linked
 #                           when on the same disk, else copied or used in place: it asks), workflows, inputs, and
 #                           node packs (added to the engine's list: the Manager's Apply builds them in)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
@@ -184,7 +184,8 @@ bring_big() {  # NAME FROM TO SETTING: models or images: linked when on the same
     set -- "$@" link
   else
     size=$(du -shL "$2" 2>/dev/null | cut -f1); free=$(df -h --output=avail "$3" 2>/dev/null | tail -1 | tr -d ' ')
-    a=$(ask "Your ComfyUI's $1 ($size) are on another disk than ComfyShelf's ($free free there). Copy them here [c], or use them where they are [u] (ComfyShelf then needs that folder)? [c/u]" c)
+    a=$(eval "echo \${SHELF_$(echo "$1" | tr a-z A-Z):-}")   # the page's choice (SHELF_MODELS, SHELF_IMAGES: copy or use)
+    [ -n "$a" ] || a=$(ask "Your ComfyUI's $1 ($size) are on another disk than ComfyShelf's ($free free there). Copy them here [c], or use them where they are [u] (ComfyShelf then needs that folder)? [c/u]" c)
     case $a in
       u*|U*) setenv "$4" "$2"; say "ComfyShelf uses your ComfyUI's $1 where they are ($2)."; return ;;
       *) set -- "$@" copy ;;
@@ -195,7 +196,25 @@ bring_big() {  # NAME FROM TO SETTING: models or images: linked when on the same
   say "  $1: $l linked (the same files, no space used twice), $c copied"
 }
 
+check_comfyui() {  # FOLDER: what bringing it in would do, as KEY=VALUE lines (the page shows them)
+  setup > /dev/null
+  src=$1 data=$(port DATA_DIR)
+  if ! is_comfyui "$src"; then echo "comfyui=no"; return; fi
+  echo "comfyui=yes"
+  for x in "models $src/models $data/models" "images $src/output $data/comfy/output"; do
+    set -- $x
+    [ -d "$2" ] || { echo "$1=none"; continue; }
+    echo "$1_size=$(du -shL "$2" 2>/dev/null | cut -f1)"
+    echo "$1_files=$(find -L "$2" -type f 2>/dev/null | wc -l | tr -d ' ')"
+    if can_link "$2" "$3"; then echo "$1=link"; else echo "$1=choose"; fi
+  done
+  echo "free=$(df -h --output=avail "$data" 2>/dev/null | tail -1 | tr -d ' ')"
+  echo "workflows=$(find "$src/user/default/workflows" -type f 2>/dev/null | wc -l | tr -d ' ')"
+  echo "packs=$(ls -d "$src"/custom_nodes/*/.git 2>/dev/null | wc -l | tr -d ' ')"
+}
+
 import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here so ComfyShelf needs nothing of it
+  [ "$1" != --check ] || { check_comfyui "$2"; return; }
   setup
   src=$1
   [ -n "$src" ] || src=$(find_comfyui | head -1)

@@ -63,6 +63,10 @@ services:
       PORT: ${BUILDER_PORT:-8866}
       ENGINE_CONFIG: ${DATA_DIR:-./data}/engine
       HOME: /tmp
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      DOCKER_GID: ${DOCKER_GID:-0}
+      BUILDER_IMAGE: comfyshelf-next-builder:latest
     volumes:
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
       - ${PROJECT_DIR}:${PROJECT_DIR}:ro

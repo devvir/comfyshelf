@@ -109,6 +109,22 @@ def build():
     return _m(manager.build_status)
 
 
+@router.get("/api/manager/import", response_model=S.ImportCheck)
+def import_check(folder: str):
+    """What bringing in the ComfyUI install at FOLDER would do."""
+    r = _m(lambda: manager.import_check(folder.strip()))
+    if r.get("comfyui") != "yes":
+        return {"comfyui": False, "models": "none", "images": "none"}
+    return {**r, "comfyui": True}
+
+
+@router.post("/api/manager/import", response_model=S.Ok)
+def import_start(body: S.ImportIn):
+    """Bring in the ComfyUI install at FOLDER: models, images, workflows, inputs, node packs (the builder does it)."""
+    _m(lambda: manager.start_import(body.folder.strip(), body.models, body.images))
+    return {"ok": True}
+
+
 @router.get("/api/manager/models", response_model=list[S.CatalogModel])
 def models(q: str = "", limit: int = 80):
     return _m(lambda: manager.search_models(q, min(limit, 300)))

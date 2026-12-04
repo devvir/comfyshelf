@@ -122,8 +122,8 @@ You need Docker (with its compose plugin). Then:
 ```
 
 Open http://localhost:8865. Everything ComfyShelf has lives in its `data/` folder, models included (ComfyUI's
-folder layout), so it needs nothing outside it. **Bringing in a ComfyUI install** (offered on the first run, or
-`./shelf import [FOLDER]`): its models and images are hard-linked when they're on the same disk (the same files, no
+folder layout), so it needs nothing outside it. **Bringing in a ComfyUI install** (offered on the first run, later
+from the Manager's Import with the install's folder, or `./shelf import [FOLDER]`): its models and images are hard-linked when they're on the same disk (the same files, no
 space used twice, and deleting the ComfyUI folder later takes nothing from ComfyShelf); on another disk it asks
 whether to copy them or use them where they are. Its workflows and input images come along, and its node packs are
 added to the engine's list for the Manager to apply (ComfyUI-Manager excepted). Nothing in the ComfyUI folder changes.

@@ -39,6 +39,10 @@ export async function apply() {
   await tryIt(() => ok(client.POST('/api/manager/apply')));
 }
 
+export async function bringIn(folder: string, models: 'copy' | 'use', images: 'copy' | 'use') {
+  await tryIt(() => ok(client.POST('/api/manager/import', { body: { folder, models, images } })), 'Bringing in your ComfyUI');
+}
+
 export async function download(url: string, folder: string, filename?: string) {
   try {
     await ok(client.POST('/api/manager/downloads', { body: { url, folder, filename: filename || null } }));
