@@ -80,11 +80,24 @@ test('a job file opens laid out, a widget is edited, and it runs on the engine',
   await steps.fill('6');
   await expect(steps).toHaveValue('6');
 
+  // the sampler and the decoder into a subgraph: entered, then out again
+  await sampler.click({ position: { x: 40, y: 12 } });
+  await nodes(page).filter({ hasText: 'VAE Decode' }).click({ position: { x: 40, y: 12 }, modifiers: ['Shift'] });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('menu').getByText('Convert to subgraph').click();
+  await expect(nodes(page)).toHaveCount(6);
+  const sub = nodes(page).filter({ hasText: 'New Subgraph' });
+  await sub.getByRole('button', { name: 'Open' }).click();
+  await expect(page.locator('.react-flow__node-sgio')).toHaveCount(2);
+  await expect(nodes(page)).toHaveCount(2);
+  await page.getByRole('button', { name: 'Unsaved workflow' }).click();  // the way back out
+  await expect(nodes(page)).toHaveCount(6);
+
   const started = page.waitForResponse(r => r.url().endsWith('/api/canvas/run') && r.status() === 200);
   await page.getByRole('button', { name: 'Run' }).click();
   const { prompt_id } = await (await started).json();
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
   const wf = await (await request.get(`/api/queue/${prompt_id}/workflow/job.json`)).json();  // the canvas went with the job
-  expect(wf.nodes.find((n: { type: string }) => n.type === 'KSampler').widgets_values).toContain(6);
+  expect(wf.definitions.subgraphs[0].nodes.find((n: { type: string }) => n.type === 'KSampler').widgets_values).toContain(6);
   await request.post('/api/queue/cancel', { data: { ids: [prompt_id] } });  // the stand-in's queue holds still: leave it as found
 });

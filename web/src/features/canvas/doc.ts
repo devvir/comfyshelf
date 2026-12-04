@@ -13,9 +13,16 @@ export interface WfNode {
 }
 export type WfLink = [number, number, number, number, number, string];
 export interface Group { title: string; bounding: [number, number, number, number]; color?: string; [k: string]: unknown }
+/** A subgraph's input or output (on its own canvas: the IO nodes' slots; on an instance: its sockets). */
+export interface SubIO { id: string; name: string; type: string; linkIds?: number[]; label?: string; [k: string]: unknown }
+export interface IONode { id: number; bounding: [number, number, number, number]; [k: string]: unknown }
 export interface Workflow {
   last_node_id?: number; last_link_id?: number; nodes: WfNode[]; links: (WfLink | Record<string, unknown>)[];
-  groups?: Group[]; extra?: Record<string, unknown>; version?: number; [k: string]: unknown;
+  groups?: Group[]; extra?: Record<string, unknown>; version?: number;
+  definitions?: { subgraphs?: Workflow[]; [k: string]: unknown };
+  // a subgraph's own
+  id?: string; name?: string; inputs?: SubIO[]; outputs?: SubIO[]; inputNode?: IONode; outputNode?: IONode; state?: Record<string, unknown>;
+  [k: string]: unknown;
 }
 
 export interface Spec { 0: unknown; 1?: Record<string, unknown> }
@@ -67,19 +74,45 @@ export function defaultOf(s: Spec): unknown {
 }
 
 // ---------------------------------------------------------------- edits (each returns a new document)
+// A graph is the workflow itself or a subgraph inside it (ComfyUI keeps a subgraph's links as objects: kept so).
+// In a subgraph, links from its inputs start at node SUB_IN, links to its outputs end at SUB_OUT.
+export const SUB_IN = -10, SUB_OUT = -20;
 const clone = (wf: Workflow): Workflow => structuredClone(wf);
 const nodeIn = (wf: Workflow, id: number) => wf.nodes.find(n => n.id === id)!;
 const links = (wf: Workflow) => wf.links.map(linkOf);
+const asObjects = (wf: Workflow) => !!wf.inputNode || wf.links.some(l => !Array.isArray(l));
+const toObject = (l: WfLink) => ({ id: l[0], origin_id: l[1], origin_slot: l[2], target_id: l[3], target_slot: l[4], type: l[5] });
+/** Links written back in the form the graph keeps them. */
+export const withLinks = (wf: Workflow, ls: WfLink[]): Workflow['links'] => asObjects(wf) ? ls.map(toObject) : ls;
+
+/** New ids start above these (set from the whole workflow: a subgraph's ids stay apart from the rest). */
+export const floor = { node: 0, link: 0 };
+const nextLink = (wf: Workflow) => Math.max(floor.link, wf.last_link_id ?? 0, (wf.state as { lastLinkId?: number } | undefined)?.lastLinkId ?? 0, 0, ...links(wf).map(l => l[0])) + 1;
+const nextNode = (wf: Workflow) => Math.max(floor.node, wf.last_node_id ?? 0, (wf.state as { lastNodeId?: number } | undefined)?.lastNodeId ?? 0, 0, ...wf.nodes.map(n => n.id)) + 1;
+function bump(wf: Workflow, node: number | null, link: number | null) {
+  if (wf.state && typeof wf.state === 'object') {
+    const st = wf.state as Record<string, number>;
+    if (node != null) st.lastNodeId = Math.max(st.lastNodeId ?? 0, node);
+    if (link != null) st.lastLinkId = Math.max(st.lastLinkId ?? 0, link);
+  } else {
+    if (node != null) wf.last_node_id = Math.max(wf.last_node_id ?? 0, node);
+    if (link != null) wf.last_link_id = Math.max(wf.last_link_id ?? 0, link);
+  }
+}
 
 export function move(wf: Workflow, id: number, pos: [number, number]): Workflow {
+  if (id === SUB_IN || id === SUB_OUT) {
+    const k = id === SUB_IN ? 'inputNode' : 'outputNode', io = wf[k]!;
+    return { ...wf, [k]: { ...io, bounding: [pos[0], pos[1], io.bounding[2], io.bounding[3]] } };
+  }
   return { ...wf, nodes: wf.nodes.map(n => n.id === id ? { ...n, pos } : n) };
 }
 
 export function setWidget(wf: Workflow, id: number, index: number, value: unknown): Workflow {
   return {
     ...wf, nodes: wf.nodes.map(n => {
-      if (n.id !== id || !Array.isArray(n.widgets_values)) return n;
-      const v = [...n.widgets_values];
+      if (n.id !== id) return n;
+      const v = Array.isArray(n.widgets_values) ? [...n.widgets_values] : [];
       v[index] = value;
       return { ...n, widgets_values: v };
     }),
@@ -93,8 +126,10 @@ export function setNode(wf: Workflow, id: number, patch: Partial<WfNode>): Workf
 export function disconnect(wf0: Workflow, linkId: number): Workflow {
   const wf = clone(wf0);
   const l = links(wf).find(x => x[0] === linkId);
-  wf.links = links(wf).filter(x => x[0] !== linkId);
+  wf.links = withLinks(wf, links(wf).filter(x => x[0] !== linkId));
   if (!l) return wf;
+  if (l[1] === SUB_IN) { const io = wf.inputs?.[l[2]]; if (io) io.linkIds = (io.linkIds ?? []).filter(x => x !== linkId); }
+  if (l[3] === SUB_OUT) { const io = wf.outputs?.[l[4]]; if (io) io.linkIds = (io.linkIds ?? []).filter(x => x !== linkId); }
   const src = wf.nodes.find(n => n.id === l[1]), dst = wf.nodes.find(n => n.id === l[3]);
   const out = src?.outputs?.[l[2]];
   if (out) out.links = (out.links ?? []).filter(x => x !== linkId);
@@ -103,28 +138,34 @@ export function disconnect(wf0: Workflow, linkId: number): Workflow {
   return wf;
 }
 
-/** An output wired into an input (by name: a socket, or a widget's input); what was wired there is undone. */
+/** An output wired into an input (by name: a socket, or a widget's input; a subgraph's output: its index as
+ * the name); what was wired there is undone. From SUB_IN: a subgraph's input (slot: its index). */
 export function connect(wf0: Workflow, from: number, slot: number, to: number, input: string, def: NodeDef | undefined): Workflow {
   let wf = clone(wf0);
-  const dst = nodeIn(wf, to), src = nodeIn(wf, from);
-  dst.inputs ??= [];
-  let i = dst.inputs.findIndex(x => x.name === input);
-  if (i >= 0 && dst.inputs[i].link != null) {
-    wf = disconnect(wf, dst.inputs[i].link!);
-    return connect(wf, from, slot, to, input, def);
+  const id = nextLink(wf);
+  const type = from === SUB_IN ? String(wf.inputs?.[slot]?.type ?? '*') : String(nodeIn(wf, from).outputs?.[slot]?.type ?? '*');
+  if (to === SUB_OUT) {
+    const k = Number(input), io = wf.outputs?.[k];
+    if (!io) return wf0;
+    for (const old of io.linkIds ?? []) wf = disconnect(wf, old);
+    wf.outputs![k].linkIds = [id];
+    wf.links = withLinks(wf, [...links(wf), [id, from, slot, SUB_OUT, k, type]]);
+  } else {
+    const dst = nodeIn(wf, to);
+    dst.inputs ??= [];
+    let i = dst.inputs.findIndex(x => x.name === input);
+    if (i >= 0 && dst.inputs[i].link != null) return connect(disconnect(wf, dst.inputs[i].link!), from, slot, to, input, def);
+    if (i < 0) {  // a widget turned into an input
+      const spec = def ? inputSpecs(def).find(([n]) => n === input)?.[1] : undefined;
+      dst.inputs.push({ name: input, type: spec ? specType(spec) : '*', widget: { name: input }, link: null });
+      i = dst.inputs.length - 1;
+    }
+    wf.links = withLinks(wf, [...links(wf), [id, from, slot, to, i, type]]);
+    dst.inputs[i].link = id;
   }
-  if (i < 0) {  // a widget turned into an input
-    const spec = def ? inputSpecs(def).find(([n]) => n === input)?.[1] : undefined;
-    dst.inputs.push({ name: input, type: spec ? specType(spec) : '*', widget: { name: input }, link: null });
-    i = dst.inputs.length - 1;
-  }
-  const id = (wf.last_link_id ?? Math.max(0, ...links(wf).map(l => l[0]))) + 1;
-  wf.last_link_id = id;
-  const type = String(src.outputs?.[slot]?.type ?? '*');
-  wf.links = [...links(wf), [id, from, slot, to, i, type]];
-  dst.inputs[i].link = id;
-  const out = src.outputs?.[slot];
-  if (out) out.links = [...(out.links ?? []), id];
+  if (from === SUB_IN) { const io = wf.inputs![slot]; io.linkIds = [...(io.linkIds ?? []), id]; }
+  else { const out = nodeIn(wf, from).outputs?.[slot]; if (out) out.links = [...(out.links ?? []), id]; }
+  bump(wf, null, id);
   return wf;
 }
 
@@ -135,8 +176,8 @@ export function remove(wf0: Workflow, ids: number[]): Workflow {
 }
 
 /** A new node of a type, at a place, with its widgets at their defaults. */
-export function add(wf: Workflow, type: string, def: NodeDef, widgets: CanvasWidget[], pos: [number, number]): [Workflow, number] {
-  const id = Math.max(wf.last_node_id ?? 0, ...wf.nodes.map(n => n.id)) + 1;
+export function add(wf0: Workflow, type: string, def: NodeDef, widgets: CanvasWidget[], pos: [number, number]): [Workflow, number] {
+  const id = nextNode(wf0), wf = { ...wf0 };
   const specs = new Map(inputSpecs(def));
   const values = widgets.map(w => w.prompt && w.input ? defaultOf(specs.get(w.input)!)
     : w.name === 'control_after_generate' ? (w.default ?? 'randomize') : w.name === 'upload' ? 'image' : '');
@@ -146,7 +187,9 @@ export function add(wf: Workflow, type: string, def: NodeDef, widgets: CanvasWid
     outputs: (def.output ?? []).map((t, i) => ({ name: def.output_name?.[i] ?? t, type: t, links: [], slot_index: i })),
     properties: { 'Node name for S&R': type }, widgets_values: values,
   };
-  return [{ ...wf, last_node_id: id, nodes: [...wf.nodes, node] }, id];
+  if (wf.state) wf.state = { ...wf.state };
+  bump(wf, id, null);
+  return [{ ...wf, nodes: [...wf.nodes, node] }, id];
 }
 
 export const empty = (): Workflow => ({ last_node_id: 0, last_link_id: 0, nodes: [], links: [], groups: [], config: {}, extra: {}, version: 0.4 });
@@ -171,8 +214,10 @@ function controlled(value: unknown, how: unknown, spec: Spec | null): unknown {
 
 /** The workflow after a run: values with "control after generate" moved on (new seed...), unless wired in. */
 export function afterRun(wf: Workflow, defs: Record<string, NodeDef>, layouts: Record<string, CanvasWidget[]>): Workflow {
+  const subs = wf.definitions?.subgraphs;  // a subgraph's nodes too (they run in each instance)
   return {
-    ...wf, nodes: wf.nodes.map(n => {
+    ...wf, ...(subs && { definitions: { ...wf.definitions, subgraphs: subs.map(d => afterRun(d, defs, layouts)) } }),
+    nodes: wf.nodes.map(n => {
       const v = n.widgets_values;
       if (!Array.isArray(v) || n.mode === MUTED || n.mode === BYPASSED) return n;
       const out = [...v];
@@ -204,7 +249,7 @@ export function copyOf(wf: Workflow, ids: number[]): Clip {
 export function paste(wf0: Workflow, clip: Clip, at: [number, number], keepInputs = false): [Workflow, number[]] {
   if (!clip.nodes.length) return [wf0, []];
   const wf = structuredClone(wf0);
-  let nid = Math.max(wf.last_node_id ?? 0, 0, ...wf.nodes.map(n => n.id)), lid = Math.max(wf.last_link_id ?? 0, 0, ...wf.links.map(l => linkOf(l)[0]));
+  let nid = nextNode(wf) - 1, lid = nextLink(wf) - 1;
   const ids = new Map<number, number>(), x0 = Math.min(...clip.nodes.map(n => xy(n.pos)[0])), y0 = Math.min(...clip.nodes.map(n => xy(n.pos)[1]));
   const made = clip.nodes.map(n0 => {
     const n = structuredClone(n0), [x, y] = xy(n.pos);
@@ -215,17 +260,17 @@ export function paste(wf0: Workflow, clip: Clip, at: [number, number], keepInput
     return n;
   });
   wf.nodes.push(...made);
-  wf.links = wf.links.map(linkOf);
+  const all = wf.links.map(linkOf);
   for (const l of clip.links) {
     const from = ids.get(l[1]) ?? (keepInputs && wf.nodes.some(n => n.id === l[1]) ? l[1] : null), to = ids.get(l[3])!;
     if (from == null) continue;
     const src = wf.nodes.find(n => n.id === from)!, dst = wf.nodes.find(n => n.id === to)!, id = ++lid;
     if (!src.outputs?.[l[2]] || !dst.inputs?.[l[4]]) continue;
-    wf.links.push([id, from, l[2], to, l[4], l[5]]);
+    all.push([id, from, l[2], to, l[4], l[5]]);
     dst.inputs[l[4]].link = id;
     src.outputs[l[2]].links = [...(src.outputs[l[2]].links ?? []), id];
   }
-  wf.last_node_id = nid;
-  wf.last_link_id = lid;
+  wf.links = withLinks(wf, all);
+  bump(wf, nid, lid);
   return [wf, made.map(n => n.id)];
 }

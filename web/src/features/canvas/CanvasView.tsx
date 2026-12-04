@@ -11,16 +11,17 @@ import '@xyflow/react/dist/style.css';
 import { client, ok } from '../../api/client';
 import { queryClient, useCanvasNodes } from '../../api/queries';
 import { asking, Button, IconButton, ProgressBar, QueueButton, TabView, showMenuAt } from '../../ui';
-import { BYPASSED, connect, disconnect, fits, inputSpecs, linkOf, move, MUTED, specType, xy, type NodeDef, type Workflow } from './doc';
+import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, disconnect, fits, inputSpecs, linkOf, move, MUTED, specType, xy, type NodeDef, type Workflow } from './doc';
 import { download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, stop } from './actions';
-import { canPaste, copyNodes, deleteNodes, duplicate, groupNodes, pasteNodes, targets, toggleMode } from './menus';
-import { ComfyNode, GroupNode, RerouteNode, typeColor, type NodeData } from './Nodes';
+import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleMode } from './menus';
+import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
-import { canvas, edit, redo, undo, useCanvas } from './store';
+import { canvas, commit, edit, graph, prepared, redo, undo, useCanvas, useGraph } from './store';
+import { addIO, definitions, graphAt, withGraph } from './subgraph';
 import s from './Canvas.module.css';
 
 const TITLE = 30;  // a workflow file's node position is below its title bar
-const nodeTypes = { comfy: ComfyNode, reroute: RerouteNode, group: GroupNode };
+const nodeTypes = { comfy: ComfyNode, reroute: RerouteNode, group: GroupNode, sgio: IONode };
 type Defs = Record<string, NodeDef>;
 
 // ---------------------------------------------------------------- the workflow as React Flow's nodes and edges
@@ -37,10 +38,18 @@ function build(wf: Workflow, picked: number[], prev: Node[]): Node[] {
     if (p && (p.data as NodeData).n === n && !!p.selected === sel) return p;
     return { ...p, id, type: n.type === 'Reroute' ? 'reroute' : 'comfy', position: { x, y: y - TITLE }, data: { n }, selected: sel };
   });
-  return [...groups, ...nodes];
+  const io: Node[] = [];
+  for (const [kind, box, id] of [['inputs', wf.inputNode, String(SUB_IN)], ['outputs', wf.outputNode, String(SUB_OUT)]] as const) {
+    if (!box) continue;
+    const p = before.get(id), slots = wf[kind] ?? [], [x, y] = box.bounding;
+    io.push(p && (p.data as { slots: unknown }).slots === slots && p.position.x === x && p.position.y === y ? p
+      : { ...p, id, type: 'sgio', position: { x, y }, data: { kind, slots }, deletable: false });
+  }
+  return [...groups, ...io, ...nodes];
 }
 
 function inputType(wf: Workflow, defs: Defs | undefined, node: string, handle: string): unknown {
+  if (node === String(SUB_OUT)) return handle === 'in:new' ? '*' : wf.outputs?.[+handle.slice(3)]?.type;
   const n = wf.nodes.find(x => String(x.id) === node), name = handle.slice(3);
   const slot = n?.inputs?.find(x => x.name === name);
   if (slot) return slot.type;
@@ -51,10 +60,32 @@ function wire(w: Workflow, c: Connection, defs: Defs | undefined) {
   const to = w.nodes.find(n => String(n.id) === c.target);
   return connect(w, +c.source, +c.sourceHandle!.slice(4), +c.target, c.targetHandle!.slice(3), to && defs?.[to.type]);
 }
-const outputType = (wf: Workflow, node: string, handle: string) => wf.nodes.find(x => String(x.id) === node)?.outputs?.[+handle.slice(4)]?.type;
+const outputType = (wf: Workflow, node: string, handle: string) => node === String(SUB_IN)
+  ? handle === 'out:new' ? '*' : wf.inputs?.[+handle.slice(4)]?.type
+  : wf.nodes.find(x => String(x.id) === node)?.outputs?.[+handle.slice(4)]?.type;
+
+/** A link made on a subgraph's canvas to its "new" input or output slot: the slot made (on every instance), then linked. */
+function wireNew(c: Connection, defs: Defs | undefined, layouts: Record<string, CanvasWidget[]> | undefined) {
+  const { wf, path } = canvas(), parent = graphAt(wf, path.slice(0, -1)), defId = parent?.nodes.find(n => n.id === path.at(-1))?.type;
+  const g = prepared();
+  if (!defId) return;
+  if (c.sourceHandle === 'out:new') {
+    const to = g.nodes.find(n => String(n.id) === c.target), name = c.targetHandle!.slice(3), type = String(inputType(g, defs, c.target, c.targetHandle!) ?? '*');
+    const layout = to ? layouts?.[to.type] ?? [] : [], at = layout.findIndex(w => w.input === name);
+    const value = at >= 0 && Array.isArray(to!.widgets_values) ? { value: to!.widgets_values[at] } : undefined;
+    const [w1, k] = addIO(wf, defId, 'inputs', name, type, value);
+    const g1 = graphAt(w1, path)!;
+    commit(withGraph(w1, path, connect(g1, SUB_IN, k, +c.target, name, to && defs?.[to.type])));
+  } else {
+    const from = g.nodes.find(n => String(n.id) === c.source), slot = +c.sourceHandle!.slice(4), o = from?.outputs?.[slot];
+    const [w1, k] = addIO(wf, defId, 'outputs', String(o?.name ?? o?.type ?? 'output'), String(o?.type ?? '*'));
+    const g1 = graphAt(w1, path)!;
+    commit(withGraph(w1, path, connect(g1, +c.source, slot, SUB_OUT, String(k), undefined)));
+  }
+}
 
 function Flow() {
-  const wf = useCanvas(c => c.wf), picked = useCanvas(c => c.picked), opened = useCanvas(c => c.opened);
+  const wf = useGraph(), picked = useCanvas(c => c.picked), opened = useCanvas(c => c.opened);
   const { data: info } = useCanvasNodes();
   const defs = info?.nodes as unknown as Defs | undefined;
   const rf = useReactFlow();
@@ -66,7 +97,7 @@ function Flow() {
   useEffect(() => { const t = setTimeout(() => rf.fitView({ padding: 0.1 }), 60); return () => clearTimeout(t); }, [opened, rf]);
 
   const edges: Edge[] = useMemo(() => wf.links.map(linkOf).map(l => {
-    const to = wf.nodes.find(n => n.id === l[3]), name = to?.inputs?.[l[4]]?.name ?? '';
+    const to = wf.nodes.find(n => n.id === l[3]), name = l[3] === SUB_OUT ? String(l[4]) : to?.inputs?.[l[4]]?.name ?? '';
     const off = to?.mode === MUTED || to?.mode === BYPASSED;
     return { id: String(l[0]), source: String(l[1]), sourceHandle: `out:${l[2]}`, target: String(l[3]), targetHandle: `in:${name}`,
       selected: edgeSel.includes(String(l[0])), style: { stroke: typeColor(l[5]), strokeWidth: 2, opacity: off ? 0.35 : 1 } };
@@ -90,8 +121,8 @@ function Flow() {
   const inGroup = useRef<{ group: number; start: [number, number]; nodes: [number, [number, number]][] } | null>(null);
   const onNodeDragStart = useCallback((_: unknown, node: Node) => {
     if (!node.id.startsWith('g:')) { inGroup.current = null; return; }
-    const i = +node.id.slice(2), g = canvas().wf.groups![i], [gx, gy, gw, gh] = g.bounding;
-    const inside = canvas().wf.nodes.filter(n => { const [x, y] = xy(n.pos); return x >= gx && y >= gy && x < gx + gw && y < gy + gh; });
+    const i = +node.id.slice(2), g = graph().groups![i], [gx, gy, gw, gh] = g.bounding;
+    const inside = graph().nodes.filter(n => { const [x, y] = xy(n.pos); return x >= gx && y >= gy && x < gx + gw && y < gy + gh; });
     inGroup.current = { group: i, start: [gx, gy], nodes: inside.map(n => [n.id, xy(n.pos)]) };
   }, []);
   const onNodeDrag = useCallback((_: unknown, node: Node) => {
@@ -128,14 +159,17 @@ function Flow() {
 
   // ---- wiring
   const valid = useCallback((c: Connection | Edge) => !!c.sourceHandle && !!c.targetHandle && c.source !== c.target
-    && fits(outputType(canvas().wf, c.source, c.sourceHandle), inputType(canvas().wf, defs, c.target, c.targetHandle)), [defs]);
-  const onConnect = useCallback((c: Connection) => edit(w => wire(w, c, defs)), [defs]);
+    && fits(outputType(graph(), c.source, c.sourceHandle), inputType(graph(), defs, c.target, c.targetHandle)), [defs]);
+  const onConnect = useCallback((c: Connection) => {
+    if (c.sourceHandle === 'out:new' || c.targetHandle === 'in:new') wireNew(c, defs, info?.widgets);
+    else edit(w => wire(w, c, defs));
+  }, [defs, info]);
   const reconnected = useRef(true);
   const onReconnect = useCallback((old: Edge, c: Connection) => { reconnected.current = true; edit(w => wire(disconnect(w, +old.id), c, defs)); }, [defs]);
   const onConnectEnd: OnConnectEnd = useCallback((e: MouseEvent | TouchEvent, st: FinalConnectionState) => {
-    if (st.isValid || st.toHandle || st.fromHandle?.type !== 'source' || !st.fromNode) return;
+    if (st.isValid || st.toHandle || st.fromHandle?.type !== 'source' || !st.fromNode || st.fromHandle.id === 'out:new') return;
     const p = 'changedTouches' in e ? e.changedTouches[0] : e, at = rf.screenToFlowPosition({ x: p.clientX, y: p.clientY });
-    const slot = +(st.fromHandle.id ?? 'out:0').slice(4), type = String(outputType(canvas().wf, st.fromNode.id, `out:${slot}`) ?? '*');
+    const slot = +(st.fromHandle.id ?? 'out:0').slice(4), type = String(outputType(graph(), st.fromNode.id, `out:${slot}`) ?? '*');
     canvas().set({ search: { x: at.x, y: at.y, from: { node: +st.fromNode.id, slot, type } } });
   }, [rf]);
 
@@ -188,11 +222,32 @@ async function openMenu(el: Element) {
   ]);
 }
 
+/** The node a job id names ("10:3": node 3 inside instance 10), wherever it is. */
+function nodeOf(wf: Workflow, id: string) {
+  const parts = id.split(':').map(Number), g = graphAt(wf, parts.slice(0, -1));
+  return g?.nodes.find(x => x.id === parts.at(-1)) ?? null;
+}
+
+/** Where the canvas is: the workflow, and the subgraphs entered (each a way back out). */
+function Crumbs() {
+  const wf = useCanvas(c => c.wf), path = useCanvas(c => c.path), name = useCanvas(c => c.name);
+  const defs = definitions(wf);
+  const label = name?.split('/').pop()?.replace(/\.json$/, '') ?? 'Unsaved workflow';
+  if (!path.length) return null;
+  return <span className={s.crumbs}>
+    <Button tone="quiet" size="xs" onClick={() => leave(0)}>{label}</Button>
+    {path.map((id, i) => {
+      const n = graphAt(wf, path.slice(0, i))?.nodes.find(x => x.id === id), d = n && defs.get(n.type);
+      return <span key={i}>› {i < path.length - 1 ? <Button tone="quiet" size="xs" onClick={() => leave(i + 1)}>{n?.title || d?.name}</Button> : <b>{n?.title || d?.name}</b>}</span>;
+    })}
+  </span>;
+}
+
 function RunState() {
   const r = useCanvas(c => c.run), wf = useCanvas(c => c.wf);
   const { data } = useCanvasNodes();
   if (!r || r.state?.finished) return r?.state?.error ? <span className="bad">Failed: {r.state.error.message}</span> : null;
-  const st = r.state, n = st?.node ? wf.nodes.find(x => String(x.id) === st.node) : null;
+  const st = r.state, n = st?.node ? nodeOf(wf, st.node) : null;
   const name = n ? n.title || (data?.nodes[n.type] as { display_name?: string } | undefined)?.display_name || n.type : st ? 'Starting' : 'Queued';
   return <span className={s.state}>{name}{st?.progress && ` ${st.progress.value}/${st.progress.max}`}
     <ProgressBar w={100} value={st?.progress ? 100 * st.progress.value / st.progress.max : 0} />
@@ -210,8 +265,9 @@ function editMenu(el: Element, at: () => [number, number], box: (id: number) => 
     { label: 'Paste with inputs', title: 'Ctrl+Shift+V', disabled: !canPaste(), run: () => pasteNodes(at(), true) },
     { label: 'Duplicate', title: 'Ctrl+D', disabled: !n, run: () => duplicate(targets()) },
     { label: 'Group', title: 'Ctrl+G', disabled: !n, run: () => groupNodes(targets(), box) },
+    { label: 'Convert to subgraph', title: 'Ctrl+Shift+E', disabled: !n, run: () => convertToSubgraph(targets()) },
     '-',
-    { label: 'Select all', title: 'Ctrl+A', run: () => canvas().set({ picked: canvas().wf.nodes.map(x => x.id) }) },
+    { label: 'Select all', title: 'Ctrl+A', run: () => canvas().set({ picked: graph().nodes.map(x => x.id) }) },
     { label: 'Mute', title: 'Ctrl+M', disabled: !n, run: () => toggleMode(targets(), MUTED) },
     { label: 'Bypass', title: 'Ctrl+B', disabled: !n, run: () => toggleMode(targets(), BYPASSED) },
     { label: n > 1 ? `Delete ${n} nodes` : 'Delete', title: 'Delete', danger: true, disabled: !n, run: () => deleteNodes(targets()) },
@@ -219,7 +275,7 @@ function editMenu(el: Element, at: () => [number, number], box: (id: number) => 
 }
 
 function Tools() {
-  const name = useCanvas(c => c.name), dirty = useCanvas(c => c.dirty);
+  const name = useCanvas(c => c.name), dirty = useCanvas(c => c.dirty), inside = useCanvas(c => c.path.length > 0);
   const canUndo = useCanvas(c => c.past.length > 0), canRedo = useCanvas(c => c.future.length > 0);
   const rf = useReactFlow();
   const at = (): [number, number] => { const p = rf.screenToFlowPosition(viewCenter()); return [p.x, p.y]; };
@@ -235,7 +291,8 @@ function Tools() {
     <IconButton icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} onClick={redo} />
     <Button onClick={e => editMenu(e.currentTarget, at, box)}>Edit</Button>
     <Button onClick={() => { const [x, y] = at(); addNodeAt({ x, y }); }}>Add node</Button>
-    <span className={s.name} title={name ?? undefined}>{name?.replace(/\.json$/, '') ?? 'Unsaved workflow'}{dirty && <span className="acc"> •</span>}</span>
+    {inside ? <Crumbs /> : <span className={s.name} title={name ?? undefined}>{name?.replace(/\.json$/, '') ?? 'Unsaved workflow'}</span>}
+    {dirty && <span className="acc" title="Unsaved changes">•</span>}
     <span className={s.spacer} />
     <RunState />
     <QueueButton label="Run" minWidth={90} onQueue={front => void run(front)} />
@@ -254,9 +311,10 @@ function useKeys() {
       else if (typing) return;
       else if (mod && k === 'm') { e.preventDefault(); toggleMode(targets(), MUTED); }
       else if (mod && k === 'b') { e.preventDefault(); toggleMode(targets(), BYPASSED); }
+      else if (mod && e.shiftKey && k === 'e') { e.preventDefault(); convertToSubgraph(targets()); }
       else if (mod && k === 'g') { e.preventDefault(); groupKey?.(); }
       else if (mod && k === 'd') { e.preventDefault(); duplicate(targets()); }
-      else if (mod && k === 'a') { e.preventDefault(); canvas().set({ picked: canvas().wf.nodes.map(n => n.id) }); }
+      else if (mod && k === 'a') { e.preventDefault(); canvas().set({ picked: graph().nodes.map(n => n.id) }); }
       else if (mod && (k === 'y' || k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
       else if (mod && k === 'z') { e.preventDefault(); undo(); }
       else if (mod && k === 'c') { if (canvas().picked.length) { e.preventDefault(); copyNodes(targets()); } }

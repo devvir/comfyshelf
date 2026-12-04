@@ -3,8 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useCanvasNodes } from '../../api/queries';
 import { Clickable, Dialog, TextField } from '../../ui';
-import { add, connect, fits, inputSpecs, specType, type NodeDef } from './doc';
-import { canvas, commit, useCanvas } from './store';
+import { add, connect, fits, floor, inputSpecs, specType, type NodeDef } from './doc';
+import { definitions, graphAt, place } from './subgraph';
+import { canvas, commitGraph, prepared, useCanvas } from './store';
 import s from './Canvas.module.css';
 
 const VIRTUAL: NodeDef[] = [
@@ -23,7 +24,15 @@ export function NodeSearch() {
   const at = useCanvas(c => c.search);
   const { data } = useCanvasNodes();
   const [q, setQ] = useState(''), [i, setI] = useState(0);
-  const defs = useMemo(() => [...Object.values((data?.nodes ?? {}) as unknown as Record<string, NodeDef>), ...VIRTUAL], [data]);
+  const wf = useCanvas(c => c.wf), path = useCanvas(c => c.path);
+  // the workflow's subgraphs too (not one that holds the canvas shown: it would hold itself)
+  const subs = useMemo(() => {
+    const open = new Set(path.map((id, i) => graphAt(wf, path.slice(0, i))?.nodes.find(n => n.id === id)?.type));
+    return [...definitions(wf).values()].filter(d => !open.has(d.id)).map((d): NodeDef => ({
+      name: d.id!, display_name: d.name || 'Subgraph', category: 'subgraphs',
+      input: { required: Object.fromEntries((d.inputs ?? []).map(io => [io.name, [io.type]])) }, output: (d.outputs ?? []).map(o => o.type) }));
+  }, [wf, path]);
+  const defs = useMemo(() => [...subs, ...Object.values((data?.nodes ?? {}) as unknown as Record<string, NodeDef>), ...VIRTUAL], [data, subs]);
   const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean), from = at?.from;
     return defs.filter(d => !from || inputSpecs(d).some(([, sp]) => fits(specType(sp), from.type)) || (d.name === 'Reroute'))
@@ -35,16 +44,17 @@ export function NodeSearch() {
 
   const pick = (d: NodeDef) => {
     if (!at || !data) return;
-    const { wf } = canvas(), pos: [number, number] = [at.x, at.y];
-    const [next, id] = d.name === 'Reroute' ? add(wf, d.name, { name: 'Reroute', output: ['*'], input: { required: { '': ['*'] } } }, [], pos)
-      : add(wf, d.name, d, data.widgets[d.name] ?? [], pos);
+    const g = prepared(), pos: [number, number] = [at.x, at.y], sub = definitions(canvas().wf).get(d.name);
+    const [next, id] = sub ? place(g, sub, pos, Math.max(floor.node, ...g.nodes.map(n => n.id)) + 1)
+      : d.name === 'Reroute' ? add(g, d.name, { name: 'Reroute', output: ['*'], input: { required: { '': ['*'] } } }, [], pos)
+      : add(g, d.name, d, data.widgets[d.name] ?? [], pos);
     let out = next;
     if (d.name === 'Note') out = { ...out, nodes: out.nodes.map(n => n.id === id ? { ...n, inputs: [], outputs: [], widgets_values: [''] } : n) };
     if (at.from) {
       const target = d.name === 'Reroute' ? '' : inputSpecs(d).find(([, sp]) => fits(specType(sp), at.from!.type))?.[0];
-      if (target != null) out = connect(out, at.from.node, at.from.slot, id, target, d.name === 'Reroute' ? undefined : d);
+      if (target != null) out = connect(out, at.from.node, at.from.slot, id, target, d.name === 'Reroute' || sub ? undefined : d);
     }
-    commit(out, '', { picked: [id] });
+    commitGraph(out, '', { picked: [id] });
     close();
   };
 

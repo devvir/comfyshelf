@@ -5,9 +5,10 @@ import { memo, useEffect, useState } from 'react';
 import { Handle, NodeResizeControl, NodeResizer, Position, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
 import { Button, IconButton, showMenuAt, TextArea, toastError } from '../../ui';
-import { BYPASSED, inputSpecs, linkOf, MUTED, setNode, setWidget, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type WfNode, type Workflow } from './doc';
+import { BYPASSED, inputSpecs, linkOf, MUTED, setNode, setWidget, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type SubIO, type WfNode, type Workflow } from './doc';
 import { edit, useCanvas, type CanvasState } from './store';
-import { groupMenu, nodeMenu } from './menus';
+import { enter, groupMenu, ioMenu, nodeMenu } from './menus';
+import { definitions, ioSpec, widgetIndex } from './subgraph';
 import { pickUpload, uploadFile } from './actions';
 import { ControlField, PlainField, SpecField } from './Widget';
 import s from './Canvas.module.css';
@@ -26,11 +27,14 @@ function Socket({ kind, id, type }: { kind: 'in' | 'out'; id: string; type: unkn
     className={s.socket} style={{ background: typeColor(type) }} />;
 }
 
+/** A node's id in the job: the ids of the subgraph instances it is in, then its own ("10:3"). */
+const exec = (st: CanvasState, id: number) => [...st.path, id].join(':');
+
 const status = (id: number) => (st: CanvasState) => {
-  const r = st.run?.state, k = String(id);
+  const r = st.run?.state, k = exec(st, id), inner = (x: string | null | undefined) => !!x && (x === k || x.startsWith(k + ':'));
   if (!r) return st.run ? 'queued' : '';
-  if (r.error?.node === k) return 'error';
-  if (r.node === k && !r.finished) return 'running';
+  if (inner(r.error?.node)) return 'error';
+  if (inner(r.node) && !r.finished) return 'running';
   return r.done.includes(k) ? 'done' : '';
 };
 
@@ -39,14 +43,14 @@ const view = (i: NonNullable<Images['images']>[number]) =>
   `/api/canvas/view?${new URLSearchParams({ filename: i.filename, subfolder: i.subfolder ?? '', type: i.type ?? 'output' })}`;
 
 function Outputs({ id }: { id: number }) {
-  const out = useCanvas(st => st.run?.state?.outputs[String(id)]) as Images | undefined;
+  const out = useCanvas(st => st.run?.state?.outputs[exec(st, id)]) as Images | undefined;
   if (!out?.images?.length) return null;
   return <div className={s.images}>{out.images.map(i => <a key={i.filename} href={view(i)} target="_blank" rel="noopener" className="nodrag">
     <img src={view(i)} alt={i.filename} /></a>)}</div>;
 }
 
 function Progress({ id }: { id: number }) {
-  const p = useCanvas(st => st.run?.state?.node === String(id) && !st.run.state.finished ? st.run.state.progress : null);
+  const p = useCanvas(st => st.run?.state?.node === exec(st, id) && !st.run.state.finished ? st.run.state.progress : null);
   return p ? <><div className={s.progress}><div style={{ width: `${100 * p.value / p.max}%` }} /></div><LivePreview step={p.value} /></> : null;
 }
 
@@ -173,10 +177,51 @@ function NoteNode({ n, selected }: { n: WfNode; selected?: boolean }) {
 
 const nodeWidth = (n: WfNode) => Math.max(160, wh(n.size)[0]);
 
+/** A subgraph placed here: its inputs and outputs as sockets, the inputs that set a widget inside as fields
+ * (their values kept on the instance), and a way in. */
+function SubgraphNode({ n, sub, selected }: { n: WfNode; sub: Workflow; selected?: boolean }) {
+  const { data: info } = useCanvasNodes();
+  const defs = info?.nodes as unknown as Record<string, NodeDef> | undefined;
+  const ins = n.inputs ?? [], values = Array.isArray(n.widgets_values) ? n.widgets_values : [];
+  return <Frame n={n} selected={selected} extra={s.subgraphNode}>
+    <Head n={n} title={n.title || sub.name || 'Subgraph'} />
+    <Sockets ins={ins.filter(i => !i.widget)} outs={n.outputs ?? []} />
+    {ins.map((x, k) => {
+      if (!x.widget) return null;
+      const io = ioSpec(sub, (sub.inputs ?? []).findIndex(y => y.name === x.name), defs, info?.widgets), wi = widgetIndex(n, k);
+      return <div key={k} className={s.widget}>
+        <Socket kind="in" id={`in:${x.name}`} type={x.type} />
+        <label title={x.name}>{x.label as string || x.name}</label>
+        {x.link != null ? <span className="muted">linked</span>
+          : io ? <SpecField name={x.name} spec={io.spec} value={values[wi] ?? io.value} onChange={set(n.id, wi)} />
+          : <PlainField name={x.name} value={values[wi]} onChange={set(n.id, wi)} />}
+      </div>;
+    })}
+    <div className={s.widget}><span /><Button className="nodrag" size="compact-xs" onClick={() => enter(n.id)}>Open</Button></div>
+    <Progress id={n.id} />
+  </Frame>;
+}
+
+/** A subgraph's inputs (its left edge) or outputs (its right edge), on its own canvas; the empty slot takes a link to make a new one. */
+export const IONode = memo(function IONode({ data }: NodeProps) {
+  const { kind, slots } = data as { kind: 'inputs' | 'outputs'; slots: SubIO[] };
+  const inputs = kind === 'inputs';
+  return <div className={`${s.node} ${s.ioNode}`}>
+    <header className={s.head}><span className={s.title}>{inputs ? 'Inputs' : 'Outputs'}</span>
+      {slots.length > 0 && <IconButton className="nodrag" icon="⋯" label={inputs ? 'Inputs menu' : 'Outputs menu'} size="sm" onClick={e => showMenuAt(e.currentTarget, ioMenu(kind))} />}</header>
+    {[...slots, null].map((x, k) => <div key={k} className={s.row}>
+      {inputs ? <span /> : <span className={s.in}><Socket kind="in" id={`in:${x ? k : 'new'}`} type={x?.type ?? '*'} />{x ? x.label || x.name : <i className="muted">new</i>}</span>}
+      {inputs ? <span className={s.out}>{x ? x.label || x.name : <i className="muted">new</i>}<Socket kind="out" id={`out:${x ? k : 'new'}`} type={x?.type ?? '*'} /></span> : <span />}
+    </div>)}
+  </div>;
+});
+
 export const ComfyNode = memo(function ComfyNode({ data, selected }: NodeProps) {
   const { n } = data as NodeData;
   const { data: defs } = useCanvasNodes();
+  const sub = useCanvas(c => definitions(c.wf).get(n.type));
   const all = defs?.nodes as unknown as Record<string, NodeDef> | undefined;
+  if (sub) return <SubgraphNode n={n} sub={sub} selected={selected} />;
   if (n.type === 'Note' || n.type === 'MarkdownNote') return <NoteNode n={n} selected={selected} />;
   const def = all?.[n.type];
   if (!def || n.type === 'PrimitiveNode') return <PlainNode n={n} defs={all} selected={selected} missing={!!all && !def && !['PrimitiveNode', 'SetNode', 'GetNode'].includes(n.type)} />;

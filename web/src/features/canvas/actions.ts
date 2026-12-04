@@ -16,7 +16,7 @@ async function letGo(): Promise<boolean> {
 
 function show(wf: Workflow, name: string | null) {
   const s = canvas();
-  s.set({ wf, name, dirty: false, picked: [], run: null, opened: s.opened + 1, past: [], future: [] });
+  s.set({ wf, name, dirty: false, path: [], picked: [], run: null, opened: s.opened + 1, past: [], future: [] });
   ui().set({ tab: 'canvas' });
 }
 
