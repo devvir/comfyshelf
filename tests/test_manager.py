@@ -24,7 +24,8 @@ def cfg(tmp_path, monkeypatch):
     monkeypatch.setattr(manager, "_cache_dir", lambda: cache)
     monkeypatch.setattr(manager, "_models_root", lambda: tmp_path / "models")
     manager._lists.clear()
-    return d
+    yield d
+    manager.downloads.clear()
 
 
 def test_packs_read_and_written_back_with_their_comments(cfg):
