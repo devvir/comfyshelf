@@ -186,11 +186,46 @@ def test_min_age_protects_fresh_files(lib):
     assert mover.move(lib / "sorted", [lib], 120, dry_run=True, log=lambda *_: None)["planned"] == 0
 
 
-def test_old_database_stops_reusing_ids(tmp_path):
+def _legacy(path):
+    """A database as the first versions made it: no AUTOINCREMENT, no gen_sig, family, kind or batch, aliases
+    limited to models and LoRAs, an index since replaced, no user_version."""
+    import re
     import sqlite3
-    path = tmp_path / "old.sqlite"
+    sql = db.SCHEMA.replace(" AUTOINCREMENT", "")
+    sql = re.sub(r"(graph_json  TEXT),(.*\n)  gen_sig .*\n  family .*\n", r"\1\2", sql)
+    sql = re.sub(r"(error      TEXT),\n  kind .*\n  batch .*\n", r"\1\n", sql)
+    sql = "\n".join(l for l in sql.split("\n") if "ix_images_sig" not in l and "(batch)" not in l)
+    sql = sql.replace("kind  TEXT NOT NULL,                 -- model | lora", "kind  TEXT NOT NULL CHECK (kind IN ('model','lora')), -- model | lora")
     old = sqlite3.connect(path)
-    old.executescript(db.SCHEMA.replace(" AUTOINCREMENT", "").replace(",\n  gen_sig     TEXT", ""))
+    old.executescript(sql + "CREATE INDEX ix_images_model ON images(model);")
+    assert "gen_sig" not in {r[1] for r in old.execute("PRAGMA table_info(images)")}
+    return old
+
+
+def _shape(path):
+    import sqlite3
+    c = sqlite3.connect(path)
+    out = {}
+    for kind, name, tbl in c.execute("SELECT type, name, tbl_name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND type IN ('table', 'index')"):
+        info = "table_info" if kind == "table" else "index_xinfo"
+        out[(kind, name, tbl)] = [tuple(r) for r in c.execute(f"PRAGMA {info}({name})")]
+    out["version"] = c.execute("PRAGMA user_version").fetchone()[0]
+    return out
+
+
+def test_migrated_database_is_a_new_one(tmp_path):
+    _legacy(tmp_path / "old.sqlite").close()
+    for p in ("old.sqlite", "new.sqlite"):
+        db._local.__dict__.clear()
+        db.init(tmp_path / p)
+        db.connect().close()
+    db._local.__dict__.clear()
+    assert _shape(tmp_path / "old.sqlite") == _shape(tmp_path / "new.sqlite")
+
+
+def test_old_database_stops_reusing_ids(tmp_path):
+    path = tmp_path / "old.sqlite"
+    old = _legacy(path)
     for i in (1, 2, 3):
         old.execute("INSERT INTO images(id, sha256, size, mtime_ns, path) VALUES (?, ?, 1, 1, ?)", (i, f"s{i}", f"/x/{i}.png"))
     old.execute("INSERT INTO moves(image_id) VALUES (7)")  # an id that was in use once

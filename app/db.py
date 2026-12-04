@@ -43,8 +43,7 @@ CREATE INDEX IF NOT EXISTS ix_images_seed ON images(seed, missing, has_meta, mad
 CREATE INDEX IF NOT EXISTS ix_images_sampler ON images(sampler, missing, has_meta, made_at);
 CREATE INDEX IF NOT EXISTS ix_images_scheduler ON images(scheduler, missing, has_meta, made_at);
 CREATE INDEX IF NOT EXISTS ix_images_loras ON images(lora_names, missing, has_meta, made_at);
-DROP INDEX IF EXISTS ix_images_prompt;
-DROP INDEX IF EXISTS ix_images_model;
+CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig);
 
 
 CREATE TABLE IF NOT EXISTS prompts (
@@ -96,7 +95,9 @@ CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   seed       INTEGER,
   created    REAL,
   status     TEXT NOT NULL DEFAULT 'queued',  -- queued | done | error
-  error      TEXT
+  error      TEXT,
+  kind       TEXT,                         -- what sent it: task | enhance | auto
+  batch      TEXT                          -- the submit it was part of
 );
 CREATE TABLE IF NOT EXISTS auto (   -- automatic enhancement: what was decided for each new image (see auto.py)
   image_id   INTEGER PRIMARY KEY,
@@ -117,6 +118,7 @@ CREATE TABLE IF NOT EXISTS durations (   -- how long finished ComfyUI jobs took,
 );
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
 CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
+CREATE INDEX IF NOT EXISTS ix_sub_batch ON submissions(batch);
 
 CREATE TABLE IF NOT EXISTS moves (
   id INTEGER PRIMARY KEY, image_id INTEGER, src TEXT, dst TEXT, at REAL, batch TEXT
@@ -133,32 +135,70 @@ _path: Path | None = None
 
 
 def init(path: Path) -> None:
+    """Open the database: a new one gets SCHEMA, an older one the MIGRATIONS it hasn't had."""
     global _path
     _path = path
     c = connect()
-    c.executescript(SCHEMA)
-    cols = {r["name"] for r in c.execute("PRAGMA table_info(images)")}
-    if "gen_sig" not in cols:  # added with the ComfyUI integration; filled by reindex.migrate()
-        c.execute("ALTER TABLE images ADD COLUMN gen_sig TEXT")
-    if "family" not in cols:  # added with support for other model families; filled by reindex.migrate()
-        c.execute("ALTER TABLE images ADD COLUMN family TEXT")
-    sub = {r["name"] for r in c.execute("PRAGMA table_info(submissions)")}
-    if "kind" not in sub:  # what sent the job (task | enhance | auto) and which submit it was part of
-        c.execute("ALTER TABLE submissions ADD COLUMN kind TEXT")
-        c.execute("ALTER TABLE submissions ADD COLUMN batch TEXT")
-    c.execute("CREATE INDEX IF NOT EXISTS ix_sub_batch ON submissions(batch)")
-    _no_id_reuse(c)
-    sql = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aliases'").fetchone()[0]
-    if "CHECK" in sql:  # it only allowed models and LoRAs
-        c.executescript("""ALTER TABLE aliases RENAME TO aliases_old;
-                           CREATE TABLE aliases (kind TEXT NOT NULL, name TEXT NOT NULL, alias TEXT NOT NULL, PRIMARY KEY (kind, name));
-                           INSERT INTO aliases SELECT kind, name, alias FROM aliases_old; DROP TABLE aliases_old;""")
-    c.execute("CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig)")
-    c.executescript(SCHEMA)  # indexes and triggers a rebuilt table above lost
+    if c.execute("SELECT 1 FROM sqlite_master WHERE name = 'images'").fetchone() is None:
+        c.executescript(SCHEMA)
+        c.execute(f"PRAGMA user_version = {len(MIGRATIONS)}")
+    else:
+        migrate(c)
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
     c.commit()
     from . import counts  # it reads the scorer's name, and scores.py needs this module
     counts.setup(c)
+
+
+def migrate(c: sqlite3.Connection) -> None:
+    """Each migration once, in order, each in its own transaction; PRAGMA user_version counts those done."""
+    done = c.execute("PRAGMA user_version").fetchone()[0]
+    for n, step in enumerate(MIGRATIONS[done:], start=done + 1):
+        c.execute("BEGIN")
+        step(c)
+        c.execute(f"PRAGMA user_version = {n}")
+        c.commit()
+
+
+# Migrations: SCHEMA is always the current shape (a new database), and a migration takes an older database
+# one step towards it. Append only; tests/test_all.py checks a migrated database ends up as SCHEMA makes it.
+
+def _m1_before_versions(c: sqlite3.Connection) -> None:
+    """Everything before numbered migrations, as the checks that did it then: columns, a looser aliases
+    table, ids never reused, the indexes of now."""
+    cols = {r["name"] for r in c.execute("PRAGMA table_info(images)")}
+    for col in ("gen_sig", "family"):
+        if col not in cols:
+            c.execute(f"ALTER TABLE images ADD COLUMN {col} TEXT")
+    sub = {r["name"] for r in c.execute("PRAGMA table_info(submissions)")}
+    for col in ("kind", "batch"):
+        if sub and col not in sub:
+            c.execute(f"ALTER TABLE submissions ADD COLUMN {col} TEXT")
+    sql = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aliases'").fetchone()
+    if sql and "CHECK" in sql[0]:  # it only allowed models and LoRAs
+        c.execute("ALTER TABLE aliases RENAME TO aliases_old")
+        c.execute("CREATE TABLE aliases (kind TEXT NOT NULL, name TEXT NOT NULL, alias TEXT NOT NULL, PRIMARY KEY (kind, name))")
+        c.execute("INSERT INTO aliases SELECT kind, name, alias FROM aliases_old")
+        c.execute("DROP TABLE aliases_old")
+    _no_id_reuse(c)
+    for ix in ("ix_images_prompt", "ix_images_model"):
+        c.execute(f"DROP INDEX IF EXISTS {ix}")
+    for stmt in statements(SCHEMA):  # the tables and indexes added since (not executescript: it commits)
+        c.execute(stmt)
+
+
+def statements(sql: str) -> list[str]:
+    """A script's statements, one by one (inside a transaction, where executescript can't run)."""
+    out, cur = [], ""
+    for line in sql.splitlines(keepends=True):
+        cur += line
+        if sqlite3.complete_statement(cur):
+            out.append(cur)
+            cur = ""
+    return out
+
+
+MIGRATIONS = [_m1_before_versions]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:
@@ -174,13 +214,12 @@ def _no_id_reuse(c: sqlite3.Connection) -> None:
     c.execute("ALTER TABLE images RENAME TO images_old")
     for kind, name in c.execute("SELECT type, name FROM sqlite_master WHERE tbl_name='images_old' AND type IN ('index', 'trigger') AND sql IS NOT NULL").fetchall():
         c.execute(f"DROP {kind.upper()} IF EXISTS {name}")  # they went with the old table: made again on the new one
-    c.executescript(SCHEMA)
+    c.execute(next(x for x in statements(SCHEMA) if "CREATE TABLE IF NOT EXISTS images" in x))
     c.execute(f"INSERT INTO images({cols}) SELECT {cols} FROM images_old")
     c.execute("DROP TABLE images_old")
     c.execute("DELETE FROM settings WHERE key = 'counts_version'")  # filled without the counting triggers: counted again
     c.execute("DELETE FROM sqlite_sequence WHERE name='images'")
     c.execute("INSERT INTO sqlite_sequence(name, seq) VALUES ('images', ?)", (top,))
-    c.commit()
 
 
 def media_url(kind: str, iid: int, sha: str) -> str:
