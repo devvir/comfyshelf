@@ -1,5 +1,11 @@
 # ComfyShelf
 
+**What it's for:** ComfyUI's power without its learning curve. One command installs and starts everything. A first
+visit lands on a page that makes an image from a prompt; templates are a click away; whatever a workflow needs (a
+node pack, a model) is offered and fetched, never without asking; your images live in a real gallery, sorted the way
+you like; everything that's a matter of taste is a setting. The full canvas is there when you want it, not before:
+"I know ComfyUI" takes you straight to it.
+
 Index, browse and sort ComfyUI images by the settings that made them.
 
 - **Scan** reads the metadata ComfyUI embeds in every PNG (the executed graph) and stores model, LoRAs, seed, steps, CFG, sampler, scheduler, denoise and prompts in SQLite, with each file's path, size and sha256.
@@ -102,7 +108,10 @@ link); wire, add (search, or drop a link on empty canvas), mute, bypass, copy, p
 Subgraphs open on their own canvas, nodes become a subgraph and back. Nodes that load an image take an upload and a
 painted mask. Run (a count beside it: seeds move on each time) shows each node's progress, the sampler's preview, and
 what the nodes made. What the workflow needs that the engine lacks shows over the canvas, with the packs that have the
-missing nodes and the models it links to. Jobs are made as ComfyUI's page makes them; CI checks that against the page
+missing nodes (ticked and installed at a click: the engine rebuilt and restarted, the workflow complete) and the
+models (one you have instead, the workflow's own link, one found in the model sources, or a link you give). Templates:
+ComfyUI's (narrowed to what runs here, by kind, most used first, with their models' size), ComfyShelf's and yours
+(Export > Save as template); opening one offers what it lacks at once. Jobs are made as ComfyUI's page makes them; CI checks that against the page
 itself, on its own test workflows and every node's widgets.
 
 ### The Manager tab
@@ -110,8 +119,16 @@ itself, on its own test workflows and every node's widgets.
 What the engine is built with: ComfyUI's release, and its node packs (each pinned to a commit). Find packs in
 ComfyUI-Manager's list (or add one by its git URL), update or remove them, pick another release; the changes are
 listed until you apply them, which rebuilds the engine's image with them and restarts it (the build's log is there; a
-failed build leaves the engine as it was). Models: find them in ComfyUI-Manager's list or give a URL, and they download
-into your models folder (Hugging Face and Civitai tokens in Settings). The engine's log, and freeing its memory.
+failed build leaves the engine as it was; each pack's clone and downloads are kept between builds, so adding one
+fetches that one only). Models: one search across the sources chosen in Settings (ComfyUI-Manager's list, Hugging
+Face, Civitai), or a URL; they download into your models folder (Hugging Face and Civitai tokens in Settings).
+Import brings in a ComfyUI install from its folder.
+
+### The Start tab
+
+Where a first visit lands: a prompt, a model, a size, Create (ComfyShelf's Simple image template, run as is; "How
+it's made" opens it on the canvas). No model yet: download SDXL, find another, or bring in your ComfyUI. Popular
+templates that run here, a short tour of the tabs, and the canvas for those who know ComfyUI. The engine's log, and freeing its memory.
 
 ## Run it
 
@@ -216,6 +233,16 @@ If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder
 - File names contain `|`. Fine on Linux and macOS filesystems; not on Windows or SMB shares.
 
 ## Code
+
+### Adding things (each is one new file, nothing else changes)
+
+| To add | Write |
+|---|---|
+| A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
+| An API area | `app/routes/<name>.py` with a `router`; `app/web.py` includes every module there |
+| A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
+| A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours |
+| A kind of setting field | one entry in `FIELDS` (`web/src/features/settings/Settings.tsx`), named by `S(..., kind)` in `app/prefs.py` |
 
 Backend: `app/routes/` (one FastAPI router per area; what each answers is declared in `app/schemas.py`, and the frontend's types are generated from it: after changing a route or a schema, `npm run api` in `web/` regenerates `web/src/api/schema.d.ts`, then `tsc` shows what the page must follow), `app/db.py` (the schema; a change to it is a new numbered migration at the end of `MIGRATIONS`), `app/prefs.py` (the settings: typed models, a page, a section and a field each; the settings window is drawn from them), `app/workers.py` (everything that runs in the background, started and stopped with the server; the scorer as its own process; `/api/workers` says how each is doing), `app/graph.py` (ComfyUI graphs: built node by node, and checked against ComfyUI's node definitions before a job is sent), `app/pipeline.py` (the steps jobs are made of: a checkpoint with LoRAs, the prompt, face fix, resize, img2img pass...), `app/counts.py` (the sidebar's counts, kept by triggers), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, how they're told apart, optional LoRAs), `app/recipes/` (each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks), `app/queue.py` (the Queue tab: moving jobs, estimates), `app/scores.py` (automatic scores). Frontend (`web/`): React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). Components in `src/ui/`, by level (atomic design): `atoms/` (one control or piece of text each: Button, IconButton, Dropdown, NumberField with presets for denoise, CFG, steps, seed and size, TextField, Notice, Tag, SectionTitle...), `molecules/` (a few atoms as one unit: FormRow, ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, QueueButton, AutoButton, Pager, InlineEdit, KeyValues, MissingNotice...), `organisms/` (Dialog with its QueueFooter, FormSection, the context menu, the selection bar, the zoomable image), `templates/` (TabView, SidebarLayout, DialogLayout). The views, one folder per part in `src/features/` (gallery, detail, preview, gen, enhance, settings, queue, models, workflows, prompts, names, shell), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first. `src/lib/` holds formatting, compare-table values, seeds and which images a window acts on.
 
