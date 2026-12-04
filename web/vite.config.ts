@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 // The page and its code come from here (with hot reload); the API, the images and the thumbnails from
@@ -13,5 +13,5 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/api': api, '/file': api, '/thumb': api },
   },
-  test: { environment: 'jsdom' },
+  test: { environment: 'jsdom', exclude: [...configDefaults.exclude, 'e2e/**'] },
 });

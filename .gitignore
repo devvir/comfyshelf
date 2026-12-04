@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 demo_images/
 *.tsbuildinfo
+web/test-results/
+web/playwright-report/

@@ -1,0 +1,90 @@
+// The page in a real browser against a real server (tests/e2e_server.py: 28 demo images with metadata, a
+// stand-in ComfyUI whose queue holds still). Each test leaves the server as it found it.
+import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });  // confirmations are the app's own
+  page.on('pageerror', e => { throw e; });
+  await page.goto('/');
+  await expect(page.getByText('28 images')).toBeVisible();
+});
+
+const cards = (page: Page) => page.locator('[data-i]');
+const menu = (page: Page) => page.getByRole('menu');
+
+test('a card opens in the side panel', async ({ page }) => {
+  await cards(page).first().click();
+  const panel = page.getByRole('complementary');
+  await expect(panel.getByText('juggernautXL_ragnarok').first()).toBeVisible();
+  await expect(panel.getByText(/sgm_uniform/).first()).toBeVisible();
+});
+
+test('a filter narrows the gallery, clear brings it back', async ({ page }) => {
+  await page.getByRole('button', { name: /cyberrealisticXL_v60/ }).first().click();
+  await expect(page.getByText('12 images')).toBeVisible();
+  await page.getByText('clear', { exact: true }).nth(2).click();  // the model filter's
+  await expect(page.getByText('28 images')).toBeVisible();
+});
+
+test('the card menu, and its submenus open beside it', async ({ page }) => {
+  await cards(page).first().click({ button: 'right' });
+  const m = menu(page).first();
+  await expect(m.getByText('New task...')).toBeVisible();
+  await m.getByText('Show only').hover();
+  const sub = page.getByRole('menu', { name: 'Show only' });
+  await expect(sub).toBeVisible();
+  const a = (await m.boundingBox())!, b = (await sub.boundingBox())!;
+  expect(b.x >= a.x + a.width - 2 || b.x + b.width <= a.x + 2).toBe(true);  // beside the parent, not over it
+  await sub.getByText('Clear all filters').hover();
+  await page.keyboard.press('Escape');
+});
+
+test('delete asks in the app, Esc keeps the image', async ({ page }) => {
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Delete image...').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Delete 1 image?')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('28 images')).toBeVisible();
+});
+
+test('settings: pages, a preset sets its page, a number field selects its value', async ({ page, request }) => {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.getByText('Auto enhance', { exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Preset' }).click();
+  await page.getByRole('option', { name: 'CPU only' }).click();
+  const best = dialog.getByRole('textbox', { name: 'Best of each batch' });
+  await expect(best).toHaveValue('2');
+  await best.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  expect(await best.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 1]);
+  await page.reload();
+  const prefs = await (await request.get('/api/prefs')).json();
+  expect(prefs.find((p: { key: string }) => p.key === 'auto.quality.best_n').value).toBe(2);
+  await request.put('/api/prefs', { data: { key: 'auto.when.preset', value: 'gpu_fast' } });  // the defaults again
+});
+
+test('a new task queues its jobs, cancelling one asks first', async ({ page, request }) => {
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('New task...').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/new job/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Queue 10 jobs' }).click();
+  await expect(page.getByText('Queued 10 jobs')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('tab', { name: /Queue/ }).click();
+  const rows = page.locator('[data-job]');
+  await expect(rows.first()).toBeVisible();
+  const n = await rows.count();
+  await rows.first().click({ button: 'right' });
+  await menu(page).getByText(/Cancel/).click();
+  await expect(page.getByRole('dialog').getByText(/Cancel 1 job\?/)).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel 1 job' }).click();
+  await expect(rows).toHaveCount(n - 1);
+  const q = await (await request.get('/api/queue')).json();
+  await request.post('/api/queue/cancel', { data: { ids: q.ids } });  // empty again
+});

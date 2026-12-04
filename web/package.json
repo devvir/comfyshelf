@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "oxlint",
-    "api": "cd .. && python3 -m app.openapi web/src/api/openapi.json && cd web && npx -y openapi-typescript@7.13.0 src/api/openapi.json -o src/api/schema.d.ts --default-non-nullable false && node scripts/api-hash.mjs"
+    "api": "cd .. && python3 -m app.openapi web/src/api/openapi.json && cd web && npx -y openapi-typescript@7.13.0 src/api/openapi.json -o src/api/schema.d.ts --default-non-nullable false && node scripts/api-hash.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@mantine/core": "^9.8.3",
@@ -22,6 +23,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

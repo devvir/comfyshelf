@@ -1,0 +1,26 @@
+// The browser tests (e2e/): the page in a real browser, against a real server with a demo library and a
+// stand-in ComfyUI (tests/e2e_server.py). npm run e2e. The browser: Playwright's Chromium (npx playwright
+// install chromium), or the Chrome installed (PW_CHANNEL=chrome).
+import { defineConfig } from '@playwright/test';
+
+const API = 8774, WEB = 8775;
+
+export default defineConfig({
+  testDir: 'e2e',
+  timeout: 30_000,
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  use: {
+    baseURL: `http://127.0.0.1:${WEB}`,
+    channel: process.env.PW_CHANNEL || undefined,
+    viewport: { width: 1440, height: 900 },
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  webServer: [
+    { command: `cd .. && python3 -m tests.e2e_server ${API}`, url: `http://127.0.0.1:${API}/api/jobs`, timeout: 60_000, reuseExistingServer: false },
+    { command: `npx vite --port ${WEB} --strictPort`, url: `http://127.0.0.1:${WEB}`, env: { API_URL: `http://127.0.0.1:${API}` },
+      timeout: 60_000, reuseExistingServer: false },
+  ],
+});
