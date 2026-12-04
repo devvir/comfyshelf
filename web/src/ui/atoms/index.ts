@@ -7,8 +7,8 @@ export { NumberField, type NumberFieldProps, type NumberKind } from './NumberFie
 export { TextField, type TextFieldProps } from './TextField';
 export { TextArea } from './TextArea';
 export { Suggest, type SuggestProps } from './Suggest';
-export { Toggle, Check, Radio, RadioGroup, Segmented, Slider, ChipToggle } from './Choice';
+export { Toggle, Check, Radio, RadioGroup, Segmented, Slider, ChipToggle, ChipGroup } from './Choice';
 export { SectionTitle, Hint, Tag, TextBlock, Code, Link, Clickable } from './Text';
-export { Thumb, Notice, ProgressBar, Tip, ExpandButton, Table, tableText, Accordion } from './Visual';
+export { Thumb, Notice, ProgressBar, Tip, ExpandButton, Table, tableText, Accordion, Count } from './Visual';
 export { Resizer, clamp } from './Resizer';
 export { AliasText } from './AliasText';

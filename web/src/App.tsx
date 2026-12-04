@@ -1,15 +1,9 @@
 // The page: the top bar, the current tab, the side panel, the live preview, and the windows.
 import { useUi } from './store/ui';
+import { tabOf } from './app/tabs';
 import { Header } from './features/shell/Header';
 import { LogDrawer } from './features/shell/LogDrawer';
 import { ConfirmHost, ContextMenuHost, ErrorBoundary } from './ui';
-import { GalleryPage } from './features/gallery/GalleryPage';
-import { QueueView } from './features/queue/QueueView';
-import { ModelsView } from './features/models/ModelsView';
-import { WorkflowsView } from './features/workflows/WorkflowsView';
-import { PromptsView } from './features/prompts/PromptsView';
-import { CanvasView } from './features/canvas/CanvasView';
-import { ManagerView } from './features/manager/ManagerView';
 import { DetailPanel } from './features/detail/DetailPanel';
 import { LivePreview } from './features/preview/LivePreview';
 import { NewTask } from './features/gen/NewTask';
@@ -21,15 +15,12 @@ import './features/shell/keys';
 import s from './App.module.css';
 
 export function App() {
-  const tab = useUi(u => u.tab);
+  const tab = tabOf(useUi(u => u.tab));
   return (
     <div className={s.app}>
       <Header />
       <main className={s.main}>
-        <ErrorBoundary key={tab} name="This tab">
-          {tab === 'gallery' ? <GalleryPage /> : tab === 'canvas' ? <CanvasView /> : tab === 'queue' ? <QueueView /> : tab === 'models' ? <ModelsView />
-            : tab === 'workflows' ? <WorkflowsView /> : tab === 'manager' ? <ManagerView /> : <PromptsView />}
-        </ErrorBoundary>
+        <ErrorBoundary key={tab.id} name="This tab"><tab.View /></ErrorBoundary>
       </main>
       <ErrorBoundary name="The side panel"><DetailPanel /></ErrorBoundary>
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>

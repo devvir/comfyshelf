@@ -1,6 +1,6 @@
 // On/off and one-of-a-few controls: Toggle (a setting), Check (an item in a list), Radio, Segmented
 // (a mode or a filter), Slider, and the chip toggle.
-import { Checkbox, Chip, Radio as MRadio, SegmentedControl, Slider as MSlider, Switch,
+import { Checkbox, Chip, Group, Radio as MRadio, SegmentedControl, Slider as MSlider, Switch,
   type CheckboxProps, type RadioGroupProps, type RadioProps, type SegmentedControlProps, type SliderProps } from '@mantine/core';
 
 export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
@@ -27,4 +27,12 @@ export const Slider = (p: SliderProps) => <MSlider label={null} size="sm" {...p}
 
 export function ChipToggle({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
   return <Chip checked={checked} onChange={onChange}>{children}</Chip>;
+}
+
+/** Several on/off options at once (value: the ids on), in the options' order. */
+export function ChipGroup({ options, value, onChange, disabled, label }: {
+  options: [string, string][]; value: string[]; onChange: (v: string[]) => void; disabled?: boolean; label?: string }) {
+  return <Group gap={6} role="group" aria-label={label}>{options.map(([id, l]) =>
+    <Chip key={id} size="sm" disabled={disabled} checked={value.includes(id)}
+      onChange={on => onChange(options.map(o => o[0]).filter(x => x === id ? on : value.includes(x)))}>{l}</Chip>)}</Group>;
 }

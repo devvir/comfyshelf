@@ -3,9 +3,10 @@
 // Import brings in a ComfyUI install (models, images, workflows, inputs, node packs): the builder runs ./shelf import.
 import { type ReactNode, useEffect, useState } from 'react';
 import { Group } from '@mantine/core';
-import { queryClient, useBuild, useDownloads, useEngine, useModelCatalog, usePackCatalog, useReleases } from '../../api/queries';
+import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, Segmented, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
+import { ModelSearch } from './ModelSearch';
 import { addPack, addPackByUrl, apply, bringIn, cancelDownload, download, freeMemory, removePack, setRelease, short, updatePack } from './actions';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
@@ -86,7 +87,6 @@ function FromUrl({ opened, onClose }: { opened: boolean; onClose: () => void }) 
 
 function Models() {
   const [q, setQ] = useState(''), [byUrl, setByUrl] = useState(false);
-  const { data: found, error, isFetching } = useModelCatalog(q);
   const { data: dl } = useDownloads();
   return <>
     <SectionTitle apart extra={<Button size="xs" onClick={() => setByUrl(true)}>Download from URL...</Button>}>Downloads</SectionTitle>
@@ -102,15 +102,7 @@ function Models() {
       </tbody>
     </Table>
     <SectionTitle>Find models</SectionTitle>
-    <TextField placeholder="Search ComfyUI-Manager's list" value={q} onChange={setQ} w={420} />
-    {error ? <Notice>{String((error as Error).message)}</Notice> : <Table className={s.found} data-loading={isFetching || undefined}>
-      <tbody>{found?.map(m => <tr key={m.url + m.filename}>
-        <td>{m.name}<Hint>{[m.type, m.base, m.size].filter(Boolean).join(' · ')}</Hint></td>
-        <td className={s.desc}>{m.description}</td>
-        <td><Code>{m.folder}</Code></td>
-        <td className={s.actions}><Button size="xs" onClick={() => download(m.url, m.folder, m.filename)}>Download</Button></td>
-      </tr>)}</tbody>
-    </Table>}
+    <ModelSearch q={q} setQ={setQ} />
     <FromUrl opened={byUrl} onClose={() => setByUrl(false)} />
   </>;
 }

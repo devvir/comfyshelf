@@ -888,7 +888,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Models */
+        /**
+         * Models
+         * @description Models to download, from each source enabled in the settings (or those asked for), merged.
+         */
         get: operations["models_api_manager_models_get"];
         put?: never;
         post?: never;
@@ -1543,14 +1546,29 @@ export interface components {
             base: string;
             /** Description */
             description: string;
+            /**
+             * Downloads
+             * @default 0
+             */
+            downloads?: number;
             /** Filename */
             filename: string;
             /** Folder */
             folder: string;
             /** Name */
             name: string;
+            /**
+             * Page
+             * @default
+             */
+            page?: string;
             /** Size */
             size: string;
+            /**
+             * Source
+             * @default
+             */
+            source?: string;
             /** Type */
             type: string;
             /** Url */
@@ -2486,6 +2504,19 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+        };
+        /** ModelSearch */
+        ModelSearch: {
+            /** Failed */
+            failed: {
+                [key: string]: string;
+            };
+            /** Found */
+            found: components["schemas"]["CatalogModel"][];
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
         };
         /** Models */
         Models: {
@@ -4645,6 +4676,7 @@ export interface operations {
             query?: {
                 q?: string;
                 limit?: number;
+                source?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -4658,7 +4690,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CatalogModel"][];
+                    "application/json": components["schemas"]["ModelSearch"];
                 };
             };
             /** @description Validation Error */

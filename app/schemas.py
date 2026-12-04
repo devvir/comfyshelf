@@ -840,6 +840,15 @@ class CatalogModel(Out):
     size: str
     description: str
     folder: str
+    source: str = ""
+    page: str = ""
+    downloads: int = 0
+
+
+class ModelSearch(Out):
+    found: list[CatalogModel]
+    failed: dict[str, str]  # a source that couldn't answer: why
+    labels: dict[str, str]  # each source's name
 
 
 class ModelDownload(Out):

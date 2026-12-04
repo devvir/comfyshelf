@@ -39,3 +39,7 @@ Accordion.Item = MAccordion.Item as typeof MAccordion.Item;
 Accordion.Control = MAccordion.Control as typeof MAccordion.Control;
 Accordion.Panel = MAccordion.Panel as typeof MAccordion.Panel;
 export type { AccordionProps };
+
+/** A small count beside a label (a tab's queue); `off` greys it (a state rather than a count). */
+export const Count = ({ off, children }: { off?: boolean; children: React.ReactNode }) =>
+  <span className={s.count} data-off={off || undefined}>{children}</span>;

@@ -1,0 +1,20 @@
+// The tabs: each feature that is a tab has a tab.tsx exporting `tab` (a TabDef), found here by its file name.
+// A new tab is one new file (features/<name>/tab.tsx); nothing else changes.
+import type { ComponentType } from 'react';
+
+export interface TabDef {
+  id: string;
+  label: string;
+  /** Left to right, smallest first. */
+  order: number;
+  View: ComponentType;
+  /** Shown beside the label: a count, a warning. */
+  Badge?: ComponentType;
+}
+
+const found = import.meta.glob<{ tab: TabDef }>('../features/*/tab.tsx', { eager: true });
+
+export const TABS: TabDef[] = Object.values(found).map(m => m.tab).sort((a, b) => a.order - b.order);
+
+/** The tab with this id (the first, for one that no longer exists). */
+export const tabOf = (id: string): TabDef => TABS.find(t => t.id === id) ?? TABS[0];

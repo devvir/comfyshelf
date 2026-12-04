@@ -4,7 +4,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { AXES, MAX_AXES } from '../lib/compare';
 
-export type Tab = 'gallery' | 'canvas' | 'queue' | 'models' | 'workflows' | 'prompts' | 'manager';
+/** A tab's id (app/tabs.ts has them). */
+export type Tab = string;
 export type Mode = 'gallery' | 'compare';
 export type Filters = Record<string, string[]>;
 export interface Axes { x: string[]; y: string[] }

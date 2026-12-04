@@ -21,11 +21,6 @@
   color: var(--cs-ink); background: var(--cs-gloss), var(--cs-panel2); border-color: var(--cs-line);
   box-shadow: var(--cs-hi), inset 0 -2px 0 var(--cs-acc);
 }
-.count {
-  min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11.5px; font-weight: 700; line-height: 18px; text-align: center;
-  background: linear-gradient(180deg, #ffc84d, #ff9f1c); color: #111; box-shadow: 0 0 10px rgba(255, 170, 40, .4);
-}
-.count[data-off] { background: var(--cs-panel2); color: var(--cs-muted); font-weight: 400; box-shadow: none; }
 .spacer { flex: 1; }
 .job { display: flex; align-items: center; gap: 8px; color: var(--cs-muted); font-size: 13px; }
 .tools { display: flex; gap: 2px; }

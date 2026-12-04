@@ -1,14 +1,14 @@
 // The top bar: the tabs, a running job's progress (only while it runs), and the tools: scan, move, log, settings.
 import { client, ok } from '../../api/client';
-import { useJobs, useStatus, useWorkflows } from '../../api/queries';
+import { useJobs } from '../../api/queries';
+import { TABS } from '../../app/tabs';
 import { useSession } from '../../store/session';
-import { useUi, type Tab } from '../../store/ui';
-import { ask, IconButton, type IconName, ProgressBar, showMenuAt, Tip, toastError } from '../../ui';
+import { useUi } from '../../store/ui';
+import { ask, IconButton, type IconName, ProgressBar, showMenuAt, toastError } from '../../ui';
 import { queryClient } from '../../api/queries';
 import { useJobToasts, LABEL } from './jobs';
 import s from './Header.module.css';
 
-const TABS: [Tab, string][] = [['gallery', 'Gallery'], ['canvas', 'Canvas'], ['queue', 'Queue'], ['models', 'Models'], ['workflows', 'Workflows'], ['prompts', 'Prompts'], ['manager', 'Manager']];
 
 export async function runJob(name: string, dryRun = false) {
   try {
@@ -18,19 +18,9 @@ export async function runJob(name: string, dryRun = false) {
   } catch (e) { toastError(e); }
 }
 
-function QueueCount() {
-  const { data: st } = useStatus();
-  if (!st) return null;
-  if (!st.ok) return <Tip label={st.error || 'ComfyUI offline'}><span className={s.count} data-off>offline</span></Tip>;
-  const q = st.running + st.pending;
-  return q ? <Tip label={`${q} in ComfyUI's queue${st.ours ? `, ${st.ours} from here` : ''}${st.failed_24h ? ` · ${st.failed_24h} failed in 24 h` : ''}`}>
-    <span className={s.count}>{q}</span></Tip> : null;
-}
-
 export function Header() {
   const tab = useUi(u => u.tab), set = useUi(u => u.set);
   const { data: job } = useJobs();
-  const attention = useWorkflows().data?.families.some(f => f.attention);
   const shown = useJobToasts(job);
   const running = !!job?.running;
   const tool = (label: string, icon: IconName, onClick: (e: React.MouseEvent) => void, busy = false, disabled = false) =>
@@ -40,8 +30,8 @@ export function Header() {
     <header className={s.header}>
       <h1 className={s.brand}>ComfyShelf</h1>
       <nav className={s.tabs} role="tablist">
-        {TABS.map(([k, label]) => <button key={k} role="tab" className={s.tab} aria-selected={tab === k} onClick={() => set({ tab: k })}>
-          {label}{k === 'queue' && <QueueCount />}{k === 'workflows' && attention && <Tip label="Needs attention"><span className="warn">⚠</span></Tip>}
+        {TABS.map(({ id, label, Badge }) => <button key={id} role="tab" className={s.tab} aria-selected={tab === id} onClick={() => set({ tab: id })}>
+          {label}{Badge && <Badge />}
         </button>)}
       </nav>
       <span className={s.spacer} />

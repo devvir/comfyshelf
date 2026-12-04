@@ -7,7 +7,7 @@ import type { Pref, PrefLora } from '../../api/types';
 import { useSession } from '../../store/session';
 import { shortName } from '../../lib/format';
 import {
-  AutoButton, ComfySelect, Dialog, Dropdown, FormRow, FormSection, Hint, LoraList, NumberField, SidebarLayout, TextField, Toggle, usePhone, type IconName,
+  AutoButton, ChipGroup, ComfySelect, Dialog, Dropdown, FormRow, FormSection, Hint, LoraList, NumberField, SidebarLayout, TextField, Toggle, usePhone, type IconName,
 } from '../../ui';
 
 const OWN = "Each image's own", BEST = 'Best installed', PLAIN = 'Plain resize', CUSTOM = 'Custom';
@@ -17,11 +17,12 @@ const label = (p: Pref, v: string) => pairs(p).find(o => o[0] === v)?.[1] ?? v;
 
 const shown = (p: Pref, v: any): string =>
   p.kind === 'names' || p.kind === 'cuts' ? (v as unknown[]).join(', ')
+  : p.kind === 'checks' ? (v as string[]).map(x => label(p, x)).join(', ') || 'none'
   : p.kind === 'loras' ? (v as PrefLora[]).map(l => `${shortName(l.name)} ×${l.strength}`).join(', ') || 'none'
   : p.kind === 'checkpoint' && !v ? OWN : p.kind === 'upscaler' ? (v === '-' ? PLAIN : v || BEST)
   : p.kind === 'choice' ? label(p, v) : String(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const local = (p: Pref, v: any) => p.kind === 'bool' || p.kind === 'loras' ? v : shown(p, v);  // what the field edits
+const local = (p: Pref, v: any) => p.kind === 'bool' || p.kind === 'loras' || p.kind === 'checks' ? v : shown(p, v);  // what the field edits
 
 // what else changes on screen when a setting does
 const APPLY: Record<string, () => void> = {
@@ -29,6 +30,33 @@ const APPLY: Record<string, () => void> = {
   'gallery.scores.star_cuts': () => refresh.images(),
   'comfy.server.url': () => refresh.queue(),
   'gallery.scores.on': () => queryClient.invalidateQueries({ queryKey: ['facets'] }),
+};
+
+/** What a setting's field gets: the setting, the value being edited, and saving it. */
+interface FieldProps { p: Pref; v: any; setV: (v: any) => void; save: (v: unknown) => void; off: boolean; listed: string[]; error: boolean }
+
+// a field per kind of setting (prefs.py's S(..., kind)): a new kind is one more entry
+const FIELDS: Record<string, (f: FieldProps) => React.ReactNode> = {
+  preset: ({ p, save }) => <Dropdown value={String(p.value ?? '')} auto={CUSTOM} data={pairs(p).map(([value, l]) => ({ value, label: l }))}
+    onChange={x => x && save(x)} aria-label={p.label} />,
+  choice: ({ p, save, off }) => <Dropdown value={String(p.value ?? '')} disabled={off} aria-label={p.label}
+    data={pairs(p).filter(o => o[0]).map(([value, l]) => ({ value, label: l }))} auto={pairs(p).find(o => !o[0])?.[1]} onChange={save} />,
+  upscaler: ({ p, save, off, listed }) => <ComfySelect value={String(p.value ?? '')} disabled={off} auto={BEST} aria-label={p.label}
+    data={[{ value: '-', label: PLAIN }, ...listed.map(f => ({ value: f, label: f }))]} onChange={save} />,
+  loras: ({ v, setV, save, off, listed }) => <LoraList value={v} names={listed} disabled={off} onChange={setV}
+    onCommit={x => { setV(x); if (x.every(l => l.name)) save(x); }} />,
+  comfy: ({ p, save, off, listed, error }) => <ComfySelect value={String(p.value)} data={listed} auto={p.kind === 'checkpoint' ? OWN : undefined}
+    onChange={save} error={error} disabled={off} aria-label={p.label} />,
+  bool: ({ p, v, setV, save, off }) => <Toggle checked={!!v} disabled={off} label={p.label} onChange={x => { setV(x); save(x); }} />,
+  select: ({ p, v, save, off }) => <Dropdown value={String(v)} disabled={off} data={p.options.map(o => ({ value: String(o), label: `${o}×` }))}
+    onChange={x => save(Number(x))} aria-label={p.label} />,
+  int: ({ p, v, setV, save, off, error }) => <NumberField kind="int" value={v} disabled={off} min={p.min ?? undefined} max={p.max ?? undefined}
+    onChange={setV} onCommit={save} error={error} aria-label={p.label} />,
+  float: ({ p, v, setV, save, off, error }) => <NumberField kind="float" value={v} disabled={off} min={p.min ?? undefined} max={p.max ?? undefined}
+    onChange={setV} onCommit={save} error={error} aria-label={p.label} />,
+  checks: ({ p, save, off }) => <ChipGroup disabled={off} options={pairs(p)} value={p.value as string[]} onChange={save} label={p.label} />,
+  text: ({ p, v, setV, save, off, error }) => <TextField value={v} disabled={off} onChange={setV} onCommit={save} error={error} aria-label={p.label}
+    type={p.kind === 'secret' ? 'password' : undefined} />,
 };
 
 /** One setting: its field by kind, saved as you change it (text and numbers when you leave them). */
@@ -47,23 +75,8 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
       if (p.kind === 'preset' || hasPreset(p.group)) refresh.prefs();  // a preset sets its page; a change may make it Custom
     } catch (e) { setStatus({ error: errorText(e) }); }
   };
-  const field = p.kind === 'preset' ? <Dropdown value={String(p.value ?? '')} auto={CUSTOM} data={pairs(p).map(([value, l]) => ({ value, label: l }))}
-        onChange={x => x && save(x)} aria-label={p.label} />
-    : p.kind === 'choice' ? <Dropdown value={String(p.value ?? '')} disabled={off} aria-label={p.label}
-        data={pairs(p).filter(o => o[0]).map(([value, l]) => ({ value, label: l }))} auto={pairs(p).find(o => !o[0])?.[1]} onChange={save} />
-    : p.kind === 'upscaler' ? <ComfySelect value={String(p.value ?? '')} disabled={off} auto={BEST} aria-label={p.label}
-        data={[{ value: '-', label: PLAIN }, ...listed.map(f => ({ value: f, label: f }))]} onChange={save} />
-    : p.kind === 'loras' ? <LoraList value={v} names={listed} disabled={off} onChange={setV}
-        onCommit={x => { setV(x); if (x.every(l => l.name)) save(x); }} />
-    : p.kind in COMFY ? <ComfySelect value={String(p.value)} data={listed} auto={p.kind === 'checkpoint' ? OWN : undefined}
-        onChange={save} error={!!status.error} disabled={off} aria-label={p.label} />
-    : p.kind === 'bool' ? <Toggle checked={!!v} disabled={off} label={p.label} onChange={x => { setV(x); save(x); }} />
-    : p.kind === 'select' ? <Dropdown value={String(v)} disabled={off} data={p.options.map(o => ({ value: String(o), label: `${o}×` }))}
-        onChange={x => save(Number(x))} aria-label={p.label} />
-    : p.kind === 'int' || p.kind === 'float' ? <NumberField kind={p.kind} value={v} disabled={off} min={p.min ?? undefined} max={p.max ?? undefined}
-        onChange={setV} onCommit={save} error={!!status.error} aria-label={p.label} />
-    : <TextField value={v} disabled={off} onChange={setV} onCommit={save} error={!!status.error} aria-label={p.label}
-        type={p.kind === 'secret' ? 'password' : undefined} />;
+  const Field = FIELDS[p.kind] ?? (p.kind in COMFY ? FIELDS.comfy : FIELDS.text);
+  const field = <Field p={p} v={v} setV={setV} save={save} off={off} listed={listed} error={!!status.error} />;
   return <FormRow label={p.label} hint={p.hint} status={status} disabled={off}
     action={p.kind !== 'preset' && <AutoButton active={!same(p.value, p.default)} title={`Back to ${shown(p, p.default)}`} disabled={off} onClick={() => save(null)} />}>
     {field}

@@ -699,6 +699,11 @@
       "title": "Description",
       "type": "string"
      },
+     "downloads": {
+      "default": 0,
+      "title": "Downloads",
+      "type": "integer"
+     },
      "filename": {
       "title": "Filename",
       "type": "string"
@@ -711,8 +716,18 @@
       "title": "Name",
       "type": "string"
      },
+     "page": {
+      "default": "",
+      "title": "Page",
+      "type": "string"
+     },
      "size": {
       "title": "Size",
+      "type": "string"
+     },
+     "source": {
+      "default": "",
+      "title": "Source",
       "type": "string"
      },
      "type": {
@@ -4034,6 +4049,39 @@
      "files"
     ],
     "title": "ModelGroup",
+    "type": "object"
+   },
+   "ModelSearch": {
+    "additionalProperties": false,
+    "properties": {
+     "failed": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Failed",
+      "type": "object"
+     },
+     "found": {
+      "items": {
+       "$ref": "#/components/schemas/CatalogModel"
+      },
+      "title": "Found",
+      "type": "array"
+     },
+     "labels": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Labels",
+      "type": "object"
+     }
+    },
+    "required": [
+     "found",
+     "failed",
+     "labels"
+    ],
+    "title": "ModelSearch",
     "type": "object"
    },
    "Models": {
@@ -8822,6 +8870,7 @@
   },
   "/api/manager/models": {
    "get": {
+    "description": "Models to download, from each source enabled in the settings (or those asked for), merged.",
     "operationId": "models_api_manager_models_get",
     "parameters": [
      {
@@ -8843,6 +8892,25 @@
        "title": "Limit",
        "type": "integer"
       }
+     },
+     {
+      "in": "query",
+      "name": "source",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Source"
+      }
      }
     ],
     "responses": {
@@ -8850,11 +8918,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "items": {
-          "$ref": "#/components/schemas/CatalogModel"
-         },
-         "title": "Response Models Api Manager Models Get",
-         "type": "array"
+         "$ref": "#/components/schemas/ModelSearch"
         }
        }
       },

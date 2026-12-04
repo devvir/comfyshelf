@@ -2,7 +2,7 @@
 packs and models, which packs a workflow's missing nodes come from, model downloads."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from .. import context, manager, prefs
@@ -125,9 +125,12 @@ def import_start(body: S.ImportIn):
     return {"ok": True}
 
 
-@router.get("/api/manager/models", response_model=list[S.CatalogModel])
-def models(q: str = "", limit: int = 80):
-    return _m(lambda: manager.search_models(q, min(limit, 300)))
+@router.get("/api/manager/models", response_model=S.ModelSearch)
+def models(q: str = "", limit: int = 80, source: list[str] | None = Query(None)):
+    """Models to download, from each source enabled in the settings (or those asked for), merged."""
+    from .. import prefs, sources
+    enabled = [s for s in (source or prefs.now().comfy.tokens.sources) if s in sources.BY_ID]
+    return sources.search(q.strip(), enabled, min(limit, 300))
 
 
 class DownloadIn(BaseModel):

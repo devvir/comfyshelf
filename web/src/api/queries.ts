@@ -67,7 +67,7 @@ export const useBuild = () => useQuery({ queryKey: ['build'], queryFn: () => ok(
   refetchInterval: q => q.state.data?.running ? 1500 : 10_000, staleTime: 0, retry: false });
 export const usePackCatalog = (q: string) => useQuery({ queryKey: ['pack-catalog', q], queryFn: () => ok(client.GET('/api/manager/catalog', { params: { query: { q } } })),
   placeholderData: keepPreviousData, staleTime: 60_000 });
-export const useModelCatalog = (q: string) => useQuery({ queryKey: ['model-catalog', q], queryFn: () => ok(client.GET('/api/manager/models', { params: { query: { q } } })),
+export const useModelCatalog = (q: string, on = true) => useQuery({ queryKey: ['model-catalog', q], queryFn: () => ok(client.GET('/api/manager/models', { params: { query: { q } } })), enabled: on,
   placeholderData: keepPreviousData, staleTime: 60_000 });
 export const useDownloads = () => useQuery({ queryKey: ['downloads'], queryFn: () => ok(client.GET('/api/manager/downloads')),
   refetchInterval: q => q.state.data?.some(d => d.state === 'downloading' || d.state === 'queued') ? 1000 : 10_000, staleTime: 0 });

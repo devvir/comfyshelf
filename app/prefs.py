@@ -124,7 +124,21 @@ class Server(Section):
     url: Url = S(os.environ.get("COMFY_URL", "http://127.0.0.1:8188"), "Address", "url")  # Docker: the stack's engine
 
 
-class Tokens(Section):  # for model downloads (the Manager) that need an account
+def _sources(v: Any) -> list:
+    from . import sources
+    return [x for x in _names(v) if x in sources.BY_ID]
+
+
+def _source_options() -> tuple:
+    from . import sources
+    return tuple((s.id, s.label) for s in sources.ALL)
+
+
+Sources = Annotated[list[str], BeforeValidator(_sources)]
+
+
+class Tokens(Section):  # finding models, and downloads that need an account
+    sources: Sources = S([s for s, _ in _source_options()], "Search models in", "checks", options=_source_options())
     huggingface: Text = S("", "Hugging Face token", "secret", "For gated models")
     civitai: Text = S("", "Civitai API key", "secret")
 
