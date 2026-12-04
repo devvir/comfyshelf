@@ -139,12 +139,98 @@ def _valid(a: Any, b: Any) -> bool:
     return "*" in ta or "*" in tb or bool(ta & tb)
 
 
+SUB_IN, SUB_OUT = -10, -20  # a subgraph's input and output nodes (links from its inputs, to its outputs)
+
+
+def subgraphs(wf: dict) -> dict[str, dict]:
+    """Every subgraph definition in a workflow (nested ones too), by id."""
+    out: dict[str, dict] = {}
+
+    def collect(w: dict) -> None:
+        for s in (w.get("definitions") or {}).get("subgraphs") or []:
+            if s.get("id") not in out:
+                out[s["id"]] = s
+                collect(s)
+    collect(wf)
+    return out
+
+
+def flatten(wf: dict) -> dict:
+    """The workflow with its subgraphs opened up, as ComfyUI's page runs them: each instance's nodes in its
+    place (ids "instance:node", nested the same way), its inputs and outputs as reroutes in between (an input
+    nothing feeds gives its widget value). A muted or bypassed instance stays one node (it runs as one)."""
+    defs = subgraphs(wf)
+    nodes: list[dict] = []
+    links: list[dict] = []
+    ids = iter(range(1, 1 << 62))
+
+    def scope(w: dict, path: tuple, host: str | None, chain: tuple) -> None:
+        P = lambda nid: ":".join([*path, str(nid)])  # noqa: E731
+        lk = _links(w)
+        flat = {lid: next(ids) for lid in lk}
+        opened = {n["id"]: defs[n["type"]] for n in w.get("nodes") or []
+                  if n.get("type") in defs and n.get("mode", 0) not in (NEVER, BYPASS)}
+
+        def relink(slots: list | None, many: bool) -> list:
+            out = []
+            for s in slots or []:
+                s = dict(s)
+                if many:
+                    s["links"] = [flat[x] for x in s.get("links") or [] if x in flat]
+                elif s.get("link") is not None:
+                    s["link"] = flat.get(s["link"])
+                out.append(s)
+            return out
+
+        for n in w.get("nodes") or []:
+            sub = opened.get(n["id"])
+            if sub is None:
+                nodes.append({**n, "id": P(n["id"]), "inputs": relink(n.get("inputs"), False), "outputs": relink(n.get("outputs"), True),
+                              "_order": (*chain, n.get("order", 0))})
+                continue
+            if sub["id"] in [c for c in chain if isinstance(c, str)]:
+                raise CanvasError(f"subgraph {sub.get('name') or sub['id']} holds itself")
+            me, ins = P(n["id"]), n.get("inputs") or []
+            widget_of, k = {}, 0
+            for i, s in enumerate(ins):  # an instance keeps the values of its inputs that have a widget, in order
+                if s.get("widget"):
+                    widget_of[i], k = k, k + 1
+            values = n.get("widgets_values") if isinstance(n.get("widgets_values"), list) else []
+            for i, s in enumerate(sub.get("inputs") or []):
+                j = next((x for x, h in enumerate(ins) if h.get("name") == s.get("name")), i if i < len(ins) else None)
+                host_in = ins[j] if j is not None else {}
+                io = {"id": f"{me}:in:{i}", "type": "Reroute", "mode": 0, "_io": True, "inputs": [{"name": "", "type": s.get("type"), "link": None}],
+                      "outputs": [{"name": "", "type": s.get("type"), "links": []}], "_order": (*chain, n.get("order", 0), "")}
+                if host_in.get("link") is None and j in widget_of and widget_of[j] < len(values):
+                    io["_value"] = values[widget_of[j]]
+                nodes.append(io)
+            for i, s in enumerate(sub.get("outputs") or []):
+                nodes.append({"id": f"{me}:out:{i}", "type": "Reroute", "mode": 0, "_io": True, "inputs": [{"name": "", "type": s.get("type"), "link": None}],
+                              "outputs": [{"name": "", "type": s.get("type"), "links": []}], "_order": (*chain, n.get("order", 0), "~")})
+            scope(sub, (*path, str(n["id"])), me, (*chain, n.get("order", 0), sub["id"]))
+
+        for l in lk.values():
+            o, t = l["origin_id"], l["target_id"]
+            src = (f"{host}:in:{l['origin_slot']}", 0) if o == SUB_IN else (f"{P(o)}:out:{l['origin_slot']}", 0) if o in opened else (P(o), l["origin_slot"])
+            dst = (f"{host}:out:{l['target_slot']}", 0) if t == SUB_OUT else (f"{P(t)}:in:{l['target_slot']}", 0) if t in opened else (P(t), l["target_slot"])
+            links.append({"id": flat[l["id"]], "origin_id": src[0], "origin_slot": src[1], "target_id": dst[0], "target_slot": dst[1], "type": l.get("type")})
+
+    scope(wf, (), None, ())
+    by_id = {n["id"]: n for n in nodes}
+    for l in links:  # the instances' input and output reroutes get their links
+        s, t = by_id.get(l["origin_id"]), by_id.get(l["target_id"])
+        if s and s.get("_io"):
+            s["outputs"][0]["links"].append(l["id"])
+        if t and t.get("_io"):
+            t["inputs"][0]["link"] = l["id"]
+    return {**wf, "nodes": nodes, "links": links}
+
+
 class _Graph:
     def __init__(self, wf: dict, defs: Defs):
         if (wf.get("extra") or {}).get("groupNodes"):
-            raise CanvasError("group nodes (ComfyUI's old ones) aren't supported yet: convert them to subgraphs in ComfyUI")
-        if (wf.get("definitions") or {}).get("subgraphs"):
-            raise CanvasError("subgraphs aren't supported yet")
+            raise CanvasError("group nodes (ComfyUI's old ones, replaced by subgraphs) aren't supported")
+        wf = flatten(wf)
         self.nodes = {n["id"]: n for n in wf.get("nodes") or []}
         self.links = _links(wf)
         self.defs = defs
@@ -222,16 +308,22 @@ def widget_values(n: dict, d: dict) -> dict[str, Any]:
 
 
 def _primitives(g: _Graph) -> None:
-    """A Primitive node sets the widgets it's wired to (what the page does before queueing)."""
+    """A Primitive node (or a subgraph's input with a value) sets the widgets it's wired to (what the page does before queueing)."""
     for p in g.nodes.values():
-        if p["type"] != "PrimitiveNode" or p.get("mode", 0) == NEVER:
+        if "_value" in p:  # a subgraph's input nothing feeds: the instance's widget value
+            value = p["_value"]
+        elif p["type"] != "PrimitiveNode" or p.get("mode", 0) == NEVER:
             continue
-        value = (p.get("widgets_values") or [None])[0]
+        else:
+            value = (p.get("widgets_values") or [None])[0]
         for out in p.get("outputs") or []:
             for lid in out.get("links") or []:
                 link = g.links.get(lid)
                 target = g.nodes.get(link["target_id"]) if link else None
                 if not target:
+                    continue
+                if target.get("_io"):  # into a subgraph inside (its nodes come later in the list)
+                    target["_value"] = value
                     continue
                 slot = (target.get("inputs") or [])[link["target_slot"]]
                 name = (slot.get("widget") or {}).get("name") or slot.get("name")
@@ -243,7 +335,7 @@ def to_api(workflow: dict, defs: Defs, rng: random.Random = random) -> dict:
     g = _Graph(workflow, defs)
     _primitives(g)
     out: dict[str, dict] = {}
-    for n in sorted(g.nodes.values(), key=lambda n: n.get("order", 0)):
+    for n in sorted(g.nodes.values(), key=lambda n: n["_order"]):
         if n.get("mode", 0) in (NEVER, BYPASS) or n["type"] in VIRTUAL:
             continue
         d = g.definition(n)
@@ -259,8 +351,9 @@ def to_api(workflow: dict, defs: Defs, rng: random.Random = random) -> dict:
             src = g.resolve_input(n, i, set())
             if src is not None:
                 inputs[slot["name"]] = [str(src[0]), src[1]]
+        pack = {k: v for k, v in (n.get("properties") or {}).items() if k in ("cnr_id", "aux_id", "ver") and isinstance(v, str)}
         out[str(n["id"])] = {"inputs": inputs, "class_type": n["type"],
-                             "_meta": {"title": n.get("title") or d.get("display_name") or n["type"]}}
+                             "_meta": {"title": n.get("title") or d.get("display_name") or n["type"], **pack}}
     for node in out.values():  # wired to a node that isn't sent: dropped
         for k, v in list(node["inputs"].items()):
             if isinstance(v, list) and len(v) == 2 and v[0] not in out:

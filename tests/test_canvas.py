@@ -157,3 +157,66 @@ def test_canvas_check_compares_input_by_input():
     assert _diff(to_api(wf, defs), page, wf) == []
     page["3"]["inputs"]["steps"] = 25
     assert _diff(to_api(wf, defs), page, wf) == ["KSampler (3) steps: 20 here, 25 on the page"]
+
+
+def subgraph_workflow(mode=0):
+    """The default workflow with its sampler and decoder in a subgraph (instance 10), as ComfyUI's page saves it:
+    the instance's seed input is promoted (a widget on the instance, value 42), nothing wired to it."""
+    wf = default_workflow()
+    inner = [n for n in wf["nodes"] if n["id"] in (3, 8)]
+    wf["nodes"] = [n for n in wf["nodes"] if n["id"] not in (3, 8)]
+    io = lambda name, type, ids: {"id": f"00000000-0000-4000-8000-00000000000{len(name) % 10}", "name": name, "type": type, "linkIds": ids}  # noqa: E731
+    sub = {"id": "aaaaaaaa-0000-4000-8000-000000000001", "version": 1, "revision": 0, "name": "Sample and decode", "state": {},
+           "config": {}, "extra": {}, "groups": [], "inputNode": {"id": -10, "bounding": [0, 0, 120, 160]},
+           "outputNode": {"id": -20, "bounding": [900, 0, 120, 60]},
+           "inputs": [io("model", "MODEL", [11]), io("positive", "CONDITIONING", [12]), io("negative", "CONDITIONING", [13]),
+                      io("latent_image", "LATENT", [14]), io("vae", "VAE", [15]), io("seed", "INT", [16])],
+           "outputs": [io("IMAGE", "IMAGE", [17])], "widgets": [], "nodes": inner,
+           "links": [{"id": i, "origin_id": -10, "origin_slot": s, "target_id": t, "target_slot": ts, "type": ty}
+                     for i, s, t, ts, ty in ((11, 0, 3, 0, "MODEL"), (12, 1, 3, 1, "CONDITIONING"), (13, 2, 3, 2, "CONDITIONING"),
+                                             (14, 3, 3, 3, "LATENT"), (15, 4, 8, 1, "VAE"), (16, 5, 3, 4, "INT"))]
+           + [{"id": 7, "origin_id": 3, "origin_slot": 0, "target_id": 8, "target_slot": 0, "type": "LATENT"},
+              {"id": 17, "origin_id": 8, "origin_slot": 0, "target_id": -20, "target_slot": 0, "type": "IMAGE"}]}
+    ks = next(n for n in inner if n["id"] == 3)
+    ks["inputs"].append({"name": "seed", "type": "INT", "widget": {"name": "seed"}, "link": 16})
+    for n in inner:
+        n["inputs"] = [{**i, "link": {1: 11, 4: 12, 6: 13, 2: 14, 8: 15}.get(i["link"], i["link"])} for i in n["inputs"]]
+    wf["definitions"] = {"subgraphs": [sub]}
+    wf["nodes"].append(node(10, sub["id"], [42], [
+        {"name": "model", "type": "MODEL", "link": 1}, {"name": "positive", "type": "CONDITIONING", "link": 4},
+        {"name": "negative", "type": "CONDITIONING", "link": 6}, {"name": "latent_image", "type": "LATENT", "link": 2},
+        {"name": "vae", "type": "VAE", "link": 8}, {"name": "seed", "type": "INT", "widget": {"name": "seed"}, "link": None}],
+        [{"name": "IMAGE", "type": "IMAGE", "links": [9]}], mode=mode))
+    wf["links"] = [link(1, 4, 0, 10, 0, "MODEL"), link(2, 5, 0, 10, 3, "LATENT"), link(3, 4, 1, 6, 0, "CLIP"),
+                   link(4, 6, 0, 10, 1, "CONDITIONING"), link(5, 4, 1, 7, 0, "CLIP"), link(6, 7, 0, 10, 2, "CONDITIONING"),
+                   link(8, 4, 2, 10, 4, "VAE"), link(9, 10, 0, 9, 0, "IMAGE")]
+    return wf
+
+
+def test_subgraphs_open_up_as_the_page_runs_them():
+    job = strip(to_api(subgraph_workflow(), defs, Red()))
+    want = {k: v for k, v in DEFAULT_JOB.items() if k not in ("3", "8")}
+    want["10:3"] = {**DEFAULT_JOB["3"], "inputs": {**DEFAULT_JOB["3"]["inputs"], "seed": 42}}
+    want["10:8"] = {**DEFAULT_JOB["8"], "inputs": {"samples": ["10:3", 0], "vae": ["4", 2]}}
+    want["9"] = {**DEFAULT_JOB["9"], "inputs": {"filename_prefix": "ComfyUI", "images": ["10:8", 0]}}
+    assert job == want
+    nested = subgraph_workflow()  # the same subgraph inside another one: ids nest
+    outer = copy.deepcopy(nested)
+    outer_sub = {**nested["definitions"]["subgraphs"][0], "id": "bbbbbbbb-0000-4000-8000-000000000002", "name": "Outer"}
+    outer_sub["nodes"] = [{**n, "id": 20, "type": nested["definitions"]["subgraphs"][0]["id"]} for n in nested["nodes"] if n["id"] == 10]
+    outer_sub["nodes"][0]["inputs"] = [{**i, "link": l} for i, l in zip(outer_sub["nodes"][0]["inputs"], (21, 22, 23, 24, 25, None))]
+    outer_sub["nodes"][0]["outputs"] = [{"name": "IMAGE", "type": "IMAGE", "links": [27]}]
+    outer_sub["links"] = [{"id": 20 + s + 1, "origin_id": -10, "origin_slot": s, "target_id": 20, "target_slot": s, "type": t}
+                          for s, t in enumerate(("MODEL", "CONDITIONING", "CONDITIONING", "LATENT", "VAE"))] + [
+        {"id": 27, "origin_id": 20, "origin_slot": 0, "target_id": -20, "target_slot": 0, "type": "IMAGE"}]
+    outer["definitions"]["subgraphs"].append(outer_sub)
+    next(n for n in outer["nodes"] if n["id"] == 10)["type"] = outer_sub["id"]
+    job = strip(to_api(outer, defs, Red()))
+    assert set(job) == {"4", "5", "6", "7", "9", "10:20:3", "10:20:8"} and job["10:20:3"]["inputs"]["seed"] == 42
+    assert job["9"]["inputs"]["images"] == ["10:20:8", 0] and job["10:20:3"]["inputs"]["model"] == ["4", 0]
+
+
+def test_a_muted_or_bypassed_subgraph_runs_as_one_node():
+    for mode in (canvas.NEVER, canvas.BYPASS):  # bypassed: none of its inputs is an IMAGE to pass on
+        job = strip(to_api(subgraph_workflow(mode=mode), defs, Red()))
+        assert set(job) == {"4", "5", "6", "7", "9"} and job["9"]["inputs"] == {"filename_prefix": "ComfyUI"}

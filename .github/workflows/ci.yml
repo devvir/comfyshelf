@@ -75,6 +75,16 @@ jobs:
                             "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "ci"}}}}'
           for i in $(seq 60); do ls data/comfy/output/ci_*.png 2> /dev/null && break; sleep 2; done
           ls data/comfy/output/ci_*.png
+      - name: Jobs from workflows, here and on ComfyUI's own page (the test workflows of the page's version)
+        continue-on-error: true   # a report, for now
+        run: |
+          v=$(docker compose exec -T engine python -c "import importlib.metadata as m; print(m.version('comfyui-frontend-package'))")
+          git clone -q --depth 1 --branch "v$v" --filter=blob:none --sparse https://github.com/Comfy-Org/ComfyUI_frontend /tmp/fe
+          git -C /tmp/fe sparse-checkout set browser_tests/assets
+          cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium > /dev/null
+          node scripts/page-jobs.mjs http://127.0.0.1:8288 /tmp/fe/browser_tests/assets /tmp/page-jobs.json
+          cd .. && sed '/open_clip/d' requirements.txt > /tmp/req.txt && pip install -q -r /tmp/req.txt && python -m tools.conformance object_info.json /tmp/page-jobs.json --detail 60
+          echo "PAGE_JOBS_BEGIN"; gzip -9c /tmp/page-jobs.json | base64 -w 0; echo; echo "PAGE_JOBS_END"
       - name: The engine's node definitions, in the log (tests/fixtures/engine_object_info.json.gz is made from them)
         run: |
           echo "OBJECT_INFO_BEGIN"; gzip -9c object_info.json | base64 -w 0; echo; echo "OBJECT_INFO_END"
