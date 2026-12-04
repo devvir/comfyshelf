@@ -53,3 +53,9 @@
 .found { margin-top: 10px; max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; }
 .foundRow { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 6px; }
 .foundRow[aria-selected="true"] { background: rgba(255,178,36,.14); }
+.node { background: var(--node-bg, #1b2029); }
+.head { background: var(--node-head, transparent) linear-gradient(180deg, rgba(255,255,255,.04), transparent); }
+.widen { width: 8px !important; height: 100% !important; top: 0 !important; right: -4px !important; cursor: ew-resize; }
+.groupTitle { display: flex; align-items: center; gap: 6px; }
+.groupTitle > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.groupLine { border-color: var(--cs-acc) !important; }

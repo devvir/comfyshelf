@@ -11,6 +11,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 const nodes = (page: Page) => page.locator('.react-flow__node-comfy');
+// a 1×1 PNG
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 const JOB = {
   '4': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'juggernautXL_ragnarok.safetensors' } },
@@ -37,6 +39,22 @@ test('an image opens in the canvas; a node is added and the workflow saved', asy
   await expect(search).toBeHidden();
   await expect(nodes(page)).toHaveCount(before + 1);
   await expect(page.getByText('Unsaved workflow')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(nodes(page)).toHaveCount(before);
+  await page.keyboard.press('Control+y');
+  await expect(nodes(page)).toHaveCount(before + 1);
+
+  const load = nodes(page).filter({ hasText: 'Load Image' }).first();  // a file for it: uploaded, then shown
+  const chooser = page.waitForEvent('filechooser');
+  await load.getByRole('button', { name: 'Upload...' }).click();
+  await (await chooser).setFiles({ name: 'mine.png', mimeType: 'image/png', buffer: PNG });
+  await expect(load.locator('input[aria-label="image"]')).toHaveValue('mine.png');
+  await expect(load.locator('img[alt="mine.png"]')).toBeVisible();
+
+  await load.click({ position: { x: 30, y: 12 } });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('menu').getByText('Group', { exact: true }).click();
+  await expect(page.locator('.react-flow__node-group').getByText('Group')).toBeVisible();
 
   await page.getByRole('button', { name: 'Save as...' }).click();
   const ask = page.getByRole('dialog');

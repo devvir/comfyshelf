@@ -160,6 +160,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canvas/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload
+         * @description A file (the request's body) into the engine's input folder, for a node that loads one; a name taken
+         *     by another file gets a new one.
+         */
+        post: operations["upload_api_canvas_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/canvas/view": {
         parameters: {
             query?: never;
@@ -1101,6 +1122,11 @@ export interface components {
         CanvasStarted: {
             /** Prompt Id */
             prompt_id: string;
+        };
+        /** CanvasUploaded */
+        CanvasUploaded: {
+            /** Name */
+            name: string;
         };
         /**
          * CanvasWidget
@@ -2854,6 +2880,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CanvasRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_api_canvas_upload_post: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasUploaded"];
                 };
             };
             /** @description Validation Error */

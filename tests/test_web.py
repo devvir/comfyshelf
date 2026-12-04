@@ -204,7 +204,7 @@ def _enhance(c, fc, it):
     assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face"}).status_code == 400
     fc.impact = True
     r = c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()
-    assert r["sent"] == 1 and len(fc.uploads) == 1
+    assert r["sent"] == 1 and len(fc.uploads) == 1, r["items"]
     assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()["queued"] == 1
     shown = c.get("/api/images/ids", params={"meta": "with"}).json()
     ids = shown["ids"][:3]
@@ -634,5 +634,10 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             bad["nodes"][0]["type"] = "NoSuchNode"
             r = c.post("/api/canvas/run", json={"workflow": bad})
             assert r.status_code == 422 and "lacks the node NoSuchNode" in r.json()["detail"]
+            png = v.content  # an image for a LoadImage node: into the engine's input folder, never over another
+            names = [c.post("/api/canvas/upload", params={"name": "../in.png"}, content=png, headers={"content-type": "image/png"}).json()["name"]
+                     for _ in range(2)]
+            assert names == ["in.png", "in (1).png"] and fc.uploads["in.png"] == png
+            assert c.get("/api/canvas/view", params={"filename": "in.png", "type": "input"}).content == png
     finally:
         srv.shutdown(); ws.shutdown(); context.monitor.stop()

@@ -745,6 +745,10 @@ class CanvasError(Out):
     message: str | None
 
 
+class CanvasUploaded(Out):
+    name: str
+
+
 class CanvasRun(Out):
     done: list[str]
     node: str | None

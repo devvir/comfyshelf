@@ -1,6 +1,6 @@
 // What the canvas's controls do: open (a saved workflow, an image's, a file), save, save as, download, run
 // and follow the run node by node, stop.
-import { client, ok } from '../../api/client';
+import { ApiError, client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import { ask, askText, toast, toastError } from '../../ui';
 import { ui } from '../../store/ui';
@@ -107,3 +107,19 @@ export async function stop() {
 }
 
 export const running = () => { const r = useCanvas.getState().run; return !!r && !r.state?.finished; };
+
+// ---------------------------------------------------------------- files for nodes that load one (LoadImage...)
+export async function uploadFile(f: File): Promise<string> {
+  const r = await fetch(`/api/canvas/upload?${new URLSearchParams({ name: f.name })}`, { method: 'POST', body: f, headers: { 'content-type': f.type || 'application/octet-stream' } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(typeof body.detail === 'string' ? body.detail : `${r.status} ${r.statusText}`, r.status);
+  return body.name as string;
+}
+
+export function pickUpload(then: (f: File) => void, accept = 'image/*') {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.onchange = () => { const f = input.files?.[0]; if (f) then(f); };
+  input.click();
+}

@@ -142,6 +142,9 @@ def _title(nid: str, n: dict) -> str:
     return f"{t} ({nid})"
 
 
+UPLOADS = ("image_upload", "video_upload", "audio_upload", "animated_image_upload")  # inputs naming a file in the input folder
+
+
 def check(graph: dict, defs: Defs) -> list[str]:
     """What ComfyUI would refuse in this graph, in a few words each (none: fine)."""
     out, seen = [], {}
@@ -177,6 +180,9 @@ def check(graph: dict, defs: Defs) -> list[str]:
                     out.append(f"{_title(nid, n)}: {k} gets {got}, wants {want}")
                 continue
             opts = _options(spec)
+            o = spec[1] if len(spec) > 1 and isinstance(spec[1], dict) else {}
+            if opts is not None and any(o.get(u) for u in UPLOADS):
+                continue  # a file in the input folder: sent with the job (uploaded just before), ComfyUI checks it
             if opts is not None:
                 if v not in opts and str(v) not in [str(o) for o in opts]:
                     out.append(f"{_title(nid, n)}: {k} {v} isn't in ComfyUI" if isinstance(v, str) and "." in v

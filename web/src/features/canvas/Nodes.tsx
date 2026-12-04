@@ -1,13 +1,14 @@
 // The canvas's nodes: an engine node (inputs on the left, outputs on the right, then its widgets, then the
 // images it made), a note, a reroute, a group's frame. Each widget that sets an input has its own socket, so
 // a link can feed it instead.
-import { memo } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { memo, useEffect, useState } from 'react';
+import { Handle, NodeResizeControl, NodeResizer, Position, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
-import { IconButton, showMenuAt, TextArea } from '../../ui';
-import { BYPASSED, inputSpecs, linkOf, MUTED, setWidget, type CanvasWidget, type NodeDef, type Slot, type Spec, type WfNode, type Workflow } from './doc';
+import { Button, IconButton, showMenuAt, TextArea, toastError } from '../../ui';
+import { BYPASSED, inputSpecs, linkOf, MUTED, setNode, setWidget, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type WfNode, type Workflow } from './doc';
 import { edit, useCanvas, type CanvasState } from './store';
-import { nodeMenu } from './menus';
+import { groupMenu, nodeMenu } from './menus';
+import { pickUpload, uploadFile } from './actions';
 import { ControlField, PlainField, SpecField } from './Widget';
 import s from './Canvas.module.css';
 
@@ -45,8 +46,8 @@ function Outputs({ id }: { id: number }) {
 }
 
 function Progress({ id }: { id: number }) {
-  const p = useCanvas(st => st.run?.state?.node === String(id) ? st.run.state.progress : null);
-  return p ? <div className={s.progress}><div style={{ width: `${100 * p.value / p.max}%` }} /></div> : null;
+  const p = useCanvas(st => st.run?.state?.node === String(id) && !st.run.state.finished ? st.run.state.progress : null);
+  return p ? <><div className={s.progress}><div style={{ width: `${100 * p.value / p.max}%` }} /></div><LivePreview step={p.value} /></> : null;
 }
 
 function Head({ n, title, missing }: { n: WfNode; title: string; missing?: boolean }) {
@@ -59,9 +60,41 @@ function Head({ n, title, missing }: { n: WfNode; title: string; missing?: boole
   </header>;
 }
 
-function shell(n: WfNode, st: string, extra = '') {
-  return [s.node, extra, n.mode === MUTED && s.muted, n.mode === BYPASSED && s.bypassed, st && s[st]].filter(Boolean).join(' ');
+/** A node's box: its state (muted, bypassed, running...), its width and colours, a handle to widen it when selected. */
+function Frame({ n, selected, extra, onFile, children }: { n: WfNode; selected?: boolean; extra?: string; onFile?: (f: File) => void; children: React.ReactNode }) {
+  const st = useCanvas(status(n.id));
+  const cls = [s.node, extra, n.mode === MUTED && s.muted, n.mode === BYPASSED && s.bypassed, st && s[st]].filter(Boolean).join(' ');
+  const style = { width: nodeWidth(n), '--node-bg': n.bgcolor, '--node-head': n.color } as React.CSSProperties;
+  return <div className={cls} style={style}
+    onDragOver={onFile ? e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } } : undefined}
+    onDrop={onFile ? e => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); onFile(f); } } : undefined}>
+    {selected && <NodeResizeControl position="right" minWidth={160} className={s.widen} style={{ background: 'transparent', border: 'none' }}
+      shouldResize={() => true} onResize={(_, p) => edit(w => setNode(w, n.id, { size: [Math.round(p.width), wh(n.size)[1]] }), `size:${n.id}`)} />}
+    {children}
+  </div>;
 }
+
+/** The running node's latest sampler preview. */
+function LivePreview({ step }: { step: number }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false, made: string | null = null;
+    fetch('/api/comfy/preview', { cache: 'no-store' }).then(r => r.status === 200 ? r.blob() : null).then(b => {
+      if (!b || gone) return;
+      made = URL.createObjectURL(b);
+      setUrl(old => { if (old) URL.revokeObjectURL(old); return made; });
+    }).catch(() => {});
+    return () => { gone = true; };
+  }, [step]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  return url ? <div className={s.images}><img src={url} alt="Preview" /></div> : null;
+}
+
+/** A widget's file in the engine's input folder ("name", "sub/name", "name [output]"). */
+const inputUrl = (v: string) => {
+  const m = /^(.*?)(?: \[(input|output|temp)\])?$/.exec(v)!, path = m[1], at = path.lastIndexOf('/');
+  return `/api/canvas/view?${new URLSearchParams({ filename: path.slice(at + 1), subfolder: at < 0 ? '' : path.slice(0, at), type: m[2] ?? 'input' })}`;
+};
 
 const set = (id: number, i: number) => (v: unknown) => edit(wf => setWidget(wf, id, i, v), `w:${id}:${i}`);
 
@@ -74,18 +107,21 @@ function Sockets({ ins, outs }: { ins: Slot[]; outs: Slot[] }) {
   </div>)}</>;
 }
 
-function EngineNode({ n, def, layout }: { n: WfNode; def: NodeDef; layout: CanvasWidget[] }) {
-  const st = useCanvas(status(n.id));
+function EngineNode({ n, def, layout, selected }: { n: WfNode; def: NodeDef; layout: CanvasWidget[]; selected?: boolean }) {
   const specs = new Map(inputSpecs(def)), values = Array.isArray(n.widgets_values) ? n.widgets_values : null;
   const widgetInputs = new Set(layout.map(w => w.input).filter(Boolean) as string[]);
   const linked = new Set((n.inputs ?? []).filter(x => x.link != null).map(x => x.name));
   const sockets = (n.inputs ?? []).filter(x => !widgetInputs.has(x.name));
   const outs = n.outputs ?? [];
-  return <div className={shell(n, st)} style={{ width: wf_w(n) }}>
+  const up = layout.findIndex(w => w.name === 'upload'), file = up > 0 && values ? layout.findLastIndex((w, i) => i < up && !!w.input) : -1;
+  const upload = file >= 0 ? (f: File) => uploadFile(f).then(name => set(n.id, file)(name), toastError) : undefined;
+  return <Frame n={n} selected={selected} onFile={upload}>
     <Head n={n} title={n.title || def.display_name || n.type} />
     <Sockets ins={sockets} outs={outs} />
     {values ? layout.map((w, i) => {
-      if (w.name === 'control_filter_list' || w.name === 'upload') return null;
+      if (w.name === 'control_filter_list') return null;
+      if (w.name === 'upload') return upload && <div key={i} className={s.widget}><span />
+        <Button className="nodrag" size="compact-xs" onClick={() => pickUpload(upload)}>Upload...</Button></div>;
       if (w.name === 'control_after_generate') return w.control_of && linked.has(w.control_of) ? null
         : <div key={i} className={s.widget}><label>control</label><ControlField value={values[i]} onChange={set(n.id, i)} /></div>;
       const spec = specs.get(w.input!) as Spec;
@@ -95,18 +131,19 @@ function EngineNode({ n, def, layout }: { n: WfNode; def: NodeDef; layout: Canva
         {linked.has(w.input!) ? <span className="muted">linked</span> : spec ? <SpecField name={w.name} spec={spec} value={values[i]} onChange={set(n.id, i)} /> : null}
       </div>;
     }) : n.widgets_values ? <div className={s.note}>Widgets of its pack's page: not editable here</div> : null}
+    {upload && typeof values?.[file] === 'string' && values[file] && !linked.has(layout[file].input!) &&
+      <div className={s.images}><img src={inputUrl(values[file] as string)} alt={values[file] as string} /></div>}
     <Progress id={n.id} />
     <Outputs id={n.id} />
-  </div>;
+  </Frame>;
 }
 
 /** A node the engine doesn't have, or one only the page has (Set/Get, Primitive): its own sockets, its values as they are. */
-function PlainNode({ n, missing, defs }: { n: WfNode; missing: boolean; defs: Record<string, NodeDef> | undefined }) {
-  const st = useCanvas(status(n.id));
+function PlainNode({ n, missing, defs, selected }: { n: WfNode; missing: boolean; defs: Record<string, NodeDef> | undefined; selected?: boolean }) {
   const wf = useCanvas(x => n.type === 'PrimitiveNode' ? x.wf : null);
   const values = Array.isArray(n.widgets_values) ? n.widgets_values : [];
   const prim = wf && defs ? primitiveSpec(n, wf, defs) : null;
-  return <div className={shell(n, st)} style={{ width: wf_w(n) }}>
+  return <Frame n={n} selected={selected}>
     <Head n={n} title={n.title || n.type} missing={missing} />
     <Sockets ins={n.inputs ?? []} outs={n.outputs ?? []} />
     {values.map((v, i) => <div key={i} className={s.widget}>
@@ -115,7 +152,7 @@ function PlainNode({ n, missing, defs }: { n: WfNode; missing: boolean; defs: Re
         : <PlainField name={`value ${i + 1}`} value={v} onChange={set(n.id, i)} />}
     </div>)}
     <Outputs id={n.id} />
-  </div>;
+  </Frame>;
 }
 
 /** A Primitive node takes the spec of the first widget it feeds. */
@@ -126,24 +163,24 @@ function primitiveSpec(n: WfNode, wf: Workflow, defs: Record<string, NodeDef>): 
   return def && name ? inputSpecs(def).find(([k]) => k === name)?.[1] ?? null : null;
 }
 
-function NoteNode({ n }: { n: WfNode }) {
+function NoteNode({ n, selected }: { n: WfNode; selected?: boolean }) {
   const v = Array.isArray(n.widgets_values) ? n.widgets_values[0] : '';
-  return <div className={`${s.node} ${s.noteNode}`} style={{ width: wf_w(n) }}>
+  return <Frame n={n} selected={selected} extra={s.noteNode}>
     <Head n={n} title={n.title || 'Note'} />
     <TextArea className="nodrag nowheel" size="xs" aria-label="note" autosize minRows={3} maxRows={20} value={String(v ?? '')} onChange={set(n.id, 0)} />
-  </div>;
+  </Frame>;
 }
 
-function wf_w(n: WfNode) { const sz = n.size; return Math.max(160, Array.isArray(sz) ? sz[0] : (sz as Record<string, number> | undefined)?.[0] ?? 300); }
+const nodeWidth = (n: WfNode) => Math.max(160, wh(n.size)[0]);
 
-export const ComfyNode = memo(function ComfyNode({ data }: NodeProps) {
+export const ComfyNode = memo(function ComfyNode({ data, selected }: NodeProps) {
   const { n } = data as NodeData;
   const { data: defs } = useCanvasNodes();
   const all = defs?.nodes as unknown as Record<string, NodeDef> | undefined;
-  if (n.type === 'Note' || n.type === 'MarkdownNote') return <NoteNode n={n} />;
+  if (n.type === 'Note' || n.type === 'MarkdownNote') return <NoteNode n={n} selected={selected} />;
   const def = all?.[n.type];
-  if (!def || n.type === 'PrimitiveNode') return <PlainNode n={n} defs={all} missing={!!all && !def && !['PrimitiveNode', 'SetNode', 'GetNode'].includes(n.type)} />;
-  return <EngineNode n={n} def={def} layout={defs!.widgets[n.type] ?? []} />;
+  if (!def || n.type === 'PrimitiveNode') return <PlainNode n={n} defs={all} selected={selected} missing={!!all && !def && !['PrimitiveNode', 'SetNode', 'GetNode'].includes(n.type)} />;
+  return <EngineNode n={n} def={def} layout={defs!.widgets[n.type] ?? []} selected={selected} />;
 });
 
 export const RerouteNode = memo(function RerouteNode({ data }: NodeProps) {
@@ -155,9 +192,17 @@ export const RerouteNode = memo(function RerouteNode({ data }: NodeProps) {
   </div>;
 });
 
-export const GroupNode = memo(function GroupNode({ data }: NodeProps) {
-  const { title, color, w, h } = data as { title: string; color?: string; w: number; h: number };
-  return <div className={s.group} style={{ width: w, height: h, background: (color ?? '#3f789e') + '33', borderColor: (color ?? '#3f789e') + '88' }}>
-    <div className={s.groupTitle} style={{ background: (color ?? '#3f789e') + '66' }}>{title}</div>
+export type GroupData = { i: number; title: string; color?: string; w: number; h: number };
+const hex6 = (c: string) => /^#[0-9a-f]{3}$/i.test(c) ? '#' + [...c.slice(1)].map(x => x + x).join('') : c;
+
+export const GroupNode = memo(function GroupNode({ data, selected }: NodeProps) {
+  const { i, title, color } = data as GroupData, c = hex6(color ?? '#3f789e');
+  return <div className={s.group} style={{ width: '100%', height: '100%', background: c + '33', borderColor: c + '88' }}>
+    <NodeResizer isVisible={!!selected} minWidth={120} minHeight={60} lineClassName={s.groupLine}
+      onResizeEnd={(_, p) => edit(wf => ({ ...wf, groups: wf.groups!.map((g, k) => k === i ? { ...g, bounding: [p.x, p.y, Math.round(p.width), Math.round(p.height)] as [number, number, number, number] } : g) }))} />
+    <div className={s.groupTitle} style={{ background: c + '66' }}>
+      <span>{title}</span>
+      <IconButton className="nodrag" icon="⋯" label="Group menu" size="sm" onClick={e => showMenuAt(e.currentTarget, groupMenu(i))} />
+    </div>
   </div>;
 });

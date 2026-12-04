@@ -13,7 +13,7 @@ import { queryClient, useCanvasNodes } from '../../api/queries';
 import { asking, Button, IconButton, ProgressBar, QueueButton, TabView, showMenuAt } from '../../ui';
 import { BYPASSED, connect, disconnect, fits, inputSpecs, linkOf, move, MUTED, specType, xy, type NodeDef, type Workflow } from './doc';
 import { download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, stop } from './actions';
-import { canPaste, copyNodes, deleteNodes, duplicate, pasteNodes, targets, toggleMode } from './menus';
+import { canPaste, copyNodes, deleteNodes, duplicate, groupNodes, pasteNodes, targets, toggleMode } from './menus';
 import { ComfyNode, GroupNode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
 import { canvas, edit, redo, undo, useCanvas } from './store';
@@ -28,9 +28,9 @@ function build(wf: Workflow, picked: number[], prev: Node[]): Node[] {
   const before = new Map(prev.map(n => [n.id, n]));
   const groups: Node[] = (wf.groups ?? []).map((g, i) => {
     const id = `g:${i}`, [x, y, w, h] = g.bounding, p = before.get(id);
-    const data = { title: g.title, color: g.color, w, h };
+    const data = { i, title: g.title, color: g.color, w, h };
     return p && p.position.x === x && p.position.y === y && JSON.stringify(p.data) === JSON.stringify(data) ? p
-      : { ...p, id, type: 'group', position: { x, y }, data, zIndex: -1, selectable: true };
+      : { ...p, id, type: 'group', position: { x, y }, width: w, height: h, data, zIndex: -1, selectable: true };
   });
   const nodes = wf.nodes.map(n => {
     const id = String(n.id), p = before.get(id), sel = picked.includes(n.id), [x, y] = xy(n.pos);
@@ -73,7 +73,9 @@ function Flow() {
   }), [wf, edgeSel]);
 
   // ---- moving, selecting, deleting
-  const onNodesChange = useCallback((changes: NodeChange[]) => {
+  const onNodesChange = useCallback((all: NodeChange[]) => {
+    // a node's height follows its content: widening one sets only its width (in the workflow)
+    const changes = all.filter(c => !(c.type === 'dimensions' && c.resizing !== undefined && !c.id.startsWith('g:')));
     setNodes(n => applyNodeChanges(changes, n));
     const sel = changes.filter(c => c.type === 'select');
     if (sel.length) {
@@ -163,6 +165,13 @@ function Flow() {
   </div>;
 }
 
+/** A node's box as drawn: x, y, width, height. */
+const boxOf = (rf: ReturnType<typeof useReactFlow>) => (id: number): [number, number, number, number] | null => {
+  const n = rf.getNode(String(id));
+  return n ? [n.position.x, n.position.y, n.measured?.width ?? 300, n.measured?.height ?? 100] : null;
+};
+let groupKey: (() => void) | null = null;  // Ctrl+G, set by the toolbar (which knows the boxes)
+
 let pointer: [number, number] | null = null;  // where pasting puts nodes: the last place the mouse was on the canvas
 const viewCenter = () => { const el = document.querySelector<HTMLElement>(`.${s.flow}`), r = el?.getBoundingClientRect(); return r ? { x: r.left + r.width / 3, y: r.top + r.height / 3 } : { x: 300, y: 200 }; };
 
@@ -190,7 +199,7 @@ function RunState() {
     <Button tone="quiet" size="xs" onClick={stop}>Stop</Button></span>;
 }
 
-function editMenu(el: Element, at: () => [number, number]) {
+function editMenu(el: Element, at: () => [number, number], box: (id: number) => [number, number, number, number] | null) {
   const n = canvas().picked.length, { past, future } = canvas();
   showMenuAt(el, [
     { label: 'Undo', title: 'Ctrl+Z', disabled: !past.length, run: undo },
@@ -200,6 +209,7 @@ function editMenu(el: Element, at: () => [number, number]) {
     { label: 'Paste', title: 'Ctrl+V', disabled: !canPaste(), run: () => pasteNodes(at()) },
     { label: 'Paste with inputs', title: 'Ctrl+Shift+V', disabled: !canPaste(), run: () => pasteNodes(at(), true) },
     { label: 'Duplicate', title: 'Ctrl+D', disabled: !n, run: () => duplicate(targets()) },
+    { label: 'Group', title: 'Ctrl+G', disabled: !n, run: () => groupNodes(targets(), box) },
     '-',
     { label: 'Select all', title: 'Ctrl+A', run: () => canvas().set({ picked: canvas().wf.nodes.map(x => x.id) }) },
     { label: 'Mute', title: 'Ctrl+M', disabled: !n, run: () => toggleMode(targets(), MUTED) },
@@ -213,6 +223,8 @@ function Tools() {
   const canUndo = useCanvas(c => c.past.length > 0), canRedo = useCanvas(c => c.future.length > 0);
   const rf = useReactFlow();
   const at = (): [number, number] => { const p = rf.screenToFlowPosition(viewCenter()); return [p.x, p.y]; };
+  const box = boxOf(rf);
+  useEffect(() => { groupKey = () => groupNodes(targets(), box); return () => { groupKey = null; }; });
   return <>
     <Button onClick={e => openMenu(e.currentTarget)}>Open</Button>
     <Button onClick={save} disabled={!dirty && !!name}>Save</Button>
@@ -221,7 +233,7 @@ function Tools() {
     <span className={s.sep} />
     <IconButton icon="undo" label="Undo" keys="Ctrl+Z" disabled={!canUndo} onClick={undo} />
     <IconButton icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} onClick={redo} />
-    <Button onClick={e => editMenu(e.currentTarget, at)}>Edit</Button>
+    <Button onClick={e => editMenu(e.currentTarget, at, box)}>Edit</Button>
     <Button onClick={() => { const [x, y] = at(); addNodeAt({ x, y }); }}>Add node</Button>
     <span className={s.name} title={name ?? undefined}>{name?.replace(/\.json$/, '') ?? 'Unsaved workflow'}{dirty && <span className="acc"> •</span>}</span>
     <span className={s.spacer} />
@@ -234,7 +246,7 @@ function Tools() {
 function useKeys() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (asking() || document.querySelector('.mantine-Modal-root')) return;
+      if (asking() || [...document.querySelectorAll('[role="dialog"]')].some(d => d.checkVisibility())) return;  // a window's keys are its own
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const typing = (e.target as Element).closest?.('input, textarea, [contenteditable]');
       if (mod && k === 's') { e.preventDefault(); void (e.shiftKey ? saveAs() : save()); }
@@ -242,6 +254,7 @@ function useKeys() {
       else if (typing) return;
       else if (mod && k === 'm') { e.preventDefault(); toggleMode(targets(), MUTED); }
       else if (mod && k === 'b') { e.preventDefault(); toggleMode(targets(), BYPASSED); }
+      else if (mod && k === 'g') { e.preventDefault(); groupKey?.(); }
       else if (mod && k === 'd') { e.preventDefault(); duplicate(targets()); }
       else if (mod && k === 'a') { e.preventDefault(); canvas().set({ picked: canvas().wf.nodes.map(n => n.id) }); }
       else if (mod && (k === 'y' || k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }

@@ -9,6 +9,7 @@ only to the client id that queued the task.
 """
 from __future__ import annotations
 
+import gzip
 import io
 import json
 import threading
@@ -40,7 +41,9 @@ FACE_DETAILER = {"image": ["IMAGE"], "model": ["MODEL"], "clip": ["CLIP"], "vae"
                  "wildcard": ["STRING", {"multiline": True}], "cycle": ["INT", {"default": 1}]}
 
 
-# node definitions as ComfyUI gives them (tests/make_object_info.py), with the files and lists of this ComfyUI
+# node definitions as ComfyUI gives them: the engine's own (CI's log: ComfyUI and the packs it ships with), else
+# derived (tests/make_object_info.py: the other packs the test images use); with the files and lists of this ComfyUI
+REAL = json.loads(gzip.decompress((Path(__file__).parent / "fixtures" / "engine_object_info.json.gz").read_bytes()))
 DEFS = json.loads((Path(__file__).parent / "fixtures" / "object_info.json").read_text())
 SAMPLING_LISTS = {"KSampler": ("sampler_name", "scheduler"), "KSamplerAdvanced": ("sampler_name", "scheduler"), "FaceDetailer": ("sampler_name", "scheduler"),
                   "KSamplerSelect": ("sampler_name",), "BasicScheduler": ("scheduler",)}
@@ -167,7 +170,7 @@ class FakeComfy:
                 from urllib.parse import parse_qs, unquote
                 qs = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
                 if p == "/object_info":
-                    return self._json(200, {k: d for k in [*DEFS, *OPTIONS, "FaceDetailer"] if (d := fake.node_def(k))})
+                    return self._json(200, {k: d for k in dict.fromkeys([*REAL, *DEFS, *OPTIONS, "FaceDetailer"]) if (d := fake.node_def(k))})
                 if p == "/userdata":  # ComfyUI's user folder: names under a folder
                     pre = qs.get("dir", "").rstrip("/") + "/"
                     return self._json(200, [k[len(pre):] for k in fake.user if k.startswith(pre)])
@@ -175,13 +178,17 @@ class FakeComfy:
                     k = unquote(p[len("/userdata/"):])
                     return self._json(200, fake.user[k]) if k in fake.user else self._json(404, {})
                 if p == "/view":
-                    f = fake.out / qs.get("subfolder", "") / qs.get("filename", "")
-                    if not f.is_file():
+                    if qs.get("type") == "input":
+                        data = fake.uploads.get(qs.get("filename", ""))
+                    else:
+                        f = fake.out / qs.get("subfolder", "") / qs.get("filename", "")
+                        data = f.read_bytes() if f.is_file() else None
+                    if data is None:
                         return self._json(404, {})
                     self.send_response(200)
                     self.send_header("content-type", "image/png")
                     self.end_headers()
-                    self.wfile.write(f.read_bytes())
+                    self.wfile.write(data)
                     return
                 if p.startswith("/object_info/"):
                     node = p.rsplit("/", 1)[1]
@@ -234,8 +241,12 @@ class FakeComfy:
                     from email.policy import default
                     msg = BytesParser(policy=default).parsebytes(b"Content-Type: " + self.headers["content-type"].encode() + b"\r\n\r\n" + raw)
                     f = next(part for part in msg.iter_parts() if part.get_filename())
-                    fake.uploads[f.get_filename()] = f.get_content()
-                    return self._json(200, {"name": f.get_filename(), "subfolder": "", "type": "input"})
+                    keep = next((p.get_content() for p in msg.iter_parts() if p.get_param("name", header="content-disposition") == "overwrite"), "true")
+                    name, stem, n = f.get_filename(), f.get_filename().rsplit(".", 1), 1
+                    while keep.strip() != "true" and name in fake.uploads:  # as ComfyUI: "a (1).png"
+                        name, n = f"{stem[0]} ({n}).{stem[1]}" if len(stem) > 1 else f"{stem[0]} ({n})", n + 1
+                    fake.uploads[name] = f.get_content()
+                    return self._json(200, {"name": name, "subfolder": "", "type": "input"})
                 if self.path.startswith("/userdata/"):
                     from urllib.parse import unquote
                     fake.user[unquote(self.path.split("?")[0][len("/userdata/"):])] = json.loads(raw)
@@ -300,19 +311,29 @@ class FakeComfy:
             return None
         if node == "FaceDetailer":
             d = {"name": node, "input": {"required": json.loads(json.dumps(FACE_DETAILER))}, "output": ["IMAGE", "IMAGE", "IMAGE", "MASK", "DETAILER_PIPE", "IMAGE"]}
-        lists = OPTIONS | {"UpscaleModelLoader": {"model_name": self.upscalers},
+        lists = OPTIONS | {"UpscaleModelLoader": {"model_name": self.upscalers}, "LoadImage": {"image": sorted({"face_ref.png", *self.uploads})},
                            "UltralyticsDetectorProvider": {"model_name": ["bbox/face_yolov8m.pt", "segm/person_yolov8m-seg.pt"]}}
-        if node in DEFS:
-            d = json.loads(json.dumps(DEFS[node]))
+        if node in REAL or node in DEFS:
+            d = json.loads(json.dumps(REAL.get(node) or DEFS[node]))
+            for part, specs in (DEFS.get(node, {}).get("input") or {}).items():  # the engine's files (none on CI): any, as derived
+                for k, spec in specs.items():
+                    real = (d["input"].get(part) or {}).get(k)
+                    if k not in lists.get(node, {}) and real and spec and spec[0] == "STRING" and (real[0] == [] or real[0] == "COMBO" and not real[1].get("options")):
+                        d["input"][part][k] = spec
         elif node in lists:  # a custom loader a test installs (GGUF)
             d = {"name": node, "input": {"required": {}}, "output": ["CLIP"] if "CLIP" in node else ["MODEL"]}
         elif node != "FaceDetailer":
             return None
-        req = d["input"]["required"]
+        req = d.setdefault("input", {}).setdefault("required", {})
+
+        def put(k: str, v: list) -> None:  # a list in place of the engine's, the input's options kept (image_upload...)
+            old = req.get(k) or []
+            opts = {a: b for a, b in (old[1] if len(old) > 1 and isinstance(old[1], dict) else {}).items() if a != "options"}
+            req[k] = [v, opts]
         for k, v in lists.get(node, {}).items():
-            req[k] = [v, {}]
+            put(k, v)
         for k in SAMPLING_LISTS.get(node, ()):
-            req[k] = [OPTIONS["KSampler"]["sampler_name" if k == "sampler_name" else "scheduler"], {}]
+            put(k, OPTIONS["KSampler"]["sampler_name" if k == "sampler_name" else "scheduler"])
         return d
 
     def serve(self, port: int = 0) -> ThreadingHTTPServer:

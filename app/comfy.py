@@ -156,11 +156,15 @@ class Client:
 
     def upload_image(self, path: Path, name: str) -> str:
         """Put an image into ComfyUI's input folder (for a LoadImage node); returns its name there."""
+        return self.upload(Path(path).read_bytes(), name)
+
+    def upload(self, data: bytes, name: str, mime: str = "image/png", overwrite: bool = True) -> str:
+        """A file into ComfyUI's input folder; returns its name there (renamed if one exists and not overwriting)."""
         boundary = uuid.uuid4().hex
         part = lambda field, value: f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"\r\n\r\n{value}\r\n".encode()
-        body = (part("type", "input") + part("overwrite", "true")
+        body = (part("type", "input") + part("overwrite", "true" if overwrite else "false")
                 + f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{name}\"\r\n"
-                  f"Content-Type: image/png\r\n\r\n".encode() + Path(path).read_bytes() + f"\r\n--{boundary}--\r\n".encode())
+                  f"Content-Type: {mime}\r\n\r\n".encode() + data + f"\r\n--{boundary}--\r\n".encode())
         req = urllib.request.Request(self.url + "/upload/image", data=body, method="POST",
                                      headers={"content-type": f"multipart/form-data; boundary={boundary}"})
         try:
@@ -170,6 +174,8 @@ class Client:
             raise ComfyError(f"ComfyUI refused the image upload ({e.code})") from None
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
             raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
+        # the input folder changed: definitions that list its files (LoadImage) are read again
+        self._cache = {k: v for k, v in self._cache.items() if not k.startswith("/object_info")}
         return out["name"]
 
     # ---- jobs

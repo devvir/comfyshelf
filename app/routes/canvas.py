@@ -5,7 +5,7 @@ import json
 import urllib.parse
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
@@ -145,3 +145,15 @@ def view(filename: str, type: str = "output", subfolder: str = ""):
     if code != 200:
         raise HTTPException(code, "not found")
     return Response(body, media_type=headers.get("Content-Type", "image/png"), headers={"Cache-Control": "max-age=3600"})
+
+
+@router.post("/api/canvas/upload", response_model=S.CanvasUploaded)
+async def upload(request: Request, name: str):
+    """A file (the request's body) into the engine's input folder, for a node that loads one; a name taken
+    by another file gets a new one."""
+    data = await request.body()
+    if not data:
+        raise HTTPException(400, "an empty file")
+    safe = name.replace("\\", "/").split("/")[-1].strip() or "upload.png"
+    mime = request.headers.get("content-type") or "application/octet-stream"
+    return {"name": _comfy(lambda: context.comfy_client.upload(data, safe, mime, overwrite=False))}

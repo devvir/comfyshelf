@@ -283,6 +283,20 @@
     "title": "CanvasStarted",
     "type": "object"
    },
+   "CanvasUploaded": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "CanvasUploaded",
+    "type": "object"
+   },
    "CanvasWidget": {
     "additionalProperties": false,
     "description": "A widget ComfyUI's page makes for a node, in the order workflow files keep their values.",
@@ -6071,6 +6085,46 @@
      }
     },
     "summary": "Run State"
+   }
+  },
+  "/api/canvas/upload": {
+   "post": {
+    "description": "A file (the request's body) into the engine's input folder, for a node that loads one; a name taken\nby another file gets a new one.",
+    "operationId": "upload_api_canvas_upload_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CanvasUploaded"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Upload"
    }
   },
   "/api/canvas/view": {
