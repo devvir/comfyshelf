@@ -15,13 +15,15 @@ export interface DialogProps {
   subtitle?: React.ReactNode;
   size?: number | string;
   fullScreen?: boolean;
+  /** Above every other window (a question asked from one). */
+  onTop?: boolean;
   flush?: boolean;            // the content lays itself out (a sidebar layout; DialogBody and a footer)
   closeOnEscape?: boolean;    // false: the content handles Esc (to ask first)
   children: React.ReactNode;
 }
 
-export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, children }: DialogProps) {
-  return <Modal.Root opened={opened} onClose={onClose} size={size} centered fullScreen={fullScreen} closeOnEscape={closeOnEscape}>
+export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, onTop, children }: DialogProps) {
+  return <Modal.Root opened={opened} onClose={onClose} size={size} centered fullScreen={fullScreen} closeOnEscape={closeOnEscape} zIndex={onTop ? 400 : undefined}>
     <Modal.Overlay backgroundOpacity={0.55} blur={6} />
     <Modal.Content radius={fullScreen ? 0 : 'lg'}>
       {title != null ? <><DialogHeader title={title} subtitle={subtitle} onClose={onClose} />{flush ? children : <DialogBody>{children}</DialogBody>}</> : children}

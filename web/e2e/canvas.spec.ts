@@ -109,17 +109,23 @@ test('a job file opens laid out, a widget is edited, and it runs on the engine',
   await request.post('/api/queue/cancel', { data: { ids: [prompt_id] } });  // the stand-in's queue holds still: leave it as found
 });
 
-test('a workflow needing nodes the engine lacks says so, and finds their pack', async ({ page }) => {
+test('a workflow needing nodes the engine lacks says so, and installs their pack', async ({ page }) => {
   await page.getByRole('tab', { name: 'Canvas' }).click();
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('menu').getByText('From file...').click();
   const wf = { last_node_id: 1, last_link_id: 0, links: [], groups: [], version: 0.4, nodes: [
-    { id: 1, type: 'CM_IntToFloat', pos: [0, 0], size: [200, 60], flags: {}, order: 0, mode: 0, inputs: [], outputs: [{ name: 'FLOAT', type: 'FLOAT', links: [] }], properties: {} }] };
+    { id: 1, type: 'SN_Thing', pos: [0, 0], size: [200, 60], flags: {}, order: 0, mode: 0, inputs: [], outputs: [{ name: 'FLOAT', type: 'FLOAT', links: [] }], properties: {} }] };
   await (await chooser).setFiles({ name: 'needs.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wf)) });
   await expect(page.getByText('node type missing')).toBeVisible();
-  await page.getByRole('button', { name: 'Find packs...' }).click();
-  await expect(page.getByRole('dialog').getByRole('link', { name: 'ComfyMath' })).toBeVisible();
+  await page.getByRole('button', { name: 'Install...' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Missing nodes' });
+  await expect(dialog.getByRole('link', { name: 'Some Nodes' })).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: 'Some Nodes' })).toBeChecked();
+  await dialog.getByRole('button', { name: 'Install 1' }).click();
+  await page.getByRole('dialog', { name: 'Install 1 pack?' }).getByRole('button', { name: 'Install' }).click();
+  await expect(page.getByText('node type missing')).toBeHidden({ timeout: 15_000 });  // built, the engine has it now
+  await expect(nodes(page).getByText('Thing')).toBeVisible();
 }
 );
 

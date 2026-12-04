@@ -7,6 +7,7 @@ import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useRele
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, Segmented, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
 import { ModelSearch } from './ModelSearch';
+import { BuildLog, task } from './BuildLog';
 import { addPack, addPackByUrl, apply, bringIn, cancelDownload, download, freeMemory, removePack, setRelease, short, updatePack } from './actions';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
@@ -18,16 +19,6 @@ type Pending = components['schemas']['Pending'];
 
 const changes = (p: Pending | undefined) => !p ? 0 : p.added.length + p.removed.length + p.changed.length + (p.comfyui ? 1 : 0);
 const size = (n: number) => n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(2)} GB` : `${(n / (1 << 20)).toFixed(0)} MB`;
-
-const TASK: Record<string, [string, string]> = { build: ['Rebuilding the engine', 'Engine build'], import: ['Bringing in ComfyUI', 'Import'] };
-const task = (t: string | null | undefined) => TASK[t ?? 'build'] ?? TASK.build;
-
-function BuildLog({ opened, onClose }: { opened: boolean; onClose: () => void }) {
-  const { data: b } = useBuild();
-  return <Dialog opened={opened} onClose={onClose} title={task(b?.task)[1]} subtitle={b?.running ? b.step ?? '' : b?.ok ? 'done' : b?.ok === false ? 'failed' : ''} size={900}>
-    <TextBlock maxHeight="65vh">{b?.log.length ? b.log.join('\n') : 'No build yet'}</TextBlock>
-  </Dialog>;
-}
 
 function Changes({ p }: { p: Pending }) {
   return <Notice tone="info" title={`${changes(p)} change${changes(p) === 1 ? '' : 's'} to apply`}>

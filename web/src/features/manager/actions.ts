@@ -43,6 +43,14 @@ export async function bringIn(folder: string, models: 'copy' | 'use', images: 'c
   await tryIt(() => ok(client.POST('/api/manager/import', { body: { folder, models, images } })), 'Bringing in your ComfyUI');
 }
 
+/** Packs added to the engine (those it lacks) and the engine rebuilt with them: what installing them takes. */
+export async function installPacks(urls: string[]) {
+  const have = new Set((await ok(client.GET('/api/manager/engine'))).packs.map(p => p.url.toLowerCase()));
+  for (const url of urls) if (!have.has(url.toLowerCase())) await ok(client.POST('/api/manager/packs', { body: { url, note: null } }));
+  await ok(client.POST('/api/manager/apply'));
+  refresh();
+}
+
 export async function download(url: string, folder: string, filename?: string) {
   try {
     await ok(client.POST('/api/manager/downloads', { body: { url, folder, filename: filename || null } }));

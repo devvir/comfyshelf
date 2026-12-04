@@ -14,7 +14,7 @@ os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"),
 SHA = "c" * 40
 
 
-def manager_world() -> None:
+def manager_world(on_built=lambda packs: None) -> None:
     """The engine's config as ./shelf makes it (built as set), ComfyUI-Manager's lists (a few made-up
     entries, as if fetched today), and a builder that "builds" in a second."""
     import json
@@ -31,9 +31,14 @@ def manager_world() -> None:
     (cache / "custom-node-list.json").write_text(json.dumps({"custom_nodes": [
         {"title": "ComfyMath", "author": "evanspearman", "reference": "https://github.com/evanspearman/ComfyMath",
          "files": ["https://github.com/evanspearman/ComfyMath"], "install_type": "git-clone", "description": "Math nodes"},
+        {"title": "Some Nodes", "author": "someone", "reference": "https://github.com/someone/Some-Nodes",
+         "files": ["https://github.com/someone/Some-Nodes"], "install_type": "git-clone", "description": "Things"},
         {"title": "ComfyUI Impact Pack", "author": "Dr.Lt.Data", "reference": "https://github.com/ltdrdata/ComfyUI-Impact-Pack",
          "files": ["https://github.com/ltdrdata/ComfyUI-Impact-Pack"], "install_type": "git-clone", "description": "Detailers"}]}))
-    (cache / "extension-node-map.json").write_text(json.dumps({"https://github.com/evanspearman/ComfyMath": [["CM_IntToFloat"], {"title_aux": "ComfyMath"}]}))
+    (cache / "extension-node-map.json").write_text(json.dumps({"https://github.com/evanspearman/ComfyMath": [["CM_IntToFloat"], {"title_aux": "ComfyMath"}],
+                                                              "https://github.com/someone/Some-Nodes": [["SN_Thing"], {"title_aux": "Some Nodes"}]}))
+    from app import manager
+    manager.head_commit = lambda url, timeout=20: SHA  # no network: every repository is at SHA
     (cache / "model-list.json").write_text(json.dumps({"models": [
         {"name": "4x UltraSharp", "type": "upscale", "base": "upscale", "save_path": "default", "filename": "4x-UltraSharp.pth",
          "url": "https://example.com/4x.pth", "size": "67MB", "description": "An upscaler"}]}))
@@ -58,6 +63,7 @@ def manager_world() -> None:
             def done():
                 for f in ("comfyui.txt", "packs.txt"):
                     shutil.copyfile(cfg / f, cfg / "built" / f)
+                on_built((cfg / "packs.txt").read_text())
                 state.update(running=False, ok=True, step=None, log=[*state["log"], "#2 done"])
             threading.Timer(1.0, done).start()
             self.send_response(202)
@@ -88,12 +94,14 @@ def main(port: int) -> None:
     from tests.fake_comfy import FakeComfy
     from tests.samples import make_demo
     make_demo(TMP / "images")
-    manager_world()
     old = time.time() - 3600
     for p in (TMP / "images").rglob("*.png"):
         os.utime(p, (old, old))
     fc = FakeComfy(TMP / "images" / "output", run_seconds=0.5)
     fc.paused = True  # jobs stay in the queue: the tests look at them there
+    thing = {"name": "SN_Thing", "display_name": "Thing", "category": "things", "input": {"required": {"a": ["INT", {"default": 0}]}},
+             "output": ["FLOAT"], "output_name": ["FLOAT"], "output_node": False}
+    manager_world(lambda packs: fc.installed.update(SN_Thing=thing) if "Some-Nodes" in packs else None)  # built with the pack: its node
     srv = fc.serve()
     from app import jobs, prefs
     from app.context import settings

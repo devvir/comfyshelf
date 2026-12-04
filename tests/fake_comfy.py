@@ -55,6 +55,7 @@ class FakeComfy:
         self.run_seconds = run_seconds
         self.preview_enabled = preview
         self.extra_of: dict[str, dict] = {}  # extra_data, kept in the history like ComfyUI
+        self.installed: dict[str, dict] = {}  # node definitions a pack brought (the Manager's tests install one)
         self.pending: list[tuple[float, str, dict, dict]] = []  # (number, id, graph, extra_data), like ComfyUI's heap: unsorted
         self.running: tuple[str, dict] | None = None
         self.paused = False  # hold the queue (tests that move jobs)
@@ -170,7 +171,7 @@ class FakeComfy:
                 from urllib.parse import parse_qs, unquote
                 qs = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
                 if p == "/object_info":
-                    return self._json(200, {k: d for k in dict.fromkeys([*REAL, *DEFS, *OPTIONS, "FaceDetailer"]) if (d := fake.node_def(k))})
+                    return self._json(200, {k: d for k in dict.fromkeys([*REAL, *DEFS, *OPTIONS, "FaceDetailer", *fake.installed]) if (d := fake.node_def(k))})
                 if p == "/templates/index.json":  # ComfyUI's workflow templates: one, with its workflow and thumbnail
                     return self._json(200, [{"moduleName": "default", "title": "Basics", "type": "image", "templates": [
                         {"name": "default", "title": "Image generation", "description": "Text to image", "mediaType": "image", "mediaSubtype": "webp"}]}])
@@ -323,6 +324,8 @@ class FakeComfy:
 
     def node_def(self, node: str) -> dict | None:
         """A node's definition, None when this ComfyUI lacks it (the Impact Pack switched off)."""
+        if node in self.installed:
+            return self.installed[node]
         if node in ("FaceDetailer", "UltralyticsDetectorProvider") and not self.impact:
             return None
         if node == "FaceDetailer":
