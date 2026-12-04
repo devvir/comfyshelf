@@ -6,6 +6,7 @@ RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY templates ./templates
 EXPOSE 8764
 ENTRYPOINT ["python", "-m", "app"]
 CMD ["serve"]

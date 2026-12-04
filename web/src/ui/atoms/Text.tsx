@@ -18,7 +18,7 @@ export function Hint({ children, tone, className, mt }: { children?: React.React
 }
 
 /** A small label beside a name ("unnamed", "exact", "repeat"). */
-export function Tag({ children, tone = 'accent', title }: { children: React.ReactNode; tone?: 'accent' | 'info'; title?: string }) {
+export function Tag({ children, tone = 'accent', title }: { children: React.ReactNode; tone?: 'accent' | 'info' | 'warn'; title?: string }) {
   return <span className={s.tag} data-tone={tone} title={title}>{children}</span>;
 }
 

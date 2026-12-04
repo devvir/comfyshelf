@@ -28,11 +28,26 @@ const tryOpen = async (load: () => Promise<unknown>, name: string | null) => {
 export const openNew = () => tryOpen(async () => empty(), null);
 export const openSaved = (path: string) => tryOpen(() => ok(client.GET('/api/canvas/workflow', { params: { query: { path } } })), path);
 export const openImage = (iid: number) => tryOpen(() => ok(client.GET('/api/canvas/image/{iid}', { params: { path: { iid } } })), null);
-export const openTemplate = (path: string, _title?: string) => tryOpen(async () => {
-  const r = await fetch(`/api/canvas/template?${new URLSearchParams({ path })}`);
-  if (!r.ok) throw new Error(`no template ${path}`);
-  return ok(client.POST('/api/canvas/open', { body: { data: await r.json() } }));
-}, null);
+/** A template on the canvas; what it needs that's missing (models, nodes) offered at once. */
+export const openTemplate = async (path: string, _title?: string) => {
+  await tryOpen(async () => {
+    const r = await fetch(`/api/canvas/template?${new URLSearchParams({ path })}`);
+    if (!r.ok) throw new Error(`no template ${path}`);
+    return ok(client.POST('/api/canvas/open', { body: { data: await r.json() } }));
+  }, null);
+  canvas().set({ needs: canvas().needs + 1 });
+};
+
+/** The workflow kept as one of your templates (the Templates window lists it). */
+export async function saveAsTemplate() {
+  const name = await askText({ title: 'Save as a template', action: 'Save', input: { label: 'Name', value: canvas().name?.replace(/\.json$/, '') || '' } });
+  if (!name) return;
+  try {
+    await ok(client.POST('/api/canvas/templates', { body: { name, workflow: canvas().wf as unknown as Record<string, never> } }));
+    queryClient.invalidateQueries({ queryKey: ['templates'] });
+    toast(`${name}: in Templates, under Yours`);
+  } catch (e) { toastError(e); }
+}
 export const openFile = (f: File) => tryOpen(async () => ok(client.POST('/api/canvas/open', { body: { data: await readWorkflowFile(f) } })), null);
 
 /** Pick a file (a workflow's JSON, or a PNG that carries one) and open it. */

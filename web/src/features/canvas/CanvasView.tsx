@@ -12,7 +12,7 @@ import { client, ok } from '../../api/client';
 import { queryClient, useCanvasNodes } from '../../api/queries';
 import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabView, Tip, showMenuAt } from '../../ui';
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, disconnect, fits, inputSpecs, linkOf, move, MUTED, specType, xy, type NodeDef, type Workflow } from './doc';
-import { download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, stop } from './actions';
+import { download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, saveAsTemplate, stop } from './actions';
 import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleMode } from './menus';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
@@ -289,7 +289,8 @@ function Tools() {
     <Button onClick={e => openMenu(e.currentTarget)}>Open</Button>
     <Button onClick={save} disabled={!dirty && !!name}>Save</Button>
     <Button onClick={saveAs}>Save as...</Button>
-    <Button onClick={download}>Download</Button>
+    <Button onClick={e => showMenuAt(e.currentTarget, [{ label: 'Download', title: 'The workflow file', run: download },
+      { label: 'Save as template...', run: saveAsTemplate }])}>Export</Button>
     <span className={s.sep} />
     <IconButton icon="undo" label="Undo" keys="Ctrl+Z" disabled={!canUndo} onClick={undo} />
     <IconButton icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} onClick={redo} />

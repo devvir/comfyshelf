@@ -1,0 +1,69 @@
+"""Templates of our own, beside the engine's (ComfyUI's and its packs'): workflow files in folders, no code.
+
+  templates/ (in the app)          ComfyShelf's: shipped with it
+  DATA_DIR/templates/              yours: saved from the canvas, or dropped there
+
+Each .json file is a template (a workflow, as ComfyUI saves it). A subfolder is a group. A picture with the same
+name (.webp, .png, .jpg) is its thumbnail. A workflow's extra.shelf may say {title, description, tags}; otherwise
+the title is the file's name."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+APP = Path(__file__).resolve().parent.parent / "templates"
+PICS = (".webp", ".png", ".jpg", ".jpeg")
+
+
+def roots() -> dict[str, tuple[str, Path]]:
+    """id: (title, folder)."""
+    from . import context
+    return {"shelf": ("ComfyShelf", APP), "mine": ("Yours", context.settings.data_dir / "templates")}
+
+
+def _title(stem: str) -> str:
+    return re.sub(r"[_-]+", " ", stem).strip().capitalize()
+
+
+def index() -> list[dict]:
+    """Groups like ComfyUI's index ({title, templates: [{name, title, description, tags, path, thumb}]})."""
+    groups: list[dict] = []
+    for rid, (title, root) in roots().items():
+        by_group: dict[str, list[dict]] = {}
+        for f in sorted(root.rglob("*.json"), key=lambda f: (len(f.relative_to(root).parts), str(f).lower())) if root.is_dir() else []:
+            rel = f.relative_to(root)
+            try:
+                meta = (json.loads(f.read_text()).get("extra") or {}).get("shelf") or {}
+            except (OSError, ValueError, AttributeError):
+                continue
+            pic = next((f.with_suffix(x) for x in PICS if f.with_suffix(x).is_file()), None)
+            group = f"{title}: {_title(rel.parent.name)}" if rel.parent != Path(".") else title
+            by_group.setdefault(group, []).append({
+                "name": f.stem, "title": meta.get("title") or _title(f.stem), "description": meta.get("description") or "",
+                "tags": meta.get("tags") or [], "path": f"local:{rid}/{rel.as_posix()}", "openSource": True,
+                "thumb": f"local:{rid}/{pic.relative_to(root).as_posix()}" if pic else None})
+        groups += [{"title": g, "local": rid, "templates": ts} for g, ts in by_group.items()]
+    return groups
+
+
+def file(path: str) -> Path | None:
+    """A local template's file (local:ROOT/rel), None when it's not one of ours or not there."""
+    rid, _, rel = path.removeprefix("local:").partition("/")
+    root = roots().get(rid, (None, None))[1]
+    if not path.startswith("local:") or root is None or not rel or ".." in Path(rel).parts:
+        return None
+    f = (root / rel).resolve()
+    return f if f.is_file() and root.resolve() in f.parents else None
+
+
+def save(name: str, workflow: dict, description: str = "") -> str:
+    """The workflow kept as one of yours: its path."""
+    stem = re.sub(r"[^\w .()+,-]+", "_", name).strip(" ._")[:120]
+    if not stem:
+        raise ValueError("a name")
+    root = roots()["mine"][1]
+    root.mkdir(parents=True, exist_ok=True)
+    extra = dict(workflow.get("extra") or {}, shelf={"title": name.strip(), "description": description.strip()})
+    (root / f"{stem}.json").write_text(json.dumps({**workflow, "extra": extra}))
+    return f"local:mine/{stem}.json"

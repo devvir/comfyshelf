@@ -6092,6 +6092,30 @@
     "title": "TaskIn",
     "type": "object"
    },
+   "TemplateIn": {
+    "properties": {
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "workflow": {
+      "additionalProperties": true,
+      "title": "Workflow",
+      "type": "object"
+     }
+    },
+    "required": [
+     "name",
+     "workflow"
+    ],
+    "title": "TemplateIn",
+    "type": "object"
+   },
    "TypesIn": {
     "properties": {
      "types": {
@@ -6825,7 +6849,7 @@
   },
   "/api/canvas/templates": {
    "get": {
-    "description": "The templates' index: groups of templates (name, title, description, media...), as the engine serves it,\nwith the packs' own (by pack: names).",
+    "description": "The templates' index: groups of templates (name, title, description, media...), as the engine serves it,\nwith the packs' own (by pack: names), and ours (local: ComfyShelf's and yours, app/templates.py).",
     "operationId": "templates_api_canvas_templates_get",
     "responses": {
      "200": {
@@ -6842,6 +6866,45 @@
      }
     },
     "summary": "Templates"
+   },
+   "post": {
+    "description": "The workflow kept as one of your templates.",
+    "operationId": "template_save_api_canvas_templates_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TemplateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Template Save Api Canvas Templates Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Template Save"
    }
   },
   "/api/canvas/upload": {

@@ -6,7 +6,7 @@ import urllib.parse
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from .. import canvas, comfy, comfymeta, context, db
@@ -163,14 +163,15 @@ async def upload(request: Request, name: str):
 @router.get("/api/canvas/templates", response_model=S.Json)
 def templates():
     """The templates' index: groups of templates (name, title, description, media...), as the engine serves it,
-    with the packs' own (by pack: names)."""
-    code, body, _ = _comfy(lambda: context.comfy_client.get_raw("/templates/index.json"))
-    index = json.loads(body) if code == 200 else []
+    with the packs' own (by pack: names), and ours (local: ComfyShelf's and yours, app/templates.py)."""
+    from .. import templates as local
     try:
+        code, body, _ = context.comfy_client.get_raw("/templates/index.json")
+        index = json.loads(body) if code == 200 else []
         packs = context.comfy_client.get("/api/workflow_templates") or {}
-    except comfy.ComfyError:
-        packs = {}
-    return {"core": index if isinstance(index, list) else [], "packs": packs if isinstance(packs, dict) else {}}
+    except (comfy.ComfyError, ValueError):
+        index, packs = [], {}  # the engine down: ours still
+    return {"core": index if isinstance(index, list) else [], "packs": packs if isinstance(packs, dict) else {}, "local": local.index()}
 
 
 def _template_path(path: str) -> str:
@@ -181,9 +182,31 @@ def _template_path(path: str) -> str:
     return ("/templates/" + urllib.parse.quote(path)) if not name else f"/api/workflow_templates/{urllib.parse.quote(pack)}/{urllib.parse.quote(name)}"
 
 
+class TemplateIn(BaseModel):
+    name: str
+    description: str = ""
+    workflow: dict
+
+
+@router.post("/api/canvas/templates", response_model=S.Json)
+def template_save(body: TemplateIn):
+    """The workflow kept as one of your templates."""
+    from .. import templates as local
+    try:
+        return {"path": local.save(body.name, body.workflow, body.description)}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
 @router.get("/api/canvas/template")
 def template_file(path: str):
     """A template's workflow (name.json) or its thumbnail."""
+    from .. import templates as local
+    if path.startswith("local:"):
+        f = local.file(path)
+        if not f:
+            raise HTTPException(404, "no such template")
+        return FileResponse(f, headers={"Cache-Control": "no-cache"})
     code, body, headers = _comfy(lambda: context.comfy_client.get_raw(_template_path(path)))
     if code != 200:
         raise HTTPException(404, "no such template")

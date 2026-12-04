@@ -751,3 +751,28 @@ def test_importing_a_comfyui_asks_the_builder(monkeypatch):
             assert c.post("/api/manager/import", json={"folder": "/srv/ComfyUI", "models": "move"}).status_code == 422
     finally:
         b.shutdown()
+
+
+def test_templates_of_our_own_beside_the_engines(monkeypatch, tmp_path):
+    """Templates in folders (ComfyShelf's, yours): listed by group with their thumbnails, opened, saved."""
+    import app.web as web
+    from app import templates
+    shipped = tmp_path / "shipped"
+    (shipped / "Upscaling").mkdir(parents=True)
+    (shipped / "simple_image.json").write_text(json.dumps({"nodes": [], "extra": {"shelf": {"title": "A simple image", "tags": ["Image"]}}}))
+    (shipped / "simple_image.webp").write_bytes(b"pic")
+    (shipped / "Upscaling" / "2x.json").write_text(json.dumps({"nodes": []}))
+    (shipped / "broken.json").write_text("{")
+    monkeypatch.setattr(templates, "APP", shipped)
+    with TestClient(web.app) as c:
+        local = c.get("/api/canvas/templates").json()["local"]
+        assert [(g["title"], [t["title"] for t in g["templates"]]) for g in local] == [("ComfyShelf", ["A simple image"]), ("ComfyShelf: Upscaling", ["2x"])]
+        first = local[0]["templates"][0]
+        assert c.get("/api/canvas/template", params={"path": first["thumb"]}).content == b"pic"
+        assert c.get("/api/canvas/template", params={"path": first["path"]}).json()["extra"]["shelf"]["tags"] == ["Image"]
+        assert c.get("/api/canvas/template", params={"path": "local:shelf/../secrets.json"}).status_code == 404
+        p = c.post("/api/canvas/templates", json={"name": "My portrait", "workflow": {"nodes": [], "extra": {"ds": 1}}}).json()["path"]
+        assert p == "local:mine/My portrait.json"
+        mine = c.get("/api/canvas/template", params={"path": p}).json()
+        assert mine["extra"] == {"ds": 1, "shelf": {"title": "My portrait", "description": ""}}
+        assert c.get("/api/canvas/templates").json()["local"][-1]["title"] == "Yours"

@@ -160,4 +160,12 @@ test("ComfyUI's templates open on the canvas", async ({ page }) => {
   await page.getByRole('dialog').getByText('Image generation').click();
   await expect(nodes(page)).toHaveCount(1);
   await expect(nodes(page).getByText('Empty Latent Image')).toBeVisible();
+  await page.getByRole('button', { name: 'Export' }).click();  // kept as one of yours
+  await page.getByRole('menu').getByText('Save as template...').click();
+  await page.getByRole('dialog').getByLabel('Name').fill('My latent');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByRole('menu').getByText('Templates...').click();
+  const yours = page.getByRole('dialog').locator('section').filter({ has: page.getByText('Yours', { exact: true }) });
+  await expect(yours.getByText('My latent')).toBeVisible();
 });

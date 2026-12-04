@@ -147,6 +147,10 @@ export function MissingBar() {
   const { data } = useCanvasNodes();
   const [open, setOpen] = useState<'nodes' | 'files' | null>(null);
   const need = useMemo(() => data ? needs(wf, data.nodes as unknown as Record<string, NodeDef>, data.widgets) : { types: [], files: [] }, [wf, data]);
+  const offer = useCanvas(c => c.needs);
+  useEffect(() => {  // a template just opened: what it lacks, offered at once (nodes first: models wait on them)
+    if (offer && data) setOpen(need.types.length ? 'nodes' : need.files.length ? 'files' : null);
+  }, [offer, data]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!need.types.length && !need.files.length) return null;
   return <div className={s.missing}>
     {need.types.length > 0 && <span><b>{need.types.length}</b> node type{need.types.length === 1 ? '' : 's'} missing <Button size="compact-xs" onClick={() => setOpen('nodes')}>Install...</Button></span>}

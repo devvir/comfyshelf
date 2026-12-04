@@ -190,11 +190,15 @@ export interface paths {
         /**
          * Templates
          * @description The templates' index: groups of templates (name, title, description, media...), as the engine serves it,
-         *     with the packs' own (by pack: names).
+         *     with the packs' own (by pack: names), and ours (local: ComfyShelf's and yours, app/templates.py).
          */
         get: operations["templates_api_canvas_templates_get"];
         put?: never;
-        post?: never;
+        /**
+         * Template Save
+         * @description The workflow kept as one of your templates.
+         */
+        post: operations["template_save_api_canvas_templates_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3071,6 +3075,20 @@ export interface components {
             /** Prompt Id */
             prompt_id: string;
         };
+        /** TemplateIn */
+        TemplateIn: {
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Name */
+            name: string;
+            /** Workflow */
+            workflow: {
+                [key: string]: unknown;
+            };
+        };
         /** TypesIn */
         TypesIn: {
             /** Types */
@@ -3495,6 +3513,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    template_save_api_canvas_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
