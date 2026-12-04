@@ -11,6 +11,7 @@ import { enter, groupMenu, ioMenu, nodeMenu } from './menus';
 import { definitions, ioSpec, promoted, type Promoted } from './subgraph';
 import { pickUpload, uploadFile } from './actions';
 import { ControlField, PlainField, SpecField } from './Widget';
+import { MaskEditor } from './MaskEditor';
 import s from './Canvas.module.css';
 
 const COLORS: Record<string, string> = {
@@ -132,13 +133,17 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
   const outs = n.outputs ?? [];
   const up = layout.findIndex(w => w.name === 'upload'), file = up > 0 && values ? layout.findLastIndex((w, i) => i < up && !!w.input) : -1;
   const upload = file >= 0 ? (f: File) => uploadFile(f).then(name => set(n.id, file)(name), toastError) : undefined;
+  const [masking, setMasking] = useState(false);
+  const imageFile = upload && typeof values?.[file] === 'string' && values[file] && layout[file].spec && specOpts(layout[file].spec).image_upload
+    ? values[file] as string : null;  // an image (not a video): its mask can be painted
   return <Frame n={n} selected={selected} onFile={upload}>
     <Head n={n} title={n.title || def.display_name || n.type} />
     <Sockets ins={sockets} outs={outs} />
     {values ? layout.map((w, i) => {
       if (w.name === 'control_filter_list') return null;
-      if (w.name === 'upload') return upload && <div key={i} className={s.widget}><span />
-        <Button className="nodrag" size="compact-xs" onClick={() => pickUpload(upload)}>Upload...</Button></div>;
+      if (w.name === 'upload') return upload && <div key={i} className={s.widget}><span /><span className={s.buttons}>
+        <Button className="nodrag" size="compact-xs" onClick={() => pickUpload(upload)}>Upload...</Button>
+        {imageFile && <Button className="nodrag" size="compact-xs" onClick={() => setMasking(true)}>Mask...</Button>}</span></div>;
       if (w.name === 'control_after_generate') return w.control_of && linked.has(w.control_of) ? null
         : <div key={i} className={s.widget}><label>control</label><ControlField value={values[i]} onChange={set(n.id, i)} /></div>;
       const spec = w.spec;
@@ -156,6 +161,7 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
       <div className={s.images}><img src={inputUrl(values[file] as string)} alt={values[file] as string} /></div>}
     <Progress id={n.id} />
     <Outputs id={n.id} />
+    {imageFile && masking && <MaskEditor opened src={inputUrl(imageFile)} name={imageFile} onClose={() => setMasking(false)} onSaved={set(n.id, file)} />}
   </Frame>;
 }
 

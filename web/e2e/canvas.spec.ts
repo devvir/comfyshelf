@@ -50,6 +50,13 @@ test('an image opens in the canvas; a node is added and the workflow saved', asy
   await (await chooser).setFiles({ name: 'mine.png', mimeType: 'image/png', buffer: PNG });
   await expect(load.locator('input[aria-label="image"]')).toHaveValue('mine.png');
   await expect(load.locator('img[alt="mine.png"]')).toBeVisible();
+  await load.getByRole('button', { name: 'Mask...' }).click();  // a mask painted: a copy of the image, transparent there
+  const mask = page.getByRole('dialog');
+  const box = (await mask.locator('canvas').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2); await page.mouse.up();
+  await mask.getByRole('button', { name: 'Save' }).click();
+  await expect(load.locator('input[aria-label="image"]')).toHaveValue('mine-mask.png');
 
   await load.click({ position: { x: 30, y: 12 } });
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
