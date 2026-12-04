@@ -1,5 +1,6 @@
 # ComfyShelf: the engine (ComfyUI's backend, pinned), the API and the page, each built into its own image.
-# Run it with ./comfyshelf (it makes .env the first time). Everything listens on 127.0.0.1 only.
+# Run it with ./comfyshelf (it makes .env the first time). The page answers where WEB_HOST says (.env); the rest
+# on 127.0.0.1 only.
 name: comfyshelf-next
 
 services:
@@ -68,14 +69,15 @@ services:
       - ${DATA_DIR:-./data}/engine:${DATA_DIR:-./data}/engine
     restart: unless-stopped
 
-  # the page (open http://localhost:PORT): built and served by nginx, passing /api, /file and /thumb to the API
+  # the page: built and served by nginx, passing /api, /file and /thumb to the API. WEB_HOST (.env) says where it
+  # answers; the engine, the API and the builder answer this machine only (the page reaches the API through nginx)
   web:
     build: ./web
     image: comfyshelf-next-web:latest
     container_name: comfyshelf-next-web
     network_mode: host
     environment:
-      HOST: 127.0.0.1
+      HOST: ${WEB_HOST:-127.0.0.1}
       PORT: ${PORT:-8865}
       API_URL: http://127.0.0.1:${API_PORT:-8864}
     depends_on: [api]

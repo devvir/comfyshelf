@@ -147,7 +147,7 @@ up() {
   setup
   dc up -d --build --remove-orphans
   built
-  say "ComfyShelf: http://localhost:$(port PORT)"
+  say "ComfyShelf: http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && hostname || echo localhost):$(port PORT)"
 }
 
 copy_new() {  # FROM TO: the files of FROM that TO lacks; prints how many
