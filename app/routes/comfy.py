@@ -7,6 +7,8 @@ from pydantic import BaseModel
 
 from .. import comfy, comfymeta, context, db, enhance, generate, jobs, live, shelf
 
+from .. import schemas as S
+
 router = APIRouter()
 
 
@@ -59,19 +61,19 @@ class LoraFileIn(BaseModel):
     use: str | None = None  # None: forget
 
 
-@router.get("/api/workflows")
+@router.get("/api/workflows", response_model=S.WorkflowsOverview)
 def workflows_overview():
     """The Workflows tab: every family's workflows, the files they need, the optional LoRAs."""
     return _errors(lambda: shelf.overview(db.connect(), context.comfy_client, context.shelf))
 
 
-@router.put("/api/workflows/file")
+@router.put("/api/workflows/file", response_model=S.Ok)
 def workflow_file(body: FileIn):
     """A workflow should use this file of yours (written into the workflow file)."""
     return _errors(lambda: (shelf.fix_file(context.shelf, body.family, body.name, body.node, body.key, body.use), {"ok": True})[1])
 
 
-@router.put("/api/workflows/lora")
+@router.put("/api/workflows/lora", response_model=S.Ok)
 def lora_file(body: LoraFileIn):
     """A family's optional LoRA is this file of yours."""
     shelf.set_lora_file(db.connect(), body.wanted, body.use)
@@ -88,32 +90,32 @@ class FamilyIn(BaseModel):
     family: str | None = None  # None: back to automatic; "none": not a model
 
 
-@router.get("/api/workflows/files")
+@router.get("/api/workflows/files", response_model=list[S.WorkflowFile])
 def workflow_files():
     """The .json files in ComfyUI's workflows folder (outside the shelf), each with its family, to open one."""
     return shelf.user_workflows(context.shelf)
 
 
-@router.put("/api/workflows/shelve")
+@router.put("/api/workflows/shelve", response_model=S.Shelved)
 def shelve(body: ShelveIn):
     """Copy an opened workflow into the shelf, as one of its family's workflows."""
     return _errors(lambda: {"name": shelf.add_to_shelf(context.shelf, body.path, body.family)})
 
 
-@router.put("/api/models/family")
+@router.put("/api/models/family", response_model=S.Ok)
 def model_family(body: FamilyIn):
     """Say which family a model or LoRA file is (or that it's not a model)."""
     shelf.set_family(db.connect(), body.file, body.family)
     return {"ok": True}
 
 
-@router.get("/api/comfy/options")
+@router.get("/api/comfy/options", response_model=S.ComfyOptions)
 def comfy_options():
     """ComfyUI's checkpoints, samplers and schedulers (the settings window lists them)."""
     return _errors(lambda: context.comfy_client.options())
 
 
-@router.get("/api/comfy/task/{prompt_id}")
+@router.get("/api/comfy/task/{prompt_id}", response_model=S.TaskDetail)
 def comfy_task(prompt_id: str):
     """A ComfyUI task's settings and prompts (the side panel's view of the running task)."""
     def run():
@@ -127,7 +129,7 @@ def comfy_task(prompt_id: str):
     return _errors(run)
 
 
-@router.get("/api/gen/template")
+@router.get("/api/gen/template", response_model=S.GenTemplate)
 def gen_template(image: int | None = None, prompt: str | None = None, task: str | None = None, model: str = "", workflow: str = "",
                  shelf_first: bool = False):
     """What a new task starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task;
@@ -138,7 +140,7 @@ def gen_template(image: int | None = None, prompt: str | None = None, task: str 
     return _errors(run)
 
 
-@router.post("/api/gen/plan")
+@router.post("/api/gen/plan", response_model=S.GenPlan)
 def gen_plan(body: GenIn):
     def run():
         c = db.connect()
@@ -152,7 +154,7 @@ def gen_plan(body: GenIn):
     return _errors(run)
 
 
-@router.post("/api/gen/submit")
+@router.post("/api/gen/submit", response_model=S.GenResult)
 def gen_submit(body: GenIn):
     def run():
         c = db.connect()
@@ -171,7 +173,7 @@ class EnhanceIn(BaseModel):
     front: bool = False
 
 
-@router.get("/api/enhance/{kind}")
+@router.get("/api/enhance/{kind}", response_model=S.EnhanceInfo)
 def enhance_info(kind: str, image: int):
     """The Enhance window: the defaults, and what ComfyUI lacks for it (with links)."""
     def run():
@@ -180,7 +182,7 @@ def enhance_info(kind: str, image: int):
     return _errors(run)
 
 
-@router.post("/api/enhance")
+@router.post("/api/enhance", response_model=S.EnhanceResult)
 def enhance_submit(body: EnhanceIn):
     def run():
         c = db.connect()
@@ -188,7 +190,7 @@ def enhance_submit(body: EnhanceIn):
     return _errors(run)
 
 
-@router.get("/api/comfy/status")
+@router.get("/api/comfy/status", response_model=S.ComfyStatus)
 def comfy_status():
     """ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview.
     When some of ours finish, their images get scanned."""
@@ -197,13 +199,14 @@ def comfy_status():
         r = generate.refresh(c, client)
         task = live.status(c, client, context.monitor, r["running_id"])
     except comfy.ComfyError as e:
-        return {"ok": False, "error": str(e), "url": client.url}
+        return {"ok": False, "error": str(e), "url": client.url, "running": 0, "pending": 0, "running_id": None, "ours": 0,
+                "finished_now": 0, "failed_24h": 0, "task": None, "live": None}
     if r["finished_now"] and not jobs.state["running"]:
         jobs.start(jobs.after_scan(), context.settings, auto=True)
-    return {"ok": True, "url": client.url, **r, **task}
+    return {"ok": True, "error": None, "url": client.url, **r, **task}
 
 
-@router.post("/api/comfy/interrupt")
+@router.post("/api/comfy/interrupt", response_model=S.Ok)
 def comfy_interrupt(body: TaskIn):
     return _errors(lambda: (context.comfy_client.interrupt(body.prompt_id), {"ok": True})[1])
 

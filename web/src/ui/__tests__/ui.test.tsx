@@ -97,3 +97,12 @@ describe('NumberField', () => {
     expect([el.selectionStart, el.selectionEnd]).toEqual([0, el.value.length]);
   });
 });
+
+describe('API types', () => {
+  it('were generated from the current API description (npm run api)', async () => {
+    const { createHash } = await import('node:crypto');
+    const { readFileSync } = await import('node:fs');
+    const spec = readFileSync('src/api/openapi.json');  // vitest runs in web/
+    expect(readFileSync('src/api/schema.hash', 'utf8').trim()).toBe(createHash('sha256').update(spec).digest('hex'));
+  });
+});

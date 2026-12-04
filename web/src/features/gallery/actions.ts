@@ -1,6 +1,6 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
-import { get, post } from '../../api/client';
+import { client, ok } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
@@ -87,7 +87,7 @@ function patchCards(ids: number[], patch: Partial<Card>) {
 export async function rateItems(its: Card[], n: number) {
   if (!its.length) return;
   const to = its.every(x => x.stars === n) ? 0 : n;
-  try { await post('/api/images/rate', { ids: its.map(x => x.id), stars: to }); } catch (e) { return toastError(e); }
+  try { await ok(client.POST('/api/images/rate', { body: { ids: its.map(x => x.id), stars: to } })); } catch (e) { return toastError(e); }
   patchCards(its.map(x => x.id), { stars: to });
   if (its.length > 1) toast(to ? `${stars(to)} · ${its.length} images` : `Stars off · ${its.length} images`);
   refresh.stars();
@@ -100,7 +100,7 @@ export async function deleteImages(its: Card[]) {
   if (!its.length || !await ask({ title: `Delete ${n}?`, message: 'They go to the trash folder (.trash in your images folder).', action: 'Delete', danger: true })) return;
   try {
     // the server checks each file is still the version shown here
-    const r = await post<{ trashed: number; trash: string; changed: number }>('/api/images/delete', { items: its.map(x => ({ id: x.id, v: x.v })) });
+    const r = await ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } }));
     toast(`${r.trashed} moved to ${r.trash}${r.changed ? `. ${r.changed} kept: changed since shown` : ''}`);
   } catch (e) { return toastError(e); }
   session().set({ picked: new Set(), detail: null });
@@ -145,13 +145,13 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
           await saveAlias(hashes, '', [...new Set(named.map(x => x.prompt_alias ? 'alias:' + x.prompt_alias : x.prompt_hash!))]); toast('Alias removed'); } }] : []),
         '-',
         { label: 'Copy hash', run: () => copy(it.prompt_hash, 'Hash') },
-        { label: 'Copy positive prompt', run: async () => copy((await get<{ positive: string }>(`/api/images/${it.id}`)).positive || '', 'Prompt') },
+        { label: 'Copy positive prompt', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).positive || '', 'Prompt') },
         { label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
       '-');
   }
   E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
-    { label: 'Copy file path', run: async () => copy((await get<{ full_path: string }>(`/api/images/${it.id}`)).full_path, 'Path') },
+    { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',
     { label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => deleteImages(sel) });
   showMenu(x, y, E);

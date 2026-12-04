@@ -6,6 +6,8 @@ from pydantic import BaseModel
 
 from .. import comfy, context, db, queue
 
+from .. import schemas as S
+
 router = APIRouter()
 
 
@@ -33,23 +35,23 @@ def _run(fn):
         raise HTTPException(502, str(e))
 
 
-@router.get("/api/queue")
+@router.get("/api/queue", response_model=S.QueueData)
 def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, sort: str = "", desc: bool = False):
     return _run(lambda: queue.snapshot(db.connect(), context.comfy_client, context.monitor, q=q, group=group, offset=offset,
                                        limit=min(max(limit, 1), 500), sort=sort, desc=desc))
 
 
-@router.post("/api/queue/move")
+@router.post("/api/queue/move", response_model=S.Moved)
 def move(body: MoveIn):
     return _run(lambda: queue.move(context.comfy_client, body.ids, body.to, body.ref))
 
 
-@router.post("/api/queue/cancel")
+@router.post("/api/queue/cancel", response_model=S.Cancelled)
 def cancel(body: IdsIn):
     return _run(lambda: queue.cancel(context.comfy_client, body.ids))
 
 
-@router.get("/api/queue/{pid}/workflow/{name}")
+@router.get("/api/queue/{pid}/workflow/{name}", response_model=S.Json)
 def workflow(pid: str, name: str):
     """A job's workflow as a file (the name is only for ComfyUI: what it calls the dropped workflow)."""
     wf = _run(lambda: context.comfy_client.workflow_of(pid))
@@ -58,7 +60,7 @@ def workflow(pid: str, name: str):
     return wf
 
 
-@router.post("/api/queue/name")
+@router.post("/api/queue/name", response_model=S.Named)
 def name_prompts(body: NameIn):
     r = _run(lambda: queue.name_prompts(db.connect(), context.comfy_client, body.ids, body.alias))
     if not r["prompts"]:

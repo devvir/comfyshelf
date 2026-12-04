@@ -6,10 +6,12 @@ from fastapi import APIRouter, HTTPException
 from .. import jobs, workers
 from ..context import rel, settings
 
+from .. import schemas as S
+
 router = APIRouter()
 
 
-@router.post("/api/jobs/{name}")
+@router.post("/api/jobs/{name}", response_model=S.JobStarted)
 def run_job(name: str, dry_run: bool = False):
     if name not in ("scan", "move", "scan+move"):
         raise HTTPException(404)
@@ -18,7 +20,7 @@ def run_job(name: str, dry_run: bool = False):
     return {"started": name, "dry_run": dry_run}
 
 
-@router.get("/api/jobs")
+@router.get("/api/jobs", response_model=S.JobState)
 def job_state():
     s = dict(jobs.state)
     if isinstance(s.get("result"), dict) and "plan" in s["result"]:
@@ -27,6 +29,6 @@ def job_state():
     return s | {"log": list(jobs.log_lines)[-120:]}
 
 
-@router.get("/api/workers")
+@router.get("/api/workers", response_model=list[S.WorkerState])
 def worker_state():
     return workers.status()

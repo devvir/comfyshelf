@@ -2,7 +2,7 @@
 // ("category/name"), to open and move their prompts; then the unnamed ones.
 import { useState } from 'react';
 import { Group, Text } from '@mantine/core';
-import { put } from '../../api/client';
+import { client, ok } from '../../api/client';
 import { refresh, usePrompts } from '../../api/queries';
 import type { PromptRow } from '../../api/types';
 import { natural } from '../../lib/format';
@@ -12,7 +12,7 @@ import { NoteInput } from '../names/NoteInput';
 import { saveCategory } from '../names/aliases';
 import { useAliasOptions } from '../names/useAliasOptions';
 
-const setAlias = (hashes: string[], alias: string) => put('/api/prompts', { hashes, alias }).then(refresh.names);
+const setAlias = (hashes: string[], alias: string) => ok(client.PUT('/api/prompts', { body: { hashes, alias } })).then(refresh.names);
 
 function PromptTable({ rows, picked, setPicked, list }: { rows: PromptRow[]; picked: Set<string>; setPicked: (s: Set<string>) => void; list: string[] }) {
   return <Table><thead><tr><th /><th>Hash</th><th>Images</th><th>Prompt</th><th>Alias</th><th>Note</th></tr></thead>
@@ -20,7 +20,7 @@ function PromptTable({ rows, picked, setPicked, list }: { rows: PromptRow[]; pic
       <td><Check size="xs" checked={picked.has(p.hash)} onChange={on => { const n = new Set(picked); if (on) n.add(p.hash); else n.delete(p.hash); setPicked(n); }} /></td>
       <td className="mono">#{p.short}</td><td className="mono">{p.count}</td>
       <td className={tableText.prompt}>{p.text}{p.negative && <div className={tableText.negative}>− {p.negative}</div>}</td>
-      <td style={{ minWidth: 180 }}><InlineEdit value={p.alias || ''} placeholder="unnamed" suggestions={list} save={a => put(`/api/prompts/${encodeURIComponent(p.hash)}`, { alias: a }).then(refresh.names)} /></td>
+      <td style={{ minWidth: 180 }}><InlineEdit value={p.alias || ''} placeholder="unnamed" suggestions={list} save={a => ok(client.PUT('/api/prompts/{h}', { params: { path: { h: p.hash } }, body: { alias: a } })).then(refresh.names)} /></td>
       <td style={{ minWidth: 160 }}><NoteInput kind="prompt" name={p.hash} note={p.note} /></td>
     </tr>)}</tbody></Table>;
 }

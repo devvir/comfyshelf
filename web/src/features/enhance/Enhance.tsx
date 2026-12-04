@@ -3,9 +3,9 @@
 // the top), unless ComfyUI lacks something: then the window opens to say what, with links.
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '@mantine/core';
-import { errorText, post } from '../../api/client';
+import { client, errorText, ok } from '../../api/client';
 import { refresh, useEnhanceInfo } from '../../api/queries';
-import type { EnhanceInfo, EnhanceResult, EnhanceStep } from '../../api/types';
+import type { EnhanceInfo, EnhanceStep } from '../../api/types';
 import { shortName } from '../../lib/format';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
@@ -19,7 +19,7 @@ import { useGalleryPage } from '../gallery/useGallery';
 const blocked = (t: EnhanceInfo) => !t.comfy.ok || !!t.problem || t.missing.some(m => !m.optional);
 
 async function submit(t: EnhanceInfo, ids: number[], body: Record<string, unknown>, front: boolean): Promise<boolean> {
-  const r = await post<EnhanceResult>('/api/enhance', { image_ids: ids, kind: t.kind, front, ...body });
+  const r = await ok(client.POST('/api/enhance', { body: { image_ids: ids, kind: t.kind, front, ...body } }));
   if (r.error && !r.sent) throw new Error(r.error);
   const skip = [r.exists && `${r.exists} done`, r.queued && `${r.queued} queued`, r.failed && `${r.failed} failed`].filter(Boolean);
   toast(`${t.label}: queued ${r.sent}${front ? ' at the top' : ''}${skip.length ? ` · skipped ${skip.join(', ')}` : ''}`
@@ -84,7 +84,7 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
           <ComfySelect value={model} onChange={setModel} auto={OWN} data={t.models} />
           <Hint>{model ? sampled(t) : 'Its LoRAs and sampling'}</Hint>
         </FormRow>
-        {t.steps.map(st => <StepFields key={st.step} st={st} o={opts[st.step]} set={o => setOpts({ ...opts, [st.step]: o })} size={t.size}
+        {t.steps.map(st => <StepFields key={st.step} st={st} o={opts[st.step]} set={o => setOpts({ ...opts, [st.step]: o })} size={[t.size[0], t.size[1]]}
           prefix={t.steps.length > 1 ? `${st.label}: ` : ''} />)}
         <FormRow label="Seed">{scope === 'one' ? <NumberField kind="seed" value={seed} onChange={setSeed} /> : <Text size="sm" c="dimmed">each image's own</Text>}</FormRow>
       </FormGrid>

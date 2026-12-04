@@ -1,5 +1,5 @@
 // Which images a window acts on: this one, the selection, or everything shown in the gallery (the picker is ui's ScopePicker).
-import { get, query } from '../api/client';
+import { client, ok } from '../api/client';
 import { filterQuery, focusOf, ui } from '../store/ui';
 import { toast } from '../ui/notify';
 
@@ -17,7 +17,7 @@ export async function scopeIds(scope: Scope, one: number, sel: number[]): Promis
   if (scope === 'one') return [one];
   if (scope === 'sel') return sel;
   const u = ui(), focus = focusOf(u);
-  const r = await get<{ ids: number[]; usable: number }>('/api/images/ids?' + query({ ...filterQuery(u), focus: focus || '', sort: u.sort }));
+  const r = await ok(client.GET('/api/images/ids', { params: { query: { ...filterQuery(u), focus: focus || '', sort: u.sort } } }));
   if (r.usable > r.ids.length) toast(`The first ${r.ids.length} of ${r.usable}`);
   return r.ids;
 }

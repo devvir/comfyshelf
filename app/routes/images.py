@@ -17,10 +17,12 @@ from ..scanner import sha256_file
 from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_filter
 
+from .. import schemas as S
+
 router = APIRouter()
 
 
-@router.get("/api/images")
+@router.get("/api/images", response_model=S.ImagesPage)
 def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int = 200, offset: int = 0):
     c = db.connect()
     w, a = f.where()
@@ -32,7 +34,7 @@ def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int
     return {"total": total, "items": [card(r, al, pal) for r in rows]}
 
 
-@router.get("/api/images/ids")
+@router.get("/api/images/ids", response_model=S.ImageIds)
 def image_ids(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int = 1000):
     """Every image shown (not just a page) that has a ComfyUI workflow, for a batch: {ids (the first limit), usable}."""
     c = db.connect()
@@ -43,14 +45,14 @@ def image_ids(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: 
     return {"ids": ids, "usable": usable}
 
 
-@router.get("/api/prompt-nav")
+@router.get("/api/prompt-nav", response_model=list[S.NavPrompt])
 def prompt_nav(f: ImageFilter = Depends(image_filter), axis: str = ""):
     """Exact prompts in the current filters (without focus), with how much each has to compare along an axis."""
     f.focus = ""
     return facets.prompt_nav(db.connect(), f, axis)
 
 
-@router.get("/api/images/{iid}")
+@router.get("/api/images/{iid}", response_model=S.ImageDetail)
 def image_detail(iid: int):
     c = db.connect()
     r = c.execute(f"""SELECT *, coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {SCORE('aesthetic')} AS aesthetic, {SCORE('match')} AS match,
@@ -75,7 +77,7 @@ def image_detail(iid: int):
     return d
 
 
-@router.get("/api/images/{iid}/graph")
+@router.get("/api/images/{iid}/graph", response_model=S.Json | None)
 def image_graph(iid: int):
     r = db.connect().execute("SELECT graph_json FROM images WHERE id=?", (iid,)).fetchone()
     if not r:
@@ -97,7 +99,7 @@ class RateIn(BaseModel):
     stars: int = Field(ge=0, le=5)  # 0: no rating
 
 
-@router.post("/api/images/rate")
+@router.post("/api/images/rate", response_model=S.Rated)
 def rate_images(body: RateIn):
     c = db.connect()
     shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE id IN ({','.join('?' * len(body.ids))})", body.ids)]
@@ -111,7 +113,7 @@ def rate_images(body: RateIn):
     return {"rated": len(shas), "stars": body.stars}
 
 
-@router.post("/api/images/delete")
+@router.post("/api/images/delete", response_model=S.Deleted)
 def delete_images(body: DeleteIn):
     """Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders) and forget them.
     Only what the page showed: a file whose content isn't the version on screen is left alone."""

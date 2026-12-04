@@ -7,7 +7,8 @@
     "build": "tsc --noEmit && oxlint && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "api": "cd .. && python3 -m app.openapi web/src/api/openapi.json && cd web && npx -y openapi-typescript@7.13.0 src/api/openapi.json -o src/api/schema.d.ts --default-non-nullable false && node scripts/api-hash.mjs"
   },
   "dependencies": {
     "@mantine/core": "^9.8.3",
@@ -15,6 +16,7 @@
     "@mantine/notifications": "^9.8.3",
     "@tabler/icons-react": "^3.55.0",
     "@tanstack/react-query": "^5.108.4",
+    "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

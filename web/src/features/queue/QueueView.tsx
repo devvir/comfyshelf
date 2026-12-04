@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { create } from 'zustand';
-import { post } from '../../api/client';
+import { client, ok } from '../../api/client';
 import { refresh, useQueue } from '../../api/queries';
 import type { QueueData, QueueJob } from '../../api/types';
 import { at, dur } from '../../lib/format';
@@ -70,20 +70,20 @@ async function act<T>(fn: () => Promise<T>, done?: (r: T) => string) {
 }
 function move(ids: string[], to: string, ref?: string) {
   if (!ids.length) return;
-  return act(() => post<{ moved: number; skipped: number }>('/api/queue/move', { ids, to, ref }), r => r.skipped ? `${r.moved} moved, ${r.skipped} had started` : `${r.moved} moved`);
+  return act(() => ok(client.POST('/api/queue/move', { body: { ids, to, ref } })), r => r.skipped ? `${r.moved} moved, ${r.skipped} had started` : `${r.moved} moved`);
 }
 async function cancel(ids: string[]) {
   const n = `${ids.length} job${ids.length > 1 ? 's' : ''}`;
   if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: 'They leave ComfyUI\'s queue.', action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
   const sel = new Set(useSel.getState().sel); ids.forEach(i => sel.delete(i)); useSel.setState({ sel });
-  return act(() => post<{ cancelled: number }>('/api/queue/cancel', { ids }), r => `${r.cancelled} cancelled`);
+  return act(() => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${r.cancelled} cancelled`);
 }
 async function removeDups(d: QueueData) {
   const made = d.dups.length - d.repeats;
   const why = [d.repeats && `${d.repeats} repeat a job ahead`, made && `${made} already in the gallery`].filter(Boolean).join(', ');
   const n = `${d.dups.length} duplicate job${d.dups.length > 1 ? 's' : ''}`;
   if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
-  act(() => post<{ cancelled: number }>('/api/queue/cancel', { ids: d.dups }), r => `${r.cancelled} removed`);
+  act(() => ok(client.POST('/api/queue/cancel', { body: { ids: d.dups } })), r => `${r.cancelled} removed`);
 }
 /** Name the prompts of jobs not run yet: their images arrive already named. */
 function nameJobs(d: QueueData, ids: string[]) {
@@ -92,7 +92,7 @@ function nameJobs(d: QueueData, ids: string[]) {
   const hashes = [...new Set(jobs.map(j => j.prompt_hash!))], aliases = [...new Set(jobs.map(j => j.prompt_alias || ''))];
   session().set({ alias: { hashes, current: aliases.length === 1 ? aliases[0] : '',
     text: `${ids.length} job${ids.length > 1 ? 's' : ''}, ${hashes.length} prompt${hashes.length > 1 ? 's' : ''}`,
-    save: async alias => { const r = await post<{ alias: string | null }>('/api/queue/name', { ids: jobs.map(j => j.id), alias }); refresh.names(); return r; } } });
+    save: async alias => { const r = await ok(client.POST('/api/queue/name', { body: { ids: jobs.map(j => j.id), alias } })); refresh.names(); return r; } } });
 }
 function pick(id: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
   const all = order(), st = useSel.getState();

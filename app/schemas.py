@@ -1,0 +1,719 @@
+"""What each route answers: the API's contract. The frontend's types are generated from it (web: npm run api),
+so the page and the server can't drift apart unnoticed.
+
+With COMFYSHELF_STRICT_API=1 (the tests, and the generated types) a key a route sends without declaring it
+is an error; otherwise it passes through, so a slip never breaks the running app."""
+from __future__ import annotations
+
+import os
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict
+
+STRICT = os.environ.get("COMFYSHELF_STRICT_API") == "1"
+Json = dict[str, Any]
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(extra="forbid" if STRICT else "allow")
+
+
+class Ok(Out):
+    ok: bool
+
+
+# ---------------------------------------------------------------- images
+class Lora(Out):
+    name: str
+    alias: str | None = None
+    strength: float | None = None
+
+
+class Card(Out):
+    """An image as the gallery lists it."""
+    id: int
+    v: str
+    thumb: str
+    file: str
+    path: str
+    width: int | None
+    height: int | None
+    model: str | None
+    model_alias: str | None
+    loras: list[Lora]
+    seed: int | None
+    steps: int | None
+    cfg: float | None
+    sampler: str | None
+    scheduler: str | None
+    prompt_hash: str | None
+    prompt_alias: str | None
+    has_meta: int
+    parse_error: str | None
+    stars: int
+    auto: int | None
+    auto_state: str | None
+    family: str | None
+    family_label: str | None
+
+
+class ImageDetail(Card):
+    """One image with everything (the side panel)."""
+    positive: str | None
+    positive_g: str | None
+    positive_l: str | None
+    negative: str | None
+    sha256: str
+    size: int
+    full_path: str
+    denoise: float | None
+    made_at: float | None
+    aesthetic: float | None
+    match: float | None
+    auto_reason: str | None
+    graph_nodes: int
+    guidance: float | None = None
+    shift: float | None = None
+    target: str | None = None
+
+
+class ImagesPage(Out):
+    total: int
+    items: list[Card]
+
+
+class ImageIds(Out):
+    ids: list[int]
+    usable: int
+
+
+class Rated(Out):
+    rated: int
+    stars: int
+
+
+class Deleted(Out):
+    trashed: int
+    already_gone: int
+    changed: int
+    trash: str
+
+
+# ---------------------------------------------------------------- the sidebar
+class PromptItem(Out):
+    value: str
+    alias: str | None = None
+    label: str | None
+    count: int
+    members: int | None = None
+    hashes: list[str] | None = None
+    text: str | None = None
+    negative: str | None = None
+    category: bool | None = None
+    children: list[PromptItem] | None = None
+    exact: bool | None = None
+
+
+class FacetItem(Out):
+    value: str | int | float
+    count: int
+    label: str | None = None
+
+
+class Facet(Out):
+    items: list[FacetItem]
+    total: int
+
+
+class PromptFacet(Out):
+    items: list[PromptItem]
+    total: int
+
+
+class SearchFacet(Out):
+    """A filter's "show all" list: prompts, or plain values."""
+    items: list[PromptItem | FacetItem]
+    total: int
+
+
+class Counts(Out):
+    total: int
+    with_meta: int
+    missing: int
+
+
+class ScoreCounts(Out):
+    done: int
+    of: int
+    status: str
+
+
+class Facets(Out):
+    prompt: PromptFacet
+    model: Facet
+    lora: Facet
+    steps: Facet
+    cfg: Facet
+    seed: Facet
+    sampler: Facet
+    scheduler: Facet
+    stars: Facet
+    auto: Facet
+    unnamed: int
+    aliases: list[str]
+    counts: Counts
+    scores: ScoreCounts
+
+
+class NavPrompt(Out):
+    hash: str
+    count: int
+    span: int
+    alias: str | None
+
+
+# ---------------------------------------------------------------- jobs, workers, settings
+class ScanResult(Out):
+    files: int
+    unchanged: int
+    new: int
+    moved: int
+    copies: int
+    changed: int
+    missing: int
+    errors: int
+    seconds: float
+
+
+class PlannedMove(Out):
+    src: str
+    dst: str
+
+
+class MoveResult(Out):
+    planned: int
+    moved: int
+    missing: int
+    failed: int
+    dry_run: bool
+    batch: str | None = None
+    plan_preview: list[PlannedMove] | None = None
+
+
+class ScanMoveResult(Out):
+    scan: ScanResult
+    move: MoveResult
+
+
+class JobState(Out):
+    name: str | None
+    auto: bool
+    running: bool
+    started: float | None
+    finished: float | None
+    done: int
+    total: int
+    error: str | None
+    log: list[str]
+    result: ScanResult | MoveResult | ScanMoveResult | None
+
+
+class JobStarted(Out):
+    started: str
+    dry_run: bool
+
+
+class WorkerState(Out):
+    name: str
+    kind: Literal["loop", "process", "connection"]
+    alive: bool
+    error: str | None
+    rounds: int | None = None
+    last: float | None = None
+    pid: int | None = None
+    enabled: bool | None = None
+    restarts: int | None = None
+    connected: bool | None = None
+
+
+class Pref(Out):
+    key: str
+    group: str
+    icon: str
+    section: str
+    label: str
+    kind: str
+    hint: str
+    default: Any
+    options: list[Any]
+    needs: str
+    min: float | None
+    max: float | None
+    value: Any
+
+
+class PrefValue(Out):
+    value: Any
+
+
+# ---------------------------------------------------------------- ComfyUI tasks
+class Progress(Out):
+    value: int
+    max: int
+
+
+class LiveProgress(Out):
+    prompt_id: str
+    node: str | None
+    node_title: str | None = None
+    value: int
+    max: int
+    elapsed: float
+    sec_per_step: float | None
+    left: float | None
+    frame: int | None
+
+
+class Task(Out):
+    """A ComfyUI job's settings, as far as its graph tells (none: not a workflow we understand)."""
+    nodes: int | None = None
+    model: str | None = None
+    loras: list[Lora] | None = None
+    seed: int | None = None
+    steps: int | None = None
+    cfg: float | None = None
+    sampler: str | None = None
+    scheduler: str | None = None
+    denoise: float | None = None
+    guidance: float | None = None
+    shift: float | None = None
+    family: str | None = None
+    family_label: str | None = None
+    size: str | None = None
+    prompt_hash: str | None = None
+    prompt_alias: str | None = None
+    positive: str | None = None
+
+
+class TaskDetail(Task):
+    """The side panel's view of a ComfyUI job."""
+    negative: str | None = None
+
+
+class LiveTask(Task):
+    prompt_id: str
+    running: bool
+    ours: bool
+    elapsed: float
+
+
+class Live(Out):
+    connected: bool
+    progress: LiveProgress | None
+
+
+class ComfyStatus(Out):
+    ok: bool
+    url: str
+    error: str | None
+    running: int
+    pending: int
+    running_id: str | None
+    ours: int
+    finished_now: int
+    failed_24h: int
+    task: LiveTask | None
+    live: Live | None
+
+
+class ComfyOptions(Out):
+    checkpoints: list[str]
+    samplers: list[str]
+    schedulers: list[str]
+    loras: list[str]
+    upscalers: list[str]
+
+
+class ComfyConn(Out):
+    ok: bool
+    error: str | None
+    url: str
+
+
+# ---------------------------------------------------------------- the queue
+class QueueJob(Task):
+    id: str
+    number: float | None = None
+    state: str | None = None
+    ours: bool | None = None
+    source: str | None = None
+    estimate: float | None = None
+    pos: int | None = None
+    group: str | None = None
+    dup_of: str | None = None
+    made: int | None = None
+    starts: float | None = None
+    elapsed: float | None = None
+    progress: Progress | None = None
+    left: float | None = None
+    status: str | None = None
+    error: str | None = None
+    seconds: float | None = None
+    finished: float | None = None
+
+
+class QueueGroup(Out):
+    key: str
+    count: int
+    ids: list[str]
+    seconds: float | None
+
+
+class QueueData(Out):
+    running: QueueJob | None
+    pending: list[QueueJob]
+    ids: list[str]
+    total: int
+    shown: int
+    offset: int
+    limit: int
+    groups: list[QueueGroup]
+    dups: list[str]
+    repeats: int
+    finished: list[QueueJob]
+    done_at: float | None
+    unknown: int
+    now: float
+    unread: int
+    unread_sample: str | None
+    manager: bool
+    paused: bool | None
+
+
+class Moved(Out):
+    moved: int
+    skipped: int
+
+
+class Cancelled(Out):
+    cancelled: int
+
+
+class Named(Out):
+    prompts: int
+    alias: str | None
+
+
+# ---------------------------------------------------------------- New task
+class GenSetting(Out):
+    key: str
+    label: str
+    type: Literal["select", "int", "float"]
+    value: Any
+    options: list[str] | None = None
+
+
+class GenLora(Out):
+    key: str
+    label: str
+    on: bool
+    file: str | None
+
+
+class ModelFileChoice(Out):
+    file: str
+    label: str
+
+
+class ModelGroup(Out):
+    key: str
+    family: str
+    label: str
+    files: list[ModelFileChoice]
+
+
+class WorkflowChoice(Out):
+    name: str
+    error: str | None
+
+
+class MissingFile(Out):
+    file: str
+    kind: str | None = None
+    url: str | None = None
+    folder: str | None = None
+
+
+class GenPrompt(Out):
+    kind: Literal["gl", "text"]
+    editable: bool
+    negative_used: bool
+    positive: str
+    g: str
+    l: str
+    negative: str
+    hash: str
+
+
+class GenTemplate(Out):
+    image_id: int | None
+    thumb: str | None
+    task_id: str | None
+    source_family: str
+    family: str
+    family_label: str
+    model: str
+    models: list[ModelGroup]
+    workflow: str
+    workflows: list[WorkflowChoice]
+    missing: list[MissingFile]
+    problem: str | None
+    warning: str | None
+    prompt: GenPrompt
+    size: list[int]  # width, height
+    resizable: bool
+    settings: list[GenSetting]
+    loras: list[GenLora]
+    seed: int | None
+    seedable: bool
+    comfy: ComfyConn
+
+
+class GenPlan(Out):
+    send: int
+    seeds: list[int]
+    exist: int
+    exist_seeds: list[int]
+    queued: int
+    edits: list[str]
+    images: int | None = None
+    failed: int | None = None
+    reasons: list[str] | None = None
+
+
+class GenResult(Out):
+    sent: int
+    skipped_existing: int
+    skipped_queued: int
+    not_sent: int
+    prompt_ids: list[str]
+    error: str | None
+    failed: int | None = None
+    reasons: list[str] | None = None
+
+
+# ---------------------------------------------------------------- Enhance
+class Missing(Out):
+    name: str
+    url: str
+    where: str
+    optional: str | None = None
+
+
+class EnhanceStep(Out):
+    step: Literal["face", "textures", "upscale"]
+    label: str
+    denoise: float
+    add: str
+    scale: float | None = None
+    scales: list[float] | None = None
+    detectors: list[str] | None = None
+    upscalers: list[str] | None = None
+
+
+class PrefLora(Out):
+    name: str
+    strength: float
+
+
+class EnhanceSampling(Out):
+    sampler_name: str
+    scheduler: str
+    steps: int
+    cfg: float
+
+
+class EnhanceInfo(Out):
+    kind: Literal["face", "textures", "all"]
+    label: str
+    image_id: int
+    thumb: str
+    size: list[int]  # width, height
+    seed: int | None
+    steps: list[EnhanceStep]
+    missing: list[Missing]
+    problem: str | None
+    comfy: ComfyConn
+    model: str
+    models: list[str]
+    loras: list[PrefLora]
+    sampling: EnhanceSampling
+
+
+class EnhanceItem(Out):
+    id: int
+    status: str
+    prompt_id: str | None
+    reason: str | None
+
+
+class EnhanceResult(Out):
+    sent: int
+    exists: int
+    queued: int
+    failed: int
+    reasons: list[str]
+    error: str | None
+    not_sent: int
+    items: list[EnhanceItem]
+
+
+class AutoFailed(Out):
+    stars: int
+    aesthetic: int
+    match: int
+
+
+class AutoPreview(Out):
+    of: int
+    passed: int
+    failed: AutoFailed
+    unscored: int
+
+
+class AutoSent(Out):
+    sent: int
+
+
+# ---------------------------------------------------------------- models, workflows, names
+class ModelFile(Out):
+    file: str
+    short: str
+    alias: str
+    note: str
+    kind: str | None = None
+    loader: str | None = None
+    family: str | None = None
+    source: str | None = None
+    images: int | None = None
+    used_by: list[str] | None = None
+
+
+class FamilyFiles(Out):
+    key: str
+    family: str
+    label: str
+    files: list[ModelFile]
+
+
+class KindFiles(Out):
+    kind: str
+    label: str
+    files: list[ModelFile]
+
+
+class Models(Out):
+    denoisers: list[FamilyFiles]
+    loras: list[FamilyFiles]
+    others: list[KindFiles]
+    families: list[tuple[str, str]]
+
+
+class WorkflowMissing(Out):
+    kind: str
+    file: str
+    url: str | None
+    folder: str | None
+    node: str
+    key: str
+    have: list[str]
+
+
+class ShelfWorkflow(Out):
+    name: str
+    path: str
+    error: str | None
+    kind: str | None
+    models: int
+    missing: list[WorkflowMissing]
+
+
+class FamilyLora(Out):
+    key: str
+    label: str
+    wanted: str
+    file: str | None
+    url: str | None
+    have: list[str]
+
+
+class GetModel(Out):
+    file: str
+    folder: str
+    url: str | None
+
+
+class FamilyWorkflows(Out):
+    family: str
+    label: str
+    note: str
+    models: int
+    workflows: list[ShelfWorkflow] | None = None
+    loras: list[FamilyLora] | None = None
+    ready: bool | None = None
+    attention: bool | None = None
+    recipes: list[str] | None = None
+    get: GetModel | None = None
+
+
+class WorkflowsOverview(Out):
+    families: list[FamilyWorkflows]
+    folder: str | None
+
+
+class WorkflowFile(Out):
+    path: str
+    family: str | None
+    label: str | None
+    error: str | None
+
+
+class Shelved(Out):
+    name: str
+
+
+class PromptRow(Out):
+    hash: str
+    short: str
+    alias: str | None
+    text: str | None
+    negative: str | None
+    count: int
+    note: str
+
+
+class PromptAlias(Out):
+    hash: str
+    alias: str | None
+
+
+class PromptsNamed(Out):
+    updated: int
+    alias: str | None
+
+
+class CategoryRenamed(Out):
+    aliases: int
+    category: str | None
+
+
+class AliasRow(Out):
+    kind: str
+    name: str
+    alias: str
+
+
+class Note(Out):
+    kind: str
+    name: str
+    note: str

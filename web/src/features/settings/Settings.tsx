@@ -1,7 +1,7 @@
 // The settings window (the gear): a page per part of the app, its settings under headings. A change is saved
 // and applies at once.
 import { useEffect, useState } from 'react';
-import { errorText, put } from '../../api/client';
+import { client, errorText, ok } from '../../api/client';
 import { queryClient, refresh, useAutoPreview, useComfyOptions, usePrefs } from '../../api/queries';
 import type { Pref, PrefLora } from '../../api/types';
 import { useSession } from '../../store/session';
@@ -39,7 +39,7 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
   const listed = useComfyOptions(p.kind in COMFY).data?.[COMFY[p.kind as keyof typeof COMFY]] || [];
   const save = async (value: unknown) => {
     try {
-      const r = await put<{ value: unknown }>('/api/prefs', { key: p.key, value });
+      const r = await ok(client.PUT('/api/prefs', { body: { key: p.key, value } }));
       queryClient.setQueryData<Pref[]>(['prefs'], ps => ps?.map(x => x.key === p.key ? { ...x, value: r.value } : x));
       setV(local(p, r.value));  // as stored (tidied, or the default)
       setStatus({ ok: true }); setTimeout(() => setStatus(x => x.ok ? {} : x), 1200);
@@ -47,11 +47,11 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
       if (p.kind === 'preset' || hasPreset(p.group)) refresh.prefs();  // a preset sets its page; a change may make it Custom
     } catch (e) { setStatus({ error: errorText(e) }); }
   };
-  const field = p.kind === 'preset' ? <Dropdown value={p.value || ''} auto={CUSTOM} data={pairs(p).map(([value, l]) => ({ value, label: l }))}
+  const field = p.kind === 'preset' ? <Dropdown value={String(p.value ?? '')} auto={CUSTOM} data={pairs(p).map(([value, l]) => ({ value, label: l }))}
         onChange={x => x && save(x)} aria-label={p.label} />
-    : p.kind === 'choice' ? <Dropdown value={p.value} disabled={off} aria-label={p.label}
+    : p.kind === 'choice' ? <Dropdown value={String(p.value ?? '')} disabled={off} aria-label={p.label}
         data={pairs(p).filter(o => o[0]).map(([value, l]) => ({ value, label: l }))} auto={pairs(p).find(o => !o[0])?.[1]} onChange={save} />
-    : p.kind === 'upscaler' ? <ComfySelect value={p.value} disabled={off} auto={BEST} aria-label={p.label}
+    : p.kind === 'upscaler' ? <ComfySelect value={String(p.value ?? '')} disabled={off} auto={BEST} aria-label={p.label}
         data={[{ value: '-', label: PLAIN }, ...listed.map(f => ({ value: f, label: f }))]} onChange={save} />
     : p.kind === 'loras' ? <LoraList value={v} names={listed} disabled={off} onChange={setV}
         onCommit={x => { setV(x); if (x.every(l => l.name)) save(x); }} />

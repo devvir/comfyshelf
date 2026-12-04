@@ -6,6 +6,8 @@ from fastapi import APIRouter, HTTPException
 from .. import comfy, context, db, families, shelf
 from ..comfymeta import strip_ext
 
+from .. import schemas as S
+
 router = APIRouter()
 OTHERS = {"vae": ("VAEs", (("VAELoader", "vae_name"),)),
           "text_encoder": ("Text encoders", (("CLIPLoader", "clip_name"), ("DualCLIPLoader", "clip_name1"), ("CLIPLoaderGGUF", "clip_name"),
@@ -24,7 +26,7 @@ def _group(rows: list[dict]) -> list[dict]:
     return [g | {"files": [by_file[f] for f in g["files"]]} for g in groups]
 
 
-@router.get("/api/models")
+@router.get("/api/models", response_model=S.Models)
 def models():
     c, client = db.connect(), context.comfy_client
     try:

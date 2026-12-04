@@ -8,6 +8,8 @@ from pydantic import BaseModel
 
 from .. import prefs
 
+from .. import schemas as S
+
 router = APIRouter()
 
 
@@ -16,12 +18,12 @@ class PrefIn(BaseModel):
     value: Any = None  # None: the default
 
 
-@router.get("/api/prefs")
+@router.get("/api/prefs", response_model=list[S.Pref])
 def listing():
     return prefs.listing()
 
 
-@router.put("/api/prefs")
+@router.put("/api/prefs", response_model=S.PrefValue)
 def put(body: PrefIn):
     try:
         return {"value": prefs.put(body.key, body.value)}

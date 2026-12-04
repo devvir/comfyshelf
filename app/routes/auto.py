@@ -8,6 +8,8 @@ from pydantic import BaseModel
 from .. import auto, comfy, context, db
 from ..generate import GenError
 
+from .. import schemas as S
+
 router = APIRouter()
 
 
@@ -15,12 +17,12 @@ class IdsIn(BaseModel):
     image_ids: list[int]
 
 
-@router.get("/api/auto/preview")
+@router.get("/api/auto/preview", response_model=S.AutoPreview)
 def preview():
     return auto.preview(db.connect())
 
 
-@router.post("/api/auto/run")
+@router.post("/api/auto/run", response_model=S.AutoSent)
 def run(body: IdsIn):
     """Queue these images' automatic enhancement now, whatever was decided."""
     try:

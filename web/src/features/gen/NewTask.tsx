@@ -4,9 +4,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { errorText, post, put } from '../../api/client';
+import { client, errorText, ok } from '../../api/client';
 import { refresh, useGenTemplate, usePref, useWorkflowFiles } from '../../api/queries';
-import type { GenPlan, GenResult, GenTemplate } from '../../api/types';
+import type { GenPlan, GenTemplate } from '../../api/types';
 import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
 import { ui } from '../../store/ui';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
@@ -27,7 +27,7 @@ const wfLabel = (w: { name: string; error: string | null }) => w.name === 'own' 
   : w.name + (w.error ? ` (${w.error})` : '');
 
 function formFrom(t: GenTemplate, seeds: Seeds): Form {
-  return { prompt: { positive: t.prompt.positive, g: t.prompt.g, l: t.prompt.l, negative: t.prompt.negative }, size: [...t.size],
+  return { prompt: { positive: t.prompt.positive, g: t.prompt.g, l: t.prompt.l, negative: t.prompt.negative }, size: [t.size[0], t.size[1]],
     settings: Object.fromEntries(t.settings.map(x => [x.key, x.value])), loras: Object.fromEntries(t.loras.map(l => [l.key, l.on])), seeds };
 }
 
@@ -106,7 +106,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     };
     return {
       image_id: t.image_id, task_id: t.task_id, model: t.model, workflow: t.workflow,
-      prompt: p.editable ? (p.kind === 'gl' ? { g: form.prompt.g, l: form.prompt.l, negative: form.prompt.negative } : { positive: form.prompt.positive, negative: form.prompt.negative }) : null,
+      prompt: p.editable ? (p.kind === 'gl' ? { g: form.prompt.g, l: form.prompt.l, negative: form.prompt.negative } as Record<string, string> : { positive: form.prompt.positive, negative: form.prompt.negative }) : null,
       size: t.resizable ? form.size : null, settings: form.settings, loras: form.loras,
       seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
     };
@@ -144,7 +144,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     if (!debounced || blocked) { setPlan(null); return; }
     const ctl = new AbortController();
     setPlanError(null);
-    post<GenPlan>('/api/gen/plan', debounced, { signal: ctl.signal }).then(setPlan).catch(e => { if (e.name !== 'AbortError') { setPlan(null); setPlanError(errorText(e)); } });
+    ok(client.POST('/api/gen/plan', { body: debounced, signal: ctl.signal })).then(setPlan).catch(e => { if (e.name !== 'AbortError') { setPlan(null); setPlanError(errorText(e)); } });
     return () => ctl.abort();
   }, [debounced, blocked, nonce]);
   const checking = body !== debounced || (!!body && !plan && !planError && !blocked);
@@ -158,7 +158,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     setSending(true);
     const key = JSON.stringify(body);
     try {
-      const r = await post<GenResult>('/api/gen/submit', { ...body, front });
+      const r = await ok(client.POST('/api/gen/submit', { body: { ...body, front } }));
       if (r.error && !r.sent) throw new Error(r.error);
       sent.current = key;
       const skipped = r.skipped_existing + r.skipped_queued;
@@ -247,7 +247,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
                 onChange={v => reload({ model: pick.model || tt.model, workflow: v, shelfFirst: false, by: 'workflow' })} />
               {!batch && <OpenWorkflow onPick={path => reload({ model: pick.model || tt.model, workflow: 'file:' + path, by: 'workflow' })} />}
               {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton title="Copy it into the shelf"
-                onClick={async () => { try { const r = await put<{ name: string }>('/api/workflows/shelve', { path: tt.workflow.slice(5), family: tt.family }); toast(`Added to ${tt.family_label}`); refresh.workflows(); reload({ workflow: r.name }); } catch (e) { toastError(e); } }}>
+                onClick={async () => { try { const r = await ok(client.PUT('/api/workflows/shelve', { body: { path: tt.workflow.slice(5), family: tt.family } })); toast(`Added to ${tt.family_label}`); refresh.workflows(); reload({ workflow: r.name }); } catch (e) { toastError(e); } }}>
                 Add to shelf</GhostButton>}
             </Group>
           </FormRow>

@@ -1,21 +1,23 @@
 """Sidebar filter values."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 
 from .. import db, facets
+from ..query import ImageFilter, image_filter
+
+from .. import schemas as S
 
 router = APIRouter()
 
 
-@router.get("/api/facets")
-def sidebar(request: Request, starsby: str = ""):
-    """Per filter the most recent few values plus the selected ones (passed as the same query params as /api/images)."""
-    selected = {k: request.query_params.getlist(k) for k in facets.KEYS}
-    return facets.sidebar(db.connect(), selected, starsby)
+@router.get("/api/facets", response_model=S.Facets)
+def sidebar(f: ImageFilter = Depends(image_filter)):
+    """Per filter the most recent few values plus the selected ones (the same query as /api/images)."""
+    return facets.sidebar(db.connect(), f.values, f.starsby)
 
 
-@router.get("/api/facets/{key}")
+@router.get("/api/facets/{key}", response_model=S.SearchFacet)
 def search(key: str, q: str = "", unnamed: bool = False, limit: int = 500, starsby: str = ""):
     """The "show all" list of one filter, searched on the server, A-Z."""
     if key not in facets.KEYS:

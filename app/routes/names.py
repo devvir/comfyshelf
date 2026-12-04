@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 
 from .. import db, naming
 
+from .. import schemas as S
+
 router = APIRouter()
 
 
@@ -37,7 +39,7 @@ def _clean(alias: str) -> str | None:
     return naming.clean_alias(alias)
 
 
-@router.get("/api/prompts")
+@router.get("/api/prompts", response_model=list[S.PromptRow])
 def prompts():
     c = db.connect()
     rows = c.execute("""SELECT p.*, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
@@ -49,7 +51,7 @@ def prompts():
              "note": notes.get(("prompt", r["hash"]), "")} for r in rows]
 
 
-@router.put("/api/prompts/{h}")
+@router.put("/api/prompts/{h}", response_model=S.PromptAlias)
 def set_prompt_alias(h: str, body: AliasIn):
     c = db.connect()
     alias = _clean(body.alias)
@@ -59,7 +61,7 @@ def set_prompt_alias(h: str, body: AliasIn):
     return {"hash": h, "alias": alias}
 
 
-@router.put("/api/prompts")
+@router.put("/api/prompts", response_model=S.PromptsNamed)
 def set_prompt_alias_bulk(body: BulkAliasIn):
     """Give several prompts one alias, so they share a folder (their file names keep their own hashes)."""
     c = db.connect()
@@ -74,7 +76,7 @@ class CategoryIn(BaseModel):
     new: str = ""  # nothing: the names lose their category (its main name, its alias)
 
 
-@router.put("/api/prompt-categories")
+@router.put("/api/prompt-categories", response_model=S.CategoryRenamed)
 def rename_category(body: CategoryIn):
     """Every alias in a category at once: "old/name" -> "new/name", "old" -> "new"."""
     c = db.connect()
@@ -87,7 +89,7 @@ def rename_category(body: CategoryIn):
     return {"aliases": len(rows), "category": new}
 
 
-@router.get("/api/aliases")
+@router.get("/api/aliases", response_model=list[S.AliasRow])
 def get_aliases():
     c = db.connect()
     al = db.aliases(c)
@@ -97,7 +99,7 @@ def get_aliases():
     return [{"kind": k, "name": n, "alias": al.get((k, n), "")} for k, n in sorted(names, key=lambda kn: (kn[0], kn[1].casefold()))]
 
 
-@router.put("/api/aliases")
+@router.put("/api/aliases", response_model=S.Ok)
 def set_alias(body: ModelAliasIn):
     if body.kind not in ("model", "lora", "vae", "text_encoder"):
         raise HTTPException(400, "kind must be model, lora, vae or text_encoder")
@@ -111,7 +113,7 @@ def set_alias(body: ModelAliasIn):
     return {"ok": True}
 
 
-@router.put("/api/notes")
+@router.put("/api/notes", response_model=S.Note)
 def set_note(body: NoteIn):
     if body.kind not in ("model", "lora", "vae", "text_encoder", "prompt"):
         raise HTTPException(400, "kind must be model, lora, vae, text_encoder or prompt")

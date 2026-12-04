@@ -1,7 +1,7 @@
 // The side panel: one image (its prompts and graph load only here), or the task running in ComfyUI.
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
-import { get, post } from '../../api/client';
+import { client, ok } from '../../api/client';
 import { refresh, useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
 import { num, dateTime } from '../../lib/format';
@@ -45,7 +45,7 @@ const AUTO_LABELS: Record<string, string> = {
 function AutoLine({ d }: { d: ImageDetail }) {
   if (!d.auto_state) return null;
   const run = async () => {
-    try { const r = await post<{ sent: number }>('/api/auto/run', { image_ids: [d.id] }); toast(r.sent ? 'Auto enhance: queued' : 'Done already'); refresh.queue(); refresh.images(); }
+    try { const r = await ok(client.POST('/api/auto/run', { body: { image_ids: [d.id] } })); toast(r.sent ? 'Auto enhance: queued' : 'Done already'); refresh.queue(); refresh.images(); }
     catch (e) { toastError(e); }
   };
   return <Group gap={6} mb="xs" wrap="nowrap">
@@ -94,7 +94,7 @@ function Graph({ id, nodes }: { id: number; nodes: number }) {
   return <details className={s.graph} onToggle={async e => {
     if (!(e.currentTarget as HTMLDetailsElement).open || text !== null) return;
     setText('loading…');
-    try { setText(JSON.stringify(await get(`/api/images/${id}/graph`), null, 1)); } catch (err) { setText(String(err)); }
+    try { setText(JSON.stringify(await ok(client.GET('/api/images/{iid}/graph', { params: { path: { iid: id } } })), null, 1)); } catch (err) { setText(String(err)); }
   }}><summary>Full graph ({nodes} nodes)</summary><TextBlock maxHeight="50vh">{text}</TextBlock></details>;
 }
 
@@ -139,7 +139,7 @@ function TaskMeta({ id }: { id: string }) {
       <Button tone="danger" onClick={() => cancelTask(id)}>Cancel task</Button></Group>
     <Part id="prompt" title="Prompt">
       {t.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={t.prompt_hash} alias={t.prompt_alias ?? null} />]]} />}
-      <Prompts positive={t.positive} negative={t.negative || '—'} />
+      <Prompts positive={t.positive ?? ''} negative={t.negative || '—'} />
     </Part>
     <Part id="model" title="Model"><KeyValues rows={modelKv(t)} /></Part>
     <Part id="sampling" title="Sampling"><KeyValues rows={[...samplingKv(t), ['size', t.size || '—']]} /></Part>

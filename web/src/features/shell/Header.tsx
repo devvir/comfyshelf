@@ -1,5 +1,5 @@
 // The top bar: the tabs, a running job's progress (only while it runs), and the tools: scan, move, log, settings.
-import { post } from '../../api/client';
+import { client, ok } from '../../api/client';
 import { useJobs, useStatus, useWorkflows } from '../../api/queries';
 import { useSession } from '../../store/session';
 import { useUi, type Tab } from '../../store/ui';
@@ -12,7 +12,7 @@ const TABS: [Tab, string][] = [['gallery', 'Gallery'], ['queue', 'Queue'], ['mod
 
 export async function runJob(name: string, dryRun = false) {
   try {
-    await post(`/api/jobs/${encodeURIComponent(name)}${dryRun ? '?dry_run=true' : ''}`);
+    await ok(client.POST('/api/jobs/{name}', { params: { path: { name }, query: { dry_run: dryRun } } }));
     if (dryRun) useSession.getState().set({ log: true });
     queryClient.invalidateQueries({ queryKey: ['jobs'] });
   } catch (e) { toastError(e); }

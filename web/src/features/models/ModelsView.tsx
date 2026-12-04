@@ -1,7 +1,7 @@
 // The Models tab: denoisers and LoRAs by family, VAEs and text encoders; short names (used in folder names),
 // notes, and which family a file is.
 import { Text } from '@mantine/core';
-import { put } from '../../api/client';
+import { client, ok } from '../../api/client';
 import { refresh, useModels } from '../../api/queries';
 import type { ModelFile } from '../../api/types';
 import { baseName } from '../../lib/format';
@@ -10,14 +10,14 @@ import { Accordion, Dropdown, InlineEdit, Notice, Segmented, TabView, Table, tab
 import { NoteInput } from '../names/NoteInput';
 
 function Alias({ kind, r }: { kind: string; r: ModelFile }) {
-  return <InlineEdit value={r.alias} placeholder={r.short} save={alias => put('/api/aliases', { kind, name: r.short, alias }).then(refresh.names)} />;
+  return <InlineEdit value={r.alias} placeholder={r.short} save={alias => ok(client.PUT('/api/aliases', { body: { kind, name: r.short, alias } })).then(refresh.names)} />;
 }
 
 function FamilyPick({ r, fams }: { r: ModelFile; fams: Record<string, string> }) {
   const auto = r.source && r.source !== 'set' ? `${r.family ? fams[r.family] || r.family : '?'} (${r.source})` : 'unknown';
   const data = [{ value: '', label: `auto: ${r.source === 'set' ? 'reset' : auto}` }, ...Object.entries(fams).map(([value, label]) => ({ value, label })), { value: 'none', label: 'Not a model' }];
   return <Dropdown size="xs" value={r.source === 'set' ? r.family || 'none' : ''} data={data.slice(1)} auto={data[0].label}
-    onChange={async v => { try { await put('/api/models/family', { file: r.file, family: v || null }); toast('Family set'); refresh.models(); } catch (e) { toastError(e); } }} />;
+    onChange={async v => { try { await ok(client.PUT('/api/models/family', { body: { file: r.file, family: v || null } })); toast('Family set'); refresh.models(); } catch (e) { toastError(e); } }} />;
 }
 
 const COLS: Record<string, string[]> = { denoisers: ['', '140px', '230px', '80px', '220px', '25%'], loras: ['', '230px', '80px', '220px', '30%'], others: ['', '30%', '220px', '30%'] };

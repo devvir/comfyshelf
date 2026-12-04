@@ -1,6 +1,6 @@
 // Naming prompts: an alias for one or several prompts ("category/name" puts it in a category), renaming
 // a category, and keeping the sidebar's selection on what was renamed.
-import { put } from '../../api/client';
+import { client, ok } from '../../api/client';
 import { refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { toast } from '../../ui';
@@ -9,7 +9,7 @@ import { ui } from '../../store/ui';
 
 /** oldValues: the sidebar values these prompts had, so a selected entry that merged or split stays selected. */
 export async function saveAlias(hashes: string[], alias: string, oldValues: string[] = []) {
-  const r = await put<{ alias: string | null }>('/api/prompts', { hashes, alias });
+  const r = await ok(client.PUT('/api/prompts', { body: { hashes, alias } }));
   const sel = ui().f.prompt || [];
   if (oldValues.some(v => sel.includes(v)))
     ui().set({ f: { ...ui().f, prompt: sel.filter(v => !oldValues.includes(v)).concat(r.alias ? ['alias:' + r.alias] : hashes) } });
@@ -19,7 +19,7 @@ export async function saveAlias(hashes: string[], alias: string, oldValues: stri
 
 /** A category renamed: every alias in it, and the selection and open categories follow. */
 export async function saveCategory(old: string, name: string) {
-  const r = await put<{ category: string | null }>('/api/prompt-categories', { old, new: name });
+  const r = await ok(client.PUT('/api/prompt-categories', { body: { old, new: name } }));
   const to = (v: string) => v === 'cat:' + old ? (r.category ? 'cat:' + r.category : null)
     : v.startsWith(`alias:${old}/`) ? `alias:${r.category ? r.category + '/' : ''}${v.slice(old.length + 7)}` : v;
   const u = ui();

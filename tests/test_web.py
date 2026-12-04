@@ -510,3 +510,60 @@ def test_process_worker_restarts_and_stops(tmp_path):
     assert s["restarts"] == 1 and s["alive"]
     p.stop()
     assert not p.status()["alive"]
+
+
+def test_every_route_answers_as_declared():
+    """Each JSON route, called as the page calls it: with COMFYSHELF_STRICT_API (tests/conftest.py) a response
+    that isn't what its route declares fails here, so the generated frontend types stay true."""
+    import json as _json
+    import app.web as web
+    from app import comfy, context, shelf
+    from tests.fake_comfy import FakeComfy
+    from tests.test_queue import graph
+    fc = FakeComfy(TMP / "images" / "output", run_seconds=0.05)
+    fc.paused = True
+    srv = fc.serve()
+    context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    wf = TMP / "comfyui" / "user" / "default" / "workflows"
+    context.shelf = shelf.Shelf(wf / "shelf")
+    wf.mkdir(parents=True, exist_ok=True)
+    (wf / "mine.json").write_text(_json.dumps(graph(5)))
+    try:
+        with TestClient(web.app) as c:
+            ok = lambda r: (r.status_code < 300 or print(r.json())) and r.json()  # noqa: E731
+            pids = [context.comfy_client.queue_prompt(graph(s)) for s in (1, 2, 3)]
+            q = ok(c.get("/api/queue"))
+            assert [j["id"] for j in q["pending"]] == pids
+            assert ok(c.post("/api/queue/move", json={"ids": [pids[2]], "to": "top"}))["moved"] == 1
+            ok(c.post("/api/queue/name", json={"ids": [pids[0]], "alias": "contract"}))
+            assert ok(c.get(f"/api/queue/{pids[0]}/workflow/x.json"))
+            ok(c.get(f"/api/comfy/task/{pids[0]}"))
+            ok(c.get("/api/comfy/status"))
+            ok(c.get("/api/comfy/options"))
+            assert ok(c.post("/api/queue/cancel", json={"ids": [pids[1]]}))["cancelled"] == 1
+            fc.paused = False
+            for _ in range(100):
+                if not fc.pending and not fc.running:
+                    break
+                time.sleep(0.05)
+            ok(c.get("/api/queue"))  # with finished jobs
+            ok(c.get("/api/models"))
+            o = ok(c.get("/api/workflows"))
+            ok(c.get("/api/workflows/files"))
+            fam = next(f for f in o["families"] if f.get("workflows"))
+            ok(c.put("/api/workflows/shelve", json={"path": "mine.json", "family": fam["family"]}))
+            w = next(x for x in context.shelf.workflows(fam["family"]) if x["graph"])
+            node, key = next((k, i) for k, n in w["graph"].items() for i in ("ckpt_name", "unet_name") if i in n.get("inputs", {}))
+            ok(c.put("/api/workflows/file", json={"family": fam["family"], "name": w["name"], "node": node, "key": key, "use": "x.safetensors"}))
+            ok(c.put("/api/workflows/lora", json={"wanted": "dmd2", "use": "dmd2.safetensors"}))
+            ok(c.put("/api/models/family", json={"file": "x.safetensors", "family": "sdxl"}))
+            ok(c.get("/api/aliases"))
+            ok(c.put("/api/aliases", json={"kind": "model", "name": "x", "alias": "ex"}))
+            h = ok(c.get("/api/prompts"))[0]["hash"]
+            ok(c.put(f"/api/prompts/{h}", json={"alias": "solo"}))
+            ok(c.post("/api/comfy/interrupt", json={"prompt_id": "none"}))
+            for path in ("/api/facets", "/api/facets/model", "/api/images", "/api/images/ids", "/api/prompt-nav", "/api/prefs",
+                         "/api/jobs", "/api/workers", "/api/auto/preview"):
+                ok(c.get(path))
+    finally:
+        srv.shutdown()

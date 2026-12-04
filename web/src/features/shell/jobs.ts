@@ -12,7 +12,8 @@ const DONE: Record<string, string> = { scan: 'Scan', move: 'Move', 'scan+move': 
 export function summary(j: JobState): string {
   const name = DONE[j.name || ''] || j.name;
   if (j.error) return `${name} failed: ${j.error}`;
-  const r = j.result || {}, scan = j.name === 'scan' ? r : r.scan, move = j.name === 'move' ? r : r.move;
+  const r = j.result;
+  const scan = !r ? null : 'scan' in r ? r.scan : 'files' in r ? r : null, move = !r ? null : 'move' in r ? r.move : 'planned' in r ? r : null;
   const n = (k: number, word: string) => k ? `${k} ${word}` : '';
   const parts = scan ? [n(scan.new, 'new'), n(scan.moved, 'found moved'), n(scan.missing, 'gone'), n(scan.changed, 'changed'), n(scan.errors, 'unreadable')] : [];
   if (move?.dry_run) parts.push(`${move.planned} to move (see the log)`);

@@ -1,7 +1,7 @@
 // The Workflows tab: ComfyShelf's workflows per model family, what each needs that ComfyUI doesn't have
 // (download link, or pick which of your files it is), the optional LoRAs, and the families not installed.
 import { Group, Paper, Text, Title } from '@mantine/core';
-import { put } from '../../api/client';
+import { client, ok } from '../../api/client';
 import { refresh, useWorkflows } from '../../api/queries';
 import type { FamilyWorkflows, ShelfWorkflow } from '../../api/types';
 import { natural } from '../../lib/format';
@@ -21,7 +21,7 @@ function WorkflowRow({ f, w }: { f: FamilyWorkflows; w: ShelfWorkflow }) {
     <b>{w.name}</b> <Text span size="xs" c="dimmed">{w.kind}{w.kind ? ` · ${w.models} model${w.models === 1 ? '' : 's'}` : ''}</Text>{' '}
     {w.error ? <><Warn /> {w.error}</> : !w.missing.length && w.models ? <Ok /> : null}
     {w.missing.map(m => <Group key={m.node + m.key} gap={8} mt={4} className={s.miss}><Warn /> {m.kind} <Code>{m.file}</Code> missing · <DownloadLink url={m.url} folder={m.folder && `models/${m.folder}`} file={m.file} />
-      <UseMine have={m.have} onPick={use => save(() => put('/api/workflows/file', { family: f.family, name: w.name, node: m.node, key: m.key, use }))} /></Group>)}
+      <UseMine have={m.have} onPick={use => save(() => ok(client.PUT('/api/workflows/file', { body: { family: f.family, name: w.name, node: m.node, key: m.key, use } })))} /></Group>)}
   </div>;
 }
 
@@ -40,7 +40,7 @@ export function WorkflowsView() {
       {f.workflows?.length ? f.workflows.map(w => <WorkflowRow key={w.name} f={f} w={w} />) : <div className={s.row}><Warn /> no workflow</div>}
       {!!f.loras?.length && <div className={s.row}>LoRAs: {f.loras.map(l => l.file ? <span key={l.key}><Ok /> {l.label} </span>
         : <Group key={l.key} gap={8} mt={4} className={s.miss}><Warn /> {l.label} <Code>{l.wanted}</Code> missing · <DownloadLink url={l.url} folder="models/loras" file={l.wanted} />
-          <UseMine have={l.have} onPick={use => save(() => put('/api/workflows/lora', { wanted: l.wanted, use }))} /></Group>)}</div>}
+          <UseMine have={l.have} onPick={use => save(() => ok(client.PUT('/api/workflows/lora', { body: { wanted: l.wanted, use } })))} /></Group>)}</div>}
     </Paper>)}
     {unused.length > 0 && <>
       <SectionTitle apart aside={<>· models go in a <Code>{'<Family>'}/</Code> subfolder</>}>Not installed</SectionTitle>

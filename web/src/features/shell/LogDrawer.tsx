@@ -7,7 +7,7 @@ export function LogDrawer() {
   const open = useSession(s => s.log), set = useSession(s => s.set);
   const { data: j } = useJobs();
   let text = (j?.log || []).join('\n');
-  const plan = j && !j.running ? j.result?.plan_preview as { src: string; dst: string }[] | undefined : undefined;
+  const plan = j && !j.running && j.result && 'plan_preview' in j.result ? j.result.plan_preview : undefined;
   if (plan) text += '\n\nPLAN (first 300):\n' + plan.map(m => `${m.src}\n   -> ${m.dst}`).join('\n');
   return (
     <Drawer opened={open} onClose={() => set({ log: false })} title="Job log">

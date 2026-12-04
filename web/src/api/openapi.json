@@ -1,0 +1,8136 @@
+{
+ "components": {
+  "schemas": {
+   "AliasIn": {
+    "properties": {
+     "alias": {
+      "default": "",
+      "title": "Alias",
+      "type": "string"
+     }
+    },
+    "title": "AliasIn",
+    "type": "object"
+   },
+   "AliasRow": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "title": "Alias",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name",
+     "alias"
+    ],
+    "title": "AliasRow",
+    "type": "object"
+   },
+   "AutoFailed": {
+    "additionalProperties": false,
+    "properties": {
+     "aesthetic": {
+      "title": "Aesthetic",
+      "type": "integer"
+     },
+     "match": {
+      "title": "Match",
+      "type": "integer"
+     },
+     "stars": {
+      "title": "Stars",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "stars",
+     "aesthetic",
+     "match"
+    ],
+    "title": "AutoFailed",
+    "type": "object"
+   },
+   "AutoPreview": {
+    "additionalProperties": false,
+    "properties": {
+     "failed": {
+      "$ref": "#/components/schemas/AutoFailed"
+     },
+     "of": {
+      "title": "Of",
+      "type": "integer"
+     },
+     "passed": {
+      "title": "Passed",
+      "type": "integer"
+     },
+     "unscored": {
+      "title": "Unscored",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "of",
+     "passed",
+     "failed",
+     "unscored"
+    ],
+    "title": "AutoPreview",
+    "type": "object"
+   },
+   "AutoSent": {
+    "additionalProperties": false,
+    "properties": {
+     "sent": {
+      "title": "Sent",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sent"
+    ],
+    "title": "AutoSent",
+    "type": "object"
+   },
+   "BulkAliasIn": {
+    "properties": {
+     "alias": {
+      "default": "",
+      "title": "Alias",
+      "type": "string"
+     },
+     "hashes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Hashes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "hashes"
+    ],
+    "title": "BulkAliasIn",
+    "type": "object"
+   },
+   "Cancelled": {
+    "additionalProperties": false,
+    "properties": {
+     "cancelled": {
+      "title": "Cancelled",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cancelled"
+    ],
+    "title": "Cancelled",
+    "type": "object"
+   },
+   "Card": {
+    "additionalProperties": false,
+    "description": "An image as the gallery lists it.",
+    "properties": {
+     "auto": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto"
+     },
+     "auto_state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto State"
+     },
+     "cfg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cfg"
+     },
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "family_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family Label"
+     },
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "has_meta": {
+      "title": "Has Meta",
+      "type": "integer"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "loras": {
+      "items": {
+       "$ref": "#/components/schemas/Lora"
+      },
+      "title": "Loras",
+      "type": "array"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "model_alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Alias"
+     },
+     "parse_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parse Error"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "prompt_alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Alias"
+     },
+     "prompt_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Hash"
+     },
+     "sampler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampler"
+     },
+     "scheduler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "stars": {
+      "title": "Stars",
+      "type": "integer"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
+     },
+     "thumb": {
+      "title": "Thumb",
+      "type": "string"
+     },
+     "v": {
+      "title": "V",
+      "type": "string"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "required": [
+     "id",
+     "v",
+     "thumb",
+     "file",
+     "path",
+     "width",
+     "height",
+     "model",
+     "model_alias",
+     "loras",
+     "seed",
+     "steps",
+     "cfg",
+     "sampler",
+     "scheduler",
+     "prompt_hash",
+     "prompt_alias",
+     "has_meta",
+     "parse_error",
+     "stars",
+     "auto",
+     "auto_state",
+     "family",
+     "family_label"
+    ],
+    "title": "Card",
+    "type": "object"
+   },
+   "CategoryIn": {
+    "properties": {
+     "new": {
+      "default": "",
+      "title": "New",
+      "type": "string"
+     },
+     "old": {
+      "title": "Old",
+      "type": "string"
+     }
+    },
+    "required": [
+     "old"
+    ],
+    "title": "CategoryIn",
+    "type": "object"
+   },
+   "CategoryRenamed": {
+    "additionalProperties": false,
+    "properties": {
+     "aliases": {
+      "title": "Aliases",
+      "type": "integer"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     }
+    },
+    "required": [
+     "aliases",
+     "category"
+    ],
+    "title": "CategoryRenamed",
+    "type": "object"
+   },
+   "ComfyConn": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "error",
+     "url"
+    ],
+    "title": "ComfyConn",
+    "type": "object"
+   },
+   "ComfyOptions": {
+    "additionalProperties": false,
+    "properties": {
+     "checkpoints": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Checkpoints",
+      "type": "array"
+     },
+     "loras": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Loras",
+      "type": "array"
+     },
+     "samplers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Samplers",
+      "type": "array"
+     },
+     "schedulers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Schedulers",
+      "type": "array"
+     },
+     "upscalers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Upscalers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "checkpoints",
+     "samplers",
+     "schedulers",
+     "loras",
+     "upscalers"
+    ],
+    "title": "ComfyOptions",
+    "type": "object"
+   },
+   "ComfyStatus": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "failed_24h": {
+      "title": "Failed 24H",
+      "type": "integer"
+     },
+     "finished_now": {
+      "title": "Finished Now",
+      "type": "integer"
+     },
+     "live": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Live"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "ours": {
+      "title": "Ours",
+      "type": "integer"
+     },
+     "pending": {
+      "title": "Pending",
+      "type": "integer"
+     },
+     "running": {
+      "title": "Running",
+      "type": "integer"
+     },
+     "running_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Running Id"
+     },
+     "task": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LiveTask"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ok",
+     "url",
+     "error",
+     "running",
+     "pending",
+     "running_id",
+     "ours",
+     "finished_now",
+     "failed_24h",
+     "task",
+     "live"
+    ],
+    "title": "ComfyStatus",
+    "type": "object"
+   },
+   "Counts": {
+    "additionalProperties": false,
+    "properties": {
+     "missing": {
+      "title": "Missing",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "with_meta": {
+      "title": "With Meta",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "with_meta",
+     "missing"
+    ],
+    "title": "Counts",
+    "type": "object"
+   },
+   "DeleteIn": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Shown"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "DeleteIn",
+    "type": "object"
+   },
+   "Deleted": {
+    "additionalProperties": false,
+    "properties": {
+     "already_gone": {
+      "title": "Already Gone",
+      "type": "integer"
+     },
+     "changed": {
+      "title": "Changed",
+      "type": "integer"
+     },
+     "trash": {
+      "title": "Trash",
+      "type": "string"
+     },
+     "trashed": {
+      "title": "Trashed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "trashed",
+     "already_gone",
+     "changed",
+     "trash"
+    ],
+    "title": "Deleted",
+    "type": "object"
+   },
+   "EnhanceIn": {
+    "properties": {
+     "front": {
+      "default": false,
+      "title": "Front",
+      "type": "boolean"
+     },
+     "image_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Image Ids",
+      "type": "array"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "steps": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "default": {},
+      "title": "Steps",
+      "type": "object"
+     }
+    },
+    "required": [
+     "image_ids",
+     "kind"
+    ],
+    "title": "EnhanceIn",
+    "type": "object"
+   },
+   "EnhanceInfo": {
+    "additionalProperties": false,
+    "properties": {
+     "comfy": {
+      "$ref": "#/components/schemas/ComfyConn"
+     },
+     "image_id": {
+      "title": "Image Id",
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "face",
+       "textures",
+       "all"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "loras": {
+      "items": {
+       "$ref": "#/components/schemas/PrefLora"
+      },
+      "title": "Loras",
+      "type": "array"
+     },
+     "missing": {
+      "items": {
+       "$ref": "#/components/schemas/Missing"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "models": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "sampling": {
+      "$ref": "#/components/schemas/EnhanceSampling"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "size": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Size",
+      "type": "array"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/EnhanceStep"
+      },
+      "title": "Steps",
+      "type": "array"
+     },
+     "thumb": {
+      "title": "Thumb",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "label",
+     "image_id",
+     "thumb",
+     "size",
+     "seed",
+     "steps",
+     "missing",
+     "problem",
+     "comfy",
+     "model",
+     "models",
+     "loras",
+     "sampling"
+    ],
+    "title": "EnhanceInfo",
+    "type": "object"
+   },
+   "EnhanceItem": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "prompt_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Id"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "status",
+     "prompt_id",
+     "reason"
+    ],
+    "title": "EnhanceItem",
+    "type": "object"
+   },
+   "EnhanceResult": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "exists": {
+      "title": "Exists",
+      "type": "integer"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EnhanceItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "not_sent": {
+      "title": "Not Sent",
+      "type": "integer"
+     },
+     "queued": {
+      "title": "Queued",
+      "type": "integer"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "sent": {
+      "title": "Sent",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sent",
+     "exists",
+     "queued",
+     "failed",
+     "reasons",
+     "error",
+     "not_sent",
+     "items"
+    ],
+    "title": "EnhanceResult",
+    "type": "object"
+   },
+   "EnhanceSampling": {
+    "additionalProperties": false,
+    "properties": {
+     "cfg": {
+      "title": "Cfg",
+      "type": "number"
+     },
+     "sampler_name": {
+      "title": "Sampler Name",
+      "type": "string"
+     },
+     "scheduler": {
+      "title": "Scheduler",
+      "type": "string"
+     },
+     "steps": {
+      "title": "Steps",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sampler_name",
+     "scheduler",
+     "steps",
+     "cfg"
+    ],
+    "title": "EnhanceSampling",
+    "type": "object"
+   },
+   "EnhanceStep": {
+    "additionalProperties": false,
+    "properties": {
+     "add": {
+      "title": "Add",
+      "type": "string"
+     },
+     "denoise": {
+      "title": "Denoise",
+      "type": "number"
+     },
+     "detectors": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detectors"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "scale": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scale"
+     },
+     "scales": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scales"
+     },
+     "step": {
+      "enum": [
+       "face",
+       "textures",
+       "upscale"
+      ],
+      "title": "Step",
+      "type": "string"
+     },
+     "upscalers": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upscalers"
+     }
+    },
+    "required": [
+     "step",
+     "label",
+     "denoise",
+     "add"
+    ],
+    "title": "EnhanceStep",
+    "type": "object"
+   },
+   "Facet": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/FacetItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "Facet",
+    "type": "object"
+   },
+   "FacetItem": {
+    "additionalProperties": false,
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "value",
+     "count"
+    ],
+    "title": "FacetItem",
+    "type": "object"
+   },
+   "Facets": {
+    "additionalProperties": false,
+    "properties": {
+     "aliases": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Aliases",
+      "type": "array"
+     },
+     "auto": {
+      "$ref": "#/components/schemas/Facet"
+     },
+     "cfg": {
+      "$ref": "#/components/schemas/Facet"
+     },
+     "counts": {
+      "$ref": "#/components/schemas/Counts"
+     },
+     "lora": {
+      "$ref": "#/components/schemas/Facet"
+     },
+     "model": {
+      "$ref": "#/components/schemas/Facet"
+     },
+     "prompt": {
+      "$ref": "#/components/schemas/PromptFacet"
+     },
+     "sampler": {
+      "$ref": "#/components/schemas/Facet"
+     },
+     "scheduler": {
+      "$ref": "#/components/schemas/Facet"
+     },
+     "scores": {
+      "$ref": "#/components/schemas/ScoreCounts"
+     },
+     "seed": {
+      "$ref": "#/components/schemas/Facet"
+     },
+     "stars": {
+      "$ref": "#/components/schemas/Facet"
+     },
+     "steps": {
+      "$ref": "#/components/schemas/Facet"
+     },
+     "unnamed": {
+      "title": "Unnamed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "prompt",
+     "model",
+     "lora",
+     "steps",
+     "cfg",
+     "seed",
+     "sampler",
+     "scheduler",
+     "stars",
+     "auto",
+     "unnamed",
+     "aliases",
+     "counts",
+     "scores"
+    ],
+    "title": "Facets",
+    "type": "object"
+   },
+   "FamilyFiles": {
+    "additionalProperties": false,
+    "properties": {
+     "family": {
+      "title": "Family",
+      "type": "string"
+     },
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/ModelFile"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "family",
+     "label",
+     "files"
+    ],
+    "title": "FamilyFiles",
+    "type": "object"
+   },
+   "FamilyIn": {
+    "properties": {
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "file": {
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "FamilyIn",
+    "type": "object"
+   },
+   "FamilyLora": {
+    "additionalProperties": false,
+    "properties": {
+     "file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File"
+     },
+     "have": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Have",
+      "type": "array"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "wanted": {
+      "title": "Wanted",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "wanted",
+     "file",
+     "url",
+     "have"
+    ],
+    "title": "FamilyLora",
+    "type": "object"
+   },
+   "FamilyWorkflows": {
+    "additionalProperties": false,
+    "properties": {
+     "attention": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attention"
+     },
+     "family": {
+      "title": "Family",
+      "type": "string"
+     },
+     "get": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GetModel"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "loras": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/FamilyLora"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loras"
+     },
+     "models": {
+      "title": "Models",
+      "type": "integer"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "ready": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready"
+     },
+     "recipes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recipes"
+     },
+     "workflows": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ShelfWorkflow"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workflows"
+     }
+    },
+    "required": [
+     "family",
+     "label",
+     "note",
+     "models"
+    ],
+    "title": "FamilyWorkflows",
+    "type": "object"
+   },
+   "FileIn": {
+    "properties": {
+     "family": {
+      "title": "Family",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "node": {
+      "title": "Node",
+      "type": "string"
+     },
+     "use": {
+      "title": "Use",
+      "type": "string"
+     }
+    },
+    "required": [
+     "family",
+     "name",
+     "node",
+     "key",
+     "use"
+    ],
+    "title": "FileIn",
+    "type": "object"
+   },
+   "GenIn": {
+    "properties": {
+     "count": {
+      "default": 10,
+      "title": "Count",
+      "type": "integer"
+     },
+     "front": {
+      "default": false,
+      "title": "Front",
+      "type": "boolean"
+     },
+     "image_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Id"
+     },
+     "image_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Ids"
+     },
+     "loras": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "default": {},
+      "title": "Loras",
+      "type": "object"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "prompt": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt"
+     },
+     "seed_mode": {
+      "default": "list",
+      "title": "Seed Mode",
+      "type": "string"
+     },
+     "seed_spec": {
+      "default": "",
+      "title": "Seed Spec",
+      "type": "string"
+     },
+     "settings": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "default": {},
+      "title": "Settings",
+      "type": "object"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
+     },
+     "task_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Id"
+     },
+     "task_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Ids"
+     },
+     "workflow": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workflow"
+     }
+    },
+    "title": "GenIn",
+    "type": "object"
+   },
+   "GenLora": {
+    "additionalProperties": false,
+    "properties": {
+     "file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "on",
+     "file"
+    ],
+    "title": "GenLora",
+    "type": "object"
+   },
+   "GenPlan": {
+    "additionalProperties": false,
+    "properties": {
+     "edits": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Edits",
+      "type": "array"
+     },
+     "exist": {
+      "title": "Exist",
+      "type": "integer"
+     },
+     "exist_seeds": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Exist Seeds",
+      "type": "array"
+     },
+     "failed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failed"
+     },
+     "images": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Images"
+     },
+     "queued": {
+      "title": "Queued",
+      "type": "integer"
+     },
+     "reasons": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reasons"
+     },
+     "seeds": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Seeds",
+      "type": "array"
+     },
+     "send": {
+      "title": "Send",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "send",
+     "seeds",
+     "exist",
+     "exist_seeds",
+     "queued",
+     "edits"
+    ],
+    "title": "GenPlan",
+    "type": "object"
+   },
+   "GenPrompt": {
+    "additionalProperties": false,
+    "properties": {
+     "editable": {
+      "title": "Editable",
+      "type": "boolean"
+     },
+     "g": {
+      "title": "G",
+      "type": "string"
+     },
+     "hash": {
+      "title": "Hash",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "gl",
+       "text"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "l": {
+      "title": "L",
+      "type": "string"
+     },
+     "negative": {
+      "title": "Negative",
+      "type": "string"
+     },
+     "negative_used": {
+      "title": "Negative Used",
+      "type": "boolean"
+     },
+     "positive": {
+      "title": "Positive",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "editable",
+     "negative_used",
+     "positive",
+     "g",
+     "l",
+     "negative",
+     "hash"
+    ],
+    "title": "GenPrompt",
+    "type": "object"
+   },
+   "GenResult": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "failed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failed"
+     },
+     "not_sent": {
+      "title": "Not Sent",
+      "type": "integer"
+     },
+     "prompt_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Prompt Ids",
+      "type": "array"
+     },
+     "reasons": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reasons"
+     },
+     "sent": {
+      "title": "Sent",
+      "type": "integer"
+     },
+     "skipped_existing": {
+      "title": "Skipped Existing",
+      "type": "integer"
+     },
+     "skipped_queued": {
+      "title": "Skipped Queued",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sent",
+     "skipped_existing",
+     "skipped_queued",
+     "not_sent",
+     "prompt_ids",
+     "error"
+    ],
+    "title": "GenResult",
+    "type": "object"
+   },
+   "GenSetting": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
+     },
+     "type": {
+      "enum": [
+       "select",
+       "int",
+       "float"
+      ],
+      "title": "Type",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "type",
+     "value"
+    ],
+    "title": "GenSetting",
+    "type": "object"
+   },
+   "GenTemplate": {
+    "additionalProperties": false,
+    "properties": {
+     "comfy": {
+      "$ref": "#/components/schemas/ComfyConn"
+     },
+     "family": {
+      "title": "Family",
+      "type": "string"
+     },
+     "family_label": {
+      "title": "Family Label",
+      "type": "string"
+     },
+     "image_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Id"
+     },
+     "loras": {
+      "items": {
+       "$ref": "#/components/schemas/GenLora"
+      },
+      "title": "Loras",
+      "type": "array"
+     },
+     "missing": {
+      "items": {
+       "$ref": "#/components/schemas/MissingFile"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "models": {
+      "items": {
+       "$ref": "#/components/schemas/ModelGroup"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "prompt": {
+      "$ref": "#/components/schemas/GenPrompt"
+     },
+     "resizable": {
+      "title": "Resizable",
+      "type": "boolean"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "seedable": {
+      "title": "Seedable",
+      "type": "boolean"
+     },
+     "settings": {
+      "items": {
+       "$ref": "#/components/schemas/GenSetting"
+      },
+      "title": "Settings",
+      "type": "array"
+     },
+     "size": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Size",
+      "type": "array"
+     },
+     "source_family": {
+      "title": "Source Family",
+      "type": "string"
+     },
+     "task_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Id"
+     },
+     "thumb": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thumb"
+     },
+     "warning": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Warning"
+     },
+     "workflow": {
+      "title": "Workflow",
+      "type": "string"
+     },
+     "workflows": {
+      "items": {
+       "$ref": "#/components/schemas/WorkflowChoice"
+      },
+      "title": "Workflows",
+      "type": "array"
+     }
+    },
+    "required": [
+     "image_id",
+     "thumb",
+     "task_id",
+     "source_family",
+     "family",
+     "family_label",
+     "model",
+     "models",
+     "workflow",
+     "workflows",
+     "missing",
+     "problem",
+     "warning",
+     "prompt",
+     "size",
+     "resizable",
+     "settings",
+     "loras",
+     "seed",
+     "seedable",
+     "comfy"
+    ],
+    "title": "GenTemplate",
+    "type": "object"
+   },
+   "GetModel": {
+    "additionalProperties": false,
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "required": [
+     "file",
+     "folder",
+     "url"
+    ],
+    "title": "GetModel",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "ImageDetail": {
+    "additionalProperties": false,
+    "description": "One image with everything (the side panel).",
+    "properties": {
+     "aesthetic": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Aesthetic"
+     },
+     "auto": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto"
+     },
+     "auto_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto Reason"
+     },
+     "auto_state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto State"
+     },
+     "cfg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cfg"
+     },
+     "denoise": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Denoise"
+     },
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "family_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family Label"
+     },
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "full_path": {
+      "title": "Full Path",
+      "type": "string"
+     },
+     "graph_nodes": {
+      "title": "Graph Nodes",
+      "type": "integer"
+     },
+     "guidance": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Guidance"
+     },
+     "has_meta": {
+      "title": "Has Meta",
+      "type": "integer"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "loras": {
+      "items": {
+       "$ref": "#/components/schemas/Lora"
+      },
+      "title": "Loras",
+      "type": "array"
+     },
+     "made_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Made At"
+     },
+     "match": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Match"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "model_alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Alias"
+     },
+     "negative": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Negative"
+     },
+     "parse_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parse Error"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "positive": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Positive"
+     },
+     "positive_g": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Positive G"
+     },
+     "positive_l": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Positive L"
+     },
+     "prompt_alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Alias"
+     },
+     "prompt_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Hash"
+     },
+     "sampler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampler"
+     },
+     "scheduler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "shift": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shift"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "stars": {
+      "title": "Stars",
+      "type": "integer"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "thumb": {
+      "title": "Thumb",
+      "type": "string"
+     },
+     "v": {
+      "title": "V",
+      "type": "string"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "required": [
+     "id",
+     "v",
+     "thumb",
+     "file",
+     "path",
+     "width",
+     "height",
+     "model",
+     "model_alias",
+     "loras",
+     "seed",
+     "steps",
+     "cfg",
+     "sampler",
+     "scheduler",
+     "prompt_hash",
+     "prompt_alias",
+     "has_meta",
+     "parse_error",
+     "stars",
+     "auto",
+     "auto_state",
+     "family",
+     "family_label",
+     "positive",
+     "positive_g",
+     "positive_l",
+     "negative",
+     "sha256",
+     "size",
+     "full_path",
+     "denoise",
+     "made_at",
+     "aesthetic",
+     "match",
+     "auto_reason",
+     "graph_nodes"
+    ],
+    "title": "ImageDetail",
+    "type": "object"
+   },
+   "ImageIds": {
+    "additionalProperties": false,
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
+     "usable": {
+      "title": "Usable",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ids",
+     "usable"
+    ],
+    "title": "ImageIds",
+    "type": "object"
+   },
+   "ImagesPage": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Card"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "total",
+     "items"
+    ],
+    "title": "ImagesPage",
+    "type": "object"
+   },
+   "JobStarted": {
+    "additionalProperties": false,
+    "properties": {
+     "dry_run": {
+      "title": "Dry Run",
+      "type": "boolean"
+     },
+     "started": {
+      "title": "Started",
+      "type": "string"
+     }
+    },
+    "required": [
+     "started",
+     "dry_run"
+    ],
+    "title": "JobStarted",
+    "type": "object"
+   },
+   "JobState": {
+    "additionalProperties": false,
+    "properties": {
+     "auto": {
+      "title": "Auto",
+      "type": "boolean"
+     },
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "finished": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished"
+     },
+     "log": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Log",
+      "type": "array"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ScanResult"
+       },
+       {
+        "$ref": "#/components/schemas/MoveResult"
+       },
+       {
+        "$ref": "#/components/schemas/ScanMoveResult"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "started": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "auto",
+     "running",
+     "started",
+     "finished",
+     "done",
+     "total",
+     "error",
+     "log",
+     "result"
+    ],
+    "title": "JobState",
+    "type": "object"
+   },
+   "KindFiles": {
+    "additionalProperties": false,
+    "properties": {
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/ModelFile"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "label",
+     "files"
+    ],
+    "title": "KindFiles",
+    "type": "object"
+   },
+   "Live": {
+    "additionalProperties": false,
+    "properties": {
+     "connected": {
+      "title": "Connected",
+      "type": "boolean"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LiveProgress"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "connected",
+     "progress"
+    ],
+    "title": "Live",
+    "type": "object"
+   },
+   "LiveProgress": {
+    "additionalProperties": false,
+    "properties": {
+     "elapsed": {
+      "title": "Elapsed",
+      "type": "number"
+     },
+     "frame": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Frame"
+     },
+     "left": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Left"
+     },
+     "max": {
+      "title": "Max",
+      "type": "integer"
+     },
+     "node": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Node"
+     },
+     "node_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Node Title"
+     },
+     "prompt_id": {
+      "title": "Prompt Id",
+      "type": "string"
+     },
+     "sec_per_step": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sec Per Step"
+     },
+     "value": {
+      "title": "Value",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "prompt_id",
+     "node",
+     "value",
+     "max",
+     "elapsed",
+     "sec_per_step",
+     "left",
+     "frame"
+    ],
+    "title": "LiveProgress",
+    "type": "object"
+   },
+   "LiveTask": {
+    "additionalProperties": false,
+    "properties": {
+     "cfg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cfg"
+     },
+     "denoise": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Denoise"
+     },
+     "elapsed": {
+      "title": "Elapsed",
+      "type": "number"
+     },
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "family_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family Label"
+     },
+     "guidance": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Guidance"
+     },
+     "loras": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Lora"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loras"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "nodes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nodes"
+     },
+     "ours": {
+      "title": "Ours",
+      "type": "boolean"
+     },
+     "positive": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Positive"
+     },
+     "prompt_alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Alias"
+     },
+     "prompt_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Hash"
+     },
+     "prompt_id": {
+      "title": "Prompt Id",
+      "type": "string"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "sampler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampler"
+     },
+     "scheduler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "shift": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shift"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
+     }
+    },
+    "required": [
+     "prompt_id",
+     "running",
+     "ours",
+     "elapsed"
+    ],
+    "title": "LiveTask",
+    "type": "object"
+   },
+   "Lora": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alias"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "strength": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Strength"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "Lora",
+    "type": "object"
+   },
+   "LoraFileIn": {
+    "properties": {
+     "use": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Use"
+     },
+     "wanted": {
+      "title": "Wanted",
+      "type": "string"
+     }
+    },
+    "required": [
+     "wanted"
+    ],
+    "title": "LoraFileIn",
+    "type": "object"
+   },
+   "Missing": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "optional": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Optional"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "where": {
+      "title": "Where",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "url",
+     "where"
+    ],
+    "title": "Missing",
+    "type": "object"
+   },
+   "MissingFile": {
+    "additionalProperties": false,
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "folder": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Folder"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "MissingFile",
+    "type": "object"
+   },
+   "ModelAliasIn": {
+    "properties": {
+     "alias": {
+      "default": "",
+      "title": "Alias",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name"
+    ],
+    "title": "ModelAliasIn",
+    "type": "object"
+   },
+   "ModelFile": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "title": "Alias",
+      "type": "string"
+     },
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "images": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Images"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "loader": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loader"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "short": {
+      "title": "Short",
+      "type": "string"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "used_by": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Used By"
+     }
+    },
+    "required": [
+     "file",
+     "short",
+     "alias",
+     "note"
+    ],
+    "title": "ModelFile",
+    "type": "object"
+   },
+   "ModelFileChoice": {
+    "additionalProperties": false,
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file",
+     "label"
+    ],
+    "title": "ModelFileChoice",
+    "type": "object"
+   },
+   "ModelGroup": {
+    "additionalProperties": false,
+    "properties": {
+     "family": {
+      "title": "Family",
+      "type": "string"
+     },
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/ModelFileChoice"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "family",
+     "label",
+     "files"
+    ],
+    "title": "ModelGroup",
+    "type": "object"
+   },
+   "Models": {
+    "additionalProperties": false,
+    "properties": {
+     "denoisers": {
+      "items": {
+       "$ref": "#/components/schemas/FamilyFiles"
+      },
+      "title": "Denoisers",
+      "type": "array"
+     },
+     "families": {
+      "items": {
+       "maxItems": 2,
+       "minItems": 2,
+       "prefixItems": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "string"
+        }
+       ],
+       "type": "array"
+      },
+      "title": "Families",
+      "type": "array"
+     },
+     "loras": {
+      "items": {
+       "$ref": "#/components/schemas/FamilyFiles"
+      },
+      "title": "Loras",
+      "type": "array"
+     },
+     "others": {
+      "items": {
+       "$ref": "#/components/schemas/KindFiles"
+      },
+      "title": "Others",
+      "type": "array"
+     }
+    },
+    "required": [
+     "denoisers",
+     "loras",
+     "others",
+     "families"
+    ],
+    "title": "Models",
+    "type": "object"
+   },
+   "MoveIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
+     "ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ref"
+     },
+     "to": {
+      "title": "To",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ids",
+     "to"
+    ],
+    "title": "MoveIn",
+    "type": "object"
+   },
+   "MoveResult": {
+    "additionalProperties": false,
+    "properties": {
+     "batch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Batch"
+     },
+     "dry_run": {
+      "title": "Dry Run",
+      "type": "boolean"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "missing": {
+      "title": "Missing",
+      "type": "integer"
+     },
+     "moved": {
+      "title": "Moved",
+      "type": "integer"
+     },
+     "plan_preview": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/PlannedMove"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Preview"
+     },
+     "planned": {
+      "title": "Planned",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "planned",
+     "moved",
+     "missing",
+     "failed",
+     "dry_run"
+    ],
+    "title": "MoveResult",
+    "type": "object"
+   },
+   "Moved": {
+    "additionalProperties": false,
+    "properties": {
+     "moved": {
+      "title": "Moved",
+      "type": "integer"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "moved",
+     "skipped"
+    ],
+    "title": "Moved",
+    "type": "object"
+   },
+   "NameIn": {
+    "properties": {
+     "alias": {
+      "default": "",
+      "title": "Alias",
+      "type": "string"
+     },
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "NameIn",
+    "type": "object"
+   },
+   "Named": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alias"
+     },
+     "prompts": {
+      "title": "Prompts",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "prompts",
+     "alias"
+    ],
+    "title": "Named",
+    "type": "object"
+   },
+   "NavPrompt": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alias"
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "hash": {
+      "title": "Hash",
+      "type": "string"
+     },
+     "span": {
+      "title": "Span",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hash",
+     "count",
+     "span",
+     "alias"
+    ],
+    "title": "NavPrompt",
+    "type": "object"
+   },
+   "Note": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name",
+     "note"
+    ],
+    "title": "Note",
+    "type": "object"
+   },
+   "NoteIn": {
+    "properties": {
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name"
+    ],
+    "title": "NoteIn",
+    "type": "object"
+   },
+   "Ok": {
+    "additionalProperties": false,
+    "properties": {
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ok"
+    ],
+    "title": "Ok",
+    "type": "object"
+   },
+   "PlannedMove": {
+    "additionalProperties": false,
+    "properties": {
+     "dst": {
+      "title": "Dst",
+      "type": "string"
+     },
+     "src": {
+      "title": "Src",
+      "type": "string"
+     }
+    },
+    "required": [
+     "src",
+     "dst"
+    ],
+    "title": "PlannedMove",
+    "type": "object"
+   },
+   "Pref": {
+    "additionalProperties": false,
+    "properties": {
+     "default": {
+      "title": "Default"
+     },
+     "group": {
+      "title": "Group",
+      "type": "string"
+     },
+     "hint": {
+      "title": "Hint",
+      "type": "string"
+     },
+     "icon": {
+      "title": "Icon",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "max": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max"
+     },
+     "min": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min"
+     },
+     "needs": {
+      "title": "Needs",
+      "type": "string"
+     },
+     "options": {
+      "items": {},
+      "title": "Options",
+      "type": "array"
+     },
+     "section": {
+      "title": "Section",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "key",
+     "group",
+     "icon",
+     "section",
+     "label",
+     "kind",
+     "hint",
+     "default",
+     "options",
+     "needs",
+     "min",
+     "max",
+     "value"
+    ],
+    "title": "Pref",
+    "type": "object"
+   },
+   "PrefIn": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "key"
+    ],
+    "title": "PrefIn",
+    "type": "object"
+   },
+   "PrefLora": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "strength": {
+      "title": "Strength",
+      "type": "number"
+     }
+    },
+    "required": [
+     "name",
+     "strength"
+    ],
+    "title": "PrefLora",
+    "type": "object"
+   },
+   "PrefValue": {
+    "additionalProperties": false,
+    "properties": {
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "title": "PrefValue",
+    "type": "object"
+   },
+   "Progress": {
+    "additionalProperties": false,
+    "properties": {
+     "max": {
+      "title": "Max",
+      "type": "integer"
+     },
+     "value": {
+      "title": "Value",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "value",
+     "max"
+    ],
+    "title": "Progress",
+    "type": "object"
+   },
+   "PromptAlias": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alias"
+     },
+     "hash": {
+      "title": "Hash",
+      "type": "string"
+     }
+    },
+    "required": [
+     "hash",
+     "alias"
+    ],
+    "title": "PromptAlias",
+    "type": "object"
+   },
+   "PromptFacet": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PromptItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "PromptFacet",
+    "type": "object"
+   },
+   "PromptItem": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alias"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "children": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/PromptItem"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Children"
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "exact": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exact"
+     },
+     "hashes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hashes"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "members": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Members"
+     },
+     "negative": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Negative"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "value",
+     "label",
+     "count"
+    ],
+    "title": "PromptItem",
+    "type": "object"
+   },
+   "PromptRow": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alias"
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "hash": {
+      "title": "Hash",
+      "type": "string"
+     },
+     "negative": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Negative"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "short": {
+      "title": "Short",
+      "type": "string"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     }
+    },
+    "required": [
+     "hash",
+     "short",
+     "alias",
+     "text",
+     "negative",
+     "count",
+     "note"
+    ],
+    "title": "PromptRow",
+    "type": "object"
+   },
+   "PromptsNamed": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alias"
+     },
+     "updated": {
+      "title": "Updated",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "updated",
+     "alias"
+    ],
+    "title": "PromptsNamed",
+    "type": "object"
+   },
+   "QueueData": {
+    "additionalProperties": false,
+    "properties": {
+     "done_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done At"
+     },
+     "dups": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Dups",
+      "type": "array"
+     },
+     "finished": {
+      "items": {
+       "$ref": "#/components/schemas/QueueJob"
+      },
+      "title": "Finished",
+      "type": "array"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/QueueGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "manager": {
+      "title": "Manager",
+      "type": "boolean"
+     },
+     "now": {
+      "title": "Now",
+      "type": "number"
+     },
+     "offset": {
+      "title": "Offset",
+      "type": "integer"
+     },
+     "paused": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paused"
+     },
+     "pending": {
+      "items": {
+       "$ref": "#/components/schemas/QueueJob"
+      },
+      "title": "Pending",
+      "type": "array"
+     },
+     "repeats": {
+      "title": "Repeats",
+      "type": "integer"
+     },
+     "running": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/QueueJob"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "shown": {
+      "title": "Shown",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     },
+     "unknown": {
+      "title": "Unknown",
+      "type": "integer"
+     },
+     "unread": {
+      "title": "Unread",
+      "type": "integer"
+     },
+     "unread_sample": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unread Sample"
+     }
+    },
+    "required": [
+     "running",
+     "pending",
+     "ids",
+     "total",
+     "shown",
+     "offset",
+     "limit",
+     "groups",
+     "dups",
+     "repeats",
+     "finished",
+     "done_at",
+     "unknown",
+     "now",
+     "unread",
+     "unread_sample",
+     "manager",
+     "paused"
+    ],
+    "title": "QueueData",
+    "type": "object"
+   },
+   "QueueGroup": {
+    "additionalProperties": false,
+    "properties": {
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seconds"
+     }
+    },
+    "required": [
+     "key",
+     "count",
+     "ids",
+     "seconds"
+    ],
+    "title": "QueueGroup",
+    "type": "object"
+   },
+   "QueueJob": {
+    "additionalProperties": false,
+    "properties": {
+     "cfg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cfg"
+     },
+     "denoise": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Denoise"
+     },
+     "dup_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dup Of"
+     },
+     "elapsed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Elapsed"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "estimate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Estimate"
+     },
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "family_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family Label"
+     },
+     "finished": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group"
+     },
+     "guidance": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Guidance"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "left": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Left"
+     },
+     "loras": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Lora"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loras"
+     },
+     "made": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Made"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "nodes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nodes"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "ours": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ours"
+     },
+     "pos": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pos"
+     },
+     "positive": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Positive"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Progress"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "prompt_alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Alias"
+     },
+     "prompt_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Hash"
+     },
+     "sampler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampler"
+     },
+     "scheduler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler"
+     },
+     "seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seconds"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "shift": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shift"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "starts": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Starts"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "QueueJob",
+    "type": "object"
+   },
+   "RateIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
+     "stars": {
+      "maximum": 5.0,
+      "minimum": 0.0,
+      "title": "Stars",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ids",
+     "stars"
+    ],
+    "title": "RateIn",
+    "type": "object"
+   },
+   "Rated": {
+    "additionalProperties": false,
+    "properties": {
+     "rated": {
+      "title": "Rated",
+      "type": "integer"
+     },
+     "stars": {
+      "title": "Stars",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "rated",
+     "stars"
+    ],
+    "title": "Rated",
+    "type": "object"
+   },
+   "ScanMoveResult": {
+    "additionalProperties": false,
+    "properties": {
+     "move": {
+      "$ref": "#/components/schemas/MoveResult"
+     },
+     "scan": {
+      "$ref": "#/components/schemas/ScanResult"
+     }
+    },
+    "required": [
+     "scan",
+     "move"
+    ],
+    "title": "ScanMoveResult",
+    "type": "object"
+   },
+   "ScanResult": {
+    "additionalProperties": false,
+    "properties": {
+     "changed": {
+      "title": "Changed",
+      "type": "integer"
+     },
+     "copies": {
+      "title": "Copies",
+      "type": "integer"
+     },
+     "errors": {
+      "title": "Errors",
+      "type": "integer"
+     },
+     "files": {
+      "title": "Files",
+      "type": "integer"
+     },
+     "missing": {
+      "title": "Missing",
+      "type": "integer"
+     },
+     "moved": {
+      "title": "Moved",
+      "type": "integer"
+     },
+     "new": {
+      "title": "New",
+      "type": "integer"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "number"
+     },
+     "unchanged": {
+      "title": "Unchanged",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "files",
+     "unchanged",
+     "new",
+     "moved",
+     "copies",
+     "changed",
+     "missing",
+     "errors",
+     "seconds"
+    ],
+    "title": "ScanResult",
+    "type": "object"
+   },
+   "ScoreCounts": {
+    "additionalProperties": false,
+    "properties": {
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "of": {
+      "title": "Of",
+      "type": "integer"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "done",
+     "of",
+     "status"
+    ],
+    "title": "ScoreCounts",
+    "type": "object"
+   },
+   "SearchFacet": {
+    "additionalProperties": false,
+    "description": "A filter's \"show all\" list: prompts, or plain values.",
+    "properties": {
+     "items": {
+      "items": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/PromptItem"
+        },
+        {
+         "$ref": "#/components/schemas/FacetItem"
+        }
+       ]
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "SearchFacet",
+    "type": "object"
+   },
+   "ShelfWorkflow": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "missing": {
+      "items": {
+       "$ref": "#/components/schemas/WorkflowMissing"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
+     "models": {
+      "title": "Models",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "path",
+     "error",
+     "kind",
+     "models",
+     "missing"
+    ],
+    "title": "ShelfWorkflow",
+    "type": "object"
+   },
+   "ShelveIn": {
+    "properties": {
+     "family": {
+      "title": "Family",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "family"
+    ],
+    "title": "ShelveIn",
+    "type": "object"
+   },
+   "Shelved": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "Shelved",
+    "type": "object"
+   },
+   "Shown": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "v": {
+      "title": "V",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "v"
+    ],
+    "title": "Shown",
+    "type": "object"
+   },
+   "TaskDetail": {
+    "additionalProperties": false,
+    "description": "The side panel's view of a ComfyUI job.",
+    "properties": {
+     "cfg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cfg"
+     },
+     "denoise": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Denoise"
+     },
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "family_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family Label"
+     },
+     "guidance": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Guidance"
+     },
+     "loras": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Lora"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loras"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "negative": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Negative"
+     },
+     "nodes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nodes"
+     },
+     "positive": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Positive"
+     },
+     "prompt_alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Alias"
+     },
+     "prompt_hash": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Hash"
+     },
+     "sampler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampler"
+     },
+     "scheduler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "shift": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shift"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
+     }
+    },
+    "title": "TaskDetail",
+    "type": "object"
+   },
+   "TaskIn": {
+    "properties": {
+     "prompt_id": {
+      "title": "Prompt Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt_id"
+    ],
+    "title": "TaskIn",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "WorkerState": {
+    "additionalProperties": false,
+    "properties": {
+     "alive": {
+      "title": "Alive",
+      "type": "boolean"
+     },
+     "connected": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connected"
+     },
+     "enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enabled"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "kind": {
+      "enum": [
+       "loop",
+       "process",
+       "connection"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "last": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "pid": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pid"
+     },
+     "restarts": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Restarts"
+     },
+     "rounds": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rounds"
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "alive",
+     "error"
+    ],
+    "title": "WorkerState",
+    "type": "object"
+   },
+   "WorkflowChoice": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "error"
+    ],
+    "title": "WorkflowChoice",
+    "type": "object"
+   },
+   "WorkflowFile": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "family",
+     "label",
+     "error"
+    ],
+    "title": "WorkflowFile",
+    "type": "object"
+   },
+   "WorkflowMissing": {
+    "additionalProperties": false,
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "folder": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Folder"
+     },
+     "have": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Have",
+      "type": "array"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "node": {
+      "title": "Node",
+      "type": "string"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "required": [
+     "kind",
+     "file",
+     "url",
+     "folder",
+     "node",
+     "key",
+     "have"
+    ],
+    "title": "WorkflowMissing",
+    "type": "object"
+   },
+   "WorkflowsOverview": {
+    "additionalProperties": false,
+    "properties": {
+     "families": {
+      "items": {
+       "$ref": "#/components/schemas/FamilyWorkflows"
+      },
+      "title": "Families",
+      "type": "array"
+     },
+     "folder": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Folder"
+     }
+    },
+    "required": [
+     "families",
+     "folder"
+    ],
+    "title": "WorkflowsOverview",
+    "type": "object"
+   },
+   "app__routes__auto__IdsIn": {
+    "properties": {
+     "image_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Image Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "image_ids"
+    ],
+    "title": "IdsIn",
+    "type": "object"
+   },
+   "app__routes__queue__IdsIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "IdsIn",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "title": "ComfyShelf",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/aliases": {
+   "get": {
+    "operationId": "get_aliases_api_aliases_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AliasRow"
+         },
+         "title": "Response Get Aliases Api Aliases Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Aliases"
+   },
+   "put": {
+    "operationId": "set_alias_api_aliases_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModelAliasIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Alias"
+   }
+  },
+  "/api/auto/preview": {
+   "get": {
+    "operationId": "preview_api_auto_preview_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutoPreview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Preview"
+   }
+  },
+  "/api/auto/run": {
+   "post": {
+    "description": "Queue these images' automatic enhancement now, whatever was decided.",
+    "operationId": "run_api_auto_run_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__auto__IdsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutoSent"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Run"
+   }
+  },
+  "/api/comfy/interrupt": {
+   "post": {
+    "operationId": "comfy_interrupt_api_comfy_interrupt_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaskIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Comfy Interrupt"
+   }
+  },
+  "/api/comfy/options": {
+   "get": {
+    "description": "ComfyUI's checkpoints, samplers and schedulers (the settings window lists them).",
+    "operationId": "comfy_options_api_comfy_options_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComfyOptions"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Comfy Options"
+   }
+  },
+  "/api/comfy/preview": {
+   "get": {
+    "description": "The latest sampler preview: from ComfyUI's websocket for tasks sent from here, otherwise from\nComfyUI-bleh's /bleh/last_preview (publish_last_preview must be on).",
+    "operationId": "comfy_preview_api_comfy_preview_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Comfy Preview"
+   }
+  },
+  "/api/comfy/status": {
+   "get": {
+    "description": "ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview.\nWhen some of ours finish, their images get scanned.",
+    "operationId": "comfy_status_api_comfy_status_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ComfyStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Comfy Status"
+   }
+  },
+  "/api/comfy/task/{prompt_id}": {
+   "get": {
+    "description": "A ComfyUI task's settings and prompts (the side panel's view of the running task).",
+    "operationId": "comfy_task_api_comfy_task__prompt_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "prompt_id",
+      "required": true,
+      "schema": {
+       "title": "Prompt Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaskDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Comfy Task"
+   }
+  },
+  "/api/enhance": {
+   "post": {
+    "operationId": "enhance_submit_api_enhance_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnhanceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnhanceResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Enhance Submit"
+   }
+  },
+  "/api/enhance/{kind}": {
+   "get": {
+    "description": "The Enhance window: the defaults, and what ComfyUI lacks for it (with links).",
+    "operationId": "enhance_info_api_enhance__kind__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "title": "Kind",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "image",
+      "required": true,
+      "schema": {
+       "title": "Image",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnhanceInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Enhance Info"
+   }
+  },
+  "/api/facets": {
+   "get": {
+    "description": "Per filter the most recent few values plus the selected ones (the same query as /api/images).",
+    "operationId": "sidebar_api_facets_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Model",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lora",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Prompt",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "steps",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Steps",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cfg",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Cfg",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seed",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Seed",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sampler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Sampler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scheduler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Scheduler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "stars",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Stars",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "auto",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Auto",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "meta",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "missing",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Missing",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "focus",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Focus",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seeds",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Seeds",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Facets"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Sidebar"
+   }
+  },
+  "/api/facets/{key}": {
+   "get": {
+    "description": "The \"show all\" list of one filter, searched on the server, A-Z.",
+    "operationId": "search_api_facets__key__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "title": "Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "unnamed",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Unnamed",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 500,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SearchFacet"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Search"
+   }
+  },
+  "/api/gen/plan": {
+   "post": {
+    "operationId": "gen_plan_api_gen_plan_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GenPlan"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Gen Plan"
+   }
+  },
+  "/api/gen/submit": {
+   "post": {
+    "operationId": "gen_submit_api_gen_submit_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GenResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Gen Submit"
+   }
+  },
+  "/api/gen/template": {
+   "get": {
+    "description": "What a new task starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task;\nwith model (and workflow), another model and the workflow it uses.",
+    "operationId": "gen_template_api_gen_template_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "image",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Image"
+      }
+     },
+     {
+      "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Prompt"
+      }
+     },
+     {
+      "in": "query",
+      "name": "task",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Task"
+      }
+     },
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Model",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "workflow",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Workflow",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "shelf_first",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Shelf First",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GenTemplate"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Gen Template"
+   }
+  },
+  "/api/images": {
+   "get": {
+    "operationId": "images_api_images_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "new",
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Model",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lora",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Prompt",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "steps",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Steps",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cfg",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Cfg",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seed",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Seed",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sampler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Sampler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scheduler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Scheduler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "stars",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Stars",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "auto",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Auto",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "meta",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "missing",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Missing",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "focus",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Focus",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seeds",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Seeds",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImagesPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Images"
+   }
+  },
+  "/api/images/delete": {
+   "post": {
+    "description": "Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders) and forget them.\nOnly what the page showed: a file whose content isn't the version on screen is left alone.",
+    "operationId": "delete_images_api_images_delete_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeleteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Deleted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Images"
+   }
+  },
+  "/api/images/ids": {
+   "get": {
+    "description": "Every image shown (not just a page) that has a ComfyUI workflow, for a batch: {ids (the first limit), usable}.",
+    "operationId": "image_ids_api_images_ids_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "new",
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 1000,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Model",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lora",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Prompt",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "steps",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Steps",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cfg",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Cfg",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seed",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Seed",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sampler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Sampler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scheduler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Scheduler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "stars",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Stars",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "auto",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Auto",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "meta",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "missing",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Missing",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "focus",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Focus",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seeds",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Seeds",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImageIds"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Image Ids"
+   }
+  },
+  "/api/images/rate": {
+   "post": {
+    "operationId": "rate_images_api_images_rate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Rated"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rate Images"
+   }
+  },
+  "/api/images/{iid}": {
+   "get": {
+    "operationId": "image_detail_api_images__iid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImageDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Image Detail"
+   }
+  },
+  "/api/images/{iid}/graph": {
+   "get": {
+    "operationId": "image_graph_api_images__iid__graph_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "additionalProperties": true,
+           "type": "object"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Image Graph Api Images  Iid  Graph Get"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Image Graph"
+   }
+  },
+  "/api/jobs": {
+   "get": {
+    "operationId": "job_state_api_jobs_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Job State"
+   }
+  },
+  "/api/jobs/{name}": {
+   "post": {
+    "operationId": "run_job_api_jobs__name__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "dry_run",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Dry Run",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobStarted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Run Job"
+   }
+  },
+  "/api/models": {
+   "get": {
+    "operationId": "models_api_models_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Models"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Models"
+   }
+  },
+  "/api/models/family": {
+   "put": {
+    "description": "Say which family a model or LoRA file is (or that it's not a model).",
+    "operationId": "model_family_api_models_family_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FamilyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Model Family"
+   }
+  },
+  "/api/notes": {
+   "put": {
+    "operationId": "set_note_api_notes_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Note"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Note"
+   }
+  },
+  "/api/prefs": {
+   "get": {
+    "operationId": "listing_api_prefs_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Pref"
+         },
+         "title": "Response Listing Api Prefs Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Listing"
+   },
+   "put": {
+    "operationId": "put_api_prefs_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PrefIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrefValue"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put"
+   }
+  },
+  "/api/prompt-categories": {
+   "put": {
+    "description": "Every alias in a category at once: \"old/name\" -> \"new/name\", \"old\" -> \"new\".",
+    "operationId": "rename_category_api_prompt_categories_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CategoryIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CategoryRenamed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rename Category"
+   }
+  },
+  "/api/prompt-nav": {
+   "get": {
+    "description": "Exact prompts in the current filters (without focus), with how much each has to compare along an axis.",
+    "operationId": "prompt_nav_api_prompt_nav_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "axis",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Axis",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Model",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lora",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Prompt",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "steps",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Steps",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cfg",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Cfg",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seed",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Seed",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sampler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Sampler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scheduler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Scheduler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "stars",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Stars",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "auto",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Auto",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "meta",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "missing",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Missing",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "focus",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Focus",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seeds",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Seeds",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/NavPrompt"
+         },
+         "title": "Response Prompt Nav Api Prompt Nav Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Prompt Nav"
+   }
+  },
+  "/api/prompts": {
+   "get": {
+    "operationId": "prompts_api_prompts_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PromptRow"
+         },
+         "title": "Response Prompts Api Prompts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Prompts"
+   },
+   "put": {
+    "description": "Give several prompts one alias, so they share a folder (their file names keep their own hashes).",
+    "operationId": "set_prompt_alias_bulk_api_prompts_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkAliasIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptsNamed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Prompt Alias Bulk"
+   }
+  },
+  "/api/prompts/{h}": {
+   "put": {
+    "operationId": "set_prompt_alias_api_prompts__h__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "h",
+      "required": true,
+      "schema": {
+       "title": "H",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AliasIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptAlias"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Prompt Alias"
+   }
+  },
+  "/api/queue": {
+   "get": {
+    "operationId": "get_queue_api_queue_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "group",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Group",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "desc",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Desc",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueData"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Queue"
+   }
+  },
+  "/api/queue/cancel": {
+   "post": {
+    "operationId": "cancel_api_queue_cancel_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__queue__IdsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Cancelled"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel"
+   }
+  },
+  "/api/queue/move": {
+   "post": {
+    "operationId": "move_api_queue_move_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MoveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Moved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Move"
+   }
+  },
+  "/api/queue/name": {
+   "post": {
+    "operationId": "name_prompts_api_queue_name_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Named"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Name Prompts"
+   }
+  },
+  "/api/queue/{pid}/workflow/{name}": {
+   "get": {
+    "description": "A job's workflow as a file (the name is only for ComfyUI: what it calls the dropped workflow).",
+    "operationId": "workflow_api_queue__pid__workflow__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Workflow Api Queue  Pid  Workflow  Name  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Workflow"
+   }
+  },
+  "/api/workers": {
+   "get": {
+    "operationId": "worker_state_api_workers_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorkerState"
+         },
+         "title": "Response Worker State Api Workers Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Worker State"
+   }
+  },
+  "/api/workflows": {
+   "get": {
+    "description": "The Workflows tab: every family's workflows, the files they need, the optional LoRAs.",
+    "operationId": "workflows_overview_api_workflows_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkflowsOverview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Workflows Overview"
+   }
+  },
+  "/api/workflows/file": {
+   "put": {
+    "description": "A workflow should use this file of yours (written into the workflow file).",
+    "operationId": "workflow_file_api_workflows_file_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FileIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Workflow File"
+   }
+  },
+  "/api/workflows/files": {
+   "get": {
+    "description": "The .json files in ComfyUI's workflows folder (outside the shelf), each with its family, to open one.",
+    "operationId": "workflow_files_api_workflows_files_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorkflowFile"
+         },
+         "title": "Response Workflow Files Api Workflows Files Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Workflow Files"
+   }
+  },
+  "/api/workflows/lora": {
+   "put": {
+    "description": "A family's optional LoRA is this file of yours.",
+    "operationId": "lora_file_api_workflows_lora_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoraFileIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Lora File"
+   }
+  },
+  "/api/workflows/shelve": {
+   "put": {
+    "description": "Copy an opened workflow into the shelf, as one of its family's workflows.",
+    "operationId": "shelve_api_workflows_shelve_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShelveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shelved"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Shelve"
+   }
+  },
+  "/file/{iid}": {
+   "get": {
+    "operationId": "file_file__iid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "v",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "V",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "File"
+   }
+  },
+  "/file/{iid}/{name}": {
+   "get": {
+    "operationId": "file_file__iid___name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "v",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "V",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "File"
+   }
+  },
+  "/thumb/{iid}": {
+   "get": {
+    "operationId": "thumb_thumb__iid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "v",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "V",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Thumb"
+   }
+  }
+ }
+}

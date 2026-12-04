@@ -70,7 +70,7 @@ export function LivePreview() {
   useEffect(() => { if (q && st?.ours) autoOpenPreview(); }, [q, st?.ours]);
   const steps = pr && pr.max ? `${pr.value}/${pr.max}` : '';
   let line = '';
-  if (t?.running && pr) line = [pr.node_title, steps, speed(pr.sec_per_step), pr.left != null ? `${clockDur(pr.left)} left` : ''].filter(Boolean).join(' · ');
+  if (t?.running && pr) line = [pr.node_title, steps, speed(pr.sec_per_step ?? undefined), pr.left != null ? `${clockDur(pr.left)} left` : ''].filter(Boolean).join(' · ');
   else if (t?.running) line = `Running ${clockDur(t.elapsed)}${t.ours ? '' : ' · queued in ComfyUI'}`;
   else if (t) line = 'Last task';
   const [maxH, setMaxH] = useState<number>();

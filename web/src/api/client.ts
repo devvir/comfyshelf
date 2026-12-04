@@ -1,26 +1,25 @@
-// Talking to ComfyShelf's server: JSON in and out; a refusal carries the server's reason as its message.
+// Talking to ComfyShelf's server, typed from its API description (schema.d.ts, generated: npm run api): a
+// path, its parameters, a body and the answer are all checked. A refusal throws, carrying the server's reason.
+import createClient from 'openapi-fetch';
+import type { paths } from './schema';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-async function reason(r: Response): Promise<string> {
-  const text = await r.text();
-  try { const d = JSON.parse(text).detail; return typeof d === 'string' ? d : JSON.stringify(d); } catch { return text || `${r.status} ${r.statusText}`; }
+const reason = (e: unknown, r: Response): string => {
+  const d = (e as { detail?: unknown } | undefined)?.detail;
+  return typeof d === 'string' ? d : d !== undefined ? JSON.stringify(d) : typeof e === 'string' && e ? e : `${r.status} ${r.statusText}`;
+};
+
+export const client = createClient<paths>({ querySerializer: { array: { style: 'form', explode: true } } });
+
+/** The answer's data, or ApiError with the server's reason: ok(client.GET('/api/images/{iid}', { params: { path: { iid } } })). */
+export async function ok<D>(call: Promise<{ data?: D; error?: unknown; response: Response }>): Promise<D> {
+  const { data, error, response } = await call;
+  if (!response.ok) throw new ApiError(reason(error, response), response.status);
+  return data as D;
 }
-
-export async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(url, init);
-  if (!r.ok) throw new ApiError(await reason(r), r.status);
-  return r.status === 204 ? (undefined as T) : r.json();
-}
-
-const send = (method: string) => <T>(url: string, body?: unknown, init: RequestInit = {}) =>
-  request<T>(url, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), ...init });
-
-export const get = <T>(url: string, init?: RequestInit) => request<T>(url, init);
-export const post = send('POST');
-export const put = send('PUT');
 
 /** URLSearchParams from an object: arrays repeat the key, empty values are left out. */
 export function query(p: Record<string, unknown>): string {
