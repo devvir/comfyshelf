@@ -7,3 +7,4 @@ demo_images/
 *.tsbuildinfo
 web/test-results/
 web/playwright-report/
+compose.hardware.yml

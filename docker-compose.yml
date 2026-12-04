@@ -9,14 +9,15 @@ services:
     build:
       context: ./engine
       additional_contexts: { config: "${DATA_DIR:-./data}/engine" }
-      args: { TORCH: "${TORCH:-cpu}" }
+      args: { BASE: "${ENGINE_BASE:-python:3.12-slim}", TORCH: "${TORCH:-cpu}" }   # ./comfyshelf sets them for the GPU
     image: comfyshelf-next-engine:latest
     container_name: comfyshelf-next-engine
     user: "${PUID:-1000}:${PGID:-1000}"
     network_mode: host
     environment:
       PORT: ${ENGINE_PORT:-8288}
-      COMFY_ARGS: ${COMFY_ARGS:---cpu --preview-method taesd --use-pytorch-cross-attention}
+      HW_ARGS: ${HW_ARGS---cpu}   # set (maybe empty) by ./comfyshelf for the hardware
+      COMFY_ARGS: ${COMFY_ARGS:---preview-method taesd --use-pytorch-cross-attention}
     volumes:
       - ${MODELS_DIR:?set MODELS_DIR in .env (./comfyshelf does)}:/models:ro
       - ${DATA_DIR:-./data}/comfy:/comfy

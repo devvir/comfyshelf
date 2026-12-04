@@ -130,8 +130,11 @@ Four containers, each built with everything it needs (what runs is what was buil
 
 - `engine`: ComfyUI's backend, built from `data/engine/` (`comfyui.txt`: the release; `packs.txt`: the node packs; made
   from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too). It reads your
-  models folder; its output, input and user folders are in `data/comfy/`. PyTorch for your hardware and ComfyUI's
-  options are in `.env` (`TORCH`, `COMFY_ARGS`).
+  models folder; its output, input and user folders are in `data/comfy/`. It's built for the machine's GPU:
+  `./comfyshelf` looks at the hardware each time it starts (Intel Arc, NVIDIA, AMD, or none: the CPU) and, when it
+  changes, builds the engine with that GPU's runtime and PyTorch and gives it the device (`compose.hardware.yml`, made
+  for this machine; `HARDWARE` in `.env` to choose yourself; `./comfyshelf hardware` says what it found).
+  ComfyUI's own options: `COMFY_ARGS` in `.env`.
 - `api`: scanning, moving, the database (in `data/shelf/`), the jobs it sends the engine, the Manager (model downloads
   go into your models folder). Port 8864.
 - `web`: the page, built and served by nginx, which passes `/api`, `/file` and `/thumb` on to the API. Port 8865.

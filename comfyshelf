@@ -7,6 +7,7 @@
 #   ./comfyshelf restart    stop and start it
 #   ./comfyshelf status     what's running
 #   ./comfyshelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
+#   ./comfyshelf hardware   what it found here, and what the engine uses (it looks again each time it starts)
 #   ./comfyshelf import [COMFYUI_FOLDER]    bring what your ComfyUI has: its workflows and input images (copied),
 #                           its custom node packs (added to the engine's list: apply them in the Manager)
 #   ./comfyshelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
@@ -49,6 +50,86 @@ setup() {  # .env the first time, and the data folders (made by you, so they're 
   sock=${sock:-/var/run/docker.sock}
   setenv DOCKER_SOCK "$sock"
   setenv DOCKER_GID "$(stat -c %g "$sock" 2>/dev/null || echo 0)"
+  hardware
+}
+
+# ---------------------------------------------------------------- the machine's GPU: what the engine is built for
+SYS=${SYS_ROOT:-/sys}
+INTEL_BASE=intel/compute-runtime:26.35.39758.21-runtime-ubuntu24.04   # Intel's GPU runtime (Arc A, B and Pro B series)
+AMD_BASE=rocm/pytorch:latest                                          # AMD's runtime, with PyTorch for it
+
+gpus() {  # each display device: vendor:device (PCI ids), one per line
+  for d in "$SYS"/class/drm/card[0-9]*; do
+    case ${d##*/} in *-*) continue ;; esac   # a connector (card0-HDMI-A-1), not a device
+    [ -r "$d/device/vendor" ] && printf '%s:%s\n' "$(cat "$d/device/vendor")" "$(cat "$d/device/device")"
+  done | sort
+}
+
+nvidia_docker() { docker info 2>/dev/null | grep -qi 'runtimes:.*nvidia'; }
+
+detect() {  # the hardware the engine can use here: intel, nvidia, amd or cpu (and why, on stderr)
+  list=$(gpus)
+  intel=$(printf '%s\n' "$list" | grep -ci '^0x8086:0x\(56\|e2\|64a0\|7d\|b0\)') || true   # Arc A, B; Core Ultra's Arc
+  nvidia=$(printf '%s\n' "$list" | grep -ci '^0x10de:') || true
+  amd=$(printf '%s\n' "$list" | grep -ci '^0x1002:') || true
+  if [ "$nvidia" -gt 0 ] && nvidia_docker; then echo nvidia
+  elif [ "$nvidia" -gt 0 ] && [ "$intel" -eq 0 ]; then
+    say "An NVIDIA GPU, but Docker can't use it: install the NVIDIA Container Toolkit" \
+        "(https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), then ./comfyshelf again." >&2
+    echo cpu
+  elif [ "$intel" -gt 0 ]; then echo intel
+  elif [ "$amd" -gt 0 ] && [ -e /dev/kfd ]; then echo amd
+  else echo cpu
+  fi
+}
+
+describe() {  # what a hardware choice means, in a few words
+  case $1 in
+    intel) echo "Intel GPU: Intel's GPU runtime and PyTorch for Intel GPUs" ;;
+    nvidia) echo "NVIDIA GPU: PyTorch with CUDA" ;;
+    amd) echo "AMD GPU: AMD's ROCm runtime and PyTorch for it" ;;
+    *) echo "the CPU" ;;
+  esac
+}
+
+gid() { stat -c %g "$1" 2>/dev/null; }
+
+hardware() {  # the engine's build and devices for this machine's GPU: .env and compose.hardware.yml (not kept in git)
+  want=$(port HARDWARE)
+  seen="$(gpus | tr "\n" " ")$(nvidia_docker && echo nvidia-docker || true)"
+  if [ -z "$want" ] || [ "$want" = auto ]; then
+    if [ "$seen" = "$(port HW_SEEN)" ] && [ -n "$(port HW_USED)" ] && [ -f compose.hardware.yml ]; then return; fi
+    say "Looking at this machine's hardware..."
+    hw=$(detect)
+  else
+    hw=$want
+    if [ "$hw" = "$(port HW_USED)" ] && [ -f compose.hardware.yml ]; then return; fi
+  fi
+  base=python:3.12-slim torch=cpu args=--cpu
+  {
+    echo "# Made by ./comfyshelf for this machine ($(describe "$hw")): not kept in git, made again when the GPUs change"
+    echo "services:"
+    echo "  engine:"
+    case $hw in
+      intel)
+        base=$INTEL_BASE torch=xpu args=
+        echo "    devices: [/dev/dri:/dev/dri]"
+        echo "    group_add: [\"$(gid /dev/dri/renderD128 || echo 0)\", \"$(gid /dev/dri/card0 || gid /dev/dri/card1 || echo 0)\"]" ;;
+      nvidia)
+        torch=cu128 args=
+        echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }" ;;
+      amd)
+        base=$AMD_BASE torch=preinstalled args=
+        echo "    devices: [/dev/kfd:/dev/kfd, /dev/dri:/dev/dri]"
+        echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
+      *) echo "    {}" ;;
+    esac
+  } > compose.hardware.yml
+  setenv ENGINE_BASE "$base"; setenv TORCH "$torch"; setenv HW_ARGS "$args"
+  setenv HW_USED "$hw"; setenv HW_SEEN "$seen"
+  setenv COMPOSE_FILE docker-compose.yml:compose.hardware.yml
+  setenv COMFY_ARGS "$(port COMFY_ARGS | sed -e 's/--cpu//g' -e 's/  */ /g' -e 's/^ //;s/ $//')"   # the hardware's own come with it
+  say "The engine will use $(describe "$hw")$( [ "$hw" = cpu ] || echo ' (the first build downloads a few GB)')."
 }
 
 setenv() {  # KEY VALUE: set in .env (added if missing)
@@ -108,7 +189,8 @@ case "${1:-up}" in
   status) dc ps ;;
   logs) shift; dc logs -f --tail 200 "$@" ;;
   import) shift; import_comfyui "$@" ;;
+  hardware) setup; say "Found: $(gpus | tr '\n' ' ')"; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)." ;;
   scan|move|undo|reparse|canvas-check) dc exec api python -m app "$@" ;;
-  help|-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|-h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "Unknown: $1 (./comfyshelf help)" ;;
 esac
