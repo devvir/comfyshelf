@@ -180,6 +180,8 @@ class FakeComfy:
                          "inputs": [], "outputs": [{"name": "LATENT", "type": "LATENT", "links": []}], "properties": {}, "widgets_values": [512, 512, 1]}]})
                 if p == "/api/workflow_templates":
                     return self._json(200, {"some-pack": ["example"]})
+                if p == "/internal/logs":
+                    return self._json(200, "2026-12-04 Starting server\n")
                 if p == "/system_stats":
                     return self._json(200, {"system": {"comfyui_version": "0.47.2", "os": "posix", "python_version": "3.12"}, "devices": []})
                 if p == "/userdata":  # ComfyUI's user folder: names under a folder
@@ -263,6 +265,9 @@ class FakeComfy:
                     fake.user[unquote(self.path.split("?")[0][len("/userdata/"):])] = json.loads(raw)
                     return self._json(200, {})
                 body = json.loads(raw or b"{}")
+                if self.path == "/free":
+                    fake.freed = True
+                    return self._json(200, {})
                 if self.path == "/interrupt":
                     with fake.lock:
                         if fake.running and fake.running[0] == body.get("prompt_id"):

@@ -797,6 +797,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manager/engine-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Engine Log
+         * @description What the engine has said lately (loading packs, errors).
+         */
+        get: operations["engine_log_api_manager_engine_log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/free": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Free Memory
+         * @description The engine lets go of its loaded models and the memory they took.
+         */
+        post: operations["free_memory_api_manager_free_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manager/missing": {
         parameters: {
             query?: never;
@@ -1600,6 +1640,11 @@ export interface components {
             folder: string;
             /** Url */
             url: string;
+        };
+        /** EngineLog */
+        EngineLog: {
+            /** Text */
+            text: string;
         };
         /** EnginePack */
         EnginePack: {
@@ -4380,6 +4425,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineState"];
+                };
+            };
+        };
+    };
+    engine_log_api_manager_engine_log_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineLog"];
+                };
+            };
+        };
+    };
+    free_memory_api_manager_free_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
         };

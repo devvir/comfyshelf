@@ -1077,6 +1077,20 @@
     "title": "DownloadIn",
     "type": "object"
    },
+   "EngineLog": {
+    "additionalProperties": false,
+    "properties": {
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "EngineLog",
+    "type": "object"
+   },
    "EnginePack": {
     "additionalProperties": false,
     "properties": {
@@ -8512,6 +8526,44 @@
      }
     },
     "summary": "Engine"
+   }
+  },
+  "/api/manager/engine-log": {
+   "get": {
+    "description": "What the engine has said lately (loading packs, errors).",
+    "operationId": "engine_log_api_manager_engine_log_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EngineLog"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Engine Log"
+   }
+  },
+  "/api/manager/free": {
+   "post": {
+    "description": "The engine lets go of its loaded models and the memory they took.",
+    "operationId": "free_memory_api_manager_free_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Free Memory"
    }
   },
   "/api/manager/missing": {

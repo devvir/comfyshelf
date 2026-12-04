@@ -5,7 +5,9 @@ import { Group } from '@mantine/core';
 import { queryClient, useBuild, useDownloads, useEngine, useModelCatalog, usePackCatalog, useReleases } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, Segmented, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
-import { addPack, addPackByUrl, apply, cancelDownload, download, removePack, setRelease, short, updatePack } from './actions';
+import { addPack, addPackByUrl, apply, cancelDownload, download, freeMemory, removePack, setRelease, short, updatePack } from './actions';
+import { useQuery } from '@tanstack/react-query';
+import { client, ok } from '../../api/client';
 import s from './ManagerView.module.css';
 
 type Section = 'packs' | 'models' | 'comfyui';
@@ -112,7 +114,7 @@ function ComfyUI() {
   const { data: build } = useBuild();
   const { data: e } = useEngine(!!build?.running);
   const { data: rel, error } = useReleases(true);
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(null), [log, setLog] = useState(false);
   return <>
     <SectionTitle>ComfyUI</SectionTitle>
     <KeyValues rows={[['Release', e?.comfyui ?? '?'], ['Running', e?.running.up ? e.running.version ?? '?' : 'not running']]} />
@@ -121,7 +123,18 @@ function ComfyUI() {
       <Button disabled={!pick || pick === e?.comfyui} onClick={() => pick && setRelease(pick)}>Use it</Button>
     </Group>
     {error && <Notice tone="warn">{String((error as Error).message)}</Notice>}
+    <SectionTitle>Engine</SectionTitle>
+    <Group gap="sm"><Button onClick={() => setLog(true)}>Engine log</Button><Button onClick={freeMemory}>Free memory</Button></Group>
+    <EngineLog opened={log} onClose={() => setLog(false)} />
   </>;
+}
+
+function EngineLog({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+  const { data, error, refetch, isFetching } = useQuery({ queryKey: ['engine-log'], queryFn: () => ok(client.GET('/api/manager/engine-log')), enabled: opened, staleTime: 0 });
+  return <Dialog opened={opened} onClose={onClose} title="Engine log" size={1000}>
+    <Group mb="sm"><Button size="xs" loading={isFetching} onClick={() => refetch()}>Refresh</Button></Group>
+    <TextBlock maxHeight="65vh">{error ? String((error as Error).message) : data?.text.split('\n').slice(-600).join('\n') ?? ''}</TextBlock>
+  </Dialog>;
 }
 
 export function ManagerView() {

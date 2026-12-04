@@ -150,7 +150,7 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
       if (w.page && !spec) return <div key={i} className={s.widget}><label>{w.name}</label><span className="muted">{w.page}: not shown here</span></div>;
       return <div key={i} className={s.widget}>
         {w.input && <Socket kind="in" id={`in:${w.input}`} type={spec ? specType(spec) : '*'} />}
-        <label title={w.name}>{w.name.includes('.') ? w.name.split('.').pop() : w.name}</label>
+        <label title={String((spec && specOpts(spec).tooltip) || w.name)}>{w.name.includes('.') ? w.name.split('.').pop() : w.name}</label>
         {w.input && linked.has(w.input) ? <span className="muted">linked</span> : spec && specType(spec) !== DYNAMIC_COMBO
           ? <SpecField name={w.name} spec={spec} value={values[i]} onChange={set(n.id, i)} />
           : spec ? <SpecField name={w.name} spec={[(specOpts(spec).options ?? []).map((o: { key: string }) => o.key)]} value={values[i]} onChange={set(n.id, i)} />

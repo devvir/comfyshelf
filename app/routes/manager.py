@@ -144,3 +144,23 @@ def downloads():
 def download_cancel(did: str):
     _m(lambda: manager.cancel_download(did))
     return {"ok": True}
+
+
+@router.get("/api/manager/engine-log", response_model=S.EngineLog)
+def engine_log():
+    """What the engine has said lately (loading packs, errors)."""
+    try:
+        text = context.comfy_client.get("/internal/logs") or ""
+    except Exception as e:  # noqa: BLE001 — not running
+        raise HTTPException(502, f"the engine isn't answering ({e})") from None
+    return {"text": str(text)[-200_000:]}
+
+
+@router.post("/api/manager/free", response_model=S.Ok)
+def free_memory():
+    """The engine lets go of its loaded models and the memory they took."""
+    try:
+        context.comfy_client._req("POST", "/free", {"unload_models": True, "free_memory": True})
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"the engine isn't answering ({e})") from None
+    return {"ok": True}

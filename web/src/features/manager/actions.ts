@@ -52,4 +52,8 @@ export async function cancelDownload(id: string) {
   queryClient.invalidateQueries({ queryKey: ['downloads'] });
 }
 
+export async function freeMemory() {
+  try { await ok(client.POST('/api/manager/free')); toast('The engine let go of its models'); } catch (e) { toastError(e); }
+}
+
 export { short };

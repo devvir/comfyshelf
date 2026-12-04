@@ -832,3 +832,7 @@ class ModelDownload(Out):
     state: str
     error: str | None
     started: float
+
+
+class EngineLog(Out):
+    text: str

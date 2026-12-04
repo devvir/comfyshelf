@@ -703,6 +703,8 @@ def test_manager_routes_and_applying_through_the_builder(monkeypatch):
             assert r.status_code == 400 and "running already" in r.json()["detail"]
             assert c.get("/api/manager/build").json()["step"] == "building"
             assert c.get("/api/manager/downloads").json() == []
+            assert c.get("/api/manager/engine-log").json()["text"].endswith("Starting server\n")
+            assert c.post("/api/manager/free").json() == {"ok": True} and fc.freed
             assert c.post("/api/manager/downloads", json={"url": "https://example.com/x.safetensors", "folder": "../up"}).status_code == 400
     finally:
         srv.shutdown(); b.shutdown()
