@@ -7,7 +7,7 @@
 #   ./comfyshelf restart    stop and start it
 #   ./comfyshelf status     what's running
 #   ./comfyshelf logs [engine|api|web]    what they say (follows; Ctrl+C to leave)
-#   ./comfyshelf scan | move [--dry-run] | undo BATCH | reparse    the command-line tools
+#   ./comfyshelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 set -e
 cd "$(dirname "$0")"
 
@@ -48,7 +48,7 @@ case "${1:-up}" in
   restart) dc down && up ;;
   status) dc ps ;;
   logs) shift; dc logs -f --tail 200 "$@" ;;
-  scan|move|undo|reparse) dc exec api python -m app "$@" ;;
+  scan|move|undo|reparse|canvas-check) dc exec api python -m app "$@" ;;
   help|-h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "Unknown: $1 (./comfyshelf help)" ;;
 esac

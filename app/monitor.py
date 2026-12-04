@@ -30,6 +30,7 @@ class Monitor:
         self.task: dict | None = None    # the running task of ours: prompt_id, started, node, value, max, steps
         self.frame: dict | None = None   # latest preview: n, prompt_id, mime, data
         self.frames = 0
+        self.runs: dict[str, dict] = {}  # the canvas's jobs (and any other) by prompt_id: nodes done, their outputs, an error
         self._stop = threading.Event()
         self._moved = threading.Event()  # another address: drop the connection, connect there
 
@@ -81,10 +82,43 @@ class Monitor:
                 self._moved.wait(wait)
                 wait = min(wait * 2, 30)
 
+    def _run_event(self, kind: str, d: dict) -> None:
+        """What each node of a job did, for the canvas (the last 50 jobs)."""
+        pid = d.get("prompt_id")
+        if not pid or kind not in ("execution_start", "execution_cached", "executing", "executed", "execution_error",
+                                   "execution_success", "execution_interrupted"):
+            return
+        r = self.runs.get(pid)
+        if r is None:
+            r = self.runs[pid] = {"done": [], "outputs": {}, "node": None, "error": None, "finished": False}
+            for old in list(self.runs)[:-50]:
+                del self.runs[old]
+        if kind == "execution_cached":
+            r["done"] += [str(n) for n in d.get("nodes") or []]
+        elif kind == "executing":
+            if r["node"]:
+                r["done"].append(r["node"])
+            r["node"] = str(d["node"]) if d.get("node") is not None else None
+            if d.get("node") is None:
+                r["finished"] = True
+        elif kind == "executed":
+            r["outputs"][str(d.get("node"))] = d.get("output") or {}
+        elif kind == "execution_error":
+            r.update(error={"node": str(d.get("node_id")), "type": d.get("node_type"), "message": d.get("exception_message")},
+                     finished=True, node=None)
+        elif kind in ("execution_success", "execution_interrupted"):
+            r.update(finished=True, node=None)
+
+    def run(self, prompt_id: str) -> dict | None:
+        with self.lock:
+            r = self.runs.get(prompt_id)
+            return {**r, "done": list(dict.fromkeys(r["done"])), "outputs": dict(r["outputs"])} if r else None
+
     def _event(self, m: dict) -> None:
         kind, d = m.get("type"), m.get("data") or {}
         now = time.time()
         with self.lock:
+            self._run_event(kind, d)
             t = self.task
             pid = d.get("prompt_id")
             if kind == "execution_start" or (pid and kind in ("executing", "progress") and (t is None or t["prompt_id"] != pid)

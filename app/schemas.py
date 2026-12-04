@@ -717,3 +717,37 @@ class Note(Out):
     kind: str
     name: str
     note: str
+
+
+# ---------------------------------------------------------------- the canvas
+class CanvasWidget(Out):
+    """A widget ComfyUI's page makes for a node, in the order workflow files keep their values."""
+    name: str
+    input: str | None
+    prompt: bool
+    control_of: str | None = None
+    default: str | None = None
+
+
+class CanvasNodes(Out):
+    nodes: dict[str, Json]  # each node's definition, as ComfyUI gives it (GET /object_info)
+    widgets: dict[str, list[CanvasWidget]]
+
+
+class CanvasStarted(Out):
+    prompt_id: str
+
+
+class CanvasError(Out):
+    node: str
+    type: str | None
+    message: str | None
+
+
+class CanvasRun(Out):
+    done: list[str]
+    node: str | None
+    outputs: dict[str, Json]
+    error: CanvasError | None
+    finished: bool
+    progress: Progress | None

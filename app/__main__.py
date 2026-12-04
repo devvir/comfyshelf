@@ -5,6 +5,8 @@
   move [--dry-run] sort indexed images into the sorted folder (needs a scan first)
   undo BATCH       put back the files of one move batch (batch ids are in the move log)
   reparse          re-read metadata from the graphs stored in the database (after parser updates)
+  canvas-check     turn each image's saved canvas into a job as ComfyShelf's canvas does, and compare with the
+                   job ComfyUI's page made from it (saved in the image too): how faithful the canvas is
 """
 import argparse
 import os
@@ -25,6 +27,8 @@ def main(argv=None):
     u = sub.add_parser("undo")
     u.add_argument("batch")
     sub.add_parser("reparse")
+    k = sub.add_parser("canvas-check")
+    k.add_argument("--limit", type=int, default=0, help="only the newest N images")
     a = ap.parse_args(argv)
     s = config.load()
     db.init(s.db_path)
@@ -52,6 +56,9 @@ def main(argv=None):
     elif cmd == "undo":
         from .mover import undo
         undo(a.batch, [*s.scan_dirs, prefs.sorted_dir(s)])
+    elif cmd == "canvas-check":
+        from .canvas_check import check
+        return check(a.limit)
     return 0
 
 

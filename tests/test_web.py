@@ -1,4 +1,5 @@
 """API checks. The web module reads its settings at import, so it gets its own folder."""
+import json
 import os
 import tempfile
 import time
@@ -574,3 +575,61 @@ def test_every_route_answers_as_declared():
                 ok(c.get(path))
     finally:
         srv.shutdown()
+
+
+def test_canvas_opens_saves_and_runs_a_workflow():
+    """An image's workflow on the canvas: opened (its job laid out), saved to and read from the engine, run;
+    the job's nodes report as they finish, and the image it makes carries the canvas."""
+    import app.web as web
+    from app import comfy, context, jobs as jobs_mod, workers
+    from app.monitor import Monitor
+    from tests.fake_comfy import FakeComfy
+    if not any((TMP / "images").rglob("*.png")):  # run alone
+        make_demo(TMP / "images")
+    for k, v in (("library.scan.min_age", 0), ("library.scan.every_minutes", 0), ("gallery.scores.on", False)):
+        prefs.put(k, v)
+    fc = FakeComfy(TMP / "images" / "output", run_seconds=0.2)
+    srv, ws = fc.serve(), fc.serve_ws()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    context.comfy_client = comfy.Client(url, client_id="canvas-test")
+    context.monitor = Monitor(url, "canvas-test", ws_url=f"ws://127.0.0.1:{ws.socket.getsockname()[1]}/ws")
+    workers.register(context.monitor)
+    try:
+        with TestClient(web.app) as c:
+            for _ in range(50):
+                if context.monitor.connected:
+                    break
+                time.sleep(0.1)
+            jobs_mod.run_now("scan", context.settings)
+            img = next(i for i in c.get("/api/images", params={"limit": 50}).json()["items"] if i["has_meta"] and i["model"])
+            r = c.get(f"/api/canvas/image/{img['id']}")
+            assert r.status_code == 200, r.json()
+            wf = r.json()
+            assert wf["nodes"] and wf["links"]
+            nodes = c.get("/api/canvas/nodes").json()
+            assert {"name": "control_after_generate", "input": None, "prompt": False, "control_of": "seed",
+                    "default": "randomize"} in nodes["widgets"]["KSampler"]
+            assert c.put("/api/canvas/workflow", json={"path": "tests/mine", "workflow": wf}).json() == {"ok": True}
+            assert c.get("/api/canvas/workflows").json() == ["tests/mine.json"]
+            assert c.get("/api/canvas/workflow", params={"path": "tests/mine.json"}).json() == wf
+            r = c.post("/api/canvas/run", json={"workflow": wf})
+            assert r.status_code == 200, r.json()
+            pid = r.json()["prompt_id"]
+            for _ in range(100):
+                st = c.get(f"/api/canvas/run/{pid}").json()
+                if st["finished"]:
+                    break
+                time.sleep(0.05)
+            assert st["finished"] and not st["error"], (st, context.monitor.connected, context.monitor.error)
+            out = next(iter(st["outputs"].values()))["images"][0]
+            v = c.get("/api/canvas/view", params={"filename": out["filename"], "type": "output"})
+            assert v.status_code == 200 and v.content[:4] == b"\x89PNG"
+            jobs_mod.run_now("scan", context.settings)
+            made = c.get("/api/images", params={"limit": 1}).json()["items"][0]
+            assert c.get(f"/api/canvas/image/{made['id']}").json() == wf  # its canvas, as it was
+            bad = json.loads(json.dumps(wf))
+            bad["nodes"][0]["type"] = "NoSuchNode"
+            r = c.post("/api/canvas/run", json={"workflow": bad})
+            assert r.status_code == 422 and "lacks the node NoSuchNode" in r.json()["detail"]
+    finally:
+        srv.shutdown(); ws.shutdown(); context.monitor.stop()

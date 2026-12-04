@@ -97,6 +97,21 @@ class Client:
         except ValueError:
             return None
 
+    def put_user_file(self, path: str, data: dict) -> None:
+        """Write a JSON file into ComfyUI's user data (replacing one of that name)."""
+        req = urllib.request.Request(self.url + "/userdata/" + urllib.parse.quote(path, safe="") + "?overwrite=true&full_info=true",
+                                     data=json.dumps(data, indent=1).encode(), method="POST", headers={"content-type": "application/json"})
+        try:
+            urllib.request.urlopen(req, timeout=self.timeout).read()
+        except urllib.error.HTTPError as e:
+            raise ComfyError(f"ComfyUI didn't save {path} ({e.code})") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
+
+    def object_info(self, cache_s: float = 60) -> dict:
+        """Every node's definition."""
+        return self.get("/object_info", cache_s=cache_s) or {}
+
     # ---- what ComfyUI offers
     def node(self, name: str, cache_s: float = 60) -> dict | None:
         """A node's definition (inputs, outputs), or None when ComfyUI doesn't have it (custom node not installed)."""
@@ -158,10 +173,13 @@ class Client:
         return out["name"]
 
     # ---- jobs
-    def queue_prompt(self, graph: dict, front: bool = False) -> str:
-        """front: ahead of everything waiting (not the job already running)."""
+    def queue_prompt(self, graph: dict, front: bool = False, workflow: dict | None = None) -> str:
+        """front: ahead of everything waiting (not the job already running). workflow: the canvas it came from,
+        saved in the images it makes (as ComfyUI's page does)."""
         # previews for the live preview, whatever ComfyUI's default (older versions ignore this)
         body = {"prompt": graph, "client_id": self.client_id, "extra_data": {"preview_method": "auto"}}
+        if workflow is not None:
+            body["extra_data"]["extra_pnginfo"] = {"workflow": workflow}
         if front:
             body["front"] = True
         r = self._req("POST", "/prompt", body)

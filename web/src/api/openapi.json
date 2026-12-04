@@ -137,6 +137,206 @@
     "title": "Cancelled",
     "type": "object"
    },
+   "CanvasError": {
+    "additionalProperties": false,
+    "properties": {
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "node": {
+      "title": "Node",
+      "type": "string"
+     },
+     "type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Type"
+     }
+    },
+    "required": [
+     "node",
+     "type",
+     "message"
+    ],
+    "title": "CanvasError",
+    "type": "object"
+   },
+   "CanvasNodes": {
+    "additionalProperties": false,
+    "properties": {
+     "nodes": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Nodes",
+      "type": "object"
+     },
+     "widgets": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/CanvasWidget"
+       },
+       "type": "array"
+      },
+      "title": "Widgets",
+      "type": "object"
+     }
+    },
+    "required": [
+     "nodes",
+     "widgets"
+    ],
+    "title": "CanvasNodes",
+    "type": "object"
+   },
+   "CanvasRun": {
+    "additionalProperties": false,
+    "properties": {
+     "done": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Done",
+      "type": "array"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CanvasError"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "finished": {
+      "title": "Finished",
+      "type": "boolean"
+     },
+     "node": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Node"
+     },
+     "outputs": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Outputs",
+      "type": "object"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Progress"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "done",
+     "node",
+     "outputs",
+     "error",
+     "finished",
+     "progress"
+    ],
+    "title": "CanvasRun",
+    "type": "object"
+   },
+   "CanvasStarted": {
+    "additionalProperties": false,
+    "properties": {
+     "prompt_id": {
+      "title": "Prompt Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt_id"
+    ],
+    "title": "CanvasStarted",
+    "type": "object"
+   },
+   "CanvasWidget": {
+    "additionalProperties": false,
+    "description": "A widget ComfyUI's page makes for a node, in the order workflow files keep their values.",
+    "properties": {
+     "control_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Control Of"
+     },
+     "default": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default"
+     },
+     "input": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Input"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "prompt": {
+      "title": "Prompt",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "input",
+     "prompt"
+    ],
+    "title": "CanvasWidget",
+    "type": "object"
+   },
    "Card": {
     "additionalProperties": false,
     "description": "An image as the gallery lists it.",
@@ -3650,6 +3850,20 @@
     "title": "Ok",
     "type": "object"
    },
+   "OpenIn": {
+    "properties": {
+     "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+     }
+    },
+    "required": [
+     "data"
+    ],
+    "title": "OpenIn",
+    "type": "object"
+   },
    "PlannedMove": {
     "additionalProperties": false,
     "properties": {
@@ -4699,6 +4913,44 @@
     "title": "Rated",
     "type": "object"
    },
+   "RunIn": {
+    "properties": {
+     "front": {
+      "default": false,
+      "title": "Front",
+      "type": "boolean"
+     },
+     "workflow": {
+      "additionalProperties": true,
+      "title": "Workflow",
+      "type": "object"
+     }
+    },
+    "required": [
+     "workflow"
+    ],
+    "title": "RunIn",
+    "type": "object"
+   },
+   "SaveIn": {
+    "properties": {
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "workflow": {
+      "additionalProperties": true,
+      "title": "Workflow",
+      "type": "object"
+     }
+    },
+    "required": [
+     "path",
+     "workflow"
+    ],
+    "title": "SaveIn",
+    "type": "object"
+   },
    "ScanMoveResult": {
     "additionalProperties": false,
     "properties": {
@@ -5611,6 +5863,367 @@
      }
     },
     "summary": "Run"
+   }
+  },
+  "/api/canvas/image/{iid}": {
+   "get": {
+    "description": "The workflow an image was made with: the canvas saved in it, else its job laid out.",
+    "operationId": "from_image_api_canvas_image__iid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response From Image Api Canvas Image  Iid  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "From Image"
+   }
+  },
+  "/api/canvas/nodes": {
+   "get": {
+    "description": "Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order).",
+    "operationId": "nodes_api_canvas_nodes_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "fresh",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Fresh",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CanvasNodes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Nodes"
+   }
+  },
+  "/api/canvas/open": {
+   "post": {
+    "description": "A workflow file the page read (a workflow, or a job in the API format).",
+    "operationId": "open_file_api_canvas_open_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OpenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Open File Api Canvas Open Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Open File"
+   }
+  },
+  "/api/canvas/run": {
+   "post": {
+    "description": "The workflow as a job on the engine: converted as ComfyUI's page would, checked, then queued (the\nworkflow saved in the images it makes).",
+    "operationId": "run_api_canvas_run_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RunIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CanvasStarted"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Run"
+   }
+  },
+  "/api/canvas/run/{prompt_id}": {
+   "get": {
+    "description": "What each node of a job did so far: done, running (with its steps), its outputs, an error.",
+    "operationId": "run_state_api_canvas_run__prompt_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "prompt_id",
+      "required": true,
+      "schema": {
+       "title": "Prompt Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CanvasRun"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Run State"
+   }
+  },
+  "/api/canvas/view": {
+   "get": {
+    "description": "An image a node made (outputs, temporary previews), from the engine.",
+    "operationId": "view_api_canvas_view_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "filename",
+      "required": true,
+      "schema": {
+       "title": "Filename",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "type",
+      "required": false,
+      "schema": {
+       "default": "output",
+       "title": "Type",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "subfolder",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Subfolder",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "View"
+   }
+  },
+  "/api/canvas/workflow": {
+   "get": {
+    "operationId": "workflow_read_api_canvas_workflow_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Workflow Read Api Canvas Workflow Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Workflow Read"
+   },
+   "put": {
+    "operationId": "workflow_save_api_canvas_workflow_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SaveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Workflow Save"
+   }
+  },
+  "/api/canvas/workflows": {
+   "get": {
+    "description": "The engine's saved workflows (paths in its workflows folder).",
+    "operationId": "workflow_list_api_canvas_workflows_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response Workflow List Api Canvas Workflows Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Workflow List"
    }
   },
   "/api/comfy/interrupt": {

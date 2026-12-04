@@ -1,0 +1,147 @@
+"""The canvas: ComfyUI's nodes and workflows, edited in ComfyShelf and run on the engine."""
+from __future__ import annotations
+
+import json
+import urllib.parse
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+from .. import canvas, comfy, comfymeta, context, db
+from .. import graph as graph_mod
+from .. import schemas as S
+
+router = APIRouter()
+FOLDER = "workflows"  # in the engine's user folder, as ComfyUI keeps them
+
+
+def _comfy(fn):
+    try:
+        return fn()
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e)) from None
+
+
+def _defs(fresh: bool = False) -> dict:
+    return _comfy(lambda: context.comfy_client.object_info(cache_s=0 if fresh else 300))
+
+
+@router.get("/api/canvas/nodes", response_model=S.CanvasNodes)
+def nodes(fresh: bool = False):
+    """Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order)."""
+    defs = _defs(fresh)
+    return {"nodes": defs, "widgets": {k: [{x: w[x] for x in ("name", "input", "prompt", "control_of", "default") if x in w}
+                                            for w in canvas.widgets(d)] for k, d in defs.items()}}
+
+
+@router.get("/api/canvas/workflows", response_model=list[str])
+def workflow_list():
+    """The engine's saved workflows (paths in its workflows folder)."""
+    return [p for p in _comfy(lambda: context.comfy_client.user_files(FOLDER))]
+
+
+@router.get("/api/canvas/workflow", response_model=S.Json)
+def workflow_read(path: str):
+    wf = _comfy(lambda: context.comfy_client.user_file(f"{FOLDER}/{path}"))
+    if wf is None:
+        raise HTTPException(404, f"no workflow {path}")
+    return _as_workflow(wf)
+
+
+class SaveIn(BaseModel):
+    path: str
+    workflow: dict[str, Any]
+
+
+@router.put("/api/canvas/workflow", response_model=S.Ok)
+def workflow_save(body: SaveIn):
+    path = body.path.strip().strip("/")
+    if not path or ".." in path.split("/"):
+        raise HTTPException(400, "a name, like portraits/mine.json")
+    if not path.endswith(".json"):
+        path += ".json"
+    _comfy(lambda: context.comfy_client.put_user_file(f"{FOLDER}/{path}", body.workflow))
+    return {"ok": True}
+
+
+def _as_workflow(data: dict) -> dict:
+    """A workflow file as it is, or one laid out for a job (the API format) given instead."""
+    if isinstance(data.get("nodes"), list):
+        return data
+    try:
+        return canvas.to_workflow(data, _defs().get)
+    except canvas.CanvasError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@router.get("/api/canvas/image/{iid}", response_model=S.Json)
+def from_image(iid: int):
+    """The workflow an image was made with: the canvas saved in it, else its job laid out."""
+    r = db.connect().execute("SELECT path, graph_json FROM images WHERE id=?", (iid,)).fetchone()
+    if not r:
+        raise HTTPException(404, "no such image")
+    try:
+        _, raw, _, _ = comfymeta.read_png(r["path"])
+    except (OSError, comfymeta.ParseError):
+        raw = None
+    try:
+        saved = json.loads(raw) if raw else None
+    except ValueError:
+        saved = None
+    if isinstance(saved, dict) and saved.get("nodes"):  # an empty canvas says nothing: the job does
+        return saved
+    if not r["graph_json"]:
+        raise HTTPException(422, "this image has no workflow")
+    return _as_workflow(json.loads(r["graph_json"]))
+
+
+class OpenIn(BaseModel):
+    data: dict[str, Any]
+
+
+@router.post("/api/canvas/open", response_model=S.Json)
+def open_file(body: OpenIn):
+    """A workflow file the page read (a workflow, or a job in the API format)."""
+    return _as_workflow(body.data)
+
+
+class RunIn(BaseModel):
+    workflow: dict[str, Any]
+    front: bool = False
+
+
+@router.post("/api/canvas/run", response_model=S.CanvasStarted)
+def run(body: RunIn):
+    """The workflow as a job on the engine: converted as ComfyUI's page would, checked, then queued (the
+    workflow saved in the images it makes)."""
+    defs = _defs()
+    try:
+        job = canvas.to_api(body.workflow, defs.get)
+    except canvas.CanvasError as e:
+        raise HTTPException(422, str(e)) from None
+    problems = graph_mod.check(job, defs.get)
+    if problems:
+        raise HTTPException(422, "; ".join(problems[:5]))
+    pid = _comfy(lambda: context.comfy_client.queue_prompt(job, front=body.front, workflow=body.workflow))
+    return {"prompt_id": pid}
+
+
+@router.get("/api/canvas/run/{prompt_id}", response_model=S.CanvasRun)
+def run_state(prompt_id: str):
+    """What each node of a job did so far: done, running (with its steps), its outputs, an error."""
+    r = context.monitor.run(prompt_id) or {"done": [], "outputs": {}, "node": None, "error": None, "finished": False}
+    live = context.monitor.snapshot().get("task") or {}
+    progress = {"value": live["value"], "max": live["max"]} if live.get("prompt_id") == prompt_id and live.get("max") else None
+    return {**r, "progress": progress}
+
+
+@router.get("/api/canvas/view")
+def view(filename: str, type: str = "output", subfolder: str = ""):
+    """An image a node made (outputs, temporary previews), from the engine."""
+    q = urllib.parse.urlencode({"filename": filename, "type": type, "subfolder": subfolder})
+    code, body, headers = _comfy(lambda: context.comfy_client.get_raw("/view?" + q))
+    if code != 200:
+        raise HTTPException(code, "not found")
+    return Response(body, media_type=headers.get("Content-Type", "image/png"), headers={"Cache-Control": "max-age=3600"})

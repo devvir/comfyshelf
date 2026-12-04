@@ -59,6 +59,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canvas/image/{iid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From Image
+         * @description The workflow an image was made with: the canvas saved in it, else its job laid out.
+         */
+        get: operations["from_image_api_canvas_image__iid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nodes
+         * @description Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order).
+         */
+        get: operations["nodes_api_canvas_nodes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open File
+         * @description A workflow file the page read (a workflow, or a job in the API format).
+         */
+        post: operations["open_file_api_canvas_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run
+         * @description The workflow as a job on the engine: converted as ComfyUI's page would, checked, then queued (the
+         *     workflow saved in the images it makes).
+         */
+        post: operations["run_api_canvas_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/run/{prompt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run State
+         * @description What each node of a job did so far: done, running (with its steps), its outputs, an error.
+         */
+        get: operations["run_state_api_canvas_run__prompt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * View
+         * @description An image a node made (outputs, temporary previews), from the engine.
+         */
+        get: operations["view_api_canvas_view_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/workflow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workflow Read */
+        get: operations["workflow_read_api_canvas_workflow_get"];
+        /** Workflow Save */
+        put: operations["workflow_save_api_canvas_workflow_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workflow List
+         * @description The engine's saved workflows (paths in its workflows folder).
+         */
+        get: operations["workflow_list_api_canvas_workflows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comfy/interrupt": {
         parameters: {
             query?: never;
@@ -898,6 +1057,66 @@ export interface components {
         Cancelled: {
             /** Cancelled */
             cancelled: number;
+        };
+        /** CanvasError */
+        CanvasError: {
+            /** Message */
+            message: string | null;
+            /** Node */
+            node: string;
+            /** Type */
+            type: string | null;
+        };
+        /** CanvasNodes */
+        CanvasNodes: {
+            /** Nodes */
+            nodes: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Widgets */
+            widgets: {
+                [key: string]: components["schemas"]["CanvasWidget"][];
+            };
+        };
+        /** CanvasRun */
+        CanvasRun: {
+            /** Done */
+            done: string[];
+            error: components["schemas"]["CanvasError"] | null;
+            /** Finished */
+            finished: boolean;
+            /** Node */
+            node: string | null;
+            /** Outputs */
+            outputs: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            progress: components["schemas"]["Progress"] | null;
+        };
+        /** CanvasStarted */
+        CanvasStarted: {
+            /** Prompt Id */
+            prompt_id: string;
+        };
+        /**
+         * CanvasWidget
+         * @description A widget ComfyUI's page makes for a node, in the order workflow files keep their values.
+         */
+        CanvasWidget: {
+            /** Control Of */
+            control_of?: string | null;
+            /** Default */
+            default?: string | null;
+            /** Input */
+            input: string | null;
+            /** Name */
+            name: string;
+            /** Prompt */
+            prompt: boolean;
         };
         /**
          * Card
@@ -1867,6 +2086,13 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** OpenIn */
+        OpenIn: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
         /** PlannedMove */
         PlannedMove: {
             /** Dst */
@@ -2126,6 +2352,27 @@ export interface components {
             rated: number;
             /** Stars */
             stars: number;
+        };
+        /** RunIn */
+        RunIn: {
+            /**
+             * Front
+             * @default false
+             */
+            front?: boolean;
+            /** Workflow */
+            workflow: {
+                [key: string]: unknown;
+            };
+        };
+        /** SaveIn */
+        SaveIn: {
+            /** Path */
+            path: string;
+            /** Workflow */
+            workflow: {
+                [key: string]: unknown;
+            };
         };
         /** ScanMoveResult */
         ScanMoveResult: {
@@ -2451,6 +2698,288 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    from_image_api_canvas_image__iid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nodes_api_canvas_nodes_get: {
+        parameters: {
+            query?: {
+                fresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasNodes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_file_api_canvas_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_api_canvas_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_state_api_canvas_run__prompt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prompt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_api_canvas_view_get: {
+        parameters: {
+            query: {
+                filename: string;
+                type?: string;
+                subfolder?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workflow_read_api_canvas_workflow_get: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workflow_save_api_canvas_workflow_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workflow_list_api_canvas_workflows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
         };

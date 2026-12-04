@@ -63,6 +63,7 @@ class FakeComfy:
         self.impact = True  # Impact Pack and Subpack installed, with a face detector
         self.upscalers = ["4x-UltraSharp.safetensors"]
         self.uploads: dict[str, bytes] = {}  # ComfyUI's input folder
+        self.user: dict[str, object] = {}     # ComfyUI's user folder (user/default): path -> JSON
         self.reject = None  # set to an error dict to make /prompt fail
         self.preview: bytes | None = None
         self.lock = threading.Lock()
@@ -87,6 +88,7 @@ class FakeComfy:
             cid = self.client_of.get(pid)
             sid, ks = next(((k, n) for k, n in graph.items() if n.get("class_type", "").startswith("KSampler")), ("0", {"inputs": {}}))
             seed = ks["inputs"].get("seed", ks["inputs"].get("noise_seed")) or 0
+            seed = seed if isinstance(seed, int) else 0  # wired from another node
             steps = int(ks["inputs"].get("steps") or 8) if isinstance(ks["inputs"].get("steps"), (int, float)) else 8
             t_start = int(time.time() * 1000)
             col = (int(seed) * 2654435761) % (1 << 24)
@@ -118,8 +120,16 @@ class FakeComfy:
             self.counter += 1
             info = PngInfo()
             info.add_text("prompt", json.dumps(graph))
+            wf = (self.extra_of.get(pid, {}).get("extra_pnginfo") or {}).get("workflow")
+            if wf is not None:  # the canvas it came from, as SaveImage keeps it
+                info.add_text("workflow", json.dumps(wf))
             self.out.mkdir(parents=True, exist_ok=True)
-            im.save(self.out / f"ComfyUI_fake_{self.counter:05d}_.png", pnginfo=info)
+            name = f"ComfyUI_fake_{self.counter:05d}_.png"
+            im.save(self.out / name, pnginfo=info)
+            save = next((k for k, n in graph.items() if n.get("class_type") == "SaveImage"), None)
+            if save:
+                self._emit(cid, {"type": "executed", "data": {"node": save, "prompt_id": pid,
+                                                              "output": {"images": [{"filename": name, "subfolder": "", "type": "output"}]}}})
             with self.lock:
                 self.history[pid] = {"prompt": [0, pid, graph, self.extra_of.get(pid, {}), []], "outputs": {}, "status": {"status_str": "success", "completed": True, "messages": [
                     ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
@@ -154,6 +164,25 @@ class FakeComfy:
 
             def do_GET(self):
                 p = self.path.split("?")[0]
+                from urllib.parse import parse_qs, unquote
+                qs = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
+                if p == "/object_info":
+                    return self._json(200, {k: d for k in [*DEFS, *OPTIONS, "FaceDetailer"] if (d := fake.node_def(k))})
+                if p == "/userdata":  # ComfyUI's user folder: names under a folder
+                    pre = qs.get("dir", "").rstrip("/") + "/"
+                    return self._json(200, [k[len(pre):] for k in fake.user if k.startswith(pre)])
+                if p.startswith("/userdata/"):
+                    k = unquote(p[len("/userdata/"):])
+                    return self._json(200, fake.user[k]) if k in fake.user else self._json(404, {})
+                if p == "/view":
+                    f = fake.out / qs.get("subfolder", "") / qs.get("filename", "")
+                    if not f.is_file():
+                        return self._json(404, {})
+                    self.send_response(200)
+                    self.send_header("content-type", "image/png")
+                    self.end_headers()
+                    self.wfile.write(f.read_bytes())
+                    return
                 if p.startswith("/object_info/"):
                     node = p.rsplit("/", 1)[1]
                     d = fake.node_def(node)
@@ -207,6 +236,10 @@ class FakeComfy:
                     f = next(part for part in msg.iter_parts() if part.get_filename())
                     fake.uploads[f.get_filename()] = f.get_content()
                     return self._json(200, {"name": f.get_filename(), "subfolder": "", "type": "input"})
+                if self.path.startswith("/userdata/"):
+                    from urllib.parse import unquote
+                    fake.user[unquote(self.path.split("?")[0][len("/userdata/"):])] = json.loads(raw)
+                    return self._json(200, {})
                 body = json.loads(raw or b"{}")
                 if self.path == "/interrupt":
                     with fake.lock:
