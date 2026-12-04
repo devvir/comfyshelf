@@ -10,13 +10,13 @@ import {
 import '@xyflow/react/dist/style.css';
 import { client, ok } from '../../api/client';
 import { queryClient, useCanvasNodes } from '../../api/queries';
-import { asking, Button, ProgressBar, QueueButton, TabView, showMenuAt } from '../../ui';
+import { asking, Button, IconButton, ProgressBar, QueueButton, TabView, showMenuAt } from '../../ui';
 import { BYPASSED, connect, disconnect, fits, inputSpecs, linkOf, move, MUTED, specType, xy, type NodeDef, type Workflow } from './doc';
 import { download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, stop } from './actions';
-import { deleteNodes, duplicate, targets, toggleMode } from './menus';
+import { canPaste, copyNodes, deleteNodes, duplicate, pasteNodes, targets, toggleMode } from './menus';
 import { ComfyNode, GroupNode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
-import { canvas, edit, useCanvas } from './store';
+import { canvas, edit, redo, undo, useCanvas } from './store';
 import s from './Canvas.module.css';
 
 const TITLE = 30;  // a workflow file's node position is below its title bar
@@ -146,6 +146,7 @@ function Flow() {
   };
 
   return <div ref={wrap} className={s.flow} onDragOver={e => e.preventDefault()} onDrop={onDrop}
+    onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); pointer = [p.x, p.y]; }}
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} colorMode="dark" minZoom={0.05} maxZoom={3} zoomOnDoubleClick={false}
       onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop}
@@ -161,6 +162,9 @@ function Flow() {
       <Button onClick={() => addNodeAt(rf.screenToFlowPosition(center(wrap.current)))}>Add node</Button></div>}
   </div>;
 }
+
+let pointer: [number, number] | null = null;  // where pasting puts nodes: the last place the mouse was on the canvas
+const viewCenter = () => { const el = document.querySelector<HTMLElement>(`.${s.flow}`), r = el?.getBoundingClientRect(); return r ? { x: r.left + r.width / 3, y: r.top + r.height / 3 } : { x: 300, y: 200 }; };
 
 const center = (el: HTMLElement | null) => { const r = el?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 3 } : { x: 300, y: 200 }; };
 const addNodeAt = (p: { x: number; y: number }) => canvas().set({ search: { x: p.x, y: p.y } });
@@ -186,17 +190,39 @@ function RunState() {
     <Button tone="quiet" size="xs" onClick={stop}>Stop</Button></span>;
 }
 
+function editMenu(el: Element, at: () => [number, number]) {
+  const n = canvas().picked.length, { past, future } = canvas();
+  showMenuAt(el, [
+    { label: 'Undo', title: 'Ctrl+Z', disabled: !past.length, run: undo },
+    { label: 'Redo', title: 'Ctrl+Y', disabled: !future.length, run: redo },
+    '-',
+    { label: 'Copy', title: 'Ctrl+C', disabled: !n, run: () => copyNodes(targets()) },
+    { label: 'Paste', title: 'Ctrl+V', disabled: !canPaste(), run: () => pasteNodes(at()) },
+    { label: 'Paste with inputs', title: 'Ctrl+Shift+V', disabled: !canPaste(), run: () => pasteNodes(at(), true) },
+    { label: 'Duplicate', title: 'Ctrl+D', disabled: !n, run: () => duplicate(targets()) },
+    '-',
+    { label: 'Select all', title: 'Ctrl+A', run: () => canvas().set({ picked: canvas().wf.nodes.map(x => x.id) }) },
+    { label: 'Mute', title: 'Ctrl+M', disabled: !n, run: () => toggleMode(targets(), MUTED) },
+    { label: 'Bypass', title: 'Ctrl+B', disabled: !n, run: () => toggleMode(targets(), BYPASSED) },
+    { label: n > 1 ? `Delete ${n} nodes` : 'Delete', title: 'Delete', danger: true, disabled: !n, run: () => deleteNodes(targets()) },
+  ]);
+}
+
 function Tools() {
-  const name = useCanvas(c => c.name), dirty = useCanvas(c => c.dirty), picked = useCanvas(c => c.picked.length);
+  const name = useCanvas(c => c.name), dirty = useCanvas(c => c.dirty);
+  const canUndo = useCanvas(c => c.past.length > 0), canRedo = useCanvas(c => c.future.length > 0);
   const rf = useReactFlow();
+  const at = (): [number, number] => { const p = rf.screenToFlowPosition(viewCenter()); return [p.x, p.y]; };
   return <>
     <Button onClick={e => openMenu(e.currentTarget)}>Open</Button>
     <Button onClick={save} disabled={!dirty && !!name}>Save</Button>
     <Button onClick={saveAs}>Save as...</Button>
     <Button onClick={download}>Download</Button>
     <span className={s.sep} />
-    <Button onClick={() => addNodeAt(rf.screenToFlowPosition(center(document.querySelector(`.${s.flow}`))))}>Add node</Button>
-    <Button disabled={!picked} onClick={() => deleteNodes(targets())}>Delete</Button>
+    <IconButton icon="undo" label="Undo" keys="Ctrl+Z" disabled={!canUndo} onClick={undo} />
+    <IconButton icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} onClick={redo} />
+    <Button onClick={e => editMenu(e.currentTarget, at)}>Edit</Button>
+    <Button onClick={() => { const [x, y] = at(); addNodeAt({ x, y }); }}>Add node</Button>
     <span className={s.name} title={name ?? undefined}>{name?.replace(/\.json$/, '') ?? 'Unsaved workflow'}{dirty && <span className="acc"> •</span>}</span>
     <span className={s.spacer} />
     <RunState />
@@ -218,6 +244,10 @@ function useKeys() {
       else if (mod && k === 'b') { e.preventDefault(); toggleMode(targets(), BYPASSED); }
       else if (mod && k === 'd') { e.preventDefault(); duplicate(targets()); }
       else if (mod && k === 'a') { e.preventDefault(); canvas().set({ picked: canvas().wf.nodes.map(n => n.id) }); }
+      else if (mod && (k === 'y' || k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+      else if (mod && k === 'z') { e.preventDefault(); undo(); }
+      else if (mod && k === 'c') { if (canvas().picked.length) { e.preventDefault(); copyNodes(targets()); } }
+      else if (mod && k === 'v') { e.preventDefault(); pasteNodes(pointer ?? [0, 0], e.shiftKey); }
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);

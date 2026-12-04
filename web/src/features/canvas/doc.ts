@@ -191,3 +191,41 @@ export function afterRun(wf: Workflow, defs: Record<string, NodeDef>, layouts: R
     }),
   };
 }
+
+// ---------------------------------------------------------------- copy and paste
+export interface Clip { nodes: WfNode[]; links: WfLink[] }
+
+/** Nodes and the links that run into them (pasting keeps the ones between them; with keepInputs, also those from outside). */
+export function copyOf(wf: Workflow, ids: number[]): Clip {
+  return { nodes: structuredClone(wf.nodes.filter(n => ids.includes(n.id))), links: wf.links.map(linkOf).filter(l => ids.includes(l[3])) };
+}
+
+/** A clip added with new ids, its top-left at `at`. Returns the new ids. */
+export function paste(wf0: Workflow, clip: Clip, at: [number, number], keepInputs = false): [Workflow, number[]] {
+  if (!clip.nodes.length) return [wf0, []];
+  const wf = structuredClone(wf0);
+  let nid = Math.max(wf.last_node_id ?? 0, 0, ...wf.nodes.map(n => n.id)), lid = Math.max(wf.last_link_id ?? 0, 0, ...wf.links.map(l => linkOf(l)[0]));
+  const ids = new Map<number, number>(), x0 = Math.min(...clip.nodes.map(n => xy(n.pos)[0])), y0 = Math.min(...clip.nodes.map(n => xy(n.pos)[1]));
+  const made = clip.nodes.map(n0 => {
+    const n = structuredClone(n0), [x, y] = xy(n.pos);
+    ids.set(n0.id, n.id = ++nid);
+    n.pos = [at[0] + x - x0, at[1] + y - y0];
+    n.inputs?.forEach(i => { i.link = null; });
+    n.outputs?.forEach(o => { o.links = []; });
+    return n;
+  });
+  wf.nodes.push(...made);
+  wf.links = wf.links.map(linkOf);
+  for (const l of clip.links) {
+    const from = ids.get(l[1]) ?? (keepInputs && wf.nodes.some(n => n.id === l[1]) ? l[1] : null), to = ids.get(l[3])!;
+    if (from == null) continue;
+    const src = wf.nodes.find(n => n.id === from)!, dst = wf.nodes.find(n => n.id === to)!, id = ++lid;
+    if (!src.outputs?.[l[2]] || !dst.inputs?.[l[4]]) continue;
+    wf.links.push([id, from, l[2], to, l[4], l[5]]);
+    dst.inputs[l[4]].link = id;
+    src.outputs[l[2]].links = [...(src.outputs[l[2]].links ?? []), id];
+  }
+  wf.last_node_id = nid;
+  wf.last_link_id = lid;
+  return [wf, made.map(n => n.id)];
+}

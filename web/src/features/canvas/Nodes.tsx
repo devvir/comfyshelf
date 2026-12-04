@@ -63,7 +63,7 @@ function shell(n: WfNode, st: string, extra = '') {
   return [s.node, extra, n.mode === MUTED && s.muted, n.mode === BYPASSED && s.bypassed, st && s[st]].filter(Boolean).join(' ');
 }
 
-const set = (id: number, i: number) => (v: unknown) => edit(wf => setWidget(wf, id, i, v));
+const set = (id: number, i: number) => (v: unknown) => edit(wf => setWidget(wf, id, i, v), `w:${id}:${i}`);
 
 /** Rows of sockets: inputs on the left, outputs on the right. */
 function Sockets({ ins, outs }: { ins: Slot[]; outs: Slot[] }) {

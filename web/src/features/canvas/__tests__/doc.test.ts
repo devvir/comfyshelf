@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { add, afterRun, connect, disconnect, empty, fits, linkOf, remove, setWidget, type CanvasWidget, type NodeDef, type Workflow } from '../doc';
+import { add, afterRun, connect, copyOf, disconnect, empty, fits, linkOf, paste, remove, setWidget, type CanvasWidget, type NodeDef, type Workflow } from '../doc';
 import { pngText } from '../png';
 
 const DEFS: Record<string, NodeDef> = {
@@ -65,6 +65,20 @@ describe('the workflow document', () => {
     const v = (afterRun(wf, DEFS, LAYOUT).nodes.find(x => x.id === b)!.widgets_values as number[])[0];
     expect(v).toBeGreaterThanOrEqual(0);
     expect(v).toBeLessThanOrEqual(100);
+  });
+
+  it('pastes nodes with new ids, the links between them, and with keepInputs those from outside', () => {
+    let [wf, a, b] = two();
+    wf = connect(wf, a, 0, b, 'model', DEFS.Sampler);
+    const [one, ids] = paste(wf, copyOf(wf, [b]), [100, 100]);
+    expect(ids).toEqual([3]);
+    expect(one.links).toHaveLength(1);  // the outside link stays behind
+    const [both] = paste(wf, copyOf(wf, [b]), [100, 100], true);
+    expect(both.links.map(linkOf).at(-1)).toEqual([2, a, 0, 3, 0, 'MODEL']);
+    expect(both.nodes.find(n => n.id === a)!.outputs![0].links).toEqual([1, 2]);
+    const [pair, ids2] = paste(wf, copyOf(wf, [a, b]), [0, 500]);
+    expect(pair.links.map(linkOf).at(-1)).toEqual([2, ids2[0], 0, ids2[1], 0, 'MODEL']);
+    expect(pair.nodes.find(n => n.id === ids2[1])!.pos).toEqual([400, 500]);
   });
 
   it('matches types as the page does', () => {

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useCanvasNodes } from '../../api/queries';
 import { Clickable, Dialog, TextField } from '../../ui';
 import { add, connect, fits, inputSpecs, specType, type NodeDef } from './doc';
-import { canvas, useCanvas } from './store';
+import { canvas, commit, useCanvas } from './store';
 import s from './Canvas.module.css';
 
 const VIRTUAL: NodeDef[] = [
@@ -44,7 +44,7 @@ export function NodeSearch() {
       const target = d.name === 'Reroute' ? '' : inputSpecs(d).find(([, sp]) => fits(specType(sp), at.from!.type))?.[0];
       if (target != null) out = connect(out, at.from.node, at.from.slot, id, target, d.name === 'Reroute' ? undefined : d);
     }
-    canvas().set({ wf: out, dirty: true, picked: [id] });
+    commit(out, '', { picked: [id] });
     close();
   };
 
