@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+from pathlib import Path
 from typing import Annotated, Any, Callable, Literal
 
 from annotated_types import Ge, Le
@@ -350,7 +351,7 @@ def get(path: str) -> Any:
     return _value(now(), path)
 
 
-def sorted_dir(settings) -> "Path":
+def sorted_dir(settings) -> Path:
     """Where the mover sorts to: a folder in the first scanned folder (ComfyUI's output/), so moves are renames."""
     return settings.scan_dirs[0] / now().library.move.folder
 

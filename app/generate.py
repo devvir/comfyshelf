@@ -14,6 +14,7 @@ import time
 import uuid
 
 from . import comfy, comfymeta, db, families, workflow
+from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy
 from .shelf import Shelf
@@ -133,7 +134,7 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
 
 
 def _loras(c, client: comfy.Client, family: str, a: Anatomy) -> list[dict]:
-    return [{"key": l.key, "label": l.label, "on": shelf_mod.lora_node(a, l) is not None,
+    return [{"key": l.key, "label": l.label, "on": workflow.lora_node(a, l) is not None,
              "file": shelf_mod.lora_file(c, client, l)} for l in (families.FAMILIES[family].loras if family in families.FAMILIES else ())]
 
 
@@ -154,7 +155,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     g = ch["graph"] or src
     a = Anatomy(g)
     choices = {"sampler": (opts or {}).get("samplers", []), "scheduler": (opts or {}).get("schedulers", [])}
-    pos, neg = _words(sa, "positive"), _words(sa, "negative")
+    pos = _words(sa, "positive")
     w, h = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else (1024, 1024))
     size = (w, h) if ch["family"] == sa.family else _native_size(ch["family"], w, h)
     # models: families that have a workflow recipe or files, the image's family first; "" = can't tell
@@ -276,7 +277,7 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
         fam = families.FAMILIES.get(ch["family"])
         toggles = [{"lora": l, "file": shelf_mod.lora_file(c, client, l), "on": bool(req["loras"][l.key])}
                    for l in (fam.loras if fam else ()) if l.key in req["loras"]]
-        if any((shelf_mod.lora_node(a, t["lora"]) is not None) != t["on"] for t in toggles):
+        if any((workflow.lora_node(a, t["lora"]) is not None) != t["on"] for t in toggles):
             edits["loras"] = toggles
     if "seed" not in a.slots:  # no seed to change (DisableNoise...): one job
         req = {**req, "seed_mode": "same"}
@@ -332,6 +333,13 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
         send = send[:count]
     else:
         raise GenError(f"unknown seed mode {mode}")
+    if send and client:  # what ComfyUI would refuse, said now (the jobs differ only in their seed)
+        try:
+            problems = graph_mod.check(send[0]["graph"], client.node)
+        except comfy.ComfyError:
+            problems = []  # ComfyUI unreachable: it says so when the jobs are sent
+        if problems:
+            raise GenError("; ".join(problems[:3]))
     return {"send": send, "exist": exist, "queued": queued, "edits": sorted(edits)}
 
 

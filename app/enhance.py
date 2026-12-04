@@ -15,17 +15,16 @@ concatenated to the prompt's conditioning, so the prompt itself stays as it was.
 """
 from __future__ import annotations
 
-import copy
 import json
 import time
 import uuid
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
-from . import comfy, comfymeta, db, families, prefs, workflow
-from .anatomy import Anatomy
-from .comfymeta import CONDITIONING_FOLLOW, _is_link
+from . import comfy, comfymeta, db, pipeline, prefs, workflow
 from .generate import MAX_JOBS, GenError, _taken
+from .graph import Graph, check as check_graph
 
 KINDS = {"face": "Face", "textures": "Textures", "all": "All"}  # the Enhance menu's
 STEPS = {"face": ["face"], "textures": ["textures"], "all": ["face", "textures"]}  # in the order they run
@@ -93,147 +92,15 @@ def blocking(missing: list[dict]) -> list[dict]:
     return [m for m in missing if not m.get("optional")]
 
 
-# ---------------------------------------------------------------- the graph
-def _new(g: dict, class_type: str, inputs: dict) -> list:
-    nid = str(max([int(k) for k in g if str(k).isdigit()] + [0]) + 1)
-    g[nid] = {"class_type": class_type, "inputs": inputs}
-    return [nid, 0]
-
-
-def _defaults(spec: dict, given: dict) -> dict:
-    """A node's required inputs at ComfyUI's defaults (lists: the first option), then the given ones."""
-    out = {}
-    for k, v in (spec.get("input", {}).get("required") or {}).items():
-        if k in given:
-            continue
-        typ, opts = v[0], (v[1] if len(v) > 1 and isinstance(v[1], dict) else {})
-        if "default" in opts:
-            out[k] = opts["default"]
-        elif isinstance(typ, list) and typ:
-            out[k] = typ[0]
-        elif typ == "COMBO" and opts.get("options"):
-            out[k] = opts["options"][0]
-        elif typ == "STRING":
-            out[k] = ""
-        else:
-            raise GenError(f"{spec.get('name', 'the node')} needs a {typ} input ({k}): update ComfyShelf for this version")
-    return out | given
-
-
-def _clip(a: Anatomy) -> list | None:
-    """The text encoder (CLIP) behind the positive prompt."""
-    cur, seen = a.positive_link, set()
-    while _is_link(cur) and str(cur[0]) not in seen:
-        seen.add(str(cur[0]))
-        inp = a.nodes.get(str(cur[0]), {}).get("inputs", {})
-        if _is_link(inp.get("clip")):
-            return inp["clip"]
-        cur = next((inp[k] for k in ("positive",) + CONDITIONING_FOLLOW if _is_link(inp.get(k))), None)
-    return None
-
-
-def _vae(a: Anatomy) -> list | None:
-    """The VAE decoding the image (FaceDetailer, in an enhanced image, takes it itself)."""
-    own = a.nodes[a.sampler]["inputs"].get("vae")
-    return own if _is_link(own) else next((n["inputs"]["vae"] for n in a.nodes.values()
-                                           if n["class_type"].startswith("VAEDecode") and _is_link(n["inputs"].get("vae"))), None)
-
-
-def parts(graph: dict) -> dict:
-    """The pieces of the image's workflow a second pass reuses."""
-    a = Anatomy(graph)
-    p = {"model": a.model_link, "positive": a.positive_link, "negative": a.negative_link, "clip": _clip(a), "vae": _vae(a),
-         "family": a.family, "seed": a.value("seed"), "steps": a.value("steps"), "cfg": a.value("cfg"),
-         "sampler": a.value("sampler"), "scheduler": a.value("scheduler")}
-    for k, what in (("model", "model"), ("positive", "prompt"), ("vae", "VAE")):
-        if not _is_link(p[k]):
-            raise GenError(f"can't find this image's {what} in its workflow")
-    return p
-
-
-def _use_model(g: dict, src: dict, p: dict, model: str, loras: list[dict], size: tuple[int, int]) -> None:
-    """Another checkpoint does the pass, with its LoRAs: its model, its encoder typing the image's prompt, its VAE."""
-    ck = _new(g, "CheckpointLoaderSimple", {"ckpt_name": model})[0]
-    unet, clip = [ck, 0], [ck, 1]
-    for lo in loras:
-        lid = _new(g, "LoraLoader", {"model": unet, "clip": clip, "lora_name": lo["name"],
-                                     "strength_model": lo["strength"], "strength_clip": lo["strength"]})[0]
-        unet, clip = [lid, 0], [lid, 1]
-    m = comfymeta.parse_graph(src)
-    pg, pl = m["positive_g"], m["positive_l"]
-    if pg is not None and pl and comfymeta.normalize_text(pg) != comfymeta.normalize_text(pl):  # SDXL's two prompts, kept apart
-        w, h = size
-        pos = _new(g, "CLIPTextEncodeSDXL", {"clip": clip, "text_g": pg, "text_l": pl, "width": w, "height": h, "crop_w": 0, "crop_h": 0,
-                                             "target_width": w, "target_height": h})
-    else:
-        pos = _new(g, "CLIPTextEncode", {"text": m["positive"] or "", "clip": clip})
-    neg = _new(g, "CLIPTextEncode", {"text": m["negative"] or "", "clip": clip})
-    p.update(model=unet, clip=clip, vae=[ck, 2], positive=pos, negative=neg, family=families.of_file(model) or "sdxl")
-
-
+# ---------------------------------------------------------------- the job's graph
 def _prefix(graph: dict) -> str:
     return next((n["inputs"]["filename_prefix"] for n in graph.values()
                  if n.get("class_type") == "SaveImage" and isinstance(n.get("inputs", {}).get("filename_prefix"), str)), "ComfyUI")
 
 
-def _prune(g: dict, keep: str) -> dict:
-    """Only the nodes the output needs."""
-    need, todo = set(), [keep]
-    while todo:
-        nid = todo.pop()
-        if nid in need or nid not in g:
-            continue
-        need.add(nid)
-        todo += [str(v[0]) for v in g[nid].get("inputs", {}).values() if _is_link(v)]
-    return {k: v for k, v in g.items() if k in need}
-
-
-def _conditioning(g: dict, p: dict, add: str) -> tuple[list, list]:
-    """The prompt's conditioning (with words added in their own encoder) and the negative's (zeroed when it has none)."""
-    pos = p["positive"]
-    neg = p["negative"] if _is_link(p["negative"]) else _new(g, "ConditioningZeroOut", {"conditioning": pos})
-    if add.strip():
-        if not _is_link(p["clip"]):
-            raise GenError("can't add words to this image's prompt")
-        words = _new(g, "CLIPTextEncode", {"text": add.strip(), "clip": p["clip"]})
-        pos = _new(g, "ConditioningConcat", {"conditioning_to": pos, "conditioning_from": words})
-    return pos, neg
-
-
-def _face(g: dict, p: dict, img: list, sampling: dict, o: dict, nodes: dict) -> list:
-    if not _is_link(p["clip"]):
-        raise GenError("can't find this image's text encoder in its workflow")
-    pos, neg = _conditioning(g, p, o.get("add", ""))
-    det = _new(g, "UltralyticsDetectorProvider", {"model_name": o["detector"]})
-    side = max(512, round(families.native_area(p["family"]) ** 0.5 / 8) * 8) if p["family"] in families.FAMILIES else 1024
-    spec = nodes.get("FaceDetailer") or {"input": {"required": {}}}
-    inputs = _defaults(spec, {"image": img, "model": p["model"], "clip": p["clip"], "vae": p["vae"], "positive": pos, "negative": neg,
-                              "bbox_detector": det, "guide_size": side, **sampling})
-    inputs["max_size"] = max(inputs.get("max_size") or 0, side)
-    return _new(g, "FaceDetailer", inputs)
-
-
-def _resize(g: dict, img: list, size: tuple[int, int], scale: float, upscaler: str | None) -> tuple[list, tuple[int, int]]:
-    """scale× (sides a multiple of 8): through the upscale model if one is given, then a lanczos resize to the size."""
-    if scale == 1:
-        return img, size
-    w, h = (max(64, round(x * scale / 8) * 8) for x in size)
-    if upscaler:
-        m = _new(g, "UpscaleModelLoader", {"model_name": upscaler})
-        img = _new(g, "ImageUpscaleWithModel", {"upscale_model": m, "image": img})
-    return _new(g, "ImageScale", {"image": img, "upscale_method": "lanczos", "width": w, "height": h, "crop": "disabled"}), (w, h)
-
-
-def _textures(g: dict, p: dict, img: list, sampling: dict, o: dict, size: tuple[int, int]) -> tuple[list, tuple[int, int]]:
-    pos, neg = _conditioning(g, p, o.get("add", ""))
-    img, size = _resize(g, img, size, float(o["scale"]), o.get("upscaler"))  # 1×: the pass alone, at the image's size
-    lat = _new(g, "VAEEncode", {"pixels": img, "vae": p["vae"]})
-    ks = _new(g, "KSampler", {"model": p["model"], "positive": pos, "negative": neg, "latent_image": lat, **sampling})
-    return _new(g, "VAEDecode", {"samples": ks, "vae": p["vae"]}), size
-
-
 def build(src: dict, kind: str | list[str], image: str, size: tuple[int, int], opts: dict, nodes: dict | None = None) -> dict:
-    """The enhance job. kind: a menu entry, or the steps in order. image: its name in ComfyUI's input folder;
+    """The enhance job: the image's workflow (its loaders, LoRAs, encoders), then the steps (pipeline.py) from
+    the uploaded image. kind: a menu entry, or the steps in order. image: its name in ComfyUI's input folder;
     size: its width and height. opts: seed (None: the image's), model (a checkpoint for the pass, with loras:
     [{name, strength}] and sampling: {sampler_name, scheduler, steps, cfg}; none: the image's own model and
     sampling), steps: {step: {denoise, add (words added to the prompt), face: detector; textures: scale,
@@ -242,30 +109,26 @@ def build(src: dict, kind: str | list[str], image: str, size: tuple[int, int], o
     order = STEPS.get(kind) if isinstance(kind, str) else kind
     if not order or any(st not in LABELS for st in order):
         raise GenError(f"unknown enhancement {kind}")
-    p = parts(src)
-    g = copy.deepcopy(src)
-    num = lambda v, d, t: t(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else d
-    base = {"seed": int(opts["seed"]) if opts.get("seed") not in (None, "") else num(p["seed"], 0, int),
-            "steps": num(p["steps"], 20, int), "cfg": num(p["cfg"], 1.0, float),
-            "sampler_name": p["sampler"] if isinstance(p["sampler"], str) else "euler",
-            "scheduler": p["scheduler"] if isinstance(p["scheduler"], str) else "simple"}
+    p = pipeline.parts_of(src)
+    g = Graph(src)
+    if opts.get("seed") not in (None, ""):
+        p = replace(p, sampling={**p.sampling, "seed": int(opts["seed"])})
     if opts.get("model"):
-        _use_model(g, src, p, opts["model"], opts.get("loras") or [], size)
-        base |= opts["sampling"]
-    img = _new(g, "LoadImage", {"image": image})
+        p = pipeline.other_model(g, src, p, opts["model"], opts.get("loras") or [], opts["sampling"], size)
+    img = pipeline.load_image(g, image)
     which = opts.get("profile") or "manual"
     for step in order:
         o = {**defaults(step, which), **{k: v for k, v in ((opts.get("steps") or {}).get(step) or {}).items() if v is not None}}
         if step == "upscale":  # no sampling: the upscale model and a resize
-            img, size = _resize(g, img, size, float(o["scale"]), o.get("upscaler") or None)
+            img, size = pipeline.resize(g, img, size, float(o["scale"]), o.get("upscaler") or None)
             continue
-        sampling = {**base, "denoise": float(o["denoise"])}
+        sampling = {**p.sampling, "denoise": float(o["denoise"])}
         if step == "face":
-            img = _face(g, p, img, sampling, o, nodes or {})
+            img = pipeline.face(g, p, img, sampling, o.get("add", ""), o["detector"], (nodes or {}).get("FaceDetailer"))
         else:
-            img, size = _textures(g, p, img, sampling, o, size)
-    save = _new(g, "SaveImage", {"images": img, "filename_prefix": _prefix(src)})
-    return _prune(g, save[0])
+            img, size = pipeline.resize(g, img, size, float(o["scale"]), o.get("upscaler"))  # 1×: the pass alone, at the image's size
+            img = pipeline.img2img(g, p, img, sampling, o.get("add", ""))
+    return g.keep(pipeline.save(g, img, _prefix(src))).api()
 
 
 # ---------------------------------------------------------------- the window and the job
@@ -280,7 +143,7 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
            "model": profile()["model"], "models": [], "loras": profile()["loras"], "sampling": profile()["sampling"],
            "missing": [], "problem": None, "comfy": {"ok": True, "error": None, "url": client.url}}
     try:
-        parts(src)
+        pipeline.parts_of(src)
     except (GenError, comfymeta.ParseError) as e:
         out["problem"] = str(e)
     try:
@@ -341,6 +204,9 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
                 raise GenError("file gone (run a scan)")
             name = f"shelf-{r['sha256'][:16]}{path.suffix.lower() or '.png'}"  # one upload per image, whatever is done with it
             graph = build(json.loads(r["graph_json"]), order, name, (r["width"], r["height"]), opts, nodes)
+            problems = check_graph(graph, client.node)
+            if problems:
+                raise GenError("; ".join(problems[:3]))
         except (GenError, comfymeta.ParseError, ValueError) as e:
             out["failed"] += 1
             reasons[str(e)] += 1

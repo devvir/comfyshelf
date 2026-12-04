@@ -22,8 +22,9 @@ from PIL.PngImagePlugin import PngInfo
 
 OPTIONS = {
     "CheckpointLoaderSimple": {"ckpt_name": ["juggernautXL_ragnarok.safetensors", "cyberrealisticXL_v60.safetensors", "sdxl_base.safetensors"]},
-    "KSampler": {"sampler_name": ["euler", "euler_ancestral", "dpmpp_2m", "dpmpp_2m_sde", "lcm"],
-                 "scheduler": ["normal", "karras", "exponential", "sgm_uniform", "simple"]},
+    "KSampler": {"sampler_name": ["euler", "euler_ancestral", "dpmpp_2m", "dpmpp_2m_sde", "lcm", "heun", "dpmpp_sde", "dpmpp_3m_sde", "ddim",
+                                  "uni_pc", "res_multistep", "er_sde", "gradient_estimation"],
+                 "scheduler": ["normal", "karras", "exponential", "sgm_uniform", "simple", "ddim_uniform", "beta", "linear_quadratic", "kl_optimal"]},
     "LoraLoaderModelOnly": {"lora_name": ["dmd2_sdxl_4step_lora_fp16.safetensors", "detail_tweaker.safetensors", "Chroma/Hyper-Chroma-low-step-LoRA.safetensors"]},
     "UNETLoader": {"unet_name": ["Chroma/Chroma1-HD.safetensors", "ZImage/z_image_turbo_bf16.safetensors", "Flux/flux1-krea-dev.safetensors"]},
     "CLIPLoader": {"clip_name": ["t5xxl_fp8_e4m3fn_scaled.safetensors", "qwen_3_4b.safetensors"]},
@@ -37,6 +38,12 @@ FACE_DETAILER = {"image": ["IMAGE"], "model": ["MODEL"], "clip": ["CLIP"], "vae"
                  "cfg": ["FLOAT", {"default": 8.0}], "sampler_name": [["euler", "lcm"]], "scheduler": [["simple", "karras"]],
                  "denoise": ["FLOAT", {"default": 0.5}], "sam_detection_hint": [["center-1", "none"]],
                  "wildcard": ["STRING", {"multiline": True}], "cycle": ["INT", {"default": 1}]}
+
+
+# node definitions as ComfyUI gives them (tests/make_object_info.py), with the files and lists of this ComfyUI
+DEFS = json.loads((Path(__file__).parent / "fixtures" / "object_info.json").read_text())
+SAMPLING_LISTS = {"KSampler": ("sampler_name", "scheduler"), "KSamplerAdvanced": ("sampler_name", "scheduler"), "FaceDetailer": ("sampler_name", "scheduler"),
+                  "KSamplerSelect": ("sampler_name",), "BasicScheduler": ("scheduler",)}
 
 
 class FakeComfy:
@@ -149,13 +156,8 @@ class FakeComfy:
                 p = self.path.split("?")[0]
                 if p.startswith("/object_info/"):
                     node = p.rsplit("/", 1)[1]
-                    opts = OPTIONS | {"UpscaleModelLoader": {"model_name": fake.upscalers}}
-                    if fake.impact:
-                        opts["UltralyticsDetectorProvider"] = {"model_name": ["bbox/face_yolov8m.pt", "segm/person_yolov8m-seg.pt"]}
-                    if node == "FaceDetailer" and fake.impact:
-                        return self._json(200, {node: {"name": node, "input": {"required": FACE_DETAILER}}})
-                    req = {k: [v, {}] for k, v in opts.get(node, {}).items()}
-                    return self._json(200, {node: {"input": {"required": req}}} if node in opts else {})
+                    d = fake.node_def(node)
+                    return self._json(200, {node: d} if d else {})
                 if p == "/queue":
                     with fake.lock:
                         run = [[0, fake.running[0], fake.running[1], {}, []]] if fake.running else []
@@ -258,6 +260,27 @@ class FakeComfy:
                 self._json(200, {"prompt_id": pid, "number": number, "node_errors": {}})
 
         return H
+
+    def node_def(self, node: str) -> dict | None:
+        """A node's definition, None when this ComfyUI lacks it (the Impact Pack switched off)."""
+        if node in ("FaceDetailer", "UltralyticsDetectorProvider") and not self.impact:
+            return None
+        if node == "FaceDetailer":
+            d = {"name": node, "input": {"required": json.loads(json.dumps(FACE_DETAILER))}, "output": ["IMAGE", "IMAGE", "IMAGE", "MASK", "DETAILER_PIPE", "IMAGE"]}
+        lists = OPTIONS | {"UpscaleModelLoader": {"model_name": self.upscalers},
+                           "UltralyticsDetectorProvider": {"model_name": ["bbox/face_yolov8m.pt", "segm/person_yolov8m-seg.pt"]}}
+        if node in DEFS:
+            d = json.loads(json.dumps(DEFS[node]))
+        elif node in lists:  # a custom loader a test installs (GGUF)
+            d = {"name": node, "input": {"required": {}}, "output": ["CLIP"] if "CLIP" in node else ["MODEL"]}
+        elif node != "FaceDetailer":
+            return None
+        req = d["input"]["required"]
+        for k, v in lists.get(node, {}).items():
+            req[k] = [v, {}]
+        for k in SAMPLING_LISTS.get(node, ()):
+            req[k] = [OPTIONS["KSampler"]["sampler_name" if k == "sampler_name" else "scheduler"], {}]
+        return d
 
     def serve(self, port: int = 0) -> ThreadingHTTPServer:
         srv = ThreadingHTTPServer(("127.0.0.1", port), self.handler())

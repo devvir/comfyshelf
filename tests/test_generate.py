@@ -247,3 +247,18 @@ def test_enhance_keeps_the_prompt_and_chains():
         assert s["model"] == [lo, 0] and s["seed"] == 123456 and (s["sampler_name"], s["scheduler"], s["steps"], s["cfg"]) == ("dpmpp_2m", "karras", 25, 5.0)
     m2 = comfymeta.parse_graph(other)
     assert m2["prompt_hash"] == m0["prompt_hash"] and m2["model"] == "base" and [l["short"] for l in m2["loras"]] == ["detail"]
+
+
+def test_plan_says_what_comfyui_would_refuse(env):
+    """A job ComfyUI can't run is refused while planning, with the reason, before anything is queued."""
+    root, fc, client = env
+    from tests import fake_comfy
+    c = db.connect()
+    saved = list(fake_comfy.OPTIONS["CheckpointLoaderSimple"]["ckpt_name"])
+    fake_comfy.OPTIONS["CheckpointLoaderSimple"]["ckpt_name"].remove("juggernautXL_ragnarok.safetensors")
+    try:
+        with pytest.raises(generate.GenError, match="ckpt_name juggernautXL_ragnarok.safetensors isn't in ComfyUI"):
+            generate.plan(c, _template(), {"seed_mode": "list", "seed_spec": "5"}, client)
+        assert not fc.received
+    finally:
+        fake_comfy.OPTIONS["CheckpointLoaderSimple"]["ckpt_name"][:] = saved

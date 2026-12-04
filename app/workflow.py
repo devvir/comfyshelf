@@ -7,14 +7,13 @@ switched on or off.
 """
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import re
 
-from .anatomy import Anatomy
-from .comfymeta import _is_link
 from . import families
+from .anatomy import Anatomy
+from .graph import Graph, Out, is_link
 
 COSMETIC = {"SaveImage": ("filename_prefix",), "PreviewImage": ("filename_prefix",)}
 
@@ -33,21 +32,14 @@ def signature(graph: dict) -> str:
     return hashlib.sha256(json.dumps(g, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def _rewire(graph: dict, old: tuple[str, int], new: list) -> None:
-    for n in graph.values():
-        for k, v in n.get("inputs", {}).items():
-            if _is_link(v) and str(v[0]) == old[0] and v[1] == old[1]:
-                n["inputs"][k] = list(new)
-
-
-def remove_lora(graph: dict, nid: str) -> None:
+def remove_lora(g: Graph, nid: str) -> None:
     """Take a LoRA loader out of the chain, connecting its consumers to its inputs."""
-    inp = graph[nid]["inputs"]
-    if _is_link(inp.get("model")):
-        _rewire(graph, (nid, 0), inp["model"])
-    if _is_link(inp.get("clip")):  # LoraLoader also passes CLIP through, as output 1
-        _rewire(graph, (nid, 1), inp["clip"])
-    del graph[nid]
+    inp = g.node(nid).inputs
+    if is_link(inp.get("model")):
+        g.rewire(Out(nid, 0), inp["model"])
+    if is_link(inp.get("clip")):  # LoraLoader also passes CLIP through, as output 1
+        g.rewire(Out(nid, 1), inp["clip"])
+    g.remove(nid)
 
 
 def lora_node(a: Anatomy, lora: families.Lora) -> str | None:
@@ -60,19 +52,16 @@ def lora_node(a: Anatomy, lora: families.Lora) -> str | None:
     return None
 
 
-def add_lora(graph: dict, after: str, lora_name: str, strength: float = 1.0) -> str:
+def add_lora(g: Graph, after: str, lora_name: str, strength: float = 1.0) -> str:
     """A LoraLoaderModelOnly right after this node in the model chain."""
-    ids = [int(k) for k in graph if str(k).isdigit()]
-    new = str(max(ids + [0]) + 1)
-    for n in graph.values():
-        for k, v in n.get("inputs", {}).items():
-            if isinstance(v, list) and len(v) == 2 and str(v[0]) == after and v[1] == 0 and k == "model":
-                n["inputs"][k] = [new, 0]
-    graph[new] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": [after, 0], "lora_name": lora_name, "strength_model": strength}}
-    return new
+    n = g.add("LoraLoaderModelOnly", model=Out(after, 0), lora_name=lora_name, strength_model=strength)
+    for other in g.nodes.values():
+        if other is not g.nodes[n.id] and other.get("inputs", {}).get("model") == [after, 0]:
+            other["inputs"]["model"] = n[0].link()
+    return n.id
 
 
-def toggle_loras(graph: dict, a: Anatomy, toggles: list[dict]) -> None:
+def toggle_loras(g: Graph, a: Anatomy, toggles: list[dict]) -> None:
     """Switch a family's optional LoRAs on or off: [{lora, file, on}] in the family's order. One that is
     switched on goes after the previous one of the list present in the chain (or the model loader)."""
     after = a.loader.node if a.loader else None
@@ -81,9 +70,9 @@ def toggle_loras(graph: dict, a: Anatomy, toggles: list[dict]) -> None:
         if t["on"] and not cur:
             if not after or not t["file"]:
                 raise ValueError(f"can't add {t['lora'].label}: " + ("no model loader" if not after else "the LoRA isn't in ComfyUI"))
-            after = add_lora(graph, after, t["file"], t["lora"].strength)
+            after = add_lora(g, after, t["file"], t["lora"].strength)
         elif not t["on"] and cur:
-            remove_lora(graph, cur)
+            remove_lora(g, cur)
         elif cur:
             after = cur
 
@@ -95,7 +84,8 @@ def build(graph: dict, *, seed: int | None = None, settings: dict | None = None,
     "scheduler", "guidance", "shift"}, each written where this workflow keeps it (see anatomy).
     prompt: {"positive": words, "negative": words} typed into the encoders; loras: see toggle_loras."""
     a = Anatomy(graph)
-    g = copy.deepcopy(graph)
+    gr = Graph(graph)
+    g = gr.nodes
     if prompt is not None:
         a.set_prompt(g, "positive", prompt.get("positive"))
         if "negative" in prompt:
@@ -110,5 +100,5 @@ def build(graph: dict, *, seed: int | None = None, settings: dict | None = None,
     if seed is not None:
         a.set(g, "seed", int(seed))
     if loras:  # last: it adds or removes nodes
-        toggle_loras(g, a, loras)
-    return g
+        toggle_loras(gr, a, loras)
+    return gr.api()

@@ -15,7 +15,8 @@ from pathlib import Path
 from . import comfy, db, families
 from .anatomy import Anatomy
 from .families import FAMILIES
-from .workflow import add_lora, lora_node
+from .graph import Graph
+from .workflow import add_lora
 
 FILE_KEYS = ("ckpt_name", "unet_name", "clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4", "vae_name", "lora_name")
 LORA_LIST = ("LoraLoaderModelOnly", "lora_name")
@@ -233,12 +234,12 @@ def create(c, client: comfy.Client, shelf: Shelf, family: str, name: str) -> Pat
                 n["class_type"] = gguf
                 n["inputs"].pop("device", None)
                 n["inputs"][key] = found
-    after = a.loader.node
+    after, gr = a.loader.node, Graph(g)
     for lora in FAMILIES[family].loras:
         f = lora_file(c, client, lora) if lora.default_on else None
         if f:
-            after = add_lora(g, after, f, lora.strength)
-    return shelf.write(family, name, g)
+            after = add_lora(gr, after, f, lora.strength)
+    return shelf.write(family, name, gr.api())
 
 
 def ensure(c, client: comfy.Client, shelf: Shelf, family: str) -> None:

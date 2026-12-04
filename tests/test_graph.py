@@ -1,0 +1,72 @@
+"""Graphs built with the builder, and checked as ComfyUI checks them before running a job."""
+import json
+from pathlib import Path
+
+from app import enhance
+from app.graph import Graph, Out, check
+from tests import samples
+
+DEFS = json.loads((Path(__file__).parent / "fixtures" / "object_info.json").read_text())
+DEFS["CheckpointLoaderSimple"]["input"]["required"]["ckpt_name"] = [["base.safetensors"], {}]
+DEFS["KSampler"]["input"]["required"]["sampler_name"] = [["euler"], {}]
+DEFS["KSampler"]["input"]["required"]["scheduler"] = [["simple"], {}]
+
+
+def test_builder_wires_outputs():
+    g = Graph()
+    ck = g.add("CheckpointLoaderSimple", ckpt_name="base.safetensors")
+    pos = g.add("CLIPTextEncode", text="a cat", clip=ck[1])
+    assert g.nodes[pos.id]["inputs"]["clip"] == [ck.id, 1]
+    img = g.add("VAEDecode", samples=Out("9", 0), vae=ck[2])
+    g.add("CLIPTextEncode", text="unused", clip=ck[1])
+    save = g.add("SaveImage", images=img, filename_prefix="x")
+    kept = g.keep(save).api()
+    assert set(kept) == {ck.id, img.id, save.id}  # what the output doesn't need is gone (node 9: not there)
+
+
+def test_a_good_graph_passes():
+    assert check(samples.graph(ckpt="base.safetensors", loras=(), sampler="euler", scheduler="simple"), DEFS.get) == []
+
+
+def test_what_comfyui_would_refuse():
+    g = Graph()
+    ck = g.add("CheckpointLoaderSimple", ckpt_name="gone.safetensors")
+    pos = g.add("CLIPTextEncode", text="x", clip=ck[0])  # a MODEL into a CLIP input
+    lat = g.add("EmptyLatentImage", width=1024, height=1024, batch_size=1)
+    g.add("KSampler", model=ck, positive=pos, negative=pos, latent_image=lat, seed=-1, steps=20, cfg=7.0, sampler_name="nope",
+          scheduler="simple")  # no denoise
+    g.add("FaceDetailer", image=Out("1", 0))
+    problems = check(g.api(), DEFS.get)
+    assert "Load Checkpoint" not in " ".join(problems)  # named by class (and id) when there's no title
+    assert set(problems) == {
+        "CheckpointLoaderSimple (1): ckpt_name gone.safetensors isn't in ComfyUI",
+        "CLIPTextEncode (2): clip gets MODEL, wants CLIP",
+        "KSampler (4): needs denoise",
+        "KSampler (4): seed -1 is below 0",
+        "KSampler (4): sampler_name can't be nope",
+        "ComfyUI lacks the node FaceDetailer (ComfyUI Impact Pack)",
+    }
+
+
+def test_enhance_jobs_check_out(tmp_path):
+    """Every enhancement the app builds is a graph ComfyUI takes."""
+    from app import db, prefs
+    db._local.__dict__.clear()
+    db.init(tmp_path / "t.sqlite")
+    prefs.forget()
+    defs = dict(DEFS)
+    for k in ("UltralyticsDetectorProvider", "UpscaleModelLoader"):
+        defs[k] = json.loads(json.dumps(defs[k]))
+    defs["UltralyticsDetectorProvider"]["input"]["required"]["model_name"] = [["bbox/face_yolov8m.pt"], {}]
+    defs["UpscaleModelLoader"]["input"]["required"]["model_name"] = [["4x.pth"], {}]
+    from tests.fake_comfy import FACE_DETAILER
+    face = {"name": "FaceDetailer", "input": {"required": json.loads(json.dumps(FACE_DETAILER))},
+            "output": ["IMAGE", "IMAGE", "IMAGE", "MASK", "DETAILER_PIPE", "IMAGE"]}
+    face["input"]["required"]["sampler_name"] = [["euler"], {}]
+    face["input"]["required"]["scheduler"] = [["simple"], {}]
+    defs["FaceDetailer"] = face
+    src = samples.graph(ckpt="base.safetensors", loras=(), sampler="euler", scheduler="simple")
+    steps = {"face": {"detector": "bbox/face_yolov8m.pt"}, "textures": {"upscaler": "4x.pth", "scale": 1.5}, "upscale": {"upscaler": "4x.pth", "scale": 2.0}}
+    for kind in ("face", "textures", "all", ["face", "textures", "upscale"]):
+        g = enhance.build(src, kind, "in.png", (832, 1216), {"steps": steps}, {"FaceDetailer": face})
+        assert check(g, defs.get) == [], kind

@@ -1,0 +1,191 @@
+"""ComfyUI graphs (the API format: {id: {class_type, inputs}}), built and checked.
+
+Graph builds one: add() a node with its inputs, where an input is a value or another node's output (Out), and
+get back the node to wire into the next ones. Nothing else in the app writes node dicts or [id, slot] links
+by hand.
+
+check() reads a graph against ComfyUI's node definitions (GET /object_info/<node>), as ComfyUI itself does
+when a job is queued: a node it lacks (a custom node pack not installed), a required input missing, an output
+wired into an input of another type, a file that isn't there, a number out of range. Run before anything is
+sent, it says what's wrong in a few words, for every job at once, before the queue fills with failures.
+"""
+from __future__ import annotations
+
+import copy
+from dataclasses import dataclass
+from typing import Any, Callable
+
+Defs = Callable[[str], "dict | None"]  # a node's definition, None when ComfyUI doesn't have it (comfy.Client.node)
+
+# custom node packs: where a node ComfyUI lacks comes from
+PACKS = {
+    "FaceDetailer": "ComfyUI Impact Pack", "UltralyticsDetectorProvider": "ComfyUI Impact Subpack",
+    "UnetLoaderGGUF": "ComfyUI-GGUF", "CLIPLoaderGGUF": "ComfyUI-GGUF", "DualCLIPLoaderGGUF": "ComfyUI-GGUF",
+    "IPAdapterAdvanced": "ComfyUI IPAdapter plus", "IPAdapterFaceID": "ComfyUI IPAdapter plus",
+    "IPAdapterUnifiedLoader": "ComfyUI IPAdapter plus", "IPAdapterUnifiedLoaderFaceID": "ComfyUI IPAdapter plus",
+    "PrepImageForClipVision": "ComfyUI IPAdapter plus", "OpenposePreprocessor": "ComfyUI ControlNet Aux",
+}
+
+
+def is_link(v: Any) -> bool:
+    return isinstance(v, list) and len(v) == 2 and isinstance(v[0], (str, int)) and isinstance(v[1], int)
+
+
+@dataclass(frozen=True)
+class Out:
+    """One output of a node: what an input is wired to."""
+    node: str
+    index: int = 0
+
+    def link(self) -> list:
+        return [self.node, self.index]
+
+    @staticmethod
+    def of(link: list) -> "Out":
+        return Out(str(link[0]), int(link[1]))
+
+
+class Node:
+    def __init__(self, graph: "Graph", nid: str):
+        self.graph, self.id = graph, nid
+
+    @property
+    def class_type(self) -> str:
+        return self.graph.nodes[self.id]["class_type"]
+
+    @property
+    def inputs(self) -> dict:
+        return self.graph.nodes[self.id]["inputs"]
+
+    def __getitem__(self, index: int) -> Out:
+        return Out(self.id, index)
+
+    def set(self, **inputs) -> "Node":
+        self.inputs.update({k: _value(v) for k, v in inputs.items()})
+        return self
+
+
+def _value(v: Any) -> Any:
+    return v.link() if isinstance(v, Out) else v[0].link() if isinstance(v, Node) else v
+
+
+class Graph:
+    """A graph being built (a copy of `nodes`, which stays as it was)."""
+
+    def __init__(self, nodes: dict | None = None):
+        self.nodes: dict = copy.deepcopy(nodes or {})
+
+    def add(self, class_type: str, **inputs) -> Node:
+        """A new node; an input given a Node is wired to its first output."""
+        nid = str(max([int(k) for k in self.nodes if str(k).isdigit()] + [0]) + 1)
+        self.nodes[nid] = {"class_type": class_type, "inputs": {k: _value(v) for k, v in inputs.items()}}
+        return Node(self, nid)
+
+    def node(self, nid: str | int) -> Node:
+        return Node(self, str(nid))
+
+    def find(self, class_type: str) -> list[Node]:
+        return [Node(self, k) for k, n in self.nodes.items() if n.get("class_type") == class_type]
+
+    def rewire(self, old: Out, new: Out | list) -> None:
+        """Every input wired to `old` gets `new` instead."""
+        for n in self.nodes.values():
+            for k, v in n.get("inputs", {}).items():
+                if is_link(v) and str(v[0]) == old.node and v[1] == old.index:
+                    n["inputs"][k] = _value(new) if not isinstance(new, list) else list(new)
+
+    def remove(self, nid: str) -> None:
+        del self.nodes[str(nid)]
+
+    def keep(self, out: Node) -> "Graph":
+        """Only the nodes this one needs."""
+        need, todo = set(), [out.id]
+        while todo:
+            nid = todo.pop()
+            if nid in need or nid not in self.nodes:
+                continue
+            need.add(nid)
+            todo += [str(v[0]) for v in self.nodes[nid].get("inputs", {}).values() if is_link(v)]
+        self.nodes = {k: v for k, v in self.nodes.items() if k in need}
+        return self
+
+    def api(self) -> dict:
+        """The graph as ComfyUI takes it (POST /prompt)."""
+        return self.nodes
+
+
+# ---------------------------------------------------------------- checking
+def _spec(d: dict, name: str) -> tuple[list | None, bool]:
+    """An input's spec in a definition, and whether it's required."""
+    for part, req in (("required", True), ("optional", False)):
+        s = (d.get("input", {}).get(part) or {}).get(name)
+        if s is not None:
+            return s, req
+    return None, False
+
+
+def _options(spec: list) -> list | None:
+    first = spec[0] if spec else None
+    if isinstance(first, list):
+        return first
+    if first == "COMBO" and len(spec) > 1 and isinstance(spec[1], dict):
+        return list(spec[1].get("options") or [])
+    return None
+
+
+def _types(t: Any) -> set[str]:
+    return {x.strip() for x in str(t).split(",")} if isinstance(t, str) else set()
+
+
+def _title(nid: str, n: dict) -> str:
+    t = (n.get("_meta") or {}).get("title") or n.get("class_type")
+    return f"{t} ({nid})"
+
+
+def check(graph: dict, defs: Defs) -> list[str]:
+    """What ComfyUI would refuse in this graph, in a few words each (none: fine)."""
+    out, seen = [], {}
+    get = lambda c: seen[c] if c in seen else seen.setdefault(c, defs(c))  # noqa: E731
+    for nid, n in graph.items():
+        cls = n.get("class_type", "")
+        d = get(cls)
+        if d is None:
+            pack = PACKS.get(cls)
+            out.append(f"ComfyUI lacks the node {cls}" + (f" ({pack})" if pack else ""))
+            continue
+        inputs = n.get("inputs", {})
+        for k in d.get("input", {}).get("required") or {}:
+            if k not in inputs:  # a default doesn't stand in: ComfyUI wants every required input given
+                out.append(f"{_title(nid, n)}: needs {k}")
+        for k, v in inputs.items():
+            spec, _ = _spec(d, k)
+            if spec is None:
+                continue  # a widget ComfyUI ignores, or one of a node's dynamic inputs
+            want = spec[0] if spec else None
+            if is_link(v):
+                src = graph.get(str(v[0]))
+                if src is None:
+                    out.append(f"{_title(nid, n)}: {k} is wired to a node that isn't there")
+                    continue
+                sd = get(src.get("class_type", ""))
+                outs = (sd or {}).get("output") or []
+                if sd is not None and int(v[1]) >= len(outs):
+                    out.append(f"{_title(nid, n)}: {k} is wired to an output {_title(str(v[0]), src)} doesn't have")
+                    continue
+                got = outs[int(v[1])] if sd is not None else None
+                if isinstance(want, str) and isinstance(got, str) and "*" not in (want, got) and not (_types(want) & _types(got)):
+                    out.append(f"{_title(nid, n)}: {k} gets {got}, wants {want}")
+                continue
+            opts = _options(spec)
+            if opts is not None:
+                if v not in opts and str(v) not in [str(o) for o in opts]:
+                    out.append(f"{_title(nid, n)}: {k} {v} isn't in ComfyUI" if isinstance(v, str) and "." in v
+                               else f"{_title(nid, n)}: {k} can't be {v}")
+                continue
+            o = spec[1] if len(spec) > 1 and isinstance(spec[1], dict) else {}
+            if want in ("INT", "FLOAT") and isinstance(v, (int, float)) and not isinstance(v, bool):
+                if o.get("min") is not None and v < o["min"]:
+                    out.append(f"{_title(nid, n)}: {k} {v} is below {o['min']}")
+                if o.get("max") is not None and v > o["max"]:
+                    out.append(f"{_title(nid, n)}: {k} {v} is above {o['max']}")
+    return list(dict.fromkeys(out))
