@@ -62,3 +62,7 @@
 .subgraphNode { border-style: double; border-width: 3px; }
 .ioNode { min-width: 150px; background: #161b23; border-style: dashed; }
 .crumbs { display: inline-flex; align-items: center; gap: 4px; color: var(--mantine-color-text); white-space: nowrap; }
+.missing { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 18px; align-items: center;
+  padding: 6px 12px; border-radius: 8px; background: rgba(60, 44, 10, .92); border: 1px solid #6a5420; color: #f2dfae; font-size: 13px; }
+.missing > span { display: inline-flex; gap: 6px; align-items: center; }
+.typesCell { color: var(--cs-muted); font-size: 12px; }

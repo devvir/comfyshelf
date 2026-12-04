@@ -16,6 +16,7 @@ import { download, openFile, openImage, openNew, openSaved, pickFile, run, save,
 import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleMode } from './menus';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
+import { MissingBar } from './Missing';
 import { canvas, commit, edit, graph, prepared, redo, undo, useCanvas, useGraph } from './store';
 import { addIO, definitions, graphAt, withGraph } from './subgraph';
 import s from './Canvas.module.css';
@@ -194,6 +195,7 @@ function Flow() {
       <Controls showInteractive={false} />
       <MiniMap position="top-right" pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />
     </ReactFlow>
+    <MissingBar />
     {!wf.nodes.length && <div className={s.empty}><span className="muted">Empty workflow</span>
       <Button onClick={() => addNodeAt(rf.screenToFlowPosition(center(wrap.current)))}>Add node</Button></div>}
   </div>;

@@ -61,6 +61,17 @@ export const useWorkflowFiles = (enabled: boolean) => useQuery({ queryKey: ['wor
 // the canvas: the engine's nodes (with the widgets the page makes for each) and its saved workflows
 export const useCanvasNodes = () => useQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
 export const useCanvasWorkflows = (enabled: boolean) => useQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')), enabled, staleTime: 0 });
+// the Manager: the engine's release and packs, the builder, catalogues, downloads
+export const useEngine = (building: boolean) => useQuery({ queryKey: ['engine'], queryFn: () => ok(client.GET('/api/manager/engine')), refetchInterval: building ? 3000 : 15_000, staleTime: 0 });
+export const useBuild = () => useQuery({ queryKey: ['build'], queryFn: () => ok(client.GET('/api/manager/build')),
+  refetchInterval: q => q.state.data?.running ? 1500 : 10_000, staleTime: 0, retry: false });
+export const usePackCatalog = (q: string) => useQuery({ queryKey: ['pack-catalog', q], queryFn: () => ok(client.GET('/api/manager/catalog', { params: { query: { q } } })),
+  placeholderData: keepPreviousData, staleTime: 60_000 });
+export const useModelCatalog = (q: string) => useQuery({ queryKey: ['model-catalog', q], queryFn: () => ok(client.GET('/api/manager/models', { params: { query: { q } } })),
+  placeholderData: keepPreviousData, staleTime: 60_000 });
+export const useDownloads = () => useQuery({ queryKey: ['downloads'], queryFn: () => ok(client.GET('/api/manager/downloads')),
+  refetchInterval: q => q.state.data?.some(d => d.state === 'downloading' || d.state === 'queued') ? 1000 : 10_000, staleTime: 0 });
+export const useReleases = (on: boolean) => useQuery({ queryKey: ['releases'], queryFn: () => ok(client.GET('/api/manager/comfyui/releases')), enabled: on, staleTime: 600_000 });
 export const usePrompts = () => useQuery({ queryKey: ['prompts'], queryFn: () => ok(client.GET('/api/prompts')) });
 
 export const useGenTemplate = (p: TemplateQuery | null) => useQuery({

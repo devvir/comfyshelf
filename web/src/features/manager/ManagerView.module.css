@@ -1,0 +1,8 @@
+/* The Manager tab: lists of packs, models and downloads; the changes to apply. */
+.changes { margin: 4px 0 0; padding-left: 18px; }
+.actions { text-align: right; white-space: nowrap; width: 1%; }
+.desc { color: var(--cs-muted); font-size: 12px; max-width: 520px; }
+.found { margin-top: 10px; }
+.found[data-loading] { opacity: .6; }
+.progress { min-width: 220px; }
+.state { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }

@@ -101,3 +101,18 @@ test('a job file opens laid out, a widget is edited, and it runs on the engine',
   expect(wf.definitions.subgraphs[0].nodes.find((n: { type: string }) => n.type === 'KSampler').widgets_values).toContain(6);
   await request.post('/api/queue/cancel', { data: { ids: [prompt_id] } });  // the stand-in's queue holds still: leave it as found
 });
+
+test('a workflow needing nodes the engine lacks says so, and finds their pack', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menu').getByText('From file...').click();
+  const wf = { last_node_id: 1, last_link_id: 0, links: [], groups: [], version: 0.4, nodes: [
+    { id: 1, type: 'CM_IntToFloat', pos: [0, 0], size: [200, 60], flags: {}, order: 0, mode: 0, inputs: [], outputs: [{ name: 'FLOAT', type: 'FLOAT', links: [] }], properties: {} }] };
+  await (await chooser).setFiles({ name: 'needs.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wf)) });
+  await expect(page.getByText('node type missing')).toBeVisible();
+  await page.getByRole('button', { name: 'Find packs...' }).click();
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'ComfyMath' })).toBeVisible();
+}
+);
+

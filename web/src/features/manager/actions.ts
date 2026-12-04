@@ -1,0 +1,55 @@
+// What the Manager's controls do: packs added, removed, updated; ComfyUI's release; Apply (the engine rebuilt);
+// model downloads. Each refreshes what shows it.
+import { client, ok } from '../../api/client';
+import { queryClient } from '../../api/queries';
+import { ask, askText, toast, toastError } from '../../ui';
+
+const refresh = () => {
+  for (const k of ['engine', 'pack-catalog', 'build']) queryClient.invalidateQueries({ queryKey: [k] });
+};
+
+async function tryIt(fn: () => Promise<unknown>, done?: string) {
+  try { await fn(); if (done) toast(done); } catch (e) { toastError(e); }
+  refresh();
+}
+
+const short = (url: string) => url.replace(/^https?:\/\/(www\.)?github\.com\//, '');
+
+export const addPack = (url: string, note?: string) =>
+  tryIt(() => ok(client.POST('/api/manager/packs', { body: { url, note: note ?? null } })), `Added ${short(url)}: apply to load it`);
+
+export async function addPackByUrl() {
+  const url = await askText({ title: 'Add a node pack', action: 'Add', input: { label: 'Git URL', value: 'https://github.com/' } });
+  if (url && url !== 'https://github.com/') await addPack(url);
+}
+
+export async function removePack(url: string) {
+  if (await ask({ title: `Remove ${short(url)}?`, message: 'Its nodes go at the next apply.', action: 'Remove', danger: true }))
+    await tryIt(() => ok(client.DELETE('/api/manager/packs', { params: { query: { url } } })));
+}
+
+export const updatePack = (url: string) =>
+  tryIt(() => ok(client.POST('/api/manager/packs/update', { body: { url } })), `${short(url)} at its latest commit: apply to load it`);
+
+export const setRelease = (version: string) =>
+  tryIt(() => ok(client.PUT('/api/manager/comfyui', { body: { version } })), `ComfyUI ${version}: apply to use it`);
+
+export async function apply() {
+  if (!await ask({ title: 'Apply the changes?', message: 'The engine is rebuilt with them, then restarted (jobs running now are stopped).', action: 'Apply' })) return;
+  await tryIt(() => ok(client.POST('/api/manager/apply')));
+}
+
+export async function download(url: string, folder: string, filename?: string) {
+  try {
+    await ok(client.POST('/api/manager/downloads', { body: { url, folder, filename: filename || null } }));
+    toast(`Downloading ${filename || url.split('/').pop()?.split('?')[0]}`);
+  } catch (e) { toastError(e); }
+  queryClient.invalidateQueries({ queryKey: ['downloads'] });
+}
+
+export async function cancelDownload(id: string) {
+  try { await ok(client.DELETE('/api/manager/downloads/{did}', { params: { path: { did: id } } })); } catch (e) { toastError(e); }
+  queryClient.invalidateQueries({ queryKey: ['downloads'] });
+}
+
+export { short };

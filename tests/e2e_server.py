@@ -10,7 +10,58 @@ import time
 from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp(prefix="shelf-e2e-"))
-os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"), COMFYSHELF_STRICT_API="1")
+os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"), COMFYSHELF_STRICT_API="1", ENGINE_CONFIG=str(TMP / "engine"))
+SHA = "c" * 40
+
+
+def manager_world() -> None:
+    """The engine's config as ./comfyshelf makes it (built as set), ComfyUI-Manager's lists (a few made-up
+    entries, as if fetched today), and a builder that "builds" in a second."""
+    import json
+    import shutil
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    cfg = TMP / "engine"
+    (cfg / "built").mkdir(parents=True)
+    for d in (cfg, cfg / "built"):
+        (d / "comfyui.txt").write_text("v0.47.2\n")
+        (d / "packs.txt").write_text(f"# FaceDetailer\nhttps://github.com/ltdrdata/ComfyUI-Impact-Pack {SHA}\n")
+    cache = TMP / "data" / "manager"
+    cache.mkdir(parents=True)
+    (cache / "custom-node-list.json").write_text(json.dumps({"custom_nodes": [
+        {"title": "ComfyMath", "author": "evanspearman", "reference": "https://github.com/evanspearman/ComfyMath",
+         "files": ["https://github.com/evanspearman/ComfyMath"], "install_type": "git-clone", "description": "Math nodes"},
+        {"title": "ComfyUI Impact Pack", "author": "Dr.Lt.Data", "reference": "https://github.com/ltdrdata/ComfyUI-Impact-Pack",
+         "files": ["https://github.com/ltdrdata/ComfyUI-Impact-Pack"], "install_type": "git-clone", "description": "Detailers"}]}))
+    (cache / "extension-node-map.json").write_text(json.dumps({"https://github.com/evanspearman/ComfyMath": [["CM_IntToFloat"], {"title_aux": "ComfyMath"}]}))
+    (cache / "model-list.json").write_text(json.dumps({"models": [
+        {"name": "4x UltraSharp", "type": "upscale", "base": "upscale", "save_path": "default", "filename": "4x-UltraSharp.pth",
+         "url": "https://example.com/4x.pth", "size": "67MB", "description": "An upscaler"}]}))
+    state = {"running": False, "ok": None, "started": None, "finished": None, "step": None, "log": []}
+
+    class Builder(BaseHTTPRequestHandler):
+        def do_POST(self):
+            state.update(running=True, ok=None, step="building", log=["#1 building the engine"])
+
+            def done():
+                for f in ("comfyui.txt", "packs.txt"):
+                    shutil.copyfile(cfg / f, cfg / "built" / f)
+                state.update(running=False, ok=True, step=None, log=[*state["log"], "#2 done"])
+            threading.Timer(1.0, done).start()
+            self.send_response(202)
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(state).encode())
+
+        def log_message(self, *a):
+            pass
+    b = ThreadingHTTPServer(("127.0.0.1", 0), Builder)
+    threading.Thread(target=b.serve_forever, daemon=True).start()
+    os.environ["BUILDER_URL"] = f"http://127.0.0.1:{b.server_address[1]}"
 
 
 def main(port: int) -> None:
@@ -19,6 +70,7 @@ def main(port: int) -> None:
     from tests.fake_comfy import FakeComfy
     from tests.samples import make_demo
     make_demo(TMP / "images")
+    manager_world()
     old = time.time() - 3600
     for p in (TMP / "images").rglob("*.png"):
         os.utime(p, (old, old))
