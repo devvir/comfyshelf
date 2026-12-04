@@ -7,6 +7,7 @@
   reparse          re-read metadata from the graphs stored in the database (after parser updates)
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -32,9 +33,10 @@ def main(argv=None):
     cmd = a.cmd or "serve"
     if cmd == "serve":
         import uvicorn
-        # reloads itself when a file under app/ changes (the repo's app/ is mounted in Docker)
+        # RELOAD=1 (development): starts again when a file under app/ changes
+        reload = os.environ.get("RELOAD") == "1"
         uvicorn.run("app.web:app", host=s.host, port=s.port, log_level="info",
-                    reload=True, reload_dirs=[str(Path(__file__).parent)])
+                    reload=reload, reload_dirs=[str(Path(__file__).parent)] if reload else None)
     elif cmd == "scan":
         from .scanner import scan
         scan(s.scan_dirs, prefs.now().library.scan.skip)

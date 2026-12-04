@@ -51,3 +51,30 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: browser-test-results, path: web/test-results, retention-days: 7 }
+
+  images:
+    # the containers as they run on your machine: both images built, started with docker compose, and used
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: A ComfyUI folder with demo images
+        run: |
+          pip install pillow
+          python -m tests.samples /tmp/comfy/output
+          mkdir -p data
+          printf 'COMFYUI_DIR=/tmp/comfy\nDATA_DIR=./data\nPORT=8765\nAPI_PORT=8764\nPUID=%s\nPGID=%s\n' "$(id -u)" "$(id -g)" > .env
+      - run: docker compose up -d --build
+      - name: The page, and the API through it
+        run: |
+          web=http://127.0.0.1:8765
+          for i in $(seq 90); do curl -sf $web/api/jobs > /dev/null && break; sleep 2; done
+          curl -sf $web/ | grep -q 'id="root"'
+          curl -sf "$web$(curl -sf $web/ | grep -o '/assets/[^"]*\.js' | head -1)" > /dev/null
+          curl -sf $web/some/page/path | grep -q 'id="root"'   # the page's own paths come back to it
+          curl -s -X POST $web/api/jobs/scan || true   # unless the periodic scan started already
+          for i in $(seq 60); do curl -sf $web/api/jobs | grep -q '"running":false,"started":[0-9]' && break; sleep 2; done
+          curl -sf "$web/api/images?limit=1" > /tmp/page.json
+          python3 -c "import json; d = json.load(open('/tmp/page.json')); assert d['total'] >= 28, d; open('/tmp/thumb', 'w').write(d['items'][0]['thumb'])"
+          curl -sf "$web$(cat /tmp/thumb)" -o /tmp/t.webp && test -s /tmp/t.webp
+      - if: failure()
+        run: docker compose logs

@@ -1,0 +1,20 @@
+# The page on HOST:PORT; the API's routes passed on to API_URL (filled in when the container starts).
+server {
+    listen ${HOST}:${PORT};
+    root /usr/share/nginx/html;
+
+    location ~ ^/(api|file|thumb)/ {
+        proxy_pass ${API_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_buffering off;          # previews and job states as they come
+        proxy_read_timeout 300s;      # a long scan or move
+    }
+    location /assets/ {               # named by their content: kept for good
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}

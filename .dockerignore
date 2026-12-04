@@ -5,3 +5,6 @@ demo_images
 .git
 __pycache__
 .pytest_cache
+web
+.github
+tools

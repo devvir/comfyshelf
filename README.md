@@ -101,9 +101,9 @@ mkdir -p data             # so it is owned by you, not root
 docker compose up -d --build
 ```
 
-Open http://localhost:8765. Two containers: `comfyshelf` (the API: scanning, moving, the database, ComfyUI) and `web` (the page, served by Vite from `web/`, passing `/api` on to the API). Both use host networking, so they reach a ComfyUI that only listens on 127.0.0.1, and serve on 127.0.0.1 only.
+Open http://localhost:8765. Two containers, each built with everything it needs (what runs is what was built and tested): `comfyshelf` (the API: scanning, moving, the database, ComfyUI) and `web` (the page, built into its image and served by nginx, which passes `/api`, `/file` and `/thumb` on to the API). Both use host networking, so they reach a ComfyUI that only listens on 127.0.0.1, and serve on 127.0.0.1 only.
 
-**Updating:** `git pull`. Both containers run the code straight from the repo: the API restarts itself when a file in `app/` changes, and the page updates in place (hot reload) when one in `web/` does. A change to `web/package.json` needs `docker compose restart web` (it installs the new packages on start); one to `requirements.txt` or the Dockerfile, `docker compose up -d --build`. A restart stops a running scan or move; each file's move and database update happen together, so just start it again.
+**Updating:** `git pull && docker compose up -d --build`, whatever changed (code, packages, Dockerfiles). CI builds and runs both images on every push. A restart stops a running scan or move; each file's move and database update happen together, so just start it again.
 
 New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now). The move icon's **Preview** shows the plan in the log, **Move now** applies it; or let each scan move (Settings).
 
@@ -122,8 +122,8 @@ docker compose exec comfyshelf python -m app reparse   # re-read metadata from t
 ```bash
 python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 export COMFYUI_DIR=$HOME/ComfyUI APP_DATA_DIR=./data
-python -m app serve        # the API on 127.0.0.1:8764; or: scan, move --dry-run, move, undo BATCH
-cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765 (Node 20+)
+RELOAD=1 python -m app serve   # the API on 127.0.0.1:8764, restarting on code changes; or: scan, move --dry-run, move, undo BATCH
+cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot reload (Node 20+)
 ```
 
 ## How the pieces behave
