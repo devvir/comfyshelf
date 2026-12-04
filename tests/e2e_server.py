@@ -39,6 +39,10 @@ def manager_world(on_built=lambda packs: None) -> None:
                                                               "https://github.com/someone/Some-Nodes": [["SN_Thing"], {"title_aux": "Some Nodes"}]}))
     from app import manager
     manager.head_commit = lambda url, timeout=20: SHA  # no network: every repository is at SHA
+    from app import sources
+    for s in sources.ALL:  # and models are found in ComfyUI-Manager's list (the one above) only
+        if s.id != "comfyui-manager":
+            s.search = lambda q, limit: []
     (cache / "model-list.json").write_text(json.dumps({"models": [
         {"name": "4x UltraSharp", "type": "upscale", "base": "upscale", "save_path": "default", "filename": "4x-UltraSharp.pth",
          "url": "https://example.com/4x.pth", "size": "67MB", "description": "An upscaler"}]}))

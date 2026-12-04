@@ -149,7 +149,7 @@ test('a missing model: one you have used instead, or one found and downloaded', 
   await expect(gone).toBeHidden();
   await dialog.getByRole('row').filter({ hasText: 'other.safetensors' }).getByRole('button', { name: 'Find...' }).click();
   await dialog.getByLabel('Search models').fill('ultrasharp');
-  await dialog.getByRole('row').filter({ hasText: '4x UltraSharp' }).getByRole('button', { name: 'Use' }).click();
+  await dialog.getByRole('row').filter({ hasText: '4x UltraSharp' }).last().getByRole('button', { name: 'Use' }).click();  // its own row (in the search's table)
   await expect(dialog.getByText('4x-UltraSharp.pth')).toBeVisible();  // the workflow uses it now; downloading
 });
 
