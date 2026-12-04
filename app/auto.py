@@ -215,14 +215,7 @@ def preview(c, last: int = 200) -> dict:
     return out
 
 
-def start(client_of) -> None:
+def worker(client_of):
     """Look every few seconds while the server runs (client_of: the ComfyUI client now, as its address may change)."""
-    def loop():
-        while True:
-            time.sleep(TICK)
-            try:
-                tick(db.connect(), client_of())
-            except Exception:
-                log.exception("automatic enhancement")
-
-    threading.Thread(target=loop, daemon=True, name="auto-enhance").start()
+    from .workers import Loop
+    return Loop("auto-enhance", TICK, lambda: tick(db.connect(), client_of()))

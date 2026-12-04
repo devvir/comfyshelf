@@ -6,21 +6,21 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import auto, context, jobs, prefs, scores
+from . import auto, context, jobs, prefs, scores, workers
 from .routes import auto as auto_routes, comfy, filters, images, jobs as job_routes, models, names, prefs as pref_routes, queue as queue_routes
+
+workers.register(context.monitor, jobs.periodic(context.settings), scores.worker(context.settings),
+                 auto.worker(lambda: context.comfy_client))
+
 
 @asynccontextmanager
 async def lifespan(_app):
-    jobs.auto_loop(context.settings)
-    context.monitor.start()
-    scores.start(context.settings)
-    auto.start(lambda: context.comfy_client)
+    workers.start_all()
     yield
-    scores.stop()
-    context.monitor.stop()
+    workers.stop_all()
 
 
-prefs.on(("scores", "score_threads"), lambda _: (scores.stop(), scores.start(context.settings)))
+prefs.on(("scores", "score_threads"), lambda _: workers.get("scores").restart())
 app = FastAPI(title="ComfyShelf", lifespan=lifespan)
 # ComfyUI's page downloads what's dragged from here onto its canvas (an image, a job's workflow)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])

@@ -61,15 +61,15 @@ def after_scan() -> str:
     return "scan+move" if prefs.get("auto_move") else "scan"
 
 
-def auto_loop(settings: Settings) -> None:
-    """Scan every N minutes (the setting, read as it goes) while the web server runs."""
-    def loop():
-        last = 0.0
-        while True:
-            every = prefs.get("auto_scan_minutes")
-            if every > 0 and time.time() - last >= every * 60:
-                last = time.time()
-                start(after_scan(), settings, auto=True)
-            time.sleep(5)
+def periodic(settings: Settings):
+    """The scan every N minutes (the setting, read as it goes) while the server runs."""
+    from .workers import Loop
+    last = [0.0]
 
-    threading.Thread(target=loop, daemon=True, name="auto-scan").start()
+    def tick():
+        every = prefs.get("auto_scan_minutes")
+        if every > 0 and time.time() - last[0] >= every * 60:
+            last[0] = time.time()
+            start(after_scan(), settings, auto=True)
+
+    return Loop("auto-scan", 5, tick)

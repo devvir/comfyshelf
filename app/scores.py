@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import logging
 import os
-import subprocess
 import sys
 import time
 import urllib.request
@@ -132,26 +131,12 @@ def work(db_path: str, models_dir: str, threads: int) -> None:
             time.sleep(600)
 
 
-_proc: subprocess.Popen | None = None
-
-
-def start(settings) -> None:
-    """Its own Python process (python -m app.scores), so torch never loads in the web server."""
-    global _proc
+def worker(settings):
+    """Its own Python process (python -m app.scores), so torch never loads in the web server; while scores are on."""
     from . import prefs
-    if not prefs.get("scores"):
-        return
-    _proc = subprocess.Popen([sys.executable, "-m", "app.scores", str(settings.db_path), str(settings.models_dir), str(prefs.get("score_threads"))],
-                             cwd=Path(__file__).resolve().parent.parent)
-
-
-def stop() -> None:
-    if _proc and _proc.poll() is None:
-        _proc.terminate()
-        try:
-            _proc.wait(5)
-        except subprocess.TimeoutExpired:
-            _proc.kill()
+    from .workers import Process
+    return Process("scores", "app.scores", lambda: [str(settings.db_path), str(settings.models_dir), str(prefs.get("score_threads"))],
+                   enabled=lambda: bool(prefs.get("scores")))
 
 
 if __name__ == "__main__":

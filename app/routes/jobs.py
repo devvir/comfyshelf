@@ -1,9 +1,9 @@
-"""Scan and move, run in the background."""
+"""Scan and move, run in the background; how every background worker is doing."""
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from .. import jobs
+from .. import jobs, workers
 from ..context import rel, settings
 
 router = APIRouter()
@@ -25,3 +25,8 @@ def job_state():
         s["result"] = {k: v for k, v in s["result"].items() if k != "plan"} | {"plan_preview": [
             {"src": rel(m["src"]), "dst": rel(m["dst"])} for m in s["result"]["plan"][:300]]}
     return s | {"log": list(jobs.log_lines)[-120:]}
+
+
+@router.get("/api/workers")
+def worker_state():
+    return workers.status()

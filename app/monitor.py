@@ -19,6 +19,8 @@ FORMATS = {1: "image/jpeg", 2: "image/png"}
 
 
 class Monitor:
+    name = "monitor"
+
     def __init__(self, url: str, client_id: str, ws_url: str | None = None):
         self.client_id = client_id
         self.ws_url = (ws_url or self._ws(url)) + f"?clientId={client_id}"
@@ -39,13 +41,21 @@ class Monitor:
         self.ws_url = self._ws(url) + f"?clientId={self.client_id}"
         self._moved.set()
 
-    def start(self) -> "Monitor":
-        threading.Thread(target=self._run, name="comfy-monitor", daemon=True).start()
-        return self
+    def start(self) -> None:
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, name="comfy-monitor", daemon=True)
+        self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
         self._moved.set()
+        if getattr(self, "_thread", None):
+            self._thread.join(10)
+
+    def status(self) -> dict:
+        with self.lock:
+            return {"name": self.name, "kind": "connection", "alive": bool(getattr(self, "_thread", None) and self._thread.is_alive()),
+                    "connected": self.connected, "error": self.error}
 
     def _run(self) -> None:
         wait = 1.0

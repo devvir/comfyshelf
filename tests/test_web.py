@@ -322,6 +322,7 @@ def test_live_task_over_websocket():
     """Tasks sent from here: node, step x/y and previews come from ComfyUI's websocket."""
     import app.web as web
     from app import comfy, context
+    from app import workers
     from app.monitor import Monitor
     from tests.fake_comfy import FakeComfy
     fc = FakeComfy(TMP / "images" / "output", run_seconds=1.6)
@@ -329,6 +330,7 @@ def test_live_task_over_websocket():
     url = f"http://127.0.0.1:{srv.server_address[1]}"
     context.comfy_client = comfy.Client(url, client_id="shelf-test")
     context.monitor = Monitor(url, "shelf-test", ws_url=f"ws://127.0.0.1:{ws.socket.getsockname()[1]}/ws")
+    workers.register(context.monitor)  # in place of the one the server registered
     try:
         with TestClient(web.app) as c:
             for _ in range(50):
@@ -476,3 +478,35 @@ def _categories(c):
     vals = [o["value"] for o in c.get("/api/facets").json()["prompt"]["items"]]
     assert "alias:people" in vals and "cat:people" not in vals
     c.put("/api/prompts", json={"hashes": [p["hash"] for p in ps], "alias": "group"})  # as the tests after this expect
+
+
+def test_workers_start_and_stop():
+    """Every background worker runs with the server, reports itself, and stops with it."""
+    import app.web as web
+    from app import workers
+    with TestClient(web.app) as c:
+        st = {w["name"]: w for w in c.get("/api/workers").json()}
+        assert {"monitor", "auto-scan", "scores", "auto-enhance"} <= set(st)
+        assert all(w["alive"] for n, w in st.items() if n != "scores")  # scores: off in tests
+    assert not any(w["alive"] for w in workers.status())
+
+
+def test_process_worker_restarts_and_stops(tmp_path):
+    """A worker process that ends on its own is started again; stopping it ends it."""
+    from app.workers import Process
+    p = Process("t", "http.server", lambda: ["0", "--bind", "127.0.0.1", "--directory", str(tmp_path)], pause=0.2)
+    p.start()
+    for _ in range(50):
+        if p.status()["alive"]:
+            break
+        time.sleep(0.1)
+    first = p.status()["pid"]
+    p._proc.kill()
+    for _ in range(100):
+        s = p.status()
+        if s["alive"] and s["pid"] != first:
+            break
+        time.sleep(0.1)
+    assert s["restarts"] == 1 and s["alive"]
+    p.stop()
+    assert not p.status()["alive"]
