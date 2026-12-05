@@ -25,6 +25,7 @@ export interface UiState {
   sort: string; thumb: number;
   // panels
   side: number; dw: number; mw: number; pvw: number;
+  dh: number;  // a phone: the side panel's picture, in % of the screen's height
   openCats: string[]; openGroups: string[]; openPromptGroups: string[];
   shutDetail: string[];                           // side panel groups closed
   modelsTab: 'denoisers' | 'loras' | 'others';
@@ -42,7 +43,7 @@ export const useUi = create<UiState>()(persist(set => ({
   f: {}, q: '', meta: 'with', starsby: '', seeds: '', made: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'new', thumb: 200,
-  side: 300, dw: 980, mw: 340, pvw: 300,
+  side: 300, dw: 980, mw: 340, pvw: 300, dh: 50,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
   modelsTab: 'denoisers', tool: '', tagmode: 'all',
   qq: '', qgroup: '', qsort: '', qdesc: false,

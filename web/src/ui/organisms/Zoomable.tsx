@@ -1,5 +1,6 @@
 // Zoom and pan for an image inside a box: wheel or trackpad pinch, touch pinch, drag to pan, and − + reset
-// in the corner (on hover). The view stays while the image's src changes (the live preview's frames).
+// in the corner (on hover). The view stays while the image's src changes (the live preview's frames). With
+// onSwipe, a finger swept across the image at its natural size reports its direction (the next or previous one).
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Button, IconButton } from '../atoms';
 import s from './Zoomable.module.css';
@@ -11,12 +12,14 @@ export interface ZoomApi { in: () => void; out: () => void; reset: () => void }
 
 interface Props extends React.HTMLAttributes<HTMLDivElement> {
   src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode;
+  onSwipe?: (to: 'left' | 'right') => void;  // one finger swept across, not zoomed in
   onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
 }
 const DBL_MS = 250, STILL = 4;  // ms to wait for a second click; px a click may move
+const SWIPE = 60;  // px across for a swipe, and twice as far across as down
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt = '', imgStyle, onImgLoad, onSingleClick, children, className, ...rest }, ref) {
-  const down = useRef<{ x: number; y: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, children, className, ...rest }, ref) {
+  const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
   const z = useRef({ s: 1, x: 0, y: 0 });
   const [pct, setPct] = useState('1×');
@@ -74,7 +77,16 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
     if (p.length < 2) return p[0] ? { x: p[0].x, y: p[0].y } : null;
     return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) };
   };
-  const up = (e: React.PointerEvent) => { if (!pts.current.delete(e.pointerId)) return; last.current = gesture(); if (!pts.current.size) setPanning(false); };
+  const up = (e: React.PointerEvent) => {
+    if (!pts.current.delete(e.pointerId)) return;
+    last.current = gesture();
+    if (pts.current.size) return;
+    setPanning(false);
+    const w = sweep.current; sweep.current = null;
+    if (!w || !onSwipe || e.type !== 'pointerup') return;
+    const dx = e.clientX - w.x, dy = e.clientY - w.y;
+    if (Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) onSwipe(dx < 0 ? 'left' : 'right');
+  };
 
   return (
     <div ref={box} className={`${s.box} ${className || ''}`} data-zoomed={zoomed || undefined} data-panning={panning || undefined} {...rest}
@@ -83,6 +95,8 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         if (!img.current || (e.target as Element).closest('[data-ztools], [data-nozoom]') || (e.pointerType === 'mouse' && e.button !== 0)) return;
         if (z.current.s === 1 && e.pointerType === 'mouse') return;  // nothing to pan; leaves clicks and double-clicks alone
         e.preventDefault();
+        // a swipe: one finger, at the natural size; a second finger or a zoom calls it off
+        sweep.current = !pts.current.size && z.current.s === 1 && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY } : null;
         pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         e.currentTarget.setPointerCapture(e.pointerId);
         setPanning(true);
@@ -94,6 +108,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         const g = gesture()!, l = last.current!, v = z.current;
         v.x += g.x - l.x; v.y += g.y - l.y;
         if (g.d && l.d) zoomAt(g.d / l.d, g.x, g.y); else apply();
+        if (v.s > 1) sweep.current = null;
         last.current = g;
       }}
       onPointerUp={up} onPointerCancel={up}

@@ -5,3 +5,7 @@
   border-left: 3px solid #5a6270; border-top: 3px solid #5a6270; border-top-left-radius: 12px;
 }
 .corner:hover, .corner:focus-visible, .corner[data-drag] { border-color: var(--cs-acc); outline: none; }
+.row { height: 16px; cursor: row-resize; touch-action: none; flex: none; background: var(--cs-panel); border-block: 1px solid var(--cs-line); display: grid; place-items: center; }
+.row::after { content: ''; width: 44px; height: 4px; border-radius: 2px; background: #5a6270; }
+.row:hover::after, .row:focus-visible::after, .row[data-drag]::after { background: var(--cs-acc); }
+.row:focus-visible { outline: none; }

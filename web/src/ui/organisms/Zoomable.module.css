@@ -8,4 +8,4 @@
 }
 .box:hover .tools, .tools:focus-within { opacity: 1; }
 .pct { font: 12px var(--cs-mono); color: #ccc; min-width: 34px; text-align: center; }
-@media (hover: none) { .tools { opacity: 1; } }
+@media (hover: none) { .tools { opacity: .75; } }  /* touch: always there, a little see-through */

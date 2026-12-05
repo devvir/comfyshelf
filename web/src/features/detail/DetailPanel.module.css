@@ -10,7 +10,8 @@
 .graph summary { cursor: pointer; color: var(--cs-muted); margin-top: 14px; }
 /* a phone: the whole screen, the picture above its details */
 @media (max-width: 48em) {
-  .panel { position: fixed; inset: 0; width: auto; max-width: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: 50dvh 0 auto; box-shadow: none; border: 0; }
+  .panel { position: fixed; inset: 0; width: auto; max-width: none; grid-template-columns: minmax(0, 1fr); box-shadow: none; border: 0; }
+  .nav { opacity: .75; }
   .edge { display: none; }
   .meta { padding: 12px 14px 40px; }
 }

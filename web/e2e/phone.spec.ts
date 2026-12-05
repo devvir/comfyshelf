@@ -31,6 +31,24 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   const panel = page.getByRole('complementary', { name: 'Image details' });
   await expect(panel).toBeVisible();
   expect((await panel.boundingBox())!.width).toBe(390);
+  // a finger swept left across the picture: the next image; right: back
+  const cdp = await page.context().newCDPSession(page);
+  const drag = async (x0: number, y0: number, x1: number, y1: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+    for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 5, y: y0 + (y1 - y0) * i / 5 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const shown = () => panel.locator('img').first().getAttribute('src');
+  const first = await shown();
+  await drag(300, 200, 80, 210);
+  await expect.poll(shown).not.toBe(first);
+  await drag(80, 200, 300, 210);
+  await expect.poll(shown).toBe(first);
+  // the bar between the picture and its details, dragged: the picture takes less of the screen
+  const grip = panel.getByRole('separator', { name: 'Resize details' });
+  const y0 = (await grip.boundingBox())!.y + 8;
+  await drag(195, y0, 195, y0 - 150);
+  await expect.poll(async () => Math.round((await grip.boundingBox())!.y + 8)).toBeLessThan(y0 - 120);
   await panel.getByRole('button', { name: 'Close' }).click();
   await expect(panel).toHaveCount(0);
   await bar.getByRole('tab', { name: 'Canvas' }).click();  // held back
