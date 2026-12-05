@@ -8,7 +8,7 @@ export const task = (t: string | null | undefined) => TASK[t ?? 'build'] ?? TASK
 export function BuildLog({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const { data: b } = useBuild();
   return <Dialog opened={opened} onClose={onClose} title={task(b?.task)[1]} subtitle={b?.running ? b.step ?? '' : b?.ok ? 'done' : b?.ok === false ? 'failed' : ''} size={900}>
-    <TextBlock maxHeight="65vh">{b?.log.length ? b.log.join('\n') : 'No build yet'}</TextBlock>
+    <TextBlock maxHeight="65vh" follow>{b?.log.length ? b.log.join('\n') : 'No build yet'}</TextBlock>
   </Dialog>;
 }
 

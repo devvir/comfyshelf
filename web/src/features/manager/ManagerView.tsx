@@ -156,7 +156,7 @@ function EngineLog({ opened, onClose }: { opened: boolean; onClose: () => void }
   const { data, error, refetch, isFetching } = useQuery({ queryKey: ['engine-log'], queryFn: () => ok(client.GET('/api/manager/engine-log')), enabled: opened, staleTime: 0 });
   return <Dialog opened={opened} onClose={onClose} title="Engine log" size={1000}>
     <Group mb="sm"><Button size="xs" loading={isFetching} onClick={() => refetch()}>Refresh</Button></Group>
-    <TextBlock maxHeight="65vh">{error ? String((error as Error).message) : data?.text.split('\n').slice(-600).join('\n') ?? ''}</TextBlock>
+    <TextBlock maxHeight="65vh" follow>{error ? String((error as Error).message) : data?.text.split('\n').slice(-600).join('\n') ?? ''}</TextBlock>
   </Dialog>;
 }
 

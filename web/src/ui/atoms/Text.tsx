@@ -1,6 +1,6 @@
 // Text pieces with one look each: a section's heading, a hint under a field, a tag beside a name, a block
 // of prompt text, inline code, a link, and a clickable bit of text.
-import { forwardRef } from 'react';
+import { forwardRef, useLayoutEffect, useRef } from 'react';
 import { Anchor, Code as MCode, Text, UnstyledButton } from '@mantine/core';
 import s from './atoms.module.css';
 
@@ -23,8 +23,12 @@ export function Tag({ children, tone = 'accent', title }: { children: React.Reac
 }
 
 /** A prompt, a graph: code font, kept as written, scrolls when long. */
-export function TextBlock({ children, maxHeight }: { children: React.ReactNode; maxHeight?: number | string }) {
-  return <div className={s.block} style={maxHeight ? { maxHeight } : undefined}>{children}</div>;
+/** follow: a log: kept scrolled to its end as lines come, unless scrolled up to read (then left where it is). */
+export function TextBlock({ children, maxHeight, follow }: { children: React.ReactNode; maxHeight?: number | string; follow?: boolean }) {
+  const el = useRef<HTMLDivElement>(null), atEnd = useRef(true);
+  useLayoutEffect(() => { if (follow && atEnd.current && el.current) el.current.scrollTop = el.current.scrollHeight; }, [follow, children]);
+  return <div ref={el} className={s.block} style={maxHeight ? { maxHeight } : undefined}
+    onScroll={follow ? e => { const d = e.currentTarget; atEnd.current = d.scrollHeight - d.scrollTop - d.clientHeight < 24; } : undefined}>{children}</div>;
 }
 
 export const Code = ({ children }: { children: React.ReactNode }) => <MCode>{children}</MCode>;
