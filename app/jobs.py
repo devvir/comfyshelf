@@ -46,7 +46,7 @@ def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
 
 def run_now(name: str, settings: Settings, **kw):
     quiet = lambda *_: None
-    scan = lambda: scanner.scan(settings.scan_dirs, prefs.now().library.scan.skip, log=_log, progress=_progress)
+    scan = lambda: scanner.scan(settings.scan_dirs, prefs.now().library.scan.skip, log=_log, progress=_progress, thumb_dir=settings.thumb_dir)
     move = lambda dry=False: mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age,
                                         dry_run=dry, log=_log, progress=_progress)
     if name == "scan":
@@ -56,7 +56,7 @@ def run_now(name: str, settings: Settings, **kw):
     if name == "scan+move":
         return {"scan": scan(), "move": move()}
     if name == "watch":  # the staging folder, every second, saying nothing: what arrived is indexed and filed
-        s = scanner.scan([settings.staging_dir], [], log=quiet, quick=True)
+        s = scanner.scan([settings.staging_dir], [], log=quiet, quick=True, thumb_dir=settings.thumb_dir)
         m = mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age, log=quiet) if s["new"] or s["moved"] else None
         return {"scan": s, "move": m}
     raise ValueError(name)

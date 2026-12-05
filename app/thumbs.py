@@ -1,0 +1,69 @@
+"""Thumbnails (448 px WebP, by content hash, in .shelf/app/thumbs): made when an image arrives, so the gallery
+never waits on a full-size decode; the ones the library had before are filled in by a quiet background pass."""
+from __future__ import annotations
+
+import logging
+import time
+from pathlib import Path
+
+from PIL import Image
+
+from . import db
+
+log = logging.getLogger(__name__)
+SIZE = 448
+
+
+def path_of(thumb_dir: Path, sha: str) -> Path:
+    return thumb_dir / sha[:2] / f"{sha}.webp"
+
+
+def make(thumb_dir: Path, image: Path, sha: str) -> Path:
+    """The thumbnail of this file, made now if it isn't there."""
+    t = path_of(thumb_dir, sha)
+    if not t.exists():
+        t.parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(image) as im:
+            im.draft("RGB", (SIZE * 2, SIZE * 2))  # JPEGs decode small; PNGs are read whole
+            im.thumbnail((SIZE, SIZE))
+            im.convert("RGB").save(t, "WEBP", quality=82)
+    return t
+
+
+def backfill(thumb_dir: Path, batch: int = 20) -> int:
+    """Some images without a thumbnail get one (newest first); how many were made. The pass remembers where it
+    got to (a setting), so one walk over the library suffices, and a new rescan starts another."""
+    c = db.connect()
+    before = db.get_setting(c, "thumbs_before")
+    rows = c.execute("SELECT id, path, sha256 FROM images WHERE missing != 1 AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?",
+                     (before, before, batch * 5)).fetchall()
+    made, last = 0, None
+    for r in rows:
+        last = r["id"]
+        if path_of(thumb_dir, r["sha256"]).exists():
+            continue
+        try:
+            make(thumb_dir, Path(r["path"]), r["sha256"])
+            made += 1
+        except Exception as e:  # a broken file: skipped, the page shows what it can
+            log.debug("no thumbnail for %s: %s", r["path"], e)
+        if made >= batch:
+            break
+    db.set_setting(c, "thumbs_before", str(last) if rows else "0")  # "0": the walk is done
+    c.commit()
+    return made
+
+
+def worker(settings):
+    """A quiet loop: a few thumbnails at a time while there are images without one; idle once the walk is done
+    (restarted by a full rescan, which resets the mark)."""
+    from .workers import Loop
+
+    def tick():
+        c = db.connect()
+        if db.get_setting(c, "thumbs_before") == "0":
+            return
+        if backfill(settings.thumb_dir) == 0:
+            time.sleep(0.2)
+
+    return Loop("thumbs", 0.5, tick)

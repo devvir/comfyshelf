@@ -9,10 +9,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
-from PIL import Image
 from pydantic import BaseModel, Field
 
-from .. import auto, comfymeta, context, db, facets, labels, naming, prefs
+from .. import auto, comfymeta, context, db, facets, labels, naming, prefs, thumbs
 from ..scanner import sha256_file
 from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_filter
@@ -239,10 +238,4 @@ def file(iid: int, v: str = "", name: str = ""):
 @router.get("/thumb/{iid}")
 def thumb(iid: int, v: str = ""):
     p, sha = _file(iid, v)
-    t = settings.thumb_dir / sha[:2] / f"{sha}.webp"
-    if not t.exists():
-        t.parent.mkdir(parents=True, exist_ok=True)
-        with Image.open(p) as im:
-            im.thumbnail((448, 448))
-            im.convert("RGB").save(t, "WEBP", quality=82)
-    return FileResponse(t, media_type="image/webp", headers=_cache(v))
+    return FileResponse(thumbs.make(settings.thumb_dir, p, sha), media_type="image/webp", headers=_cache(v))

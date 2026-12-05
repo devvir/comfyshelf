@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import comfymeta, db, labels, workflow
+from . import comfymeta, db, labels, thumbs, workflow
 
 IMAGE_EXT = (".png",)
 Log = Callable[[str], None]
@@ -59,7 +59,8 @@ def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | N
         return None, json.dumps(graph), w, h, f"parser error: {e!r}", sig
 
 
-def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None, quick: bool = False) -> dict:
+def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None, quick: bool = False,
+         thumb_dir: Path | None = None) -> dict:
     """quick: no look for files that disappeared (the watch of the staging folder, every second). A full scan
     walks everything under the roots and finds what went missing."""
     c = db.connect()
@@ -115,6 +116,11 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
             db.remember_prompt(c, meta)
             labels.arrived(c, sha, vals.get("prompt_hash"), sig)
+            if thumb_dir:
+                try:
+                    thumbs.make(thumb_dir, p, sha)
+                except Exception:  # a broken file: the page shows what it can
+                    pass
             stats["new"] += 1
             if err:
                 stats["errors"] += 1
@@ -129,6 +135,8 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
     c.commit()
     if not quick:
         stats["adopted"] = sum(adopt_trash(c, root / ".trash") for root in roots)
+        c.execute("DELETE FROM settings WHERE key = 'thumbs_before'")  # the thumbnail backfill walks the library again (what changed outside)
+        c.commit()
     stats["seconds"] = round(time.time() - t0, 1)
     log("scan done: " + ", ".join(f"{k}={v}" for k, v in stats.items()))
     return stats

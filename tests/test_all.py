@@ -332,3 +332,20 @@ def test_images_folder_moved(lib, tmp_path):
     c = db.connect()
     assert all(r[0].startswith(str(new)) for r in c.execute("SELECT path FROM images"))
     assert scanner.scan([new], [], log=lambda *_: None)["unchanged"] == 29
+
+
+def test_thumbnails_are_made_on_arrival_and_backfilled(lib, tmp_path):
+    from app import thumbs
+    tdir = tmp_path / "thumbs"
+    s = scanner.scan([lib], [], log=lambda *_: None, thumb_dir=tdir)
+    c = db.connect()
+    shas = [r[0] for r in c.execute("SELECT sha256 FROM images")]
+    assert s["new"] and all(thumbs.path_of(tdir, h).exists() for h in shas)  # each arrival got one
+    for h in shas[:3]:
+        thumbs.path_of(tdir, h).unlink()
+    scanner.scan([lib], [], log=lambda *_: None)  # a full rescan: the backfill walks again
+    n = 0
+    while db.get_setting(c, "thumbs_before") != "0":
+        n += thumbs.backfill(tdir, batch=2)
+    assert n == 3 and all(thumbs.path_of(tdir, h).exists() for h in shas)
+    assert thumbs.backfill(tdir) == 0  # done: nothing more
