@@ -1,7 +1,12 @@
 """Once only (temporary branch): what you gave the main shelf, brought into this one. Run on the machine, with
-both shelves in their folders:
+both shelves in their folders, from this shelf's folder:
 
     python3 tools/import_main.py /path/to/main/shelf [--dry-run]
+
+or without this branch checked out:
+
+    git fetch origin && git show origin/import-main:tools/import_main.py > /tmp/import_main.py
+    python3 /tmp/import_main.py /path/to/main/shelf
 
 Brings: prompt aliases (by prompt hash; this shelf's own aliases kept), model / LoRA / VAE / text encoder names,
 notes, your stars (by file content; the newer kept), and the automatic scores (so they aren't computed again).
@@ -28,7 +33,7 @@ def main(argv=None):
     ap.add_argument("main", type=Path, help="the main shelf's folder (its .env says where its data is)")
     ap.add_argument("--dry-run", action="store_true", help="count what would come, change nothing")
     a = ap.parse_args(argv)
-    here = Path(__file__).resolve().parent.parent
+    here = Path.cwd() if (Path.cwd() / "shelf").is_file() else Path(__file__).resolve().parent.parent  # this shelf: where you run it
     src, dst = data_dir(a.main.resolve(), "comfyshelf.sqlite"), data_dir(here, "shelf/comfyshelf.sqlite")
     for p in (src, dst):
         if not p.is_file():
