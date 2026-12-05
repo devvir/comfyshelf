@@ -1,0 +1,27 @@
+.window { display: flex; flex-direction: column; height: calc(100vh - 60px); }
+.bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #222832; flex-wrap: wrap; }
+.diffs { flex: 1; display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.stage { flex: 1; min-height: 0; position: relative; background: #0b0d11; }
+.split { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.single { position: absolute; inset: 0; }
+.single > .pane, .clip { position: absolute; inset: 0; }
+.clip > .pane { position: absolute; inset: 0; }
+.pane { position: relative; overflow: hidden; cursor: zoom-in; touch-action: none; user-select: none; }
+.pane[data-zoomed] { cursor: grab; }
+.pane[data-zoomed]:active { cursor: grabbing; }
+.layer { position: absolute; inset: 0; will-change: transform; }
+.img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.isolate .layer { isolation: isolate; }
+.label { position: absolute; top: 8px; left: 10px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .55); font-size: 12px; font-weight: 700; pointer-events: none; }
+.handle { position: absolute; top: 0; bottom: 0; width: 24px; margin-left: -12px; cursor: ew-resize; z-index: 3; touch-action: none; }
+.handle::before { content: ""; position: absolute; top: 0; bottom: 0; left: 11px; width: 2px; background: var(--cs-acc); box-shadow: 0 0 10px rgba(255, 170, 40, .6); }
+.handle::after { content: "⟷"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 30px; height: 30px; border-radius: 50%;
+  background: var(--cs-acc); color: #111; display: grid; place-items: center; font-size: 15px; font-weight: 700; }
+.cornerA, .cornerB { position: absolute; top: 8px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .55); font-size: 12px; font-weight: 700; pointer-events: none; z-index: 2; }
+.cornerA { left: 10px; } .cornerB { right: 10px; }
+.gain { display: inline-flex; align-items: center; gap: 8px; }
+.picker { padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.thumb { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 8px; border: 1px solid #2a303a; background: #161b23; text-align: left; }
+.thumb:hover { border-color: var(--cs-acc); }
+.thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 5px; }

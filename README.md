@@ -114,6 +114,13 @@ ComfyUI's (narrowed to what runs here, by kind, most used first, with their mode
 (Export > Save as template); opening one offers what it lacks at once. Jobs are made as ComfyUI's page makes them; CI checks that against the page
 itself, on its own test workflows and every node's widgets.
 
+### Comparing two images
+
+Select two and press Compare (the selection bar, or the menu's "Compare these 2"), or "Compare with..." on one and
+pick the other: the same prompt's images first, or what the gallery shows. Side by side (zoom or pan one and both
+follow), a slider (before and after), or the difference (black where they're the same, a gain for small changes).
+The settings that differ (seed, steps, model...) are listed; Swap, Another B, zoom and Fit are in the bar.
+
 ### The Tools tab
 
 Tools work on your things; Settings (the gear) are taste and don't depend on what you have. Tools, in a sidebar:
@@ -256,6 +263,7 @@ If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder
 | To add | Write |
 |---|---|
 | A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
+| A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
 | A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
 | A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
 | An API area | `app/routes/<name>.py` with a `router`; `app/web.py` includes every module there |

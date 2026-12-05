@@ -1,4 +1,5 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
+import { compareWith } from '../compare/CompareWindow';
 import { useEffect, useRef, useState } from 'react';
 import { Group } from '@mantine/core';
 import { useUi } from '../../store/ui';
@@ -59,6 +60,7 @@ export function GalleryView() {
         {g.total > g.size && <Group justify="center" mt="lg"><Pager total={g.total} size={g.size} /></Group>}
       </div>
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
+        ...(sel.length === 2 ? [{ label: 'Compare', run: () => compareWith(sel[0], sel[1]) }] : []),
         { label: 'Name prompts...', run: () => nameImages(sel) },
         { label: 'Delete...', danger: true, run: () => deleteImages(sel) },
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),

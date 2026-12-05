@@ -11,6 +11,7 @@ import { DetailPanel } from './features/detail/DetailPanel';
 import { LivePreview } from './features/preview/LivePreview';
 import { NewTask } from './features/gen/NewTask';
 import { Enhance } from './features/enhance/Enhance';
+import { CompareWindow } from './features/compare/CompareWindow';
 import { Settings } from './features/settings/Settings';
 import { AliasDialog } from './features/names/AliasDialog';
 import { ListModal } from './features/gallery/ListModal';
@@ -32,6 +33,7 @@ export function App() {
       <LogDrawer />
       <ErrorBoundary name="New task"><NewTask /></ErrorBoundary>
       <ErrorBoundary name="Enhance"><Enhance /></ErrorBoundary>
+      <ErrorBoundary name="Compare"><CompareWindow /></ErrorBoundary>
       <ErrorBoundary name="Settings"><Settings /></ErrorBoundary>
       <AliasDialog />
       <ListModal />

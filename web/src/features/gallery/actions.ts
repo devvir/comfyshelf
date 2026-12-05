@@ -1,5 +1,6 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
+import { compareWith } from '../compare/CompareWindow';
 import { client, ok } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
@@ -150,6 +151,9 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
         { label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
       '-');
   }
+  const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
+  E.push(other ? { label: 'Compare these 2', title: 'Side by side, slider, difference', run: () => compareWith(it, other) }
+    : { label: 'Compare with...', title: 'Pick the other: the same prompt first', run: () => compareWith(it) }, '-');
   E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
     ...(it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },

@@ -93,3 +93,35 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
   const q = await (await request.get('/api/queue')).json();
   await request.post('/api/queue/cancel', { data: { ids: q.ids } });  // empty again
 });
+
+test('two images compared: side by side, slider, difference; the other picked from the same prompt', async ({ page }) => {
+  await cards(page).nth(0).click({ modifiers: ['Control'] });
+  await cards(page).nth(1).click({ modifiers: ['Control'] });
+  await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Compare' }).click();
+  const win = page.getByRole('dialog', { name: 'Compare' });
+  await expect(win.getByRole('img', { name: 'A', exact: true })).toBeVisible();
+  await expect(win.getByRole('img', { name: 'B', exact: true })).toBeVisible();
+  await expect(win.getByText(/^[\w ]+: .+ → .+$/).first()).toBeVisible();  // what differs
+  const stage = win.getByRole('img', { name: 'A', exact: true });
+  await stage.hover();
+  await page.mouse.wheel(0, -400);  // zoom one: both zoom
+  const scale = (name: string) => win.getByRole('img', { name, exact: true }).evaluate(el => getComputedStyle(el.parentElement!).transform);
+  expect(await scale('A')).not.toBe('none');
+  expect(await scale('A')).toBe(await scale('B'));
+  await win.getByText('Slider').click();
+  const handle = win.getByRole('slider', { name: 'A and B' });
+  await handle.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(handle).toHaveAttribute('aria-valuenow', '45');
+  await win.getByText('Difference').click();
+  await expect(win.getByRole('img', { name: 'A − B' })).toBeVisible();
+  await win.getByRole('button', { name: 'Another B...' }).click();
+  await expect(win.getByText('Compare with...')).toBeVisible();
+  await win.locator('img[src*="/thumb/"]').first().click();  // the same prompt's
+  await expect(win.getByRole('img', { name: 'A − B' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await cards(page).nth(2).click({ button: 'right' });  // from one image: pick the other first
+  await menu(page).getByText('Compare with...').click();
+  await expect(win.getByText('Compare with...')).toBeVisible();
+  await page.keyboard.press('Escape');
+});
