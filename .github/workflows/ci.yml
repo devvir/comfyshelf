@@ -20,6 +20,16 @@ jobs:
         with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements.txt }
       - run: sed '/open_clip/d' requirements.txt > /tmp/req.txt && pip install -r /tmp/req.txt pytest httpx  # the scorer (torch) isn't needed to test
       - run: python -m pytest -q
+      - name: The model sources answer as their readers expect (live Hugging Face, Civitai; a hint, not a gate)
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          from app.sources import civitai, huggingface
+          for s, q in ((huggingface, "flux lora"), (civitai, "juggernaut")):
+              found = s.search(q, 5)
+              print(s.__name__, [(f.filename, f.folder, f.base, f.size) for f in found])
+              assert found and all(f.url.startswith("https://") and f.filename for f in found), s.__name__
+          PY
 
   page:
     runs-on: ubuntu-latest
