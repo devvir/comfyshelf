@@ -196,6 +196,7 @@ test('variations stack into one card: stacked by CFG, fanned on hover, opened on
   await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();  // the picker closed (clicking on while it fades reopens it)
   const stacks = page.locator('button[title*=" variations: "]');
   await expect(stacks.first()).toBeVisible();
   const n = Number(await stacks.first().textContent());  // CFG values of one seed, model and prompt

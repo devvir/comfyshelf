@@ -13,7 +13,7 @@ const ARROWS: Record<string, 'left' | 'right' | 'up' | 'down'> = { ArrowLeft: 'l
 const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable]');
 
 /** A dropdown (a select's list, a popover) is open: its keys are its own. */
-const dropdownOpen = () => [...document.querySelectorAll('.mantine-Popover-dropdown')].some(e => e.checkVisibility());
+const dropdownOpen = () => [...document.querySelectorAll('.mantine-Popover-dropdown:not([role=tooltip])')].some(e => e.checkVisibility());  // a tooltip (the same markup) takes no keys
 
 /** The gallery's layer (one Z value of every stack) up or down; past the ends: all the stacks as they are. */
 export function stepLayer(dir: 1 | -1) {
