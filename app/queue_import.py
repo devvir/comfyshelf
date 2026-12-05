@@ -3,17 +3,44 @@ Manager extension, whichever has them) queued on the engine here, in their order
 there changes: clear it there once they're here.
 
 A job the engine can't take (a node it lacks: its pack isn't installed yet) is counted with the reason, so the
-packs can be installed and the import run again (jobs already brought in are skipped: by their prompt id)."""
+packs can be installed and the import run again: jobs already brought in are skipped, by their prompt id (kept in
+the data folder, so a restart in between doesn't bring them twice)."""
 from __future__ import annotations
 
+import hashlib
+import json
 import threading
 from collections import Counter
+from pathlib import Path
 
 from . import comfy
 
 state = {"running": False, "done": 0, "total": 0, "added": 0, "skipped": 0, "failed": 0, "reasons": {}, "error": None}
 _lock = threading.Lock()
-_brought: set[str] = set()   # source prompt ids already queued here (this run of the app)
+_brought: set[str] | None = None   # source prompt ids already queued here (read from the data folder once)
+
+
+def _file() -> Path:
+    from . import context
+    return context.settings.data_dir / "queue-import.json"
+
+
+def brought() -> set[str]:
+    global _brought
+    if _brought is None:
+        try:
+            _brought = set(json.loads(_file().read_text()))
+        except (OSError, ValueError):
+            _brought = set()
+    return _brought
+
+
+def _keep() -> None:
+    f = _file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(sorted(brought())))
+    tmp.replace(f)
 
 
 def _source(url: str) -> comfy.Client:
@@ -37,15 +64,27 @@ def _jobs(url: str, source: str) -> list:
     return sorted((c.get("/queue") or {}).get("queue_pending") or [], key=lambda it: it[0] if isinstance(it, list) and it else 0)
 
 
+def _digest(graph: dict) -> str:
+    return hashlib.sha1(json.dumps(graph, sort_keys=True).encode()).hexdigest()
+
+
+def _waiting_here(engine: comfy.Client) -> set[str]:
+    """The jobs the engine here has waiting or running, by content: one brought before (by an earlier version, or
+    whose id was lost) isn't queued twice."""
+    running, pending = engine.queue_items()
+    return {_digest(it[2]) for it in [*running, *pending] if isinstance(it, (list, tuple)) and len(it) > 2 and isinstance(it[2], dict)}
+
+
 def _bring(url: str, source: str, engine: comfy.Client) -> None:
     reasons: Counter = Counter()
     try:
+        here = _waiting_here(engine)
         jobs = [j for j in _jobs(url, source) if isinstance(j, (list, tuple)) and len(j) > 2 and isinstance(j[2], dict)]
         state["total"] = len(jobs)
         for j in jobs:
             pid, graph = str(j[1]), j[2]
             extra = dict(j[3]) if len(j) > 3 and isinstance(j[3], dict) else {}
-            if pid in _brought:
+            if pid in brought() or _digest(graph) in here:
                 state["skipped"] += 1
             else:
                 extra.pop("client_id", None)
@@ -53,8 +92,10 @@ def _bring(url: str, source: str, engine: comfy.Client) -> None:
                     r = engine._req("POST", "/prompt", {"prompt": graph, "client_id": engine.client_id, "extra_data": {"preview_method": "auto", **extra}})
                     if r and r.get("node_errors"):
                         raise comfy.ComfyError(comfy.describe_error(r))
-                    _brought.add(pid)
+                    brought().add(pid)
                     state["added"] += 1
+                    if state["added"] % 50 == 0:
+                        _keep()
                 except comfy.ComfyError as e:
                     state["failed"] += 1
                     reasons[str(e)[:160]] += 1
@@ -63,6 +104,7 @@ def _bring(url: str, source: str, engine: comfy.Client) -> None:
     except comfy.ComfyError as e:
         state["error"] = str(e)
     finally:
+        _keep()
         state["running"] = False
         engine.forget()
 
