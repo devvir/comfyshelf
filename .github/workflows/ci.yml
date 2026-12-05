@@ -73,7 +73,7 @@ jobs:
           mkdir -p /tmp/models data/comfy data/shelf
           python -m tests.samples data/comfy/output
           sed -e "s|^MODELS_DIR=.*|MODELS_DIR=/tmp/models|" -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
-      - run: ./shelf up   # .env is there: nothing asked
+      - run: ./shelf up -d   # .env is there: nothing asked; -d: in the background
       - name: The engine runs a job (no model needed)
         run: |
           engine=http://127.0.0.1:8288
@@ -141,6 +141,15 @@ jobs:
           rm -rf $c && test -s $data/models/checkpoints/ci.safetensors   # ComfyUI gone: ComfyShelf still has it
           for i in $(seq 30); do curl -sf $web/api/manager/engine > /tmp/e.json && break; sleep 2; done
           python3 -c "import json; d = json.load(open('/tmp/e.json')); assert d['pending']['added'] == ['https://github.com/someone/Some-Pack'], d['pending']"
+      - name: The engine stopped and started from the page (the builder does it)
+        run: |
+          web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288
+          wait() { for i in $(seq 60); do curl -sf $web/api/manager/build > /tmp/b.json && grep -q '"running":false' /tmp/b.json && break; sleep 2; done; grep -q '"ok":true' /tmp/b.json; }
+          curl -sf -X POST $web/api/manager/engine/stop && wait
+          ! curl -sf --max-time 5 $engine/system_stats
+          curl -sf -X POST $web/api/manager/engine/start && wait
+          for i in $(seq 60); do curl -sf $engine/system_stats > /dev/null && break; sleep 2; done
+          curl -sf $engine/system_stats > /dev/null
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: engine-object-info, path: object_info.json, if-no-files-found: ignore, retention-days: 30 }

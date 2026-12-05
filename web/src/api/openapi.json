@@ -8789,6 +8789,51 @@
     "summary": "Engine Log"
    }
   },
+  "/api/manager/engine/{action}": {
+   "post": {
+    "description": "Start, stop or restart the engine (running jobs stop with it).",
+    "operationId": "engine_action_api_manager_engine__action__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "action",
+      "required": true,
+      "schema": {
+       "enum": [
+        "start",
+        "stop",
+        "restart"
+       ],
+       "title": "Action",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Engine Action"
+   }
+  },
   "/api/manager/free": {
    "post": {
     "description": "The engine lets go of its loaded models and the memory they took.",

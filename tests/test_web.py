@@ -776,3 +776,32 @@ def test_templates_of_our_own_beside_the_engines(monkeypatch, tmp_path):
         mine = c.get("/api/canvas/template", params={"path": p}).json()
         assert mine["extra"] == {"ds": 1, "shelf": {"title": "My portrait", "description": ""}}
         assert c.get("/api/canvas/templates").json()["local"][-1]["title"] == "Yours"
+
+
+def test_the_engine_started_and_stopped_through_the_builder(monkeypatch):
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import app.web as web
+    asked = []
+
+    class Builder(BaseHTTPRequestHandler):
+        def do_POST(self):
+            asked.append(self.path)
+            self.send_response(202)
+            self.end_headers()
+            self.wfile.write(b'{"started": true}')
+
+        def log_message(self, *a):
+            pass
+
+    b = ThreadingHTTPServer(("127.0.0.1", 0), Builder)
+    threading.Thread(target=b.serve_forever, daemon=True).start()
+    monkeypatch.setenv("BUILDER_URL", f"http://127.0.0.1:{b.server_address[1]}")
+    try:
+        with TestClient(web.app) as c:
+            assert c.post("/api/manager/engine/stop").json() == {"ok": True}
+            assert c.post("/api/manager/engine/start").json() == {"ok": True}
+            assert c.post("/api/manager/engine/explode").status_code == 422
+            assert asked == ["/engine/stop", "/engine/start"]
+    finally:
+        b.shutdown()

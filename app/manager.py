@@ -291,6 +291,15 @@ def build_status() -> dict:
     return _builder("GET", "/status")[1]
 
 
+def engine(action: str) -> None:
+    """The engine started, stopped or restarted (by the builder)."""
+    code, body = _builder("POST", f"/engine/{action}")
+    if code == 409:
+        raise ManagerError("the builder is busy: try again when it's done")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"the builder answered {code}")
+
+
 # ---------------------------------------------------------------- bringing in a ComfyUI install (./shelf import)
 def import_check(folder: str) -> dict:
     """What bringing in the ComfyUI at FOLDER would do: whether it is one, its models' and images' size and files,

@@ -64,6 +64,12 @@ export async function cancelDownload(id: string) {
   queryClient.invalidateQueries({ queryKey: ['downloads'] });
 }
 
+export async function engineDo(action: 'start' | 'stop' | 'restart') {
+  if (action !== 'start' && !await ask({ title: action === 'stop' ? 'Stop the engine?' : 'Restart the engine?', message: 'Running jobs stop.', action: action === 'stop' ? 'Stop' : 'Restart', danger: action === 'stop' }))
+    return;
+  await tryIt(() => ok(client.POST('/api/manager/engine/{action}', { params: { path: { action } } })));
+}
+
 export async function freeMemory() {
   try { await ok(client.POST('/api/manager/free')); toast('The engine let go of its models'); } catch (e) { toastError(e); }
 }

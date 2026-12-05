@@ -2,6 +2,8 @@
 comfyui.txt, packs.txt) and restarts it; GET /status says how that went, with its log. One task at a time.
 What a successful build used is copied to DATA_DIR/engine/built/: what the engine runs now.
 
+POST /engine/start|stop|restart does that to the engine.
+
 It also brings in a ComfyUI install (the Manager's Import): GET /import?folder= says what that would do, POST /import
 does it. Both run ./shelf import on this machine itself (in a container that sees its whole disk, as you), so paths
 are yours and models are hard-linked where they can be; then, if it now uses folders where they are, the API and the
@@ -73,6 +75,21 @@ def on_host(*args: str, env: dict[str, str] | None = None) -> list[str]:
             f"--userspec={user}", f"--groups={os.environ.get('DOCKER_GID', '0')}", "/host", "/bin/sh", "-c", SHELL, "sh", os.getcwd(), *args]
 
 
+ENGINE = {"start": ("up", "-d", "--no-deps", "engine"), "stop": ("stop", "engine"), "restart": ("restart", "engine")}
+
+
+def engine(action: str) -> None:
+    """The engine started, stopped or restarted (the Manager's buttons)."""
+    try:
+        state["step"] = {"start": "starting", "stop": "stopping", "restart": "restarting"}[action]
+        state["ok"] = run(*ENGINE[action])
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 def folders() -> list[str]:
     env = Path(".env").read_text() if Path(".env").exists() else ""
     return [m.group(0) for m in re.finditer(r"^(MODELS_DIR|LIBRARY_DIR)=.*$", env, re.M)]
@@ -139,6 +156,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/build":
             return self._start("build", build)
+        if self.path.startswith("/engine/"):
+            action = self.path.rsplit("/", 1)[1]
+            if action not in ENGINE:
+                return self._json(404, {"error": "start, stop or restart"})
+            return self._start("engine", engine, action)
         if self.path == "/import":
             n = int(self.headers.get("content-length") or 0)
             try:

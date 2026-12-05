@@ -1,9 +1,12 @@
 #!/bin/sh
 # ComfyShelf: start, stop, update and use it. It runs in containers (Docker); this is all you need to know of them.
 #
-#   ./shelf            start it (the first time: offers to bring in a ComfyUI it finds, then builds everything)
+#   ./shelf            start it, and stay: what it does shows here; Ctrl+C stops it (the first time: offers to
+#                      bring in a ComfyUI it finds, then builds everything)
+#   ./shelf -d         start it and leave it running in the background (./shelf stop stops it)
 #   ./shelf update     get the latest version and start it
 #   ./shelf stop       stop it
+#   ./shelf password   remove the page's password (forgotten): the page asks for a new one
 #   ./shelf restart    stop and start it
 #   ./shelf status     what's running
 #   ./shelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
@@ -135,12 +138,36 @@ built() {  # what the engine was built from: what the Manager compares your chan
 
 port() { sed -n "s/^$1=//p" .env; }
 
-up() {
+up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, which stops it
   setup
   offer_import
   dc up -d --build --remove-orphans
   built
-  say "ComfyShelf: http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && hostname || echo localhost):$(port PORT)"
+  address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && hostname || echo localhost):$(port PORT)"
+  if [ "$1" = -d ]; then say "ComfyShelf: $address (./shelf stop stops it)"; return; fi
+  trap 'say; say "Stopping ComfyShelf..."; dc stop > /dev/null 2>&1; say "Stopped."; exit 0' INT TERM HUP
+  say "" "ComfyShelf: $address" "Ctrl+C stops it." ""
+  follow
+}
+
+follow() {  # what the containers say that's worth reading here: the engine's work and problems, the app's warnings
+  dc logs -f --tail 0 --no-color engine api builder 2>/dev/null | friendly
+}
+
+friendly() {  # docker compose's log lines, readable: "engine  | text" -> "engine  text", the noise left out
+  awk -v ORS='\n' '
+    { i = index($0, "|"); if (!i) next
+      who = $0; sub(/^comfyshelf(-next)?-/, "", who); sub(/[ \t]*\|.*/, "", who)
+      line = substr($0, i + 2); sub(/^\[[0-9:. -]*\] */, "", line) }
+    line ~ /^[ \t]*$/ { next }
+    who == "api" && line ~ /^INFO: +[0-9.:]+ - "/ { next }                 # each request the page makes
+    who == "api" && line ~ /^INFO:(httpx|open_clip|huggingface)/ { next }
+    who == "engine" && line ~ /^(Prompt executed|got prompt|Requested to load|loaded (completely|partially)|Model .* prepared)/ { print "engine   " line; fflush(); next }
+    who == "engine" && line ~ /(Error|error|Exception|Traceback|IMPORT FAILED|Failed|failed|Warning|WARNING|Starting server)/ { print "engine   " line; fflush(); next }
+    who == "engine" && line ~ /^ *(File "|[A-Za-z]+Error)/ { print "engine   " line; fflush(); next }
+    who == "engine" { next }
+    who == "builder" { next }
+    { printf "%-8s %s\n", (who == "api" ? "shelf" : who), line; fflush() }'
 }
 
 # ---------------------------------------------------------------- bringing in a ComfyUI install
@@ -253,8 +280,10 @@ offer_import() {  # the first time (or while ComfyShelf still uses an install's 
 }
 
 case "${1:-up}" in
-  up|start) up ;;
-  update) git pull --ff-only && up ;;
+  up|start) shift; up "$@" ;;
+  -d) up -d ;;
+  update) shift; git pull --ff-only && up "$@" ;;
+  password) dc exec api python -m app password --clear && say "The page's password is removed: the page asks for a new one." ;;
   stop|down) dc down ;;
   restart) dc down && up ;;
   status) dc ps ;;

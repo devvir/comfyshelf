@@ -9,7 +9,7 @@ import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, Progress
 import { ModelSearch } from './ModelSearch';
 import { ui, useUi } from '../../store/ui';
 import { BuildLog, task } from './BuildLog';
-import { addPack, addPackByUrl, apply, bringIn, cancelDownload, download, freeMemory, removePack, setRelease, short, updatePack } from './actions';
+import { addPack, addPackByUrl, apply, bringIn, cancelDownload, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import s from './ManagerView.module.css';
@@ -113,7 +113,12 @@ function ComfyUI() {
     </Group>
     {error && <Notice tone="warn">{String((error as Error).message)}</Notice>}
     <SectionTitle>Engine</SectionTitle>
-    <Group gap="sm"><Button onClick={() => setLog(true)}>Engine log</Button><Button onClick={freeMemory}>Free memory</Button></Group>
+    <Group gap="sm">
+      {e?.running.up ? <><Button onClick={() => engineDo('stop')} disabled={!!build?.running}>Stop</Button>
+        <Button onClick={() => engineDo('restart')} disabled={!!build?.running}>Restart</Button></>
+        : <Button tone="primary" onClick={() => engineDo('start')} disabled={!!build?.running}>Start</Button>}
+      <Button onClick={() => setLog(true)}>Engine log</Button><Button onClick={freeMemory} disabled={!e?.running.up}>Free memory</Button>
+    </Group>
     <EngineLog opened={log} onClose={() => setLog(false)} />
   </>;
 }

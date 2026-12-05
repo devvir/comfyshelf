@@ -2,6 +2,8 @@
 packs and models, which packs a workflow's missing nodes come from, model downloads."""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
@@ -107,6 +109,13 @@ def apply():
 @router.get("/api/manager/build", response_model=S.BuildState)
 def build():
     return _m(manager.build_status)
+
+
+@router.post("/api/manager/engine/{action}", response_model=S.Ok)
+def engine_action(action: Literal["start", "stop", "restart"]):
+    """Start, stop or restart the engine (running jobs stop with it)."""
+    _m(lambda: manager.engine(action))
+    return {"ok": True}
 
 
 @router.get("/api/manager/import", response_model=S.ImportCheck)
