@@ -5,7 +5,7 @@ import { Group, Text } from '@mantine/core';
 import { client, ok } from '../../api/client';
 import { refresh, useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
-import { num, dateTime } from '../../lib/format';
+import { num, dateTime, shortHash } from '../../lib/format';
 import { useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
@@ -69,7 +69,7 @@ function HashRow({ hash, alias }: { hash: string; alias?: string | null }) {
   };
   return <Group gap={6}>
     <Clickable className="hash" title="Show this prompt" onClick={show}>#{hash.slice(0, 8)}</Clickable>
-    <IconButton icon="copy" iconSize={15} size="sm" label="Copy hash" onClick={() => copy(hash, 'Hash')} />
+    <IconButton icon="copy" iconSize={15} size="sm" label="Copy hash" onClick={() => copy(shortHash(hash), 'Hash')} />
     {alias ? <AliasText alias={alias} className="alias" /> : alias === null && <Tag>unnamed</Tag>}
   </Group>;
 }

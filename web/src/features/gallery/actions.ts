@@ -6,7 +6,7 @@ import { client, ok } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
-import { num, stars } from '../../lib/format';
+import { num, shortHash, stars } from '../../lib/format';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
 import { galleryItems } from './useGallery';
@@ -163,7 +163,7 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
         { label: `Sampler ${it.sampler} | ${it.scheduler}`, run: only({ sampler: [String(it.sampler)], scheduler: [String(it.scheduler)] }) }, '-',
         { label: 'Clear all filters', run: () => setFilters({}, '') }] },
       { label: 'Prompt', sub: [
-        { label: 'Copy hash', run: () => copy(it.prompt_hash, 'Hash') },
+        { label: 'Copy hash', run: () => copy(shortHash(it.prompt_hash), 'Hash') },
         { label: 'Copy positive prompt', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).positive || '', 'Prompt') },
         { label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
       '-');

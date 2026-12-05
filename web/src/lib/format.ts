@@ -41,3 +41,6 @@ export const shortName = (f: string) => baseName(f).replace(/\.(safetensors|ckpt
 
 /** Natural A-Z: case ignored, numbers as numbers. */
 export const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+/** A prompt hash as shown and copied: its first 8 characters, with #. Every filter takes this form. */
+export const shortHash = (h: string | null | undefined) => h ? '#' + h.slice(0, 8) : '';

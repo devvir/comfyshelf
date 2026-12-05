@@ -353,6 +353,8 @@ def test_prompt_counts_and_focus():
         assert pc and all(p["count"] >= 1 for p in pc)
         top = pc[0]
         assert c.get("/api/images", params={"meta": "with", "q": "man", "focus": top["hash"]}).json()["total"] == top["count"]
+        assert c.get("/api/images", params={"meta": "with", "q": "man", "focus": "#" + top["hash"][:8]}).json()["total"] == top["count"]  # the short form, as copied
+        assert c.get("/api/images", params={"meta": "with", "prompt": top["hash"][:8]}).json()["total"] == top["count"]
         by_model = c.get("/api/prompt-nav", params={"meta": "with", "axis": "model"}).json()
         rows = [p["span"] for p in by_model]
         assert rows == sorted(rows, key=lambda r: r < 2) and max(rows) >= 2  # 2+ models first

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import type { NavPrompt } from '../../api/types';
 import { AXES, MAX_AXES, axisLabel } from '../../lib/compare';
+import { shortHash } from '../../lib/format';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
 import { Button, Dropdown, GhostButton, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, Tip, ToolbarField, copy, showMenuAt } from '../../ui';
 import { useGalleryPage } from './useGallery';
@@ -45,7 +46,7 @@ function PromptNav({ nav, focus }: { nav: NavPrompt[]; focus: string | null }) {
         </Button></Tip>} />
       {p && <>
         <IconButton icon="all" label="All prompts" onClick={() => go('')} />
-        <IconButton icon="copy" label="Copy hash" onClick={() => copy(p.hash, 'Hash')} />
+        <IconButton icon="copy" label="Copy hash" onClick={() => copy(shortHash(p.hash), 'Hash')} />
         <GhostButton onClick={() => setFilters({ ...ui().f, prompt: [p.hash] })}>Filter by this prompt</GhostButton>
       </>}
     </Group>

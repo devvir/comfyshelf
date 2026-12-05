@@ -47,6 +47,19 @@ AXIS = {**COLUMNS, "lora": "coalesce(lora_names, '')", "prompt": "prompt_hash"}
 def axis_sql(key: str) -> str:
     return stars_sql() if key == "stars" else AXIS[key]
 HASH_RE = re.compile(r"#?([0-9a-f]{6,64})", re.I)
+SHORT = 8  # a prompt hash as shown and copied: its first characters; every filter takes that form (or the whole)
+
+
+def hash_match(column: str, hashes: list[str]) -> tuple[str, list]:
+    """SQL for rows whose hash is one of these, each given whole or as its start (the short form)."""
+    parts, args = [], []
+    for h in hashes:
+        h = h.lstrip("#").lower()
+        if len(h) >= 64:
+            parts.append(f"{column} = ?"); args.append(h)
+        else:
+            parts.append(f"{column} LIKE ?"); args.append(h + "%")
+    return "(" + " OR ".join(parts) + ")" if parts else "0", args
 ORDER = {"new": "made_at DESC, id DESC", "old": "made_at ASC, id ASC", "seed": "seed, made_at", "cfg": "cfg, made_at", "steps": "steps, made_at"}
 
 
@@ -122,8 +135,9 @@ class ImageFilter:
                 parts.append("prompt_hash IN (SELECT hash FROM prompts WHERE alias = ? OR (alias >= ? || '/' AND alias < ? || '0'))")
                 a += [cat, cat, cat]
             if hashes:
-                parts.append(f"prompt_hash IN ({','.join('?' * len(hashes))})")
-                a += hashes
+                hw, ha = hash_match("prompt_hash", hashes)
+                parts.append(hw)
+                a += ha
             if names:
                 parts.append(f"prompt_hash IN (SELECT hash FROM prompts WHERE alias IN ({','.join('?' * len(names))}))")
                 a += names
@@ -156,8 +170,9 @@ class ImageFilter:
             for col in self.colls:
                 a += [col, col]
         if self.focus:
-            w.append("prompt_hash = ?")
-            a.append(self.focus)
+            hw, ha = hash_match("prompt_hash", [self.focus])
+            w.append(hw)
+            a += ha
         if self.meta == "with":
             w.append("has_meta = 1")
         elif self.meta == "without":
