@@ -1,14 +1,18 @@
-// Access: a password set in Settings, another browser signing in, other devices let in and out, the password removed.
+// Access: root's password set in Settings, another browser signing in by name, the page reaching other devices
+// and back, a user added with a one-time password who sets their own and sees their own space, a shared space
+// given to them, the password removed.
 import { expect, test } from '@playwright/test';
 
 const PW = 'open sesame';
 
 test.afterAll(async ({ request }) => {  // whatever happened, the page open again for the other tests
-  await request.post('/api/access/sign-in', { data: { password: PW } });
+  await request.post('/api/access/sign-in', { data: { name: 'root', password: PW } });
+  await request.put('/api/access/reach', { data: { level: 'local' } });
   await request.put('/api/access/password', { data: { password: null, current: PW } });
 });
 
-test('a password: set, signed in elsewhere, removed; other devices let in and out', async ({ page, browser }) => {
+test('root\'s password, other devices, a user with a space of their own, a shared space', async ({ page, browser }) => {
+  const BEA = `Bea${Date.now() % 10000}`;  // a new user each run (the database stays)
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
@@ -25,18 +29,55 @@ test('a password: set, signed in elsewhere, removed; other devices let in and ou
   await expect(p2.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await p2.getByLabel('Password').fill('nope');
   await p2.getByRole('button', { name: 'Sign in' }).click();
-  await expect(p2.getByText('wrong password')).toBeVisible();
+  await expect(p2.getByText('wrong name or password')).toBeVisible();
   await p2.getByLabel('Password').fill(PW);
   await p2.getByRole('button', { name: 'Sign in' }).click();
   await expect(p2.getByRole('heading', { name: 'What will you make?' })).toBeVisible();
   await other.close();
 
-  await settings.getByRole('switch', { name: 'Allow other devices' }).click({ force: true });
-  await page.getByRole('dialog', { name: 'Allow access from other devices?' }).getByRole('button', { name: 'Allow' }).click();
+  await settings.getByLabel('Reach').click();  // other devices
+  await page.getByRole('option', { name: 'The local network' }).click();
   await expect(settings.getByText('http://shelfbox:8865')).toBeVisible({ timeout: 10_000 });
-  await settings.getByRole('switch', { name: 'Allow other devices' }).click({ force: true });
+  await settings.getByLabel('Reach').click();
+  await page.getByRole('option', { name: 'This machine only' }).click();
   await expect(settings.getByText('http://shelfbox:8865')).toBeHidden({ timeout: 10_000 });
 
+  // a user: a one-time password, shown once
+  await settings.getByRole('tab', { name: 'Users' }).click();
+  await settings.getByLabel("New user's name").fill(BEA);
+  await settings.getByRole('button', { name: 'Add user' }).click();
+  const shown = page.getByRole('dialog', { name: `${BEA}'s password` });
+  const once = (await shown.textContent())!.match(/[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}/)![0];
+  await shown.getByRole('button', { name: 'Done' }).click();
+  const users = settings.getByRole('table').first();
+  await expect(users.getByRole('row', { name: new RegExp(BEA) })).toContainText('first sign-in pending');
+  const FAMILY = `Family${Date.now() % 10000}`;
+  await settings.getByLabel("New space's name").fill(FAMILY);
+  await settings.getByRole('button', { name: 'Add space' }).click();
+  await settings.getByRole('switch', { name: `${BEA} in ${FAMILY}` }).click({ force: true });
+  await expect(users.getByRole('row', { name: new RegExp(BEA) })).toContainText(FAMILY);
+
+  const beas = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const p3 = await beas.newPage();
+  await p3.goto('/');
+  await p3.getByLabel('Name').fill(BEA.toLowerCase());
+  await p3.getByLabel('Password').fill(once);
+  await p3.getByRole('button', { name: 'Sign in' }).click();
+  await expect(p3.getByRole('heading', { name: `Welcome, ${BEA}` })).toBeVisible();  // her own password first
+  await p3.getByLabel('New password').fill('bea-is-me');
+  await p3.getByLabel('Again').fill('bea-is-me');
+  await p3.getByRole('button', { name: 'Set password' }).click();
+  await expect(p3.getByRole('heading', { name: 'What will you make?' })).toBeVisible();
+  await p3.getByRole('tab', { name: /Gallery/ }).click();
+  await expect(p3.getByText('No images yet')).toBeVisible();  // her space, empty; root's images are not hers
+  await p3.getByRole('button', { name: 'Switch space' }).click();
+  await p3.getByRole('menuitem', { name: FAMILY }).click();
+  await expect(p3.getByRole('button', { name: 'Switch space' })).toContainText(FAMILY);
+  await p3.getByRole('button', { name: 'Settings' }).click();
+  await expect(p3.getByRole('dialog', { name: 'Settings' }).getByRole('tab', { name: 'Users' })).toHaveCount(0);  // root's
+  await beas.close();
+
+  await settings.getByRole('tab', { name: 'Access' }).click();
   await settings.getByLabel('Current password').fill(PW);
   await settings.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('Password removed')).toBeVisible();

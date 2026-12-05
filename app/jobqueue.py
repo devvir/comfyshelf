@@ -45,9 +45,7 @@ SAVERS = ("SaveImage", "SaveAnimatedWEBP", "SaveAnimatedPNG", "VHS_VideoCombine"
 
 def in_space(graph: dict, slug: str) -> dict:
     """The job's files saved under the space's own folder of the staging folder (.staging/<slug>/...), so the
-    watcher files them into that space. root's own space (no slug): as they are."""
-    if not slug:
-        return graph
+    watcher files them into that space."""
     out = {}
     for k, n in graph.items():
         if isinstance(n, dict) and n.get("class_type") in SAVERS and isinstance(n.get("inputs", {}).get("filename_prefix"), str):
@@ -77,7 +75,7 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     if workflow is not None:
         ex["extra_pnginfo"] = {"workflow": workflow}
     profile, user = (w.profile["id"], w.user["id"]) if w else (users.ROOT_PROFILE, None)
-    graph = in_space(graph, w.profile["slug"] if w else "")
+    graph = in_space(graph, w.profile["slug"] if w else users.own_slug(users.ROOT))
     with _lock:
         c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user) VALUES (?,?,?,?,?,?,?,?,?)",
                   (pid, _top(c) if front else _bottom(c), "waiting", json.dumps(graph), json.dumps(ex), time.time(), source, profile, user))

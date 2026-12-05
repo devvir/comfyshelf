@@ -138,28 +138,28 @@ def test_the_staging_folder_is_watched_and_filed(lib):
     s = scanner.scan([staging], [], log=lambda *_: None, quick=True)
     assert s["new"] == 1 and s["missing"] == 0
     m = mover.move(lib, [lib], 0, log=lambda *_: None)
-    assert m["moved"] == 1 and not fresh.exists() and list((lib / "images").rglob("*.png"))  # filed, out of staging
+    assert m["moved"] == 1 and not fresh.exists() and list((lib / ":root:" / "images").rglob("*.png"))  # filed, out of staging, in root's space
     scanner.scan([lib], [], log=lambda *_: None)
-    gone = next((lib / "images").rglob("*.png"))
+    gone = next((lib / ":root:" / "images").rglob("*.png"))
     gone.unlink()
     assert scanner.scan([lib], [], log=lambda *_: None)["missing"] == 1
 
 
 def test_move_files_by_collection_and_hash_and_is_idempotent(lib):
-    """output/images/<collection>/<hash>.png: the collection its own or its prompt's ("default" without), the name its
-    content's hash; the model, LoRAs and settings no longer in paths."""
+    """output/:root:/images/<collection>/<hash>.png (root's own space): the collection its own or its prompt's
+    ("default" without), the name its content's hash; the model, LoRAs and settings no longer in paths."""
     scanner.scan([lib], [], log=lambda *_: None)
-    root = lib
-    dry = mover.move(root, [lib], 0, dry_run=True, log=lambda *_: None)
+    root = lib / ":root:"
+    dry = mover.move(lib, [lib], 0, dry_run=True, log=lambda *_: None)
     assert dry["planned"] == 28 and not (root / "images").exists()
-    res = mover.move(root, [lib], 0, log=lambda *_: None)
+    res = mover.move(lib, [lib], 0, log=lambda *_: None)
     assert res["moved"] == 28 and res["failed"] == 0
     c = db.connect()
     for r in c.execute("SELECT path, sha256 FROM images WHERE has_meta=1"):
         p = Path(r["path"])
         assert p.exists() and p.parent == root / "images" / "default" and p.name == r["sha256"][:16] + ".png"
     # nothing left to do, and a scan finds everything where the db says
-    assert mover.move(root, [lib], 0, log=lambda *_: None)["planned"] == 0
+    assert mover.move(lib, [lib], 0, log=lambda *_: None)["planned"] == 0
     s = scanner.scan([lib], [], log=lambda *_: None)
     assert s["unchanged"] == 29 and s["moved"] == 0
     assert (lib / "not_from_comfy.png").exists()  # the file without metadata stays put
@@ -176,14 +176,15 @@ def test_collections_are_folders_and_images_can_have_their_own(lib):
     labels.set_images(c, [one["sha256"]], "favourites", ...)
     c.commit()
     mover.move(lib, [lib], 0, log=lambda *_: None)
-    town = list((lib / "images/outdoors/old town").glob("*.png"))
+    home = lib / ":root:"  # root's own space
+    town = list((home / "images/outdoors/old town").glob("*.png"))
     assert town and all(p.stem in {r[0][:16] for r in c.execute("SELECT sha256 FROM images WHERE prompt_hash=?", (h,))} for p in town)
-    assert (lib / "images/favourites" / (one["sha256"][:16] + ".png")).exists()   # its own collection
+    assert (home / "images/favourites" / (one["sha256"][:16] + ".png")).exists()   # its own collection
     labels.set_images(c, [one["sha256"]], inherit=("collection",))                 # back to its prompt's
     c.commit()
     assert mover.move(lib, [lib], 0, log=lambda *_: None)["planned"] == 0          # filed images aren't looked at again
     mover.move(lib, [lib], 0, log=lambda *_: None, ids=[one["id"]])                 # those whose collection changed are
-    assert (lib / "images/outdoors/old town" / (one["sha256"][:16] + ".png")).exists() and not (lib / "images/favourites").exists()
+    assert (home / "images/outdoors/old town" / (one["sha256"][:16] + ".png")).exists() and not (home / "images/favourites").exists()
 
 
 def test_a_second_copy_of_an_image_goes_to_the_trash(lib):
@@ -195,7 +196,7 @@ def test_a_second_copy_of_an_image_goes_to_the_trash(lib):
     scanner.scan([lib], [], log=lambda *_: None)
     res = mover.move(lib, [lib], 0, log=lambda *_: None)
     assert res["failed"] == 0 and len(list((lib / ".trash/duplicates").glob("*copy.png"))) + len(list((lib / ".trash/duplicates").glob("*.png"))) >= 1
-    assert len({p.name for p in (lib / "images").rglob("*.png")}) == 28  # one of each
+    assert len({p.name for p in (lib / ":root:" / "images").rglob("*.png")}) == 28  # one of each
 
 
 def test_remove_emptied_never_forces(tmp_path):
@@ -301,7 +302,7 @@ def test_several_prompts_share_an_alias_folder(lib):
     c.executemany("UPDATE prompts SET alias='man-variants' WHERE hash=?", [(h,) for h in hashes])
     c.commit()
     mover.move(lib, [lib], 0, log=lambda *_: None)
-    folder = lib / "images" / "man-variants"
+    folder = lib / ":root:" / "images" / "man-variants"
     shas = {r[0][:16] for r in c.execute("SELECT sha256 FROM images WHERE has_meta=1")}
     assert {p.stem for p in folder.iterdir()} == shas  # both prompts' images in one folder
 

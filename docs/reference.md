@@ -20,13 +20,13 @@ Everything the app does, in detail. For an overview, see the [README](../README.
   **To ComfyUI**: drag an image, a queue row (waiting, running or finished) or the live preview onto ComfyUI's canvas to open its workflow there, in a new tab named after it (the layout too when ComfyUI's editor queued it; ComfyUI lays out the rest). Hold Alt while dropping an image for a Load Image node instead (ComfyUI's own rule).
   Keys in the gallery: arrows move the current card (outlined), Shift+arrows select, Enter opens the side panel (then arrows move it), Space opens New task, Delete deletes, 1–5 give stars (the same again: off) to the selection or the current card; the side panel has them to click too. Stars are kept by file content, so they survive moves and rescans; filter by them in the sidebar or sort by them.
   **Automatic scores** (off until you turn them on in Settings > Gallery; the first time downloads the CLIP model, about 1 GB, from Hugging Face): every image also gets predicted stars, outlined until you give yours (the same number confirms them). They come from an aesthetic score (about 1 to 10) mapped by fixed cut points (a setting), so an image's predicted stars never depend on the rest of the library. The Stars filter counts yours where you gave them, else the predicted ones (all), or only yours (mine), or only the predicted (auto). The side panel shows the score and how well the image matches its prompt.
-- **Filing**: new images are moved into their collection's folder, named by their content:
+- **Filing**: new images are moved into their space's folder (see Users and spaces), then their collection's folder, named by their content:
 
 ```
-output/images/<collection>/<hash>.png      (videos/ and 3d/ the same way)
+output/:root:/images/<collection>/<hash>.png      (videos/ and 3d/ the same way; a shared space: output/<space>/...)
 ```
 
-`<hash>` is the first 16 characters of the file's sha256 (`-2` after it in the rare case of a different file with the same start). No model, LoRA or settings in paths: those are in the database, and filters find them. A second copy of a file already there goes to `output/.trash/duplicates/`. Changing a collection moves its images at once. Only files outside `output/images|videos|3d` are filed after a scan; filed ones stay where they are.
+`<hash>` is the first 16 characters of the file's sha256 (`-2` after it in the rare case of a different file with the same start). No model, LoRA or settings in paths: those are in the database, and filters find them. A second copy of a file already there goes to `output/.trash/duplicates/`. Changing a collection moves its images at once. Only files outside a space's `images|videos|3d` folders are filed after a scan; filed ones stay where they are. A library from an earlier version, at `output/images/`, is filed into `output/:root:/` the same way (renames on the same disk; recorded like any move).
 
 ## On a phone
 
@@ -130,11 +130,30 @@ builder's state and log, and Apply (its question lists the changes).
 
 ### Access
 
-An optional password: the first visit asks (Leave it open is fine), Settings > Access sets, changes or removes it
-(the current one first). With one, the page asks to sign in, and the API answers nothing else without the session
-(30 days; a new password signs everyone out). Other devices: Settings > Access > Let them in makes the page answer
-on your network (its address shown), off again for this machine only; it asks first, and warns when there's no
-password. Forgot the password: `./shelf password` removes it.
+You are root, the owner. A password is optional while only this machine reaches the page: the first visit asks
+(Leave it open is fine), and Settings > Access sets, changes or removes it (the current one first). With one, the
+page asks to sign in, and the API answers nothing else without the session (30 days; a new password signs that
+user out everywhere). Forgot root's password: `./shelf password` removes it.
+
+**Reach** (Settings > Access, root): this machine only, the local network, or everywhere. Beyond this machine root
+needs a password. The page's address is shown; "the local network" also refuses requests from public addresses.
+
+### Users and spaces
+
+A space is a folder in `output/`: a user's own space is `output/:name:/` (root's is `output/:root:/`), a shared one
+`output/<name>/`. Images, filters, counts and the queue's list are those of the space you are in; the engine,
+the models, the workflows and the settings are the machine's.
+
+Settings > Users (root): add a user by name. They get a one-time password, shown once, and set their own the first
+time they sign in, so what they make is theirs. Each user has their own space, which only they and root see. Add
+a shared space and give it to any users: they all see the same images there. Root sees every space and switches
+between them from the header; in another user's own space root can look, not add. A user with several spaces
+switches from the header too; with one, nothing shows. Reset a user's password (a new one-time password) or
+disable them from the same page.
+
+**The guest** (Settings > Access, root, only when the page reaches everywhere): anyone reaching the page can
+continue as guest, without a password, in the guest's own space, within limits: jobs waiting at once and jobs per
+day (settings). Turning the guest off, or the reach down, ends every guest session.
 
 ### The Manager (engine tools)
 
@@ -190,7 +209,7 @@ Four containers, each built with everything it needs (what runs is what was buil
 - `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
   through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
 
-The engine writes new images to `output/.staging`. ComfyShelf watches that folder every second, indexes what lands there and files it into `output/images/<collection>/`, so a new image shows up in the gallery about a second after it is saved. Nothing to run. The whole library is rescanned every 10 minutes (a setting) for anything changed outside the app, and the rescan icon at the top right does that now.
+The engine writes new images to `output/.staging`. ComfyShelf watches that folder every second, indexes what lands there and files it into its space's `images/<collection>/` folder, so a new image shows up in the gallery about a second after it is saved. Nothing to run. The whole library is rescanned every 10 minutes (a setting) for anything changed outside the app, and the rescan icon at the top right does that now.
 
 Command line inside the container:
 
@@ -225,7 +244,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 **Upgrades.** The database stores each image's graph, so a parser or hash change only needs `reparse`, not a rescan of the files. It runs by itself when the hash format changes (aliases move to the new hashes).
 
-**Mover** (`app/mover.py`). Works only from the database, so scan first. Files only images outside `output/images|videos|3d` (or the ones whose collection just changed), skipping files younger than the setting (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment) and hidden folders. Never overwrites: a different file with the same name gets `-2`; the same content already there sends the copy to `.trash/duplicates/`. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty; scan roots always stay).
+**Mover** (`app/mover.py`). Works only from the database, so scan first. Files only images outside their space's `images|videos|3d` folders (or the ones whose collection just changed), skipping files younger than the setting (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment) and hidden folders. Never overwrites: a different file with the same name gets `-2`; the same content already there sends the copy to `.trash/duplicates/`. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty; scan roots always stay).
 
 ## Settings
 

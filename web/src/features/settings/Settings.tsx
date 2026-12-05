@@ -5,6 +5,7 @@ import { client, errorText, ok } from '../../api/client';
 import { queryClient, refresh, useAutoPreview, useComfyOptions, usePrefs } from '../../api/queries';
 import type { Pref, PrefLora } from '../../api/types';
 import { useSession } from '../../store/session';
+import { useAccess } from '../access/AccessGate';
 import { SETTINGS_PAGES } from '../../app/settingsPages';
 import { shortName } from '../../lib/format';
 import {
@@ -119,10 +120,12 @@ export function Settings() {
   const { data } = usePrefs();
   useEffect(() => { if (open) refresh.prefs(); }, [open]);
   const [page, setPage] = useState<string | null>(null);
-  const pages = [...new Set((data || []).filter(p => p.place === 'settings').map(p => p.group))];
+  const { data: who } = useAccess();
+  const root = who?.user?.role === 'root';
+  const pages = root ? [...new Set((data || []).filter(p => p.place === 'settings').map(p => p.group))] : [];  // the machine's settings: root's
   return <Dialog opened={open} onClose={() => set({ settings: false })} size={940} fullScreen={phone} flush title="Settings" subtitle="Changes are saved immediately">
     {data && <SidebarLayout value={page} onChange={setPage}
       pages={[...pages.map(g => ({ key: g, label: g, icon: data.find(p => p.group === g)!.icon as IconName, content: <Page prefs={data.filter(p => p.group === g)} all={data} /> })),
-        ...SETTINGS_PAGES.map(x => ({ key: x.key, label: x.label, icon: x.icon, content: <x.View /> }))]} />}
+        ...SETTINGS_PAGES.filter(x => root || !x.rootOnly).map(x => ({ key: x.key, label: x.label, icon: x.icon, content: <x.View /> }))]} />}
   </Dialog>;
 }

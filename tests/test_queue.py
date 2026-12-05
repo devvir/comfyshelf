@@ -225,7 +225,7 @@ def test_workflow_for_comfyui_editor(env):
     plain = jobqueue.add(c, graph(1))
     ui = {"last_node_id": 9, "nodes": [{"id": 3, "type": "KSampler"}], "links": []}
     edited = jobqueue.add(c, graph(2), workflow=ui)
-    assert jobqueue.workflow_of(c, edited) == ui and jobqueue.workflow_of(c, plain) is None and jobqueue.graph_of(c, plain) == graph(1)
+    assert jobqueue.workflow_of(c, edited) == ui and jobqueue.workflow_of(c, plain) is None and jobqueue.graph_of(c, plain) == jobqueue.in_space(graph(1), ":root:")
     jobqueue.set_paused(c, False)
     wait_done(c, client, 2)
     assert jobqueue.workflow_of(c, edited) == ui  # kept once done

@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS images (
   graph_json  TEXT,               -- the full API graph, for the detail view
   gen_sig     TEXT,               -- signature of the graph (workflow.signature), to skip duplicate jobs
   family      TEXT,               -- model family of the workflow (anatomy.FAMILIES): sdxl, flux, chroma...
-  profile     INTEGER NOT NULL DEFAULT 0  -- whose space it is in (profiles.id; 0: root's own, the output folder itself)
+  profile     INTEGER NOT NULL DEFAULT 0  -- whose space it is in (profiles.id; 0: root's own)
 );
 CREATE INDEX IF NOT EXISTS ix_images_sha ON images(sha256);
 CREATE INDEX IF NOT EXISTS ix_images_profile ON images(profile, missing, made_at);
@@ -164,7 +164,7 @@ CREATE TABLE IF NOT EXISTS users (   -- who may sign in (users.py): root (the ow
 );
 CREATE TABLE IF NOT EXISTS profiles (   -- the spaces images live in: a folder under output/ each
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  slug        TEXT NOT NULL UNIQUE,            -- the folder's name; '' for root's own space (the output folder itself)
+  slug        TEXT NOT NULL UNIQUE,            -- the folder's name under output/: :name: for a user's own space, else a shared one
   name        TEXT NOT NULL,
   owner       INTEGER,                        -- a user's own space (users.id); NULL: a shared one
   created_at  REAL

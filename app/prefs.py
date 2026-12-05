@@ -389,7 +389,7 @@ def get(path: str) -> Any:
 
 
 def sorted_dir(settings) -> Path:
-    """Where the mover files images: the first scanned folder (output/), under images/<collection>/ (naming.place),
+    """Where the mover files images: the first scanned folder (output/), under <space>/images/<collection>/ (users.folder, naming.place),
     so moves are renames."""
     return settings.scan_dirs[0]
 

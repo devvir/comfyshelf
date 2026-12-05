@@ -1,5 +1,6 @@
-// Before the page: signing in when there's a password, and on the first visit, whether to set one. The server
-// decides (app/access.py); a "sign in" answer to any request brings the sign-in back.
+// Before the page: signing in (a name and a password; the guest without one, when root lets it in), on the
+// first visit whether root wants a password, and for a user on the password root gave them, their own. The
+// server decides (app/access.py, app/users.py); a "sign in" answer to any request brings the sign-in back.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Group } from '@mantine/core';
@@ -9,7 +10,7 @@ import { Button, Hint, TextField } from '../../ui';
 import s from './AccessGate.module.css';
 
 export const useAccess = () => useQuery({ queryKey: ['access'], queryFn: () => ok(client.GET('/api/access')), staleTime: 60_000 });
-const again = () => queryClient.invalidateQueries({ queryKey: ['access'] });
+export const again = () => queryClient.invalidateQueries({ queryKey: ['access'] });
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return <div className={s.page}><form className={s.card} onSubmit={e => e.preventDefault()}>
@@ -17,16 +18,26 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   </form></div>;
 }
 
-function SignIn() {
-  const [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+function SignIn({ guest }: { guest: boolean }) {
+  const [name, setName] = useState('root'), [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true); setErr('');
-    try { await ok(client.POST('/api/access/sign-in', { body: { password: pw } })); await queryClient.invalidateQueries(); }
+    try { await ok(client.POST('/api/access/sign-in', { body: { name, password: pw } })); await queryClient.invalidateQueries(); }
+    catch (e) { setErr(errorText(e)); setBusy(false); }
+  };
+  const asGuest = async () => {
+    setBusy(true); setErr('');
+    try { await ok(client.POST('/api/access/sign-in/guest')); await queryClient.invalidateQueries(); }
     catch (e) { setErr(errorText(e)); setBusy(false); }
   };
   return <Card title="Sign in">
-    <TextField type="password" label="Password" value={pw} onChange={setPw} onCommit={() => pw && !busy && void go()} data-autofocus autoFocus error={err || undefined} />
-    <Button type="submit" tone="primary" loading={busy} disabled={!pw} onClick={go}>Sign in</Button>
+    <TextField label="Name" value={name} onChange={setName} autoComplete="username" />
+    <TextField type="password" label="Password" value={pw} onChange={setPw} onCommit={() => pw && !busy && void go()} data-autofocus autoFocus
+      autoComplete="current-password" error={err || undefined} />
+    <Group justify="space-between">
+      {guest ? <Button onClick={asGuest} disabled={busy}>Continue as guest</Button> : <span />}
+      <Button type="submit" tone="primary" loading={busy} disabled={!pw || !name.trim()} onClick={go}>Sign in</Button>
+    </Group>
   </Card>;
 }
 
@@ -38,9 +49,9 @@ function FirstVisit() {
   const open = async () => { try { await ok(client.POST('/api/access/open')); await again(); } catch (e) { setErr(errorText(e)); } };
   const same = pw === repeat;
   return <Card title="A password for ComfyShelf?">
-    <Hint>Optional. Settings can change it later.</Hint>
-    <TextField type="password" label="Password" value={pw} onChange={setPw} autoFocus />
-    <TextField type="password" label="Again" value={repeat} onChange={setRepeat} error={repeat && !same ? 'Not the same' : err || undefined} />
+    <Hint>Optional while only this machine reaches the page. Settings can set one later, and add people.</Hint>
+    <TextField type="password" label="Password" value={pw} onChange={setPw} autoFocus autoComplete="new-password" />
+    <TextField type="password" label="Again" value={repeat} onChange={setRepeat} autoComplete="new-password" error={repeat && !same ? 'Not the same' : err || undefined} />
     <Group justify="space-between">
       <Button onClick={open}>Leave it open</Button>
       <Button type="submit" tone="primary" disabled={!pw || !same} onClick={set}>Set password</Button>
@@ -48,12 +59,36 @@ function FirstVisit() {
   </Card>;
 }
 
+/** A user on the password root gave them: their own, before anything else. */
+function OwnPassword({ name }: { name: string }) {
+  const [pw, setPw] = useState(''), [repeat, setRepeat] = useState(''), [err, setErr] = useState('');
+  const set = async () => {
+    try { await ok(client.PUT('/api/access/password', { body: { password: pw } })); await again(); } catch (e) { setErr(errorText(e)); }
+  };
+  const same = pw === repeat;
+  return <Card title={`Welcome, ${name}`}>
+    <Hint>The password you were given is for this one time. Choose your own: what is made with it is yours.</Hint>
+    <TextField type="password" label="New password" value={pw} onChange={setPw} autoFocus autoComplete="new-password" />
+    <TextField type="password" label="Again" value={repeat} onChange={setRepeat} autoComplete="new-password" error={repeat && !same ? 'Not the same' : err || undefined} />
+    <Group justify="space-between">
+      <Button onClick={async () => { await ok(client.POST('/api/access/sign-out')); await queryClient.invalidateQueries(); }}>Sign out</Button>
+      <Button type="submit" tone="primary" disabled={!pw || !same} onClick={set}>Set password</Button>
+    </Group>
+  </Card>;
+}
+
+export async function switchProfile(id: number) {
+  await ok(client.PUT('/api/access/profile', { body: { id } }));
+  await queryClient.invalidateQueries();
+}
+
 export function AccessGate({ children }: { children: ReactNode }) {
   const { data, error } = useAccess();
   useEffect(() => { const f = () => void again(); signedOut.add(f); return () => { signedOut.delete(f); }; }, []);
   if (error) return <Card title="Can't reach ComfyShelf"><Hint>{errorText(error)}</Hint><Button onClick={() => again()}>Try again</Button></Card>;
   if (!data) return null;
-  if (data.protected && !data.signed_in) return <SignIn />;
+  if (!data.signed_in) return <SignIn guest={data.guest} />;
   if (!data.protected && !data.asked) return <FirstVisit />;
+  if (data.user?.must_set) return <OwnPassword name={data.user.name} />;
   return <>{children}</>;
 }

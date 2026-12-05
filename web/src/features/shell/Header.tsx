@@ -8,7 +8,26 @@ import { useUi } from '../../store/ui';
 import { IconButton, type IconName, ProgressBar, toastError } from '../../ui';
 import { queryClient } from '../../api/queries';
 import { useJobToasts, LABEL } from './jobs';
+import { switchProfile, useAccess } from '../access/AccessGate';
+import { showMenuAt, type MenuEntry } from '../../ui';
 import s from './Header.module.css';
+
+
+/** Who is signed in and in which space; a menu to switch spaces (when there are several) and to sign out.
+ * Nothing shows for root alone on a machine with no password: the page as it always was. */
+function Space() {
+  const { data } = useAccess();
+  if (!data?.user || (!data.protected && data.profiles.length < 2)) return null;
+  const several = data.profiles.length > 1;
+  const entries: MenuEntry[] = [
+    ...(several ? [{ h: 'Space' } as MenuEntry, ...data.profiles.map(p => ({
+      label: p.own && p.owner !== data.user!.name ? `${p.name} (${p.owner}'s own)` : p.name, on: p.id === data.profile?.id, run: () => void switchProfile(p.id) })), '-' as const] : []),
+    { label: 'Sign out', run: async () => { await ok(client.POST('/api/access/sign-out')); await queryClient.invalidateQueries(); } },
+  ];
+  return <button type="button" className={s.space} aria-label={several ? 'Switch space' : 'Signed in'} title={several ? 'Switch space' : 'Signed in'} onClick={e => showMenuAt(e.currentTarget, entries)}>
+    <span className={s.who}>{data.user.name}</span>{several && <span className={s.in}> · {data.profile?.name}{data.profile && !data.can_add ? ' (look only)' : ''}</span>} ▾
+  </button>;
+}
 
 
 export async function runJob(name: string, dryRun = false) {
@@ -38,6 +57,7 @@ export function Header() {
       <span className={s.spacer} />
       {shown && <span className={s.job}>{LABEL[job!.name!] || job!.name} {job!.done}/{job!.total || '…'}
         <ProgressBar w={120} value={job!.running ? (job!.total ? 100 * job!.done / job!.total : 0) : 100} /></span>}
+      <Space />
       <span className={s.tools}>
         {tool('Rescan the library', 'scan', () => runJob('scan+move'), running && !job?.auto, running && !job?.auto)}
         {tool('Log', 'log', () => useSession.getState().set({ log: !useSession.getState().log }))}

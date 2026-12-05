@@ -938,7 +938,7 @@ def test_users_and_spaces(monkeypatch):
             # a user, with a one-time password; a shared space given to them
             r = c.post("/api/users", json={"name": "Alice"}).json()
             alice_pw = r["password"]
-            assert r["user"]["name"] == "Alice" and r["user"]["must_set"] and (out / "alice").is_dir()
+            assert r["user"]["name"] == "Alice" and r["user"]["must_set"] and (out / ":alice:").is_dir()
             assert c.post("/api/users", json={"name": "alice"}).status_code == 400  # taken
             family = c.post("/api/profiles", json={"name": "Family"}).json()
             assert (out / "family").is_dir()
@@ -948,7 +948,8 @@ def test_users_and_spaces(monkeypatch):
             assert names["Family"]["users"] == ["Alice"]
             root_cookie = c.cookies.get(access.COOKIE)
             # images in each space: filed by folder
-            write_png(out / "alice" / "a.png", graph(seed=1), label="alice")
+            assert c.post("/api/profiles", json={"name": ":Family:"}).status_code == 400  # looks like a user's own
+            write_png(out / ":alice:" / "a.png", graph(seed=1), label="alice")
             write_png(out / "family" / "f.png", graph(seed=2), label="family")
             write_png(out / "r.png", graph(seed=3), label="root")
             c.post("/api/jobs/scan"); _wait(c)
@@ -982,6 +983,7 @@ def test_users_and_spaces(monkeypatch):
             row = db.connect().execute("SELECT profile, user, graph FROM queue WHERE id = ?", (pid,)).fetchone()
             assert row["profile"] == names["Family"]["id"] and row["user"] == a["user"]["id"]
             assert all(n["inputs"]["filename_prefix"].startswith("family/") for n in json.loads(row["graph"]).values() if n["class_type"] == "SaveImage")
+            assert [j["id"] for j in c.get("/api/queue").json()["pending"]] == [pid]
             assert [j["id"] for j in c.get("/api/queue").json()["pending"]] == [pid]
             # the guest: only when the page is open to everywhere and root said so
             assert c.post("/api/access/sign-in/guest").status_code == 403

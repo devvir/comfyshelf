@@ -1,7 +1,7 @@
 #!/bin/sh
 # ComfyUI with its folders where the stack keeps them (docker-compose.yml)
 set -e
-# new images go to output/.staging: ComfyShelf watches that one folder and files them into output/images/<collection>/
+# new images go to output/.staging: ComfyShelf watches that one folder and files them into their space's images/<collection>/
 mkdir -p "$DATA/output/.staging" "$DATA/input" "$DATA/user" /tmp/comfy
 exec python /opt/comfyui/main.py --listen "$HOST" --port "$PORT" --disable-auto-launch \
   --models-directory "$MODELS" --output-directory "$DATA/output/.staging" --input-directory "$DATA/input" \

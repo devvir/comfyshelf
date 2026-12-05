@@ -3,7 +3,7 @@
 import type { ComponentType } from 'react';
 import type { IconName } from '../ui';
 
-export interface SettingsPageDef { key: string; label: string; icon: IconName; order: number; View: ComponentType }
+export interface SettingsPageDef { key: string; label: string; icon: IconName; order: number; View: ComponentType; rootOnly?: boolean }
 
 const found = import.meta.glob<{ settingsPages: SettingsPageDef[] }>('../features/*/settings.tsx', { eager: true });
 

@@ -1,16 +1,18 @@
-// Settings > Access: the page's password (set, change, remove), other devices (remote access), signing out.
+// Settings > Access: your password, how far the page reaches (root), the guest (root), signing out.
+// Settings > Users (root): the people who may sign in and the shared spaces they may use.
 import { useState } from 'react';
-import { Group } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
-import { queryClient, useBuild } from '../../api/queries';
+import { queryClient, useBuild, usePrefs } from '../../api/queries';
 import type { SettingsPageDef } from '../../app/settingsPages';
-import { ask, Button, Code, FormRow, FormSection, Hint, toast, Toggle, TextField } from '../../ui';
+import { ask, Button, Code, Dropdown, FormRow, FormSection, Hint, NumberField, Table, Tag, TextField, toast, Toggle } from '../../ui';
 import { useAccess } from './AccessGate';
 
-const refresh = () => { for (const k of ['access', 'remote', 'build']) queryClient.invalidateQueries({ queryKey: [k] }); };
+const refresh = () => { for (const k of ['access', 'reach', 'build', 'users', 'profiles', 'prefs']) queryClient.invalidateQueries({ queryKey: [k] }); };
+const LEVELS = [{ value: 'local', label: 'This machine only' }, { value: 'lan', label: 'The local network' }, { value: 'everywhere', label: 'Everywhere' }];
 
-function Password({ has }: { has: boolean }) {
+function Password({ has, root }: { has: boolean; root: boolean }) {
   const [current, setCurrent] = useState(''), [pw, setPw] = useState(''), [repeat, setRepeat] = useState(''), [err, setErr] = useState('');
   const save = async (password: string | null) => {
     setErr('');
@@ -21,47 +23,147 @@ function Password({ has }: { has: boolean }) {
     } catch (e) { setErr(errorText(e)); }
   };
   return <FormSection title="Password" labelWidth={200}>
-    {has && <FormRow label="Current"><TextField type="password" value={current} onChange={setCurrent} aria-label="Current password" /></FormRow>}
+    {has && <FormRow label="Current"><TextField type="password" value={current} onChange={setCurrent} aria-label="Current password" autoComplete="current-password" /></FormRow>}
     <FormRow label={has ? 'New' : 'Password'}>
-      <TextField type="password" value={pw} onChange={setPw} aria-label="New password" /></FormRow>
-    <FormRow label="Again"><TextField type="password" value={repeat} onChange={setRepeat} aria-label="New password again" error={repeat && repeat !== pw ? 'Not the same' : undefined} /></FormRow>
+      <TextField type="password" value={pw} onChange={setPw} aria-label="New password" autoComplete="new-password" /></FormRow>
+    <FormRow label="Again"><TextField type="password" value={repeat} onChange={setRepeat} aria-label="New password again" autoComplete="new-password" error={repeat && repeat !== pw ? 'Not the same' : undefined} /></FormRow>
     <FormRow label="">
       <Group gap="sm">
         <Button tone="primary" disabled={!pw || pw !== repeat || (has && !current)} onClick={() => save(pw)}>{has ? 'Change' : 'Set'}</Button>
-        {has && <Button tone="danger" disabled={!current} onClick={() => save(null)}>Remove</Button>}
+        {has && root && <Button tone="danger" disabled={!current} onClick={() => save(null)}>Remove</Button>}
         {err && <Hint tone="error">{err}</Hint>}
       </Group>
     </FormRow>
   </FormSection>;
 }
 
-function Remote({ has }: { has: boolean }) {
-  const { data, error } = useQuery({ queryKey: ['remote'], queryFn: () => ok(client.GET('/api/access/remote')), staleTime: 0 });
+/** How far the page reaches (root): this machine, the local network, everywhere; and the guest, when everywhere. */
+function Reach({ has }: { has: boolean }) {
+  const { data, error } = useQuery({ queryKey: ['reach'], queryFn: () => ok(client.GET('/api/access/reach')), staleTime: 0 });
   const { data: build } = useBuild();
+  const prefs = usePrefs();
   const busy = !!build?.running && build.task === 'remote';
-  const set = async (on: boolean) => {
-    if (on && !await ask({ title: 'Allow access from other devices?', action: 'Allow', danger: !has,
-      message: has ? 'Other devices will need the password to sign in.' : 'No password is set. Anyone on your network could use ComfyShelf.' })) return;
-    try { await ok(client.PUT('/api/access/remote', { body: { on } })); } catch (e) { toast(errorText(e)); }
+  const set = async (level: string) => {
+    if (level !== 'local' && !has) { toast('Set a password for root first.'); return; }
+    if (level === 'everywhere' && !await ask({ title: 'Open ComfyShelf to everywhere?', action: 'Open',
+      message: 'Anyone who reaches this address can try to sign in. Only the people you made users, and the guest if you allow it, get in.' })) return;
+    try { await ok(client.PUT('/api/access/reach', { body: { level } })); } catch (e) { toast(errorText(e)); }
     setTimeout(refresh, 4000);
   };
-  return <FormSection title="Remote access" labelWidth={200}>
-    <FormRow label="Allow other devices" hint={busy ? 'Applying...' : error ? errorText(error) : undefined}>
-      <Toggle checked={!!data?.on} disabled={!data || busy} label="Allow other devices" onChange={set} /></FormRow>
-    {data?.on && data.address && <FormRow label="Address"><Code>{data.address}</Code></FormRow>}
-  </FormSection>;
+  const pref = (key: string) => prefs.data?.find(p => p.key === key);
+  const put = async (key: string, value: unknown) => { try { await ok(client.PUT('/api/prefs', { body: { key, value } })); refresh(); } catch (e) { toast(errorText(e)); } };
+  const guestOn = !!pref('access.guest.on')?.value;
+  return <>
+    <FormSection title="Where from" labelWidth={200}>
+      <FormRow label="Reach" hint={busy ? 'Applying...' : error ? errorText(error) : undefined}>
+        <Dropdown w={220} value={data?.level || 'local'} onChange={v => v && set(v)} data={LEVELS} disabled={!data || busy} aria-label="Reach" /></FormRow>
+      {data?.level !== 'local' && data?.address && <FormRow label="Address"><Code>{data.address}</Code></FormRow>}
+      {!has && <FormRow label=""><Hint>Other devices need root to have a password.</Hint></FormRow>}
+    </FormSection>
+    {data?.level === 'everywhere' && <FormSection title="Guest" labelWidth={200}>
+      <FormRow label="Let the guest in" hint="Anyone reaching the page may use a shared space, without a password">
+        <Toggle checked={guestOn} label="Let the guest in" onChange={v => put('access.guest.on', v)} /></FormRow>
+      {guestOn && <>
+        <FormRow label="Jobs waiting at once"><NumberField w={100} value={Number(pref('access.guest.max_waiting')?.value ?? 3)} min={1} max={100} onChange={v => put('access.guest.max_waiting', v)} /></FormRow>
+        <FormRow label="Jobs per day"><NumberField w={100} value={Number(pref('access.guest.max_per_day')?.value ?? 50)} min={1} max={10000} onChange={v => put('access.guest.max_per_day', v)} /></FormRow>
+      </>}
+    </FormSection>}
+  </>;
 }
 
 function AccessPage() {
   const { data } = useAccess();
-  if (!data) return null;
+  if (!data || !data.user) return null;
+  const root = data.user.role === 'root';
   return <>
-    <Password has={data.protected} />
-    <Remote has={data.protected} />
-    {data.protected && <FormSection title="This browser" labelWidth={200}><FormRow label="">
+    {data.user.role !== 'guest' && <Password has={root ? data.protected : true} root={root} />}
+    {root && <Reach has={data.protected} />}
+    {(data.protected || !root) && <FormSection title="This browser" labelWidth={200}><FormRow label={`Signed in as ${data.user.name}`}>
       <Button onClick={async () => { await ok(client.POST('/api/access/sign-out')); await queryClient.invalidateQueries(); }}>Sign out</Button>
     </FormRow></FormSection>}
   </>;
 }
 
-export const settingsPages: SettingsPageDef[] = [{ key: 'access', label: 'Access', icon: 'lock', order: 0, View: AccessPage }];
+// ---------------------------------------------------------------- Users (root)
+const useUsers = () => useQuery({ queryKey: ['users'], queryFn: () => ok(client.GET('/api/users')) });
+const useProfiles = () => useQuery({ queryKey: ['profiles'], queryFn: () => ok(client.GET('/api/profiles')) });
+
+/** A one-time password, shown once: root passes it on. */
+function shown(name: string, password: string) {
+  void ask({ title: `${name}'s password`, action: 'Done', message: `Give ${name} this password. It works once: they choose their own when they sign in.\n\n${password}` });
+}
+
+function Users() {
+  const { data: users } = useUsers();
+  const [name, setName] = useState(''), [err, setErr] = useState('');
+  const add = async () => {
+    setErr('');
+    try { const r = await ok(client.POST('/api/users', { body: { name } })); setName(''); refresh(); shown(r.user.name, r.password); }
+    catch (e) { setErr(errorText(e)); }
+  };
+  const reset = async (id: number, who: string) => {
+    if (!await ask({ title: `A new password for ${who}?`, action: 'Reset', message: `${who}'s password stops working. They get a new one-time password and choose their own.` })) return;
+    try { const r = await ok(client.POST('/api/users/{uid}/reset', { params: { path: { uid: id } } })); shown(who, r.password); refresh(); } catch (e) { toast(errorText(e)); }
+  };
+  const disable = async (id: number, disabled: boolean) => {
+    try { await ok(client.PUT('/api/users/{uid}', { params: { path: { uid: id } }, body: { disabled } })); refresh(); } catch (e) { toast(errorText(e)); }
+  };
+  return <FormSection title="Users" labelWidth={0}>
+    <Hint>Each user has a space of their own, which only they and you see. Shared spaces (below) can be given to any of them.</Hint>
+    <Table>
+      <thead><tr><th>Name</th><th>Shared spaces</th><th></th></tr></thead>
+      <tbody>{(users || []).filter(u => u.role !== 'guest').map(u => <tr key={u.id}>
+        <td>{u.name}{u.role === 'root' && <Tag>root</Tag>}{u.disabled && <Tag>disabled</Tag>}{u.must_set && <Tag title="Still on the password you gave them">first sign-in pending</Tag>}</td>
+        <td>{u.role === 'root' ? <Text size="sm" c="dimmed">all</Text> : u.profiles.join(', ') || <Text size="sm" c="dimmed">none</Text>}</td>
+        <td>{u.role === 'user' && <Group gap={4} wrap="nowrap">
+          <Button size="compact-xs" onClick={() => reset(u.id, u.name)}>Reset password</Button>
+          <Button size="compact-xs" tone={u.disabled ? 'default' : 'danger'} onClick={() => disable(u.id, !u.disabled)}>{u.disabled ? 'Enable' : 'Disable'}</Button>
+        </Group>}</td>
+      </tr>)}</tbody>
+    </Table>
+    <Group gap="sm" align="flex-start">
+      <TextField w={220} placeholder="Name" value={name} onChange={setName} onCommit={() => name.trim() && void add()} aria-label="New user's name" error={err || undefined} />
+      <Button tone="primary" disabled={!name.trim()} onClick={add}>Add user</Button>
+    </Group>
+  </FormSection>;
+}
+
+function Spaces() {
+  const { data: profiles } = useProfiles();
+  const { data: users } = useUsers();
+  const [name, setName] = useState(''), [err, setErr] = useState('');
+  const add = async () => {
+    setErr('');
+    try { await ok(client.POST('/api/profiles', { body: { name } })); setName(''); refresh(); } catch (e) { setErr(errorText(e)); }
+  };
+  const link = async (pid: number, uid: number, on: boolean) => {
+    try { await ok(client.PUT('/api/profiles/{pid}/users', { params: { path: { pid } }, body: { user_id: uid, on } })); refresh(); } catch (e) { toast(errorText(e)); }
+  };
+  const people = (users || []).filter(u => u.role === 'user');
+  const shared = (profiles || []).filter(p => !p.own);
+  return <FormSection title="Shared spaces" labelWidth={0}>
+    <Hint>A shared space is a folder of its own under output. The users given it see the same images there; you always do.</Hint>
+    {shared.length > 0 && <Table>
+      <thead><tr><th>Space</th>{people.map(u => <th key={u.id}>{u.name}</th>)}</tr></thead>
+      <tbody>{shared.map(p => <tr key={p.id}>
+        <td>{p.name}</td>
+        {people.map(u => <td key={u.id}><Toggle checked={(p.users ?? []).includes(u.name)} label={`${u.name} in ${p.name}`} onChange={v => link(p.id, u.id, v)} /></td>)}
+      </tr>)}</tbody>
+    </Table>}
+    <Group gap="sm" align="flex-start">
+      <TextField w={220} placeholder="Name" value={name} onChange={setName} onCommit={() => name.trim() && void add()} aria-label="New space's name" error={err || undefined} />
+      <Button tone="primary" disabled={!name.trim()} onClick={add}>Add space</Button>
+    </Group>
+  </FormSection>;
+}
+
+function UsersPage() {
+  const { data } = useAccess();
+  if (data?.user?.role !== 'root') return null;
+  return <><Users /><Spaces /></>;
+}
+
+export const settingsPages: SettingsPageDef[] = [
+  { key: 'access', label: 'Access', icon: 'lock', order: 0, View: AccessPage },
+  { key: 'users', label: 'Users', icon: 'users', order: 1, View: UsersPage, rootOnly: true },
+];

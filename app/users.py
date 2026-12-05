@@ -6,8 +6,10 @@ they sign in. guest is a user with no password, for whoever reaches the page, on
 everywhere (access.py), and with limits of its own.
 
 A profile is a space: a folder under output/ with its own images (images.profile), filters and queue. Every
-user has their own, which only they and root see (root may look, not add to it). root can make shared
-profiles and give them to any users. root's own space is the output folder itself, as it always was.
+user has their own, output/:name:/ (root's is output/:root:/, the guest's output/:guest:/), which only they
+and root see (root may look, not add to it). root can make shared profiles, output/<name>/, and give them to
+any users. A folder in output/ is a profile; the colons tell a user's own from a shared one, so no shared
+profile may be named like one.
 
 A session is a cookie: the user, the profile they are in, when it ends, signed with the user's key; a new
 password gives a new key, so every session of that user ends. The request's user and profile are in `who`
@@ -30,7 +32,8 @@ from . import db
 COOKIE = "comfyshelf_session"
 DAYS = 30
 ROOT, GUEST = "root", "guest"
-ROOT_PROFILE = 0  # root's own space: the output folder itself
+ROOT_PROFILE = 0  # root's own space (output/:root:/)
+PERSONAL = re.compile(r"^:.+:$")  # a user's own space's folder
 _lock = threading.Lock()
 
 
@@ -122,20 +125,30 @@ def ensure(c: sqlite3.Connection, legacy_hash: str | None = None) -> None:
                   (ROOT, ROOT, legacy_hash, secrets.token_hex(32), now))
     root = c.execute("SELECT id FROM users WHERE role = ?", (ROOT,)).fetchone()["id"]
     if not c.execute("SELECT 1 FROM profiles WHERE id = ?", (ROOT_PROFILE,)).fetchone():
-        c.execute("INSERT INTO profiles (id, slug, name, owner, created_at) VALUES (?, '', ?, ?, ?)", (ROOT_PROFILE, ROOT, root, now))
+        c.execute("INSERT INTO profiles (id, slug, name, owner, created_at) VALUES (?, ?, ?, ?, ?)", (ROOT_PROFILE, own_slug(ROOT), ROOT, root, now))
     if not c.execute("SELECT 1 FROM users WHERE role = ?", (GUEST,)).fetchone():
         c.execute("INSERT INTO users (name, role, pw_hash, key, created_at) VALUES (?, ?, NULL, ?, ?)", (GUEST, GUEST, secrets.token_hex(32), now))
         guest = c.execute("SELECT id FROM users WHERE role = ?", (GUEST,)).fetchone()["id"]
-        c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, ?, ?)", (GUEST, GUEST, guest, now))
+        c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, ?, ?)", (own_slug(GUEST), GUEST, guest, now))
     c.commit()
 
 
 def slug_of(name: str) -> str:
-    """A folder name from a name: letters, digits, - and _ (the rest becomes -)."""
+    """A shared space's folder name from its name: letters, digits, - and _ (the rest becomes -)."""
+    if PERSONAL.match(name.strip()):
+        raise ValueError("a name between colons is a user's own space")
     s = re.sub(r"[^A-Za-z0-9_-]+", "-", name.strip()).strip("-").lower()
-    if not s or s.startswith("."):
+    if not s:
         raise ValueError("a name needs a letter or a digit")
     return s[:40]
+
+
+def own_slug(name: str) -> str:
+    """A user's own space's folder name: their name between colons (:root:, :alice:)."""
+    s = re.sub(r"[^A-Za-z0-9_-]+", "-", name.strip()).strip("-").lower()
+    if not s:
+        raise ValueError("a name needs a letter or a digit")
+    return f":{s[:40]}:"
 
 
 def user_by_name(c: sqlite3.Connection, name: str) -> dict | None:
@@ -184,18 +197,22 @@ def create_user(c: sqlite3.Connection, name: str) -> tuple[dict, str]:
     name = name.strip()
     if not name or len(name) > 40:
         raise ValueError("a name of 1 to 40 characters")
-    if name.lower() in (ROOT, GUEST) or user_by_name(c, name):
+    if name.lower() in (ROOT, GUEST) or user_by_name(c, name) or PERSONAL.match(name):
         raise ValueError("that name is taken")
-    slug = slug_of(name)
+    slug = own_slug(name)
     if c.execute("SELECT 1 FROM profiles WHERE slug = ?", (slug,)).fetchone():
         raise ValueError(f"the folder {slug} is taken")
     pw = new_password()
     now = time.time()
     with _lock:
-        c.execute("INSERT INTO users (name, role, pw_hash, key, must_set, created_at) VALUES (?, 'user', ?, ?, 1, ?)", (name, make_hash(pw), secrets.token_hex(32), now))
-        uid = c.execute("SELECT id FROM users WHERE name = ?", (name,)).fetchone()["id"]
-        c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, ?, ?)", (slug, name, uid, now))
-        c.commit()
+        try:
+            c.execute("INSERT INTO users (name, role, pw_hash, key, must_set, created_at) VALUES (?, 'user', ?, ?, 1, ?)", (name, make_hash(pw), secrets.token_hex(32), now))
+            uid = c.execute("SELECT id FROM users WHERE name = ?", (name,)).fetchone()["id"]
+            c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, ?, ?)", (slug, name, uid, now))
+            c.commit()
+        except sqlite3.IntegrityError:
+            c.rollback()
+            raise ValueError("that name is taken") from None
     return user_by_name(c, name), pw
 
 
@@ -225,8 +242,12 @@ def create_profile(c: sqlite3.Connection, name: str) -> dict:
     slug = slug_of(name)
     if c.execute("SELECT 1 FROM profiles WHERE slug = ? OR lower(name) = lower(?)", (slug, name)).fetchone():
         raise ValueError("that name is taken")
-    c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, NULL, ?)", (slug, name, time.time()))
-    c.commit()
+    try:
+        c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, NULL, ?)", (slug, name, time.time()))
+        c.commit()
+    except sqlite3.IntegrityError:
+        c.rollback()
+        raise ValueError("that name is taken") from None
     return dict(c.execute("SELECT * FROM profiles WHERE slug = ?", (slug,)).fetchone())
 
 
@@ -251,17 +272,18 @@ def set_disabled(c: sqlite3.Connection, user: dict, disabled: bool) -> None:
 
 # ---------------------------------------------------------------- spaces and folders
 def folder(root: Path, profile: dict) -> Path:
-    """Where a space's images live: output/ itself for root's own, output/<slug>/ for the rest."""
-    return root / profile["slug"] if profile["slug"] else root
+    """Where a space's images live: output/<slug>/ (output/:root:/ for root's own)."""
+    return root / profile["slug"]
 
 
 def slug_map(c: sqlite3.Connection) -> dict[str, int]:
-    return {r["slug"]: r["id"] for r in c.execute("SELECT slug, id FROM profiles WHERE slug != ''")}
+    return {r["slug"]: r["id"] for r in c.execute("SELECT slug, id FROM profiles")}
 
 
 def profile_of_path(path: Path, root: Path, slugs: dict[str, int], staging: str) -> int:
     """The space a file is in, from its place under output/: output/<slug>/..., or the engine's
-    .staging/<slug>/... before it is filed; anything else is root's own."""
+    .staging/<slug>/... before it is filed; anything else (an older library at output/images/, say) is
+    root's own, and the mover files it under output/:root:/."""
     try:
         parts = path.resolve().relative_to(root.resolve()).parts
     except ValueError:
