@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * State
-         * @description Whether there's a password, whether you're signed in, whether the first visit asked.
+         * @description Who is signed in, in which space, and what the page is open to.
          */
         get: operations["state_api_access_get"];
         put?: never;
@@ -54,7 +54,7 @@ export interface paths {
         get?: never;
         /**
          * Password
-         * @description Set, change or remove the password: the current one first, when there is one.
+         * @description Your own password: the current one first, when you have one (not after root gave you a new one).
          */
         put: operations["password_api_access_password_put"];
         post?: never;
@@ -64,20 +64,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/access/remote": {
+    "/api/access/profile": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Remote */
-        get: operations["remote_api_access_remote_get"];
+        get?: never;
         /**
-         * Set Remote
-         * @description Let other devices reach the page (on), or this machine only (off).
+         * Switch
+         * @description Into another of your spaces.
          */
-        put: operations["set_remote_api_access_remote_put"];
+        put: operations["switch_api_access_profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access/reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reach */
+        get: operations["reach_api_access_reach_get"];
+        /**
+         * Set Reach
+         * @description How far the page reaches: this machine, the local network, or everywhere (root needs a password then).
+         */
+        put: operations["set_reach_api_access_reach_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -96,6 +116,26 @@ export interface paths {
         put?: never;
         /** Sign In */
         post: operations["sign_in_api_access_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access/sign-in/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In Guest
+         * @description The guest: no password, when root lets it in.
+         */
+        post: operations["sign_in_guest_api_access_sign_in_guest_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1277,6 +1317,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profiles
+         * @description Every space (root's view): users' own, then the shared ones.
+         */
+        get: operations["profiles_api_profiles_get"];
+        put?: never;
+        /** Create Profile */
+        post: operations["create_profile_api_profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profiles/{pid}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link
+         * @description Give a shared space to a user, or take it back.
+         */
+        put: operations["link_api_profiles__pid__users_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prompt-categories": {
         parameters: {
             query?: never;
@@ -1503,6 +1584,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listing_api_users_get"];
+        put?: never;
+        /**
+         * Create
+         * @description A user with a space of their own and a one-time password (shown once; they set their own next).
+         */
+        post: operations["create_api_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update */
+        put: operations["update_api_users__uid__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{uid}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset
+         * @description A new one-time password for a user who forgot theirs.
+         */
+        post: operations["reset_api_users__uid__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workers": {
         parameters: {
             query?: never;
@@ -1679,10 +1818,20 @@ export interface components {
         Access: {
             /** Asked */
             asked: boolean;
+            /** Can Add */
+            can_add: boolean;
+            /** Guest */
+            guest: boolean;
+            /** Level */
+            level: string;
+            profile: components["schemas"]["ProfileOut"] | null;
+            /** Profiles */
+            profiles: components["schemas"]["ProfileOut"][];
             /** Protected */
             protected: boolean;
             /** Signed In */
             signed_in: boolean;
+            user: components["schemas"]["UserOut"] | null;
         };
         /** AliasIn */
         AliasIn: {
@@ -2777,6 +2926,13 @@ export interface components {
             /** Tags */
             tags?: string[] | null;
         };
+        /** LinkIn */
+        LinkIn: {
+            /** On */
+            on: boolean;
+            /** User Id */
+            user_id: number;
+        };
         /** Live */
         Live: {
             /** Connected */
@@ -3026,16 +3182,6 @@ export interface components {
             /** Skipped */
             skipped: number;
         };
-        /** NameIn */
-        NameIn: {
-            /**
-             * Alias
-             * @default
-             */
-            alias?: string;
-            /** Ids */
-            ids: string[];
-        };
         /** Named */
         Named: {
             /** Alias */
@@ -3053,6 +3199,12 @@ export interface components {
             hash: string;
             /** Span */
             span: number;
+        };
+        /** NewUser */
+        NewUser: {
+            /** Password */
+            password: string;
+            user: components["schemas"]["UserOut"];
         };
         /** Note */
         Note: {
@@ -3207,6 +3359,27 @@ export interface components {
         PrefValue: {
             /** Value */
             value: unknown;
+        };
+        /** ProfileIn */
+        ProfileIn: {
+            /** Id */
+            id: number;
+        };
+        /** ProfileOut */
+        ProfileOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            /** Owner */
+            owner: string | null;
+            /**
+             * Users
+             * @default []
+             */
+            users?: string[];
         };
         /** Progress */
         Progress: {
@@ -3416,6 +3589,8 @@ export interface components {
             nodes?: number | null;
             /** Number */
             number?: number | null;
+            /** Other */
+            other?: boolean | null;
             /** Ours */
             ours?: boolean | null;
             /** Pos */
@@ -3441,6 +3616,8 @@ export interface components {
             size?: string | null;
             /** Source */
             source?: string | null;
+            /** Space */
+            space?: string | null;
             /** Starts */
             starts?: number | null;
             /** State */
@@ -3464,17 +3641,19 @@ export interface components {
             /** Stars */
             stars: number;
         };
-        /** Remote */
-        Remote: {
+        /** Reach */
+        Reach: {
             /** Address */
             address: string | null;
-            /** On */
-            on: boolean;
+            /** Applying */
+            applying: boolean;
+            /** Level */
+            level: string;
         };
-        /** RemoteIn */
-        RemoteIn: {
-            /** On */
-            on: boolean;
+        /** ReachIn */
+        ReachIn: {
+            /** Level */
+            level: string;
         };
         /** Restored */
         Restored: {
@@ -3599,6 +3778,11 @@ export interface components {
         };
         /** SignIn */
         SignIn: {
+            /**
+             * Name
+             * @default root
+             */
+            name?: string;
             /** Password */
             password: string;
         };
@@ -3687,6 +3871,26 @@ export interface components {
         TypesIn: {
             /** Types */
             types: string[];
+        };
+        /** UserIn */
+        UserIn: {
+            /** Disabled */
+            disabled: boolean;
+        };
+        /** UserOut */
+        UserOut: {
+            /** Disabled */
+            disabled: boolean;
+            /** Id */
+            id: number;
+            /** Must Set */
+            must_set: boolean;
+            /** Name */
+            name: string;
+            /** Profiles */
+            profiles: string[];
+            /** Role */
+            role: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -3780,6 +3984,21 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /** NameIn */
+        app__routes__queue__NameIn: {
+            /**
+             * Alias
+             * @default
+             */
+            alias?: string;
+            /** Ids */
+            ids: string[];
+        };
+        /** NameIn */
+        app__routes__users__NameIn: {
+            /** Name */
+            name: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3862,7 +4081,40 @@ export interface operations {
             };
         };
     };
-    remote_api_access_remote_get: {
+    switch_api_access_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reach_api_access_reach_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -3877,12 +4129,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Remote"];
+                    "application/json": components["schemas"]["Reach"];
                 };
             };
         };
     };
-    set_remote_api_access_remote_put: {
+    set_reach_api_access_reach_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -3891,7 +4143,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RemoteIn"];
+                "application/json": components["schemas"]["ReachIn"];
             };
         };
         responses: {
@@ -3944,6 +4196,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_guest_api_access_sign_in_guest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
         };
@@ -6065,6 +6337,94 @@ export interface operations {
             };
         };
     };
+    profiles_api_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"][];
+                };
+            };
+        };
+    };
+    create_profile_api_profiles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__users__NameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_api_profiles__pid__users_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rename_category_api_prompt_categories_put: {
         parameters: {
             query?: never;
@@ -6368,7 +6728,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NameIn"];
+                "application/json": components["schemas"]["app__routes__queue__NameIn"];
             };
         };
         responses: {
@@ -6466,6 +6826,125 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listing_api_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"][];
+                };
+            };
+        };
+    };
+    create_api_users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__users__NameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_api_users__uid__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_api_users__uid__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewUser"];
                 };
             };
             /** @description Validation Error */

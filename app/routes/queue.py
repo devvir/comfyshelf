@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import comfy, context, db, jobqueue, queue
+from .. import comfy, context, db, jobqueue, queue, users
 
 from .. import schemas as S
 
@@ -35,6 +35,21 @@ def _run(fn):
         raise HTTPException(502, str(e))
 
 
+def _own(ids: list[str]) -> list[str]:
+    """These job ids, as far as they are in the request's space (root: all of them)."""
+    w = users.current()
+    if not w or w.root or not ids:
+        return ids
+    q = ",".join("?" * len(ids))
+    return [r[0] for r in db.connect().execute(f"SELECT id FROM queue WHERE profile = ? AND id IN ({q})", [w.profile["id"], *ids])]
+
+
+def _root_only() -> None:
+    w = users.current()
+    if w and not w.root:
+        raise HTTPException(403, "The queue as a whole is root's: pause, stop and clear are root's to do.")
+
+
 @router.get("/api/queue", response_model=S.QueueData)
 def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, sort: str = "", desc: bool = False):
     return _run(lambda: queue.snapshot(db.connect(), context.comfy_client, context.monitor, q=q, group=group, offset=offset,
@@ -43,7 +58,7 @@ def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, s
 
 @router.post("/api/queue/move", response_model=S.Moved)
 def move(body: MoveIn):
-    return _run(lambda: queue.move(db.connect(), body.ids, body.to, body.ref))
+    return _run(lambda: queue.move(db.connect(), _own(body.ids), body.to, body.ref))
 
 
 class PausedIn(BaseModel):
@@ -53,31 +68,36 @@ class PausedIn(BaseModel):
 @router.put("/api/queue/paused", response_model=S.Paused)
 def paused(body: PausedIn):
     """Pause (after the running job) or resume the queue."""
+    _root_only()
     return _run(lambda: {"paused": queue.set_paused(db.connect(), context.comfy_client, body.paused)})
 
 
 @router.post("/api/queue/stop", response_model=S.Stopped)
 def stop():
     """Pause now: the running job stops and goes back to the top of the queue."""
+    w, run = users.current(), jobqueue.running(db.connect())
+    if w and not w.root and run and run["profile"] != w.profile["id"]:
+        raise HTTPException(403, "The running job is another space's.")
     return _run(lambda: queue.stop(db.connect(), context.comfy_client))
 
 
 @router.post("/api/queue/clear", response_model=S.Cleared)
 def clear():
     """Every waiting job cancelled (the running one goes on)."""
+    _root_only()
     return {"cleared": jobqueue.clear(db.connect())}
 
 
 @router.post("/api/queue/cancel", response_model=S.Cancelled)
 def cancel(body: IdsIn):
-    return _run(lambda: queue.cancel(db.connect(), context.comfy_client, body.ids))
+    return _run(lambda: queue.cancel(db.connect(), context.comfy_client, _own(body.ids)))
 
 
 @router.get("/api/queue/{pid}/workflow/{name}", response_model=S.Json)
 def workflow(pid: str, name: str):
     """A job's workflow as a file (the name is only for ComfyUI: what it calls the dropped workflow)."""
     c = db.connect()
-    wf = jobqueue.workflow_of(c, pid) or jobqueue.graph_of(c, pid)
+    wf = (jobqueue.workflow_of(c, pid) or jobqueue.graph_of(c, pid)) if _own([pid]) else None
     if not wf:
         raise HTTPException(404, "no such job")
     return wf
@@ -85,7 +105,7 @@ def workflow(pid: str, name: str):
 
 @router.post("/api/queue/name", response_model=S.Named)
 def name_prompts(body: NameIn):
-    r = _run(lambda: queue.name_prompts(db.connect(), body.ids, body.alias))
+    r = _run(lambda: queue.name_prompts(db.connect(), _own(body.ids), body.alias))
     if not r["prompts"]:
         raise HTTPException(400, "no prompt found in these jobs")
     return r

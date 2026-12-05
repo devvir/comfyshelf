@@ -1,0 +1,111 @@
+"""root's: the users and the shared spaces (users.py)."""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from .. import db, users
+from .. import schemas as S
+from .access import _profile_out, _user_out, root_only
+
+router = APIRouter()
+
+
+@router.get("/api/users", response_model=list[S.UserOut])
+def listing():
+    root_only()
+    c = db.connect()
+    return [_user_out(c, dict(u)) for u in c.execute("SELECT * FROM users ORDER BY (role = 'root') DESC, (role = 'guest'), lower(name)")]
+
+
+class NameIn(BaseModel):
+    name: str
+
+
+@router.post("/api/users", response_model=S.NewUser)
+def create(body: NameIn):
+    """A user with a space of their own and a one-time password (shown once; they set their own next)."""
+    root_only()
+    c = db.connect()
+    try:
+        u, pw = users.create_user(c, body.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    from .. import context
+    users.folder(context.settings.scan_dirs[0], users.own_profile(c, u)).mkdir(parents=True, exist_ok=True)
+    return {"user": _user_out(c, u), "password": pw}
+
+
+def _user(c, uid: int) -> dict:
+    u = c.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+    if not u:
+        raise HTTPException(404, "no such user")
+    return dict(u)
+
+
+@router.post("/api/users/{uid}/reset", response_model=S.NewUser)
+def reset(uid: int):
+    """A new one-time password for a user who forgot theirs."""
+    root_only()
+    c = db.connect()
+    u = _user(c, uid)
+    if u["role"] != "user":
+        raise HTTPException(400, "only a user's")
+    pw = users.reset_password(c, u)
+    return {"user": _user_out(c, _user(c, uid)), "password": pw}
+
+
+class UserIn(BaseModel):
+    disabled: bool
+
+
+@router.put("/api/users/{uid}", response_model=S.Ok)
+def update(uid: int, body: UserIn):
+    root_only()
+    c = db.connect()
+    try:
+        users.set_disabled(c, _user(c, uid), body.disabled)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    return {"ok": True}
+
+
+@router.get("/api/profiles", response_model=list[S.ProfileOut])
+def profiles():
+    """Every space (root's view): users' own, then the shared ones."""
+    w = root_only()
+    c = db.connect()
+    return [_profile_out(c, p, w) for p in users.profiles_of(c, w.user)]
+
+
+@router.post("/api/profiles", response_model=S.ProfileOut)
+def create_profile(body: NameIn):
+    w = root_only()
+    c = db.connect()
+    try:
+        p = users.create_profile(c, body.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    from .. import context
+    users.folder(context.settings.scan_dirs[0], p).mkdir(parents=True, exist_ok=True)
+    return _profile_out(c, p, w)
+
+
+class LinkIn(BaseModel):
+    user_id: int
+    on: bool
+
+
+@router.put("/api/profiles/{pid}/users", response_model=S.Ok)
+def link(pid: int, body: LinkIn):
+    """Give a shared space to a user, or take it back."""
+    root_only()
+    c = db.connect()
+    p = c.execute("SELECT * FROM profiles WHERE id = ?", (pid,)).fetchone()
+    if not p:
+        raise HTTPException(404, "no such space")
+    try:
+        users.link(c, dict(p), _user(c, body.user_id), body.on)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    return {"ok": True}

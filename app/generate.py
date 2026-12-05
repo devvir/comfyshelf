@@ -13,7 +13,7 @@ import re
 import time
 import uuid
 
-from . import comfy, comfymeta, db, families, jobqueue, workflow
+from . import comfy, comfymeta, db, families, jobqueue, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy
@@ -32,7 +32,7 @@ class GenError(Exception):
 def template_row(c, image_id: int | None = None, prompt: str | None = None):
     """The image to start from: the given one, or the newest image of a prompt / alias group."""
     if image_id is not None:
-        r = c.execute("SELECT * FROM images WHERE id=? AND graph_json IS NOT NULL", (image_id,)).fetchone()
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND graph_json IS NOT NULL AND profile = {users.profile_id()}", (image_id,)).fetchone()
     elif prompt:
         if prompt.startswith("alias:"):
             r = c.execute("""SELECT * FROM images WHERE missing=0 AND has_meta=1 AND graph_json IS NOT NULL AND prompt_hash IN
@@ -396,7 +396,7 @@ def _batch_rows(c, req: dict, client: comfy.Client):
         except GenError as e:
             yield e
     for iid in req.get("image_ids") or []:
-        r = c.execute("SELECT * FROM images WHERE id=?", (iid,)).fetchone()
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
         yield r if r and r["graph_json"] else GenError("no ComfyUI workflow")
 
 

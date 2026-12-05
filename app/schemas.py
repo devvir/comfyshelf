@@ -389,6 +389,8 @@ class ComfyConn(Out):
 # ---------------------------------------------------------------- the queue
 class QueueJob(Task):
     id: str
+    space: str | None = None     # which space it belongs to (users.py); another's: that is all that shows of it
+    other: bool | None = None    # another space's job (shown for its place in line, nothing else)
     number: float | None = None
     state: str | None = None
     ours: bool | None = None
@@ -856,15 +858,44 @@ class BuildState(Out):
     log: list[str]
 
 
+class ProfileOut(Out):
+    id: int
+    name: str
+    own: bool                # a user's own space (the signed-in user's, or, for root, someone's)
+    owner: str | None        # whose, when a user's own
+    users: list[str] = []    # who may use it, when shared (root sees this)
+
+
+class UserOut(Out):
+    id: int
+    name: str
+    role: str                # root | user | guest
+    disabled: bool
+    must_set: bool           # still on the password root gave them
+    profiles: list[str]      # the shared spaces given to them
+
+
 class Access(Out):
-    protected: bool  # there's a password
-    signed_in: bool  # this browser may use the page
-    asked: bool      # the first visit asked whether to set one
+    protected: bool          # root has a password: the page asks who you are
+    signed_in: bool          # this browser may use the page
+    asked: bool              # the first visit asked whether to set one
+    level: str               # local | lan | everywhere
+    guest: bool              # the guest may sign in (on, and the page open to everywhere)
+    user: UserOut | None     # who is signed in
+    profile: ProfileOut | None  # the space they are in
+    profiles: list[ProfileOut]  # the spaces they may switch to (one: no switching shown)
+    can_add: bool            # may put images in this space (not root in another user's own)
 
 
-class Remote(Out):
-    on: bool                 # other devices can reach the page
-    address: str | None      # how they reach it, when on (this machine's name)
+class Reach(Out):
+    level: str               # local | lan | everywhere
+    address: str | None      # how other devices reach the page, when they may (this machine's name)
+    applying: bool           # the page's address is being changed
+
+
+class NewUser(Out):
+    user: UserOut
+    password: str            # the one-time password root gives them; shown once
 
 
 class QueueCheck(Out):

@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from .. import canvas, comfy, comfymeta, context, db, jobqueue
+from .. import canvas, comfy, comfymeta, context, db, jobqueue, users
 from .. import graph as graph_mod
 from .. import schemas as S
 
@@ -79,7 +79,7 @@ def _as_workflow(data: dict) -> dict:
 @router.get("/api/canvas/image/{iid}", response_model=S.Json)
 def from_image(iid: int):
     """The workflow an image was made with: the canvas saved in it, else its job laid out."""
-    r = db.connect().execute("SELECT path, graph_json FROM images WHERE id=?", (iid,)).fetchone()
+    r = db.connect().execute(f"SELECT path, graph_json FROM images WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
     if not r:
         raise HTTPException(404, "no such image")
     try:

@@ -1,23 +1,27 @@
-"""Who may use the page: an optional password. Without one, anyone who can reach the page can use it (by default
-only this machine can: see remote access). With one, every request but signing in needs the session cookie that
-signing in gives.
+"""Who may reach the page, from where.
 
-Kept in DATA_DIR/access.json: the password's scrypt hash (never the password), the key that signs sessions (a new
-one each time the password changes: everyone signed in is signed out), and whether the page asked on the first
-visit (so it asks once). ./shelf password removes the password (forgotten): the page asks for a new one."""
+Access level (a setting, root's): local (this machine only), lan (devices on the local network), everywhere
+(any address: a password for root is required, and the guest may be let in). The page's address (WEB_HOST,
+set by the builder) follows it: 127.0.0.1 for local, 0.0.0.0 otherwise; for lan, requests from public
+addresses are refused here too.
+
+Sign-in is users.py's: a name and a password. root with no password (a machine of one's own, local access) is
+signed in without asking, as the page always was. Older versions kept one password in DATA_DIR/access.json:
+on the first start it becomes root's, and whether the first visit asked is kept there too."""
 from __future__ import annotations
 
-import hashlib
-import hmac
+import ipaddress
 import json
 import os
-import secrets
 import threading
-import time
 from pathlib import Path
 
-COOKIE = "comfyshelf_session"
-DAYS = 30
+from . import db, users
+
+COOKIE = users.COOKIE
+DAYS = users.DAYS
+LEVELS = ("local", "lan", "everywhere")
+OPEN_PATHS = ("/api/access", "/api/health")
 _lock = threading.Lock()
 
 
@@ -42,31 +46,22 @@ def _write(d: dict) -> None:
     tmp.replace(f)
 
 
+def setup() -> None:
+    """At start: root, guest and root's space exist; an older version's single password becomes root's."""
+    d = _read()
+    users.ensure(db.connect(), legacy_hash=d.pop("hash", None))
+    if "key" in d:
+        d.pop("key")
+        _write(d)
+
+
 def protected() -> bool:
-    return bool(_read().get("hash"))
+    """root has a password: the page asks who you are."""
+    return bool(users.root(db.connect())["pw_hash"])
 
 
 def asked() -> bool:
     return bool(_read().get("asked"))
-
-
-def _hash(pw: str, salt: bytes) -> str:
-    return hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1).hex()
-
-
-def check(pw: str) -> bool:
-    h = _read().get("hash") or ""
-    salt, _, want = h.partition("$")
-    return bool(want) and hmac.compare_digest(_hash(pw, bytes.fromhex(salt)), want)
-
-
-def set_password(pw: str | None) -> None:
-    """A new password (None: none). Sessions signed before it end."""
-    if pw is not None and len(pw) < 4:
-        raise ValueError("at least 4 characters")
-    with _lock:
-        salt = secrets.token_bytes(16)
-        _write({"hash": f"{salt.hex()}${_hash(pw, salt)}" if pw else None, "key": secrets.token_hex(32), "asked": True})
 
 
 def leave_open() -> None:
@@ -75,27 +70,58 @@ def leave_open() -> None:
         _write({**_read(), "asked": True})
 
 
-def forget() -> None:
-    """The password removed and the question asked again (./shelf password)."""
+def mark_asked() -> None:
     with _lock:
-        _write({"hash": None, "key": secrets.token_hex(32), "asked": False})
+        _write({**_read(), "asked": True})
 
 
-def _sign(msg: str) -> str:
-    return hmac.new(bytes.fromhex(_read().get("key") or "00"), msg.encode(), hashlib.sha256).hexdigest()
+def forget() -> None:
+    """root's password removed and the question asked again (./shelf password)."""
+    c = db.connect()
+    users.set_password(c, users.root(c), None)
+    with _lock:
+        _write({**_read(), "asked": False})
 
 
-def session() -> str:
-    """A session token: when it ends, signed."""
-    until = str(int(time.time()) + DAYS * 86400)
-    return f"{until}.{_sign(until)}"
+def level() -> str:
+    from . import prefs
+    try:
+        return prefs.now().access.where.level
+    except Exception:  # noqa: BLE001 - settings not loaded (tests before setup)
+        return "local"
 
 
-def valid(token: str | None) -> bool:
-    until, _, sig = (token or "").partition(".")
-    return until.isdigit() and int(until) > time.time() and bool(_read().get("key")) and hmac.compare_digest(_sign(until), sig)
+def client_ip(headers, peer: str | None) -> str:
+    """The address a request came from: what nginx saw (X-Real-IP), else the peer's."""
+    return headers.get("x-real-ip") or peer or "127.0.0.1"
 
 
-def allowed(path: str, token: str | None) -> bool:
-    """May this request go through? Signing in always; the rest with a session, when there is a password."""
-    return path.startswith("/api/access") or not protected() or valid(token)
+def from_here(ip: str) -> bool:
+    """A local-network or loopback address."""
+    try:
+        a = ipaddress.ip_address(ip.split("%")[0])
+    except ValueError:
+        return False
+    return a.is_private or a.is_loopback or a.is_link_local
+
+
+def reachable(ip: str) -> bool:
+    """May a request from this address go on, at the access level set? Only lan looks at the address: local
+    answers on 127.0.0.1 alone (nothing else arrives), everywhere takes all."""
+    return level() != "lan" or from_here(ip)
+
+
+def resolve(token: str | None) -> users.Who | None:
+    """Who a request is from: its session, or root signed in by default when root has no password."""
+    w = users.resolve(token)
+    if w:
+        return w
+    c = db.connect()
+    root = users.root(c)
+    if not root["pw_hash"]:
+        return users.Who(root, users.own_profile(c, root))
+    return None
+
+
+def open_path(path: str) -> bool:
+    return any(path == p or path.startswith(p + "/") for p in OPEN_PATHS)

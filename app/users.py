@@ -1,0 +1,281 @@
+"""Who uses ComfyShelf, and in which space.
+
+Users sign in with a name and a password. root is the owner: the only one who makes users and profiles, and
+who may look into every space. A user root adds gets a random password and sets their own the first time
+they sign in. guest is a user with no password, for whoever reaches the page, only when the page is open to
+everywhere (access.py), and with limits of its own.
+
+A profile is a space: a folder under output/ with its own images (images.profile), filters and queue. Every
+user has their own, which only they and root see (root may look, not add to it). root can make shared
+profiles and give them to any users. root's own space is the output folder itself, as it always was.
+
+A session is a cookie: the user, the profile they are in, when it ends, signed with the user's key; a new
+password gives a new key, so every session of that user ends. The request's user and profile are in `who`
+(a context variable the middleware sets): queries read it to stay within the space."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from contextvars import ContextVar
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import db
+
+COOKIE = "comfyshelf_session"
+DAYS = 30
+ROOT, GUEST = "root", "guest"
+ROOT_PROFILE = 0  # root's own space: the output folder itself
+_lock = threading.Lock()
+
+
+@dataclass(frozen=True)
+class Who:
+    user: dict      # a users row
+    profile: dict   # a profiles row
+
+    @property
+    def root(self) -> bool:
+        return self.user["role"] == ROOT
+
+    @property
+    def guest(self) -> bool:
+        return self.user["role"] == GUEST
+
+    @property
+    def can_add(self) -> bool:
+        """May this user put images in this space? Not root in another user's own space: root looks, only."""
+        owner = self.profile["owner"]
+        return owner is None or owner == self.user["id"]
+
+
+who: ContextVar[Who | None] = ContextVar("who", default=None)
+
+
+def current() -> Who | None:
+    return who.get()
+
+
+def profile_id() -> int:
+    """The space the request is in (root's own outside a request: jobs, the command line)."""
+    w = who.get()
+    return w.profile["id"] if w else ROOT_PROFILE
+
+
+# ---------------------------------------------------------------- passwords and sessions
+def _hash(pw: str, salt: bytes) -> str:
+    return hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1).hex()
+
+
+def make_hash(pw: str) -> str:
+    salt = secrets.token_bytes(16)
+    return f"{salt.hex()}${_hash(pw, salt)}"
+
+
+def check_hash(h: str | None, pw: str) -> bool:
+    salt, _, want = (h or "").partition("$")
+    return bool(want) and hmac.compare_digest(_hash(pw, bytes.fromhex(salt)), want)
+
+
+def _sign(key: str, msg: str) -> str:
+    return hmac.new(bytes.fromhex(key), msg.encode(), hashlib.sha256).hexdigest()
+
+
+def session(user: dict, profile: dict) -> str:
+    until = str(int(time.time()) + DAYS * 86400)
+    msg = f"{user['id']}.{profile['id']}.{until}"
+    return f"{msg}.{_sign(user['key'], msg)}"
+
+
+def resolve(token: str | None) -> Who | None:
+    """The user and profile a session cookie stands for, if it is good and they may still be there."""
+    try:
+        uid, pid, until, sig = (token or "").split(".")
+        if not until.isdigit() or int(until) < time.time():
+            return None
+        c = db.connect()
+        user = c.execute("SELECT * FROM users WHERE id = ? AND disabled = 0", (int(uid),)).fetchone()
+        if not user or not hmac.compare_digest(_sign(user["key"], f"{uid}.{pid}.{until}"), sig):
+            return None
+        if user["role"] == GUEST and not guest_enabled():
+            return None
+        profile = c.execute("SELECT * FROM profiles WHERE id = ?", (int(pid),)).fetchone()
+        if not profile or not may_use(c, user, profile):
+            return None
+        return Who(dict(user), dict(profile))
+    except (ValueError, sqlite3.Error):
+        return None
+
+
+# ---------------------------------------------------------------- the tables
+def ensure(c: sqlite3.Connection, legacy_hash: str | None = None) -> None:
+    """root, root's own space and guest exist. legacy_hash: the page's single password of earlier versions,
+    which becomes root's."""
+    now = time.time()
+    if not c.execute("SELECT 1 FROM users WHERE role = ?", (ROOT,)).fetchone():
+        c.execute("INSERT INTO users (name, role, pw_hash, key, created_at) VALUES (?, ?, ?, ?, ?)",
+                  (ROOT, ROOT, legacy_hash, secrets.token_hex(32), now))
+    root = c.execute("SELECT id FROM users WHERE role = ?", (ROOT,)).fetchone()["id"]
+    if not c.execute("SELECT 1 FROM profiles WHERE id = ?", (ROOT_PROFILE,)).fetchone():
+        c.execute("INSERT INTO profiles (id, slug, name, owner, created_at) VALUES (?, '', ?, ?, ?)", (ROOT_PROFILE, ROOT, root, now))
+    if not c.execute("SELECT 1 FROM users WHERE role = ?", (GUEST,)).fetchone():
+        c.execute("INSERT INTO users (name, role, pw_hash, key, created_at) VALUES (?, ?, NULL, ?, ?)", (GUEST, GUEST, secrets.token_hex(32), now))
+        guest = c.execute("SELECT id FROM users WHERE role = ?", (GUEST,)).fetchone()["id"]
+        c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, ?, ?)", (GUEST, GUEST, guest, now))
+    c.commit()
+
+
+def slug_of(name: str) -> str:
+    """A folder name from a name: letters, digits, - and _ (the rest becomes -)."""
+    s = re.sub(r"[^A-Za-z0-9_-]+", "-", name.strip()).strip("-").lower()
+    if not s or s.startswith("."):
+        raise ValueError("a name needs a letter or a digit")
+    return s[:40]
+
+
+def user_by_name(c: sqlite3.Connection, name: str) -> dict | None:
+    r = c.execute("SELECT * FROM users WHERE lower(name) = lower(?)", (name.strip(),)).fetchone()
+    return dict(r) if r else None
+
+
+def root(c: sqlite3.Connection) -> dict:
+    return dict(c.execute("SELECT * FROM users WHERE role = ?", (ROOT,)).fetchone())
+
+
+def guest(c: sqlite3.Connection) -> dict:
+    return dict(c.execute("SELECT * FROM users WHERE role = ?", (GUEST,)).fetchone())
+
+
+def own_profile(c: sqlite3.Connection, user: dict) -> dict:
+    return dict(c.execute("SELECT * FROM profiles WHERE owner = ?", (user["id"],)).fetchone())
+
+
+def may_use(c: sqlite3.Connection, user: dict, profile: dict) -> bool:
+    """root: every space. Others: their own, and the shared ones given to them."""
+    if user["role"] == ROOT:
+        return True
+    if profile["owner"] == user["id"]:
+        return True
+    return profile["owner"] is None and bool(c.execute("SELECT 1 FROM user_profiles WHERE user_id = ? AND profile_id = ?", (user["id"], profile["id"])).fetchone())
+
+
+def profiles_of(c: sqlite3.Connection, user: dict) -> list[dict]:
+    """The spaces a user may be in: their own first, then the shared ones (root: every space, the others'
+    own included)."""
+    if user["role"] == ROOT:
+        rows = c.execute("SELECT * FROM profiles ORDER BY (owner = ?) DESC, (owner IS NULL) DESC, lower(name)", (user["id"],)).fetchall()
+    else:
+        rows = c.execute("""SELECT * FROM profiles WHERE owner = ? OR (owner IS NULL AND id IN (SELECT profile_id FROM user_profiles WHERE user_id = ?))
+                            ORDER BY (owner = ?) DESC, lower(name)""", (user["id"], user["id"], user["id"])).fetchall()
+    return [dict(r) for r in rows]
+
+
+def new_password() -> str:
+    return "-".join(secrets.token_hex(2) for _ in range(3))
+
+
+def create_user(c: sqlite3.Connection, name: str) -> tuple[dict, str]:
+    """A user with their own space, and the password root gives them (to be replaced on their first sign-in)."""
+    name = name.strip()
+    if not name or len(name) > 40:
+        raise ValueError("a name of 1 to 40 characters")
+    if name.lower() in (ROOT, GUEST) or user_by_name(c, name):
+        raise ValueError("that name is taken")
+    slug = slug_of(name)
+    if c.execute("SELECT 1 FROM profiles WHERE slug = ?", (slug,)).fetchone():
+        raise ValueError(f"the folder {slug} is taken")
+    pw = new_password()
+    now = time.time()
+    with _lock:
+        c.execute("INSERT INTO users (name, role, pw_hash, key, must_set, created_at) VALUES (?, 'user', ?, ?, 1, ?)", (name, make_hash(pw), secrets.token_hex(32), now))
+        uid = c.execute("SELECT id FROM users WHERE name = ?", (name,)).fetchone()["id"]
+        c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, ?, ?)", (slug, name, uid, now))
+        c.commit()
+    return user_by_name(c, name), pw
+
+
+def set_password(c: sqlite3.Connection, user: dict, pw: str | None, must_set: bool = False) -> None:
+    """A new password (None: none, root only), and a new key: every session of this user ends."""
+    if pw is not None and len(pw) < 4:
+        raise ValueError("at least 4 characters")
+    if pw is None and user["role"] != ROOT:
+        raise ValueError("a password is needed")
+    with _lock:
+        c.execute("UPDATE users SET pw_hash = ?, key = ?, must_set = ? WHERE id = ?", (make_hash(pw) if pw else None, secrets.token_hex(32), int(must_set), user["id"]))
+        c.commit()
+
+
+def reset_password(c: sqlite3.Connection, user: dict) -> str:
+    """A new random password for a user who forgot theirs; they set their own next."""
+    pw = new_password()
+    set_password(c, user, pw, must_set=True)
+    return pw
+
+
+def create_profile(c: sqlite3.Connection, name: str) -> dict:
+    """A shared space: a folder of its own; root gives it to users (link)."""
+    name = name.strip()
+    if not name or len(name) > 40:
+        raise ValueError("a name of 1 to 40 characters")
+    slug = slug_of(name)
+    if c.execute("SELECT 1 FROM profiles WHERE slug = ? OR lower(name) = lower(?)", (slug, name)).fetchone():
+        raise ValueError("that name is taken")
+    c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, NULL, ?)", (slug, name, time.time()))
+    c.commit()
+    return dict(c.execute("SELECT * FROM profiles WHERE slug = ?", (slug,)).fetchone())
+
+
+def link(c: sqlite3.Connection, profile: dict, user: dict, on: bool) -> None:
+    if profile["owner"] is not None:
+        raise ValueError("a user's own space is theirs alone")
+    if user["role"] in (ROOT, GUEST):
+        raise ValueError(f"{user['name']} cannot be given spaces")
+    if on:
+        c.execute("INSERT OR IGNORE INTO user_profiles (user_id, profile_id) VALUES (?, ?)", (user["id"], profile["id"]))
+    else:
+        c.execute("DELETE FROM user_profiles WHERE user_id = ? AND profile_id = ?", (user["id"], profile["id"]))
+    c.commit()
+
+
+def set_disabled(c: sqlite3.Connection, user: dict, disabled: bool) -> None:
+    if user["role"] == ROOT:
+        raise ValueError("root stays")
+    c.execute("UPDATE users SET disabled = ? WHERE id = ?", (int(disabled), user["id"]))
+    c.commit()
+
+
+# ---------------------------------------------------------------- spaces and folders
+def folder(root: Path, profile: dict) -> Path:
+    """Where a space's images live: output/ itself for root's own, output/<slug>/ for the rest."""
+    return root / profile["slug"] if profile["slug"] else root
+
+
+def slug_map(c: sqlite3.Connection) -> dict[str, int]:
+    return {r["slug"]: r["id"] for r in c.execute("SELECT slug, id FROM profiles WHERE slug != ''")}
+
+
+def profile_of_path(path: Path, root: Path, slugs: dict[str, int], staging: str) -> int:
+    """The space a file is in, from its place under output/: output/<slug>/..., or the engine's
+    .staging/<slug>/... before it is filed; anything else is root's own."""
+    try:
+        parts = path.resolve().relative_to(root.resolve()).parts
+    except ValueError:
+        return ROOT_PROFILE
+    if parts and parts[0] == staging:
+        parts = parts[1:]
+    return slugs.get(parts[0], ROOT_PROFILE) if parts else ROOT_PROFILE
+
+
+# ---------------------------------------------------------------- the guest
+def guest_enabled() -> bool:
+    """Only when root turned the guest on, and the page is open to everywhere (access.py)."""
+    from . import access, prefs
+    try:
+        return bool(prefs.now().access.guest.on) and access.level() == "everywhere"
+    except Exception:  # noqa: BLE001 - settings not loaded yet
+        return False

@@ -40,15 +40,47 @@ def _bottom(c) -> float:
     return (r if r is not None else 0.0) + 1.0
 
 
+SAVERS = ("SaveImage", "SaveAnimatedWEBP", "SaveAnimatedPNG", "VHS_VideoCombine", "SaveAudio", "SaveGLB")
+
+
+def in_space(graph: dict, slug: str) -> dict:
+    """The job's files saved under the space's own folder of the staging folder (.staging/<slug>/...), so the
+    watcher files them into that space. root's own space (no slug): as they are."""
+    if not slug:
+        return graph
+    out = {}
+    for k, n in graph.items():
+        if isinstance(n, dict) and n.get("class_type") in SAVERS and isinstance(n.get("inputs", {}).get("filename_prefix"), str):
+            n = {**n, "inputs": {**n["inputs"], "filename_prefix": f"{slug}/{n['inputs']['filename_prefix'].lstrip('/')}"}}
+        out[k] = n
+    return out
+
+
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf") -> str:
-    """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one). Its id."""
+    """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one). Its id.
+    The job belongs to the request's user and space (users.py): its images go there."""
+    from . import users
+    w = users.current()
+    if w and not w.can_add:
+        raise PermissionError(f"This is {w.profile['name']}'s own space: you can look, not add to it.")
+    if w and w.guest:  # the guest's limits (settings): jobs waiting at once, jobs per day
+        from . import prefs
+        g = prefs.now().access.guest
+        waiting = c.execute("SELECT COUNT(*) FROM queue WHERE user = ? AND state IN ('waiting', 'running')", (w.user["id"],)).fetchone()[0]
+        today = c.execute("SELECT COUNT(*) FROM queue WHERE user = ? AND created_at > ?", (w.user["id"], time.time() - 86400)).fetchone()[0]
+        if waiting >= g.max_waiting:
+            raise PermissionError(f"The guest may have {g.max_waiting} jobs waiting at once. Wait for one to finish.")
+        if today >= g.max_per_day:
+            raise PermissionError(f"The guest may queue {g.max_per_day} jobs a day. That is reached for today.")
     pid = str(uuid.uuid4())
     ex = dict(extra or {})
     if workflow is not None:
         ex["extra_pnginfo"] = {"workflow": workflow}
+    profile, user = (w.profile["id"], w.user["id"]) if w else (users.ROOT_PROFILE, None)
+    graph = in_space(graph, w.profile["slug"] if w else "")
     with _lock:
-        c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source) VALUES (?,?,?,?,?,?,?)",
-                  (pid, _top(c) if front else _bottom(c), "waiting", json.dumps(graph), json.dumps(ex), time.time(), source))
+        c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user) VALUES (?,?,?,?,?,?,?,?,?)",
+                  (pid, _top(c) if front else _bottom(c), "waiting", json.dumps(graph), json.dumps(ex), time.time(), source, profile, user))
         c.commit()
     return pid
 
@@ -67,8 +99,9 @@ def running(c) -> dict | None:
     return r[0] if r else None
 
 
-def finished(c, limit: int = 100) -> list[dict]:
-    return [dict(r) for r in c.execute("SELECT * FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?", (limit,)).fetchall()]
+def finished(c, limit: int = 100, profile: int | None = None) -> list[dict]:
+    w = "" if profile is None else f" AND profile = {int(profile)}"
+    return [dict(r) for r in c.execute(f"SELECT * FROM queue WHERE state IN ('done','failed','cancelled'){w} ORDER BY finished_at DESC LIMIT ?", (limit,)).fetchall()]
 
 
 def graph_of(c, pid: str) -> dict | None:

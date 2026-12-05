@@ -1,4 +1,4 @@
-"""Signing in, the password, and remote access (whether other devices can reach the page)."""
+"""Signing in and out, the first visit, passwords, switching spaces, and from where the page may be reached."""
 from __future__ import annotations
 
 import time
@@ -6,38 +6,82 @@ import time
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from .. import access, manager
+from .. import access, db, manager, prefs, users
 from .. import schemas as S
 
 router = APIRouter()
 
 
-def _signed_in(request: Request) -> bool:
-    return access.valid(request.cookies.get(access.COOKIE))
+def _slow() -> None:
+    """A wrong guess waits a second."""
+    time.sleep(1)
 
 
-def _cookie(response: Response) -> None:
-    response.set_cookie(access.COOKIE, access.session(), max_age=access.DAYS * 86400, httponly=True, samesite="strict", path="/")
+def _cookie(response: Response, w: users.Who) -> None:
+    response.set_cookie(access.COOKIE, users.session(w.user, w.profile), max_age=access.DAYS * 86400, httponly=True, samesite="strict", path="/")
+
+
+def _profile_out(c, p: dict, w: users.Who | None) -> dict:
+    owner = c.execute("SELECT name FROM users WHERE id = ?", (p["owner"],)).fetchone() if p["owner"] is not None else None
+    shared_with = [r["name"] for r in c.execute("SELECT u.name FROM user_profiles up JOIN users u ON u.id = up.user_id WHERE up.profile_id = ? ORDER BY lower(u.name)", (p["id"],))] \
+        if p["owner"] is None and w and w.root else []
+    return {"id": p["id"], "name": p["name"], "own": p["owner"] is not None, "owner": owner["name"] if owner else None, "users": shared_with}
+
+
+def _user_out(c, u: dict) -> dict:
+    shared = [r["name"] for r in c.execute("SELECT p.name FROM user_profiles up JOIN profiles p ON p.id = up.profile_id WHERE up.user_id = ? ORDER BY lower(p.name)", (u["id"],))]
+    return {"id": u["id"], "name": u["name"], "role": u["role"], "disabled": bool(u["disabled"]), "must_set": bool(u["must_set"]), "profiles": shared}
+
+
+def me() -> users.Who:
+    w = users.current()
+    if not w:
+        raise HTTPException(401, "sign in")
+    return w
+
+
+def root_only() -> users.Who:
+    w = me()
+    if not w.root:
+        raise HTTPException(403, "root only")
+    return w
 
 
 @router.get("/api/access", response_model=S.Access)
-def state(request: Request):
-    """Whether there's a password, whether you're signed in, whether the first visit asked."""
-    return {"protected": access.protected(), "signed_in": not access.protected() or _signed_in(request), "asked": access.asked()}
+def state():
+    """Who is signed in, in which space, and what the page is open to."""
+    c = db.connect()
+    w = users.current()
+    plist = users.profiles_of(c, w.user) if w else []
+    return {"protected": access.protected(), "signed_in": w is not None, "asked": access.asked(), "level": access.level(), "guest": users.guest_enabled(),
+            "user": _user_out(c, w.user) if w else None, "profile": _profile_out(c, w.profile, w) if w else None,
+            "profiles": [_profile_out(c, p, w) for p in plist], "can_add": bool(w and w.can_add)}
 
 
 class SignIn(BaseModel):
+    name: str = "root"
     password: str
 
 
 @router.post("/api/access/sign-in", response_model=S.Ok)
 def sign_in(body: SignIn, response: Response):
-    if not access.protected():
-        return {"ok": True}
-    if not access.check(body.password):
-        time.sleep(1)  # guessing is slow
-        raise HTTPException(401, "wrong password")
-    _cookie(response)
+    c = db.connect()
+    u = users.user_by_name(c, body.name)
+    if not u or u["disabled"] or u["role"] == users.GUEST or not users.check_hash(u["pw_hash"], body.password):
+        _slow()
+        raise HTTPException(401, "wrong name or password")
+    _cookie(response, users.Who(u, users.own_profile(c, u)))
+    return {"ok": True}
+
+
+@router.post("/api/access/sign-in/guest", response_model=S.Ok)
+def sign_in_guest(response: Response):
+    """The guest: no password, when root lets it in."""
+    if not users.guest_enabled():
+        raise HTTPException(403, "the guest is not let in")
+    c = db.connect()
+    g = users.guest(c)
+    _cookie(response, users.Who(g, users.own_profile(c, g)))
     return {"ok": True}
 
 
@@ -48,22 +92,30 @@ def sign_out(response: Response):
 
 
 class PasswordIn(BaseModel):
-    password: str | None  # None: no password
+    password: str | None  # None: no password (root only)
     current: str | None = None
 
 
 @router.put("/api/access/password", response_model=S.Ok)
-def password(body: PasswordIn, request: Request, response: Response):
-    """Set, change or remove the password: the current one first, when there is one."""
-    if access.protected() and not (_signed_in(request) and body.current is not None and access.check(body.current)):
-        time.sleep(1)
+def password(body: PasswordIn, response: Response):
+    """Your own password: the current one first, when you have one (not after root gave you a new one)."""
+    w = me()
+    c = db.connect()
+    u = dict(c.execute("SELECT * FROM users WHERE id = ?", (w.user["id"],)).fetchone())
+    if u["role"] == users.GUEST:
+        raise HTTPException(403, "the guest has no password")
+    if u["pw_hash"] and not u["must_set"] and not (body.current is not None and users.check_hash(u["pw_hash"], body.current)):
+        _slow()
         raise HTTPException(401, "the current password, first")
+    if body.password is None and access.level() != "local":
+        raise HTTPException(400, "The page is open to other devices: root needs a password.")
     try:
-        access.set_password(body.password or None)
+        users.set_password(c, u, body.password or None)
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
-    if body.password:
-        _cookie(response)  # you stay signed in
+    access.mark_asked()
+    if body.password:  # you stay signed in (a new key: a new cookie)
+        _cookie(response, users.Who(dict(c.execute("SELECT * FROM users WHERE id = ?", (u["id"],)).fetchone()), w.profile))
     return {"ok": True}
 
 
@@ -76,28 +128,52 @@ def leave_open():
     return {"ok": True}
 
 
-# remote access: the builder sets where the page answers (WEB_HOST) and restarts it
-def _guard(request: Request) -> None:
-    if not access.allowed("/", request.cookies.get(access.COOKIE)):
-        raise HTTPException(401, "sign in")
+class ProfileIn(BaseModel):
+    id: int
 
 
-@router.get("/api/access/remote", response_model=S.Remote)
-def remote(request: Request):
-    _guard(request)
-    return manager.remote()
+@router.put("/api/access/profile", response_model=S.Ok)
+def switch(body: ProfileIn, response: Response):
+    """Into another of your spaces."""
+    w = me()
+    c = db.connect()
+    p = c.execute("SELECT * FROM profiles WHERE id = ?", (body.id,)).fetchone()
+    if not p or not users.may_use(c, w.user, dict(p)):
+        raise HTTPException(404, "no such space")
+    _cookie(response, users.Who(w.user, dict(p)))
+    return {"ok": True}
 
 
-class RemoteIn(BaseModel):
-    on: bool
-
-
-@router.put("/api/access/remote", response_model=S.Ok)
-def set_remote(body: RemoteIn, request: Request):
-    """Let other devices reach the page (on), or this machine only (off)."""
-    _guard(request)
+# ---------------------------------------------------------------- from where: the builder sets where the page answers (WEB_HOST)
+def _address() -> dict:
     try:
-        manager.set_remote(body.on)
+        return manager.remote()
+    except manager.ManagerError:
+        return {"on": False, "address": None}
+
+
+@router.get("/api/access/reach", response_model=S.Reach)
+def reach():
+    me()
+    r = _address()
+    return {"level": access.level(), "address": r.get("address") if access.level() != "local" else None, "applying": False}
+
+
+class ReachIn(BaseModel):
+    level: str
+
+
+@router.put("/api/access/reach", response_model=S.Ok)
+def set_reach(body: ReachIn):
+    """How far the page reaches: this machine, the local network, or everywhere (root needs a password then)."""
+    root_only()
+    if body.level not in access.LEVELS:
+        raise HTTPException(400, "local, lan or everywhere")
+    if body.level != "local" and not access.protected():
+        raise HTTPException(400, "Set a password for root first.")
+    prefs.put("access.where.level", body.level)
+    try:
+        manager.set_remote(body.level != "local")
     except manager.ManagerError as e:
         raise HTTPException(400, str(e)) from None
     return {"ok": True}

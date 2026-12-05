@@ -38,10 +38,10 @@ def _what(c, pid: str, graph: dict) -> dict:
 
 
 # ---------------------------------------------------------------- durations and estimates
-def finished(c, limit: int = 100) -> list[dict]:
-    """The latest finished jobs (newest first), with how long each took."""
+def finished(c, limit: int = 100, mine: int | None = None) -> list[dict]:
+    """The latest finished jobs (newest first), with how long each took; mine: one space's only."""
     out = []
-    for r in jobqueue.finished(c, limit):
+    for r in jobqueue.finished(c, limit, mine):
         s = _what(c, r["id"], json.loads(r["graph"]))
         secs = r["finished_at"] - r["started_at"] if r["started_at"] and r["finished_at"] and r["state"] == "done" else None
         out.append({"id": r["id"], "status": "done" if r["state"] == "done" else "error", "error": r["error"], "seconds": secs,
@@ -137,17 +137,24 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     """The running job (with its progress), a page of the waiting ones (in queue order, or by group: groups in the
     order their first job runs), the finished ones, and when each should start. Filtering, grouping and paging
     cover the whole queue."""
+    from . import users
     jobqueue.tick(c, client)
     run_row, pending = jobqueue.running(c), jobqueue.waiting(c)
     est = Estimator(c)
     nm = live.names(c)  # read once per refresh, so a new name shows at once
     now = time.time()
     clock = now
+    # the space the request is in (users.py): its own jobs in full; another space's job only takes its place in line
+    w = users.current()
+    P, root = users.profile_id(), (w.root if w else True)
+    spaces = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM profiles")}
+    mine = lambda r: root or r["profile"] == P
 
     def job(r, state):
         s = _what(c, r["id"], json.loads(r["graph"]))
-        return {"id": r["id"], "number": r["position"], "state": state, "ours": True, "source": r["source"] or "ComfyShelf",
-                "estimate": est.seconds(s["key"]), **_public(s, nm)}
+        base = {"id": r["id"], "number": r["position"], "state": state, "ours": True, "source": r["source"] or "ComfyShelf",
+                "estimate": est.seconds(s["key"]), "space": spaces.get(r["profile"])}
+        return base | (_public(s, nm) if mine(r) else {"other": True})
 
     run = None
     if run_row:
@@ -181,6 +188,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
         clock = clock + j["estimate"] if clock is not None and j["estimate"] is not None else None
         unknown += j["estimate"] is None
         jobs.append(j)
+    jobs = [j for j in jobs if not j.get("other")]  # another space's: only in the clock
     shown = [j for j in jobs if q.lower() in _text(j)] if q else jobs
     if sort in SORTS:  # stable: queue order among equals
         shown = sorted(shown, key=SORTS[sort], reverse=desc)
@@ -200,7 +208,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     return {"running": run, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
             "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
             "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
-            "finished": [_public(f, nm) for f in finished(c)], "done_at": clock if (run or jobs) else None,
+            "finished": [_public(f, nm) for f in finished(c, mine=None if root else P)], "done_at": clock if (run or jobs) else None,
             "unknown": unknown + bool(run and run["left"] is None), "now": now, "paused": jobqueue.paused(c)}
 
 

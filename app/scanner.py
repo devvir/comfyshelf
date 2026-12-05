@@ -63,9 +63,13 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
          thumb_dir: Path | None = None) -> dict:
     """quick: no look for files that disappeared (the watch of the staging folder, every second). A full scan
     walks everything under the roots and finds what went missing."""
+    from . import users
+    from .config import STAGING
     c = db.connect()
     t0 = time.time()
     files = walk(roots, exclude)
+    slugs = users.slug_map(c)  # the space of a file, from its folder (users.py)
+    space = lambda p: users.profile_of_path(p, roots[0], slugs, STAGING) if roots else users.ROOT_PROFILE
     stats = dict(files=len(files), unchanged=0, new=0, moved=0, copies=0, changed=0, missing=0, errors=0)
     log(f"scan: {len(files)} PNG files under {', '.join(map(str, roots))}")
     seen: set[str] = set()
@@ -96,14 +100,14 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
         same = c.execute("SELECT * FROM images WHERE sha256=? ORDER BY id", (sha,)).fetchall()
         gone = next((r for r in same if r["path"] not in seen and not Path(r["path"]).exists()), None)
         if gone:
-            c.execute("UPDATE images SET path=?, size=?, mtime_ns=?, missing=0, last_seen=? WHERE id=?",
-                      (sp, st.st_size, st.st_mtime_ns, now, gone["id"]))
+            c.execute("UPDATE images SET path=?, size=?, mtime_ns=?, missing=0, last_seen=?, profile=? WHERE id=?",
+                      (sp, st.st_size, st.st_mtime_ns, now, space(p), gone["id"]))
             stats["moved"] += 1
         elif same:
             src = dict(same[0])
             for k in ("id",):
                 src.pop(k)
-            src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=0, trashed=None, origin=None, first_seen=now, last_seen=now)
+            src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=0, trashed=None, origin=None, first_seen=now, last_seen=now, profile=space(p))
             cols = ",".join(src)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
             stats["copies"] += 1
@@ -111,7 +115,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             meta, graph_json, w, h, err, sig = parse_file(p)
             vals = db.meta_values(meta)
             vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=sp, missing=0, width=w, height=h,
-                        made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig)
+                        made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=space(p))
             cols = ",".join(vals)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
             db.remember_prompt(c, meta)

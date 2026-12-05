@@ -30,9 +30,11 @@ CREATE TABLE IF NOT EXISTS images (
   prompt_hash TEXT,
   graph_json  TEXT,               -- the full API graph, for the detail view
   gen_sig     TEXT,               -- signature of the graph (workflow.signature), to skip duplicate jobs
-  family      TEXT                -- model family of the workflow (anatomy.FAMILIES): sdxl, flux, chroma...
+  family      TEXT,               -- model family of the workflow (anatomy.FAMILIES): sdxl, flux, chroma...
+  profile     INTEGER NOT NULL DEFAULT 0  -- whose space it is in (profiles.id; 0: root's own, the output folder itself)
 );
 CREATE INDEX IF NOT EXISTS ix_images_sha ON images(sha256);
+CREATE INDEX IF NOT EXISTS ix_images_profile ON images(profile, missing, made_at);
 -- the gallery's pages and the sidebar's counts read these instead of the rows (which carry whole graphs and prompts):
 -- a page in date order walks ix_images_new and stops; each filter's values are counted from its own index
 CREATE INDEX IF NOT EXISTS ix_images_new ON images(missing, made_at, id);
@@ -137,7 +139,9 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   created_at  REAL,
   started_at  REAL,
   finished_at REAL,
-  error       TEXT
+  error       TEXT,
+  profile     INTEGER NOT NULL DEFAULT 0,  -- the space its images go to (profiles.id)
+  user        INTEGER                   -- who queued it (users.id)
 );
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
@@ -146,6 +150,29 @@ CREATE INDEX IF NOT EXISTS ix_sub_batch ON submissions(batch);
 
 CREATE TABLE IF NOT EXISTS moves (
   id INTEGER PRIMARY KEY, image_id INTEGER, src TEXT, dst TEXT, at REAL, batch TEXT
+);
+
+CREATE TABLE IF NOT EXISTS users (   -- who may sign in (users.py): root (the owner), the people root adds, guest
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT NOT NULL UNIQUE,
+  role        TEXT NOT NULL DEFAULT 'user',   -- root | user | guest
+  pw_hash     TEXT,                           -- scrypt, salt$hash; NULL: no password (root on a machine of one's own, guest)
+  key         TEXT NOT NULL,                  -- signs this user's sessions; a new one signs everyone out
+  must_set    INTEGER NOT NULL DEFAULT 0,     -- a password given by root: the user sets their own first
+  disabled    INTEGER NOT NULL DEFAULT 0,
+  created_at  REAL
+);
+CREATE TABLE IF NOT EXISTS profiles (   -- the spaces images live in: a folder under output/ each
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug        TEXT NOT NULL UNIQUE,            -- the folder's name; '' for root's own space (the output folder itself)
+  name        TEXT NOT NULL,
+  owner       INTEGER,                        -- a user's own space (users.id); NULL: a shared one
+  created_at  REAL
+);
+CREATE TABLE IF NOT EXISTS user_profiles (   -- shared spaces a user may use (root may use them all)
+  user_id     INTEGER NOT NULL,
+  profile_id  INTEGER NOT NULL,
+  PRIMARY KEY (user_id, profile_id)
 );
 """
 
@@ -170,8 +197,9 @@ def init(path: Path) -> None:
         migrate(c)
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
     c.commit()
-    from . import counts  # it reads the scorer's name, and scores.py needs this module
+    from . import counts, users  # they read the scorer's name and this module
     counts.setup(c)
+    users.ensure(c)  # root, root's space and guest exist (an older version's password comes with access.setup)
 
 
 def migrate(c: sqlite3.Connection) -> None:
@@ -272,7 +300,18 @@ def _m5_trash(c: sqlite3.Connection) -> None:
             c.execute(f"ALTER TABLE images ADD COLUMN {col} {typ}")
 
 
-MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash]
+def _m6_profiles(c: sqlite3.Connection) -> None:
+    """Users and profiles (users.py): every image and job in a space; what was there is root's own."""
+    for table in ("images", "queue"):
+        if "profile" not in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN profile INTEGER NOT NULL DEFAULT 0")
+    if "user" not in {r[1] for r in c.execute("PRAGMA table_info(queue)")}:
+        c.execute("ALTER TABLE queue ADD COLUMN user INTEGER")
+    c.executescript(SCHEMA[SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_images_profile"):SCHEMA.index("-- the gallery's pages")])
+    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS users ("):])
+
+
+MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

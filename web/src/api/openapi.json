@@ -8,6 +8,35 @@
       "title": "Asked",
       "type": "boolean"
      },
+     "can_add": {
+      "title": "Can Add",
+      "type": "boolean"
+     },
+     "guest": {
+      "title": "Guest",
+      "type": "boolean"
+     },
+     "level": {
+      "title": "Level",
+      "type": "string"
+     },
+     "profile": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProfileOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "profiles": {
+      "items": {
+       "$ref": "#/components/schemas/ProfileOut"
+      },
+      "title": "Profiles",
+      "type": "array"
+     },
      "protected": {
       "title": "Protected",
       "type": "boolean"
@@ -15,12 +44,28 @@
      "signed_in": {
       "title": "Signed In",
       "type": "boolean"
+     },
+     "user": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UserOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
      "protected",
      "signed_in",
-     "asked"
+     "asked",
+     "level",
+     "guest",
+     "user",
+     "profile",
+     "profiles",
+     "can_add"
     ],
     "title": "Access",
     "type": "object"
@@ -3638,6 +3683,24 @@
     "title": "LabelsIn",
     "type": "object"
    },
+   "LinkIn": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "user_id": {
+      "title": "User Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "user_id",
+     "on"
+    ],
+    "title": "LinkIn",
+    "type": "object"
+   },
    "Live": {
     "additionalProperties": false,
     "properties": {
@@ -4544,27 +4607,6 @@
     "title": "Moved",
     "type": "object"
    },
-   "NameIn": {
-    "properties": {
-     "alias": {
-      "default": "",
-      "title": "Alias",
-      "type": "string"
-     },
-     "ids": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Ids",
-      "type": "array"
-     }
-    },
-    "required": [
-     "ids"
-    ],
-    "title": "NameIn",
-    "type": "object"
-   },
    "Named": {
     "additionalProperties": false,
     "properties": {
@@ -4625,6 +4667,24 @@
      "alias"
     ],
     "title": "NavPrompt",
+    "type": "object"
+   },
+   "NewUser": {
+    "additionalProperties": false,
+    "properties": {
+     "password": {
+      "title": "Password",
+      "type": "string"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserOut"
+     }
+    },
+    "required": [
+     "user",
+     "password"
+    ],
+    "title": "NewUser",
     "type": "object"
    },
    "Note": {
@@ -5053,6 +5113,63 @@
      "value"
     ],
     "title": "PrefValue",
+    "type": "object"
+   },
+   "ProfileIn": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "ProfileIn",
+    "type": "object"
+   },
+   "ProfileOut": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "own": {
+      "title": "Own",
+      "type": "boolean"
+     },
+     "owner": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner"
+     },
+     "users": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Users",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "own",
+     "owner"
+    ],
+    "title": "ProfileOut",
     "type": "object"
    },
    "Progress": {
@@ -5836,6 +5953,17 @@
       ],
       "title": "Number"
      },
+     "other": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Other"
+     },
      "ours": {
       "anyOf": [
        {
@@ -5978,6 +6106,17 @@
       ],
       "title": "Source"
      },
+     "space": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Space"
+     },
      "starts": {
       "anyOf": [
        {
@@ -6071,7 +6210,7 @@
     "title": "Rated",
     "type": "object"
    },
-   "Remote": {
+   "Reach": {
     "additionalProperties": false,
     "properties": {
      "address": {
@@ -6085,29 +6224,34 @@
       ],
       "title": "Address"
      },
-     "on": {
-      "title": "On",
+     "applying": {
+      "title": "Applying",
       "type": "boolean"
+     },
+     "level": {
+      "title": "Level",
+      "type": "string"
      }
     },
     "required": [
-     "on",
-     "address"
+     "level",
+     "address",
+     "applying"
     ],
-    "title": "Remote",
+    "title": "Reach",
     "type": "object"
    },
-   "RemoteIn": {
+   "ReachIn": {
     "properties": {
-     "on": {
-      "title": "On",
-      "type": "boolean"
+     "level": {
+      "title": "Level",
+      "type": "string"
      }
     },
     "required": [
-     "on"
+     "level"
     ],
-    "title": "RemoteIn",
+    "title": "ReachIn",
     "type": "object"
    },
    "Restored": {
@@ -6445,6 +6589,11 @@
    },
    "SignIn": {
     "properties": {
+     "name": {
+      "default": "root",
+      "title": "Name",
+      "type": "string"
+     },
      "password": {
       "title": "Password",
       "type": "string"
@@ -6768,6 +6917,61 @@
      "types"
     ],
     "title": "TypesIn",
+    "type": "object"
+   },
+   "UserIn": {
+    "properties": {
+     "disabled": {
+      "title": "Disabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "disabled"
+    ],
+    "title": "UserIn",
+    "type": "object"
+   },
+   "UserOut": {
+    "additionalProperties": false,
+    "properties": {
+     "disabled": {
+      "title": "Disabled",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "must_set": {
+      "title": "Must Set",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "profiles": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Profiles",
+      "type": "array"
+     },
+     "role": {
+      "title": "Role",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "role",
+     "disabled",
+     "must_set",
+     "profiles"
+    ],
+    "title": "UserOut",
     "type": "object"
    },
    "ValidationError": {
@@ -7120,6 +7324,40 @@
     ],
     "title": "IdsIn",
     "type": "object"
+   },
+   "app__routes__queue__NameIn": {
+    "properties": {
+     "alias": {
+      "default": "",
+      "title": "Alias",
+      "type": "string"
+     },
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "NameIn",
+    "type": "object"
+   },
+   "app__routes__users__NameIn": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "NameIn",
+    "type": "object"
    }
   }
  },
@@ -7131,7 +7369,7 @@
  "paths": {
   "/api/access": {
    "get": {
-    "description": "Whether there's a password, whether you're signed in, whether the first visit asked.",
+    "description": "Who is signed in, in which space, and what the page is open to.",
     "operationId": "state_api_access_get",
     "responses": {
      "200": {
@@ -7169,7 +7407,7 @@
   },
   "/api/access/password": {
    "put": {
-    "description": "Set, change or remove the password: the current one first, when there is one.",
+    "description": "Your own password: the current one first, when you have one (not after root gave you a new one).",
     "operationId": "password_api_access_password_put",
     "requestBody": {
      "content": {
@@ -7206,31 +7444,15 @@
     "summary": "Password"
    }
   },
-  "/api/access/remote": {
-   "get": {
-    "operationId": "remote_api_access_remote_get",
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Remote"
-        }
-       }
-      },
-      "description": "Successful Response"
-     }
-    },
-    "summary": "Remote"
-   },
+  "/api/access/profile": {
    "put": {
-    "description": "Let other devices reach the page (on), or this machine only (off).",
-    "operationId": "set_remote_api_access_remote_put",
+    "description": "Into another of your spaces.",
+    "operationId": "switch_api_access_profile_put",
     "requestBody": {
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RemoteIn"
+        "$ref": "#/components/schemas/ProfileIn"
        }
       }
      },
@@ -7258,7 +7480,62 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Set Remote"
+    "summary": "Switch"
+   }
+  },
+  "/api/access/reach": {
+   "get": {
+    "operationId": "reach_api_access_reach_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Reach"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Reach"
+   },
+   "put": {
+    "description": "How far the page reaches: this machine, the local network, or everywhere (root needs a password then).",
+    "operationId": "set_reach_api_access_reach_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReachIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Reach"
    }
   },
   "/api/access/sign-in": {
@@ -7297,6 +7574,25 @@
      }
     },
     "summary": "Sign In"
+   }
+  },
+  "/api/access/sign-in/guest": {
+   "post": {
+    "description": "The guest: no password, when root lets it in.",
+    "operationId": "sign_in_guest_api_access_sign_in_guest_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Sign In Guest"
    }
   },
   "/api/access/sign-out": {
@@ -10556,6 +10852,115 @@
     "summary": "Put"
    }
   },
+  "/api/profiles": {
+   "get": {
+    "description": "Every space (root's view): users' own, then the shared ones.",
+    "operationId": "profiles_api_profiles_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ProfileOut"
+         },
+         "title": "Response Profiles Api Profiles Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Profiles"
+   },
+   "post": {
+    "operationId": "create_profile_api_profiles_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__users__NameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Profile"
+   }
+  },
+  "/api/profiles/{pid}/users": {
+   "put": {
+    "description": "Give a shared space to a user, or take it back.",
+    "operationId": "link_api_profiles__pid__users_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinkIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Link"
+   }
+  },
   "/api/prompt-categories": {
    "put": {
     "description": "Every alias in a category at once: \"old/name\" -> \"new/name\", \"old\" -> \"new\".",
@@ -11164,7 +11569,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/NameIn"
+        "$ref": "#/components/schemas/app__routes__queue__NameIn"
        }
       }
      },
@@ -11302,6 +11707,154 @@
      }
     },
     "summary": "Workflow"
+   }
+  },
+  "/api/users": {
+   "get": {
+    "operationId": "listing_api_users_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/UserOut"
+         },
+         "title": "Response Listing Api Users Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Listing"
+   },
+   "post": {
+    "description": "A user with a space of their own and a one-time password (shown once; they set their own next).",
+    "operationId": "create_api_users_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__users__NameIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NewUser"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create"
+   }
+  },
+  "/api/users/{uid}": {
+   "put": {
+    "operationId": "update_api_users__uid__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uid",
+      "required": true,
+      "schema": {
+       "title": "Uid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update"
+   }
+  },
+  "/api/users/{uid}/reset": {
+   "post": {
+    "description": "A new one-time password for a user who forgot theirs.",
+    "operationId": "reset_api_users__uid__reset_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uid",
+      "required": true,
+      "schema": {
+       "title": "Uid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NewUser"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reset"
    }
   },
   "/api/workers": {

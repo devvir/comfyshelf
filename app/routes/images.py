@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .. import auto, comfymeta, context, db, facets, labels, naming, prefs, thumbs
+from .. import auto, comfymeta, context, db, facets, labels, naming, prefs, thumbs, users
 from ..scanner import sha256_file
 from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_filter
@@ -19,6 +19,18 @@ from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_f
 from .. import schemas as S
 
 router = APIRouter()
+
+# every read of an image by id stays within the request's space (users.py): another space's id is "not found"
+IN_SPACE = "profile = {p}"
+
+
+def in_space() -> str:
+    return IN_SPACE.format(p=users.profile_id())
+
+
+def own_ids(c, ids: list[int]) -> list[int]:
+    """Of these ids, those in the request's space."""
+    return [r[0] for r in c.execute(f"SELECT id FROM images WHERE {in_space()} AND id IN ({','.join('?' * len(ids))})", ids)] if ids else []
 
 
 @router.get("/api/images", response_model=S.ImagesPage)
@@ -58,7 +70,7 @@ def image_detail(iid: int):
                       (SELECT state FROM auto WHERE image_id=images.id) AS auto_state, (SELECT reason FROM auto WHERE image_id=images.id) AS auto_reason,
                       {labels.EFF_COLL} AS collection, {labels.EFF_TAGS} AS tags,
                       ({labels.OWN_COLL} IS NOT NULL) AS own_collection, ({labels.OWN_TAGS} IS NOT NULL) AS own_tags
-                      FROM images WHERE id=?""", (iid,)).fetchone()
+                      FROM images WHERE id=? AND {in_space()}""", (iid,)).fetchone()
     if not r:
         raise HTTPException(404)
     al, pal = db.aliases(c), db.prompt_aliases(c)
@@ -79,7 +91,7 @@ def image_detail(iid: int):
 
 @router.get("/api/images/{iid}/graph", response_model=S.Json | None)
 def image_graph(iid: int):
-    r = db.connect().execute("SELECT graph_json FROM images WHERE id=?", (iid,)).fetchone()
+    r = db.connect().execute(f"SELECT graph_json FROM images WHERE id=? AND {in_space()}", (iid,)).fetchone()
     if not r:
         raise HTTPException(404)
     return Response(r["graph_json"] or "null", media_type="application/json")
@@ -102,7 +114,8 @@ class RateIn(BaseModel):
 @router.post("/api/images/rate", response_model=S.Rated)
 def rate_images(body: RateIn):
     c = db.connect()
-    shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE id IN ({','.join('?' * len(body.ids))})", body.ids)]
+    ids = own_ids(c, body.ids)
+    shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE id IN ({','.join('?' * len(ids))})", ids)] if ids else []
     if body.stars:
         c.executemany("INSERT INTO ratings(sha256, stars, at) VALUES (?,?,?) ON CONFLICT(sha256) DO UPDATE SET stars=excluded.stars, at=excluded.at",
                       [(h, body.stars, time.time()) for h in shas])
@@ -123,7 +136,7 @@ def delete_images(body: DeleteIn):
     moved, gone, changed, kept = 0, 0, 0, 0
     now = time.time()
     for it in body.items:
-        r = c.execute("SELECT path, sha256 FROM images WHERE id=?", (it.id,)).fetchone()
+        r = c.execute(f"SELECT path, sha256 FROM images WHERE id=? AND {in_space()}", (it.id,)).fetchone()
         if not r or not it.v or not r["sha256"].startswith(it.v):
             changed += 1
             continue
@@ -159,9 +172,9 @@ class TrashIn(BaseModel):
 
 def _trashed(c, body: TrashIn):
     if body.all:
-        return c.execute("SELECT id, path, origin, sha256 FROM images WHERE missing=2").fetchall()
+        return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing=2 AND {in_space()}").fetchall()
     q = ",".join("?" * len(body.ids))
-    return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing=2 AND id IN ({q})", body.ids).fetchall() if body.ids else []
+    return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing=2 AND {in_space()} AND id IN ({q})", body.ids).fetchall() if body.ids else []
 
 
 @router.post("/api/images/restore", response_model=S.Restored)
@@ -215,7 +228,7 @@ def _tidy(trash: Path) -> None:
 
 
 def _file(iid: int, v: str = "") -> tuple[Path, str]:
-    r = db.connect().execute("SELECT path, sha256 FROM images WHERE id=?", (iid,)).fetchone()
+    r = db.connect().execute(f"SELECT path, sha256 FROM images WHERE id=? AND {in_space()}", (iid,)).fetchone()
     if r and v and not r["sha256"].startswith(v):
         raise HTTPException(404, "this image changed: reload")
     if not r or not Path(r["path"]).exists():

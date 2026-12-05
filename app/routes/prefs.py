@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import prefs
+from .. import prefs, users
 
 from .. import schemas as S
 
@@ -23,8 +23,14 @@ def listing():
     return prefs.listing()
 
 
+YOURS = ("new_task.", "enhance.")  # what any user may set for themselves; the rest is the machine's: root's
+
+
 @router.put("/api/prefs", response_model=S.PrefValue)
 def put(body: PrefIn):
+    w = users.current()
+    if w and not w.root and not body.key.startswith(YOURS):
+        raise HTTPException(403, "This setting is root's.")
     try:
         return {"value": prefs.put(body.key, body.value)}
     except prefs.PrefError as e:

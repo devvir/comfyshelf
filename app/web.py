@@ -30,11 +30,26 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
 
 @app.middleware("http")
 async def signed_in(request, call_next):
-    """With a password set, nothing but signing in without a session (app/access.py)."""
+    """Who the request is from (users.py), and whether it may come from there (access.py): nothing but signing
+    in without a session; nothing at all from beyond the access level."""
     from fastapi.responses import JSONResponse
-    from . import access
-    if not access.allowed(request.url.path, request.cookies.get(access.COOKIE)):
+    from . import access, users
+    if not access.reachable(access.client_ip(request.headers, request.client.host if request.client else None)):
+        return JSONResponse({"detail": "ComfyShelf is not open to this network"}, status_code=403)
+    w = access.resolve(request.cookies.get(access.COOKIE))
+    if not w and not access.open_path(request.url.path):
         return JSONResponse({"detail": "sign in"}, status_code=401)
-    return await call_next(request)
+    token = users.who.set(w)
+    try:
+        return await call_next(request)
+    finally:
+        users.who.reset(token)
+@app.exception_handler(PermissionError)
+async def not_allowed(_request, e):
+    """What a user may not do in this space (users.py): told plainly, not a crash."""
+    from fastapi.responses import JSONResponse
+    return JSONResponse({"detail": str(e)}, status_code=403)
+
+
 for r in routes.all_routers():   # every module of app/routes with a router: a new one is one new file
     app.include_router(r)

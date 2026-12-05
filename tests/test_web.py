@@ -8,6 +8,7 @@ from pathlib import Path
 TMP = Path(tempfile.mkdtemp())
 os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"))
 
+import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import db, prefs  # noqa: E402
@@ -868,15 +869,16 @@ def test_the_engine_started_and_stopped_through_the_builder(monkeypatch):
 
 
 def test_access_an_optional_password(monkeypatch):
-    """The first visit asks (once); a password then guards everything but signing in; changing or removing it
-    needs the current one; ./shelf password removes it and the page asks again."""
+    """The first visit asks (once); root's password then guards everything but signing in; changing or removing
+    it needs the current one; ./shelf password removes it and the page asks again."""
     import app.web as web
     from app import access
-    monkeypatch.setattr(time, "sleep", lambda s: None)  # wrong guesses wait; not here
+    monkeypatch.setattr("app.routes.access._slow", lambda: None)  # wrong guesses wait; not here
     access.forget()
     try:
         with TestClient(web.app) as c:
-            assert c.get("/api/access").json() == {"protected": False, "signed_in": True, "asked": False}
+            a = c.get("/api/access").json()
+            assert (a["protected"], a["signed_in"], a["asked"], a["user"]["name"], a["profile"]["name"], a["level"]) == (False, True, False, "root", "root", "local")
             assert c.post("/api/access/open").json() == {"ok": True}
             assert c.get("/api/access").json()["asked"] and c.get("/api/jobs").status_code == 200
             assert c.put("/api/access/password", json={"password": "abc"}).status_code == 400  # too short
@@ -885,12 +887,13 @@ def test_access_an_optional_password(monkeypatch):
             assert "s3cret" not in (TMP / "data" / "access.json").read_text()
             mine = c.cookies.get(access.COOKIE)
             c.cookies.clear()  # another browser
-            assert c.get("/api/access").json() == {"protected": True, "signed_in": False, "asked": True}
-            assert c.get("/api/jobs").status_code == 401 and c.get("/api/access/remote").status_code == 401
-            assert c.post("/api/access/sign-in", json={"password": "nope"}).status_code == 401
-            assert c.post("/api/access/sign-in", json={"password": "s3cret!"}).json() == {"ok": True}
+            a = c.get("/api/access").json()
+            assert (a["protected"], a["signed_in"], a["asked"], a["user"]) == (True, False, True, None)
+            assert c.get("/api/jobs").status_code == 401 and c.get("/api/access/reach").status_code == 401
+            assert c.post("/api/access/sign-in", json={"name": "root", "password": "nope"}).status_code == 401
+            assert c.post("/api/access/sign-in", json={"name": "root", "password": "s3cret!"}).json() == {"ok": True}
             assert c.get("/api/jobs").status_code == 200
-            c.cookies.set(access.COOKIE, "9999999999.forged")
+            c.cookies.set(access.COOKIE, "1.0.9999999999.forged")
             assert c.get("/api/jobs").status_code == 401
             c.cookies.set(access.COOKIE, mine)
             assert c.put("/api/access/password", json={"password": None, "current": "wrong"}).status_code == 401
@@ -899,10 +902,115 @@ def test_access_an_optional_password(monkeypatch):
             c.cookies.clear()
             assert c.get("/api/jobs").status_code == 401
             access.forget()  # ./shelf password
-            assert c.get("/api/access").json() == {"protected": False, "signed_in": True, "asked": False}
+            assert c.get("/api/access").json()["protected"] is False and c.get("/api/access").json()["asked"] is False
             assert c.get("/api/jobs").status_code == 200
     finally:
         access.forget()
+
+
+def test_users_and_spaces(monkeypatch):
+    """root makes users (a one-time password each, their own space) and shared spaces; a user sees their own
+    images and the shared spaces given to them; root looks into every space but adds only to its own and the
+    shared ones; the guest comes in without a password only when the page is open to everywhere, within limits."""
+    import app.web as web
+    from app import access, context, jobqueue
+    from tests.samples import graph, write_png
+    monkeypatch.setattr("app.routes.access._slow", lambda: None)
+    access.forget()
+    _fresh_queue()
+    out = TMP / "images"
+    dbc = db.connect()
+    dbc.execute("DELETE FROM users"); dbc.execute("DELETE FROM profiles"); dbc.execute("DELETE FROM user_profiles"); dbc.commit()
+    access.setup()
+    from app import users
+
+    def queue_as(c, g):  # what a route does for the browser signed in as c: the job in its space
+        token = users.who.set(access.resolve(c.cookies.get(access.COOKIE)))
+        try:
+            return jobqueue.add(db.connect(), g)
+        finally:
+            users.who.reset(token)
+
+    try:
+        with TestClient(web.app) as c:
+            assert c.get("/api/users").status_code == 200  # root, signed in by default (no password)
+            assert c.put("/api/access/password", json={"password": "r00tpw"}).json() == {"ok": True}
+            # a user, with a one-time password; a shared space given to them
+            r = c.post("/api/users", json={"name": "Alice"}).json()
+            alice_pw = r["password"]
+            assert r["user"]["name"] == "Alice" and r["user"]["must_set"] and (out / "alice").is_dir()
+            assert c.post("/api/users", json={"name": "alice"}).status_code == 400  # taken
+            family = c.post("/api/profiles", json={"name": "Family"}).json()
+            assert (out / "family").is_dir()
+            assert c.put(f"/api/profiles/{family['id']}/users", json={"user_id": r["user"]["id"], "on": True}).json() == {"ok": True}
+            names = {p["name"]: p for p in c.get("/api/access").json()["profiles"]}
+            assert set(names) == {"root", "Alice", "Family", "guest"} and names["Alice"]["own"] and not names["Family"]["own"]
+            assert names["Family"]["users"] == ["Alice"]
+            root_cookie = c.cookies.get(access.COOKIE)
+            # images in each space: filed by folder
+            write_png(out / "alice" / "a.png", graph(seed=1), label="alice")
+            write_png(out / "family" / "f.png", graph(seed=2), label="family")
+            write_png(out / "r.png", graph(seed=3), label="root")
+            c.post("/api/jobs/scan"); _wait(c)
+            seen = lambda: sorted(Path(i["path"]).name for i in c.get("/api/images", params={"limit": 1000}).json()["items"])
+            assert "a.png" not in seen() and "f.png" not in seen() and "r.png" in seen()  # root's own space
+            assert c.put("/api/access/profile", json={"id": names["Alice"]["id"]}).json() == {"ok": True}  # root looks into Alice's
+            assert seen() == ["a.png"]
+            aid = c.get("/api/images", params={"limit": 1}).json()["items"][0]["id"]
+            assert c.get("/api/access").json()["can_add"] is False
+            with pytest.raises(PermissionError):  # ...but adds nothing there
+                queue_as(c, graph(seed=9))
+            assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}
+            assert seen() == ["f.png"] and c.get("/api/access").json()["can_add"] is True
+            assert c.get(f"/api/images/{aid}").status_code == 404  # another space's image: not here
+            # Alice: the one-time password must be replaced; her own space and Family, not root's
+            c.cookies.clear()
+            assert c.post("/api/access/sign-in", json={"name": "alice", "password": "nope"}).status_code == 401
+            assert c.post("/api/access/sign-in", json={"name": "alice", "password": alice_pw}).json() == {"ok": True}
+            a = c.get("/api/access").json()
+            assert a["user"]["must_set"] and [p["name"] for p in a["profiles"]] == ["Alice", "Family"]
+            assert c.put("/api/access/password", json={"password": "alice-own"}).json() == {"ok": True}  # no current needed yet
+            assert c.get("/api/access").json()["user"]["must_set"] is False
+            assert seen() == ["a.png"]
+            assert c.put("/api/access/profile", json={"id": names["root"]["id"]}).status_code == 404  # not hers
+            assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}
+            assert seen() == ["f.png"]
+            assert c.get("/api/users").status_code == 403 and c.put("/api/prefs", json={"key": "library.scan.min_age", "value": 5}).status_code == 403
+            assert c.put("/api/access/reach", json={"level": "everywhere"}).status_code == 403
+            # her job goes to the space she is in: saved under its folder of the staging folder
+            pid = queue_as(c, graph(seed=5))
+            row = db.connect().execute("SELECT profile, user, graph FROM queue WHERE id = ?", (pid,)).fetchone()
+            assert row["profile"] == names["Family"]["id"] and row["user"] == a["user"]["id"]
+            assert all(n["inputs"]["filename_prefix"].startswith("family/") for n in json.loads(row["graph"]).values() if n["class_type"] == "SaveImage")
+            assert [j["id"] for j in c.get("/api/queue").json()["pending"]] == [pid]
+            # the guest: only when the page is open to everywhere and root said so
+            assert c.post("/api/access/sign-in/guest").status_code == 403
+            c.cookies.set(access.COOKIE, root_cookie)
+            monkeypatch.setattr("app.manager.set_remote", lambda on: None)
+            assert c.put("/api/access/reach", json={"level": "everywhere"}).json() == {"ok": True}
+            assert c.get("/api/access").json()["guest"] is False
+            assert c.put("/api/prefs", json={"key": "access.guest.on", "value": True}).status_code == 200
+            assert c.put("/api/prefs", json={"key": "access.guest.max_waiting", "value": 1}).status_code == 200
+            assert c.get("/api/access").json()["guest"] is True
+            assert c.get("/api/queue").json()["pending"][0].get("space") == "Family"  # root sees whose
+            c.cookies.clear()
+            assert c.post("/api/access/sign-in/guest").json() == {"ok": True}
+            g = c.get("/api/access").json()
+            assert g["user"]["role"] == "guest" and [p["name"] for p in g["profiles"]] == ["guest"]
+            assert c.get("/api/queue").json()["pending"] == []  # Alice's job: not the guest's to see
+            queue_as(c, graph(seed=6))
+            with pytest.raises(PermissionError):  # one waiting at once
+                queue_as(c, graph(seed=7))
+            assert c.put("/api/access/password", json={"password": "x"}).status_code == 403
+            c.cookies.set(access.COOKIE, root_cookie)
+            assert c.put("/api/access/reach", json={"level": "local"}).json() == {"ok": True}
+            c.cookies.clear()
+            assert c.post("/api/access/sign-in/guest").status_code == 403
+            assert c.get("/api/jobs").status_code == 401  # the guest's old session is over too
+    finally:
+        access.forget()
+        prefs.put("access.guest.on", None)
+        prefs.put("access.where.level", None)
         access.leave_open()
 
 

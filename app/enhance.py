@@ -22,7 +22,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from . import comfy, comfymeta, db, jobqueue, pipeline, prefs, workflow
+from . import comfy, comfymeta, db, jobqueue, pipeline, prefs, workflow, users
 from .generate import MAX_JOBS, GenError, _taken
 from .graph import Graph, check as check_graph
 
@@ -195,7 +195,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     reasons: Counter = Counter()
     jobs, seen = [], set()
     for iid in ids:
-        r = c.execute("SELECT * FROM images WHERE id=?", (iid,)).fetchone()
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
         try:
             if not r or not r["graph_json"]:
                 raise GenError("no ComfyUI workflow")

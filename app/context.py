@@ -9,6 +9,8 @@ from .shelf import Shelf
 
 settings = config.load()
 db.init(settings.db_path)
+from . import access  # noqa: E402
+access.setup()
 reindex.migrate()
 reindex.relocate(settings.scan_dirs[0])
 

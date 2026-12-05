@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from fastapi import HTTPException, Query
 
-from . import anatomy, db, labels, prefs, scores
+from . import anatomy, db, labels, prefs, scores, users
 from .context import rel
 
 # stars: yours, else the ones predicted from the automatic aesthetic score (fixed cut points, a setting, so an
@@ -109,7 +109,7 @@ class ImageFilter:
         return "(" + " OR ".join(parts) + ")", a
 
     def where(self) -> tuple[str, list]:
-        w, a = ["missing = ?"], [2 if self.meta == "trash" else 1 if self.missing else 0]
+        w, a = ["profile = ?", "missing = ?"], [users.profile_id(), 2 if self.meta == "trash" else 1 if self.missing else 0]  # the request's space
         stars = [int(v) for v in self.values.get("stars") or []]
         if stars:
             sw, sa = self.stars_where(stars)

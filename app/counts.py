@@ -14,16 +14,17 @@ from dataclasses import dataclass
 from . import db, scores
 
 TABLE = """CREATE TABLE IF NOT EXISTS counts (
+  profile INTEGER NOT NULL,  -- the space counted (images.profile)
   key   TEXT NOT NULL,     -- a filter (model, seed, prompt, lora_names, auto...), or: image (all, meta, missing, shown),
                            -- scored (done), aes / raes (shown images / the rated ones, per hundredth of aesthetic
                            -- score), mine (rated images per stars)
   value NOT NULL,          -- as stored: numbers stay numbers
   n     INTEGER NOT NULL,
   last  REAL,              -- the newest image with it (filters ordered by recency)
-  PRIMARY KEY (key, value)
+  PRIMARY KEY (profile, key, value)
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS ix_counts_last ON counts(key, last);
-CREATE INDEX IF NOT EXISTS ix_counts_n ON counts(key, n, last);
+CREATE INDEX IF NOT EXISTS ix_counts_last ON counts(profile, key, last);
+CREATE INDEX IF NOT EXISTS ix_counts_n ON counts(profile, key, n, last);
 """
 
 
@@ -58,7 +59,7 @@ COUNTS = [
 
 # per table: the images one of its rows touches (R: the row), and the columns whose change matters
 TABLES = {
-    "images": ("I.id = {r}.id", ("missing", "has_meta", "made_at", "sha256", "prompt_hash", *COLUMNS)),
+    "images": ("I.id = {r}.id", ("missing", "has_meta", "made_at", "sha256", "prompt_hash", "profile", *COLUMNS)),
     "scores": ("I.sha256 = {r}.sha256", ("sha256", "model", "aesthetic")),
     "ratings": ("I.sha256 = {r}.sha256", ("sha256", "stars")),
     "auto": ("I.id = {r}.image_id", ("image_id", "state")),
@@ -67,23 +68,23 @@ TABLES = {
 
 def _add(k: Count, link: str) -> str:
     last = "MAX(made_at)" if k.newest else "NULL"
-    return (f"INSERT INTO counts (key, value, n, last) SELECT '{k.key}', v, COUNT(*), {last} FROM"
-            f" (SELECT {k.value} v, I.made_at FROM images I WHERE {link} AND {k.when}) WHERE v IS NOT NULL GROUP BY v"
-            " ON CONFLICT (key, value) DO UPDATE SET n = n + excluded.n, last = max(coalesce(last, excluded.last), coalesce(excluded.last, last));")
+    return (f"INSERT INTO counts (profile, key, value, n, last) SELECT p, '{k.key}', v, COUNT(*), {last} FROM"
+            f" (SELECT I.profile p, {k.value} v, I.made_at FROM images I WHERE {link} AND {k.when}) WHERE v IS NOT NULL GROUP BY p, v"
+            " ON CONFLICT (profile, key, value) DO UPDATE SET n = n + excluded.n, last = max(coalesce(last, excluded.last), coalesce(excluded.last, last));")
 
 
 def _remove(k: Count, link: str) -> str:
-    these = f"SELECT {k.value} FROM images I WHERE {link} AND {k.when}"
-    return (f"UPDATE counts SET n = n - (SELECT COUNT(*) FROM images I WHERE {link} AND {k.when} AND {k.value} = counts.value)"
-            f" WHERE key = '{k.key}' AND value IN ({these});"
-            f" DELETE FROM counts WHERE key = '{k.key}' AND n <= 0 AND value IN ({these});")
+    these = f"SELECT I.profile, {k.value} FROM images I WHERE {link} AND {k.when}"
+    return (f"UPDATE counts SET n = n - (SELECT COUNT(*) FROM images I WHERE {link} AND {k.when} AND I.profile = counts.profile AND {k.value} = counts.value)"
+            f" WHERE key = '{k.key}' AND (profile, value) IN ({these});"
+            f" DELETE FROM counts WHERE key = '{k.key}' AND n <= 0 AND (profile, value) IN ({these});")
 
 
 def _newest(k: Count) -> str:
     """After an image changed or went: its old value's newest image, without it."""
     old = k.value.replace("I.", "OLD.")
-    return (f"UPDATE counts SET last = (SELECT MAX(I.made_at) FROM images I WHERE {k.value} = {old} AND {k.when})"
-            f" WHERE key = '{k.key}' AND value = {old};")
+    return (f"UPDATE counts SET last = (SELECT MAX(I.made_at) FROM images I WHERE I.profile = OLD.profile AND {k.value} = {old} AND {k.when})"
+            f" WHERE profile = OLD.profile AND key = '{k.key}' AND value = {old};")
 
 
 def triggers() -> list[str]:
@@ -105,6 +106,8 @@ def triggers() -> list[str]:
 
 def setup(c: sqlite3.Connection) -> None:
     """The triggers as this version writes them; everything counted again when they (or the table) changed."""
+    if "profile" not in {r[1] for r in c.execute("PRAGMA table_info(counts)")}:  # counted per space now
+        c.execute("DROP TABLE IF EXISTS counts")
     c.executescript(TABLE)
     for (name,) in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'cnt\_%' ESCAPE '\' OR name LIKE 'ch\_%' ESCAPE '\')").fetchall():
         c.execute(f"DROP TRIGGER {name}")
@@ -126,9 +129,9 @@ def rebuild(c: sqlite3.Connection) -> None:
         c.execute(_add(k, "1").split(" ON CONFLICT")[0])
 
 
-def of(c: sqlite3.Connection, key: str, value=None) -> int | dict:
-    """One count, or every value of a key."""
+def of(c: sqlite3.Connection, key: str, value=None, profile: int = 0) -> int | dict:
+    """One count, or every value of a key, in a space."""
     if value is None:
-        return dict(c.execute("SELECT value, n FROM counts WHERE key = ?", (key,)).fetchall())
-    r = c.execute("SELECT n FROM counts WHERE key = ? AND value = ?", (key, value)).fetchone()
+        return dict(c.execute("SELECT value, n FROM counts WHERE profile = ? AND key = ?", (profile, key)).fetchall())
+    r = c.execute("SELECT n FROM counts WHERE profile = ? AND key = ? AND value = ?", (profile, key, value)).fetchone()
     return r[0] if r else 0

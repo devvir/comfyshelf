@@ -281,8 +281,26 @@ class Auto(Page):
     upscale: Upscale = section(Upscale, "Upscale")
 
 
+class Reach(Section):
+    level: Literal["local", "lan", "everywhere"] = S("local", "Reach", "choice",
+                                                      options=(("local", "This machine only"), ("lan", "The local network"), ("everywhere", "Everywhere")))
+
+
+class Guest(Section):  # a user with no password, for whoever reaches the page, when it is open to everywhere
+    on: Bool = S(False, "Guest", "bool", "anyone reaching the page may use a shared space, without a password")
+    max_waiting: int = S(3, "Jobs waiting at once", "int", ge=1, le=100)
+    max_per_day: int = S(50, "Jobs per day", "int", ge=1, le=10000)
+
+
+class Access(Page):  # drawn by its own page (web/src/features/access), not the generic one
+    model_config = page("Access", "lock", "none")
+    where: Reach = section(Reach, "Where from")
+    guest: Guest = section(Guest, "Guest")
+
+
 class Prefs(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
+    access: Access = Field(default_factory=Access)
     comfy: Comfy = Field(default_factory=Comfy)
     library: Library = Field(default_factory=Library)
     gallery: Gallery = Field(default_factory=Gallery)

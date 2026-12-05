@@ -43,11 +43,15 @@ def plan(sorted_dir: Path, roots: list[Path], min_age: int, ids: list[int] | Non
     now = time.time()
     taken: set[str] = set()
     out = []
-    cols = f"SELECT id, path, sha256, made_at, {labels.EFF_COLL} AS collection FROM images WHERE has_meta=1 AND missing=0"
+    cols = f"SELECT id, path, sha256, made_at, profile, {labels.EFF_COLL} AS collection FROM images WHERE has_meta=1 AND missing=0"
+    # each image is filed in its own space's folder (users.py): output/<slug>/<kind>/<collection>/; root's own at output/ itself
+    from . import users
+    spaces = {r["id"]: users.folder(sorted_dir, dict(r)) for r in c.execute("SELECT id, slug FROM profiles")} or {0: sorted_dir}
+    home = lambda r: spaces.get(r["profile"], sorted_dir)
     if ids is not None:
         rows = c.execute(f"{cols} AND id IN ({','.join('?' * len(ids))}) ORDER BY made_at, id", ids).fetchall() if ids else []
     else:
-        filed = [f"{str(sorted_dir).rstrip('/')}/{k}/%" for k in ("images", *naming.KINDS)]
+        filed = [f"{str(d).rstrip('/')}/{k}/%" for d in spaces.values() for k in ("images", *naming.KINDS)]
         rows = c.execute(f"{cols} AND {' AND '.join('path NOT LIKE ?' for _ in filed)} ORDER BY made_at, id", filed).fetchall()
     hidden = lambda p: p.startswith(".") and p != STAGING  # .trash and the like stay; .staging is where new files wait
     rows = [r for r in rows if any(r["path"].startswith(rs) for rs in root_strs) and not any(hidden(p) for p in Path(r["path"]).parts)]
@@ -56,7 +60,7 @@ def plan(sorted_dir: Path, roots: list[Path], min_age: int, ids: list[int] | Non
         src = Path(r["path"])
         if now - (r["made_at"] or 0) < min_age:
             continue
-        folder = naming.place(sorted_dir, src, r["collection"])
+        folder = naming.place(home(r), src, r["collection"])
         if naming.in_place(src, folder, r["sha256"]):
             continue
         if (str(folder), r["sha256"]) in there:  # this content is there already (or will be, this run)
