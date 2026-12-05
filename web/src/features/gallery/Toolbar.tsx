@@ -1,10 +1,11 @@
 // The gallery's toolbar: mode, group by / compare axes, the prompt navigator, the count, pages, sort, size.
 import { ActiveLabels } from '../labels/ActiveLabels';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import type { NavPrompt } from '../../api/types';
 import { AXES, MAX_AXES, axisLabel } from '../../lib/compare';
 import { shortHash } from '../../lib/format';
+import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
 import { Button, Dropdown, GhostButton, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, Tip, ToolbarField, copy, showMenuAt } from '../../ui';
 import { useGalleryPage } from './useGallery';
@@ -27,6 +28,33 @@ function AxisPicker({ isX }: { isX: boolean }) {
   };
   return <OrderedPicker options={options} value={cur} onToggle={toggle} label={cur.length ? axisLabel(cur) : 'none'}
     tip={`Up to ${MAX_AXES} fields: every combination`} note={`Up to ${MAX_AXES}; ${isX ? 'at least one' : 'none'}`} />;
+}
+
+/** Z: the fields that vary a picture; their images stack into one card. Not a compare axis. */
+function ZPicker() {
+  const z = useUi(u => u.z), x = useUi(u => u.x), y = useUi(u => u.y), mode = useUi(u => u.mode), set = useUi(u => u.set);
+  const taken = mode === 'compare' ? [...x, ...y] : [];
+  const toggle = (v: string) => {
+    const next = z.includes(v) ? z.filter(a => a !== v) : z.length < MAX_AXES ? [...z, v] : z;
+    set({ z: next, layer: null });
+  };
+  return <OrderedPicker options={AXES.filter(([v]) => !taken.includes(v))} value={z} onToggle={toggle} label={z.length ? axisLabel(z) : 'none'}
+    tip="Variations of one picture stack into one card" note={`Up to ${MAX_AXES}`} />;
+}
+
+/** The layer shown: one Z value of every stack, stepped through (PageUp / PageDown); none: the stacks as they are. */
+function LayerBar() {
+  const z = useUi(u => u.z), layer = useUi(u => u.layer), set = useUi(u => u.set);
+  const items = useGalleryPage(p => p.items);
+  const layers = useMemo(() => layersOf(items, z), [items, z]);
+  if (!z.length || layers.length < 2) return null;
+  const k = layer ? layers.indexOf(layer) : -1;
+  return <ToolbarField label="Layer" title="One value of every stack">
+    <IconButton icon="‹" label="Layer below" keys="PageDown" disabled={k === 0} onClick={() => set({ layer: k < 0 ? layers[layers.length - 1] : layers[k - 1] })} />
+    <Tip label="All the stacks as they are"><Button size="compact-xs" tone="quiet" aria-label={`Layer ${k < 0 ? 'all' : layer}: show all`} onClick={() => set({ layer: null })}>{k < 0 ? 'all' : layer}</Button></Tip>
+    <IconButton icon="›" label="Layer above" keys="PageUp" disabled={k === layers.length - 1} onClick={() => set({ layer: layers[k + 1] })} />
+    <small className="muted">{k < 0 ? layers.length : `${k + 1}/${layers.length}`}</small>
+  </ToolbarField>;
 }
 
 /** ‹ abcd1234 (4/18) ›: steps through the exact prompts in the filters ("All" first; wraps around). */
@@ -72,6 +100,8 @@ export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: 
         ? <Group gap={6}><Text size="sm">Compare</Text><AxisPicker isX /><Text size="sm">across</Text><AxisPicker isX={false} /></Group>
         : <ToolbarField label="Group by"><Dropdown size="xs" w={120} value={group} onChange={v => set({ group: v })}
             data={[{ value: '', label: 'none' }, ...AXES.map(([value, label]) => ({ value, label }))]} /></ToolbarField>}
+      <ToolbarField label="Stack by"><ZPicker /></ToolbarField>
+      <LayerBar />
       <PromptNav nav={nav} focus={focus} />
       <ActiveLabels />
       <span className={s.sp} />

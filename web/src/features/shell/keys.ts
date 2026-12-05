@@ -5,6 +5,7 @@ import { session, windowOpen } from '../../store/session';
 import { ui } from '../../store/ui';
 import { menuOpen } from '../../ui';
 import { closeDetail, deleteImages, openDetail, rate, selectAll, targets, walk } from '../gallery/actions';
+import { layersOf } from '../../lib/stack';
 import { galleryItems } from '../gallery/useGallery';
 import { detailZoom } from '../detail/zoomRef';
 
@@ -14,15 +15,26 @@ const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('i
 /** A dropdown (a select's list, a popover) is open: its keys are its own. */
 const dropdownOpen = () => [...document.querySelectorAll('.mantine-Popover-dropdown')].some(e => e.checkVisibility());
 
+/** The gallery's layer (one Z value of every stack) up or down; past the ends: all the stacks as they are. */
+export function stepLayer(dir: 1 | -1) {
+  const u = ui(), layers = layersOf(galleryItems(), u.z);
+  if (!layers.length) return;
+  const k = u.layer ? layers.indexOf(u.layer) : -1;
+  const next = k < 0 ? (dir > 0 ? 0 : layers.length - 1) : k + dir;
+  u.set({ layer: next < 0 || next >= layers.length ? null : layers[next] });
+}
+
 function onKey(e: KeyboardEvent) {
   const s = session();
   if (windowOpen(s) || menuOpen() || dropdownOpen()) return;
   if (typing(e.target)) return;
   if (e.key === 'Escape') {
     if (s.detail) return closeDetail();
+    if (ui().tab === 'gallery' && s.stack) return s.set({ stack: null, picked: new Set() });  // an opened stack: back to the gallery
     if (ui().tab === 'gallery' && s.picked.size) return s.set({ picked: new Set() });
     return;
   }
+  if ((e.key === 'PageUp' || e.key === 'PageDown') && ui().tab === 'gallery' && ui().z.length && !s.detail) { e.preventDefault(); return stepLayer(e.key === 'PageUp' ? 1 : -1); }
   const zk = ({ '+': 'in', '=': 'in', '-': 'out', '0': 'reset' } as const)[e.key as '+'], zm = detailZoom();
   if (zk && zm && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return zm[zk](); }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a' && ui().tab === 'gallery' && !s.detail) { e.preventDefault(); return selectAll(); }

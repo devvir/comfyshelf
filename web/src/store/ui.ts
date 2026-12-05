@@ -17,6 +17,8 @@ export interface UiState {
   made: string;             // made between two days: 'YYYY-MM-DD..YYYY-MM-DD', or ''
   // the gallery's view
   mode: Mode; x: string[]; y: string[];
+  z: string[];              // the fields that vary a picture (CFG, steps...): their images stack into one card
+  layer: string | null;     // one Z value shown of every stack (the gallery's layers), or null: the stacks as they are
   axes: Record<string, Axes>;                     // compare axes per prompt hash; '' for All and prompts never set
   group: string;                                  // gallery: group by this field ('' none)
   focus: { gallery: string; compare: string | null }; // one exact prompt per mode ('' all; null: not picked yet)
@@ -38,7 +40,7 @@ const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? 
 export const useUi = create<UiState>()(persist(set => ({
   tab: 'start',
   f: {}, q: '', meta: 'with', starsby: '', seeds: '', made: '',
-  mode: 'gallery', x: ['model'], y: ['seed'], axes: {}, group: '', focus: { gallery: '', compare: null },
+  mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'new', thumb: 200,
   side: 300, dw: 980, mw: 340, pvw: 300,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],

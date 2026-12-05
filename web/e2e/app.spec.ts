@@ -191,3 +191,26 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
   const it = (await (await request.get('/api/images', { params: { limit: 1000 } })).json()).items.find((x: { collection: string }) => x.collection === 'outdoors/park');
   await request.put('/api/labels', { data: { prompts: [it.prompt_hash], collection: null, tags: [] } });
 });
+
+test('variations stack into one card: stacked by CFG, fanned on hover, opened on their own, one layer at a time', async ({ page }) => {
+  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
+  await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
+  await page.keyboard.press('Escape');
+  const stacks = page.locator('[class*="count"]');
+  await expect(stacks.first()).toBeVisible();
+  const n = Number(await stacks.first().textContent());  // CFG values of one seed, model and prompt
+  expect(n).toBeGreaterThan(1);
+  const before = await cards(page).count();
+  await stacks.first().click();  // opened on its own
+  await expect(page.getByRole('button', { name: '‹ Back' })).toBeVisible();
+  await expect(cards(page)).toHaveCount(n);
+  await page.keyboard.press('Escape');
+  await expect(cards(page)).toHaveCount(before);
+  await page.getByRole('button', { name: 'Layer above' }).click();  // the first layer: one card per stack, in place
+  await expect(page.getByText(/^1\/\d$/)).toBeVisible();
+  await expect(stacks).toHaveCount(0);  // one card per stack, no counts
+  await page.getByRole('button', { name: 'Layer above' }).click();
+  await expect(page.getByText(/^2\/\d$/)).toBeVisible();
+  await page.getByRole('button', { name: /^Layer .*: show all$/ }).click();
+  await expect(stacks.first()).toBeVisible();
+});

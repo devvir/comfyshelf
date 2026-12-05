@@ -1,0 +1,36 @@
+// Stacks: the images that are variations of one picture (the same prompt, seed, model... differing only in the
+// Z fields: CFG, steps, LoRA strength...) folded into one card. Z is picked in the toolbar; a stack's layers are
+// its Z values in order, and the gallery can show one layer of every stack at once.
+import type { Card } from '../api/types';
+import { bucket, distinct, fieldValue, valueOf } from './compare';
+
+/** What makes an image the image it is; the fields not in Z (nor in the compare axes) tell stacks apart. */
+export const IDENTITY = ['prompt', 'model', 'lora', 'seed', 'sampler', 'scheduler', 'steps', 'cfg'];
+
+export interface Stack { key: string; cards: Card[]; layers: string[] }  // cards in Z order, one per layer
+
+/** The items as stacks (one card each when z is empty), in the order their first card comes. */
+export function stacks(items: Card[], z: string[], except: string[] = []): Stack[] {
+  if (!z.length) return items.map(it => ({ key: String(it.id), cards: [it], layers: [''] }));
+  const idf = IDENTITY.filter(f => !z.includes(f) && !except.includes(f));
+  const by = bucket(items, it => idf.map(f => fieldValue(it, f)).join('\u0000'));
+  return [...by].map(([key, cards]) => {
+    const order = distinct(cards, z), at = new Map(order.map((v, i) => [v, i]));
+    const sorted = [...cards].sort((a, b) => at.get(valueOf(a, z))! - at.get(valueOf(b, z))!);
+    return { key, cards: sorted, layers: sorted.map(c => valueOf(c, z)) };
+  });
+}
+
+/** Every Z value present, in order (the gallery's layers). */
+export const layersOf = (items: Card[], z: string[]) => distinct(items, z);
+
+/** What a stack shows for one layer: its card there, or the nearest below (blurred) or above (faded). */
+export function atLayer(st: Stack, layers: string[], layer: string): { card: Card; where: 'here' | 'below' | 'above' } | null {
+  const k = layers.indexOf(layer);
+  if (k < 0) return null;
+  const has = new Map(st.layers.map((v, i) => [v, st.cards[i]]));
+  if (has.has(layer)) return { card: has.get(layer)!, where: 'here' };
+  for (let i = k - 1; i >= 0; i--) if (has.has(layers[i])) return { card: has.get(layers[i])!, where: 'below' };
+  for (let i = k + 1; i < layers.length; i++) if (has.has(layers[i])) return { card: has.get(layers[i])!, where: 'above' };
+  return null;
+}
