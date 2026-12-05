@@ -1,26 +1,21 @@
-.stack { position: relative; }
+.stack { position: relative; min-width: 0; }  /* as narrow as its cell, like a card (whose overflow is hidden) */
+.top, .layer { min-width: 0; }
 .stack .top { position: relative; z-index: 1; }
 /* the cards behind: offset up and right, each a shade darker */
 .behind {
   position: absolute; inset: 0; border-radius: 10px; border: 1px solid var(--cs-line); background: var(--cs-panel);
-  transform: translate(calc(var(--k) * 5px), calc(var(--k) * -5px)); z-index: 0; opacity: calc(1 - var(--k) * .22);
+  transform: translate(calc(var(--k) * 4px), calc(var(--k) * -4px)); z-index: 0; opacity: calc(1 - var(--k) * .22);
   box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
 }
-.stack { margin: 15px 15px 0 0; }
 .count {
-  position: absolute; top: -8px; right: -8px; z-index: 3; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
+  position: absolute; top: -6px; right: -6px; z-index: 3; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
   border: 1px solid var(--cs-acc); background: #1a1204; color: var(--cs-acc); font: 700 12px var(--cs-mono); cursor: pointer;
 }
 .count:hover { background: var(--cs-acc); color: #1a1204; }
-/* fanned out: the cards side by side over the neighbours, like a hand of cards */
-.stack[data-fan] { z-index: 5; }
-.fanned {
-  position: absolute; top: 0; left: 0; display: flex; gap: 8px; padding: 8px; border-radius: 12px;
-  background: rgba(10, 12, 16, .92); box-shadow: 0 16px 40px rgba(0, 0, 0, .6); backdrop-filter: blur(6px);
-  animation: fan .18s ease-out;
-}
-.fanCard { position: relative; width: var(--thumb); flex: none; }
-@keyframes fan { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+/* fanned out (over the page, at the stack's place): the cards start stacked and slide out side by side */
+.stack[data-fan] .top { visibility: hidden; }
+.fan { position: fixed; z-index: 300; height: 0; }
+.fanCard { position: absolute; top: 0; left: 0; width: var(--w); transition: transform .28s cubic-bezier(.2, .8, .2, 1); filter: drop-shadow(0 16px 30px rgba(0, 0, 0, .55)); }
 /* one layer shown: a stack with nothing on it shows the nearest below, blurred, or above, faded */
 .layer { position: relative; }
 .layer[data-where="below"] > :first-child { filter: blur(3px) brightness(.7); }
