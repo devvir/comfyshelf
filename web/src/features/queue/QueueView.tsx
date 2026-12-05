@@ -90,7 +90,7 @@ function move(ids: string[], to: string, ref?: string) {
 }
 async function cancel(ids: string[]) {
   const n = `${ids.length} job${ids.length > 1 ? 's' : ''}`;
-  if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: 'They leave ComfyUI\'s queue.', action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
+  if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: 'Cancelled jobs are removed from the queue.', action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
   const sel = new Set(useSel.getState().sel); ids.forEach(i => sel.delete(i)); useSel.setState({ sel });
   return act(() => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${r.cancelled} cancelled`);
 }
@@ -193,9 +193,9 @@ export function QueueView() {
         <Playback d={d} />
         <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <span className="warn">paused</span></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
-          {d.unknown > 0 && <Tip label="No finished job of these models yet"><span> · {d.unknown} not estimated</span></Tip>}
+          {d.unknown > 0 && <Tip label="No completed job with these models to estimate from"><span> · {d.unknown} not estimated</span></Tip>}
           {d.unread > 0 && <Tip label={d.unread_sample || ''}><span className="warn"> ⚠ {d.unread} more ComfyUI reports, unreadable</span></Tip>}</Text>
-        {d.dups.length > 0 && <Button size="compact-sm" tone="danger" title="Same job as one ahead, or its image is already in the gallery"
+        {d.dups.length > 0 && <Button size="compact-sm" tone="danger" title="Identical to a job ahead of it, or its image already exists in the gallery"
           onClick={() => removeDups(d)}>Remove {d.dups.length} duplicate{d.dups.length > 1 ? 's' : ''}</Button>}
         <span style={{ flex: 1 }} />
         {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
@@ -239,7 +239,7 @@ export function QueueView() {
                 onDragEnd={() => { setDragging(false); setDrop(null); }}>
                 <td><ExpandButton open={open} label="Details" onToggle={() => { const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }} /></td>
                 <td className={`mono ${s.pos}`}>{j.pos}</td>
-                <Cells j={j} tags={<>{j.dup_of && <Tag title="Same job as one ahead">repeat</Tag>}{j.made && <Tag title="Its image is in the gallery">made</Tag>}</>} />
+                <Cells j={j} tags={<>{j.dup_of && <Tag title="Same job as one ahead">repeat</Tag>}{j.made && <Tag title="This image already exists in the gallery">made</Tag>}</>} />
                 <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused ? '' : j.starts ? at(j.starts) : '?'}</td>
               </tr>
               {open && <tr className={s.det}><td /><td /><td colSpan={8}><Details j={j} /></td></tr>}

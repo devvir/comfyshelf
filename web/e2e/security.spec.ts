@@ -31,10 +31,10 @@ test('a password: set, signed in elsewhere, removed; other devices let in and ou
   await expect(p2.getByRole('heading', { name: 'What will you make?' })).toBeVisible();
   await other.close();
 
-  await settings.getByRole('switch', { name: 'Let them in' }).click({ force: true });
-  await page.getByRole('dialog', { name: 'Let other devices in?' }).getByRole('button', { name: 'Let them in' }).click();
+  await settings.getByRole('switch', { name: 'Allow other devices' }).click({ force: true });
+  await page.getByRole('dialog', { name: 'Allow access from other devices?' }).getByRole('button', { name: 'Allow' }).click();
   await expect(settings.getByText('http://shelfbox:8865')).toBeVisible({ timeout: 10_000 });
-  await settings.getByRole('switch', { name: 'Let them in' }).click({ force: true });
+  await settings.getByRole('switch', { name: 'Allow other devices' }).click({ force: true });
   await expect(settings.getByText('http://shelfbox:8865')).toBeHidden({ timeout: 10_000 });
 
   await settings.getByLabel('Current password').fill(PW);

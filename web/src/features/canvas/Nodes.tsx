@@ -69,7 +69,7 @@ function Progress({ id }: { id: number }) {
 function Head({ n, title, missing }: { n: WfNode; title: string; missing?: boolean }) {
   return <header className={s.head}>
     <span className={s.title} title={n.type}>{title}</span>
-    {missing && <span className="warn" title="Not on the engine">⚠</span>}
+    {missing && <span className="warn" title="This node is not installed">⚠</span>}
     {n.mode === MUTED && <span className={s.badge}>muted</span>}
     {n.mode === BYPASSED && <span className={s.badge}>bypass</span>}
     <IconButton className="nodrag" icon="⋯" label="Node menu" size="sm" onClick={e => showMenuAt(e.currentTarget, nodeMenu(n.id))} />

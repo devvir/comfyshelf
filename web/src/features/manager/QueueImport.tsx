@@ -35,8 +35,8 @@ export function QueueImport() {
     {err && <Notice tone="warn">{err}</Notice>}
     {c && <>
       <KeyValues rows={[['Its queue', `${c.comfyui} waiting`], ...(c.manager ? [['Its Queue Manager', `${c.manager_pending} waiting`] as [string, string]] : [])]} />
-      {!c.here_manager && <Notice tone="warn" title="This engine's queue lives in memory">
-        <Group gap="sm" mt={4}>A restart empties it.<Button size="xs" onClick={() => installPacks([QM])}>Add the Queue Manager</Button></Group>
+      {!c.here_manager && <Notice tone="warn" title="The queue is not saved">
+        <Group gap="sm" mt={4}>Restarting the engine would lose every queued job.<Button size="xs" onClick={() => installPacks([QM])}>Add the Queue Manager</Button></Group>
       </Notice>}
       <Group gap="sm" mt="md">
         {c.comfyui > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('comfyui')}>Bring in {c.comfyui} jobs</Button>}
@@ -46,14 +46,14 @@ export function QueueImport() {
     </>}
     {st && st.total > 0 && <Group gap="sm" mt="md">
       {st.running && <ProgressBar w={200} value={100 * st.done / st.total} />}
-      <Hint>{st.added} queued{st.skipped ? ` · ${st.skipped} already queued` : ''}{st.lacking ? ` · ${st.lacking} need missing nodes` : ''}{st.failed ? ` · ${st.failed} refused` : ''} · {st.done} of {st.total}</Hint>
+      <Hint>{st.added} queued{st.skipped ? ` · ${st.skipped} already queued` : ''}{st.lacking ? ` · ${st.lacking} need missing nodes` : ''}{st.failed ? ` · ${st.failed} rejected` : ''} · {st.done} of {st.total}</Hint>
     </Group>}
     {st && !st.running && Object.keys(st.missing).length > 0 && <Notice tone="warn" title="Missing nodes">
       {Object.entries(st.missing).map(([t, n]) => <div key={t}>{t}: {n} job{n === 1 ? '' : 's'}</div>)}
       <Group gap="sm" mt={6}><Button size="xs" tone="primary" onClick={() => setPacks(true)}>Install...</Button>
         {source && <Button size="xs" onClick={() => bring(source)}>Bring in the {st.lacking}</Button>}</Group>
     </Notice>}
-    {st && Object.keys(st.reasons).length > 0 && <Notice tone="warn" title="Refused by the engine">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
+    {st && Object.keys(st.reasons).length > 0 && <Notice tone="warn" title="Rejected by the engine">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
     <Dialog opened={packs} onClose={() => setPacks(false)} title="Missing nodes" subtitle={Object.keys(st?.missing ?? {}).join(', ')} size={760}>
       {packs && st && <PacksFor types={Object.keys(st.missing)} onClose={() => setPacks(false)} />}
     </Dialog>

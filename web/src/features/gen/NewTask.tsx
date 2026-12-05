@@ -178,7 +178,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   // closing by hand: changes made (prompt, model, settings...) would be lost, so ask first
   const close = async () => {
     if (changed && sent.current !== JSON.stringify(body)
-      && !await ask({ title: 'Discard your changes?', message: 'The prompt, model and settings you changed are lost.', action: 'Discard', danger: true, cancel: 'Keep editing' })) return;
+      && !await ask({ title: 'Discard your changes?', message: 'Your changes to the prompt, model and settings will be lost.', action: 'Discard', danger: true, cancel: 'Keep editing' })) return;
     set({ gen: null });
   };
   closer.current = close;
@@ -258,7 +258,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
                 data={tt.workflows.map(w => ({ value: w.name, label: own && w.name === 'own' ? OWN : wfLabel(w), disabled: !!w.error && w.name !== tt.workflow }))}
                 onChange={v => reload({ model: pick.model || tt.model, workflow: v, shelfFirst: false, by: 'workflow' })} />
               {!batch && <OpenWorkflow onPick={path => reload({ model: pick.model || tt.model, workflow: 'file:' + path, by: 'workflow' })} />}
-              {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton title="Copy it into the shelf"
+              {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton title="Copy this workflow into ComfyShelf"
                 onClick={async () => { try { const r = await ok(client.PUT('/api/workflows/shelve', { body: { path: tt.workflow.slice(5), family: tt.family } })); toast(`Added to ${tt.family_label}`); refresh.workflows(); reload({ workflow: r.name }); } catch (e) { toastError(e); } }}>
                 Add to shelf</GhostButton>}
             </Group>

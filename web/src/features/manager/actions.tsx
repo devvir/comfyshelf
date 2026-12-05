@@ -24,7 +24,7 @@ export async function addPackByUrl() {
 }
 
 export async function removePack(url: string) {
-  if (await ask({ title: `Remove ${short(url)}?`, message: 'Its nodes go at the next apply.', action: 'Remove', danger: true }))
+  if (await ask({ title: `Remove ${short(url)}?`, message: 'Its nodes will be removed from the engine when you apply the changes.', action: 'Remove', danger: true }))
     await tryIt(() => ok(client.DELETE('/api/manager/packs', { params: { query: { url } } })));
 }
 
@@ -36,7 +36,7 @@ export const setRelease = (version: string) =>
 
 /** The engine rebuilt with the changes (listed in the question) and restarted. */
 export async function apply(list?: React.ReactNode) {
-  if (!await ask({ title: 'Apply the changes?', message: <>{list}The engine is rebuilt with them, then restarted (running jobs stop).</>, action: 'Apply' })) return;
+  if (!await ask({ title: 'Apply the changes?', message: <>{list}The engine will be rebuilt and restarted. Any running job will be cancelled.</>, action: 'Apply' })) return;
   await tryIt(() => ok(client.POST('/api/manager/apply')));
 }
 
@@ -66,7 +66,7 @@ export async function cancelDownload(id: string) {
 }
 
 export async function engineDo(action: 'start' | 'stop' | 'restart') {
-  if (action !== 'start' && !await ask({ title: action === 'stop' ? 'Stop the engine?' : 'Restart the engine?', message: 'Running jobs stop.', action: action === 'stop' ? 'Stop' : 'Restart', danger: action === 'stop' }))
+  if (action !== 'start' && !await ask({ title: action === 'stop' ? 'Stop the engine?' : 'Restart the engine?', message: 'Any running job will be cancelled.', action: action === 'stop' ? 'Stop' : 'Restart', danger: action === 'stop' }))
     return;
   await tryIt(() => ok(client.POST('/api/manager/engine/{action}', { params: { path: { action } } })));
 }

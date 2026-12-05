@@ -93,7 +93,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     <Text size="xs" c="dimmed" mb="sm" title="When it was made · aesthetic score (about 1-10) · prompt match">{facts}</Text>
     <AutoLine d={d} />
     <Group gap={6} mb="xs">
-      <Button tone="primary" disabled={!d.has_meta} title="Or double-click the image" onClick={() => set({ gen: { image: d.id } })}>New task...</Button>
+      <Button tone="primary" disabled={!d.has_meta} title="Double-click the image also opens this" onClick={() => set({ gen: { image: d.id } })}>New task...</Button>
       <Link href={d.file} size="sm">Full size</Link>
     </Group>
     <Part id="prompt" title="Prompt" aside={d.prompt_alias || (d.prompt_hash ? '#' + d.prompt_hash.slice(0, 8) : '')}>

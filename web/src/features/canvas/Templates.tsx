@@ -51,7 +51,7 @@ export function TemplateCard({ t, onPick }: { t: Item; onPick: (t: Item) => void
     <span className={s.templateTags}>
       {t.openSource === false && <Tag tone="warn" title="Runs on a paid API">API</Tag>}
       {!!t.requiresCustomNodes?.length && <Tag title={t.requiresCustomNodes.join(', ')}>needs nodes</Tag>}
-      {!!t.size && <Tag title="Models to download, if you lack them">{gb(t.size)}</Tag>}
+      {!!t.size && <Tag title="Size of the models to download, if you do not have them">{gb(t.size)}</Tag>}
     </span>
   </Clickable>;
 }

@@ -87,7 +87,7 @@ export function LivePreview() {
     <div ref={box} className={s.pv} style={{ width: clamp(pvw, 200, Math.min(1400, innerWidth - 32)) }} aria-label="Live preview">
       <Resizer corner label="Resize preview" get={() => box.current?.offsetWidth || pvw} set={w => set({ pvw: clamp(w, 200, Math.min(1400, innerWidth - 32)) })} reset={300} sign={-1} />
       <header className={s.head}><b>Live preview</b><span className="muted">{q ? `· ${q} queued` : '· idle'}</span><span style={{ flex: 1 }} />
-        <IconButton icon="minus" iconSize={15} size="sm" label="Minimise preview" tip="Minimise to the corner" onClick={closePreview} /></header>
+        <IconButton icon="minus" iconSize={15} size="sm" label="Minimise preview" tip="Minimize" onClick={closePreview} /></header>
       <Zoomable src={msg ? null : url} alt="Latest preview" className={s.img} imgStyle={{ width: '100%', maxHeight: maxH }} onImgLoad={fit} draggable
         onDragStart={e => {  // dragged out (onto ComfyUI's canvas), it carries its task's workflow
           if (!t?.prompt_id || (e.target as Element).closest('[data-ztools]')) return e.preventDefault();

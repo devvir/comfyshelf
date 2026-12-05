@@ -40,9 +40,9 @@ export function Header() {
       <span className={s.tools}>
         {tool('Scan for new images', 'scan', () => runJob('scan'), running && job?.name !== 'move', running)}
         {tool('Sort into folders', 'move', e => showMenuAt(e.currentTarget, [{ h: 'Sort into folders' },
-          { label: 'Preview...', title: 'What would move where (in the log)', run: () => runJob('move', true) },
+          { label: 'Preview...', title: 'Show what would move, in the log', run: () => runJob('move', true) },
           { label: 'Move now...', run: async () => {
-            if (await ask({ title: 'Move images now?', message: 'Indexed images go into the sorted folders. Every batch can be undone.', action: 'Move' })) runJob('move');
+            if (await ask({ title: 'Move images now?', message: 'New images are moved into their collection folders. This can be undone from the log.', action: 'Move' })) runJob('move');
           } }]),
           running && job?.name !== 'scan', running)}
         {tool('Log', 'log', () => useSession.getState().set({ log: !useSession.getState().log }))}

@@ -37,7 +37,7 @@ export function LabelsDialog() {
       <Segmented<Scope> data={[{ value: 'prompt', label: prompts.length > 1 ? `Their ${prompts.length} prompts` : 'Its prompt', disabled: !prompts.length },
         ['images', n === 1 ? 'This image' : 'These images']]} value={scope} onChange={setScope} />
     </FormRow>
-    <FormRow label="Collection" hint="Folders: a/b">
+    <FormRow label="Collection" hint="Use / for subfolders">
       <Suggest placeholder="default" value={coll} onChange={setColl} data={data?.collections.map(c => c.name).filter(c => c !== 'default') ?? []} aria-label="Collection" />
     </FormRow>
     <FormRow label="Tags">
@@ -45,7 +45,7 @@ export function LabelsDialog() {
     </FormRow>
     {scope === 'images' && own && <Hint mt="xs">Some have their own</Hint>}
     <Group justify="space-between" mt="md">
-      {scope === 'images' && own ? <Button onClick={() => save({ inherit: ['collection', 'tags'] })}>Back to the prompt's</Button> : <span />}
+      {scope === 'images' && own ? <Button onClick={() => save({ inherit: ['collection', 'tags'] })}>Use the prompt's</Button> : <span />}
       <Group gap="sm"><Button onClick={close}>Cancel</Button>
         <Button tone="primary" onClick={() => save({ collection: coll.trim() || null, tags })}>Save</Button></Group>
     </Group>

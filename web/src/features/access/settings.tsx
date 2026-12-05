@@ -40,14 +40,14 @@ function Remote({ has }: { has: boolean }) {
   const { data: build } = useBuild();
   const busy = !!build?.running && build.task === 'remote';
   const set = async (on: boolean) => {
-    if (on && !await ask({ title: 'Let other devices in?', action: 'Let them in', danger: !has,
-      message: has ? 'They sign in with the password.' : 'No password is set: anyone on your network could use it.' })) return;
+    if (on && !await ask({ title: 'Allow access from other devices?', action: 'Allow', danger: !has,
+      message: has ? 'Other devices will need the password to sign in.' : 'No password is set. Anyone on your network could use ComfyShelf.' })) return;
     try { await ok(client.PUT('/api/access/remote', { body: { on } })); } catch (e) { toast(errorText(e)); }
     setTimeout(refresh, 4000);
   };
-  return <FormSection title="Other devices" labelWidth={200}>
-    <FormRow label="Let them in" hint={busy ? 'Applying...' : error ? errorText(error) : undefined}>
-      <Toggle checked={!!data?.on} disabled={!data || busy} label="Let them in" onChange={set} /></FormRow>
+  return <FormSection title="Remote access" labelWidth={200}>
+    <FormRow label="Allow other devices" hint={busy ? 'Applying...' : error ? errorText(error) : undefined}>
+      <Toggle checked={!!data?.on} disabled={!data || busy} label="Allow other devices" onChange={set} /></FormRow>
     {data?.on && data.address && <FormRow label="Address"><Code>{data.address}</Code></FormRow>}
   </FormSection>;
 }

@@ -120,7 +120,7 @@ export function Settings() {
   useEffect(() => { if (open) refresh.prefs(); }, [open]);
   const [page, setPage] = useState<string | null>(null);
   const pages = [...new Set((data || []).filter(p => p.place === 'settings').map(p => p.group))];
-  return <Dialog opened={open} onClose={() => set({ settings: false })} size={940} fullScreen={phone} flush title="Settings" subtitle="Saved as you change them">
+  return <Dialog opened={open} onClose={() => set({ settings: false })} size={940} fullScreen={phone} flush title="Settings" subtitle="Changes are saved immediately">
     {data && <SidebarLayout value={page} onChange={setPage}
       pages={[...pages.map(g => ({ key: g, label: g, icon: data.find(p => p.group === g)!.icon as IconName, content: <Page prefs={data.filter(p => p.group === g)} all={data} /> })),
         ...SETTINGS_PAGES.map(x => ({ key: x.key, label: x.label, icon: x.icon, content: <x.View /> }))]} />}

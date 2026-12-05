@@ -44,7 +44,7 @@ function Packs() {
         {e?.packs.map(p => <tr key={p.url}>
           <td><Link href={p.url}>{p.dir}</Link>{p.notes.length > 0 && <Hint>{p.notes.join(' · ')}</Hint>}</td>
           <td><Code>{p.commit.slice(0, 10)}</Code></td>
-          <td>{added.has(p.url) ? <Tag tone="info">to apply</Tag> : p.loaded ? <Tag>loaded</Tag> : e.running.up ? <Tag title="The engine has no nodes from it: see the engine's log">not loaded</Tag> : null}</td>
+          <td>{added.has(p.url) ? <Tag tone="info">to apply</Tag> : p.loaded ? <Tag>loaded</Tag> : e.running.up ? <Tag title="The engine loaded no nodes from this pack. See the engine log.">not loaded</Tag> : null}</td>
           <td className={s.actions}><Button size="xs" onClick={() => updatePack(p.url)}>Update</Button> <Button size="xs" tone="danger" onClick={() => removePack(p.url)}>Remove</Button></td>
         </tr>)}
         {e && !e.packs.length && <tr><td className="muted">None</td></tr>}
@@ -54,7 +54,7 @@ function Packs() {
       <SectionTitle>Yours (custom_nodes/)</SectionTitle>
       <Table><tbody>{(e.local ?? []).map(d => <tr key={d}>
         <td>{d}</td>
-        <td>{e.running.dirs.includes(d) ? <Tag>loaded</Tag> : <Tag tone="info" title="Built in at the next start or Apply">to build</Tag>}</td>
+        <td>{e.running.dirs.includes(d) ? <Tag>loaded</Tag> : <Tag tone="info" title="Added when you apply the changes">to build</Tag>}</td>
       </tr>)}</tbody></Table>
     </>}
     <SectionTitle>Find packs</SectionTitle>
@@ -77,7 +77,7 @@ function FromUrl({ opened, onClose }: { opened: boolean; onClose: () => void }) 
   return <Dialog opened={opened} onClose={onClose} title="Download a model" size={560}>
     <TextField label="URL" placeholder="https://huggingface.co/.../model.safetensors" value={url} onChange={setUrl} data-autofocus />
     <Dropdown label="Folder" searchable data={FOLDERS} value={folder} onChange={setFolder} mt="sm" />
-    <TextField label="File name" placeholder="as in the URL" value={name} onChange={setName} mt="sm" />
+    <TextField label="File name" placeholder="File name" value={name} onChange={setName} mt="sm" />
     <Group justify="flex-end" mt="md"><Button onClick={onClose}>Cancel</Button>
       <Button tone="primary" disabled={!url.startsWith('https://')} onClick={() => { void download(url, folder, name || undefined); onClose(); }}>Download</Button></Group>
   </Dialog>;
