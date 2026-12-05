@@ -22,7 +22,7 @@ function Password({ has, root }: { has: boolean; root: boolean }) {
       setCurrent(''); setPw(''); setRepeat(''); refresh();
     } catch (e) { setErr(errorText(e)); }
   };
-  return <FormSection title="Password" labelWidth={200}>
+  return <FormSection title={root ? 'Root Login' : 'Your Login'} labelWidth={200}>
     {has && <FormRow label="Current"><TextField type="password" value={current} onChange={setCurrent} aria-label="Current password" autoComplete="current-password" /></FormRow>}
     <FormRow label={has ? 'New' : 'Password'}>
       <TextField type="password" value={pw} onChange={setPw} aria-label="New password" autoComplete="new-password" /></FormRow>
