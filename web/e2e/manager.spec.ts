@@ -1,4 +1,5 @@
-// The Manager: the engine's packs, one found in the list and added, the change applied (the engine rebuilt).
+// The engine's tools (Tools tab): its packs, one found in the list and added, the change applied (the engine rebuilt);
+// model downloads; importing a ComfyUI.
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -6,7 +7,8 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', e => { throw e; });
   await page.goto('/');
   await expect(page.getByText('28 images')).toBeVisible();
-  await page.getByRole('tab', { name: 'Manager' }).click();
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Node packs').click();
 });
 
 test('a pack found, added, and applied', async ({ page }) => {
@@ -15,27 +17,28 @@ test('a pack found, added, and applied', async ({ page }) => {
   await page.getByPlaceholder("Search ComfyUI-Manager's list").fill('math');
   const row = page.getByRole('row').filter({ hasText: 'ComfyMath' });
   await row.getByRole('button', { name: 'Add' }).click();
-  await expect(page.getByText('1 change to apply')).toBeVisible();
-  await expect(page.getByText('+ evanspearman/ComfyMath')).toBeVisible();
   await page.getByRole('button', { name: 'Apply 1 change' }).click();
+  await expect(page.getByRole('dialog').getByText('+ evanspearman/ComfyMath')).toBeVisible();  // what it changes
   await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
-  await expect(page.getByText('1 change to apply')).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Build log' }).click();
   await expect(page.getByRole('dialog').getByText('#2 done')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('row').filter({ hasText: 'ComfyMath' }).first().getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
-  await expect(page.getByText('− evanspearman/ComfyMath')).toBeVisible();
+  await page.getByRole('button', { name: 'Apply 1 change' }).click();
+  await expect(page.getByRole('dialog').getByText('− evanspearman/ComfyMath')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 });
 
 test('models: the list', async ({ page }) => {
-  await page.locator('.mantine-SegmentedControl-label', { hasText: 'Models' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Model downloads').click();
   await expect(page.getByText('4x UltraSharp')).toBeVisible();
   await expect(page.getByText('upscale_models')).toBeVisible();
 });
 
 test('import: a ComfyUI checked, then brought in', async ({ page }) => {
-  await page.locator('.mantine-SegmentedControl-label', { hasText: 'Import' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Import').click();
   const folder = page.getByLabel('ComfyUI folder');
   await folder.fill('/srv/nothing');
   await page.getByRole('button', { name: 'Check' }).click();
@@ -47,7 +50,9 @@ test('import: a ComfyUI checked, then brought in', async ({ page }) => {
   await page.getByRole('radiogroup', { name: 'Models' }).getByText('Use in place').click();
   await page.getByRole('button', { name: 'Bring in' }).click();
   await expect(page.getByText('Brought in')).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText('+ someone/Some-Pack')).toBeVisible();
+  await page.getByRole('button', { name: /^Apply \d+ changes?$/ }).click();  // its pack, to apply
+  await expect(page.getByRole('dialog').getByText('+ someone/Some-Pack')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Import log' }).click();
   await expect(page.getByRole('dialog').getByText('node packs: 1 added')).toBeVisible();
 });

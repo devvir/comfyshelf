@@ -7,29 +7,26 @@ import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useRele
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, Segmented, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
 import { ModelSearch } from './ModelSearch';
-import { ui, useUi } from '../../store/ui';
 import { BuildLog, task } from './BuildLog';
 import { addPack, addPackByUrl, apply, bringIn, cancelDownload, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import s from './ManagerView.module.css';
 
-type Section = 'packs' | 'models' | 'comfyui' | 'import';
 type Check = components['schemas']['ImportCheck'];
 type Pending = components['schemas']['Pending'];
 
 const changes = (p: Pending | undefined) => !p ? 0 : p.added.length + p.removed.length + p.changed.length + (p.comfyui ? 1 : 0);
 const size = (n: number) => n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(2)} GB` : `${(n / (1 << 20)).toFixed(0)} MB`;
 
+/** What Apply would change (in its question). */
 function Changes({ p }: { p: Pending }) {
-  return <Notice tone="info" title={`${changes(p)} change${changes(p) === 1 ? '' : 's'} to apply`}>
-    <ul className={s.changes}>
+  return <ul className={s.changes}>
       {p.comfyui && <li>ComfyUI {p.comfyui[0] ?? '?'} → {p.comfyui[1]}</li>}
       {p.added.map(u => <li key={u}>+ {short(u)}</li>)}
       {p.changed.map(u => <li key={u}>↻ {short(u)}</li>)}
       {p.removed.map(u => <li key={u}>− {short(u)}</li>)}
-    </ul>
-  </Notice>;
+    </ul>;
 }
 
 function Packs() {
@@ -169,8 +166,8 @@ function EngineLog({ opened, onClose }: { opened: boolean; onClose: () => void }
   </Dialog>;
 }
 
-export function ManagerView() {
-  const tab = useUi(u => u.managerTab) as Section, setTab = (t: Section) => ui().set({ managerTab: t });
+/** A Manager tool's page: its content under the engine's bar (the builder's state, its log, Apply). */
+export function EngineView({ children }: { children: React.ReactNode }) {
   const [log, setLog] = useState(false);
   const { data: build } = useBuild();
   const { data: e } = useEngine(!!build?.running);
@@ -178,16 +175,20 @@ export function ManagerView() {
   useEffect(() => { if (!running) queryClient.invalidateQueries({ queryKey: ['engine'] }); }, [running]);  // a build ended: what runs now
   const n = changes(e?.pending);
   return <TabView tools={<>
-    <Segmented<Section> data={[['packs', 'Node packs'], ['models', 'Models'], ['comfyui', 'ComfyUI'], ['import', 'Import']]} value={tab} onChange={setTab} />
     <span style={{ flex: 1 }} />
     {build?.running ? <span className={s.state}>{task(build.task)[0]}: {build.step}...<ProgressBar w={80} value={100} animated /></span>
       : build?.ok === false ? <span className="bad">{build.task === 'import' ? 'The import failed' : 'The last build failed'}</span>
       : build?.ok && build.task === 'import' ? <span className="ok">Brought in</span> : null}
     {(build?.log.length ?? 0) > 0 && <Button onClick={() => setLog(true)}>{build?.task === 'import' ? 'Import log' : 'Build log'}</Button>}
-    <Button tone="primary" disabled={!n || !!build?.running} onClick={apply}>{n ? `Apply ${n} change${n === 1 ? '' : 's'}` : 'Apply'}</Button>
+    <Button tone="primary" disabled={!n || !!build?.running} onClick={() => e && apply(<Changes p={e.pending} />)}
+      title={n ? 'The engine is rebuilt with them' : undefined}>{n ? `Apply ${n} change${n === 1 ? '' : 's'}` : 'Apply'}</Button>
   </>}>
-    {e && n > 0 && <Changes p={e.pending} />}
-    {tab === 'packs' ? <Packs /> : tab === 'models' ? <Models /> : tab === 'comfyui' ? <ComfyUI /> : <Import />}
+    {children}
     <BuildLog opened={log} onClose={() => setLog(false)} />
   </TabView>;
 }
+
+export const PacksView = () => <EngineView><Packs /></EngineView>;
+export const DownloadsView = () => <EngineView><Models /></EngineView>;
+export const ComfyUIView = () => <EngineView><ComfyUI /></EngineView>;
+export const ImportView = () => <EngineView><Import /></EngineView>;

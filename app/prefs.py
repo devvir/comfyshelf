@@ -111,8 +111,10 @@ class Page(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
-def page(title: str, icon: str) -> ConfigDict:
-    return ConfigDict(frozen=True, extra="forbid", title=title, json_schema_extra={"icon": icon})
+def page(title: str, icon: str, place: str = "settings") -> ConfigDict:
+    """A page's title and icon, and where it shows: the settings window (taste, whatever you have), or a tool
+    (place="tools": choices about your things, like which models enhancing uses)."""
+    return ConfigDict(frozen=True, extra="forbid", title=title, json_schema_extra={"icon": icon, "place": place})
 
 
 def section(cls: type[Section], title: str) -> Any:
@@ -227,7 +229,7 @@ class Textures(Section):
 
 
 class Enhance(Page):
-    model_config = page("Enhance", "enhance")
+    model_config = page("Enhance", "enhance", "tools")
     model: ModelPick = section(ModelPick, "Model")
     sampling: Sampling = section(Sampling, "Sampling")
     face: Face = section(Face, "Face")
@@ -277,7 +279,7 @@ class Upscale(Section):
 
 
 class Auto(Page):
-    model_config = page("Auto enhance", "auto")
+    model_config = page("Auto enhance", "auto", "tools")
     when: AutoWhen = section(AutoWhen, "When")
     quality: Quality = section(Quality, "Quality")
     steps: AutoSteps = section(AutoSteps, "Steps")
@@ -479,6 +481,7 @@ def listing() -> list[dict]:
         pg = path.split(".")[0]
         out.append({
             "key": path, "group": pcls.model_config["title"], "icon": pcls.model_config["json_schema_extra"]["icon"],
+            "place": pcls.model_config["json_schema_extra"]["place"],
             "section": sf.title, "label": f.title, "kind": x["kind"], "hint": f.description or "",
             "default": _dump(default(path)), "options": x["options"], "needs": f"{pg}.{x['needs']}" if x["needs"] else "",
             "min": next((m.ge for m in f.metadata if isinstance(m, Ge)), None), "max": next((m.le for m in f.metadata if isinstance(m, Le)), None),

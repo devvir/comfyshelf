@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Group } from '@mantine/core';
 import { useCanvasNodes, useDownloads, useStatus } from '../../api/queries';
 import { ui } from '../../store/ui';
+import { goTool } from '../../app/nav';
 import { Button, Dropdown, Hint, Notice, ProgressBar, SectionTitle, Segmented, TextArea, toastError, Tour, type TourStep } from '../../ui';
 import { canvas } from '../canvas/store';
 import { comboOptions, inputSpecs, type NodeDef } from '../canvas/doc';
@@ -21,8 +22,7 @@ const TOUR: TourStep[] = [
   { target: '[data-tab="gallery"]', title: 'Gallery', text: 'Your images, searchable by prompt, model, seed...' },
   { target: '[data-tab="canvas"]', title: 'Canvas', text: "ComfyUI's full workflow editor, when you want it." },
   { target: '[data-tab="queue"]', title: 'Queue', text: "What's running and what's waiting." },
-  { target: '[data-tab="models"]', title: 'Models', text: 'The models you have, and how they compare.' },
-  { target: '[data-tab="manager"]', title: 'Manager', text: 'Node packs, model downloads, ComfyUI itself.' },
+  { target: '[data-tab="tools"]', title: 'Tools', text: 'Your models, workflows and prompts; node packs, downloads, the engine.' },
   { target: '[aria-label="Settings"]', title: 'Settings', text: 'Everything that is a matter of taste.' },
 ];
 
@@ -32,13 +32,12 @@ const view = (i: { filename: string; subfolder?: string; type?: string }) =>
 function NoModel() {
   const { data: dl } = useDownloads();
   const going = dl?.find(d => d.filename === FIRST.name && (d.state === 'downloading' || d.state === 'queued'));
-  const manager = (managerTab: string) => ui().set({ tab: 'manager', managerTab });
   return <Notice tone="info" title="No model yet">
     {going ? <Group gap="sm">Downloading {FIRST.name}<ProgressBar w={160} value={going.total ? 100 * going.done / going.total : 0} /></Group>
       : <Group gap="sm" mt={4}>
         <Button tone="primary" onClick={() => download(FIRST.url, 'checkpoints', FIRST.name)}>Download SDXL ({FIRST.size})</Button>
-        <Button onClick={() => manager('models')}>Find another...</Button>
-        <Button onClick={() => manager('import')}>Bring in your ComfyUI...</Button>
+        <Button onClick={() => goTool('downloads')}>Find another...</Button>
+        <Button onClick={() => goTool('import')}>Bring in your ComfyUI...</Button>
       </Group>}
   </Notice>;
 }

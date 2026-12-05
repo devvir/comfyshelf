@@ -9,6 +9,7 @@ import { refresh, useGenTemplate, usePref, useWorkflowFiles } from '../../api/qu
 import type { GenPlan, GenTemplate } from '../../api/types';
 import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
 import { ui } from '../../store/ui';
+import { goTool } from '../../app/nav';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
   ask, Clickable, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
@@ -229,7 +230,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           {tt.problem && <FormRow full><Notice>{tt.problem}</Notice></FormRow>}
           {tt.warning && <FormRow full><Notice tone="warn">{tt.warning}</Notice></FormRow>}
           {tt.missing.length > 0 && <FormRow full><Notice>Missing: {tt.missing.map(m => m.file).join(', ')} · <Clickable link
-            onClick={() => { set({ gen: null }); ui().set({ tab: 'workflows' }); }}>Workflows</Clickable></Notice></FormRow>}
+            onClick={() => { set({ gen: null }); goTool('workflows'); }}>Workflows</Clickable></Notice></FormRow>}
           <FormRow label="Model">
             <ComfySelect value={own ? '' : tt.model} auto={batch ? OWN : undefined}
               data={tt.models.map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))}

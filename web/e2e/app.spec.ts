@@ -49,10 +49,15 @@ test('delete asks in the app, Esc keeps the image', async ({ page }) => {
   await expect(page.getByText('28 images')).toBeVisible();
 });
 
-test('settings: pages, a preset sets its page, a number field selects its value', async ({ page, request }) => {
+test("settings are taste; Auto enhance's are a tool: a preset sets its page, a number field selects its value", async ({ page, request }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Settings' });
-  await dialog.getByText('Auto enhance', { exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByRole('tab', { name: 'Library' })).toBeVisible();
+  await expect(settings.getByRole('tab', { name: 'Auto enhance' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Auto enhance').click();
+  const dialog = page.locator('main');
   await dialog.getByRole('combobox', { name: 'Preset' }).click();
   await page.getByRole('option', { name: 'CPU only' }).click();
   const best = dialog.getByRole('textbox', { name: 'Best of each batch' });

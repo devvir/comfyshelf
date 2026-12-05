@@ -4598,6 +4598,10 @@
       "title": "Options",
       "type": "array"
      },
+     "place": {
+      "title": "Place",
+      "type": "string"
+     },
      "section": {
       "title": "Section",
       "type": "string"
@@ -4610,6 +4614,7 @@
      "key",
      "group",
      "icon",
+     "place",
      "section",
      "label",
      "kind",

@@ -34,8 +34,9 @@ export const updatePack = (url: string) =>
 export const setRelease = (version: string) =>
   tryIt(() => ok(client.PUT('/api/manager/comfyui', { body: { version } })), `ComfyUI ${version}: apply to use it`);
 
-export async function apply() {
-  if (!await ask({ title: 'Apply the changes?', message: 'The engine is rebuilt with them, then restarted (jobs running now are stopped).', action: 'Apply' })) return;
+/** The engine rebuilt with the changes (listed in the question) and restarted. */
+export async function apply(list?: React.ReactNode) {
+  if (!await ask({ title: 'Apply the changes?', message: <>{list}The engine is rebuilt with them, then restarted (running jobs stop).</>, action: 'Apply' })) return;
   await tryIt(() => ok(client.POST('/api/manager/apply')));
 }
 

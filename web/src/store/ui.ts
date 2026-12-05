@@ -25,7 +25,7 @@ export interface UiState {
   openCats: string[]; openGroups: string[]; openPromptGroups: string[];
   shutDetail: string[];                           // side panel groups closed
   modelsTab: 'denoisers' | 'loras' | 'others';
-  managerTab: string;                             // the Manager's section
+  tool: string;                                   // the Tools tab's tool
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   set: (p: Partial<UiState>) => void;
 }
@@ -40,7 +40,7 @@ export const useUi = create<UiState>()(persist(set => ({
   sort: 'new', thumb: 200,
   side: 300, dw: 980, mw: 340, pvw: 300,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
-  modelsTab: 'denoisers', managerTab: 'packs',
+  modelsTab: 'denoisers', tool: '',
   qq: '', qgroup: '', qsort: '', qdesc: false,
   set: p => set(p),
 }), {

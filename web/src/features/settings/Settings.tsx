@@ -7,7 +7,7 @@ import type { Pref, PrefLora } from '../../api/types';
 import { useSession } from '../../store/session';
 import { shortName } from '../../lib/format';
 import {
-  AutoButton, ChipGroup, ComfySelect, Dialog, Dropdown, FormRow, FormSection, Hint, LoraList, NumberField, SidebarLayout, TextField, Toggle, usePhone, type IconName,
+  AutoButton, ChipGroup, ComfySelect, Dialog, TabView, Dropdown, FormRow, FormSection, Hint, LoraList, NumberField, SidebarLayout, TextField, Toggle, usePhone, type IconName,
 } from '../../ui';
 
 const OWN = "Each image's own", BEST = 'Best installed', PLAIN = 'Plain resize', CUSTOM = 'Custom';
@@ -105,13 +105,20 @@ function Page({ prefs, all }: { prefs: Pref[]; all: Pref[] }) {
   </FormSection>)}</>;
 }
 
+/** A page of settings shown by a tool (place="tools" in prefs.py): Enhance, Auto enhance. */
+export function PrefsPage({ group }: { group: string }) {
+  const { data } = usePrefs();
+  const prefs = data?.filter(p => p.group === group) ?? [];
+  return <TabView tools={<Hint>Saved as you change them</Hint>}>{prefs.length > 0 && <Page prefs={prefs} all={data!} />}</TabView>;
+}
+
 export function Settings() {
   const open = useSession(x => x.settings), set = useSession(x => x.set);
   const phone = usePhone();
   const { data } = usePrefs();
   useEffect(() => { if (open) refresh.prefs(); }, [open]);
   const [page, setPage] = useState<string | null>(null);
-  const pages = [...new Set((data || []).map(p => p.group))];
+  const pages = [...new Set((data || []).filter(p => p.place === 'settings').map(p => p.group))];
   return <Dialog opened={open} onClose={() => set({ settings: false })} size={940} fullScreen={phone} flush title="Settings" subtitle="Saved as you change them">
     {data && <SidebarLayout value={page} onChange={setPage}
       pages={pages.map(g => ({ key: g, label: g, icon: data.find(p => p.group === g)!.icon as IconName, content: <Page prefs={data.filter(p => p.group === g)} all={data} /> }))} />}

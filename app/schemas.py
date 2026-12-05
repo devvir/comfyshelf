@@ -241,6 +241,7 @@ class Pref(Out):
     key: str
     group: str
     icon: str
+    place: str  # settings, or tools (a tool shows its page)
     section: str
     label: str
     kind: str

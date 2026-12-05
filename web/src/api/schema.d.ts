@@ -2710,6 +2710,8 @@ export interface components {
             needs: string;
             /** Options */
             options: unknown[];
+            /** Place */
+            place: string;
             /** Section */
             section: string;
             /** Value */
