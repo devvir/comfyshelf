@@ -19,9 +19,11 @@ export function QueueImport() {
     refetchInterval: q => q.state.data?.running ? 700 : false });
   const [waiting, setWaiting] = useState(false);
   const check = async () => {  // a ComfyUI still starting answers in a moment: tried for a while before it is an error
+    if (!/^https?:\/\//.test(url)) setUrl('http://' + url.trim());
+    const at = /^https?:\/\//.test(url) ? url : 'http://' + url.trim();
     setBusy(true); setErr(''); setC(null); setWaiting(false); setBrought(false);
     for (let tries = 0; ; tries++) {
-      try { setC(await ok(client.GET('/api/manager/queue-import', { params: { query: { url } } }))); break; }
+      try { setC(await ok(client.GET('/api/manager/queue-import', { params: { query: { url: at } } }))); break; }
       catch (e) {
         if (!/not reachable/.test(errorText(e)) || tries >= 10) { setErr(errorText(e)); break; }
         setWaiting(true); await new Promise(r => setTimeout(r, 1500));
@@ -38,19 +40,19 @@ export function QueueImport() {
     <SectionTitle>Bring in a queue</SectionTitle>
     <Group gap="sm" align="flex-end">
       <TextField label="ComfyUI address" value={url} onChange={v => { setUrl(v); setC(null); }} onCommit={() => url && !busy && !c && check()} w={420} />
-      <Button loading={busy} disabled={!/^https?:\/\//.test(url)} onClick={check}>Check</Button>
+      <Button loading={busy} disabled={!url.trim()} onClick={check}>Check</Button>
     </Group>
-    {waiting && <Hint mt="sm">No answer from {url} yet. Trying again for a few seconds...</Hint>}
+    {waiting && <Hint mt="sm">No answer from {url} yet. Trying again for a few seconds.</Hint>}
     {err && <Notice tone="warn">{err}</Notice>}
     {c && <>
-      <KeyValues rows={[['Its queue', `${c.comfyui} waiting`], ...(c.manager ? [['Its Queue Manager', `${c.manager_pending} waiting`] as [string, string]] : [])]} />
+      <KeyValues rows={[['Queue', `${c.comfyui} waiting`], ...(c.manager ? [['Queue Manager', `${c.manager_pending} waiting`] as [string, string]] : [])]} />
       {!c.here_manager && <Notice tone="warn" title="The queue is not saved">
         <Group gap="sm" mt={4}>Restarting the engine would lose every queued job.<Button size="xs" onClick={() => installPacks([QM])}>Add the Queue Manager</Button></Group>
       </Notice>}
       {!brought && <Group gap="sm" mt="md">
         {c.comfyui > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('comfyui')}>Bring in {c.comfyui} jobs</Button>}
-        {c.manager_pending > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('manager')}>Bring in {c.manager_pending} from its Queue Manager</Button>}
-        {!c.comfyui && !c.manager_pending && <Hint>Nothing waiting there</Hint>}
+        {c.manager_pending > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('manager')}>Bring in {c.manager_pending} from the Queue Manager</Button>}
+        {!c.comfyui && !c.manager_pending && <Hint>The queue is empty.</Hint>}
       </Group>}
     </>}
     {st && st.total > 0 && <Group gap="sm" mt="md">

@@ -72,7 +72,7 @@ export async function engineDo(action: 'start' | 'stop' | 'restart') {
 }
 
 export async function freeMemory() {
-  try { await ok(client.POST('/api/manager/free')); toast('The engine let go of its models'); } catch (e) { toastError(e); }
+  try { await ok(client.POST('/api/manager/free')); toast('Models unloaded from the GPU'); } catch (e) { toastError(e); }
 }
 
 export { short };

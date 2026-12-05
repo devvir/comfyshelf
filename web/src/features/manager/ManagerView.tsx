@@ -123,7 +123,7 @@ function ComfyUI() {
       {e?.running.up ? <><Button onClick={() => engineDo('stop')} disabled={!!build?.running}>Stop</Button>
         <Button onClick={() => engineDo('restart')} disabled={!!build?.running}>Restart</Button></>
         : <Button tone="primary" onClick={() => engineDo('start')} disabled={!!build?.running}>Start</Button>}
-      <Button onClick={() => setLog(true)}>Engine log</Button><Button onClick={freeMemory} disabled={!e?.running.up}>Free memory</Button>
+      <Button onClick={() => setLog(true)}>Engine log</Button><Button onClick={freeMemory} disabled={!e?.running.up} title="Unload models from the GPU">Free memory</Button>
     </Group>
     <EngineLog opened={log} onClose={() => setLog(false)} />
   </>;
@@ -133,6 +133,7 @@ function Import() {
   const { data: build } = useBuild();
   const [folder, setFolder] = useState(''), [c, setC] = useState<Check | null>(null), [checking, setChecking] = useState(false), [err, setErr] = useState('');
   const check = async () => {
+    if (!folder.startsWith('/')) return;  // the hint under the field says why
     setChecking(true); setErr(''); setC(null);
     try { setC(await ok(client.GET('/api/manager/import', { params: { query: { folder } } }))); } catch (e) { setErr(String((e as Error).message)); }
     setChecking(false);
@@ -143,8 +144,9 @@ function Import() {
     <SectionTitle>Bring in a ComfyUI</SectionTitle>
     <Group gap="sm" align="flex-end">
       <TextField label="ComfyUI folder" placeholder="/home/you/ComfyUI" value={folder} onChange={v => { setFolder(v); setC(null); setStarted(false); }} onCommit={() => folder.startsWith('/') && !c && !checking && check()} w={420} />
-      <Button loading={checking} disabled={!folder.startsWith('/')} onClick={check}>Check</Button>
+      <Button loading={checking} disabled={!folder.trim()} onClick={check}>Check</Button>
     </Group>
+    {folder.trim() && !folder.startsWith('/') && <Hint mt={4}>Enter the full path, starting with /</Hint>}
     {err && <Notice tone="warn">{err}</Notice>}
     {c && !c.comfyui && <Notice tone="warn">This folder does not contain a ComfyUI install.</Notice>}
     {c?.comfyui && <>
@@ -160,9 +162,8 @@ function Import() {
 }
 
 function EngineLog({ opened, onClose }: { opened: boolean; onClose: () => void }) {
-  const { data, error, refetch, isFetching } = useQuery({ queryKey: ['engine-log'], queryFn: () => ok(client.GET('/api/manager/engine-log')), enabled: opened, staleTime: 0 });
+  const { data, error } = useQuery({ queryKey: ['engine-log'], queryFn: () => ok(client.GET('/api/manager/engine-log')), enabled: opened, staleTime: 0, refetchInterval: opened ? 2000 : false });
   return <Dialog opened={opened} onClose={onClose} title="Engine log" size={1000}>
-    <Group mb="sm"><Button size="xs" loading={isFetching} onClick={() => refetch()}>Refresh</Button></Group>
     <TextBlock maxHeight="65vh" follow>{error ? String((error as Error).message) : data?.text.split('\n').slice(-600).join('\n') ?? ''}</TextBlock>
   </Dialog>;
 }
