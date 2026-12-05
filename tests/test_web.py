@@ -130,6 +130,19 @@ def test_delete_moves_to_trash():
         assert Path(c.get(f"/api/images/{items[0]['id']}").json()["path"]).name == Path(items[0]["path"]).name
         assert c.post("/api/images/destroy", json={"all": True}).json() == {"destroyed": 1}
         assert c.get("/api/images", params={"meta": "trash"}).json()["total"] == 0 and not list((TMP / "images" / ".trash").rglob("*"))
+        # a file in the trash folder the database doesn't know (deleted by an earlier version): a full scan takes it in
+        from tests.samples import graph, write_png
+        old = TMP / "images" / ".trash" / "20261129-013950"
+        old.mkdir(parents=True)
+        write_png(old / "orphan.png", graph(seed=777))
+        c.post("/api/jobs/scan"); j = _wait(c)
+        assert j["result"]["adopted"] == 1
+        t = c.get("/api/images", params={"meta": "trash"}).json()
+        assert t["total"] == 1 and t["items"][0]["seed"] == 777 and abs(t["items"][0]["trashed"] - time.mktime((2026, 11, 29, 1, 39, 50, 0, 0, -1))) < 1
+        assert c.post("/api/images/restore", json={"all": True}).json()["restored"] == 1  # no origin: to the staging folder
+        assert (TMP / "images" / ".staging" / "orphan.png").exists()
+        c.post("/api/images/delete", json={"items": [{"id": t["items"][0]["id"], "v": t["items"][0]["v"]}]})
+        c.post("/api/images/destroy", json={"all": True})
         # made between two days: the filter
         made = c.get("/api/images", params={"made": "2000-01-01..2000-01-02"}).json()["total"]
         assert made == 0 and c.get("/api/images", params={"made": "bad"}).status_code == 400

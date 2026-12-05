@@ -201,6 +201,7 @@ class NavPrompt(Out):
 
 # ---------------------------------------------------------------- jobs, workers, settings
 class ScanResult(Out):
+    adopted: int = 0  # files found in the trash folder, taken in as trashed images
     files: int
     unchanged: int
     new: int

@@ -127,6 +127,41 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             c.execute("UPDATE images SET missing=1 WHERE id=?", (r["id"],))
             stats["missing"] += 1
     c.commit()
+    if not quick:
+        stats["adopted"] = sum(adopt_trash(c, root / ".trash") for root in roots)
     stats["seconds"] = round(time.time() - t0, 1)
     log("scan done: " + ", ".join(f"{k}={v}" for k, v in stats.items()))
     return stats
+
+
+def adopt_trash(c, trash: Path) -> int:
+    """Files in the trash folder the database doesn't know (deleted by an earlier version, or put there by hand)
+    taken in as trashed images, so the gallery's trash view shows them and can restore them. Their metadata is read
+    from the file; when they were deleted is the batch folder's time (its name), else the file's. Duplicates the
+    mover set aside stay out."""
+    if not trash.is_dir():
+        return 0
+    known = {r[0] for r in c.execute("SELECT path FROM images WHERE path LIKE ?", (str(trash) + "/%",))}
+    now, n = time.time(), 0
+    for dirpath, dirnames, filenames in os.walk(trash):
+        dirnames[:] = [d for d in dirnames if d != "duplicates"]
+        for f in filenames:
+            p = Path(dirpath) / f
+            if not f.lower().endswith(IMAGE_EXT) or str(p) in known:
+                continue
+            try:
+                st = p.stat()
+                when = time.mktime(time.strptime(p.parent.name, "%Y%m%d-%H%M%S")) if p.parent != trash else st.st_mtime
+            except (OSError, ValueError):
+                when = st.st_mtime
+            sha = sha256_file(p)
+            meta, graph_json, w, h, err, sig = parse_file(p)
+            vals = db.meta_values(meta)
+            vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(p), missing=2, trashed=when, width=w, height=h,
+                        made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig)
+            cols = ",".join(vals)
+            c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
+            db.remember_prompt(c, meta)
+            n += 1
+    c.commit()
+    return n

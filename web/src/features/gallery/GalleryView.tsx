@@ -55,8 +55,8 @@ export function GalleryView() {
         }}
         onMouseDown={e => { if (e.shiftKey && (e.target as Element).closest('[data-i]')) e.preventDefault(); }}>
         {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
-          : !g.loading && <div className={s.empty}>No images{filtered ? <> match these filters<br /><br />
-            <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : '. Run a scan.'}</div>}
+          : !g.loading && <div className={s.empty}>{filtered ? <>No images match these filters<br /><br />
+            <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : trash ? 'The trash is empty.' : 'No images yet. They appear here as the engine makes them.'}</div>}
         {g.total > g.size && <Group justify="center" mt="lg"><Pager total={g.total} size={g.size} /></Group>}
       </div>
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
