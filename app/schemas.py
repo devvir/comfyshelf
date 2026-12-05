@@ -872,6 +872,7 @@ class QueueImport(Out):
     reasons: dict[str, int]  # why the engine refused jobs: how many each
     missing: dict[str, int]  # node types the engine lacks: how many jobs need each (those weren't sent)
     error: str | None
+    waiting: bool = False      # the engine is starting: waited for
     url: str | None = None     # where the jobs come from (the page continues after a reload)
     source: str | None = None  # comfyui or manager
 

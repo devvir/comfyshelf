@@ -3299,6 +3299,11 @@ export interface components {
             total: number;
             /** Url */
             url?: string | null;
+            /**
+             * Waiting
+             * @default false
+             */
+            waiting?: boolean;
         };
         /** QueueImportIn */
         QueueImportIn: {

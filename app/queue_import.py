@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from . import comfy, jobqueue
 
 QM = "/queue_manager"  # the Queue Manager extension (github.com/QuietNoise/comfyui_queue_manager) in the other ComfyUI
 
-state = {"running": False, "done": 0, "total": 0, "added": 0, "skipped": 0, "failed": 0, "reasons": {}, "missing": {}, "lacking": 0, "error": None, "url": None, "source": None}
+state = {"running": False, "done": 0, "total": 0, "added": 0, "skipped": 0, "failed": 0, "reasons": {}, "missing": {}, "lacking": 0, "error": None, "url": None, "source": None, "waiting": False}
 _lock = threading.Lock()
 _brought: set[str] | None = None   # source prompt ids already queued here (read from the data folder once)
 
@@ -66,7 +67,10 @@ def _manager_pending(c: comfy.Client) -> list:
 
 
 def check(url: str) -> dict:
-    """What waits there: in ComfyUI's own queue and in the Queue Manager's (when it has the extension)."""
+    """What waits there: in ComfyUI's own queue and in the Queue Manager's (when it has the extension). A new
+    attempt: the last import's error is cleared."""
+    if not state["running"]:
+        state["error"] = None
     c = _source(url)
     q = c.get("/queue") or {}
     manager = _has_manager(c)
@@ -92,6 +96,19 @@ def _waiting_here(c) -> set[str]:
     return {_digest(json.loads(r["graph"])) for r in [*jobqueue.waiting(c), *([jobqueue.running(c)] if jobqueue.running(c) else [])]}
 
 
+def _node_types(engine: comfy.Client) -> dict:
+    """The engine's node definitions; while the engine starts, waited for (up to a few minutes)."""
+    for _ in range(90):
+        try:
+            return engine.object_info(cache_s=0)
+        except comfy.ComfyError as e:
+            if not e.starting:
+                raise
+            state["waiting"] = True
+            time.sleep(2)
+    raise comfy.ComfyError("The engine did not start in time.")
+
+
 def _bring(url: str, source: str, engine: comfy.Client) -> None:
     from . import db
     reasons: Counter = Counter()
@@ -99,7 +116,7 @@ def _bring(url: str, source: str, engine: comfy.Client) -> None:
     try:
         c = db.connect()
         here = _waiting_here(c)
-        known = set(engine.object_info(cache_s=0))
+        known = set(_node_types(engine))
         jobs = [j for j in _jobs(url, source) if isinstance(j, (list, tuple)) and len(j) > 2 and isinstance(j[2], dict)]
         state["total"] = len(jobs)
         for j in jobs:
@@ -124,12 +141,12 @@ def _bring(url: str, source: str, engine: comfy.Client) -> None:
         state["error"] = str(e)
     finally:
         _keep()
-        state["running"] = False
+        state.update(running=False, waiting=False)
 
 
 def start(url: str, source: str, engine: comfy.Client) -> None:
     with _lock:
         if state["running"]:
             raise RuntimeError("an import is running")
-        state.update(running=True, done=0, total=0, added=0, skipped=0, failed=0, reasons={}, missing={}, lacking=0, error=None, url=url, source=source)
+        state.update(running=True, done=0, total=0, added=0, skipped=0, failed=0, reasons={}, missing={}, lacking=0, error=None, url=url, source=source, waiting=False)
     threading.Thread(target=_bring, args=(url, source, engine), daemon=True, name="queue-import").start()

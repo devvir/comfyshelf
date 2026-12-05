@@ -10,15 +10,15 @@ import {
 import '@xyflow/react/dist/style.css';
 import { client, ok } from '../../api/client';
 import { queryClient, useCanvasNodes } from '../../api/queries';
-import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabView, Tip, showMenuAt } from '../../ui';
+import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, TabView, Tip, showMenuAt } from '../../ui';
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, disconnect, fits, inputSpecs, linkOf, move, MUTED, specType, xy, type NodeDef, type Workflow } from './doc';
-import { download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, saveAsTemplate, stop } from './actions';
+import { close, download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, saveAsTemplate, stop } from './actions';
 import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleMode } from './menus';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
 import { MissingBar } from './Missing';
 import { Templates } from './Templates';
-import { canvas, commit, edit, graph, prepared, redo, undo, useCanvas, useGraph } from './store';
+import { canvas, commit, edit, graph, prepared, redo, undo, switchTab, useCanvas, useGraph, useTabs } from './store';
 import { addIO, definitions, graphAt, withGraph } from './subgraph';
 import s from './Canvas.module.css';
 
@@ -236,7 +236,7 @@ function nodeOf(wf: Workflow, id: string) {
 function Crumbs() {
   const wf = useCanvas(c => c.wf), path = useCanvas(c => c.path), name = useCanvas(c => c.name);
   const defs = definitions(wf);
-  const label = name?.split('/').pop()?.replace(/\.json$/, '') ?? 'Unsaved workflow';
+  const label = name?.split('/').pop()?.replace(/\.json$/, '') ?? 'Untitled';
   if (!path.length) return null;
   return <span className={s.crumbs}>
     <Button tone="quiet" size="xs" onClick={() => leave(0)}>{label}</Button>
@@ -296,8 +296,7 @@ function Tools() {
     <IconButton icon="redo" label="Redo" keys="Ctrl+Y" disabled={!canRedo} onClick={redo} />
     <Button onClick={e => editMenu(e.currentTarget, at, box)}>Edit</Button>
     <Button onClick={() => { const [x, y] = at(); addNodeAt({ x, y }); }}>Add node</Button>
-    {inside ? <Crumbs /> : <span className={s.name} title={name ?? undefined}>{name?.replace(/\.json$/, '') ?? 'Unsaved workflow'}</span>}
-    {dirty && <span className="acc" title="Unsaved changes">•</span>}
+    {inside && <Crumbs />}
     <span className={s.spacer} />
     <RunState />
     <RunCount />
@@ -342,10 +341,17 @@ function TemplatesHost() {
   return <Templates opened={open} onClose={() => canvas().set({ templates: false })} />;
 }
 
+/** The open workflows, one tab each. */
+function Strip() {
+  const tabs = useTabs(), active = useCanvas(c => c.id);
+  return <TabStrip active={active} onPick={switchTab} onClose={id => void close(id)} onNew={() => void openNew()}
+    tabs={tabs.map(t => ({ id: t.id, label: t.name?.replace(/\.json$/, '') ?? 'Untitled', dirty: t.dirty }))} />;
+}
+
 export function CanvasView() {
   useKeys();
   return <ReactFlowProvider>
-    <TabView flush tools={<Tools />}><Flow /></TabView>
+    <TabView flush tools={<Tools />} strip={<Strip />}><Flow /></TabView>
     <NodeSearch />
     <TemplatesHost />
   </ReactFlowProvider>;

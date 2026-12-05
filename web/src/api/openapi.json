@@ -5542,6 +5542,11 @@
        }
       ],
       "title": "Url"
+     },
+     "waiting": {
+      "default": false,
+      "title": "Waiting",
+      "type": "boolean"
      }
     },
     "required": [

@@ -1,6 +1,8 @@
-// The canvas's state: the workflow open (kept between visits), its name, unsaved changes, the graph shown (the
-// workflow, or a subgraph inside it: a path of instance ids), what is selected, and the last run (each node's
-// state, its images).
+// The canvas's state: the workflows open, one per tab (kept between visits). The active tab's fields are the
+// state's own (wf, name, dirty...: everything reads them as the canvas); the other tabs wait in `others`, and
+// switching swaps one in. A tab: its workflow, its name, unsaved changes, the graph shown (the workflow, or a
+// subgraph inside it: a path of instance ids), what is selected, the last run (each node's state, its images),
+// and its undo history.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { components } from '../../api/schema';
@@ -9,7 +11,22 @@ import { graphAt, highest, withGraph } from './subgraph';
 
 export type CanvasRun = components['schemas']['CanvasRun'];
 
+/** What a tab keeps while another is active. */
+export interface TabState {
+  id: number;
+  wf: Workflow;
+  name: string | null;
+  dirty: boolean;
+  path: number[];
+  picked: number[];
+  run: { pid: string; state: CanvasRun | null } | null;
+  past: Workflow[]; future: Workflow[];
+}
+
 export interface CanvasState {
+  id: number;               // the active tab's
+  others: TabState[];       // the other tabs, in strip order (before: those left of the active one; see tabsOrder)
+  order: number[];          // every tab's id, in strip order (the active one included)
   wf: Workflow;
   name: string | null;      // its path in the engine's workflows folder; null: never saved there
   dirty: boolean;
@@ -26,11 +43,14 @@ export interface CanvasState {
 }
 
 export const useCanvas = create<CanvasState>()(persist(set => ({
+  id: 1, others: [], order: [1],
   wf: empty(), name: null, dirty: false, opened: 0, path: [], picked: [], run: null, search: null, templates: false, needs: 0, count: 1, past: [], future: [],
   set: p => set(p),
 }), {
   name: 'comfyshelf-canvas',
-  partialize: ({ wf, name, dirty, path, count }) => ({ wf, name, dirty, path, count }),
+  version: 2,
+  partialize: ({ id, others, order, wf, name, dirty, path, count }) => ({ id, others: others.map(t => ({ ...t, past: [], future: [], run: null })), order, wf, name, dirty, path, count }),
+  migrate: (st: unknown) => ({ id: 1, others: [] as TabState[], order: [1], ...(st as object) }) as Partial<CanvasState>,
 }));
 
 export const canvas = () => useCanvas.getState();
@@ -76,4 +96,41 @@ export function redo() {
   if (!next) return;
   lastKey = '';
   s.set({ wf: next, future: s.future.slice(1), past: [...s.past, s.wf], dirty: true, ...(graphAt(next, s.path) ? {} : { path: [] }) });
+}
+
+// ---------------------------------------------------------------- tabs
+const fields = (s: CanvasState): TabState => ({ id: s.id, wf: s.wf, name: s.name, dirty: s.dirty, path: s.path, picked: s.picked, run: s.run, past: s.past, future: s.future });
+const blank = (id: number): TabState => ({ id, wf: empty(), name: null, dirty: false, path: [], picked: [], run: null, past: [], future: [] });
+const nextId = (s: CanvasState) => Math.max(0, ...s.order) + 1;
+
+/** Every tab in strip order: the active one and the others. */
+export const useTabs = (): TabState[] => useCanvas(s => s.order).map(id => id === canvas().id ? fields(canvas()) : canvas().others.find(t => t.id === id)!).filter(Boolean);
+
+/** Another tab shown (its fields swapped in; the active one kept in others). */
+export function switchTab(id: number) {
+  const s = canvas();
+  if (id === s.id) return;
+  const to = s.others.find(t => t.id === id);
+  if (!to) return;
+  s.set({ ...to, others: [...s.others.filter(t => t.id !== id), fields(s)], opened: s.opened + 1, search: null });
+}
+
+/** A new tab with this workflow, shown; the active tab kept. An empty, untouched active tab is reused instead. */
+export function openInTab(wf: Workflow, name: string | null) {
+  const s = canvas();
+  const reuse = !s.dirty && !s.name && s.wf.nodes.length === 0;
+  const id = reuse ? s.id : nextId(s);
+  s.set({ ...blank(id), wf, name, opened: s.opened + 1, search: null,
+    others: reuse ? s.others : [...s.others, fields(s)], order: reuse ? s.order : [...s.order, id] });
+}
+
+/** A tab closed; the one before it (or after) shown. The last tab closed leaves an empty one. */
+export function closeTab(id: number) {
+  const s = canvas();
+  const order = s.order.filter(x => x !== id);
+  if (id !== s.id) { s.set({ others: s.others.filter(t => t.id !== id), order }); return; }
+  const i = s.order.indexOf(id), nextTo = order[Math.max(0, i - 1)];
+  const to = s.others.find(t => t.id === nextTo);
+  if (!to) { s.set({ ...blank(id), order: [id], others: [], opened: s.opened + 1 }); return; }
+  s.set({ ...to, others: s.others.filter(t => t.id !== nextTo), order, opened: s.opened + 1, search: null });
 }

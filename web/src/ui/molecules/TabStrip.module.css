@@ -1,0 +1,10 @@
+.strip { display: flex; align-items: stretch; gap: 2px; padding: 4px 8px 0; background: #0e1014; border-bottom: 1px solid #1e232c; overflow-x: auto; flex: none; }
+.tab { display: flex; align-items: center; gap: 4px; max-width: 220px; padding: 4px 4px 4px 10px; border-radius: 6px 6px 0 0; color: var(--cs-muted); font-size: 12.5px; cursor: pointer; border: 1px solid transparent; border-bottom: 0; }
+.tab:hover { background: #151a22; }
+.tab[data-on] { background: #1a1f28; color: var(--mantine-color-text); border-color: #2a303a; }
+.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { color: var(--cs-acc); }
+.close { border: 0; background: none; color: var(--cs-muted); font-size: 14px; line-height: 1; padding: 0 4px; cursor: pointer; border-radius: 4px; opacity: .6; }
+.close:hover { opacity: 1; background: #2a303a; }
+.add { border: 0; background: none; color: var(--cs-muted); font-size: 16px; line-height: 1; padding: 0 8px; cursor: pointer; }
+.add:hover { color: var(--mantine-color-text); }

@@ -6,24 +6,27 @@ import { ask, askText, toast, toastError } from '../../ui';
 import { ui } from '../../store/ui';
 import { afterRun, empty, type NodeDef, type Workflow } from './doc';
 import { readWorkflowFile } from './png';
-import { canvas, useCanvas } from './store';
+import { canvas, closeTab, openInTab, useCanvas } from './store';
 
 export const nodeDefs = () => queryClient.fetchQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
 
-async function letGo(): Promise<boolean> {
-  return !canvas().dirty || ask({ title: 'Discard unsaved changes?', message: canvas().name || 'Unsaved workflow', action: 'Discard', danger: true });
-}
-
+/** A workflow opened in a new tab of the canvas (an empty, untouched tab is used instead), and the canvas shown. */
 function show(wf: Workflow, name: string | null) {
-  const s = canvas();
-  s.set({ wf, name, dirty: false, path: [], picked: [], run: null, opened: s.opened + 1, past: [], future: [] });
+  openInTab(wf, name);
   ui().set({ tab: 'canvas' });
 }
 
 const tryOpen = async (load: () => Promise<unknown>, name: string | null) => {
-  if (!await letGo()) return;
   try { show(await load() as Workflow, name); } catch (e) { toastError(e); }
 };
+
+/** A tab closed; one with unsaved changes asks first. */
+export async function close(id: number) {
+  const s = canvas();
+  const t = id === s.id ? s : s.others.find(x => x.id === id);
+  if (t?.dirty && !await ask({ title: 'Close without saving?', message: `${t.name?.replace(/\.json$/, '') || 'This workflow'} has unsaved changes.`, action: 'Close', danger: true })) return;
+  closeTab(id);
+}
 
 export const openNew = () => tryOpen(async () => empty(), null);
 export const openSaved = (path: string) => tryOpen(() => ok(client.GET('/api/canvas/workflow', { params: { query: { path } } })), path);

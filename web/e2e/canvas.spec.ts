@@ -38,7 +38,7 @@ test('an image opens in the canvas; a node is added and the workflow saved', asy
   await page.keyboard.press('Enter');
   await expect(search).toBeHidden();
   await expect(nodes(page)).toHaveCount(before + 1);
-  await expect(page.getByText('Unsaved workflow')).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Untitled/ })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(nodes(page)).toHaveCount(before);
   await page.keyboard.press('Control+y');
@@ -97,7 +97,7 @@ test('a job file opens laid out, a widget is edited, and it runs on the engine',
   await sub.getByRole('button', { name: 'Open' }).click();
   await expect(page.locator('.react-flow__node-sgio')).toHaveCount(2);
   await expect(nodes(page)).toHaveCount(2);
-  await page.getByRole('button', { name: 'Unsaved workflow' }).click();  // the way back out
+  await page.getByRole('button', { name: 'Untitled', exact: true }).first().click();  // the crumb: the way back out
   await expect(nodes(page)).toHaveCount(6);
 
   const started = page.waitForResponse(r => r.url().endsWith('/api/canvas/run') && r.status() === 200);
@@ -168,4 +168,30 @@ test("ComfyUI's templates open on the canvas", async ({ page }) => {
   await page.getByRole('menu').getByText('Templates...').click();
   const yours = page.getByRole('dialog').locator('section').filter({ has: page.getByText('Yours', { exact: true }) });
   await expect(yours.getByText('My latent')).toBeVisible();
+});
+
+test('each workflow opens in its own tab; closing one with changes asks', async ({ page }) => {
+  await page.getByRole('tab', { name: /Canvas/ }).click();
+  const tabs = page.getByRole('tablist', { name: 'Open workflows' }).getByRole('tab');
+  await expect(tabs).toHaveCount(1);
+  await page.getByRole('button', { name: 'New workflow' }).click();  // the empty untouched tab is reused: still one
+  await expect(tabs).toHaveCount(1);
+  await page.getByRole('tab', { name: /Gallery/ }).click();
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  await expect(tabs).toHaveCount(1);  // the empty tab took it
+  await page.getByRole('button', { name: 'New workflow' }).click();
+  await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await tabs.nth(0).click();  // back to the image's: its nodes are there
+  await expect(page.locator('.react-flow__node').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Add node' }).click();
+  await page.getByRole('dialog').getByPlaceholder('Search nodes').fill('preview image');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: /^Close Untitled/ }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Close without saving?' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(tabs).toHaveCount(2);
+  await page.getByRole('button', { name: /^Close Untitled/ }).last().click();  // the empty one: gone without a word
+  await expect(tabs).toHaveCount(1);
 });

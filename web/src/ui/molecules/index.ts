@@ -3,6 +3,7 @@ export { FormGrid, FormRow, type FormRowProps } from './Form';
 export { Collapsible } from './Collapsible';
 export { EngineNotice, type EngineConn } from './EngineNotice';
 export { PickFilter, rankOptions, type PickOption } from './PickFilter';
+export { TabStrip, type StripTab } from './TabStrip';
 export { ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, StarRating, OrderedPicker,
   type LoraValue, type LoraSwitch, type Seeds } from './Pickers';
 export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, DownloadLink, MissingNotice, KeyValues,

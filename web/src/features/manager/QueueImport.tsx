@@ -5,7 +5,7 @@ import { Group } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import type { components } from '../../api/schema';
-import { Button, Dialog, Hint, KeyValues, Notice, ProgressBar, SectionTitle, TextField, toastError } from '../../ui';
+import { Button, Dialog, EngineNotice, Hint, KeyValues, Notice, ProgressBar, SectionTitle, TextField, toastError } from '../../ui';
 import { PacksFor } from './PacksFor';
 
 type Check = components['schemas']['QueueCheck'];
@@ -50,6 +50,7 @@ export function QueueImport() {
         {!c.comfyui && !c.manager_pending && <Hint>The queue is empty.</Hint>}
       </Group>}
     </>}
+    {st?.running && st.waiting && <EngineNotice conn={{ ok: false, starting: true }} />}
     {st && st.total > 0 && <Group gap="sm" mt="md">
       {st.running && <ProgressBar w={200} value={100 * st.done / st.total} />}
       <Hint>{st.added} queued{st.skipped ? ` · ${st.skipped} already queued` : ''}{st.lacking ? ` · ${st.lacking} need missing nodes` : ''}{st.failed ? ` · ${st.failed} rejected` : ''} · {st.done} of {st.total}</Hint>
