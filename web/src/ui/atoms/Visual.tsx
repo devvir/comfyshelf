@@ -8,8 +8,10 @@ export const Thumb = ({ src, w = 96, ...p }: ImageProps & { src: string | null; 
   <Image src={src} w={w} radius="md" alt="" className={s.thumb} {...p} />;
 
 /** A message in a box. tone: error (can't go on), warn (can, but), info. */
+/** A message that stays: an error, a warning, something to know. Room above and below, so it never sits on the
+ * control it answers. */
 export function Notice({ tone = 'error', title, children, className }: { tone?: 'error' | 'warn' | 'info'; title?: React.ReactNode; children: React.ReactNode; className?: string }) {
-  return <Alert color={tone === 'error' ? 'red' : tone === 'warn' ? 'yellow' : 'blue'} title={title} className={className}>{children}</Alert>;
+  return <Alert color={tone === 'error' ? 'red' : tone === 'warn' ? 'yellow' : 'blue'} title={title} className={className} my="md">{children}</Alert>;
 }
 
 export const ProgressBar = (p: ProgressProps) => <Progress size="sm" {...p} />;
