@@ -5015,6 +5015,40 @@
     "title": "PromptsNamed",
     "type": "object"
    },
+   "QueueCheck": {
+    "additionalProperties": false,
+    "properties": {
+     "comfyui": {
+      "title": "Comfyui",
+      "type": "integer"
+     },
+     "here_manager": {
+      "title": "Here Manager",
+      "type": "boolean"
+     },
+     "manager": {
+      "title": "Manager",
+      "type": "boolean"
+     },
+     "manager_pending": {
+      "title": "Manager Pending",
+      "type": "integer"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "comfyui",
+     "manager",
+     "manager_pending",
+     "running",
+     "here_manager"
+    ],
+    "title": "QueueCheck",
+    "type": "object"
+   },
    "QueueData": {
     "additionalProperties": false,
     "properties": {
@@ -5193,6 +5227,87 @@
      "seconds"
     ],
     "title": "QueueGroup",
+    "type": "object"
+   },
+   "QueueImport": {
+    "additionalProperties": false,
+    "properties": {
+     "added": {
+      "title": "Added",
+      "type": "integer"
+     },
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "reasons": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Reasons",
+      "type": "object"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "running",
+     "done",
+     "total",
+     "added",
+     "skipped",
+     "failed",
+     "reasons",
+     "error"
+    ],
+    "title": "QueueImport",
+    "type": "object"
+   },
+   "QueueImportIn": {
+    "properties": {
+     "source": {
+      "enum": [
+       "comfyui",
+       "manager"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "source"
+    ],
+    "title": "QueueImportIn",
     "type": "object"
    },
    "QueueJob": {
@@ -9457,6 +9572,102 @@
      }
     },
     "summary": "Pack Update"
+   }
+  },
+  "/api/manager/queue-import": {
+   "get": {
+    "description": "What waits in another ComfyUI's queue (its own, or its Queue Manager's).",
+    "operationId": "queue_check_api_manager_queue_import_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "url",
+      "required": false,
+      "schema": {
+       "default": "http://127.0.0.1:8188",
+       "title": "Url",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueCheck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Queue Check"
+   },
+   "post": {
+    "description": "Queue those jobs on the engine here, in their order (nothing changes there).",
+    "operationId": "queue_import_start_api_manager_queue_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/QueueImportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Queue Import Start"
+   }
+  },
+  "/api/manager/queue-import/state": {
+   "get": {
+    "operationId": "queue_import_state_api_manager_queue_import_state_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueImport"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Queue Import State"
    }
   },
   "/api/models": {

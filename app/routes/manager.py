@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from .. import context, manager, prefs, sources
+from .. import comfy, context, manager, prefs, sources
 from .. import schemas as S
 
 router = APIRouter()
@@ -109,6 +109,40 @@ def apply():
 @router.get("/api/manager/build", response_model=S.BuildState)
 def build():
     return _m(manager.build_status)
+
+
+@router.get("/api/manager/queue-import", response_model=S.QueueCheck)
+def queue_check(url: str = "http://127.0.0.1:8188"):
+    """What waits in another ComfyUI's queue (its own, or its Queue Manager's)."""
+    from .. import queue_import
+    try:
+        return {**queue_import.check(url), "here_manager": context.comfy_client.manager()}
+    except comfy.ComfyError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+class QueueImportIn(BaseModel):
+    url: str
+    source: Literal["comfyui", "manager"]
+
+
+@router.post("/api/manager/queue-import", response_model=S.Ok)
+def queue_import_start(body: QueueImportIn):
+    """Queue those jobs on the engine here, in their order (nothing changes there)."""
+    from .. import queue_import
+    if not body.url.startswith(("http://", "https://")):
+        raise HTTPException(400, "an address like http://127.0.0.1:8188")
+    try:
+        queue_import.start(body.url, body.source, context.comfy_client)
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from None
+    return {"ok": True}
+
+
+@router.get("/api/manager/queue-import/state", response_model=S.QueueImport)
+def queue_import_state():
+    from .. import queue_import
+    return queue_import.state
 
 
 @router.post("/api/manager/engine/{action}", response_model=S.Ok)

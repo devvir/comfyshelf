@@ -824,6 +824,25 @@ class Remote(Out):
     address: str | None      # how they reach it, when on (this machine's name)
 
 
+class QueueCheck(Out):
+    comfyui: int          # jobs waiting in that ComfyUI's own queue
+    manager: bool         # it has the Queue Manager extension
+    manager_pending: int  # jobs the Queue Manager holds
+    running: bool
+    here_manager: bool    # the engine here keeps its queue (the Queue Manager: it survives restarts)
+
+
+class QueueImport(Out):
+    running: bool
+    done: int
+    total: int
+    added: int
+    skipped: int
+    failed: int
+    reasons: dict[str, int]  # why jobs weren't taken: how many each
+    error: str | None
+
+
 class ImportCheck(Out):
     comfyui: bool
     models: str  # link (the same disk: no space used twice), choose (copy or use where they are), none

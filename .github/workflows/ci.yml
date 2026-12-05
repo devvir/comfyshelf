@@ -85,6 +85,10 @@ jobs:
                             "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "ci"}}}}'
           for i in $(seq 60); do ls data/comfy/output/ci_*.png 2> /dev/null && break; sleep 2; done
           ls data/comfy/output/ci_*.png
+      - name: The engine keeps its queue (the Queue Manager pack, its database with the engine's data)
+        run: |
+          curl -sf http://127.0.0.1:8288/queue_manager/version
+          test -d data/comfy/queue-manager
       - name: A task queued elsewhere (as ComfyUI's page would) is followed live here too (engine/comfyshelf_live)
         run: |
           engine=http://127.0.0.1:8288 web=http://127.0.0.1:8865

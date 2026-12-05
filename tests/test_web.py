@@ -844,3 +844,44 @@ def test_access_an_optional_password(monkeypatch):
     finally:
         access.forget()
         access.leave_open()
+
+
+def test_bringing_in_another_comfyuis_queue():
+    """The jobs waiting in another ComfyUI (its Queue Manager's here) queued on the engine, in their order, once."""
+    import app.web as web
+    from app import comfy, context, queue_import
+    from tests.fake_comfy import FakeComfy
+    old, here = FakeComfy(TMP / "old-out"), FakeComfy(TMP / "images" / "output")
+    old.paused = here.paused = True
+    old.manager = True
+    s1, s2 = old.serve(), here.serve()
+    url = f"http://127.0.0.1:{s1.server_address[1]}"
+    for n in range(3):
+        old.pending.append((float(n), f"job-{n}", {"1": {"class_type": "EmptyImage", "inputs": {"width": 8 + n}}},
+                            {"client_id": "page", "db_id": n, "extra_pnginfo": {"workflow": {"n": n}}}))
+    context.comfy_client = comfy.Client(f"http://127.0.0.1:{s2.server_address[1]}")
+    try:
+        with TestClient(web.app) as c:
+            chk = c.get("/api/manager/queue-import", params={"url": url}).json()
+            assert chk["manager"] and chk["manager_pending"] == 3 and chk["comfyui"] == 0 and not chk["here_manager"]
+            assert c.post("/api/manager/queue-import", json={"url": url, "source": "manager"}).json() == {"ok": True}
+            for _ in range(100):
+                st = c.get("/api/manager/queue-import/state").json()
+                if not st["running"]:
+                    break
+                time.sleep(0.05)
+            assert (st["total"], st["added"], st["failed"]) == (3, 3, 0)
+            assert [g["1"]["inputs"]["width"] for g in here.received] == [8, 9, 10]  # in their order
+            assert [e["extra_pnginfo"]["workflow"]["n"] for _, _, _, e in sorted(here.pending)] == [0, 1, 2]
+            assert all(e["client_id"] == context.comfy_client.client_id for _, _, _, e in here.pending)
+            c.post("/api/manager/queue-import", json={"url": url, "source": "manager"})
+            for _ in range(100):
+                st = c.get("/api/manager/queue-import/state").json()
+                if not st["running"]:
+                    break
+                time.sleep(0.05)
+            assert (st["added"], st["skipped"]) == (0, 3) and len(here.received) == 3  # once
+            assert c.get("/api/manager/queue-import", params={"url": "http://127.0.0.1:1"}).status_code == 400
+    finally:
+        s1.shutdown(); s2.shutdown()
+        queue_import._brought.clear()

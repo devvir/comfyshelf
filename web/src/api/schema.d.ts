@@ -1074,6 +1074,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manager/queue-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Queue Check
+         * @description What waits in another ComfyUI's queue (its own, or its Queue Manager's).
+         */
+        get: operations["queue_check_api_manager_queue_import_get"];
+        put?: never;
+        /**
+         * Queue Import Start
+         * @description Queue those jobs on the engine here, in their order (nothing changes there).
+         */
+        post: operations["queue_import_start_api_manager_queue_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/queue-import/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queue Import State */
+        get: operations["queue_import_state_api_manager_queue_import_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models": {
         parameters: {
             query?: never;
@@ -2936,6 +2977,19 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** QueueCheck */
+        QueueCheck: {
+            /** Comfyui */
+            comfyui: number;
+            /** Here Manager */
+            here_manager: boolean;
+            /** Manager */
+            manager: boolean;
+            /** Manager Pending */
+            manager_pending: number;
+            /** Running */
+            running: boolean;
+        };
         /** QueueData */
         QueueData: {
             /** Done At */
@@ -2984,6 +3038,37 @@ export interface components {
             key: string;
             /** Seconds */
             seconds: number | null;
+        };
+        /** QueueImport */
+        QueueImport: {
+            /** Added */
+            added: number;
+            /** Done */
+            done: number;
+            /** Error */
+            error: string | null;
+            /** Failed */
+            failed: number;
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
+            };
+            /** Running */
+            running: boolean;
+            /** Skipped */
+            skipped: number;
+            /** Total */
+            total: number;
+        };
+        /** QueueImportIn */
+        QueueImportIn: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "comfyui" | "manager";
+            /** Url */
+            url: string;
         };
         /** QueueJob */
         QueueJob: {
@@ -5229,6 +5314,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    queue_check_api_manager_queue_import_get: {
+        parameters: {
+            query?: {
+                url?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    queue_import_start_api_manager_queue_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    queue_import_state_api_manager_queue_import_state_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueImport"];
                 };
             };
         };

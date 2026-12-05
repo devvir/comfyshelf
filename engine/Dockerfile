@@ -31,6 +31,8 @@ COPY --from=config packs.txt /opt/packs.txt
 RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/cache/packs \
     sh /opt/install_nodes.sh /opt/packs.txt /opt/comfyui/custom_nodes /var/cache/packs
 
+# the Queue Manager's queue (when it's one of the packs) kept with the engine's data: it survives rebuilds
+RUN qm=/opt/comfyui/custom_nodes/comfyui_queue_manager; if [ -d "$qm" ]; then rm -rf "$qm/data" && ln -s /comfy/queue-manager "$qm/data"; fi
 # ComfyShelf's part: every task's progress and previews to ComfyShelf too, wherever it was queued
 COPY comfyshelf_live /opt/comfyui/custom_nodes/comfyshelf_live
 COPY start.sh /opt/start.sh

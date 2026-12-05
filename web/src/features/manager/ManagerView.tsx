@@ -7,6 +7,7 @@ import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useRele
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, Segmented, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
 import { ModelSearch } from './ModelSearch';
+import { QueueImport } from './QueueImport';
 import { BuildLog, task } from './BuildLog';
 import { addPack, addPackByUrl, apply, bringIn, cancelDownload, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
 import { useQuery } from '@tanstack/react-query';
@@ -191,4 +192,4 @@ export function EngineView({ children }: { children: React.ReactNode }) {
 export const PacksView = () => <EngineView><Packs /></EngineView>;
 export const DownloadsView = () => <EngineView><Models /></EngineView>;
 export const ComfyUIView = () => <EngineView><ComfyUI /></EngineView>;
-export const ImportView = () => <EngineView><Import /></EngineView>;
+export const ImportView = () => <EngineView><Import /><QueueImport /></EngineView>;

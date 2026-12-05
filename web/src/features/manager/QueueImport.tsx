@@ -1,0 +1,51 @@
+// Bringing in another ComfyUI's queue (Tools > Import): what waits there, in its own queue or its Queue Manager's,
+// queued here in its order. The engine here should keep its queue across restarts (the Queue Manager pack).
+import { useState } from 'react';
+import { Group } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
+import { client, errorText, ok } from '../../api/client';
+import type { components } from '../../api/schema';
+import { Button, Hint, KeyValues, Notice, ProgressBar, SectionTitle, TextField, toastError } from '../../ui';
+import { installPacks } from './actions';
+
+type Check = components['schemas']['QueueCheck'];
+const QM = 'https://github.com/QuietNoise/comfyui_queue_manager';
+
+export function QueueImport() {
+  const [url, setUrl] = useState('http://127.0.0.1:8188'), [c, setC] = useState<Check | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const { data: st, refetch } = useQuery({ queryKey: ['queue-import'], queryFn: () => ok(client.GET('/api/manager/queue-import/state')),
+    refetchInterval: q => q.state.data?.running ? 700 : false });
+  const check = async () => {
+    setBusy(true); setErr(''); setC(null);
+    try { setC(await ok(client.GET('/api/manager/queue-import', { params: { query: { url } } }))); } catch (e) { setErr(errorText(e)); }
+    setBusy(false);
+  };
+  const bring = async (source: 'comfyui' | 'manager') => {
+    try { await ok(client.POST('/api/manager/queue-import', { body: { url, source } })); await refetch(); } catch (e) { toastError(e); }
+  };
+  return <>
+    <SectionTitle>Bring in a queue</SectionTitle>
+    <Group gap="sm" align="flex-end">
+      <TextField label="ComfyUI address" value={url} onChange={v => { setUrl(v); setC(null); }} onCommit={() => url && !busy && !c && check()} w={420} />
+      <Button loading={busy} disabled={!/^https?:\/\//.test(url)} onClick={check}>Check</Button>
+    </Group>
+    {err && <Notice tone="warn">{err}</Notice>}
+    {c && <>
+      <KeyValues rows={[['Its queue', `${c.comfyui} waiting`], ...(c.manager ? [['Its Queue Manager', `${c.manager_pending} waiting`] as [string, string]] : [])]} />
+      {!c.here_manager && <Notice tone="warn" title="This engine's queue lives in memory">
+        <Group gap="sm" mt={4}>A restart empties it.<Button size="xs" onClick={() => installPacks([QM])}>Add the Queue Manager</Button></Group>
+      </Notice>}
+      <Group gap="sm" mt="md">
+        {c.comfyui > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('comfyui')}>Bring in {c.comfyui} jobs</Button>}
+        {c.manager_pending > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('manager')}>Bring in {c.manager_pending} from its Queue Manager</Button>}
+        {!c.comfyui && !c.manager_pending && <Hint>Nothing waiting there</Hint>}
+      </Group>
+    </>}
+    {st && st.total > 0 && <Group gap="sm" mt="md">
+      {st.running && <ProgressBar w={200} value={100 * st.done / st.total} />}
+      <Hint>{st.added} queued here{st.skipped ? ` · ${st.skipped} already here` : ''}{st.failed ? ` · ${st.failed} not taken` : ''} · {st.done} of {st.total}</Hint>
+    </Group>}
+    {st && st.failed > 0 && <Notice tone="warn" title="Not taken">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
+    {st?.error && <Notice>{st.error}</Notice>}
+  </>;
+}
