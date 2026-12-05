@@ -219,7 +219,7 @@ class MoveResult(Out):
 
 class ScanMoveResult(Out):
     scan: ScanResult
-    move: MoveResult
+    move: MoveResult | None = None  # the watch files only when something arrived
 
 
 class Paused(Out):

@@ -124,6 +124,19 @@ def test_scan_marks_missing(lib):
     assert s["missing"] == 1
 
 
+def test_a_quick_scan_sees_only_arrivals(lib):
+    """What runs every few seconds: new files where they arrive, not the filed folders, and no look for files gone."""
+    from app import mover
+    scanner.scan([lib], [], log=lambda *_: None)
+    mover.move(lib, [lib], 0, log=lambda *_: None)
+    filed = sorted((lib / "images").rglob("*.png"))
+    (lib / "ComfyUI_00099_.png").write_bytes(filed[0].read_bytes())  # arrived: a copy of a filed one
+    filed[1].unlink()                                                # and a filed one gone
+    s = scanner.scan([lib], [], log=lambda *_: None, quick=True)
+    assert s["copies"] == 1 and s["missing"] == 0  # the arrival seen; the filed folders not looked at
+    assert scanner.scan([lib], [], log=lambda *_: None)["missing"] == 1  # the full scan finds the gone one
+
+
 def test_move_files_by_collection_and_hash_and_is_idempotent(lib):
     """output/images/<collection>/<hash>.png: the collection its own or its prompt's ("default" without), the name its
     content's hash; the model, LoRAs and settings no longer in paths."""

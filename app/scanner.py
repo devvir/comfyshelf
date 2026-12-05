@@ -59,10 +59,13 @@ def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | N
         return None, json.dumps(graph), w, h, f"parser error: {e!r}", sig
 
 
-def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None) -> dict:
+def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None, quick: bool = False) -> dict:
+    """quick: only where new files arrive (not the filed folders), and no look for files that disappeared: what runs
+    every few seconds. A full scan walks everything."""
+    from . import naming
     c = db.connect()
     t0 = time.time()
-    files = walk(roots, exclude)
+    files = walk(roots, [*exclude, *naming.KINDS] if quick else exclude)
     stats = dict(files=len(files), unchanged=0, new=0, moved=0, copies=0, changed=0, missing=0, errors=0)
     log(f"scan: {len(files)} PNG files under {', '.join(map(str, roots))}")
     seen: set[str] = set()
@@ -120,7 +123,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             c.commit()
     # files that disappeared (only those under the scanned roots)
     root_strs = [str(r).rstrip("/") + "/" for r in roots]
-    for r in c.execute("SELECT id,path FROM images WHERE missing=0").fetchall():
+    for r in [] if quick else c.execute("SELECT id,path FROM images WHERE missing=0").fetchall():
         if r["path"] not in seen and any(r["path"].startswith(rs) for rs in root_strs) and not Path(r["path"]).exists():
             c.execute("UPDATE images SET missing=1 WHERE id=?", (r["id"],))
             stats["missing"] += 1

@@ -1,10 +1,11 @@
-// The top bar: the tabs, a running job's progress (only while it runs), and the tools: scan, move, log, settings.
+// The top bar: the tabs, a rescan's progress while it runs, and the tools: rescan, log, settings. New images are
+// indexed and filed by the app on its own; the rescan is for what changed outside it.
 import { client, ok } from '../../api/client';
 import { useJobs } from '../../api/queries';
 import { TABS } from '../../app/tabs';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
-import { ask, IconButton, type IconName, ProgressBar, showMenuAt, toastError } from '../../ui';
+import { IconButton, type IconName, ProgressBar, toastError } from '../../ui';
 import { queryClient } from '../../api/queries';
 import { useJobToasts, LABEL } from './jobs';
 import s from './Header.module.css';
@@ -22,7 +23,7 @@ export function Header() {
   const tab = useUi(u => u.tab), set = useUi(u => u.set);
   const { data: job } = useJobs();
   const shown = useJobToasts(job);
-  const running = !!job?.running;
+  const running = !!job?.running && !job.auto;  // the app's own watch runs every few seconds: not shown
   const tool = (label: string, icon: IconName, onClick: (e: React.MouseEvent) => void, busy = false, disabled = false) =>
     <IconButton icon={icon} iconSize={20} size={36} label={label} onClick={onClick} disabled={disabled}
       className={busy ? `${s.busy} ${icon === 'scan' ? s.spin : ''}` : undefined} />;
@@ -38,13 +39,7 @@ export function Header() {
       {shown && <span className={s.job}>{LABEL[job!.name!] || job!.name} {job!.done}/{job!.total || '…'}
         <ProgressBar w={120} value={job!.running ? (job!.total ? 100 * job!.done / job!.total : 0) : 100} /></span>}
       <span className={s.tools}>
-        {tool('Scan for new images', 'scan', () => runJob('scan'), running && job?.name !== 'move', running)}
-        {tool('Sort into folders', 'move', e => showMenuAt(e.currentTarget, [{ h: 'Sort into folders' },
-          { label: 'Preview...', title: 'Show what would move, in the log', run: () => runJob('move', true) },
-          { label: 'Move now...', run: async () => {
-            if (await ask({ title: 'Move images now?', message: 'New images are moved into their collection folders. This can be undone from the log.', action: 'Move' })) runJob('move');
-          } }]),
-          running && job?.name !== 'scan', running)}
+        {tool('Rescan the library', 'scan', () => runJob('scan+move'), running && !job?.auto, running && !job?.auto)}
         {tool('Log', 'log', () => useSession.getState().set({ log: !useSession.getState().log }))}
         {tool('Settings', 'settings', () => useSession.getState().set({ settings: true }))}
       </span>

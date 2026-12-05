@@ -44,6 +44,7 @@ def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
 
 
 def run_now(name: str, settings: Settings, **kw):
+    quiet = lambda *_: None
     scan = lambda: scanner.scan(settings.scan_dirs, prefs.now().library.scan.skip, log=_log, progress=_progress)
     move = lambda dry=False: mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age,
                                         dry_run=dry, log=_log, progress=_progress)
@@ -53,16 +54,24 @@ def run_now(name: str, settings: Settings, **kw):
         return move(kw.get("dry_run", False))
     if name == "scan+move":
         return {"scan": scan(), "move": move()}
+    if name == "watch":  # new arrivals, filed: every few seconds, saying nothing
+        s = scanner.scan(settings.scan_dirs, prefs.now().library.scan.skip, log=quiet, quick=True)
+        m = mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age, log=quiet) if s["new"] or s["moved"] else None
+        return {"scan": s, "move": m}
     raise ValueError(name)
 
 
 def after_scan() -> str:
-    """The job to run when new images may be there: a scan, and a move when that's on."""
-    return "scan+move" if prefs.now().library.move.after_scan else "scan"
+    """The job to run when new images may be there: they are indexed and filed."""
+    return "watch"
+
+
+WATCH_S = 5  # how often new arrivals are looked for
 
 
 def periodic(settings: Settings):
-    """The scan every N minutes (the setting, read as it goes) while the server runs."""
+    """New arrivals indexed and filed every few seconds; the whole library rescanned every N minutes (the setting,
+    read as it goes), for what changed outside the app."""
     from .workers import Loop
     last = [0.0]
 
@@ -70,6 +79,8 @@ def periodic(settings: Settings):
         every = prefs.now().library.scan.every_minutes
         if every > 0 and time.time() - last[0] >= every * 60:
             last[0] = time.time()
-            start(after_scan(), settings, auto=True)
+            start("scan+move", settings, auto=True)
+        else:
+            start("watch", settings, auto=True)
 
-    return Loop("auto-scan", 5, tick)
+    return Loop("auto-scan", WATCH_S, tick)

@@ -13,7 +13,7 @@ router = APIRouter()
 
 @router.post("/api/jobs/{name}", response_model=S.JobStarted)
 def run_job(name: str, dry_run: bool = False):
-    if name not in ("scan", "move", "scan+move"):
+    if name not in ("scan", "move", "scan+move", "watch"):
         raise HTTPException(404)
     if not jobs.start(name, settings, dry_run=dry_run):
         raise HTTPException(409, "another job is running")

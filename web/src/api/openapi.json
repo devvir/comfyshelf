@@ -6148,15 +6148,21 @@
     "additionalProperties": false,
     "properties": {
      "move": {
-      "$ref": "#/components/schemas/MoveResult"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoveResult"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "scan": {
       "$ref": "#/components/schemas/ScanResult"
      }
     },
     "required": [
-     "scan",
-     "move"
+     "scan"
     ],
     "title": "ScanMoveResult",
     "type": "object"

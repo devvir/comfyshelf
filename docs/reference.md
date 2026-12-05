@@ -184,7 +184,7 @@ Four containers, each built with everything it needs (what runs is what was buil
 - `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
   through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
 
-New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now) and filed after each scan (Settings). The move icon's **Preview** shows the plan in the log, **Move now** applies it.
+New images are indexed and filed within seconds of arriving; nothing to run. The whole library is rescanned every 10 minutes (a setting) for anything changed outside the app, and the rescan icon at the top right does that now.
 
 Command line inside the container:
 
@@ -222,7 +222,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 The gear (top right) holds what the app does, a page per part (a sidebar; tabs on a phone), each page's settings under headings. Each change is saved and applies at once; Auto puts one back to the app's own value:
 
 - **ComfyUI**: its address (new tasks, the queue, the live preview).
-- **Library**: Scan: every N minutes (0: only by hand), leave files younger than N seconds (ComfyUI may still be writing them), folders to skip (hidden ones always are). File new images after each scan.
+- **Library**: rescan everything every N minutes (0: never), leave files younger than N seconds alone (ComfyUI may still be writing them), folders to skip (hidden ones always are).
 - **Gallery**: Sidebar: how many prompts it lists, and names per category, before Show all. Scores: on or off, threads (never more than the machine has), the star cuts (aesthetic score where 2, 3, 4 and 5 predicted stars start).
 - **New task**: the random seed count and range it starts with.
 - **Enhance**: Model: the default for every enhancement (Auto: each image's own). Sampling, with that model only: LoRAs on it with a strength each, sampler, scheduler, steps, CFG. Face and Textures: denoise, words added to the prompt; Textures' scale (1× to 2×).

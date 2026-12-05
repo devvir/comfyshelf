@@ -420,8 +420,8 @@ def _prefs(c, ids):
     from app import context
     keys = {p["key"]: p for p in c.get("/api/prefs").json()}
     assert keys["comfy.server.url"]["group"] == "ComfyUI" and keys["gallery.scores.star_cuts"]["value"] == [4.5, 5.2, 5.8, 6.4]
-    for key, bad in (("gallery.scores.star_cuts", "6, 5, 4, 3"), ("gallery.scores.threads", 0), ("comfy.server.url", "localhost"), ("library.move.folder", "a/b"),
-                     ("new_task.seeds.range", "1-x"), ("enhance.textures.scale", 3), ("library.move.after_scan", "yes"), ("nope", 1), ("enhance.sampling.loras", "x"),
+    for key, bad in (("gallery.scores.star_cuts", "6, 5, 4, 3"), ("gallery.scores.threads", 0), ("comfy.server.url", "localhost"),
+                     ("new_task.seeds.range", "1-x"), ("enhance.textures.scale", 3), ("nope", 1), ("enhance.sampling.loras", "x"),
                      ("enhance.sampling.loras", [{"name": "a", "strength": 9}]), ("enhance.sampling.sampler", "")):
         assert c.put("/api/prefs", json={"key": key, "value": bad}).status_code == 400, key
     assert c.put("/api/prefs", json={"key": "library.scan.skip", "value": " a, ,b "}).json()["value"] == ["a", "b"]

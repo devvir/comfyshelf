@@ -3423,7 +3423,7 @@ export interface components {
         };
         /** ScanMoveResult */
         ScanMoveResult: {
-            move: components["schemas"]["MoveResult"];
+            move?: components["schemas"]["MoveResult"] | null;
             scan: components["schemas"]["ScanResult"];
         };
         /** ScanResult */
