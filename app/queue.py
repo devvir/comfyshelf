@@ -111,6 +111,11 @@ SORTS = {
     "model": lambda j: (j.get("model") or "").lower(),
     "loras": lambda j: GROUPS["loras"](j).lower(),
     "size": _area,
+    "hash": lambda j: j.get("prompt_hash") or "",
+    "steps": lambda j: j.get("steps") or 0,
+    "cfg": lambda j: j.get("cfg") or 0,
+    "sampler": lambda j: j.get("sampler") or "",
+    "scheduler": lambda j: j.get("scheduler") or "",
     "settings": lambda j: (j.get("steps") or 0, j.get("cfg") or 0, j.get("sampler") or "", j.get("scheduler") or ""),
     "seed": lambda j: j.get("seed") if isinstance(j.get("seed"), int) else -1,
     "takes": lambda j: j["estimate"] if j["estimate"] is not None else float("inf"),
@@ -118,8 +123,9 @@ SORTS = {
 
 
 def _text(j: dict) -> str:
+    h = j.get("prompt_hash")  # found with or without the # the gallery copies it with
     return " ".join(str(x) for x in (j.get("prompt_alias"), j.get("positive"), j.get("model"), GROUPS["loras"](j),
-                                     j.get("family_label"), j["source"], j.get("seed")) if x is not None).lower()
+                                     j.get("family_label"), j["source"], j.get("seed"), h and f"#{h}") if x is not None).lower()
 
 
 def _made(c, sigs: list[str]) -> dict[str, int]:

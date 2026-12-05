@@ -20,8 +20,8 @@ import {
 import s from './QueueView.module.css';
 
 const PAGE = 100;
-const SORTS = [['', 'queue'], ['prompt', 'prompt'], ['model', 'model'], ['loras', 'LoRAs'], ['size', 'size'], ['settings', 'settings'], ['seed', 'seed'], ['takes', 'time']];
-const GROUPS = [['', 'none'], ['prompt', 'prompt'], ['model', 'model'], ['family', 'family'], ['loras', 'LoRAs'], ['source', 'source']];
+const SORTS = [['', 'queue'], ['prompt', 'prompt'], ['hash', 'hash'], ['model', 'model'], ['loras', 'LoRAs'], ['size', 'size'], ['steps', 'steps'], ['cfg', 'CFG'], ['sampler', 'sampler'], ['scheduler', 'scheduler'], ['seed', 'seed'], ['takes', 'time']];
+const GROUPS = [['', 'none'], ['prompt', 'prompt'], ['hash', 'hash'], ['model', 'model'], ['family', 'family'], ['loras', 'LoRAs'], ['source', 'source']];
 
 const promptOf = (j: QueueJob) => j.prompt_alias || j.positive || '';
 const lorasOf = (j: QueueJob) => (j.loras || []).map(l => l.name + (l.strength != null && l.strength !== 1 ? ` ${l.strength}` : '')).join(', ');
@@ -31,7 +31,8 @@ const nameOf = (d: QueueData, id: string) => [d.running, ...d.pending, ...d.fini
 function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
   return <>
     <td className={`${tableText.prompt} ${s.t}`} title={j.positive || ''}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || <span className="muted">?</span>}{tags}</td>
-    <td className="mono">{j.model || '?'}</td><td>{lorasOf(j)}</td><td className="mono">{j.size || ''}</td><td>{settingsOf(j)}</td><td className="mono">{j.seed ?? ''}</td>
+    <td className="mono" title={j.prompt_hash || undefined}>{j.prompt_hash ? `#${j.prompt_hash.slice(0, 8)}` : ''}</td>
+    <td className="mono">{j.model || '?'}</td><td>{lorasOf(j)}</td><td className="mono">{j.size || ''}</td><td className="mono">{j.steps ?? ''}</td><td className="mono">{j.cfg ?? ''}</td><td>{j.sampler || ''}</td><td>{j.scheduler || ''}</td><td className="mono">{j.seed ?? ''}</td>
   </>;
 }
 
@@ -197,7 +198,7 @@ export function QueueView() {
         <span style={{ flex: 1 }} />
         {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
           onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />}
-        <TextField w={200} type="search" placeholder="Filter" value={q} onChange={v => { setQ(v); applyQ(v); }} />
+        <TextField w={200} type="search" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
         <ToolbarField label="Order" title="The list's order, not the queue's">
           <Dropdown size="xs" w={100} value={u.qsort} data={SORTS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qsort: v, qdesc: false }); setOffset(0); }} />
           <IconButton icon={u.qdesc ? '▾' : '▴'} label="Direction" disabled={!u.qsort} onClick={() => { u.set({ qdesc: !u.qdesc }); setOffset(0); }} /></ToolbarField>
@@ -209,7 +210,7 @@ export function QueueView() {
         {d.pending.length ? <Table className={s.list} data-sorted={u.qsort || undefined}
           onDragOver={e => { if (!dragging) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
           onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>
-          <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('prompt', 'Prompt')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('settings', 'Settings')}
+          <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('prompt', 'Prompt')}{th('hash', 'Hash')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('steps', 'Steps')}{th('cfg', 'CFG')}{th('sampler', 'Sampler')}{th('scheduler', 'Scheduler')}
             {th('seed', 'Seed')}{th('takes', 'Takes')}<th className={s.sortable} data-on={!u.qsort || undefined} title="Queue order" onClick={() => sortBy('')}>Starts</th></tr></thead>
           <tbody>{d.pending.map(j => {
             const head = u.qgroup && j.group !== last ? d.groups.find(x => x.key === j.group) : null;
@@ -218,7 +219,7 @@ export function QueueView() {
             return <Fragment key={j.id}>
               {head && <tr className={s.group} onClick={e => {  // a group header selects its jobs, on every page (Ctrl: adds them)
                 const sel = e.ctrlKey || e.metaKey ? new Set(st.sel) : new Set<string>(); head.ids.forEach(i => sel.add(i)); useSel.setState({ sel });
-              }}><td colSpan={10}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
+              }}><td colSpan={14}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
               <tr data-job data-id={j.id} className={s.job} data-sel={st.sel.has(j.id) || undefined} data-moving={(dragging && st.sel.has(j.id)) || undefined}
                 data-drop={drop?.id === j.id ? drop.to : undefined} draggable
                 onClick={e => pick(j.id, e)} onDoubleClick={() => session().set({ gen: { task: j.id } })}
@@ -239,7 +240,7 @@ export function QueueView() {
                 <Cells j={j} tags={<>{j.dup_of && <Tag title="Same job as one ahead">repeat</Tag>}{j.made && <Tag title="This image already exists in the gallery">made</Tag>}</>} />
                 <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused ? '' : j.starts ? at(j.starts) : '?'}</td>
               </tr>
-              {open && <tr className={s.det}><td /><td /><td colSpan={8}><Details j={j} /></td></tr>}
+              {open && <tr className={s.det}><td /><td /><td colSpan={12}><Details j={j} /></td></tr>}
             </Fragment>;
           })}</tbody>
         </Table> : <p className="muted">{d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>}
@@ -248,14 +249,14 @@ export function QueueView() {
         {d.finished.length > 0 && <>
           <SectionTitle apart>Finished</SectionTitle>
           <Table className={`${s.list} ${s.done}`}>
-            <thead><tr><th /><th>Prompt</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Settings</th><th>Seed</th><th>Took</th><th>At</th></tr></thead>
+            <thead><tr><th /><th>Prompt</th><th>Hash</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Steps</th><th>CFG</th><th>Sampler</th><th>Scheduler</th><th>Seed</th><th>Took</th><th>At</th></tr></thead>
             <tbody>{d.finished.slice(0, 40).map(j => <Fragment key={j.id}>
               <tr draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id))); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
                 onDoubleClick={() => session().set({ gen: { task: j.id } })}>
                 <td>{j.status === 'done' ? <span className="ok">✓</span> : <span className="warn">✗</span>}</td>
                 <Cells j={j} /><td className="mono">{dur(j.seconds)}</td><td className="mono">{j.finished ? at(j.finished) : ''}</td>
               </tr>
-              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={8} className="warn">{j.error}</td></tr>}
+              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={12} className="warn">{j.error}</td></tr>}
             </Fragment>)}</tbody>
           </Table>
         </>}
