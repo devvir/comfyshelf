@@ -29,10 +29,11 @@ def test_what_the_main_shelf_knows_comes_over(tmp_path, monkeypatch):
     n.executemany("INSERT INTO prompts (hash, text, alias) VALUES (?, ?, ?)", [("h1", "a park", None), ("h3", "x", "kept")])
     n.executemany("INSERT INTO ratings VALUES (?, ?, ?)", [("s2", 4, 100.0)])
     n.commit()
+    (here / "shelf").write_text("")  # run from this shelf's folder
     tool = tmp_path / "next" / "tools"
     tool.mkdir()
     (tool / "import_main.py").write_text((ROOT / "tools/import_main.py").read_text())
-    out = subprocess.run([sys.executable, str(tool / "import_main.py"), str(main)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([sys.executable, str(tool / "import_main.py"), str(main)], capture_output=True, text=True, check=True, cwd=here).stdout
     assert "Done" in out
     rows = dict(n.execute("SELECT hash, alias FROM prompts").fetchall())
     assert rows == {"h1": "outdoors/park", "h3": "kept"}  # this shelf's own alias kept; unnamed ones not brought
