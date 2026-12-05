@@ -28,8 +28,8 @@ export function App() {
       <Header />
       <main className={s.main}>
         <ErrorBoundary key={tab.id} name="This tab"><tab.View /></ErrorBoundary>
+        <ErrorBoundary name="The side panel"><DetailPanel /></ErrorBoundary>
       </main>
-      <ErrorBoundary name="The side panel"><DetailPanel /></ErrorBoundary>
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>
       <LogDrawer />
       <ErrorBoundary name="New task"><NewTask /></ErrorBoundary>

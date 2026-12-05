@@ -197,7 +197,7 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
   await request.put('/api/labels', { data: { prompts: [it.prompt_hash], collection: null, tags: [] } });
 });
 
-test('variations stack into one card: stacked by CFG, unfolded on a hold, kept open by a click, one layer at a time', async ({ page }) => {
+test('variations stack into one card: stacked by CFG, a preview on a hold, pinned by a click (the gallery for a while), one layer at a time', async ({ page }) => {
   await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
@@ -207,22 +207,28 @@ test('variations stack into one card: stacked by CFG, unfolded on a hold, kept o
   await expect(stacks.first()).toBeVisible();
   const n = Number(await stacks.first().textContent());  // CFG values of one seed, model and prompt
   expect(n).toBeGreaterThan(1);
-  const panel = page.locator('[class*="panel"]');
+  const panel = page.locator('[data-stack-panel]');
   const top = stacks.first().locator('..').locator('[data-i]').first(), b = (await top.boundingBox())!;
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);  // held: a preview
-  await expect(panel).toBeVisible();
-  await expect(panel.getByText(/CFG$/)).toBeVisible();  // the axis named
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);  // held: a preview, after a moment
+  await expect(panel).toBeHidden();
+  await expect(panel).toBeVisible({ timeout: 4000 });
+  await expect(panel.getByText(/^CFG$/)).toBeVisible();  // the axis named
   await expect(panel.locator('[data-i]')).toHaveCount(n);
   await page.mouse.move(2, 2);  // gone: folded
   await expect(panel).toHaveCount(0);
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);  // clicked: kept open, no details
-  await expect(panel).toBeVisible();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);  // clicked: pinned, no details
+  await expect(panel).toHaveAttribute('data-pinned', /./);
   await expect(page.getByRole('button', { name: 'New task...' })).toHaveCount(0);
   await page.mouse.move(2, 2);
   await expect(panel).toBeVisible();  // stays
-  await panel.locator('[data-i]').nth(1).click();  // a card in the grid: its details
+  const tops = panel.locator('[class*="cell"] > :last-child [data-i]');  // the card on top in each cell (the same values twice pile up)
+  await tops.first().click();  // the panel is the gallery: a card's details, a range, all
   await expect(page.getByRole('button', { name: 'New task...' })).toBeVisible();
+  await tops.last().click({ modifiers: ['Shift'] });
+  expect(await panel.locator('[data-picked]').count()).toBeGreaterThanOrEqual(2);
   await page.keyboard.press('Escape');  // the details
+  await page.keyboard.press('Control+a');
+  await expect(panel.locator('[data-picked]')).toHaveCount(n);
   await page.keyboard.press('Escape');  // the stack
   await expect(panel).toHaveCount(0);
   await page.getByRole('button', { name: 'Layer above' }).click();  // the first layer: one card per stack, in place

@@ -2,20 +2,64 @@
 import { compareWith } from '../compare/CompareWindow';
 import { editLabels } from '../labels/LabelsDialog';
 import { useEffect, useRef, useState } from 'react';
+import type { Card as CardT } from '../../api/types';
 import { useUi } from '../../store/ui';
 import { useSession } from '../../store/session';
 import { dragToComfy, imageUrl } from '../../lib/comfy';
+import { stacks } from '../../lib/stack';
 import { Body } from './Body';
+import { Card } from './Card';
+import { useStackZoom } from './Stack';
+import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, SelectionBar, dragGhost } from '../../ui';
 import { cardMenu, clickCard, deleteImages, destroyImages, doubleClickCard, restoreImages, selectAll, setFilters } from './actions';
-import { useGallery } from './useGallery';
+import { galleryItems, useGallery, useGalleryItems } from './useGallery';
 import s from './GalleryView.module.css';
 
 const cardIndex = (e: React.SyntheticEvent) => {
   const el = (e.target as Element).closest<HTMLElement>('[data-i]');
   return el ? +el.dataset.i! : -1;
 };
+
+/** What a card answers to, handled once for all of them: on the gallery, and on the pinned stack's panel. */
+const cardEvents = {
+  onClick: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) clickCard(i, e); else if (!(e.target as Element).closest('button, a, input')) useSession.getState().set({ detail: null }); },
+  onDoubleClick: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) doubleClickCard(i); },
+  onContextMenu: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); cardMenu(i, e.clientX, e.clientY); } },
+  onDragStart: (e: React.DragEvent) => {  // a card dragged out (onto ComfyUI: its workflow) carries the full image, named as on disk
+    const it = galleryItems()[cardIndex(e)]; if (!it) return;
+    dragToComfy(e, imageUrl(it.id, it.path));
+    e.dataTransfer.effectAllowed = 'copy';
+    dragGhost(e, { img: (e.target as Element).querySelector('img') });
+  },
+  onMouseDown: (e: React.MouseEvent) => { if (e.shiftKey && (e.target as Element).closest('[data-i]')) e.preventDefault(); },
+};
+
+/** The pinned stack: its panel over the gallery's area (the sidebar and the side panel stay clear), the gallery
+ * behind it dimmed and inert. Its cards are the gallery's for now: the same clicks, keys and menus. */
+function Pinned({ view }: { view: React.RefObject<HTMLDivElement | null> }) {
+  const cards = useGalleryItems(), z = useUi(u => u.z), zoom = useStackZoom();
+  const current = useSession(x => x.current), picked = useSession(x => x.picked);
+  const [box, setBox] = useState<DOMRect | null>(null);
+  useEffect(() => {  // where the gallery is: it moves when the side panel or the sidebar change size
+    const el = view.current; if (!el) return;
+    const place = () => setBox(el.getBoundingClientRect());
+    place();
+    const ro = new ResizeObserver(place); ro.observe(el);
+    window.addEventListener('resize', place);
+    return () => { ro.disconnect(); window.removeEventListener('resize', place); };
+  }, [view]);
+  const st = stacks(cards, z)[0];
+  if (!st || !box) return null;
+  const unpin = () => useSession.getState().set({ stack: null });
+  const draw = (it: CardT, tag?: string) => <Card key={it.id} it={it} i={cards.indexOf(it)} current={it.id === current} picked={picked.has(it.id)} tag={tag} />;
+  return <>
+    <div className={s.backdrop} style={{ left: box.left, top: box.top, width: box.width, height: box.height }} onClick={unpin} />
+    <StackPanel st={st} z={z} zoom={zoom} pinned draw={draw} onPin={unpin} data-gallery className={s.pinned}
+      style={{ left: box.left + 16, top: box.top + 16, maxWidth: box.width - 32, maxHeight: box.height - 32 }} {...cardEvents} />
+  </>;
+}
 
 /** Blurred while loading, but only after a moment: fast answers don't flicker. */
 function useSlow(on: boolean, ms = 120) {
@@ -28,13 +72,21 @@ export function GalleryView() {
   const g = useGallery();
   const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => u.meta === 'trash');
   const filtered = useUi(u => Object.keys(u.f).length > 0 || !!u.q || !!u.made);
-  const picked = useSession(s => s.picked);
+  const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);
   const slow = useSlow(g.loading);
   const tools = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null);
   useEffect(() => {  // Ctrl+wheel over the images: their size (a native listener: React's wheel is passive, the page would zoom)
     const el = view.current;
     if (!el) return;
-    const h = (e: WheelEvent) => { if (e.ctrlKey) { e.preventDefault(); useUi.getState().set({ thumb: Math.max(120, Math.min(420, useUi.getState().thumb - Math.sign(e.deltaY) * 20)) }); } };
+    const h = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const d = -Math.sign(e.deltaY) * 20;
+      if ((e.target as Element).closest('[data-stack-panel]')) {  // the pinned stack: its own zoom
+        const z = useSession.getState().stackZoom ?? Math.round(useUi.getState().thumb * 1.3);
+        useSession.getState().set({ stackZoom: Math.max(ZOOM.min, Math.min(ZOOM.max, z + d)) });
+      } else useUi.getState().set({ thumb: Math.max(120, Math.min(420, useUi.getState().thumb + d)) });
+    };
     el.addEventListener('wheel', h, { passive: false });
     return () => el.removeEventListener('wheel', h);
   }, []);
@@ -49,21 +101,12 @@ export function GalleryView() {
     <section ref={view} className={s.view} data-scroll data-loading={g.loading || undefined} style={{ '--thumb': thumb + 'px' } as React.CSSProperties}>
       <div className={s.bar} />
       <div ref={tools} className={s.tools}><Toolbar nav={g.navList} focus={g.focus} total={g.total} size={g.size} /></div>
-      <div className={s.gal} data-gallery data-slow={slow || undefined}
-        onClick={e => { const i = cardIndex(e); if (i >= 0) clickCard(i, e); else if (!(e.target as Element).closest('button, a, input')) useSession.getState().set({ detail: null }); }}
-        onDoubleClick={e => { const i = cardIndex(e); if (i >= 0) doubleClickCard(i); }}
-        onContextMenu={e => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); cardMenu(i, e.clientX, e.clientY); } }}
-        onDragStart={e => {  // a card dragged out (onto ComfyUI: its workflow) carries the full image, named as on disk
-          const i = cardIndex(e), it = g.items[i]; if (!it) return;
-          dragToComfy(e, imageUrl(it.id, it.path));
-          e.dataTransfer.effectAllowed = 'copy';
-          dragGhost(e, { img: (e.target as Element).querySelector('img') });
-        }}
-        onMouseDown={e => { if (e.shiftKey && (e.target as Element).closest('[data-i]')) e.preventDefault(); }}>
+      <div className={s.gal} data-gallery data-slow={slow || undefined} inert={pinned} {...cardEvents}>
         {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
           : !g.loading && <div className={s.empty}>{filtered ? <>No images match these filters<br /><br />
             <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : trash ? 'The trash is empty.' : 'No images yet. They appear here as the engine makes them.'}</div>}
       </div>
+      {pinned && <Pinned view={view} />}
       {g.total > g.size && <div className={s.pager}><Pager total={g.total} size={g.size} /></div>}
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.length === 2 ? [{ label: 'Compare', run: () => compareWith(sel[0], sel[1]) }] : []),

@@ -18,6 +18,8 @@ import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { usePreviewUrl } from '../preview/LivePreview';
 import { setDetailZoom } from './zoomRef';
+
+const ROOM = 720;  // px the tab beside the panel keeps, at least (its sidebar and some of its content)
 import s from './DetailPanel.module.css';
 
 type KV = KeyValue[];
@@ -156,11 +158,11 @@ export function DetailPanel() {
   }, [target]);
   if (!target) return null;
   const card = d && (items.find(x => x.id === d.id) || d);
-  const width = Math.min(dw, innerWidth), metaW = clamp(mw, 240, width - 240);
+  const width = Math.min(dw, Math.max(560, innerWidth - ROOM)), metaW = clamp(mw, 240, width - 240);  // the tab beside it keeps some room
   const src = target.kind === 'task' ? preview : d ? d.file : null;  // the previous image until the next one is read
   return (
     <aside ref={panel} className={s.panel} aria-label="Image details" style={{ width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
-      <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
+      <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, Math.max(560, innerWidth - ROOM)) })} reset={980} sign={-1} />
       <Zoomable ref={zoom} src={src} className={s.img} imgStyle={{ maxHeight: '100vh' }}
         onDoubleClick={e => { if ((e.target as Element).closest('[data-nozoom]')) return; set({ gen: target.kind === 'task' ? { task: target.id } : { image: target.id } }); }}
         onContextMenu={e => {  // the same menu as its card, for this image alone; a running task's own

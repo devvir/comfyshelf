@@ -1,0 +1,28 @@
+/* a light translucent panel: a header row, then the grid, which scrolls (pans) inside */
+.panel {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 14px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .12); background: rgba(14, 16, 20, .72); backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
+}
+.panel[data-pinned] { border-color: rgba(255, 178, 36, .5); }
+.head {
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, .1); background: rgba(22, 25, 31, .96);
+}
+.axes { font: 600 13px var(--cs-mono); color: var(--cs-acc); white-space: nowrap; }
+.axes small { color: var(--cs-muted); font-weight: 400; }
+.n { color: var(--cs-muted); white-space: nowrap; }
+.gap { flex: 1; }
+.pin[data-on] { color: var(--cs-acc); }
+
+.body { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 14px; cursor: grab; scrollbar-gutter: stable; }
+.body:active { cursor: grabbing; }
+.grid { display: grid; gap: 6px 12px; width: max-content; --thumb: var(--pz); }
+.row { display: contents; }
+.corner { position: sticky; top: 0; left: 0; z-index: 3; }
+.across { position: sticky; top: 0; z-index: 2; text-align: center; padding: 2px 4px; font: 600 11px var(--cs-mono); color: var(--cs-acc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(14, 16, 20, .7); border-radius: 6px; }
+.down { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; justify-content: center; width: 18px; min-height: 0; }
+.down span { writing-mode: vertical-rl; transform: rotate(180deg); font: 600 11px var(--cs-mono); color: var(--cs-acc); white-space: nowrap; background: rgba(14, 16, 20, .7); border-radius: 6px; padding: 4px 2px; }
+.cell { position: relative; width: var(--pz); }
+.one { cursor: default; }
+.one[data-k] { position: absolute; left: 0; top: 0; width: 100%; transform: translate(calc(var(--k) * 8px), calc(var(--k) * 8px)); }  /* the same values twice: a small pile */

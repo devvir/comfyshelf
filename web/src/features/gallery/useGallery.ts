@@ -5,12 +5,15 @@ import { create } from 'zustand';
 import { useImages, usePromptNav } from '../../api/queries';
 import type { Card, NavPrompt } from '../../api/types';
 import { filterQuery, focusOn, useUi } from '../../store/ui';
-import { session } from '../../store/session';
+import { session, useSession } from '../../store/session';
 
 export const pageSize = (mode: string) => mode === 'compare' ? 1000 : 200;
 /** The page shown, and its images (for the keys, menus and the side panel). */
 export const useGalleryPage = create<{ page: number; items: Card[]; nav: NavPrompt[]; total: number }>(() => ({ page: 0, items: [], nav: [], total: 0 }));
-export const galleryItems = () => useGalleryPage.getState().items;
+/** The cards the keys, clicks and menus act on: the page's, or the pinned stack's while one is pinned (StackPanel). */
+export const galleryItems = () => inStack(useGalleryPage.getState().items, session().stack);
+export const useGalleryItems = () => { const items = useGalleryPage(p => p.items), stack = useSession(x => x.stack); return useMemo(() => inStack(items, stack), [items, stack]); };
+const inStack = (items: Card[], stack: number[] | null) => stack ? stack.map(id => items.find(it => it.id === id)).filter((it): it is Card => !!it) : items;
 
 export function useGallery() {
   const u = useUi();
@@ -44,9 +47,9 @@ export function useGallery() {
     if (lastKey.current === key) return;
     lastKey.current = key;
     useGalleryPage.setState({ page: 0 });
-    session().set({ picked: new Set(), anchor: null });
+    session().set({ picked: new Set(), anchor: null, stack: null });
   }, [key]);
-  useEffect(() => { session().set({ picked: new Set() }); }, [page]);
+  useEffect(() => { session().set({ picked: new Set(), stack: null }); }, [page]);
 
   // past the last page (images deleted): the last one there is
   const total = images.data?.total ?? 0;

@@ -1,0 +1,25 @@
+# Development (./shelf dev): the code mounted live instead of built in. The API restarts itself when a file in
+# app/ changes; the page runs on Vite's dev server, which swaps changed components into the open page (hot
+# reload) and passes /api, /file and /thumb to the API. The engine and the builder run as always.
+services:
+  api:
+    environment:
+      RELOAD: "1"
+    volumes:
+      - ./app:/srv/app:ro
+      - ./templates:/srv/templates:ro
+
+  web:
+    build:
+      context: ./web
+      dockerfile: docker/Dockerfile.dev
+    image: comfyshelf-web-dev:latest
+    environment:
+      WEB_HOST: ${WEB_HOST:-127.0.0.1}
+      WEB_PORT: ${PORT:-8865}
+    volumes:
+      - ./web:/web
+      - web_dev_modules:/web/node_modules   # the container's packages, not the host's
+
+volumes:
+  web_dev_modules:

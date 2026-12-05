@@ -13,7 +13,8 @@ interface Session {
   anchor: number | null;     // where a Shift+click or Shift+arrow range starts (card index)
   current: number | null;    // the outlined card (id): arrows move it, the side panel shows it
   detail: DetailTarget;
-  stack: number[] | null;    // the stack kept unfolded over the gallery (its cards by id); Esc or a click outside folds it
+  stack: number[] | null;    // the stack pinned over the gallery (its cards by id, in its order): the gallery's cards for now; Esc unpins
+  stackZoom: number | null;  // the pinned stack's card width, once changed (else the gallery's, scaled up)
   gen: GenSource | null;
   enhance: EnhanceRequest | null;
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)
@@ -26,7 +27,7 @@ interface Session {
 }
 
 export const useSession = create<Session>()(set => ({
-  picked: new Set(), anchor: null, current: null, detail: null, stack: null,
+  picked: new Set(), anchor: null, current: null, detail: null, stack: null, stackZoom: null,
   gen: null, enhance: null, compare: null, labels: null, settings: false, alias: null, log: false,
   preview: { open: false, closedByUser: false },
   set: p => set(p),

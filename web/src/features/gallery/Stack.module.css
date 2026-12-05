@@ -16,21 +16,10 @@
 }
 .count:hover { background: var(--cs-acc); color: #1a1204; }
 
-/* unfolded, over the page: a light translucent panel; the cards slide out of their stacked pose onto a grid */
-.backdrop { position: fixed; inset: 0; z-index: 99; }
-.panel {
-  position: fixed; z-index: 100; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .12);  /* under menus (300) */
-  background: rgba(14, 16, 20, .55); backdrop-filter: blur(10px) saturate(1.2); box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
-  opacity: 0; transition: opacity .2s;
-}
-.panel[data-out] { opacity: 1; }
-.panel[data-pinned] { border-color: rgba(255, 178, 36, .45); }
-.cell { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
-.across, .down { position: absolute; display: flex; gap: 12px; font: 600 11px var(--cs-mono); color: var(--cs-acc); }
-.across span, .down span { text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.down { flex-direction: column; width: 18px; }
-.down span { writing-mode: vertical-rl; transform: rotate(180deg); }
-.axes { position: absolute; right: 12px; top: 5px; font-size: 11px; color: var(--cs-muted); }
+/* the preview, over the page: the panel in the middle of the window, grown out of the stack */
+.preview { position: fixed; inset: 8px; z-index: 100; display: flex; align-items: center; justify-content: center; pointer-events: none; }  /* under menus (300) */
+.preview > * { pointer-events: auto; max-width: 100%; max-height: 100%; transform: scale(.5); opacity: 0; transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+.preview[data-out] > * { transform: none; opacity: 1; }
 
 /* one layer shown: a stack with nothing on it shows the nearest below, blurred, or above, faded */
 .layer[data-where="below"] > :first-child { filter: blur(3px) brightness(.7); }

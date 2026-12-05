@@ -1,5 +1,6 @@
+/* beside the tab, taking its room from it (the tab narrows), not over it */
 .panel {
-  position: fixed; inset: 0 0 0 auto; z-index: 120; display: grid; max-width: 100vw;
+  position: relative; flex: none; height: 100%; z-index: 120; display: grid; max-width: 100%;
   background: var(--cs-gloss), var(--cs-panel); border-left: 1px solid var(--cs-line); box-shadow: -20px 0 40px rgba(0, 0, 0, .55);
 }
 .edge { position: absolute; left: -3px; top: 0; bottom: 0; width: 7px; z-index: 3; border: 0; background: transparent; }

@@ -16,6 +16,8 @@
 #                           when on the same disk, else copied), workflows, inputs, and
 #                           node packs (added to the engine's list: the Manager's Apply builds them in)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
+#   ./shelf dev [-d]   for working on ComfyShelf: the code in app/ and web/ runs as it is edited, with hot reload
+#                      (compose.dev.yml); ./shelf puts the built images back
 set -e
 cd "$(dirname "$0")"
 
@@ -176,17 +178,18 @@ port() { sed -n "s/^$1=//p" .env; }
 
 up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, which stops it
   setup
+  if [ "$DEV" = 1 ]; then cf=$(port COMPOSE_FILE); export COMPOSE_FILE="${cf:-docker-compose.yml}:compose.dev.yml"; fi   # the code mounted live
   dc up -d --build --remove-orphans
   built
   address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && hostname || echo localhost):$(port PORT)"
   if [ "$1" = -d ]; then say "ComfyShelf: $address (./shelf stop stops it)"; return; fi
   trap 'say; say "Stopping ComfyShelf..."; dc stop > /dev/null 2>&1; say "Stopped."; exit 0' INT TERM HUP
-  say "" "ComfyShelf: $address" "Ctrl+C stops it." ""
+  say "" "ComfyShelf${DEV:+ (development: the code in app/ and web/ runs as it is edited)}: $address" "Ctrl+C stops it." ""
   follow
 }
 
 follow() {  # what the containers say that's worth reading here: the engine's work and problems, the app's warnings
-  dc logs -f --tail 0 --no-color engine api builder 2>/dev/null | friendly
+  dc logs -f --tail 0 --no-color engine api builder ${DEV:+web} 2>/dev/null | friendly
 }
 
 friendly() {  # docker compose's log lines, readable: "engine  | text" -> "engine  text", the noise left out
@@ -302,6 +305,7 @@ if [ $# -gt 0 ]; then shift; fi   # what follows the command: its arguments
 case "$cmd" in
   up|start) up "$@" ;;
   -d) up -d ;;
+  dev) DEV=1 up "$@" ;;
   update) git pull --ff-only && up "$@" ;;
   remote) case $1 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
           dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(hostname):$(port PORT)" || echo "this machine only")." ;;

@@ -3,9 +3,9 @@
 // first image of every cell, then the second ones...); left/right read along the lines, row by row; up/down
 // down each column (a cell's images, then the next row's), column by column.
 
-const GALLERY = '[data-gallery]';
-export const cardsShown = () => [...document.querySelectorAll<HTMLElement>(`${GALLERY} [data-i]`)];
-export const cardEl = (i: number) => document.querySelector<HTMLElement>(`${GALLERY} [data-i="${i}"]`);
+const GALLERY = '[data-gallery]', CARD = '[data-i]:not([inert] *)';  // the gallery behind a pinned stack is inert: not these
+export const cardsShown = () => [...document.querySelectorAll<HTMLElement>(`${GALLERY} ${CARD}`)];
+export const cardEl = (i: number) => document.querySelector<HTMLElement>(`${GALLERY} [data-i="${i}"]:not([inert] *)`);
 
 function inMatrix(cur: HTMLElement, dir: string): number {
   const pos: { card: HTMLElement; r: number; c: number; k: number }[] = [];
