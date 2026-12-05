@@ -39,8 +39,6 @@ RUN --mount=type=cache,target=/root/.cache/pip \
       if [ -e "$t" ]; then echo "custom_nodes/$n: in the list already"; continue; fi; \
       cp -r "$d" "$t" && rm -rf "$t/.git" && if [ -f "$t/requirements.txt" ]; then pip install -r "$t/requirements.txt"; fi; done; \
     rm -rf /opt/local_nodes
-# the Queue Manager's queue (when it's one of the packs) kept with the engine's data: it survives rebuilds
-RUN qm=/opt/comfyui/custom_nodes/comfyui_queue_manager; if [ -d "$qm" ]; then rm -rf "$qm/data" && ln -s /comfy/queue-manager "$qm/data"; fi
 # ComfyShelf's part: every task's progress and previews to ComfyShelf too, wherever it was queued
 COPY comfyshelf_live /opt/comfyui/custom_nodes/comfyshelf_live
 COPY start.sh /opt/start.sh

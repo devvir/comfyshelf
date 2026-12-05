@@ -30,7 +30,7 @@ MODEL_FOLDERS="checkpoints loras vae embeddings text_encoders diffusion_models c
 
 # Everything lives here, as in ComfyUI: models/, custom_nodes/ (your own packs, built into the engine), output/,
 # input/, user/; ComfyShelf's own (its database, thumbnails, the engine's packs list) in .shelf/
-FOLDERS="models custom_nodes output input user user/templates .shelf/app .shelf/engine .shelf/queue-manager"
+FOLDERS="models custom_nodes output input user user/templates .shelf/app .shelf/engine"
 
 setup() {  # .env the first time (nothing to answer), the folders (an older install's moved into place)
   [ -f .env ] || sed -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
@@ -66,7 +66,6 @@ relayout() {  # an install from before: its data/ folder (and settings pointing 
   put "$old/comfy/output" output
   put "$old/comfy/input" input
   put "$old/comfy/user" user
-  put "$old/comfy/queue-manager" .shelf/queue-manager
   put "$old/shelf/templates" user/templates
   put "$old/shelf" .shelf/app
   put "$old/engine" .shelf/engine

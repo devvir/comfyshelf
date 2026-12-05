@@ -24,7 +24,6 @@ services:
       - ./output:/comfy/output
       - ./input:/comfy/input
       - ./user:/comfy/user
-      - ./.shelf/queue-manager:/comfy/queue-manager
     restart: unless-stopped
 
   # the API: scanning, moving, the database, the jobs it sends the engine

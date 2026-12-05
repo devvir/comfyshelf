@@ -226,6 +226,10 @@ class Paused(Out):
     paused: bool
 
 
+class Cleared(Out):
+    cleared: int
+
+
 class Stopped(Out):
     stopped: str | None   # the job stopped (None: nothing was running)
     requeued: str | None  # its id back in the queue
@@ -413,10 +417,7 @@ class QueueData(Out):
     done_at: float | None
     unknown: int
     now: float
-    unread: int
-    unread_sample: str | None
-    manager: bool
-    paused: bool | None
+    paused: bool
 
 
 class Moved(Out):
@@ -858,7 +859,6 @@ class QueueCheck(Out):
     manager: bool         # it has the Queue Manager extension
     manager_pending: int  # jobs the Queue Manager holds
     running: bool
-    here_manager: bool    # the engine here keeps its queue (the Queue Manager: it survives restarts)
 
 
 class QueueImport(Out):

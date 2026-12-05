@@ -13,7 +13,7 @@ import logging
 import math
 import time
 
-from . import comfy, db, enhance, generate, prefs, queue, scores
+from . import comfy, db, enhance, generate, jobqueue, prefs, queue, scores
 from .generate import GenError
 
 log = logging.getLogger("comfyshelf.auto")
@@ -178,7 +178,7 @@ def tick(c, client: comfy.Client) -> None:
 
 
 def rated(c, ids: list[int], stars: int, client: comfy.Client) -> None:
-    """Your stars, given below the minimum, take back an enhancement still waiting in ComfyUI's queue."""
+    """Your stars, given below the minimum, take back an enhancement still waiting in the queue."""
     need = prefs.now().auto.quality.min_stars
     if not (stars and need and stars < need and ids):
         return
@@ -186,14 +186,10 @@ def rated(c, ids: list[int], stars: int, client: comfy.Client) -> None:
                      ids).fetchall()
     if not rows:
         return
-    try:
-        _, pending = client.queue()
-        take = [r for r in rows if r["prompt_id"] in pending]
-        if take:
-            queue.cancel(client, [r["prompt_id"] for r in take])
-    except comfy.ComfyError as e:
-        log.warning("couldn't take back an enhancement: %s", e)
-        return
+    waiting = {w["id"] for w in jobqueue.waiting(c)}
+    take = [r for r in rows if r["prompt_id"] in waiting]
+    if take:
+        queue.cancel(c, client, [r["prompt_id"] for r in take])
     for r in take:
         _set(c, r["image_id"], "failed", f"your {stars}★ < {need}★")
     c.commit()

@@ -116,7 +116,7 @@ def queue_check(url: str = "http://127.0.0.1:8188"):
     """What waits in another ComfyUI's queue (its own, or its Queue Manager's)."""
     from .. import queue_import
     try:
-        return {**queue_import.check(url), "here_manager": context.comfy_client.manager()}
+        return queue_import.check(url)
     except comfy.ComfyError as e:
         raise HTTPException(400, str(e)) from None
 

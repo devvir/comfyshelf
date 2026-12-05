@@ -22,7 +22,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from . import comfy, comfymeta, db, pipeline, prefs, workflow
+from . import comfy, comfymeta, db, jobqueue, pipeline, prefs, workflow
 from .generate import MAX_JOBS, GenError, _taken
 from .graph import Graph, check as check_graph
 
@@ -232,10 +232,10 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             for n in graph.values():
                 if n["class_type"] == "LoadImage" and n["inputs"].get("image") == name:
                     n["inputs"]["image"] = uploaded
-            pid = client.queue_prompt(graph, front=front)
         except comfy.ComfyError as e:
             out["error"] = str(e)
             break
+        pid = jobqueue.add(c, graph, front=front)
         seed = next((n["inputs"]["seed"] for n in graph.values() if n["class_type"] in ("FaceDetailer", "KSampler")), None)
         c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch) VALUES (?,?,?,?,?,?,?)",
                   (pid, workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch))

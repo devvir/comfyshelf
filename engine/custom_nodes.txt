@@ -5,5 +5,3 @@
 https://github.com/ltdrdata/ComfyUI-Impact-Pack 7185cc86a2552fbc2b50f5d1161c8396055474e6
 # its face and person detectors (UltralyticsDetectorProvider)
 https://github.com/ltdrdata/ComfyUI-Impact-Subpack b4bf952cde06df01eb3deff27d6dc6a9fc9d464a
-# the queue kept across restarts (and the Queue tab's moves): jobs wait in its database, not in memory
-https://github.com/QuietNoise/comfyui_queue_manager 5dd2dbdf3bfd972a1a6ecce54a5640796f055a0b

@@ -63,11 +63,10 @@ function Playback({ d }: { d: QueueData }) {
     setBusy(true);
     try { await f(); refresh.queue(); } catch (e) { toastError(e); } finally { setBusy(false); }
   };
-  const no = !d.manager && 'Needs the Queue Manager pack';
   return <Group gap={2} wrap="nowrap">
-    <IconButton icon={d.paused ? 'play' : 'pause'} label={d.paused ? 'Resume' : 'Pause'} tip={no || (d.paused ? 'Resume' : 'Pause after this job')}
-      disabled={!!no || busy} onClick={() => run(() => ok(client.PUT('/api/queue/paused', { body: { paused: !d.paused } })))} />
-    <IconButton icon="stop" label="Stop" tip={no || 'Stop now, keep the job'} disabled={!!no || busy || !d.running}
+    <IconButton icon={d.paused ? 'play' : 'pause'} label={d.paused ? 'Resume' : 'Pause'} tip={d.paused ? 'Resume' : 'Pause after this job'}
+      disabled={busy} onClick={() => run(() => ok(client.PUT('/api/queue/paused', { body: { paused: !d.paused } })))} />
+    <IconButton icon="stop" label="Stop" tip="Stop now, keep the job" disabled={busy || !d.running}
       onClick={() => run(() => ok(client.POST('/api/queue/stop')))} />
   </Group>;
 }
@@ -195,7 +194,7 @@ export function QueueView() {
         <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <span className="warn">paused</span></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
           {d.unknown > 0 && <Tip label="No completed job with these models to estimate from"><span> · {d.unknown} not estimated</span></Tip>}
-          {d.unread > 0 && <Tip label={d.unread_sample || ''}><span className="warn"> ⚠ {d.unread} more ComfyUI reports, unreadable</span></Tip>}</Text>
+</Text>
         {d.dups.length > 0 && <Button size="compact-sm" tone="danger" title="Identical to a job ahead of it, or its image already exists in the gallery"
           onClick={() => removeDups(d)}>Remove {d.dups.length} duplicate{d.dups.length > 1 ? 's' : ''}</Button>}
         <span style={{ flex: 1 }} />

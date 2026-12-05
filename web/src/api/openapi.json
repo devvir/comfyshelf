@@ -877,6 +877,20 @@
     "title": "CategoryRenamed",
     "type": "object"
    },
+   "Cleared": {
+    "additionalProperties": false,
+    "properties": {
+     "cleared": {
+      "title": "Cleared",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cleared"
+    ],
+    "title": "Cleared",
+    "type": "object"
+   },
    "ComfyConn": {
     "additionalProperties": false,
     "properties": {
@@ -5278,10 +5292,6 @@
       "title": "Comfyui",
       "type": "integer"
      },
-     "here_manager": {
-      "title": "Here Manager",
-      "type": "boolean"
-     },
      "manager": {
       "title": "Manager",
       "type": "boolean"
@@ -5299,8 +5309,7 @@
      "comfyui",
      "manager",
      "manager_pending",
-     "running",
-     "here_manager"
+     "running"
     ],
     "title": "QueueCheck",
     "type": "object"
@@ -5351,10 +5360,6 @@
       "title": "Limit",
       "type": "integer"
      },
-     "manager": {
-      "title": "Manager",
-      "type": "boolean"
-     },
      "now": {
       "title": "Now",
       "type": "number"
@@ -5364,15 +5369,8 @@
       "type": "integer"
      },
      "paused": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Paused"
+      "title": "Paused",
+      "type": "boolean"
      },
      "pending": {
       "items": {
@@ -5406,21 +5404,6 @@
      "unknown": {
       "title": "Unknown",
       "type": "integer"
-     },
-     "unread": {
-      "title": "Unread",
-      "type": "integer"
-     },
-     "unread_sample": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Unread Sample"
      }
     },
     "required": [
@@ -5438,9 +5421,6 @@
      "done_at",
      "unknown",
      "now",
-     "unread",
-     "unread_sample",
-     "manager",
      "paused"
     ],
     "title": "QueueData",
@@ -10899,6 +10879,25 @@
      }
     },
     "summary": "Cancel"
+   }
+  },
+  "/api/queue/clear": {
+   "post": {
+    "description": "Every waiting job cancelled (the running one goes on).",
+    "operationId": "clear_api_queue_clear_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Cleared"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Clear"
    }
   },
   "/api/queue/move": {

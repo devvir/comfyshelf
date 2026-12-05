@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from .. import canvas, comfy, comfymeta, context, db
+from .. import canvas, comfy, comfymeta, context, db, jobqueue
 from .. import graph as graph_mod
 from .. import schemas as S
 
@@ -124,7 +124,8 @@ def run(body: RunIn):
     problems = graph_mod.check(job, defs.get)
     if problems:
         raise HTTPException(422, "; ".join(problems[:5]))
-    pid = _comfy(lambda: context.comfy_client.queue_prompt(job, front=body.front, workflow=body.workflow))
+    pid = jobqueue.add(db.connect(), job, workflow=body.workflow, front=body.front)
+    jobqueue.tick(db.connect(), context.comfy_client)  # at once, when the engine is free
     return {"prompt_id": pid}
 
 

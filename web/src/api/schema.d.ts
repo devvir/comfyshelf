@@ -1347,6 +1347,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear
+         * @description Every waiting job cancelled (the running one goes on).
+         */
+        post: operations["clear_api_queue_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/move": {
         parameters: {
             query?: never;
@@ -1899,6 +1919,11 @@ export interface components {
             aliases: number;
             /** Category */
             category: string | null;
+        };
+        /** Cleared */
+        Cleared: {
+            /** Cleared */
+            cleared: number;
         };
         /** ComfyConn */
         ComfyConn: {
@@ -3194,8 +3219,6 @@ export interface components {
         QueueCheck: {
             /** Comfyui */
             comfyui: number;
-            /** Here Manager */
-            here_manager: boolean;
             /** Manager */
             manager: boolean;
             /** Manager Pending */
@@ -3217,14 +3240,12 @@ export interface components {
             ids: string[];
             /** Limit */
             limit: number;
-            /** Manager */
-            manager: boolean;
             /** Now */
             now: number;
             /** Offset */
             offset: number;
             /** Paused */
-            paused: boolean | null;
+            paused: boolean;
             /** Pending */
             pending: components["schemas"]["QueueJob"][];
             /** Repeats */
@@ -3236,10 +3257,6 @@ export interface components {
             total: number;
             /** Unknown */
             unknown: number;
-            /** Unread */
-            unread: number;
-            /** Unread Sample */
-            unread_sample: string | null;
         };
         /** QueueGroup */
         QueueGroup: {
@@ -6122,6 +6139,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_api_queue_clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cleared"];
                 };
             };
         };

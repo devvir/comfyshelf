@@ -243,7 +243,7 @@ def test_an_older_install_is_moved_into_place(project, tmp_path):
     (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
     old = p / "data"
     for f, body in {"models/checkpoints/a.safetensors": "m", "comfy/output/x/1.png": "i", "comfy/user/default/workflows/w.json": "{}",
-                    "comfy/input/in.png": "n", "comfy/queue-manager/qm-queue.db": "q", "shelf/comfyshelf.sqlite": "d",
+                    "comfy/input/in.png": "n", "shelf/comfyshelf.sqlite": "d",
                     "shelf/templates/t.json": "{}", "engine/packs.txt": "# p\n", "library/old.png": "l"}.items():
         (old / f).parent.mkdir(parents=True, exist_ok=True)
         (old / f).write_text(body)
@@ -251,7 +251,7 @@ def test_an_older_install_is_moved_into_place(project, tmp_path):
     out = subprocess.run(["sh", "shelf", "hardware"], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)}, capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stdout + out.stderr
     for f, body in {"models/checkpoints/a.safetensors": "m", "output/x/1.png": "i", "user/default/workflows/w.json": "{}", "input/in.png": "n",
-                    ".shelf/queue-manager/qm-queue.db": "q", ".shelf/app/comfyshelf.sqlite": "d", "user/templates/t.json": "{}",
+                    ".shelf/app/comfyshelf.sqlite": "d", "user/templates/t.json": "{}",
                     ".shelf/engine/packs.txt": "# p\n", "output/library/old.png": "l"}.items():
         assert (p / f).read_text() == body, f
     assert not old.exists()

@@ -13,7 +13,7 @@ import re
 import time
 import uuid
 
-from . import comfy, comfymeta, db, families, workflow
+from . import comfy, comfymeta, db, families, jobqueue, workflow
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy
@@ -47,11 +47,11 @@ def template_row(c, image_id: int | None = None, prompt: str | None = None):
     return r
 
 
-def task_row(client: comfy.Client, prompt_id: str) -> dict:
-    """A ComfyUI task (running, queued or finished) as a template, like an image row."""
-    graph = client.graph_of(prompt_id)
+def task_row(c, prompt_id: str) -> dict:
+    """A queued job (waiting, running or finished) as a template, like an image row."""
+    graph = jobqueue.graph_of(c, prompt_id)
     if not graph:
-        raise GenError("that task is no longer in ComfyUI")
+        raise GenError("That job is no longer in the queue.")
     return {"id": None, "prompt_id": prompt_id, "graph_json": json.dumps(graph)}
 
 
@@ -344,21 +344,21 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
 
 
 def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -> tuple[int, list[str], str | None]:
-    """Queue (row, job) pairs; each job sent to the front goes ahead of the previous ones, so send in reverse
-    to keep the order. Stops at the first refusal. They make one batch (automatic enhancement ranks within it).
-    (sent, prompt ids, error)"""
+    """Queue (row, job) pairs, as one batch (automatic enhancement ranks within it): each at the end, or at the
+    front (sent in reverse there, so they keep their order). Then the engine is handed the next job at once; if it
+    refuses it (a model it lacks, a bad value), that is the error, and the job shows as failed in the Queue.
+    (queued, prompt ids, error)"""
     sent, ids, batch = 0, [], uuid.uuid4().hex
     for row, job in (reversed(jobs) if front else jobs):
-        try:
-            pid = client.queue_prompt(job["graph"], front=front)
-        except comfy.ComfyError as e:
-            return sent, ids, str(e)
+        pid = jobqueue.add(c, job["graph"], front=front)
         c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch) VALUES (?,?,?,?,?,'task',?)",
                   (pid, job["sig"], row["id"], job["seed"], time.time(), batch))
         c.commit()
         sent += 1
         ids.append(pid)
-    return sent, ids, None
+    jobqueue.tick(c, client)
+    failed = c.execute("SELECT error FROM queue WHERE state='failed' AND id IN (%s)" % ",".join("?" * len(ids)), ids).fetchone() if ids else None
+    return sent, ids, failed[0] if failed else None
 
 
 def submit(c, row, req: dict, client: comfy.Client, shelf: Shelf | None = None) -> dict:
@@ -392,7 +392,7 @@ def _batch_rows(c, req: dict, client: comfy.Client):
     """The batch's images (image_ids) or ComfyUI jobs (task_ids), each as a row, or the reason it can't be one."""
     for pid in req.get("task_ids") or []:
         try:
-            yield task_row(client, pid)
+            yield task_row(c, pid)
         except GenError as e:
             yield e
     for iid in req.get("image_ids") or []:
@@ -431,26 +431,22 @@ def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict
 
 
 def refresh(c, client: comfy.Client) -> dict:
-    """Update our submissions from ComfyUI's queue and history. Returns queue sizes and how many just finished."""
-    running, pending = client.queue()
-    in_queue = running | pending
-    running_id = next(iter(running), None)
+    """The queue moved along (jobqueue.tick), and our submissions updated from it. Returns queue sizes and how many
+    just finished."""
+    jobqueue.tick(c, client)
+    run = jobqueue.running(c)
+    running_id = run["id"] if run else None
+    pending = len(jobqueue.waiting(c))
     finished = 0
-    for r in c.execute("SELECT id, prompt_id FROM submissions WHERE status='queued'").fetchall():
-        if r["prompt_id"] in in_queue:
+    for r in c.execute("SELECT s.id, q.state, q.error FROM submissions s LEFT JOIN queue q ON q.id = s.prompt_id WHERE s.status='queued'").fetchall():
+        if r["state"] in ("waiting", "running"):
             continue
-        h = client.history(r["prompt_id"])
-        if h is None:
-            c.execute("UPDATE submissions SET status='error', error='removed from the queue' WHERE id=?", (r["id"],))
-            continue
-        status = (h.get("status") or {}).get("status_str", "success")
-        if status == "error":
-            msgs = [m[1].get("exception_message") for m in (h.get("status") or {}).get("messages", []) if isinstance(m, list) and len(m) > 1 and isinstance(m[1], dict)]
-            c.execute("UPDATE submissions SET status='error', error=? WHERE id=?", ("; ".join(x for x in msgs if x) or "failed", r["id"]))
-        else:
+        if r["state"] == "done":
             c.execute("UPDATE submissions SET status='done' WHERE id=?", (r["id"],))
             finished += 1
+        else:
+            c.execute("UPDATE submissions SET status='error', error=? WHERE id=?", (r["error"] or "removed from the queue", r["id"]))
     c.commit()
     ours = c.execute("SELECT COUNT(*) FROM submissions WHERE status='queued'").fetchone()[0]
     failed = c.execute("SELECT COUNT(*) FROM submissions WHERE status='error' AND created > ?", (time.time() - 86400,)).fetchone()[0]
-    return {"running": len(running), "pending": len(pending), "running_id": running_id, "ours": ours, "finished_now": finished, "failed_24h": failed}
+    return {"running": 1 if run else 0, "pending": pending, "running_id": running_id, "ours": ours, "finished_now": finished, "failed_24h": failed}

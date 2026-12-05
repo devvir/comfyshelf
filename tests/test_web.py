@@ -129,7 +129,23 @@ def test_delete_moves_to_trash():
         assert max(i["id"] for i in c.get("/api/images", params={"limit": 1000}).json()["items"]) > top
 
 
+def _queued(n: int) -> list[dict]:
+    """The last n jobs put in the queue (their graphs), oldest first."""
+    rows = db.connect().execute("SELECT graph FROM queue ORDER BY created_at DESC, position DESC LIMIT ?", (n,)).fetchall()
+    return [json.loads(r[0]) for r in rows][::-1]
+
+
+def _fresh_queue():
+    """The queue emptied (the database is shared by these tests; each fake engine starts empty)."""
+    from app import jobqueue
+    c = db.connect()
+    c.execute("DELETE FROM queue")
+    jobqueue.set_paused(c, False)
+    c.commit()
+
+
 def test_generate_and_preview_endpoints():
+    _fresh_queue()
     import app.web as web
     from app import context
     from app import comfy
@@ -180,14 +196,15 @@ def _batch(c, fc):
     assert p["send"] == 6 and p["failed"] == 1 and p["reasons"] == ["no ComfyUI workflow"]
     n = len(fc.received)
     r = c.post("/api/gen/submit", json=body).json()
-    assert r["sent"] == 6 and len(fc.received) == n + 6
-    steps = {n["inputs"]["steps"] for g in fc.received[-6:] for n in g.values() if n["class_type"] == "KSampler" and "steps" in n["inputs"]}
-    assert steps == {5}  # set for all
+    assert r["sent"] == 6 and len(fc.received) <= n + 1  # queued here; the engine is handed one at a time
+    graphs = [json.loads(g[0]) for g in db.connect().execute("SELECT graph FROM queue WHERE id IN (%s)" % ",".join("?" * 6), r["prompt_ids"])]
+    steps = {x["inputs"]["steps"] for g in graphs for x in g.values() if x["class_type"].startswith("KSampler") and "steps" in x["inputs"]}
+    assert len(graphs) == 6 and steps == {5}, [{k: v["class_type"] for k, v in g.items()} for g in graphs][:1]  # set for all
     fc.paused = True  # jobs as templates, while they wait
     try:
         tasks = r["prompt_ids"][:2] + ["gone"]
         q = c.post("/api/gen/plan", json={"task_ids": tasks, "seed_mode": "random", "count": 1}).json()
-        assert q["send"] == 2 and q["failed"] == 1 and q["reasons"] == ["that task is no longer in ComfyUI"]
+        assert q["send"] == 2 and q["failed"] == 1 and q["reasons"] == ["That job is no longer in the queue."]
     finally:
         fc.paused = False
 
@@ -210,16 +227,16 @@ def _enhance(c, fc, it):
     ids = shown["ids"][:3]
     r = c.post("/api/enhance", json={"image_ids": ids, "kind": "textures", "seed": 5}).json()
     assert r["sent"] == 3 and r["failed"] == 0 and len(fc.uploads) == 3  # the face one was uploaded already
-    seeds = [n["inputs"]["seed"] for g in fc.received[-3:] for n in g.values() if n["class_type"] == "KSampler"]
+    seeds = [n["inputs"]["seed"] for g in _queued(3) for n in g.values() if n["class_type"] == "KSampler"]
     assert len(seeds) == 3 and 5 not in seeds  # a batch: each image's own seed
     assert c.put("/api/prefs", json={"key": "enhance.model.model", "value": "sdxl_base.safetensors"}).status_code == 200
     assert c.get("/api/enhance/face", params={"image": it["id"]}).json()["model"] == "sdxl_base.safetensors"
     assert c.post("/api/enhance", json={"image_ids": [shown["ids"][3]], "kind": "textures"}).json()["sent"] == 1
-    loaders = [n["inputs"]["ckpt_name"] for n in fc.received[-1].values() if n["class_type"] == "CheckpointLoaderSimple"]
-    ks = next(n["inputs"] for n in fc.received[-1].values() if n["class_type"] == "KSampler")
+    loaders = [n["inputs"]["ckpt_name"] for n in _queued(1)[0].values() if n["class_type"] == "CheckpointLoaderSimple"]
+    ks = next(n["inputs"] for n in _queued(1)[0].values() if n["class_type"] == "KSampler")
     assert loaders == ["sdxl_base.safetensors"] and (ks["sampler_name"], ks["steps"]) == ("dpmpp_2m", 25)  # the setting's model and sampling
     assert c.post("/api/enhance", json={"image_ids": [shown["ids"][4]], "kind": "textures", "model": ""}).json()["sent"] == 1
-    assert "sdxl_base.safetensors" not in str(fc.received[-1])  # "": the image's own
+    assert "sdxl_base.safetensors" not in str(_queued(1)[0])  # "": the image's own
     c.put("/api/prefs", json={"key": "enhance.model.model", "value": None})
     for _ in range(200):
         if c.get("/api/comfy/status").json()["ours"] == 0:
@@ -261,11 +278,11 @@ def _auto(c, fc, it):
     for r, aes in zip(new, (5.0, 6.5, 5.5)):
         con.execute("INSERT INTO scores(sha256, model, aesthetic, match, at) VALUES (?,?,?,?,?)", (r["sha256"], scores.MODEL, aes, 25.0, time.time()))
     con.commit()
-    n = len(fc.received)
+    n = con.execute("SELECT COUNT(*) FROM queue").fetchone()[0]
     auto.tick(con, context.comfy_client)
     got = {r["image_id"]: (r["state"], r["reason"]) for r in con.execute("SELECT * FROM auto WHERE image_id IN (?,?,?)", [r["id"] for r in new])}
     assert got[new[1]["id"]][0] == "queued" and got[new[0]["id"]] == got[new[2]["id"]] == ("failed", "not in the best 1 of its batch")
-    assert len(fc.received) == n + 1 and any(n["class_type"] == "FaceDetailer" for n in fc.received[-1].values())
+    assert con.execute("SELECT COUNT(*) FROM queue").fetchone()[0] == n + 1 and any(x["class_type"] == "FaceDetailer" for x in _queued(1)[0].values())
     assert c.get(f"/api/images/{new[0]['id']}").json()["auto_reason"] == "not in the best 1 of its batch"
     f = {o["value"]: o["count"] for o in c.get("/api/facets").json()["auto"]["items"]}
     assert f["failed"] == 2 and f["queued"] == 1
@@ -321,6 +338,7 @@ def test_prompt_counts_and_focus():
 
 def test_live_task_over_websocket():
     """Tasks sent from here: node, step x/y and previews come from ComfyUI's websocket."""
+    _fresh_queue()
     import app.web as web
     from app import comfy, context
     from app import workers
@@ -523,6 +541,7 @@ def test_process_worker_restarts_and_stops(tmp_path):
 def test_every_route_answers_as_declared():
     """Each JSON route, called as the page calls it: with COMFYSHELF_STRICT_API (tests/conftest.py) a response
     that isn't what its route declares fails here, so the generated frontend types stay true."""
+    _fresh_queue()
     import json as _json
     import app.web as web
     from app import comfy, context, shelf
@@ -539,7 +558,9 @@ def test_every_route_answers_as_declared():
     try:
         with TestClient(web.app) as c:
             ok = lambda r: (r.status_code < 300 or print(r.json())) and r.json()  # noqa: E731
-            pids = [context.comfy_client.queue_prompt(graph(s)) for s in (1, 2, 3)]
+            from app import jobqueue
+            jobqueue.set_paused(db.connect(), True)
+            pids = [jobqueue.add(db.connect(), graph(s)) for s in (1, 2, 3)]
             q = ok(c.get("/api/queue"))
             assert [j["id"] for j in q["pending"]] == pids
             assert ok(c.post("/api/queue/move", json={"ids": [pids[2]], "to": "top"}))["moved"] == 1
@@ -580,6 +601,7 @@ def test_every_route_answers_as_declared():
 def test_canvas_opens_saves_and_runs_a_workflow():
     """An image's workflow on the canvas: opened (its job laid out), saved to and read from the engine, run;
     the job's nodes report as they finish, and the image it makes carries the canvas."""
+    _fresh_queue()
     import app.web as web
     from app import comfy, context, jobs as jobs_mod, workers
     from app.monitor import Monitor
@@ -856,6 +878,9 @@ def test_access_an_optional_password(monkeypatch):
 
 def test_bringing_in_another_comfyuis_queue():
     """The jobs waiting in another ComfyUI (its Queue Manager's here) queued on the engine, in their order, once."""
+    _fresh_queue()
+    from app import jobqueue
+    jobqueue.set_paused(db.connect(), True)  # the jobs stay in line: the test looks at them there
     import app.web as web
     from app import comfy, context, queue_import
     from tests.fake_comfy import FakeComfy
@@ -872,24 +897,26 @@ def test_bringing_in_another_comfyuis_queue():
     try:
         with TestClient(web.app) as c:
             chk = c.get("/api/manager/queue-import", params={"url": url}).json()
-            assert chk["manager"] and chk["manager_pending"] == 4 and chk["comfyui"] == 0 and not chk["here_manager"]
+            assert chk["manager"] and chk["manager_pending"] == 4 and chk["comfyui"] == 0
             assert c.post("/api/manager/queue-import", json={"url": url, "source": "manager"}).json() == {"ok": True}
             for _ in range(100):
                 st = c.get("/api/manager/queue-import/state").json()
                 if not st["running"]:
                     break
                 time.sleep(0.05)
-            assert (st["total"], st["added"], st["lacking"], st["failed"], st["missing"]) == (4, 3, 1, 0, {"UnetLoaderGGUF": 1})  # that one not even sent
-            assert [g["1"]["inputs"]["width"] for g in here.received] == [8, 9, 10]  # in their order
-            assert [e["extra_pnginfo"]["workflow"]["n"] for _, _, _, e in sorted(here.pending)] == [0, 1, 2]
-            assert all(e["client_id"] == context.comfy_client.client_id for _, _, _, e in here.pending)
+            assert (st["total"], st["added"], st["lacking"], st["failed"], st["missing"]) == (4, 3, 1, 0, {"UnetLoaderGGUF": 1}), st  # that one not even sent
+            from app import jobqueue
+            waiting = jobqueue.waiting(db.connect())
+            assert [json.loads(r["graph"])["1"]["inputs"]["width"] for r in waiting] == [8, 9, 10]  # in their order, in our queue
+            assert [json.loads(r["extra"])["extra_pnginfo"]["workflow"]["n"] for r in waiting] == [0, 1, 2]
+            assert all(r["source"] == "import" for r in waiting) and here.received == []  # nothing handed over yet: paused
             c.post("/api/manager/queue-import", json={"url": url, "source": "manager"})
             for _ in range(100):
                 st = c.get("/api/manager/queue-import/state").json()
                 if not st["running"]:
                     break
                 time.sleep(0.05)
-            assert (st["added"], st["skipped"]) == (0, 3) and len(here.received) == 3  # once
+            assert (st["added"], st["skipped"]) == (0, 3) and len(jobqueue.waiting(db.connect())) == 3  # once
             queue_import._brought = None  # the app restarted: still once
             c.post("/api/manager/queue-import", json={"url": url, "source": "manager"})
             for _ in range(100):
@@ -897,7 +924,7 @@ def test_bringing_in_another_comfyuis_queue():
                 if not st["running"]:
                     break
                 time.sleep(0.05)
-            assert st["skipped"] == 3 and len(here.received) == 3
+            assert st["skipped"] == 3 and len(jobqueue.waiting(db.connect())) == 3
             queue_import._brought = set()  # brought by an earlier version (ids not kept): still waiting here, still once
             c.post("/api/manager/queue-import", json={"url": url, "source": "manager"})
             for _ in range(100):
@@ -905,7 +932,7 @@ def test_bringing_in_another_comfyuis_queue():
                 if not st["running"]:
                     break
                 time.sleep(0.05)
-            assert st["skipped"] == 3 and len(here.received) == 3
+            assert st["skipped"] == 3 and len(jobqueue.waiting(db.connect())) == 3
             assert c.get("/api/manager/queue-import", params={"url": "http://127.0.0.1:1"}).status_code == 400
     finally:
         s1.shutdown(); s2.shutdown()

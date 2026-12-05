@@ -68,8 +68,8 @@ def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None) ->
     is_ours = lambda pid: c.execute("SELECT 1 FROM submissions WHERE prompt_id=?", (pid,)).fetchone() is not None
     _now.update(running=running_id, ours=bool(running_id) and is_ours(running_id))
     if running_id and running_id not in _tasks:
-        r = client.running()
-        graph = r[1] if r and r[0] == running_id else client.graph_of(running_id)
+        from . import jobqueue
+        graph = jobqueue.graph_of(c, running_id)
         _tasks[running_id] = {"graph": graph or {}, "summary": parse(graph or {}), "since": now}
         for k in list(_tasks)[:-20]:  # keep a few
             _tasks.pop(k)

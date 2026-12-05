@@ -1,0 +1,246 @@
+"""ComfyShelf's own queue. Jobs wait in the database, in order; the engine is handed one at a time, the next
+in line when it has nothing running. So the queue survives restarts, and moving, pausing, stopping and
+cancelling are database work: nothing is taken out of ComfyUI and put back.
+
+A job keeps one id from the moment it is queued: the engine runs it under that id (ComfyUI takes a client's
+prompt_id), so submissions, the live preview and the canvas's run status all see the same job.
+
+States: waiting (in line), running (handed to the engine), done, failed, cancelled. Finished jobs stay
+for the Queue tab's list of what ran; the oldest are trimmed."""
+from __future__ import annotations
+
+import json
+import threading
+import time
+import uuid
+
+from . import comfy, db
+
+KEEP_FINISHED = 300
+_lock = threading.RLock()
+
+
+def paused(c) -> bool:
+    return db.get_setting(c, "queue_paused") == "1"
+
+
+def set_paused(c, on: bool) -> bool:
+    db.set_setting(c, "queue_paused", "1" if on else "0")
+    c.commit()
+    return on
+
+
+def _top(c) -> float:
+    r = c.execute("SELECT MIN(position) FROM queue WHERE state IN ('waiting','running')").fetchone()[0]
+    return (r if r is not None else 1.0) - 1.0
+
+
+def _bottom(c) -> float:
+    r = c.execute("SELECT MAX(position) FROM queue WHERE state IN ('waiting','running')").fetchone()[0]
+    return (r if r is not None else 0.0) + 1.0
+
+
+def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf") -> str:
+    """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one). Its id."""
+    pid = str(uuid.uuid4())
+    ex = dict(extra or {})
+    if workflow is not None:
+        ex["extra_pnginfo"] = {"workflow": workflow}
+    with _lock:
+        c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source) VALUES (?,?,?,?,?,?,?)",
+                  (pid, _top(c) if front else _bottom(c), "waiting", json.dumps(graph), json.dumps(ex), time.time(), source))
+        c.commit()
+    return pid
+
+
+def _rows(c, states: tuple[str, ...]) -> list[dict]:
+    q = ",".join("?" * len(states))
+    return [dict(r) for r in c.execute(f"SELECT * FROM queue WHERE state IN ({q}) ORDER BY position, created_at", states).fetchall()]
+
+
+def waiting(c) -> list[dict]:
+    return _rows(c, ("waiting",))
+
+
+def running(c) -> dict | None:
+    r = _rows(c, ("running",))
+    return r[0] if r else None
+
+
+def finished(c, limit: int = 100) -> list[dict]:
+    return [dict(r) for r in c.execute("SELECT * FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?", (limit,)).fetchall()]
+
+
+def graph_of(c, pid: str) -> dict | None:
+    r = c.execute("SELECT graph FROM queue WHERE id=?", (pid,)).fetchone()
+    return json.loads(r[0]) if r else None
+
+
+def workflow_of(c, pid: str) -> dict | None:
+    r = c.execute("SELECT extra FROM queue WHERE id=?", (pid,)).fetchone()
+    return (json.loads(r[0]).get("extra_pnginfo") or {}).get("workflow") if r else None
+
+
+def _finish(c, pid: str, state: str, error: str | None = None) -> None:
+    now = time.time()
+    r = c.execute("SELECT graph, started_at FROM queue WHERE id=?", (pid,)).fetchone()
+    if r and state == "done" and r["started_at"]:
+        from . import queue  # how long it took, for the estimates
+        queue.learn(c, pid, json.loads(r["graph"]), now - r["started_at"])
+    c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, error, now, pid))
+    c.execute("DELETE FROM queue WHERE state IN ('done','failed','cancelled') AND id NOT IN "
+              "(SELECT id FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?)", (KEEP_FINISHED,))
+
+
+def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None] | None:
+    """(state, error) once the engine's history has the job; None while it hasn't."""
+    h = client.history(pid)
+    if h is None:
+        return None
+    st = h.get("status") or {}
+    if st.get("status_str") == "error":
+        msgs = [m[1].get("exception_message") for m in st.get("messages", []) if isinstance(m, list) and len(m) > 1 and isinstance(m[1], dict)]
+        interrupted = any(isinstance(m, list) and m and m[0] == "execution_interrupted" for m in st.get("messages", []))
+        return ("cancelled", "cancelled") if interrupted else ("failed", "; ".join(x for x in msgs if x) or "failed")
+    return "done", None
+
+
+def tick(c, client: comfy.Client) -> None:
+    """Settle the running job if the engine finished it (or lost it: a restart puts it back first in line), then
+    hand the engine the next one when nothing runs and the queue isn't paused. Called every half second and
+    whenever the queue is read."""
+    with _lock:
+        run = running(c)
+        if run:
+            try:
+                ended = _ended(client, run["id"])
+                if ended:
+                    _finish(c, run["id"], *ended)
+                    c.commit()
+                    run = None
+                else:
+                    engine_running, engine_pending = client.queue()
+                    if run["id"] not in engine_running and run["id"] not in engine_pending:  # the engine forgot it: restarted
+                        c.execute("UPDATE queue SET state='waiting', position=? WHERE id=?", (_top(c), run["id"]))
+                        c.commit()
+                        run = None
+                    else:
+                        return
+            except comfy.ComfyError:
+                return  # the engine isn't answering: nothing to settle, nothing to hand it
+        if paused(c):
+            return
+        nxt = next(iter(waiting(c)), None)
+        if not nxt:
+            return
+        try:
+            if client.queue()[0]:  # it still runs something (just handed, or interrupted and not yet done)
+                return
+            client.queue_prompt(json.loads(nxt["graph"]), prompt_id=nxt["id"], extra=json.loads(nxt["extra"] or "{}"))
+        except comfy.ComfyError as e:
+            if e.starting or "not reachable" in str(e):
+                return  # later
+            _finish(c, nxt["id"], "failed", str(e))  # the engine refused it (a node it lacks, a bad value)
+            c.commit()
+            return
+        c.execute("UPDATE queue SET state='running', started_at=? WHERE id=?", (time.time(), nxt["id"]))
+        c.commit()
+
+
+# ---------------------------------------------------------------- what the Queue tab does
+class QueueError(Exception):
+    pass
+
+
+def _numbers(lo: float, hi: float, n: int) -> list[float]:
+    return [lo + (hi - lo) * (i + 1) / (n + 1) for i in range(n)]
+
+
+def move(c, ids: list[str], to: str, ref: str | None = None) -> dict:
+    """Move waiting jobs, as one block in the order given (the list's order as seen, sorted or not), to the top or
+    bottom, one place up or down, or before/after another job. Up and down go by the selected job furthest that
+    way: the block lands just past the nearest job that isn't moving."""
+    with _lock:
+        pending = waiting(c)
+        by_id, wanted = {it["id"]: it for it in pending}, set(ids)
+        moving = [by_id[i] for i in dict.fromkeys(ids) if i in by_id]
+        rest = [it for it in pending if it["id"] not in wanted]
+        if not moving:
+            return {"moved": 0, "skipped": len(ids)}
+        if to in ("up", "down"):
+            pos = [i for i, it in enumerate(pending) if it["id"] in wanted]
+            if to == "up":
+                above = [it for it in pending[:pos[0]] if it["id"] not in wanted]
+                to, ref = ("before", above[-1]["id"]) if above else ("top", None)
+            else:
+                below = [it for it in pending[pos[-1] + 1:] if it["id"] not in wanted]
+                to, ref = ("after", below[0]["id"]) if below else ("bottom", None)
+        if to == "top":
+            at = 0
+        elif to == "bottom":
+            at = len(rest)
+        elif to in ("before", "after"):
+            k = next((i for i, it in enumerate(rest) if it["id"] == ref), None)
+            if k is None:
+                raise QueueError("That job is no longer waiting.")
+            at = k + (to == "after")
+        else:
+            raise QueueError(f"Can't move to {to!r}.")
+        order = rest[:at] + moving + rest[at:]
+        if [it["id"] for it in order] == [it["id"] for it in pending]:
+            return {"moved": 0, "skipped": len(ids) - len(moving)}
+        lo = rest[at - 1]["position"] if at > 0 else (rest[0]["position"] - len(moving) - 1 if rest else 0.0)
+        hi = rest[at]["position"] if at < len(rest) else lo + len(moving) + 1
+        c.executemany("UPDATE queue SET position=? WHERE id=?", [(n, it["id"]) for it, n in zip(moving, _numbers(lo, hi, len(moving)))])
+        c.commit()
+        return {"moved": len(moving), "skipped": len(ids) - len(moving)}
+
+
+def cancel(c, client: comfy.Client, ids: list[str]) -> dict:
+    """Take waiting jobs out of the line; interrupt the running one if it's among them (the engine's history then
+    ends it as cancelled)."""
+    with _lock:
+        run = running(c)
+        wanted = set(ids)
+        for pid in wanted:
+            if run and pid == run["id"]:
+                client.interrupt(pid)
+            else:
+                _finish(c, pid, "cancelled", None)
+        c.execute("UPDATE submissions SET status='error', error='cancelled' WHERE status='queued' AND prompt_id IN (%s)" % ",".join("?" * len(wanted)), list(wanted))
+        c.commit()
+    return {"cancelled": len(ids)}
+
+
+def stop(c, client: comfy.Client) -> dict:
+    """Pause the queue now: the running job is interrupted and put back first in line, so nothing is lost."""
+    with _lock:
+        set_paused(c, True)
+        run = running(c)
+        if not run:
+            return {"stopped": None, "requeued": None}
+        client.interrupt(run["id"])
+        for _ in range(100):  # until the engine has let go of it (its history gets an interrupted entry)
+            time.sleep(0.05)
+            try:
+                if run["id"] not in client.queue()[0]:
+                    break
+            except comfy.ComfyError:
+                break
+        try:
+            client._req("POST", "/history", {"delete": [run["id"]]})  # that entry would read as its end when it runs again
+        except comfy.ComfyError:
+            pass
+        client.forget()
+        c.execute("UPDATE queue SET state='waiting', position=?, started_at=NULL WHERE id=?", (_top(c), run["id"]))
+        c.commit()
+    return {"stopped": run["id"], "requeued": run["id"]}
+
+
+def clear(c) -> int:
+    """Every waiting job cancelled."""
+    with _lock:
+        n = c.execute("SELECT COUNT(*) FROM queue WHERE state='waiting'").fetchone()[0]
+        c.execute("UPDATE queue SET state='cancelled', error='cancelled', finished_at=? WHERE state='waiting'", (time.time(),))
+        c.commit()
+    return n

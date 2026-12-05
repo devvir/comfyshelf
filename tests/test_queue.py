@@ -1,9 +1,10 @@
-"""The Queue tab: ComfyUI's queue in order, moving jobs (same id, same client), cancelling, estimates."""
+"""ComfyShelf's own queue (jobqueue.py) and the Queue tab over it (queue.py): jobs in order, handed to the engine one
+at a time; moving, pausing, stopping, cancelling; estimates; what survives a restart."""
 import time
 
 import pytest
 
-from app import comfy, db, families, queue
+from app import comfy, db, families, jobqueue, queue
 from app.anatomy import Anatomy
 from tests.fake_comfy import FakeComfy
 
@@ -22,21 +23,35 @@ def graph(seed, model="SDXL/juggernautXL.safetensors", steps=20, size=1024):
 def env(tmp_path):
     db._local.__dict__.clear()
     db.init(tmp_path / "t.sqlite")
-    queue._info.clear(); queue._hist.update(at=0.0, key=None, items=[])
+    queue._info.clear()
     fc = FakeComfy(tmp_path / "out", run_seconds=0.05)
-    fc.paused = True
     srv = fc.serve()
     client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
-    other = comfy.Client(client.url)  # ComfyUI's own page, say
-    yield db.connect(), fc, client, other
+    c = db.connect()
+    jobqueue.set_paused(c, True)  # jobs stay in line: the tests look at them there
+    yield c, fc, client
     srv.shutdown()
 
 
-def wait_done(fc, n, timeout=10):
+def tick(c, client):
+    jobqueue.tick(c, client)
+
+
+def wait_done(c, client, n, timeout=10):
+    """The queue run until n jobs are finished (ticking as the app's loop does)."""
     t0 = time.time()
-    while len(fc.history) < n or fc.running:
+    while c.execute("SELECT COUNT(*) FROM queue WHERE state IN ('done','failed','cancelled')").fetchone()[0] < n:
         assert time.time() - t0 < timeout, "jobs didn't finish"
-        time.sleep(0.05)
+        tick(c, client)
+        time.sleep(0.02)
+
+
+def started(fc, pid, timeout=5):
+    """The engine picked the job up (its own thread does)."""
+    t0 = time.time()
+    while not (fc.running and fc.running[0] == pid):
+        assert time.time() - t0 < timeout, "the engine didn't start it"
+        time.sleep(0.02)
 
 
 def order(c, client):
@@ -44,61 +59,84 @@ def order(c, client):
 
 
 def test_pending_jobs_in_order_with_settings(env):
-    c, fc, client, other = env
+    c, fc, client = env
     for s in (1, 2, 3):
-        other.queue_prompt(graph(s))
-    client.queue_prompt(graph(9), front=True)
+        jobqueue.add(c, graph(s))
+    jobqueue.add(c, graph(9), front=True)
     snap = queue.snapshot(c, client)
-    assert [j["seed"] for j in snap["pending"]] == [9, 1, 2, 3]  # by number, not as ComfyUI lists them
+    assert [j["seed"] for j in snap["pending"]] == [9, 1, 2, 3]
     j = snap["pending"][0]
-    assert (j["source"], snap["pending"][1]["source"]) == ("ComfyShelf", "ComfyUI")
+    assert j["source"] == "ComfyShelf" and snap["paused"]
     assert (j["model"], j["steps"], j["size"], j["family"]) == ("juggernautXL", 20, "1024×1024", "sdxl")
+    assert fc.pending == [] and fc.running is None  # nothing handed to the engine while paused
 
 
-def test_moving_keeps_the_job(env):
-    c, fc, client, other = env
-    ids = [other.queue_prompt(graph(s)) for s in (1, 2, 3, 4, 5)]
-    queue.move(client, [ids[3], ids[4]], "top")
+def test_the_engine_gets_one_job_at_a_time_under_its_id(env):
+    c, fc, client = env
+    ids = [jobqueue.add(c, graph(s)) for s in (1, 2, 3)]
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    assert jobqueue.running(c)["id"] == ids[0] and len(fc.received) == 1
+    tick(c, client)
+    assert len(fc.received) == 1  # still running: nothing more handed over
+    wait_done(c, client, 3)
+    assert list(fc.history) == ids  # the engine ran them under our ids, in order
+    snap = queue.snapshot(c, client)
+    assert snap["running"] is None and snap["pending"] == [] and [f["id"] for f in snap["finished"]] == ids[::-1]
+    assert all(f["status"] == "done" and f["seconds"] > 0 for f in snap["finished"])
+
+
+def test_moving(env):
+    c, fc, client = env
+    ids = [jobqueue.add(c, graph(s)) for s in (1, 2, 3, 4, 5)]
+    queue.move(c, [ids[3], ids[4]], "top")
     assert order(c, client) == [4, 5, 1, 2, 3]
-    queue.move(client, [ids[0]], "bottom")
+    queue.move(c, [ids[0]], "bottom")
     assert order(c, client) == [4, 5, 2, 3, 1]
-    queue.move(client, [ids[0], ids[2]], "before", ids[4])  # one block, in the order given
+    queue.move(c, [ids[0], ids[2]], "before", ids[4])  # one block, in the order given
     assert order(c, client) == [4, 1, 3, 5, 2]
-    queue.move(client, [ids[3]], "after", ids[1])
+    queue.move(c, [ids[3]], "after", ids[1])
     assert order(c, client) == [1, 3, 5, 2, 4]
-    pend = {p[1]: p for p in fc.pending}
-    assert set(pend) == set(ids) and all(p[3]["client_id"] == other.client_id for p in pend.values())  # same ids, progress still to whoever queued them
-    fc.paused = False
-    wait_done(fc, 5)
-    time.sleep(0.2)
-    assert set(fc.history) == set(ids) and len(fc.received) == 5 + 6  # each ran once (5 sent, 6 put back by the moves)
+    with pytest.raises(queue.QueueError):
+        queue.move(c, [ids[0]], "before", "nope")
 
 
 def test_a_job_that_started_is_left_alone(env):
-    c, fc, client, other = env
-    a, b = other.queue_prompt(graph(1)), other.queue_prompt(graph(2))
-    fc.running, fc.pending[:] = (a, graph(1)), [x for x in fc.pending if x[1] != a]  # a starts before the move
-    r = queue.move(client, [a, b], "top")
-    assert r["skipped"] == 1 and [p[1] for p in fc.pending] == [b]
+    c, fc, client = env
+    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    fc.run_seconds = 5
+    jobqueue.set_paused(c, False)
+    tick(c, client)  # a runs
+    r = queue.move(c, [a, b], "top")
+    assert r["skipped"] == 1 and order(c, client) == [2]
+    fc.interrupted.add(a)
 
 
 def test_cancel_pending_and_running(env):
-    c, fc, client, other = env
-    a, b, d = (other.queue_prompt(graph(s)) for s in (1, 2, 3))
-    queue.cancel(client, [b, d])
-    assert [p[1] for p in fc.pending] == [a]
+    c, fc, client = env
+    a, b, d = (jobqueue.add(c, graph(s)) for s in (1, 2, 3))
+    queue.cancel(c, client, [b, d])
+    assert order(c, client) == [1]
+    fc.run_seconds = 5
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    started(fc, a)
+    queue.cancel(c, client, [a])  # running: interrupted
+    wait_done(c, client, 3)
+    assert {f["id"]: f["status"] for f in queue.snapshot(c, client)["finished"]} == {a: "error", b: "error", d: "error"}
+    assert jobqueue.clear(c) == 0
 
 
 def test_estimates_from_finished_jobs(env):
-    c, fc, client, other = env
-    fc.paused = False
+    c, fc, client = env
+    jobqueue.set_paused(c, False)
     for s in (1, 2):
-        other.queue_prompt(graph(s, steps=20))
-    wait_done(fc, 2)
-    fc.paused = True
-    other.queue_prompt(graph(3, steps=20))
-    other.queue_prompt(graph(4, steps=40))
-    other.queue_prompt(graph(5, model="SDXL/other.safetensors", steps=20, size=512))
+        jobqueue.add(c, graph(s, steps=20))
+    wait_done(c, client, 2)
+    jobqueue.set_paused(c, True)
+    jobqueue.add(c, graph(3, steps=20))
+    jobqueue.add(c, graph(4, steps=40))
+    jobqueue.add(c, graph(5, model="SDXL/other.safetensors", steps=20, size=512))
     snap = queue.snapshot(c, client)
     e = [j["estimate"] for j in snap["pending"]]
     assert e[0] and abs(e[1] / e[0] - 2) < 0.01  # same model, twice the steps
@@ -109,12 +147,12 @@ def test_estimates_from_finished_jobs(env):
 
 
 def test_duplicates(env):
-    c, fc, client, other = env
-    a = other.queue_prompt(graph(1))
-    b = other.queue_prompt(graph(2))
+    c, fc, client = env
+    a = jobqueue.add(c, graph(1))
+    b = jobqueue.add(c, graph(2))
     g = graph(1)
     g["1"] = dict(g["1"]); g["1"]["_meta"] = {"title": "renamed"}  # cosmetic: still the same job
-    d = other.queue_prompt(g)
+    d = jobqueue.add(c, g)
     c.execute("INSERT INTO images (path, sha256, size, mtime_ns, gen_sig) VALUES ('x.png', 'h', 1, 1, ?)", (queue.workflow.signature(graph(2)),))
     jobs = {j["id"]: j for j in queue.snapshot(c, client)["pending"]}
     assert (jobs[a]["dup_of"], jobs[d]["dup_of"], jobs[b]["dup_of"]) == (None, a, None)
@@ -122,72 +160,53 @@ def test_duplicates(env):
 
 
 def test_pages_filter_groups_and_steps(env):
-    c, fc, client, other = env
-    ids = [other.queue_prompt(graph(s, model=f"SDXL/{'alpha' if s % 2 else 'bravo'}.safetensors")) for s in range(1, 8)]
+    c, fc, client = env
+    ids = [jobqueue.add(c, graph(s, model=f"SDXL/{'alpha' if s % 2 else 'bravo'}.safetensors")) for s in range(1, 8)]
     snap = queue.snapshot(c, client, limit=3)
     assert ([j["seed"] for j in snap["pending"]], snap["total"], snap["shown"], len(snap["ids"])) == ([1, 2, 3], 7, 7, 7)
     assert [j["seed"] for j in queue.snapshot(c, client, offset=6, limit=3)["pending"]] == [7]
     f = queue.snapshot(c, client, q="ALPHA")
     assert [j["seed"] for j in f["pending"]] == [1, 3, 5, 7] and f["shown"] == 4 and f["total"] == 7
     assert [j["pos"] for j in f["pending"]] == [1, 3, 5, 7]  # places in the queue, filtered or not
-    assert [j["pos"] for j in queue.snapshot(c, client, offset=6, limit=3)["pending"]] == [7]
     assert [j["pos"] for j in queue.snapshot(c, client, sort="seed", desc=True, limit=2)["pending"]] == [7, 6]
     g = queue.snapshot(c, client, group="model")
     assert [j["seed"] for j in g["pending"]] == [1, 3, 5, 7, 2, 4, 6] and [(x["key"], x["count"]) for x in g["groups"]] == [("alpha", 4), ("bravo", 3)]
-    queue.move(client, [ids[2], ids[3]], "up")  # past the nearest job that isn't moving
+    queue.move(c, [ids[2], ids[3]], "up")  # past the nearest job that isn't moving
     assert order(c, client) == [1, 3, 4, 2, 5, 6, 7]
-    queue.move(client, [ids[0]], "down")
+    queue.move(c, [ids[0]], "down")
     assert order(c, client) == [3, 1, 4, 2, 5, 6, 7]
-    assert queue.move(client, [ids[6]], "down") == {"moved": 0, "skipped": 0}
-
-
-def test_with_the_queue_manager_extension(env):
-    c, fc, client, other = env
-    fc.manager = True  # ComfyUI's /queue lists no pending job; the extension has them all
-    ids = [other.queue_prompt(graph(s)) for s in range(1, 451)]
-    assert client.queue()[1] == set(ids)  # New task's "already queued" check sees them too
-    snap = queue.snapshot(c, client, limit=100)
-    assert (snap["total"], len(snap["pending"]), snap["pending"][0]["seed"], snap["manager"], snap["paused"]) == (450, 100, 1, True, True)
-    queue.move(client, ids[200:420], "top")  # 220 jobs: two calls of up to 200, order kept
-    assert order(c, client)[:3] == [201, 202, 203] and order(c, client)[218:222] == [419, 420, 1, 2]
-    queue.move(client, [ids[0]], "down")
-    assert order(c, client)[220:223] == [2, 1, 3]
-    queue.cancel(client, ids[:300])
-    assert queue.snapshot(c, client)["total"] == 150
+    assert queue.move(c, [ids[6]], "down") == {"moved": 0, "skipped": 0}
 
 
 def test_sorting_the_list_not_the_queue(env):
-    c, fc, client, other = env
+    c, fc, client = env
     for s, steps in ((5, 30), (2, 20), (9, 25)):
-        other.queue_prompt(graph(s, steps=steps))
+        jobqueue.add(c, graph(s, steps=steps))
     assert [j["seed"] for j in queue.snapshot(c, client, sort="seed")["pending"]] == [2, 5, 9]
     assert [j["seed"] for j in queue.snapshot(c, client, sort="settings", desc=True)["pending"]] == [5, 9, 2]
     assert order(c, client) == [5, 2, 9]  # the queue itself is as it was
 
 
-
-@pytest.mark.parametrize("manager", [False, True])
-def test_moving_a_sorted_selection(env, manager):
+def test_moving_a_sorted_selection(env):
     """Selected in a sorted list and moved: one block, in the order seen; up/down go by the head."""
-    c, fc, client, other = env
-    fc.manager = manager
-    q = {s: other.queue_prompt(graph(s)) for s in (3, 4, 1, 2, 5)}
-    queue.move(client, [q[2], q[3]], "top")  # sorted by seed: 2 above 3
+    c, fc, client = env
+    q = {s: jobqueue.add(c, graph(s)) for s in (3, 4, 1, 2, 5)}
+    queue.move(c, [q[2], q[3]], "top")  # sorted by seed: 2 above 3
     assert order(c, client) == [2, 3, 4, 1, 5]
-    queue.move(client, [q[1], q[3]], "down")  # 1 is furthest down: past 5, with 3 right behind it in the order seen
+    queue.move(c, [q[1], q[3]], "down")  # 1 is furthest down: past 5, with 3 right behind it in the order seen
     assert order(c, client) == [2, 4, 5, 1, 3]
-    queue.move(client, [q[5], q[2]], "up")  # 2 is at the top: the block gathers there, as seen
+    queue.move(c, [q[5], q[2]], "up")  # 2 is at the top: the block gathers there, as seen
     assert order(c, client) == [5, 2, 4, 1, 3]
-    assert queue.move(client, [q[5], q[2]], "up") == {"moved": 0, "skipped": 0}  # already there
+    assert queue.move(c, [q[5], q[2]], "up") == {"moved": 0, "skipped": 0}  # already there
 
 
 def test_names_given_later_show_at_once(env):
-    c, fc, client, other = env
-    fc.paused = False
-    other.queue_prompt(graph(1))
-    wait_done(fc, 1)
-    fc.paused = True
-    other.queue_prompt(graph(2))
+    c, fc, client = env
+    jobqueue.set_paused(c, False)
+    jobqueue.add(c, graph(1))
+    wait_done(c, client, 1)
+    jobqueue.set_paused(c, True)
+    jobqueue.add(c, graph(2))
     snap = queue.snapshot(c, client)
     job, done = snap["pending"][0], snap["finished"][0]
     assert job["prompt_alias"] is None and job["model"] == "juggernautXL" and done["prompt_alias"] is None
@@ -201,51 +220,83 @@ def test_names_given_later_show_at_once(env):
 
 
 def test_workflow_for_comfyui_editor(env):
-    """Dragged onto ComfyUI: the workflow with its layout when ComfyUI's editor queued it, else the graph."""
-    c, fc, client, other = env
-    plain = other.queue_prompt(graph(1))
+    """Dragged onto ComfyUI: the workflow with its layout when the canvas queued it, else the graph."""
+    c, fc, client = env
+    plain = jobqueue.add(c, graph(1))
     ui = {"last_node_id": 9, "nodes": [{"id": 3, "type": "KSampler"}], "links": []}
-    edited = other._req("POST", "/prompt", {"prompt": graph(2), "extra_data": {"extra_pnginfo": {"workflow": ui}}})["prompt_id"]
-    assert client.workflow_of(edited) == ui
-    assert client.workflow_of(plain) == graph(1)
-    fc.paused = False
-    wait_done(fc, 2)
-    assert client.workflow_of(edited) == ui and client.workflow_of(plain) == graph(1)  # from the history
-    assert client.workflow_of("nope") is None
+    edited = jobqueue.add(c, graph(2), workflow=ui)
+    assert jobqueue.workflow_of(c, edited) == ui and jobqueue.workflow_of(c, plain) is None and jobqueue.graph_of(c, plain) == graph(1)
+    jobqueue.set_paused(c, False)
+    wait_done(c, client, 2)
+    assert jobqueue.workflow_of(c, edited) == ui  # kept once done
+    assert fc.history[edited]["prompt"][3]["extra_pnginfo"]["workflow"] == ui  # the engine got it: it goes into the image
+    assert jobqueue.graph_of(c, "nope") is None
 
 
 def test_naming_a_prompt_before_its_images(env):
-    c, fc, client, other = env
-    a, b = other.queue_prompt(graph(1)), other.queue_prompt(graph(2))
-    assert queue.name_prompts(c, client, [a, b], "first look") == {"prompts": 1, "alias": "first look"}
+    c, fc, client = env
+    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    assert queue.name_prompts(c, [a, b], "first look") == {"prompts": 1, "alias": "first look"}
     h = queue.snapshot(c, client)["pending"][0]["prompt_hash"]
     assert tuple(c.execute("SELECT alias, text IS NOT NULL FROM prompts WHERE hash=?", (h,)).fetchone()) == ("first look", 1)
     assert [j["prompt_alias"] for j in queue.snapshot(c, client)["pending"]] == ["first look", "first look"]
-    assert queue.name_prompts(c, client, [a], "")["alias"] is None
-    assert queue.name_prompts(c, client, ["nope"], "x")["prompts"] == 0
+    assert queue.name_prompts(c, [a], "")["alias"] is None
+    assert queue.name_prompts(c, ["nope"], "x")["prompts"] == 0
 
 
 def test_pause_resume_and_stop_keep_the_running_job_at_the_top(env):
-    c, fc, client, other = env
-    fc.manager = True
-    assert queue.set_paused(client, False) is False and fc.paused is False
-    assert queue.set_paused(client, False) is False  # already playing: no toggle
+    c, fc, client = env
     fc.run_seconds = 30
-    first, second = other.queue_prompt(graph(1)), other.queue_prompt(graph(2))
-    t0 = time.time()
-    while not fc.running:
-        assert time.time() - t0 < 5; time.sleep(0.02)
-    out = queue.stop(client)
-    assert out["stopped"] == first and out["requeued"] and fc.paused
-    assert order(c, client) == [1, 2]  # the stopped job is back, ahead of the rest
-    t0 = time.time()
-    while fc.running:  # interrupted, and nothing new starts while paused
-        assert time.time() - t0 < 5; time.sleep(0.02)
-    assert first in fc.history and second not in fc.history
-    assert queue.stop(client) == {"stopped": None, "requeued": None}
+    first, second = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    assert queue.set_paused(c, client, False) is False
+    started(fc, first)  # resumed: handed over at once
+    out = queue.stop(c, client)
+    assert out == {"stopped": first, "requeued": first} and jobqueue.paused(c)
+    assert order(c, client) == [1, 2] and fc.running is None  # interrupted, back ahead of the rest; nothing starts
+    assert first not in fc.history  # its interrupted run isn't its end
+    assert queue.stop(c, client) == {"stopped": None, "requeued": None}
+    fc.run_seconds = 0.05
+    queue.set_paused(c, client, False)
+    wait_done(c, client, 2)
+    assert [f["status"] for f in queue.snapshot(c, client)["finished"]] == ["done", "done"]
 
 
-def test_pausing_needs_the_queue_manager(env):
-    c, fc, client, other = env
-    with pytest.raises(queue.QueueError):
-        queue.set_paused(client, True)
+def test_the_queue_survives_an_engine_restart(env):
+    c, fc, client = env
+    fc.run_seconds = 30
+    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    assert jobqueue.running(c)["id"] == a
+    with fc.lock:  # the engine restarted: it forgot everything
+        fc.interrupted.add(a)
+    t0 = time.time()
+    while fc.running:
+        assert time.time() - t0 < 5; time.sleep(0.02)
+    with fc.lock:
+        fc.history.clear()
+    tick(c, client)
+    assert jobqueue.running(c) and jobqueue.running(c)["id"] == a and order(c, client) == [2]  # a again, first; b after it
+
+
+def test_a_job_the_engine_refuses_fails_and_the_next_runs(env):
+    c, fc, client = env
+    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    fc.reject = {"error": {"type": "invalid_prompt", "message": "Cannot execute because a node is missing the class_type property."}, "node_errors": {}}
+    jobqueue.set_paused(c, False)
+    tick(c, client)
+    assert c.execute("SELECT state FROM queue WHERE id=?", (a,)).fetchone()[0] == "failed"
+    fc.reject = None
+    wait_done(c, client, 2)
+    assert {f["id"]: f["status"] for f in queue.snapshot(c, client)["finished"]} == {a: "error", b: "done"}
+
+
+def test_the_engine_down_changes_nothing(env):
+    c, fc, client = env
+    jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    dead = comfy.Client("http://127.0.0.1:9")
+    tick(c, dead)
+    assert jobqueue.running(c) is None and order(c, dead) == [1]
+    snap = queue.snapshot(c, dead)
+    assert snap["total"] == 1 and not snap["paused"]

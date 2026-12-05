@@ -1,5 +1,5 @@
 """Bringing in another ComfyUI's queue: the jobs waiting there (in ComfyUI's own queue, or held by the Queue
-Manager extension, whichever has them) queued on the engine here, in their order, with their workflows. Nothing
+Manager extension, whichever has them) put in ComfyShelf's queue, in their order, with their workflows. Nothing
 there changes: clear it there once they're here.
 
 A job needing a node the engine lacks (its pack isn't installed yet) isn't sent at all: the node types are counted,
@@ -14,7 +14,9 @@ import threading
 from collections import Counter
 from pathlib import Path
 
-from . import comfy
+from . import comfy, jobqueue
+
+QM = "/queue_manager"  # the Queue Manager extension (github.com/QuietNoise/comfyui_queue_manager) in the other ComfyUI
 
 state = {"running": False, "done": 0, "total": 0, "added": 0, "skipped": 0, "failed": 0, "reasons": {}, "missing": {}, "lacking": 0, "error": None, "url": None, "source": None}
 _lock = threading.Lock()
@@ -48,12 +50,27 @@ def _source(url: str) -> comfy.Client:
     return comfy.Client(url.rstrip("/"), timeout=30)
 
 
+def _has_manager(c: comfy.Client) -> bool:
+    return c.get_raw(QM + "/version")[0] == 200
+
+
+def _manager_pending(c: comfy.Client) -> list:
+    """Every pending job of the Queue Manager there, page by page."""
+    out, n = [], 0
+    while True:
+        r = c._req("GET", f"{QM}/queue?route=queue&page={n}&page_size=200") or {}
+        out += r.get("pending") or []
+        if n >= (r.get("info") or {}).get("last_page", 0) or not r.get("pending"):
+            return out
+        n += 1
+
+
 def check(url: str) -> dict:
     """What waits there: in ComfyUI's own queue and in the Queue Manager's (when it has the extension)."""
     c = _source(url)
     q = c.get("/queue") or {}
-    manager = c.manager()
-    held = len(c._manager_pending(())) if manager else 0
+    manager = _has_manager(c)
+    held = len(_manager_pending(c)) if manager else 0
     return {"comfyui": len(q.get("queue_pending") or []), "manager": manager, "manager_pending": held,
             "running": bool(q.get("queue_running"))}
 
@@ -61,7 +78,7 @@ def check(url: str) -> dict:
 def _jobs(url: str, source: str) -> list:
     c = _source(url)
     if source == "manager":
-        return c._manager_pending(())
+        return _manager_pending(c)
     return sorted((c.get("/queue") or {}).get("queue_pending") or [], key=lambda it: it[0] if isinstance(it, list) and it else 0)
 
 
@@ -69,18 +86,19 @@ def _digest(graph: dict) -> str:
     return hashlib.sha1(json.dumps(graph, sort_keys=True).encode()).hexdigest()
 
 
-def _waiting_here(engine: comfy.Client) -> set[str]:
-    """The jobs the engine here has waiting or running, by content: one brought before (by an earlier version, or
-    whose id was lost) isn't queued twice."""
-    running, pending = engine.queue_items()
-    return {_digest(it[2]) for it in [*running, *pending] if isinstance(it, (list, tuple)) and len(it) > 2 and isinstance(it[2], dict)}
+def _waiting_here(c) -> set[str]:
+    """The jobs waiting or running here, by content: one brought before (by an earlier version, or whose id was
+    lost) isn't queued twice."""
+    return {_digest(json.loads(r["graph"])) for r in [*jobqueue.waiting(c), *([jobqueue.running(c)] if jobqueue.running(c) else [])]}
 
 
 def _bring(url: str, source: str, engine: comfy.Client) -> None:
+    from . import db
     reasons: Counter = Counter()
     missing: Counter = Counter()  # node types the engine lacks: how many jobs need each
     try:
-        here = _waiting_here(engine)
+        c = db.connect()
+        here = _waiting_here(c)
         known = set(engine.object_info(cache_s=0))
         jobs = [j for j in _jobs(url, source) if isinstance(j, (list, tuple)) and len(j) > 2 and isinstance(j[2], dict)]
         state["total"] = len(jobs)
@@ -96,25 +114,17 @@ def _bring(url: str, source: str, engine: comfy.Client) -> None:
                 state["missing"] = dict(missing)
             else:
                 extra.pop("client_id", None)
-                try:
-                    r = engine._req("POST", "/prompt", {"prompt": graph, "client_id": engine.client_id, "extra_data": {"preview_method": "auto", **extra}})
-                    if r and r.get("node_errors"):
-                        raise comfy.ComfyError(comfy.describe_error(r))
-                    brought().add(pid)
-                    state["added"] += 1
-                    if state["added"] % 50 == 0:
-                        _keep()
-                except comfy.ComfyError as e:
-                    state["failed"] += 1
-                    reasons[str(e)[:160]] += 1
-                    state["reasons"] = dict(reasons.most_common(8))
+                jobqueue.add(c, graph, extra=extra, source="import")
+                brought().add(pid)
+                state["added"] += 1
+                if state["added"] % 50 == 0:
+                    _keep()
             state["done"] += 1
     except comfy.ComfyError as e:
         state["error"] = str(e)
     finally:
         _keep()
         state["running"] = False
-        engine.forget()
 
 
 def start(url: str, source: str, engine: comfy.Client) -> None:

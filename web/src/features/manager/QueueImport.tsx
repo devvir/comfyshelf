@@ -1,16 +1,14 @@
 // Bringing in another ComfyUI's queue (Tools > Import): what waits there, in its own queue or its Queue Manager's,
-// queued here in its order. The engine here should keep its queue across restarts (the Queue Manager pack).
+// put in ComfyShelf's queue in its order.
 import { useState } from 'react';
 import { Group } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import type { components } from '../../api/schema';
 import { Button, Dialog, Hint, KeyValues, Notice, ProgressBar, SectionTitle, TextField, toastError } from '../../ui';
-import { installPacks } from './actions';
 import { PacksFor } from './PacksFor';
 
 type Check = components['schemas']['QueueCheck'];
-const QM = 'https://github.com/QuietNoise/comfyui_queue_manager';
 
 export function QueueImport() {
   const [url, setUrl] = useState('http://127.0.0.1:8188'), [c, setC] = useState<Check | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
@@ -46,9 +44,6 @@ export function QueueImport() {
     {err && <Notice tone="warn">{err}</Notice>}
     {c && <>
       <KeyValues rows={[['Queue', `${c.comfyui} waiting`], ...(c.manager ? [['Queue Manager', `${c.manager_pending} waiting`] as [string, string]] : [])]} />
-      {!c.here_manager && <Notice tone="warn" title="The queue is not saved">
-        <Group gap="sm" mt={4}>Restarting the engine would lose every queued job.<Button size="xs" onClick={() => installPacks([QM])}>Add the Queue Manager</Button></Group>
-      </Notice>}
       {!brought && <Group gap="sm" mt="md">
         {c.comfyui > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('comfyui')}>Bring in {c.comfyui} jobs</Button>}
         {c.manager_pending > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('manager')}>Bring in {c.manager_pending} from the Queue Manager</Button>}

@@ -97,7 +97,7 @@ def test_submit_then_queued_then_done_then_scanned(env):
     c = db.connect()
     row = _template()
     res = generate.submit(c, row, {"seed_mode": "list", "seed_spec": "1-3, 123456"}, client)
-    assert res["sent"] == 3 and res["skipped_existing"] == 1 and len(fc.received) == 3
+    assert res["sent"] == 3 and res["skipped_existing"] == 1 and len(fc.received) == 1  # queued here; the engine gets one at a time
     # the same request again: everything is queued or done already
     again = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "1-3"})
     assert again["send"] == [] and sorted(again["queued"]) == [1, 2, 3]
@@ -131,7 +131,8 @@ def test_comfy_rejection_is_reported(env):
     root, fc, client = env
     fc.reject = {"error": {"message": "Prompt outputs failed validation"}, "node_errors": {"1": {"class_type": "CheckpointLoaderSimple", "errors": [{"message": "Value not in list", "details": "ckpt_name: 'x' not in [...]"}]}}}
     res = generate.submit(db.connect(), _template(), {"seed_mode": "list", "seed_spec": "77"}, client)
-    assert res["sent"] == 0 and "Value not in list" in res["error"]
+    assert res["sent"] == 1 and "Value not in list" in res["error"]  # queued, handed over, refused: failed in the queue
+    assert db.connect().execute("SELECT state FROM queue").fetchone()[0] == "failed"
 
 
 def test_template_info_lists_options(env):
@@ -157,7 +158,8 @@ def test_front_of_queue_keeps_seed_order(env):
     generate.submit(c, row, {"seed_mode": "list", "seed_spec": "500-502"}, client)      # tail
     time.sleep(0.1)                                                                       # 500 starts running
     generate.submit(c, row, {"seed_mode": "list", "seed_spec": "900-902", "front": True}, client)
-    order = [g["18"]["inputs"]["seed"] for _, _, g, _ in sorted(fc.pending, key=lambda x: x[0])]  # ComfyUI runs the lowest number first
+    from app import jobqueue
+    order = [json.loads(r["graph"])["18"]["inputs"]["seed"] for r in jobqueue.waiting(c)]
     assert order == [900, 901, 902, 501, 502]
 
 
@@ -173,26 +175,28 @@ def test_running_task_as_template_and_cancel(env):
     root, fc, client = env
     c = db.connect()
     fc.run_seconds = 3
+    from app import jobqueue
     generate.submit(c, _template(), {"seed_mode": "list", "seed_spec": "4000"}, client)
     for _ in range(50):
-        if client.running():
+        if fc.running:
             break
         time.sleep(0.05)
-    pid, g = client.running()
-    row = generate.task_row(client, pid)
+    pid = jobqueue.running(c)["id"]
+    assert fc.running[0] == pid
+    row = generate.task_row(c, pid)
     info = generate.template_info(c, row, client)
     assert info["seed"] == 4000 and info["task_id"] == pid and info["image_id"] is None
     p = generate.plan(c, row, {"seed_mode": "same", "settings": {"cfg": 2.5}})
     assert [j["seed"] for j in p["send"]] == [4000]
     client.interrupt(pid)
     for _ in range(100):
-        if client.running() is None:
+        if fc.running is None:
             break
         time.sleep(0.05)
-    assert client.running() is None
+    assert fc.running is None
     generate.refresh(c, client)
     assert c.execute("SELECT status FROM submissions WHERE prompt_id=?", (pid,)).fetchone()[0] == "error"
-    assert generate.task_row(client, pid)["graph_json"]  # still readable from the history
+    assert generate.task_row(c, pid)["graph_json"]  # still readable: the queue keeps finished jobs
 
 
 def test_options_sorts_files_ignoring_case():

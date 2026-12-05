@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .. import comfy, comfymeta, context, db, enhance, generate, jobs, live, shelf
+from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, shelf
 
 from .. import schemas as S
 
@@ -39,7 +39,7 @@ class TaskIn(BaseModel):
 
 def _template(c, image=None, prompt=None, task=None):
     if task:
-        return generate.task_row(context.comfy_client, task)
+        return generate.task_row(c, task)
     return generate.template_row(c, image, prompt)
 
 
@@ -123,10 +123,10 @@ def comfy_options():
 def comfy_task(prompt_id: str):
     """A ComfyUI task's settings and prompts (the side panel's view of the running task)."""
     def run():
-        g = context.comfy_client.graph_of(prompt_id)
-        if not g:
-            raise generate.GenError("that task is no longer in ComfyUI")
         c = db.connect()
+        g = jobqueue.graph_of(c, prompt_id)
+        if not g:
+            raise generate.GenError("That job is no longer in the queue.")
         m = comfymeta.parse_graph(g)
         return {**live.summary(c, g), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"],
                 "family_label": shelf.families.label(m["family"])}

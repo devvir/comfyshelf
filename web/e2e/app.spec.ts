@@ -95,8 +95,10 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
   await page.getByRole('tab', { name: /Queue/ }).click();
   const rows = page.locator('[data-job]');
   await expect(rows.first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeDisabled();  // no Queue Manager in this ComfyUI
-  await expect(page.getByRole('button', { name: 'Stop' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   const n = await rows.count();
   await rows.first().click({ button: 'right' });
   await menu(page).getByText(/Cancel/).click();

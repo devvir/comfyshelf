@@ -125,6 +125,19 @@ CREATE TABLE IF NOT EXISTS durations (   -- how long finished ComfyUI jobs took,
   seconds    REAL NOT NULL,
   finished   REAL
 );
+CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): the engine is handed one job at a time
+  id          TEXT PRIMARY KEY,         -- the job's id, the engine's too
+  position    REAL NOT NULL,            -- order in line
+  state       TEXT NOT NULL,            -- waiting | running | done | failed | cancelled
+  graph       TEXT NOT NULL,            -- the workflow (API format)
+  extra       TEXT,                     -- extra_data for the engine (the canvas's workflow, say)
+  source      TEXT,                     -- who queued it: ComfyShelf, or an import
+  created_at  REAL,
+  started_at  REAL,
+  finished_at REAL,
+  error       TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
 CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
 CREATE INDEX IF NOT EXISTS ix_sub_batch ON submissions(batch);
@@ -244,7 +257,12 @@ def _m3_labels(c: sqlite3.Connection) -> None:
         c.execute("UPDATE prompts SET tags = ? WHERE hash = ?", (json.dumps(labels.from_alias(a)), h))
 
 
-MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels]
+def _m4_queue(c: sqlite3.Connection) -> None:
+    """ComfyShelf's own queue (jobqueue.py)."""
+    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS queue ("):SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_sub_sig")])
+
+
+MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

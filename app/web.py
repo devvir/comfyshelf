@@ -6,11 +6,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import auto, context, jobs, prefs, scores, workers
+from . import auto, context, db, jobqueue, jobs, prefs, scores, workers
 from . import routes
 
 workers.register(context.monitor, jobs.periodic(context.settings), scores.worker(context.settings),
-                 auto.worker(lambda: context.comfy_client))
+                 auto.worker(lambda: context.comfy_client),
+                 workers.Loop("queue", 0.5, lambda: jobqueue.tick(db.connect(), context.comfy_client)))  # the engine fed the next job
 
 
 @asynccontextmanager

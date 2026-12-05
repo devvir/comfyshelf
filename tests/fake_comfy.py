@@ -85,6 +85,7 @@ class FakeComfy:
                     self.pending.remove(nxt)
                     self.running = (nxt[1], nxt[2])
                     self.extra_of[nxt[1]] = nxt[3]
+                    self.interrupted.discard(nxt[1])  # like ComfyUI: an interrupt is for one run, not the job forever
             if self.running is None:
                 time.sleep(0.05)
                 continue
@@ -301,6 +302,11 @@ class FakeComfy:
                         if body.get("clear"):
                             fake.pending.clear()
                         fake.pending[:] = [x for x in fake.pending if x[1] not in set(body.get("delete", []))]
+                    return self._json(200, {})
+                if self.path == "/history":  # like ComfyUI: entries deleted
+                    with fake.lock:
+                        for pid in body.get("delete", []):
+                            fake.history.pop(pid, None)
                     return self._json(200, {})
                 if self.path != "/prompt":
                     return self._json(404, {})

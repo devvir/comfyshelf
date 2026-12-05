@@ -1,10 +1,10 @@
-"""The Queue tab: ComfyUI's queue, moving and cancelling jobs, the finished ones."""
+"""The Queue tab: ComfyShelf's queue (jobqueue.py): moving, pausing, stopping and cancelling jobs, the finished ones."""
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import comfy, context, db, queue
+from .. import comfy, context, db, jobqueue, queue
 
 from .. import schemas as S
 
@@ -43,7 +43,7 @@ def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, s
 
 @router.post("/api/queue/move", response_model=S.Moved)
 def move(body: MoveIn):
-    return _run(lambda: queue.move(context.comfy_client, body.ids, body.to, body.ref))
+    return _run(lambda: queue.move(db.connect(), body.ids, body.to, body.ref))
 
 
 class PausedIn(BaseModel):
@@ -53,24 +53,31 @@ class PausedIn(BaseModel):
 @router.put("/api/queue/paused", response_model=S.Paused)
 def paused(body: PausedIn):
     """Pause (after the running job) or resume the queue."""
-    return _run(lambda: {"paused": queue.set_paused(context.comfy_client, body.paused)})
+    return _run(lambda: {"paused": queue.set_paused(db.connect(), context.comfy_client, body.paused)})
 
 
 @router.post("/api/queue/stop", response_model=S.Stopped)
 def stop():
     """Pause now: the running job stops and goes back to the top of the queue."""
-    return _run(lambda: queue.stop(context.comfy_client))
+    return _run(lambda: queue.stop(db.connect(), context.comfy_client))
+
+
+@router.post("/api/queue/clear", response_model=S.Cleared)
+def clear():
+    """Every waiting job cancelled (the running one goes on)."""
+    return {"cleared": jobqueue.clear(db.connect())}
 
 
 @router.post("/api/queue/cancel", response_model=S.Cancelled)
 def cancel(body: IdsIn):
-    return _run(lambda: queue.cancel(context.comfy_client, body.ids))
+    return _run(lambda: queue.cancel(db.connect(), context.comfy_client, body.ids))
 
 
 @router.get("/api/queue/{pid}/workflow/{name}", response_model=S.Json)
 def workflow(pid: str, name: str):
     """A job's workflow as a file (the name is only for ComfyUI: what it calls the dropped workflow)."""
-    wf = _run(lambda: context.comfy_client.workflow_of(pid))
+    c = db.connect()
+    wf = jobqueue.workflow_of(c, pid) or jobqueue.graph_of(c, pid)
     if not wf:
         raise HTTPException(404, "no such job")
     return wf
@@ -78,7 +85,7 @@ def workflow(pid: str, name: str):
 
 @router.post("/api/queue/name", response_model=S.Named)
 def name_prompts(body: NameIn):
-    r = _run(lambda: queue.name_prompts(db.connect(), context.comfy_client, body.ids, body.alias))
+    r = _run(lambda: queue.name_prompts(db.connect(), body.ids, body.alias))
     if not r["prompts"]:
         raise HTTPException(400, "no prompt found in these jobs")
     return r
