@@ -8,7 +8,7 @@ import { AXES, MAX_AXES } from '../lib/compare';
 export type Tab = string;
 export type Mode = 'gallery' | 'compare';
 export type Filters = Record<string, string[]>;
-export interface Axes { x: string[]; y: string[] }
+export interface Axes { x: string[]; y: string[]; z?: string[] }
 
 export interface UiState {
   tab: Tab;
@@ -62,23 +62,23 @@ export const ui = () => useUi.getState();
 export const focusOf = (s: Pick<UiState, 'focus' | 'mode'>) => s.focus[s.mode];
 
 /** Compare: each prompt keeps its own axes; All, and a prompt never set, use the general ones. */
-export function axesFor(s: Pick<UiState, 'axes' | 'x' | 'y'>, mode: Mode, focus: string | null): Axes {
-  const a = s.axes[(mode === 'compare' && focus) || ''] || s.axes[''] || { x: s.x, y: s.y };
-  const x = axList(a.x);
-  return x.length ? { x, y: axList(a.y).filter(v => !x.includes(v)) } : { x: s.x, y: s.y };
+export function axesFor(s: Pick<UiState, 'axes' | 'x' | 'y' | 'z'>, mode: Mode, focus: string | null): Axes {
+  const a = s.axes[(mode === 'compare' && focus) || ''] || s.axes[''] || { x: s.x, y: s.y, z: s.z };
+  const x = axList(a.x), z = axList(a.z ?? s.z);
+  return x.length ? { x, y: axList(a.y).filter(v => !x.includes(v)), z } : { x: s.x, y: s.y, z };
 }
 
 /** Switch mode or focused prompt, taking that prompt's own compare axes. */
 export function focusOn(p: { mode?: Mode; focus?: string | null }) {
   const s = ui(), mode = p.mode ?? s.mode;
   const focus = { ...s.focus, ...('focus' in p ? { [mode]: p.focus } : {}) };
-  s.set({ mode, focus, ...axesFor(s, mode, focus[mode]) });
+  s.set({ mode, focus, layer: null, ...axesFor(s, mode, focus[mode]) });
 }
 
-/** Change the compare axes (kept for the prompt in focus, or for All). */
-export function setAxes(x: string[], y: string[]) {
+/** Change the compare axes, and Z (kept for the prompt in focus, or for All). */
+export function setAxes(x: string[], y: string[], z = ui().z) {
   const s = ui(), key = (s.mode === 'compare' && s.focus.compare) || '';
-  s.set({ x, y, axes: { ...s.axes, [key]: { x, y } } });
+  s.set({ x, y, z, layer: null, axes: { ...s.axes, [key]: { x, y, z } } });
 }
 
 /** The sidebar's filters as query parameters (not the focused prompt). */

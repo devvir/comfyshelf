@@ -32,11 +32,11 @@ function AxisPicker({ isX }: { isX: boolean }) {
 
 /** Z: the fields that vary a picture; their images stack into one card. Not a compare axis. */
 function ZPicker() {
-  const z = useUi(u => u.z), x = useUi(u => u.x), y = useUi(u => u.y), mode = useUi(u => u.mode), set = useUi(u => u.set);
+  const z = useUi(u => u.z), x = useUi(u => u.x), y = useUi(u => u.y), mode = useUi(u => u.mode);
   const taken = mode === 'compare' ? [...x, ...y] : [];
   const toggle = (v: string) => {
     const next = z.includes(v) ? z.filter(a => a !== v) : z.length < MAX_AXES ? [...z, v] : z;
-    set({ z: next, layer: null });
+    setAxes(x, y, next);  // kept with the prompt's axes in Compare
   };
   return <OrderedPicker options={AXES.filter(([v]) => !taken.includes(v))} value={z} onToggle={toggle} label={z.length ? axisLabel(z) : 'none'}
     tip="Variations of one picture stack into one card" note={`Up to ${MAX_AXES}`} />;

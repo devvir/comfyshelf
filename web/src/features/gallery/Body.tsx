@@ -52,7 +52,7 @@ function Opened({ ids, items, index }: { ids: number[]; items: CardT[]; index: I
   return <section>
     <div className={s.group}><Button size="compact-sm" onClick={() => useSession.getState().set({ stack: null })}>‹ Back</Button>
       {st ? <>{axisLabel(z)}: {st.layers.join(', ')}</> : 'Stack'} <small>{cards.length}</small></div>
-    <div className={s.grid}>{(st?.cards ?? cards).map(it => <Card key={it.id} it={it} i={index.get(it)!} current={it.id === current} picked={picked.has(it.id)} />)}</div>
+    <div className={s.grid}>{(st?.cards ?? cards).map((it, k) => <Card key={it.id} it={it} i={index.get(it)!} current={it.id === current} picked={picked.has(it.id)} tag={st?.layers[k]} />)}</div>
   </section>;
 }
 

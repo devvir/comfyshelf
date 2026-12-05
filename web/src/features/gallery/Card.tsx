@@ -8,7 +8,8 @@ import s from './Card.module.css';
 export const PromptTag = ({ it }: { it: CardT }) => it.prompt_alias
   ? <AliasText alias={it.prompt_alias} className="alias" /> : <span className="hash">#{(it.prompt_hash || '').slice(0, 8)}</span>;
 
-export const Card = memo(function Card({ it, i, current, picked }: { it: CardT; i: number; current: boolean; picked: boolean }) {
+/** tag: what sets this card apart in its stack (its Z value), shown on the picture. */
+export const Card = memo(function Card({ it, i, current, picked, tag }: { it: CardT; i: number; current: boolean; picked: boolean; tag?: string }) {
   const [loaded, setLoaded] = useState(false);
   const loras = it.loras.map(l => l.alias || l.name).join('+');
   return (
@@ -16,6 +17,7 @@ export const Card = memo(function Card({ it, i, current, picked }: { it: CardT; 
       style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
       <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
       <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>
+      {tag && <span className={s.tag}>{tag}</span>}
       {(it.auto_state === 'queued' || it.auto_state === 'passed') && <span className={s.autoTag} title="Auto enhance">{it.auto_state === 'queued' ? 'enhanced' : 'would pass'}</span>}
       <div className={s.cap}>
         {it.has_meta ? <>

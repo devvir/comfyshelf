@@ -20,7 +20,6 @@
   animation: fan .18s ease-out;
 }
 .fanCard { position: relative; width: var(--thumb); flex: none; }
-.tag { position: absolute; top: 6px; left: 6px; z-index: 2; padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, .7); color: var(--cs-acc); font: 600 11px var(--cs-mono); }
 @keyframes fan { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 /* one layer shown: a stack with nothing on it shows the nearest below, blurred, or above, faded */
 .layer { position: relative; }
