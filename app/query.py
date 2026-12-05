@@ -41,7 +41,8 @@ AUTO_STATE = "(SELECT state FROM auto WHERE auto.image_id = images.id)"  # autom
 COLUMNS = {"model": "model", "steps": "steps", "cfg": "cfg", "seed": "seed", "sampler": "sampler", "scheduler": "scheduler", "stars": None,  # stars: stars_sql()
            "auto": AUTO_STATE}
 # what a compare axis counts, per dimension
-AXIS = {**COLUMNS, "lora": "coalesce(lora_names, '')", "prompt": "prompt_hash"}
+AXIS = {**COLUMNS, "lora": "coalesce(lora_names, '')", "prompt": "prompt_hash",
+        "dims": "coalesce(width, 0) || 'x' || coalesce(height, 0)", "lora_strength": "coalesce(loras_json, '')"}
 
 
 def axis_sql(key: str) -> str:

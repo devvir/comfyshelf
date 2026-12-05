@@ -5,7 +5,7 @@ import type { Card } from '../api/types';
 import { bucket, distinct, fieldValue, valueOf } from './compare';
 
 /** What makes an image the image it is; the fields not in Z (nor in the compare axes) tell stacks apart. */
-export const IDENTITY = ['prompt', 'model', 'lora', 'seed', 'sampler', 'scheduler', 'steps', 'cfg'];
+export const IDENTITY = ['prompt', 'model', 'lora', 'lora_strength', 'seed', 'sampler', 'scheduler', 'steps', 'cfg', 'dims'];
 
 export interface Stack { key: string; cards: Card[]; layers: string[] }  // cards in Z order, one per layer
 
