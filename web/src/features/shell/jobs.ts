@@ -31,7 +31,7 @@ export function useJobToasts(j: JobState | undefined): boolean {
     if (!j) return;
     const prev = seen.current;
     seen.current = { finished: j.finished, running: j.running };
-    if (!prev || j.running) return;  // the first look: what ended before the page opened stays quiet
+    if (!prev || j.running || !j.name) return;  // the first look, and a server just started: what ended before stays quiet
     if (!prev.running && j.finished === prev.finished) return;  // ended between two looks too (a fast one)
     const changed = !!summary(j);
     if (!j.auto) toast(summary(j) || `${DONE[j.name || ''] || j.name}: nothing new`);

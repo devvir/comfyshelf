@@ -1,0 +1,2 @@
+# packs ComfyShelf once built in and no longer needs: taken out of your packs list at the next start
+https://github.com/QuietNoise/comfyui_queue_manager   ComfyShelf keeps its own queue now

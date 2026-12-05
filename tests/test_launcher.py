@@ -269,3 +269,13 @@ def test_installs_found_for_the_page(project, tmp_path):
                          capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
     assert str(cui) in out.stdout.splitlines()
+
+
+def test_a_retired_pack_leaves_your_list(project):
+    """A pack ComfyShelf once built in and no longer needs (engine/retired.txt) is taken out of packs.txt at a start."""
+    p = project[0]
+    (p / ".shelf" / "engine").mkdir(parents=True)
+    (p / ".shelf" / "engine" / "packs.txt").write_text("# mine\nhttps://github.com/x/Keep abc\n# the old queue\nhttps://github.com/QuietNoise/comfyui_queue_manager 5dd2dbdf\n")
+    out = run(project)
+    packs = (p / ".shelf" / "engine" / "packs.txt").read_text()
+    assert "x/Keep abc" in packs and "queue_manager" not in packs and "no longer needed" in out.stdout

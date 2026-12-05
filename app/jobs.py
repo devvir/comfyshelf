@@ -24,8 +24,9 @@ def _progress(done: int, total: int) -> None:
 
 
 def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
-    """Start a job; False if one is already running. auto: started by the app itself (periodic, or after tasks)."""
-    if not _lock.acquire(blocking=False):
+    """Start a job; False if one is already running (one you start waits a moment for the app's own quick ones).
+    auto: started by the app itself (periodic, or after tasks)."""
+    if not _lock.acquire(blocking=not auto, timeout=3 if not auto else -1):
         return False
     state.update(name=name, auto=auto, running=True, started=time.time(), finished=None, done=0, total=0, result=None, error=None)
 

@@ -40,6 +40,12 @@ setup() {  # .env the first time (nothing to answer), the folders (an older inst
   # the engine's release and node packs: yours from the first run on (the Manager changes them)
   [ -f .shelf/engine/comfyui.txt ] || cp engine/comfyui.txt .shelf/engine/comfyui.txt
   [ -f .shelf/engine/packs.txt ] || cp engine/custom_nodes.txt .shelf/engine/packs.txt
+  # packs ComfyShelf once built in and retired since (engine/retired.txt): out of your list
+  grep -v '^#' engine/retired.txt | awk 'NF {print $1}' | while read -r url; do
+    if grep -qi "^$url" .shelf/engine/packs.txt 2>/dev/null; then
+      sed -i "\|^$url|Id" .shelf/engine/packs.txt && echo "$(basename "$url"): no longer needed, taken out of your packs"
+    fi
+  done
   setenv PROJECT_DIR "$(pwd)"
   sock=$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null | sed -n 's|^unix://||p')
   sock=${sock:-/var/run/docker.sock}
