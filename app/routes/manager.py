@@ -185,7 +185,7 @@ def import_check(folder: str):
     r = _m(lambda: manager.import_check(folder.strip()))
     if r.get("comfyui") != "yes":
         return {"comfyui": False, "models": "none", "images": "none"}
-    return {**r, "comfyui": True}
+    return {**r, "comfyui": True, "done": r.get("done") == "yes"}
 
 
 @router.post("/api/manager/import", response_model=S.Ok)

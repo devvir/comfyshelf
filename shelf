@@ -250,6 +250,7 @@ check_comfyui() {  # FOLDER: what bringing it in would do, as KEY=VALUE lines (t
   src=$1
   if ! is_comfyui "$src"; then echo "comfyui=no"; return; fi
   echo "comfyui=yes"
+  [ "$(realpath "$src" 2>/dev/null)" = "$(realpath "$(port IMPORTED)" 2>/dev/null)" ] && echo "done=yes"   # brought in already
   for x in "models $src/models models" "images $src/output output"; do
     set -- $x
     [ -d "$2" ] || { echo "$1=none"; continue; }
@@ -286,7 +287,7 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
     printf '# from your ComfyUI (%s)\n%s %s\n' "$(basename "$dir")" "$url" "$commit" >> .shelf/engine/packs.txt
     added=$((added + 1))
   done
-  setenv IMPORTED "$src"
+  setenv IMPORTED "$(realpath "$src")"
   say "  node packs: $added added (the Manager's Apply builds the engine with them)"
 }
 

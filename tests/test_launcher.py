@@ -145,6 +145,9 @@ def test_check_says_what_bringing_it_in_would_do(project, tmp_path):
     c = check(project, cui)
     assert c["comfyui"] == "yes" and c["models"] == "link" and c["models_files"] == "2" and c["images"] == "link"
     assert c["workflows"] == "1" and c["packs"] == "1" and c["free"]
+    assert "done" not in c
+    (project[0] / ".env").write_text((project[0] / ".env").read_text() + f"IMPORTED={cui}\n")
+    assert check(project, cui)["done"] == "yes"  # brought in before: the page says so instead of offering it again
     assert check(project, cui, SHELF_NO_LINKS="1")["models"] == "copy"
     assert check(project, tmp_path / "nothing") == {"comfyui": "no"}
     data = project[0]

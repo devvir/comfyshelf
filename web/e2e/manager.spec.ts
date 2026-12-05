@@ -42,13 +42,14 @@ test('import: a ComfyUI checked, then brought in', async ({ page }) => {
   const folder = page.getByLabel('ComfyUI folder');
   await folder.fill('/srv/nothing');
   await page.getByRole('button', { name: 'Check' }).first().click();
-  await expect(page.getByText('Not a ComfyUI folder')).toBeVisible();
+  await expect(page.getByText('This folder does not contain a ComfyUI install.')).toBeVisible();
   await folder.fill('/srv/ComfyUI');
   await page.getByRole('button', { name: 'Check' }).first().click();
   await expect(page.getByText('340 files, 212G · copied (90G free here)')).toBeVisible();
   await expect(page.getByText('2210 files, 3.1G · linked (same disk)')).toBeVisible();
   await page.getByRole('button', { name: 'Bring in' }).click();
-  await expect(page.getByText('Brought in')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Brought in', { exact: true })).toBeVisible({ timeout: 10_000 });  // the header's state
+  await expect(page.getByText(/^Brought in. Node packs/)).toBeVisible();  // and the section's
   await page.getByRole('button', { name: /^Apply \d+ changes?$/ }).click();  // its pack, to apply
   await expect(page.getByRole('dialog').getByText('+ someone/Some-Pack')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();

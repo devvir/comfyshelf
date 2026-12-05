@@ -2575,6 +2575,11 @@ export interface components {
         ImportCheck: {
             /** Comfyui */
             comfyui: boolean;
+            /**
+             * Done
+             * @default false
+             */
+            done?: boolean;
             /** Free */
             free?: string | null;
             /** Images */

@@ -890,6 +890,7 @@ class ImportCheck(Out):
     free: str | None = None
     workflows: int = 0
     packs: int = 0
+    done: bool = False  # this install was brought in already
 
 
 class ImportIn(BaseModel):

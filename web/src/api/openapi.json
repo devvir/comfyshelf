@@ -3195,6 +3195,11 @@
       "title": "Comfyui",
       "type": "boolean"
      },
+     "done": {
+      "default": false,
+      "title": "Done",
+      "type": "boolean"
+     },
      "free": {
       "anyOf": [
        {

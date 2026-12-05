@@ -137,17 +137,24 @@ function Import() {
     try { setC(await ok(client.GET('/api/manager/import', { params: { query: { folder } } }))); } catch (e) { setErr(String((e as Error).message)); }
     setChecking(false);
   };
+  const [started, setStarted] = useState(false);  // this check's import was started
+  const importing = build?.running && build.task === 'import', imported = started && !build?.running && build?.ok;
   return <>
     <SectionTitle>Bring in a ComfyUI</SectionTitle>
     <Group gap="sm" align="flex-end">
-      <TextField label="ComfyUI folder" placeholder="/home/you/ComfyUI" value={folder} onChange={v => { setFolder(v); setC(null); }} onCommit={() => folder.startsWith('/') && !c && !checking && check()} w={420} />
+      <TextField label="ComfyUI folder" placeholder="/home/you/ComfyUI" value={folder} onChange={v => { setFolder(v); setC(null); setStarted(false); }} onCommit={() => folder.startsWith('/') && !c && !checking && check()} w={420} />
       <Button loading={checking} disabled={!folder.startsWith('/')} onClick={check}>Check</Button>
     </Group>
     {err && <Notice tone="warn">{err}</Notice>}
-    {c && !c.comfyui && <Notice tone="warn">Not a ComfyUI folder</Notice>}
+    {c && !c.comfyui && <Notice tone="warn">This folder does not contain a ComfyUI install.</Notice>}
     {c?.comfyui && <>
       <ImportRows c={c} />
-      <Group mt="md"><Button tone="primary" disabled={!!build?.running} onClick={() => bringIn(folder)}>Bring in</Button></Group>
+      {c.done && !started ? <Notice tone="info">This ComfyUI was already brought in. Bringing it in again only adds what is new.</Notice> : null}
+      <Group mt="md" gap="sm">
+        {imported ? <span className="ok">Brought in. Node packs from it are added when you apply the changes.</span>
+          : importing ? <span className={s.state}>Bringing in: {build.step}...<ProgressBar w={80} value={100} animated /></span>
+          : <Button tone={c.done ? 'default' : 'primary'} disabled={!!build?.running} onClick={() => { setStarted(true); bringIn(folder); }}>{c.done ? 'Bring in again' : 'Bring in'}</Button>}
+      </Group>
     </>}
   </>;
 }
