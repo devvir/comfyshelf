@@ -85,6 +85,14 @@ jobs:
                             "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "ci"}}}}'
           for i in $(seq 60); do ls data/comfy/output/ci_*.png 2> /dev/null && break; sleep 2; done
           ls data/comfy/output/ci_*.png
+      - name: A task queued elsewhere (as ComfyUI's page would) is followed live here too (engine/comfyshelf_live)
+        run: |
+          engine=http://127.0.0.1:8288 web=http://127.0.0.1:8865
+          pid=$(curl -sf -X POST $engine/prompt -H 'Content-Type: application/json' \
+            -d '{"client_id": "someone-else", "prompt": {"1": {"class_type": "EmptyImage", "inputs": {"width": 64, "height": 64, "batch_size": 1, "color": 99}},
+                 "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "elsewhere"}}}}' | python3 -c "import json, sys; print(json.load(sys.stdin)['prompt_id'])")
+          for i in $(seq 60); do curl -sf $web/api/canvas/run/$pid > /tmp/run.json && grep -q '"finished":true' /tmp/run.json && break; sleep 2; done
+          python3 -c "import json; r = json.load(open('/tmp/run.json')); print(r); assert r['finished'] and r['outputs'].get('2'), r"
       - name: Jobs from workflows, here and on ComfyUI's own page (the test workflows of the page's version)
         continue-on-error: true   # a report, for now
         run: |

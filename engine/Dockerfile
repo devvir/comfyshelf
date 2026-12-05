@@ -31,6 +31,8 @@ COPY --from=config packs.txt /opt/packs.txt
 RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/cache/packs \
     sh /opt/install_nodes.sh /opt/packs.txt /opt/comfyui/custom_nodes /var/cache/packs
 
+# ComfyShelf's part: every task's progress and previews to ComfyShelf too, wherever it was queued
+COPY comfyshelf_live /opt/comfyui/custom_nodes/comfyshelf_live
 COPY start.sh /opt/start.sh
 # where things live: models (yours, read-only), and the engine's own output, input and user folders
 ENV HOST=127.0.0.1 PORT=8288 MODELS=/models DATA=/comfy HOME=/tmp \

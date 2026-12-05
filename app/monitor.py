@@ -1,8 +1,9 @@
 """Live state of the task ComfyUI is running, from its websocket.
 
-ComfyUI sends step progress and sampler previews only to the client that queued the task, so
-this listens with the same client id the app queues with: tasks sent from here get node, step,
-speed and previews; tasks queued elsewhere (ComfyUI's own page) only show up in the queue.
+ComfyUI sends step progress and sampler previews only to the client that queued the task. This listens with
+the client id the app queues with ("comfyshelf-..."), and ComfyShelf's engine sends every task's events to that
+id too (engine/comfyshelf_live), so every task shows node, step, speed and previews, wherever it was queued.
+Against another ComfyUI, tasks queued elsewhere only show up in the queue.
 """
 from __future__ import annotations
 

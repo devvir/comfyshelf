@@ -162,7 +162,7 @@ def test_generate_and_preview_endpoints():
             assert pv.status_code == 200 and pv.headers["content-type"] == "image/png" and pv.headers["x-refresh-ms"] == "1000"
             assert c.get("/api/comfy/preview", headers={"if-none-match": pv.headers["etag"]}).status_code == 304
             fc.preview_enabled = False
-            assert "publish_last_preview" in c.get("/api/comfy/preview").json()["detail"]
+            assert c.get("/api/comfy/preview").status_code == 204  # no bleh: nothing to show, no complaint
             assert c.post("/api/gen/plan", json={**body, "seed_spec": "1-x"}).status_code == 400
             _batch(c, fc)
             _enhance(c, fc, it)

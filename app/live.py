@@ -1,5 +1,6 @@
 """What the live preview shows: the running (or last) task's settings, its progress, and the
-preview image: from the websocket for tasks sent from here, from ComfyUI-bleh for the others."""
+preview image: from the websocket (every task's, with ComfyShelf's engine; against another ComfyUI, tasks queued
+elsewhere fall back to ComfyUI-bleh's last preview, when it has one)."""
 from __future__ import annotations
 
 import hashlib
@@ -97,7 +98,7 @@ def preview(client: comfy.Client, monitor: Monitor):
         return 204, b"", None, None, 1000  # ours, before its first step: nothing to show yet
     code, body, headers = client.get_raw("/bleh/last_preview")
     if code == 404:
-        return 404 if client.get_raw("/bleh/last_preview.html")[0] == 404 else 204, b"", None, None, 5000
+        return 204, b"", None, None, 2000  # no bleh: nothing to show until the websocket has a frame
     if code != 200:
         return code, b"", None, None, 15000
     etag = '"' + hashlib.sha1(body).hexdigest()[:16] + '"'

@@ -213,13 +213,9 @@ def comfy_interrupt(body: TaskIn):
 
 @router.get("/api/comfy/preview")
 def comfy_preview(request: Request):
-    """The latest sampler preview: from ComfyUI's websocket for tasks sent from here, otherwise from
-    ComfyUI-bleh's /bleh/last_preview (publish_last_preview must be on)."""
+    """The latest sampler preview, from the engine's websocket (app/live.py)."""
     code, body, mime, etag, refresh = _errors(lambda: live.preview(context.comfy_client, context.monitor))
     h = {"x-refresh-ms": str(refresh), "Cache-Control": "no-store"}
-    if code == 404:
-        raise HTTPException(404, "No preview for tasks queued in ComfyUI itself without ComfyUI-bleh "
-                                 "(publish_last_preview: true in its blehconfig.yaml)")
     if code == 204:
         return Response(status_code=204, headers=h)
     if code != 200:
