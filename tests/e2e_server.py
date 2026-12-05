@@ -116,7 +116,7 @@ def main(port: int) -> None:
     old = time.time() - 3600
     for p in (TMP / "images").rglob("*.png"):
         os.utime(p, (old, old))
-    fc = FakeComfy(TMP / "images" / "output", run_seconds=0.5)
+    fc = FakeComfy(TMP / "images" / ".staging", run_seconds=0.5)  # as the engine: new images land in the staging folder
     fc.paused = True  # jobs stay in the queue: the tests look at them there
     from app import access
     access.leave_open()  # the first visit's question answered (security.spec.ts asks it again)

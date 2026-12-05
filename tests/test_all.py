@@ -124,17 +124,25 @@ def test_scan_marks_missing(lib):
     assert s["missing"] == 1
 
 
-def test_a_quick_scan_sees_only_arrivals(lib):
-    """What runs every few seconds: new files where they arrive, not the filed folders, and no look for files gone."""
+def test_the_staging_folder_is_watched_and_filed(lib):
+    """The engine writes to output/.staging; the watch (every second) indexes what lands there and files it into
+    output/images/<collection>/. Hidden folders are otherwise left alone (.trash), and the full scan finds files gone."""
     from app import mover
+    from app.config import STAGING
+    from tests.samples import graph, write_png
+    staging = lib / STAGING
+    staging.mkdir()
+    fresh = write_png(staging / "ComfyUI_00099_.png", graph(seed=4242), color=(1, 2, 3))
+    old = time.time() - 60
+    os.utime(fresh, (old, old))
+    s = scanner.scan([staging], [], log=lambda *_: None, quick=True)
+    assert s["new"] == 1 and s["missing"] == 0
+    m = mover.move(lib, [lib], 0, log=lambda *_: None)
+    assert m["moved"] == 1 and not fresh.exists() and list((lib / "images").rglob("*.png"))  # filed, out of staging
     scanner.scan([lib], [], log=lambda *_: None)
-    mover.move(lib, [lib], 0, log=lambda *_: None)
-    filed = sorted((lib / "images").rglob("*.png"))
-    (lib / "ComfyUI_00099_.png").write_bytes(filed[0].read_bytes())  # arrived: a copy of a filed one
-    filed[1].unlink()                                                # and a filed one gone
-    s = scanner.scan([lib], [], log=lambda *_: None, quick=True)
-    assert s["copies"] == 1 and s["missing"] == 0  # the arrival seen; the filed folders not looked at
-    assert scanner.scan([lib], [], log=lambda *_: None)["missing"] == 1  # the full scan finds the gone one
+    gone = next((lib / "images").rglob("*.png"))
+    gone.unlink()
+    assert scanner.scan([lib], [], log=lambda *_: None)["missing"] == 1
 
 
 def test_move_files_by_collection_and_hash_and_is_idempotent(lib):

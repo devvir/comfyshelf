@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import db, labels, naming
+from .config import STAGING
 
 Log = Callable[[str], None]
 
@@ -48,7 +49,8 @@ def plan(sorted_dir: Path, roots: list[Path], min_age: int, ids: list[int] | Non
     else:
         filed = [f"{str(sorted_dir).rstrip('/')}/{k}/%" for k in ("images", *naming.KINDS)]
         rows = c.execute(f"{cols} AND {' AND '.join('path NOT LIKE ?' for _ in filed)} ORDER BY made_at, id", filed).fetchall()
-    rows = [r for r in rows if any(r["path"].startswith(rs) for rs in root_strs) and not any(p.startswith(".") for p in Path(r["path"]).parts)]
+    hidden = lambda p: p.startswith(".") and p != STAGING  # .trash and the like stay; .staging is where new files wait
+    rows = [r for r in rows if any(r["path"].startswith(rs) for rs in root_strs) and not any(hidden(p) for p in Path(r["path"]).parts)]
     there: set[tuple[str, str]] = set()  # (folder, content) planned this run: a second copy is a duplicate
     for r in rows:
         src = Path(r["path"])

@@ -184,7 +184,7 @@ Four containers, each built with everything it needs (what runs is what was buil
 - `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
   through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
 
-New images are indexed and filed within seconds of arriving; nothing to run. The whole library is rescanned every 10 minutes (a setting) for anything changed outside the app, and the rescan icon at the top right does that now.
+The engine writes new images to `output/.staging`. ComfyShelf watches that folder every second, indexes what lands there and files it into `output/images/<collection>/`, so a new image shows up in the gallery about a second after it is saved. Nothing to run. The whole library is rescanned every 10 minutes (a setting) for anything changed outside the app, and the rescan icon at the top right does that now.
 
 Command line inside the container:
 

@@ -10,6 +10,9 @@ def _list(v: str | None, default: list[str]) -> list[str]:
     return [p.strip() for p in v.split(",") if p.strip()]
 
 
+STAGING = ".staging"  # under output/: the engine writes there, ComfyShelf files from there
+
+
 @dataclass
 class Settings:
     """Where things are (the container's paths and port). What the app does is in prefs.py (the gear)."""
@@ -33,6 +36,11 @@ class Settings:
     @property
     def thumb_dir(self) -> Path:
         return self.data_dir / "thumbs"
+
+    @property
+    def staging_dir(self) -> Path:
+        """Where the engine writes new images (output/.staging): the one folder watched every second."""
+        return self.scan_dirs[0] / STAGING
 
     @property
     def move_dirs(self) -> list[Path]:

@@ -134,7 +134,7 @@ def test_generate_and_preview_endpoints():
     from app import context
     from app import comfy
     from tests.fake_comfy import FakeComfy
-    fc = FakeComfy(TMP / "images" / "output", run_seconds=0.05)
+    fc = FakeComfy(TMP / "images" / ".staging", run_seconds=0.05)
     srv = fc.serve()
     context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
     try:
@@ -326,7 +326,7 @@ def test_live_task_over_websocket():
     from app import workers
     from app.monitor import Monitor
     from tests.fake_comfy import FakeComfy
-    fc = FakeComfy(TMP / "images" / "output", run_seconds=1.6)
+    fc = FakeComfy(TMP / "images" / ".staging", run_seconds=1.6)
     srv, ws = fc.serve(), fc.serve_ws()
     url = f"http://127.0.0.1:{srv.server_address[1]}"
     context.comfy_client = comfy.Client(url, client_id="shelf-test")
@@ -528,7 +528,7 @@ def test_every_route_answers_as_declared():
     from app import comfy, context, shelf
     from tests.fake_comfy import FakeComfy
     from tests.test_queue import graph
-    fc = FakeComfy(TMP / "images" / "output", run_seconds=0.05)
+    fc = FakeComfy(TMP / "images" / ".staging", run_seconds=0.05)
     fc.paused = True
     srv = fc.serve()
     context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
@@ -588,7 +588,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
         make_demo(TMP / "images")
     for k, v in (("library.scan.min_age", 0), ("library.scan.every_minutes", 0), ("gallery.scores.on", False)):
         prefs.put(k, v)
-    fc = FakeComfy(TMP / "images" / "output", run_seconds=0.2)
+    fc = FakeComfy(TMP / "images" / ".staging", run_seconds=0.2)
     srv, ws = fc.serve(), fc.serve_ws()
     url = f"http://127.0.0.1:{srv.server_address[1]}"
     context.comfy_client = comfy.Client(url, client_id="canvas-test")
@@ -627,7 +627,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             out = next(iter(st["outputs"].values()))["images"][0]
             v = c.get("/api/canvas/view", params={"filename": out["filename"], "type": "output"})
             assert v.status_code == 200 and v.content[:4] == b"\x89PNG"
-            jobs_mod.run_now("scan", context.settings)
+            jobs_mod.run_now("watch", context.settings)  # as the app does every second: the staging folder
             made = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             assert c.get(f"/api/canvas/image/{made['id']}").json() == wf  # its canvas, as it was
             bad = json.loads(json.dumps(wf))
@@ -682,7 +682,7 @@ def test_manager_routes_and_applying_through_the_builder(monkeypatch):
     b = ThreadingHTTPServer(("127.0.0.1", 0), Builder)
     threading.Thread(target=b.serve_forever, daemon=True).start()
     monkeypatch.setenv("BUILDER_URL", f"http://127.0.0.1:{b.server_address[1]}")
-    fc = FakeComfy(TMP / "images" / "output")
+    fc = FakeComfy(TMP / "images" / ".staging")
     srv = fc.serve()
     context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
     try:

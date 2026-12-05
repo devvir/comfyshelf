@@ -54,8 +54,8 @@ def run_now(name: str, settings: Settings, **kw):
         return move(kw.get("dry_run", False))
     if name == "scan+move":
         return {"scan": scan(), "move": move()}
-    if name == "watch":  # new arrivals, filed: every few seconds, saying nothing
-        s = scanner.scan(settings.scan_dirs, prefs.now().library.scan.skip, log=quiet, quick=True)
+    if name == "watch":  # the staging folder, every second, saying nothing: what arrived is indexed and filed
+        s = scanner.scan([settings.staging_dir], [], log=quiet, quick=True)
         m = mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age, log=quiet) if s["new"] or s["moved"] else None
         return {"scan": s, "move": m}
     raise ValueError(name)
@@ -66,11 +66,11 @@ def after_scan() -> str:
     return "watch"
 
 
-WATCH_S = 5  # how often new arrivals are looked for
+WATCH_S = 1  # how often the staging folder is looked at (one small folder: cheap)
 
 
 def periodic(settings: Settings):
-    """New arrivals indexed and filed every few seconds; the whole library rescanned every N minutes (the setting,
+    """The staging folder watched every second; the whole library rescanned every N minutes (the setting,
     read as it goes), for what changed outside the app."""
     from .workers import Loop
     last = [0.0]

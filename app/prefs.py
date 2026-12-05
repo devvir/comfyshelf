@@ -158,7 +158,7 @@ class Comfy(Page):
 
 class Scan(Section):
     every_minutes: int = S(10, "Rescan everything every", "int", "minutes; 0: never", ge=0, le=1440)
-    min_age: int = S(5, "Leave files younger than", "int", "seconds", ge=0, le=3600)
+    min_age: int = S(1, "Leave files younger than", "int", "seconds", ge=0, le=3600)
     skip: Names = S([], "Folders to skip", "names", "names, comma separated; hidden ones always")
 
 
