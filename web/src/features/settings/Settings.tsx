@@ -27,7 +27,6 @@ const local = (p: Pref, v: any) => p.kind === 'bool' || p.kind === 'loras' || p.
 
 // what else changes on screen when a setting does
 const APPLY: Record<string, () => void> = {
-  'gallery.sidebar.prompts': () => queryClient.invalidateQueries({ queryKey: ['facets'] }),
   'gallery.scores.star_cuts': () => refresh.images(),
   'comfy.server.url': () => refresh.queue(),
   'gallery.scores.on': () => queryClient.invalidateQueries({ queryKey: ['facets'] }),

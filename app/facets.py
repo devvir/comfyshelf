@@ -179,7 +179,7 @@ def sidebar(c, selected: dict[str, list[str]], starsby: str = "") -> dict:
     al = db.aliases(c)
     for key in KEYS:
         sel = set(selected.get(key, []))
-        lim = prefs.now().gallery.sidebar.prompts if key == "prompt" else SHORT.get(key)
+        lim = 10 if key == "prompt" else SHORT.get(key)
         if key in COLUMNS and lim:  # a column with many values (seeds: one per image): only the few shown are read
             items = _out(al, key, _column(c, key, limit=lim))
             have = {str(o["value"]) for o in items}

@@ -172,11 +172,6 @@ class Library(Page):
     move: Move = section(Move, "Move")
 
 
-class SidebarPrefs(Section):
-    prompts: int = S(10, "Prompts in the sidebar", "int", "before Show all", ge=3, le=100)
-    names_per_category: int = S(10, "Names per category", "int", "before Show all", ge=3, le=100)
-
-
 class Scores(Section):
     on: Bool = S(True, "Automatic scores", "bool")
     threads: int = S(4, "Threads", "int", ge=1, le=64)
@@ -185,7 +180,6 @@ class Scores(Section):
 
 class Gallery(Page):
     model_config = page("Gallery", "gallery")
-    sidebar: SidebarPrefs = section(SidebarPrefs, "Sidebar")
     scores: Scores = section(Scores, "Scores")
 
 

@@ -16,7 +16,6 @@ import { ImportOffer } from './features/manager/ImportOffer';
 import { LabelsDialog } from './features/labels/LabelsDialog';
 import { Settings } from './features/settings/Settings';
 import { AliasDialog } from './features/names/AliasDialog';
-import { ListModal } from './features/gallery/ListModal';
 import './features/shell/keys';
 import s from './App.module.css';
 
@@ -40,7 +39,6 @@ export function App() {
       <ErrorBoundary name="Collection & tags"><LabelsDialog /></ErrorBoundary>
       <ErrorBoundary name="Settings"><Settings /></ErrorBoundary>
       <AliasDialog />
-      <ListModal />
       <ContextMenuHost />
       <ConfirmHost />
     </div>

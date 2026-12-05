@@ -210,7 +210,6 @@ def statements(sql: str) -> list[str]:
 _PREF_PATHS = {  # the settings as named before they had pages and sections (prefs.py)
     "comfy_url": "comfy.server.url", "auto_scan_minutes": "library.scan.every_minutes", "min_age_seconds": "library.scan.min_age",
     "exclude_dirs": "library.scan.skip", "auto_move": "library.move.after_scan", "sorted_subdir": "library.move.folder",
-    "sidebar_prompts": "gallery.sidebar.prompts", "category_names": "gallery.sidebar.names_per_category",
     "scores": "gallery.scores.on", "score_threads": "gallery.scores.threads", "star_cuts": "gallery.scores.star_cuts",
     "gen_random_count": "new_task.seeds.random_count", "gen_range": "new_task.seeds.range",
     "enhance_model": "enhance.model.model", "enhance_loras": "enhance.sampling.loras", "enhance_sampler": "enhance.sampling.sampler",

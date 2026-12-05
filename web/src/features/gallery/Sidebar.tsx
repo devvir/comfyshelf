@@ -8,7 +8,7 @@ import { num } from '../../lib/format';
 import { filterQuery, useUi } from '../../store/ui';
 import { PickFilter, Segmented, TextField, Tip, toast, type PickOption } from '../../ui';
 import { seedsOk, tidySeeds } from '../../lib/seeds';
-import { FilterEntry } from './FilterItems';
+import { Chip } from './FilterItems';
 import { clearSel, setSel } from './selection';
 import s from './Sidebar.module.css';
 
@@ -75,7 +75,7 @@ function Section({ k, F }: { k: string; F: Facets }) {
         <button className={s.clear} onClick={() => clearSel(k)}>clear</button>
       </h3>
       <div className={s.chips} data-list={k}>
-        {f.items.length ? f.items.map(o => <FilterEntry key={String(o.value)} k={k} o={o} />) : <small className="muted">nothing yet</small>}
+        {f.items.length ? f.items.map(o => <Chip key={String(o.value)} k={k} o={o} />) : <small className="muted">nothing yet</small>}
       </div>
       {k === 'stars' && sc && (sc.status || sc.done < sc.of) &&
         <Tip label={sc.status || 'Automatic scores'}><small className={`${s.note} muted`}>{sc.status.startsWith('error') ? 'Scoring failed' : sc.status ? 'Scorer loading…' : `Scored ${sc.done}/${sc.of}`}</small></Tip>}

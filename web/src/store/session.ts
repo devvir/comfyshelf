@@ -19,7 +19,6 @@ interface Session {
   labels: Card[] | null;     // their collection and tags being set (features/labels)
   settings: boolean;
   alias: AliasRequest | null;
-  list: { key: string; unnamed: boolean } | null;  // a filter's "All values" window
   log: boolean;
   preview: { open: boolean; closedByUser: boolean };
   set: (p: Partial<Session>) => void;
@@ -27,14 +26,14 @@ interface Session {
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), anchor: null, current: null, detail: null,
-  gen: null, enhance: null, compare: null, labels: null, settings: false, alias: null, list: null, log: false,
+  gen: null, enhance: null, compare: null, labels: null, settings: false, alias: null, log: false,
   preview: { open: false, closedByUser: false },
   set: p => set(p),
 }));
 export const session = () => useSession.getState();
 
 /** A window is open over the page: the page's own keys stay quiet. */
-export const windowOpen = (s = session()) => !!(s.gen || s.enhance || s.settings || s.alias || s.list);
+export const windowOpen = (s = session()) => !!(s.gen || s.enhance || s.settings || s.alias);
 
 export function openPreview() { session().set({ preview: { open: true, closedByUser: false } }); }
 export function closePreview() { session().set({ preview: { open: false, closedByUser: true } }); }

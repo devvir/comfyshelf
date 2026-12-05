@@ -438,8 +438,8 @@ def _prefs(c, ids):
     c.put("/api/prefs", json={"key": "comfy.server.url", "value": "http://10.0.0.9:8188/"})
     assert context.comfy_client.url == "http://10.0.0.9:8188" and context.monitor.ws_url.startswith("ws://10.0.0.9:8188/ws")
     c.put("/api/prefs", json={"key": "comfy.server.url", "value": was})
-    assert c.put("/api/prefs", json={"key": "gallery.sidebar.prompts", "value": 3}).json()["value"] == 3
-    c.put("/api/prefs", json={"key": "gallery.sidebar.prompts"})
+    assert c.put("/api/prefs", json={"key": "gallery.scores.threads", "value": 3}).json()["value"] == 3
+    c.put("/api/prefs", json={"key": "gallery.scores.threads"})
 
 
 def _seeds(c):
