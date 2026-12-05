@@ -881,7 +881,24 @@ def test_bringing_in_another_comfyuis_queue():
                     break
                 time.sleep(0.05)
             assert (st["added"], st["skipped"]) == (0, 3) and len(here.received) == 3  # once
+            queue_import._brought = None  # the app restarted: still once
+            c.post("/api/manager/queue-import", json={"url": url, "source": "manager"})
+            for _ in range(100):
+                st = c.get("/api/manager/queue-import/state").json()
+                if not st["running"]:
+                    break
+                time.sleep(0.05)
+            assert st["skipped"] == 3 and len(here.received) == 3
+            queue_import._brought = set()  # brought by an earlier version (ids not kept): still waiting here, still once
+            c.post("/api/manager/queue-import", json={"url": url, "source": "manager"})
+            for _ in range(100):
+                st = c.get("/api/manager/queue-import/state").json()
+                if not st["running"]:
+                    break
+                time.sleep(0.05)
+            assert st["skipped"] == 3 and len(here.received) == 3
             assert c.get("/api/manager/queue-import", params={"url": "http://127.0.0.1:1"}).status_code == 400
     finally:
         s1.shutdown(); s2.shutdown()
-        queue_import._brought.clear()
+        queue_import._brought = set()
+        queue_import._keep()
