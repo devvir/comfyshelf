@@ -42,14 +42,14 @@ export function PickFilter({ label, picked, onChange, options, onQuery, labelOf 
   };
   return <section className={s.root}>
     <h3 className={s.h}>{label}<span className={s.sp} />{picked.length > 0 && <button className={s.clear} onClick={() => onChange([])}>clear</button>}</h3>
+    {/* the tooltip on a plain wrapper: on the target itself it would replace the combobox's key handling */}
+    <Tooltip label={TIP} openDelay={600} position="top-start"><div>
     <Combobox store={combo} onOptionSubmit={take} withinPortal={false} keepMounted={false}>
       <Combobox.Target>
-        <Tooltip label={TIP} openDelay={600} position="top-start">
-          <TextInput size="xs" placeholder={placeholder} value={q} aria-label={`Search ${label.toLowerCase()}`} autoComplete="off"
-            onChange={e => { setQ(e.currentTarget.value); combo.openDropdown(); combo.updateSelectedOptionIndex(); }}
-            onFocus={() => combo.openDropdown()} onClick={() => combo.openDropdown()} onBlur={() => combo.closeDropdown()}
-            onKeyDown={e => { add.current = e.ctrlKey || e.metaKey; if (e.key === 'Escape') { setQ(''); combo.closeDropdown(); } }} />
-        </Tooltip>
+        <TextInput size="xs" placeholder={placeholder} value={q} aria-label={`Search ${label.toLowerCase()}`} autoComplete="off"
+          onChange={e => { setQ(e.currentTarget.value); combo.openDropdown(); combo.updateSelectedOptionIndex(); }}
+          onFocus={() => combo.openDropdown()} onClick={() => combo.openDropdown()} onBlur={() => combo.closeDropdown()}
+          onKeyDown={e => { add.current = e.ctrlKey || e.metaKey; if (e.key === 'Escape') { setQ(''); combo.closeDropdown(); } }} />
       </Combobox.Target>
       <Combobox.Dropdown className={s.drop}>
         <Combobox.Options>
@@ -60,6 +60,7 @@ export function PickFilter({ label, picked, onChange, options, onQuery, labelOf 
         </Combobox.Options>
       </Combobox.Dropdown>
     </Combobox>
+    </div></Tooltip>
     {picked.length > 0 && <div className={s.pills}>
       {picked.map(v => <span key={v} className={s.pill}><span className={s.pillText}>{labelOf(v)}</span>
         <button type="button" aria-label={`Remove ${labelOf(v)}`} onClick={() => onChange(picked.filter(x => x !== v))}>×</button></span>)}

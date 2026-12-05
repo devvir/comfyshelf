@@ -35,6 +35,11 @@ test('a filter narrows the gallery, clear brings it back; click replaces, Ctrl+c
   await expect(page.getByText('16 images')).toBeVisible();
   await side.getByRole('button', { name: /Remove juggernautXL/ }).click();  // the pill's ×
   await expect(page.getByText('28 images')).toBeVisible();
+  await model.fill('cyber');  // keyboard only: arrow to a match, Enter picks it
+  await expect(side.getByRole('option', { name: /cyberrealisticXL_v60/ })).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('12 images')).toBeVisible();
 });
 
 test('the card menu, and its submenus open beside it', async ({ page }) => {
