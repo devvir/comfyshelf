@@ -16,6 +16,7 @@ import { close, download, openFile, openImage, openNew, openSaved, pickFile, run
 import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleMode } from './menus';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
+import { PhoneGate } from './PhoneGate';
 import { MissingBar } from './Missing';
 import { Templates } from './Templates';
 import { canvas, commit, edit, graph, prepared, redo, undo, switchTab, useCanvas, useGraph, useTabs } from './store';
@@ -350,9 +351,9 @@ function Strip() {
 
 export function CanvasView() {
   useKeys();
-  return <ReactFlowProvider>
+  return <PhoneGate><ReactFlowProvider>
     <TabView flush tools={<Tools />} strip={<Strip />}><Flow /></TabView>
     <NodeSearch />
     <TemplatesHost />
-  </ReactFlowProvider>;
+  </ReactFlowProvider></PhoneGate>;
 }

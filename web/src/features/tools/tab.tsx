@@ -5,4 +5,4 @@ import { ToolsView } from './ToolsView';
 /** What a tool wants looked at, on the tab (each tool's alert, if it has one). */
 const Alerts = () => <>{TOOLS.map(t => t.Alert && <t.Alert key={t.id} />)}</>;
 
-export const tab: TabDef = { id: 'tools', label: 'Tools', order: 40, View: ToolsView, Badge: Alerts };
+export const tab: TabDef = { id: 'tools', label: 'Tools', icon: 'tools', order: 40, View: ToolsView, Badge: Alerts };

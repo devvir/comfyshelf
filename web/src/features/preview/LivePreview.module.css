@@ -20,3 +20,8 @@
   background: var(--cs-gloss), #171b22; border: 1px solid #323946; box-shadow: 0 6px 18px rgba(0,0,0,.5);
 }
 .pill[data-busy] { border-color: var(--cs-acc); color: var(--cs-acc); box-shadow: 0 0 14px rgba(255, 178, 36, .25); }
+
+@media (max-width: 48em) {  /* above the tab bar; out of the way while the selection bar shows */
+  .pv, .pill { bottom: calc(72px + env(safe-area-inset-bottom)); right: 10px; }
+  :global(body[data-selection]) .pv, :global(body[data-selection]) .pill { display: none; }
+}

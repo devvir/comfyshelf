@@ -27,3 +27,11 @@
 .busy { color: var(--cs-acc) !important; }
 .spin svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* a phone: the brand and the tools; the tabs are in the bar along the bottom (TabBar) */
+@media (max-width: 48em) {
+  .header { padding: 6px 10px; gap: 8px; }
+  .tabs { display: none; }
+  .brand { font-size: 16px; }
+  .job { font-size: 12px; }
+}

@@ -8,4 +8,9 @@
 .nav { position: absolute; top: 10px; left: 10px; z-index: 2; }
 .meta { overflow: auto; padding: 14px 16px 30px; scrollbar-gutter: stable; }
 .graph summary { cursor: pointer; color: var(--cs-muted); margin-top: 14px; }
-@media (max-width: 800px) { .panel { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: 55vh auto; } .edge { display: none; } }
+/* a phone: the whole screen, the picture above its details */
+@media (max-width: 48em) {
+  .panel { position: fixed; inset: 0; width: auto; max-width: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: 50dvh 0 auto; box-shadow: none; border: 0; }
+  .edge { display: none; }
+  .meta { padding: 12px 14px 40px; }
+}

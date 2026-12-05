@@ -7,7 +7,8 @@ import { AXES, MAX_AXES, axisLabel } from '../../lib/compare';
 import { shortHash } from '../../lib/format';
 import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
-import { Button, Dropdown, GhostButton, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, Tip, ToolbarField, copy, showMenuAt } from '../../ui';
+import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, Tip, ToolbarField, copy, showMenuAt, usePhone } from '../../ui';
+import { useSession } from '../../store/session';
 import { pageSize, useGalleryPage } from './useGallery';
 import { setFilters } from './actions';
 import s from './Toolbar.module.css';
@@ -34,13 +35,13 @@ function AxisPicker({ isX }: { isX: boolean }) {
  * unfolds onto a grid, the first field across and the second down. */
 const MAX_Z = 2;
 function ZPicker() {
-  const z = useUi(u => u.z), x = useUi(u => u.x), y = useUi(u => u.y), mode = useUi(u => u.mode);
+  const z = useUi(u => u.z), x = useUi(u => u.x), y = useUi(u => u.y), mode = useUi(u => u.mode), phone = usePhone();
   const taken = mode === 'compare' ? [...x, ...y] : [];
   const toggle = (v: string) => {
     const next = z.includes(v) ? z.filter(a => a !== v) : z.length < MAX_Z ? [...z, v] : z;
     setAxes(x, y, next);  // kept with the prompt's axes in Compare
   };
-  return <OrderedPicker options={AXES.filter(([v]) => !taken.includes(v))} value={z} onToggle={toggle} label={z.length ? axisLabel(z) : 'none'}
+  return <OrderedPicker options={AXES.filter(([v]) => !taken.includes(v))} value={z} onToggle={toggle} label={z.length ? axisLabel(z) : phone ? 'Stack by' : 'none'}
     tip="Variations of one picture stack into one card" note={`Up to ${MAX_Z}: the first across, the second down`} />;
 }
 
@@ -100,25 +101,47 @@ export function Pager({ total, size }: { total: number; size: number }) {
   return <PagerUi label={<>page {page + 1} of {pages} <small>({a}–{b})</small></>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => turnPage(-1)} onNext={() => turnPage(1)} keys="Ctrl+← / →" />;
 }
 
+/** A phone: the filters (a sheet) and Select mode (a tap picks), in place of the sidebar and Ctrl+click. */
+function PhoneTools() {
+  const n = useUi(u => Object.keys(u.f).length + (u.q ? 1 : 0) + (u.made ? 1 : 0)), selecting = useSession(x => x.selecting);
+  return <>
+    <Button size="compact-sm" leftSection={<Icon name="filter" size={14} />} onClick={() => useSession.getState().set({ filters: true })}>Filters{n ? ` (${n})` : ''}</Button>
+    <Button size="compact-sm" tone={selecting ? 'primary' : undefined} leftSection={<Icon name="select" size={14} />} title="A tap picks a card"
+      onClick={() => useSession.getState().set({ selecting: !selecting, ...(selecting ? { picked: new Set() } : {}) })}>Select</Button>
+  </>;
+}
+
 export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: string | null; total: number; size: number }) {
   const mode = useUi(u => u.mode), group = useUi(u => u.group), sort = useUi(u => u.sort), thumb = useUi(u => u.thumb), set = useUi(u => u.set);
   const [t, setT] = useState(thumb);
+  const phone = usePhone();
+  const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} value={group} onChange={v => set({ group: v })}
+    data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...AXES.map(([value, label]) => ({ value, label }))]} />;
+  const sortBy = <Dropdown size="xs" w={phone ? 92 : 100} value={sort} onChange={v => set({ sort: v || 'new' })} data={SORTS.map(([value, label]) => ({ value, label }))} />;
+  const modeSeg = <Segmented size={phone ? 'xs' : 'sm'} value={mode} onChange={v => focusOn({ mode: v })} data={[['gallery', 'Gallery'], ['compare', 'Compare']]} />;
+  const axes = mode === 'compare'
+    ? <Group gap={6}><Text size="sm">Compare</Text><AxisPicker isX /><Text size="sm">across</Text><AxisPicker isX={false} /></Group>
+    : phone ? groupBy : <ToolbarField label="Group by">{groupBy}</ToolbarField>;
+  const count = <Text size="sm" c="dimmed"><b className={s.total}>{total}</b> images</Text>;
+  if (phone) return (  // three rows: what to show, how to arrange it, where in it
+    <div className={s.phone}>
+      <Group gap={6} wrap="nowrap"><PhoneTools />{modeSeg}</Group>
+      <Group gap={6} wrap="wrap">{axes}<ZPicker /><LayerBar />{sortBy}</Group>
+      <Group gap={6} wrap="wrap"><PromptNav nav={nav} focus={focus} /><ActiveLabels /><span className={s.sp} />{count}<Pager total={total} size={size} /></Group>
+    </div>
+  );
   return (
     <Group gap="md" className={s.tools} wrap="wrap">
-      <Segmented size="sm" value={mode} onChange={v => focusOn({ mode: v })} data={[['gallery', 'Gallery'], ['compare', 'Compare']]} />
-      {mode === 'compare'
-        ? <Group gap={6}><Text size="sm">Compare</Text><AxisPicker isX /><Text size="sm">across</Text><AxisPicker isX={false} /></Group>
-        : <ToolbarField label="Group by"><Dropdown size="xs" w={120} value={group} onChange={v => set({ group: v })}
-            data={[{ value: '', label: 'none' }, ...AXES.map(([value, label]) => ({ value, label }))]} /></ToolbarField>}
+      {modeSeg}
+      {axes}
       <ToolbarField label="Stack by"><ZPicker /></ToolbarField>
       <LayerBar />
       <PromptNav nav={nav} focus={focus} />
       <ActiveLabels />
       <span className={s.sp} />
-      <Text size="sm" c="dimmed"><b className={s.total}>{total}</b> images</Text>
+      {count}
       <Pager total={total} size={size} />
-      <ToolbarField label="Sort"><Dropdown size="xs" w={100} value={sort} onChange={v => set({ sort: v || 'new' })}
-        data={SORTS.map(([value, label]) => ({ value, label }))} /></ToolbarField>
+      <ToolbarField label="Sort">{sortBy}</ToolbarField>
       <ToolbarField label="Size"><Slider w={110} min={120} max={420} step={20} value={t} onChange={v => { setT(v); set({ thumb: v }); }} /></ToolbarField>
     </Group>
   );

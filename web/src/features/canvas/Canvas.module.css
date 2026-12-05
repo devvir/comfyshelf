@@ -79,3 +79,8 @@
 .templateBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .templateTags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: auto; }
+
+/* a phone (PhoneGate) */
+.gate { flex: 1; padding: 32px 24px; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.gate h2 { margin: 0; font-size: 20px; }
+.gate p { margin: 0; color: var(--cs-muted); line-height: 1.5; }

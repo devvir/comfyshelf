@@ -13,4 +13,4 @@ function QueueCount() {
     <Count>{q}</Count></Tip> : null;
 }
 
-export const tab: TabDef = { id: 'queue', label: 'Queue', order: 30, View: QueueView, Badge: QueueCount };
+export const tab: TabDef = { id: 'queue', label: 'Queue', icon: 'queue', order: 30, View: QueueView, Badge: QueueCount };

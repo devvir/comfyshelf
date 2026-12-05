@@ -9,7 +9,7 @@ import { num, dateTime, shortHash } from '../../lib/format';
 import { useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
-  AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Tag, TextBlock, Zoomable, clamp, copy, toast,
+  AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Tag, TextBlock, Zoomable, clamp, copy, toast, usePhone,
   toastError, type KeyValue,
 } from '../../ui';
 import { axisLabel } from '../../lib/compare';
@@ -139,7 +139,7 @@ function TaskMeta({ id }: { id: string }) {
 
 export function DetailPanel() {
   const target = useSession(x => x.detail), set = useSession(x => x.set);
-  const dw = useUi(u => u.dw), mw = useUi(u => u.mw), setUi = useUi(u => u.set);
+  const dw = useUi(u => u.dw), mw = useUi(u => u.mw), setUi = useUi(u => u.set), phone = usePhone();
   const imageId = target?.kind === 'image' ? target.id : null;
   const { data: d } = useImage(imageId);
   const items = useGalleryPage(p => p.items);
@@ -161,7 +161,7 @@ export function DetailPanel() {
   const width = Math.min(dw, Math.max(560, innerWidth - ROOM)), metaW = clamp(mw, 240, width - 240);  // the tab beside it keeps some room
   const src = target.kind === 'task' ? preview : d ? d.file : null;  // the previous image until the next one is read
   return (
-    <aside ref={panel} className={s.panel} aria-label="Image details" style={{ width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
+    <aside ref={panel} className={s.panel} aria-label="Image details" style={phone ? undefined : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, Math.max(560, innerWidth - ROOM)) })} reset={980} sign={-1} />
       <Zoomable ref={zoom} src={src} className={s.img} imgStyle={{ maxHeight: '100vh' }}
         onDoubleClick={e => { if ((e.target as Element).closest('[data-nozoom]')) return; set({ gen: target.kind === 'task' ? { task: target.id } : { image: target.id } }); }}
@@ -178,7 +178,7 @@ export function DetailPanel() {
           <Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button>
         </Group>
       </Zoomable>
-      <Resizer label="Resize details" get={() => metaW} set={w => setUi({ mw: clamp(w, 240, width - 240) })} reset={340} sign={-1} />
+      {phone ? <div /> : <Resizer label="Resize details" get={() => metaW} set={w => setUi({ mw: clamp(w, 240, width - 240) })} reset={340} sign={-1} />}
       <div className={s.meta}>{target.kind === 'task' ? <TaskMeta id={target.id} /> : d && card ? <ImageMeta d={d} card={card} /> : <Text c="dimmed">Loading…</Text>}</div>
     </aside>
   );

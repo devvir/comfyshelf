@@ -28,6 +28,10 @@ output/images/<collection>/<hash>.png      (videos/ and 3d/ the same way)
 
 `<hash>` is the first 16 characters of the file's sha256 (`-2` after it in the rare case of a different file with the same start). No model, LoRA or settings in paths: those are in the database, and filters find them. A second copy of a file already there goes to `output/.trash/duplicates/`. Changing a collection moves its images at once. Only files outside `output/images|videos|3d` are filed after a scan; filed ones stay where they are.
 
+## On a phone
+
+The page lays itself out for a narrow screen. The tabs sit along the bottom. In the gallery, **Filters** opens the filters as a sheet, and **Select** turns a tap into picking (in place of Ctrl+click); a long press on an image opens its menu (in place of a right click). Images show two across. The side panel and every window fill the screen. A stack unfolds on a long press and pins on a tap. The canvas needs a large screen: the tab says so and offers to open it anyway.
+
 ## New jobs in ComfyUI
 
 From any image (double-click, right-click, or the side panel), any prompt (right-click in the filters: it uses its newest image) or the running task (live preview), **New task** queues new images in ComfyUI:

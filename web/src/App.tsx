@@ -5,8 +5,9 @@ import { TOOLS } from './app/tools';
 import { goTool } from './app/nav';
 import { useEffect } from 'react';
 import { Header } from './features/shell/Header';
+import { TabBar } from './features/shell/TabBar';
 import { LogDrawer } from './features/shell/LogDrawer';
-import { ConfirmHost, ContextMenuHost, ErrorBoundary } from './ui';
+import { ConfirmHost, ContextMenuHost, ErrorBoundary, usePhone } from './ui';
 import { DetailPanel } from './features/detail/DetailPanel';
 import { LivePreview } from './features/preview/LivePreview';
 import { NewTask } from './features/gen/NewTask';
@@ -22,14 +23,15 @@ import s from './App.module.css';
 export function App() {
   const id = useUi(u => u.tab);
   useEffect(() => { if (!TABS.some(t => t.id === id) && TOOLS.some(t => t.id === id)) goTool(id); }, [id]);  // a tab that became a tool
-  const tab = tabOf(id);
+  const tab = tabOf(id), phone = usePhone();
   return (
-    <div className={s.app}>
+    <div className={s.app} data-phone={phone || undefined}>
       <Header />
       <main className={s.main}>
         <ErrorBoundary key={tab.id} name="This tab"><tab.View /></ErrorBoundary>
         <ErrorBoundary name="The side panel"><DetailPanel /></ErrorBoundary>
       </main>
+      {phone && <TabBar />}
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>
       <LogDrawer />
       <ErrorBoundary name="New task"><NewTask /></ErrorBoundary>

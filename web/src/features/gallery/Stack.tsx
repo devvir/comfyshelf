@@ -60,7 +60,7 @@ export const Stack = memo(function Stack({ st, layers, layer, index }: { st: Sta
     return <div className={s.layer} data-where={hit.where}>{draw(hit.card, tagOf(hit.card))}{hit.where !== 'here' && <span className={s.none}>none at {layer}</span>}</div>;
   }
   const open = !!at && !anyPinned;
-  return <div ref={root} className={s.stack} data-open={open || undefined}
+  return <div ref={root} className={s.stack} data-stack data-open={open || undefined}
     onPointerEnter={e => { if (e.pointerType === 'mouse' && !open && !anyPinned) arm(); }}
     onPointerLeave={() => (open ? leave() : disarm())}
     onPointerDown={e => { if (e.pointerType !== 'mouse' && !open && !anyPinned) arm(); }}  // a long press

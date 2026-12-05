@@ -1,10 +1,13 @@
 // The tabs: each feature that is a tab has a tab.tsx exporting `tab` (a TabDef), found here by its file name.
 // A new tab is one new file (features/<name>/tab.tsx); nothing else changes.
 import type { ComponentType } from 'react';
+import type { IconName } from '../ui';
 
 export interface TabDef {
   id: string;
   label: string;
+  /** On a phone's tab bar. */
+  icon: IconName;
   /** Left to right, smallest first. */
   order: number;
   View: ComponentType;

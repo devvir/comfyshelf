@@ -56,6 +56,7 @@ const DBL_MS = 250;
 export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; detail: number }) {
   const s = session(), items = galleryItems(), it = items[i];
   if (!it) return;
+  if (s.selecting) e = { ...e, ctrlKey: true, shiftKey: false };  // Select mode (a phone): a tap picks, like Ctrl+click
   if (!s.detail) setCurrent(i);
   if (e.shiftKey && s.anchor != null) {
     const picked = e.ctrlKey || e.metaKey ? new Set(s.picked) : new Set<number>();

@@ -1,13 +1,11 @@
 // Pages beside a list of their names: a sidebar on a wide screen, tabs across the top on a phone. Fixed
 // height, so switching pages moves nothing; a long page scrolls inside.
 import { Tabs } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { Icon, type IconName } from '../atoms';
+import { usePhone } from '../phone';
 import s from './SidebarLayout.module.css';
 
 export interface SidebarPage { key: string; label: string; icon?: IconName; content: React.ReactNode }
-
-export const usePhone = () => !!useMediaQuery('(max-width: 48em)');
 
 export function SidebarLayout({ pages, value, onChange }: { pages: SidebarPage[]; value: string | null; onChange: (key: string) => void }) {
   const phone = usePhone();

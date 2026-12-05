@@ -1,2 +1,3 @@
 .app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+.app[data-phone] { grid-template-rows: auto 1fr auto; }  /* the tab bar along the bottom */
 .main { min-height: 0; display: flex; overflow: hidden; }
