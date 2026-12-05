@@ -31,6 +31,12 @@ export async function close(id: number) {
 export const openNew = () => tryOpen(async () => empty(), null);
 export const openSaved = (path: string) => tryOpen(() => ok(client.GET('/api/canvas/workflow', { params: { query: { path } } })), path);
 export const openImage = (iid: number) => tryOpen(() => ok(client.GET('/api/canvas/image/{iid}', { params: { path: { iid } } })), null);
+/** A queued, running or finished job's workflow (its layout when the canvas queued it). */
+export const openJob = (pid: string) => tryOpen(async () => {
+  const r = await fetch(`/api/queue/${pid}/workflow/job.json`);
+  if (!r.ok) throw new Error('That job is no longer in the queue.');
+  return ok(client.POST('/api/canvas/open', { body: { data: await r.json() } }));
+}, null);
 /** A template on the canvas; what it needs that's missing (models, nodes) offered at once. */
 export const openTemplate = async (path: string, _title?: string) => {
   await tryOpen(async () => {

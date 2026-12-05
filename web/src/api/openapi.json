@@ -3604,6 +3604,14 @@
       "title": "Inherit",
       "type": "array"
      },
+     "jobs": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Jobs",
+      "type": "array"
+     },
      "prompts": {
       "default": [],
       "items": {

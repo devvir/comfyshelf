@@ -11,32 +11,36 @@ import { Button, Dialog, FormRow, Hint, Segmented, Suggest, TagsField, toast, to
 type Scope = 'prompt' | 'images';
 const close = () => useSession.getState().set({ labels: null });
 export const editLabels = (images: Card[]) => useSession.getState().set({ labels: images });
+/** Queued jobs: their prompts' collection and tags (the prompts recorded now if their images don't exist yet). */
+export const editJobLabels = (jobs: string[], collection?: string | null, tags?: string[]) => useSession.getState().set({ labels: { jobs, collection, tags } });
 
 export function LabelsDialog() {
-  const its = useSession(x => x.labels);
+  const target = useSession(x => x.labels);
   const { data } = useLabels();
   const [scope, setScope] = useState<Scope>('prompt'), [coll, setColl] = useState(''), [tags, setTags] = useState<string[]>([]);
-  const prompts = [...new Set((its ?? []).map(i => i.prompt_hash).filter((h): h is string => !!h))];
-  const own = (its ?? []).some(i => i.own_collection || i.own_tags);
+  const jobs = target && !Array.isArray(target) ? target : null, its = Array.isArray(target) ? target : [];
+  const prompts = [...new Set(its.map(i => i.prompt_hash).filter((h): h is string => !!h))];
+  const own = its.some(i => i.own_collection || i.own_tags);
   useEffect(() => {
-    if (!its?.length) return;
+    if (!target) return;
+    if (jobs) { setScope('prompt'); setColl(jobs.collection ?? ''); setTags(jobs.tags ?? []); return; }
     const first = its[0];
     setScope(own || !prompts.length ? 'images' : 'prompt');
     setColl(first.collection === 'default' ? '' : first.collection ?? ''); setTags(first.tags ?? []);
-  }, [its]);  // eslint-disable-line react-hooks/exhaustive-deps
-  if (!its?.length) return null;
+  }, [target]);  // eslint-disable-line react-hooks/exhaustive-deps
+  if (!target || (!jobs && !its.length)) return null;
   const save = async (body: Record<string, unknown>) => {
     try {
-      await ok(client.PUT('/api/labels', { body: scope === 'prompt' ? { prompts, ...body } : { images: its.map(i => i.id), ...body } }));
-      refresh.images(); close(); toast('Saved');
+      await ok(client.PUT('/api/labels', { body: jobs ? { jobs: jobs.jobs, ...body } : scope === 'prompt' ? { prompts, ...body } : { images: its.map(i => i.id), ...body } }));
+      refresh.images(); refresh.queue(); close(); toast('Saved');
     } catch (e) { toastError(e); }
   };
-  const n = its.length;
-  return <Dialog opened onClose={close} title="Collection & tags" subtitle={`${n} image${n === 1 ? '' : 's'}`} size={560}>
-    <FormRow label="For">
+  const n = jobs ? jobs.jobs.length : its.length;
+  return <Dialog opened onClose={close} title="Collection & tags" subtitle={jobs ? `${n} job${n === 1 ? '' : 's'}: their prompts` : `${n} image${n === 1 ? '' : 's'}`} size={560}>
+    {!jobs && <FormRow label="For">
       <Segmented<Scope> data={[{ value: 'prompt', label: prompts.length > 1 ? `Their ${prompts.length} prompts` : 'Its prompt', disabled: !prompts.length },
         ['images', n === 1 ? 'This image' : 'These images']]} value={scope} onChange={setScope} />
-    </FormRow>
+    </FormRow>}
     <FormRow label="Collection" hint="Use / for subfolders">
       <Suggest placeholder="default" value={coll} onChange={setColl} data={data?.collections.map(c => c.name).filter(c => c !== 'default') ?? []} aria-label="Collection" />
     </FormRow>

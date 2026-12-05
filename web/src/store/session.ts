@@ -16,7 +16,7 @@ interface Session {
   gen: GenSource | null;
   enhance: EnhanceRequest | null;
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)
-  labels: Card[] | null;     // their collection and tags being set (features/labels)
+  labels: Card[] | { jobs: string[]; collection?: string | null; tags?: string[] } | null;  // images, or queued jobs, their collection and tags being set (features/labels)
   settings: boolean;
   alias: AliasRequest | null;
   log: boolean;

@@ -18,6 +18,7 @@ def overview():
 
 class LabelsIn(BaseModel):
     prompts: list[str] = []     # prompt hashes: their collection and tags
+    jobs: list[str] = []        # queued jobs: their prompts' (recorded now if not seen yet)
     images: list[int] = []      # images: their own (over their prompt's)
     collection: str | None = None
     tags: list[str] | None = None
@@ -30,9 +31,12 @@ def set_labels(body: LabelsIn):
     given = body.model_fields_set
     coll = body.collection if "collection" in given else ...
     tags = body.tags if "tags" in given else ...
-    if not body.prompts and not body.images:
-        raise HTTPException(400, "prompts or images")
+    if not body.prompts and not body.images and not body.jobs:
+        raise HTTPException(400, "prompts, jobs or images")
     c = db.connect()
+    if body.jobs:
+        from .. import queue
+        body.prompts = sorted({*body.prompts, *queue.prompts_of(c, body.jobs)})
     moved: list[int] = []  # images whose collection changes: moved to it now
     if body.prompts:
         labels.set_prompts(c, body.prompts, coll, tags)

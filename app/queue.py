@@ -227,9 +227,9 @@ def cancel(c, client: comfy.Client, ids: list[str]) -> dict:
     return jobqueue.cancel(c, client, ids)
 
 
-def name_prompts(c, ids: list[str], alias: str) -> dict:
-    """Name the prompts of some jobs before their images exist: a prompt not seen yet is recorded now
-    (its full text, from the job), and its images get the name when they arrive."""
+def prompts_of(c, ids: list[str]) -> list[str]:
+    """The prompts of some jobs, recorded now when not seen yet (their full text, from the job), so a collection
+    or tags set on them before their images exist are there when the images arrive. Their hashes."""
     hashes = set()
     for pid in ids:
         try:
@@ -239,6 +239,13 @@ def name_prompts(c, ids: list[str], alias: str) -> dict:
         if meta.get("prompt_hash"):
             db.remember_prompt(c, meta)
             hashes.add(meta["prompt_hash"])
+    c.commit()
+    return sorted(hashes)
+
+
+def name_prompts(c, ids: list[str], alias: str) -> dict:
+    """Name the prompts of some jobs before their images exist (the name is the collection)."""
+    hashes = prompts_of(c, ids)
     name = naming.clean_alias(alias)
     c.executemany("UPDATE prompts SET alias=? WHERE hash=?", [(name, h) for h in hashes])
     c.commit()

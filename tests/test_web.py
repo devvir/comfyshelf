@@ -592,6 +592,7 @@ def test_every_route_answers_as_declared():
             assert [j["id"] for j in q["pending"]] == pids
             assert ok(c.post("/api/queue/move", json={"ids": [pids[2]], "to": "top"}))["moved"] == 1
             ok(c.post("/api/queue/name", json={"ids": [pids[0]], "alias": "contract"}))
+            ok(c.put("/api/labels", json={"jobs": [pids[1]], "collection": "night", "tags": ["dark"]}))  # a job: its prompt's, recorded now
             assert ok(c.get(f"/api/queue/{pids[0]}/workflow/x.json"))
             ok(c.get(f"/api/comfy/task/{pids[0]}"))
             ok(c.get("/api/comfy/status"))

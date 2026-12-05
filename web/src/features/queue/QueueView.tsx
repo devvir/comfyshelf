@@ -9,6 +9,9 @@ import { refresh, useQueue, useStatus } from '../../api/queries';
 import type { QueueData, QueueJob } from '../../api/types';
 import { at, dur } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
+import { openJob } from '../canvas/actions';
+import { editJobLabels } from '../labels/LabelsDialog';
+import { taskMenu } from '../preview/comfy';
 import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
@@ -38,13 +41,15 @@ function Details({ j }: { j: QueueJob }) {
     <div className="muted">{[j.family_label, j.denoise != null && j.denoise !== 1 && `denoise ${j.denoise}`, j.guidance != null && `guidance ${j.guidance}`,
       j.shift != null && `shift ${j.shift}`, j.source, j.id].filter(Boolean).join(' · ')}</div>
     <Group gap={6} mt={4}><Button size="compact-sm" onClick={() => session().set({ gen: { task: j.id } })}>New task...</Button>
-      <Button size="compact-sm" onClick={() => nameJobs(qState.data!, [j.id])}>{j.prompt_alias ? 'Rename' : 'Name'} prompt...</Button></Group>
+      <Button size="compact-sm" onClick={() => editJobLabels([j.id], j.prompt_alias)}>Collection & tags...</Button>
+      <Button size="compact-sm" onClick={() => openJob(j.id)}>Open in canvas</Button></Group>
   </div>;
 }
 
 function Running({ j }: { j: QueueJob }) {
   const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && j.elapsed ? Math.min(99, 100 * j.elapsed / j.estimate) : 0;
-  return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}>
+  return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
+    onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false, j.prompt_alias); }}>
     <Group gap="sm" wrap="nowrap">
       <b className="acc">Running</b><span className={s.ellipsis}>{promptOf(j)}</span>
       <span className={`muted ${s.ellipsis}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
@@ -99,15 +104,6 @@ async function removeDups(d: QueueData) {
   const n = `${d.dups.length} duplicate job${d.dups.length > 1 ? 's' : ''}`;
   if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
   act(() => ok(client.POST('/api/queue/cancel', { body: { ids: d.dups } })), r => `${r.cancelled} removed`);
-}
-/** Name the prompts of jobs not run yet: their images arrive already named. */
-function nameJobs(d: QueueData, ids: string[]) {
-  const jobs = [d.running, ...d.pending, ...d.finished].filter((j): j is QueueJob => !!j && ids.includes(j.id) && !!j.prompt_hash);
-  if (!jobs.length) return toast('No prompt to name');
-  const hashes = [...new Set(jobs.map(j => j.prompt_hash!))], aliases = [...new Set(jobs.map(j => j.prompt_alias || ''))];
-  session().set({ alias: { hashes, current: aliases.length === 1 ? aliases[0] : '',
-    text: `${ids.length} job${ids.length > 1 ? 's' : ''}, ${hashes.length} prompt${hashes.length > 1 ? 's' : ''}`,
-    save: async alias => { const r = await ok(client.POST('/api/queue/name', { body: { ids: jobs.map(j => j.id), alias } })); refresh.names(); return r; } } });
 }
 function pick(id: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
   const all = order(), st = useSel.getState();
@@ -183,7 +179,8 @@ export function QueueView() {
       { label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-',
       { label: 'New task...', run: () => session().set({ gen: { task: j.id } }) },
       ...(n > 1 ? [{ label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }] : []),
-      { label: n > 1 ? 'Name prompts...' : j.prompt_alias ? 'Rename prompt...' : 'Name prompt...', run: () => nameJobs(d, selected()) },
+      { label: 'Collection & tags...', run: () => editJobLabels(selected(), j.prompt_alias) },
+      { label: 'Open in canvas', run: () => openJob(j.id) },
       { label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }]);
   };
 
@@ -267,7 +264,7 @@ export function QueueView() {
         { label: 'Top', title: 'Run first', run: () => move(selected(), 'top') }, { label: 'Up', run: () => move(selected(), 'up') },
         { label: 'Down', run: () => move(selected(), 'down') }, { label: 'Bottom', title: 'Run last', run: () => move(selected(), 'bottom') },
         ...(st.sel.size > 1 ? [{ label: 'New task...', run: () => session().set({ gen: { task: selected()[0], tasks: selected() } }) }] : []),
-        { label: 'Name prompts...', run: () => nameJobs(d, selected()) }, { label: 'Cancel', danger: true, run: () => cancel(selected()) },
+        { label: 'Collection & tags...', run: () => editJobLabels(selected()) }, { label: 'Cancel', danger: true, run: () => cancel(selected()) },
         { label: 'Clear selection', run: () => useSel.setState({ sel: new Set() }) }]} />}
     </TabView>
   );

@@ -2765,6 +2765,11 @@ export interface components {
              */
             inherit?: string[];
             /**
+             * Jobs
+             * @default []
+             */
+            jobs?: string[];
+            /**
              * Prompts
              * @default []
              */

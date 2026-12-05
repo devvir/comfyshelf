@@ -32,6 +32,13 @@ export function GalleryView() {
   const picked = useSession(s => s.picked);
   const slow = useSlow(g.loading);
   const tools = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null);
+  useEffect(() => {  // Ctrl+wheel over the images: their size (a native listener: React's wheel is passive, the page would zoom)
+    const el = view.current;
+    if (!el) return;
+    const h = (e: WheelEvent) => { if (e.ctrlKey) { e.preventDefault(); useUi.getState().set({ thumb: Math.max(120, Math.min(420, useUi.getState().thumb - Math.sign(e.deltaY) * 20)) }); } };
+    el.addEventListener('wheel', h, { passive: false });
+    return () => el.removeEventListener('wheel', h);
+  }, []);
   useEffect(() => {  // the compare table's headers stick below the toolbar
     const el = tools.current; if (!el) return;
     const ro = new ResizeObserver(() => view.current?.style.setProperty('--toolbar-h', el.offsetHeight + 'px'));
@@ -44,7 +51,7 @@ export function GalleryView() {
       <div className={s.bar} />
       <div ref={tools} className={s.tools}><Toolbar nav={g.navList} focus={g.focus} total={g.total} size={g.size} /></div>
       <div className={s.gal} data-gallery data-slow={slow || undefined}
-        onClick={e => { const i = cardIndex(e); if (i >= 0) clickCard(i, e); }}
+        onClick={e => { const i = cardIndex(e); if (i >= 0) clickCard(i, e); else if (!(e.target as Element).closest('button, a, input')) useSession.getState().set({ detail: null }); }}
         onDoubleClick={e => { const i = cardIndex(e); if (i >= 0) doubleClickCard(i); }}
         onContextMenu={e => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); cardMenu(i, e.clientX, e.clientY); } }}
         onDragStart={e => {  // a card dragged out (onto ComfyUI: its workflow) carries the full image, named as on disk
