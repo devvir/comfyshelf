@@ -24,7 +24,7 @@ def search(q: str, limit: int) -> list[Found]:
             if f.get("type") not in (None, "Model", "Pruned Model") or not f.get("downloadUrl"):
                 continue
             out.append(Found(name=f"{m.get('name', '')} · {v.get('name', '')}", filename=f.get("name") or "", url=f["downloadUrl"],
-                             folder=KINDS.get(kind) or guess_folder(f.get("name") or "", kind), type=m.get("type") or "",
+                             folder="diffusion_models" if (f.get("name") or "").lower().endswith(".gguf") else KINDS.get(kind) or guess_folder(f.get("name") or "", kind), type=m.get("type") or "",
                              base=v.get("baseModel") or "", size=human((f.get("sizeKB") or 0) * 1024) if f.get("sizeKB") else "",
                              description=re.sub(r"<[^>]+>", " ", m.get("description") or "")[:300].strip(),
                              page=f"https://civitai.com/models/{m.get('id')}", downloads=int((m.get("stats") or {}).get("downloadCount") or 0)))

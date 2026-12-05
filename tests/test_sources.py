@@ -28,6 +28,9 @@ def test_civitai_the_versions_model_file(monkeypatch):
     [f] = civitai.search("juggernaut", 10)
     assert (f.filename, f.folder, f.base, f.size, f.description) == ("juggernaut.safetensors", "checkpoints", "SDXL 1.0", "6.5 GB", "A  model")
     assert "query=juggernaut" in seen[0][0] and seen[0][1] is None  # no key set: none sent
+    gguf = {"items": [{**CIVITAI["items"][0], "modelVersions": [{"name": "q4", "files": [{"name": "z_q4_k_m.gguf", "type": "Model", "downloadUrl": "https://civitai.com/x"}]}]}]}
+    monkeypatch.setattr(civitai, "get_json", lambda url, headers=None: gguf)
+    assert civitai.search("z", 10)[0].folder == "diffusion_models"  # a GGUF "checkpoint" is a diffusion model alone
 
 
 def test_search_merges_sources_and_a_failing_one_costs_its_results_only(monkeypatch):
