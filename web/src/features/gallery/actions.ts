@@ -97,7 +97,9 @@ export async function rateItems(its: Card[], n: number) {
 export const rate = (n: number) => rateItems(targets(), n);
 
 // ------------------------------------------------ delete
+/** Delete, as the view means it: to the trash, or for good when the images are already there. */
 export async function deleteImages(its: Card[]) {
+  if (ui().meta === 'trash') return destroyImages(its);
   const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
   if (!its.length || !await ask({ title: `Delete ${n}?`, message: 'They go to the trash folder (.trash in your images folder).', action: 'Delete', danger: true })) return;
   try {
