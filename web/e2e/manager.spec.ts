@@ -41,10 +41,10 @@ test('import: a ComfyUI checked, then brought in', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Import').click();
   const folder = page.getByLabel('ComfyUI folder');
   await folder.fill('/srv/nothing');
-  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Check' }).first().click();
   await expect(page.getByText('Not a ComfyUI folder')).toBeVisible();
   await folder.fill('/srv/ComfyUI');
-  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Check' }).first().click();
   await expect(page.getByText('340 files, 212G')).toBeVisible();
   await expect(page.getByText('linked (same disk)')).toBeVisible();
   await page.getByRole('radiogroup', { name: 'Models' }).getByText('Use in place').click();
