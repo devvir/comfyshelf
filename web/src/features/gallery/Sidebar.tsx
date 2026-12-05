@@ -1,21 +1,22 @@
-// The sidebar: search, and per field its values to filter by (prompts first), picked like files.
-import { LabelsFilter } from '../labels/LabelsFilter';
+// The sidebar: search, then the filters. Collections, tags, model, LoRA, sampler, scheduler, steps, CFG and seed are picked
+// by searching (PickFilter); stars, auto enhance and metadata are short fixed lists.
 import { useEffect, useMemo, useState } from 'react';
 import { useDebouncedCallback } from '@mantine/hooks';
-import { useFacets, usePref } from '../../api/queries';
-import type { Facets } from '../../api/types';
+import { useFacetValues, useFacets, useLabels } from '../../api/queries';
+import type { FacetItem, Facets } from '../../api/types';
+import { num } from '../../lib/format';
 import { filterQuery, useUi } from '../../store/ui';
-import { session } from '../../store/session';
-import { Segmented, TextField, Tip, toast } from '../../ui';
+import { PickFilter, Segmented, TextField, Tip, toast, type PickOption } from '../../ui';
 import { seedsOk, tidySeeds } from '../../lib/seeds';
 import { FilterEntry } from './FilterItems';
-import { clearSel } from './selection';
+import { clearSel, setSel } from './selection';
 import s from './Sidebar.module.css';
 
-export const FIELDS: [keyof Facets, string][] = [['stars', 'Stars'], ['auto', 'Auto enhance'], ['model', 'Model'], ['lora', 'LoRA'], ['steps', 'Steps (S)'], ['cfg', 'CFG'],
-  ['sampler', 'Sampler'], ['scheduler', 'Scheduler'], ['seed', 'Seed (Z)']];
-export const LABELS: Record<string, string> = Object.fromEntries([['prompt', 'Prompt'], ...FIELDS]);
-const SHORT: Record<string, number> = { model: 6, lora: 6, sampler: 6, scheduler: 6, seed: 6 };  // as the server sends them
+const NONE: string[] = [];
+const LISTS: [keyof Facets, string][] = [['stars', 'Stars'], ['auto', 'Auto enhance']];
+const SEARCHED: [keyof Facets, string][] = [['model', 'Model'], ['lora', 'LoRA'], ['sampler', 'Sampler'], ['scheduler', 'Scheduler'], ['steps', 'Steps'], ['cfg', 'CFG'], ['seed', 'Seed']];
+export const FIELDS: [keyof Facets, string][] = [...LISTS, ...SEARCHED];
+export const LABELS: Record<string, string> = Object.fromEntries([['prompt', 'Prompt'], ['coll', 'Collection'], ['tag', 'Tags'], ...FIELDS]);
 
 function Search() {
   const q = useUi(u => u.q), set = useUi(u => u.set);
@@ -35,29 +36,49 @@ function SeedSpec() {
     onChange={x => { setV(x); if (seedsOk(x)) apply(x); }} />;
 }
 
+/** A field picked by searching: the sidebar's recent values when nothing is typed, the server's matches otherwise. */
+function Searched({ k, label, F }: { k: string; label: string; F: Facets }) {
+  const picked = useUi(u => u.f[k]) ?? NONE;
+  const [q, setQ] = useState('');
+  const { data } = useFacetValues(k, q, false);
+  const recent = ((F as unknown as Record<string, { items: FacetItem[] }>)[k]?.items ?? []);
+  const items = (q ? data?.items ?? [] : recent) as FacetItem[];
+  const options: PickOption[] = items.map(o => ({ value: String(o.value), label: o.label || num(o.value), count: o.count }));
+  const names = new Map(options.map(o => [o.value, o.label!]));
+  return <PickFilter label={label} picked={picked} onChange={v => setSel(k, v)} options={options} onQuery={setQ} labelOf={v => names.get(v) ?? v}>
+    {k === 'seed' && <SeedSpec />}
+  </PickFilter>;
+}
+
+/** Collections (with everything below each) and tags (all of them, or any: the switch is in the toolbar). */
+function Labels() {
+  const { data } = useLabels();
+  const coll = useUi(u => u.f.coll) ?? NONE, tag = useUi(u => u.f.tag) ?? NONE;
+  if (!data) return null;
+  return <>
+    <PickFilter label="Collection" picked={coll} onChange={v => setSel('coll', v)} options={data.collections.map(c => ({ value: c.name, count: c.n }))} />
+    <PickFilter label="Tags" picked={tag} onChange={v => setSel('tag', v)} options={data.tags.map(t => ({ value: t.name, count: t.n }))} />
+  </>;
+}
+
 function Section({ k, F }: { k: string; F: Facets }) {
   const f = (F as unknown as Record<string, { items: any[]; total: number }>)[k] || { items: [], total: 0 };
   const starsby = useUi(u => u.starsby), set = useUi(u => u.set);
-  const limit = usePref<number>('gallery.sidebar.prompts') ?? 10;
   const sc = F.scores;
-  const short = k === 'prompt' ? limit : SHORT[k];
   if (k === 'auto' && !f.items.length) return null;  // until automatic enhancement has decided something
   return (
     <section>
       <h3 className={s.h}>
         {LABELS[k]}
-        {k === 'prompt' && F.unnamed > 0 && <button className={s.todo} title="Prompts without an alias" onClick={() => session().set({ list: { key: 'prompt', unnamed: true } })}>{F.unnamed} unnamed</button>}
         {k === 'stars' && <Segmented size="xs" value={starsby} onChange={v => set({ starsby: v })} data={[['', 'all'], ['me', 'mine'], ['auto', 'auto']]} className={s.seg} />}
         <span className={s.sp} />
-        <button className={s.clear} onClick={() => { clearSel(k); if (k === 'seed') set({ seeds: '' }); }}>clear</button>
+        <button className={s.clear} onClick={() => clearSel(k)}>clear</button>
       </h3>
-      <div className={k === 'prompt' ? s.plist : s.chips} data-list={k}>
+      <div className={s.chips} data-list={k}>
         {f.items.length ? f.items.map(o => <FilterEntry key={String(o.value)} k={k} o={o} />) : <small className="muted">nothing yet</small>}
       </div>
       {k === 'stars' && sc && (sc.status || sc.done < sc.of) &&
         <Tip label={sc.status || 'Automatic scores'}><small className={`${s.note} muted`}>{sc.status.startsWith('error') ? 'Scoring failed' : sc.status ? 'Scorer loading…' : `Scored ${sc.done}/${sc.of}`}</small></Tip>}
-      {k === 'seed' ? <SeedSpec /> : short != null && f.total > short &&
-        <button className={s.more} onClick={() => session().set({ list: { key: k, unnamed: false } })}>All {f.total}, search...</button>}
     </section>
   );
 }
@@ -85,9 +106,9 @@ export function Sidebar() {
   return (
     <aside className={s.side}>
       <Search />
-      <LabelsFilter />
-      <Section k="prompt" F={F} />
-      {FIELDS.map(([k]) => <Section key={k} k={k} F={F} />)}
+      <Labels />
+      {LISTS.map(([k]) => <Section key={k} k={k} F={F} />)}
+      {SEARCHED.map(([k, label]) => <Searched key={k} k={k} label={label} F={F} />)}
       <h3 className={s.h}>Images</h3>
       <div className={s.chips}>
         {([['with', 'with metadata'], ['without', 'without'], ['', 'all']] as const).map(([v, l]) =>

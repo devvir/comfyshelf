@@ -19,10 +19,21 @@ test('a card opens in the side panel', async ({ page }) => {
   await expect(panel.getByText(/sgm_uniform/).first()).toBeVisible();
 });
 
-test('a filter narrows the gallery, clear brings it back', async ({ page }) => {
-  await page.getByRole('button', { name: /cyberrealisticXL_v60/ }).first().click();
+test('a filter narrows the gallery, clear brings it back; click replaces, Ctrl+click adds', async ({ page }) => {
+  const side = page.getByRole('complementary').first();
+  const model = side.getByLabel('Search model');
+  await model.click();
+  await side.getByRole('option', { name: /cyberrealisticXL_v60/ }).click();
   await expect(page.getByText('12 images')).toBeVisible();
-  await page.getByText('clear', { exact: true }).nth(2).click();  // the model filter's
+  await expect(side.getByRole('button', { name: /Remove cyberrealisticXL_v60/ })).toBeVisible();  // its pill
+  await model.fill('jugg');
+  await side.getByRole('option', { name: /juggernautXL/ }).click({ modifiers: ['Control'] });  // added
+  await expect(page.getByText('28 images')).toBeVisible();
+  await model.fill('jugg');
+  await side.getByRole('option', { name: /juggernautXL/ }).click();  // alone: only this one
+  await expect(side.getByRole('button', { name: /Remove cyberrealisticXL_v60/ })).toHaveCount(0);
+  await expect(page.getByText('16 images')).toBeVisible();
+  await side.getByRole('button', { name: /Remove juggernautXL/ }).click();  // the pill's ×
   await expect(page.getByText('28 images')).toBeVisible();
 });
 
@@ -137,13 +148,16 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved')).toBeVisible();
   const side = page.getByRole('complementary').first();
-  await side.getByRole('button', { name: /^outdoors\/park/ }).click();  // the collection
+  await side.getByLabel('Search collection').fill('park');
+  await side.getByRole('option', { name: /^outdoors\/park/ }).click();
   await expect(page.getByRole('button', { name: 'Not outdoors/park' })).toBeAttached();
   const inPark = await cards(page).count();
   expect(inPark).toBeGreaterThan(1);
   await page.getByRole('button', { name: 'Not outdoors/park' }).click({ force: true });
-  await side.getByRole('button', { name: /^sunny/ }).click();
-  await side.getByRole('button', { name: /^family/ }).click();
+  await side.getByLabel('Search tags').click();
+  await side.getByRole('option', { name: /^sunny/ }).click();
+  await side.getByLabel('Search tags').click();
+  await side.getByRole('option', { name: /^family/ }).click({ modifiers: ['Control'] });
   await expect(cards(page)).toHaveCount(inPark);
   await page.getByRole('radiogroup', { name: 'Tags' }).getByText('Any').click();
   await expect(cards(page)).toHaveCount(inPark);

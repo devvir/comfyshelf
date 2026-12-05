@@ -1,0 +1,15 @@
+.root { margin-top: 12px; }
+.h { display: flex; gap: 10px; align-items: center; margin: 0 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--cs-muted); }
+.sp { flex: 1; }
+.clear { border: 0; background: none; color: var(--cs-muted); font: inherit; font-size: 11px; text-transform: none; letter-spacing: 0; cursor: pointer; }
+.clear:hover { color: var(--cs-text); }
+.drop { max-height: 300px; overflow: auto; }
+.opt { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.opt[data-on] { color: var(--cs-acc); }
+.optText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n { color: var(--cs-muted); font-size: 11px; flex: none; }
+.pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 1px 2px 1px 8px; border-radius: 10px; background: #232a35; color: var(--cs-acc); font-size: 12px; }
+.pillText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill button { border: 0; background: none; color: var(--cs-muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 5px; }
+.pill button:hover { color: var(--cs-text); }
