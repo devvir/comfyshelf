@@ -280,20 +280,22 @@ offer_import() {  # the first time (or while ComfyShelf still uses an install's 
   case $a in n*|N*) setenv IMPORTED none ;; *) import_comfyui "$src" ;; esac
 }
 
-case "${1:-up}" in
-  up|start) shift; up "$@" ;;
+cmd=${1:-up}
+if [ $# -gt 0 ]; then shift; fi   # what follows the command: its arguments
+case "$cmd" in
+  up|start) up "$@" ;;
   -d) up -d ;;
-  update) shift; git pull --ff-only && up "$@" ;;
-  remote) case $2 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
-          dc up -d --no-deps web && say "The page answers $( [ "$2" = on ] && echo "other devices too: http://$(hostname):$(port PORT)" || echo "this machine only")." ;;
+  update) git pull --ff-only && up "$@" ;;
+  remote) case $1 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
+          dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(hostname):$(port PORT)" || echo "this machine only")." ;;
   password) dc exec api python -m app password --clear && say "The page's password is removed: the page asks for a new one." ;;
   stop|down) dc down ;;
   restart) dc down && up ;;
   status) dc ps ;;
-  logs) shift; dc logs -f --tail 200 "$@" ;;
-  import) shift; import_comfyui "$@" ;;
+  logs) dc logs -f --tail 200 "$@" ;;
+  import) import_comfyui "$@" ;;
   hardware) setup; say "Found: $(gpus | tr '\n' ' ')"; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)." ;;
-  scan|move|undo|reparse|canvas-check) dc exec api python -m app "$@" ;;
-  help|-h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) die "Unknown: $1 (./shelf help)" ;;
+  scan|move|undo|reparse|canvas-check) dc exec api python -m app "$cmd" "$@" ;;
+  help|-h|--help) sed -n '2,/^set -e/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//' ;;
+  *) die "Unknown: $cmd (./shelf help)" ;;
 esac

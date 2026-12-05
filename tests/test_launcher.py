@@ -216,3 +216,26 @@ def test_remote_access_on_and_off(project):
         env = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
         assert env["WEB_HOST"] == host
     assert "this machine only" in out.stdout
+
+
+def test_the_commands_take_their_arguments(project, tmp_path):
+    """./shelf with nothing starts it and stays (here the stand-in's log ends at once); -d leaves it running; the
+    command-line tools get their command and arguments; help lists the commands."""
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    calls = tmp_path / "calls"
+    (Path(path.split(":")[0]) / "docker").write_text(f'#!/bin/sh\necho "$*" >> {calls}\nexit 0\n')
+
+    def shelf(*args):
+        out = subprocess.run(["sh", "shelf", *args], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)},
+                             capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        assert out.returncode == 0, out.stdout + out.stderr
+        return out.stdout
+
+    assert "Ctrl+C stops it" in shelf()
+    assert "compose logs -f --tail 0 --no-color engine api builder" in calls.read_text()
+    assert "./shelf stop stops it" in shelf("-d")
+    shelf("move", "--dry-run")
+    assert calls.read_text().splitlines()[-1] == "compose exec api python -m app move --dry-run"
+    helped = shelf("help")
+    assert "./shelf remote on|off" in helped and "#" not in helped
