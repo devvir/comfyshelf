@@ -1,12 +1,18 @@
 .stack { position: relative; min-width: 0; }  /* as narrow as its cell, like a card (whose overflow is hidden) */
 .top, .layer { min-width: 0; }
 .stack .top { position: relative; z-index: 1; }
-/* the cards behind: offset up and right, each a shade darker */
+/* the cards behind: the next pictures, each turned a little and pushed up, like a hand of cards; the
+ * stack's box is a card's, so the grid keeps its rows, and the peeks use the gap around it */
+.stack .top { transition: transform .15s; }
 .behind {
-  position: absolute; inset: 0; border-radius: 10px; border: 1px solid var(--cs-line); background: var(--cs-panel);
-  transform: translate(calc(var(--k) * 4px), calc(var(--k) * -4px)); z-index: 0; opacity: calc(1 - var(--k) * .22);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  position: absolute; left: 0; right: 0; top: 0; border-radius: 10px; border: 1px solid var(--cs-line); overflow: hidden;
+  background: var(--cs-panel); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); z-index: 0;
+  transform-origin: 50% 90%; transform: translateY(calc(var(--k) * -6px)) rotate(calc(var(--k) * var(--turn, 2.5deg)));
+  opacity: calc(1 - var(--k) * .18);
 }
+.behind:nth-child(2n) { --turn: -2.5deg; }
+.behind img { width: 100%; aspect-ratio: var(--ar); object-fit: cover; display: block; filter: brightness(.8); }
+.stack:hover .top { transform: translateY(2px); }
 .count {
   position: absolute; top: -6px; right: -6px; z-index: 3; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
   border: 1px solid var(--cs-acc); background: #1a1204; color: var(--cs-acc); font: 700 12px var(--cs-mono); cursor: pointer;
@@ -14,7 +20,7 @@
 .count:hover { background: var(--cs-acc); color: #1a1204; }
 /* fanned out (over the page, at the stack's place): the cards start stacked and slide out side by side */
 .stack[data-fan] .top { visibility: hidden; }
-.fan { position: fixed; z-index: 300; height: 0; }
+.fan { position: fixed; z-index: 100; height: 0; }  /* under menus (300), bars (150), windows */
 .fanCard { position: absolute; top: 0; left: 0; width: var(--w); transition: transform .28s cubic-bezier(.2, .8, .2, 1); filter: drop-shadow(0 16px 30px rgba(0, 0, 0, .55)); }
 /* one layer shown: a stack with nothing on it shows the nearest below, blurred, or above, faded */
 .layer { position: relative; }

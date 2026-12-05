@@ -7,6 +7,7 @@ import { menuOpen } from '../../ui';
 import { closeDetail, deleteImages, openDetail, rate, selectAll, targets, walk } from '../gallery/actions';
 import { layersOf } from '../../lib/stack';
 import { galleryItems } from '../gallery/useGallery';
+import { turnPage } from '../gallery/Toolbar';
 import { detailZoom } from '../detail/zoomRef';
 
 const ARROWS: Record<string, 'left' | 'right' | 'up' | 'down'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
@@ -35,6 +36,7 @@ function onKey(e: KeyboardEvent) {
     return;
   }
   if ((e.key === 'PageUp' || e.key === 'PageDown') && ui().tab === 'gallery' && ui().z.length && !s.detail) { e.preventDefault(); return stepLayer(e.key === 'PageUp' ? 1 : -1); }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && ui().tab === 'gallery') { e.preventDefault(); return turnPage(e.key === 'ArrowRight' ? 1 : -1); }
   const zk = ({ '+': 'in', '=': 'in', '-': 'out', '0': 'reset' } as const)[e.key as '+'], zm = detailZoom();
   if (zk && zm && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return zm[zk](); }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a' && ui().tab === 'gallery' && !s.detail) { e.preventDefault(); return selectAll(); }

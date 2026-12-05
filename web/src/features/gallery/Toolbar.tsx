@@ -8,7 +8,7 @@ import { shortHash } from '../../lib/format';
 import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
 import { Button, Dropdown, GhostButton, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, Tip, ToolbarField, copy, showMenuAt } from '../../ui';
-import { useGalleryPage } from './useGallery';
+import { pageSize, useGalleryPage } from './useGallery';
 import { setFilters } from './actions';
 import s from './Toolbar.module.css';
 
@@ -81,13 +81,21 @@ function PromptNav({ nav, focus }: { nav: NavPrompt[]; focus: string | null }) {
   );
 }
 
+/** The next or previous page (Ctrl+← / →, the floating pager); the view back at the top. */
+export function turnPage(d: number) {
+  const { page, total } = useGalleryPage.getState(), size = pageSize(ui().mode), pages = Math.max(1, Math.ceil(total / size));
+  const to = Math.max(0, Math.min(pages - 1, page + d));
+  if (to === page) return;
+  useGalleryPage.setState({ page: to });
+  document.querySelector('[data-scroll]')?.scrollTo({ top: 0 });
+}
+
 export function Pager({ total, size }: { total: number; size: number }) {
   const page = useGalleryPage(p => p.page);
   const pages = Math.max(1, Math.ceil(total / size));
   if (pages < 2) return null;
   const a = page * size + 1, b = Math.min(total, a + size - 1);
-  const go = (d: number) => { useGalleryPage.setState({ page: page + d }); document.querySelector('[data-scroll]')?.scrollTo({ top: 0 }); };
-  return <PagerUi label={<>page {page + 1} of {pages} <small>({a}–{b})</small></>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => go(-1)} onNext={() => go(1)} />;
+  return <PagerUi label={<>page {page + 1} of {pages} <small>({a}–{b})</small></>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => turnPage(-1)} onNext={() => turnPage(1)} keys="Ctrl+← / →" />;
 }
 
 export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: string | null; total: number; size: number }) {

@@ -2,7 +2,6 @@
 import { compareWith } from '../compare/CompareWindow';
 import { editLabels } from '../labels/LabelsDialog';
 import { useEffect, useRef, useState } from 'react';
-import { Group } from '@mantine/core';
 import { useUi } from '../../store/ui';
 import { useSession } from '../../store/session';
 import { dragToComfy, imageUrl } from '../../lib/comfy';
@@ -64,8 +63,8 @@ export function GalleryView() {
         {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
           : !g.loading && <div className={s.empty}>{filtered ? <>No images match these filters<br /><br />
             <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : trash ? 'The trash is empty.' : 'No images yet. They appear here as the engine makes them.'}</div>}
-        {g.total > g.size && <Group justify="center" mt="lg"><Pager total={g.total} size={g.size} /></Group>}
       </div>
+      {g.total > g.size && <div className={s.pager}><Pager total={g.total} size={g.size} /></div>}
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.length === 2 ? [{ label: 'Compare', run: () => compareWith(sel[0], sel[1]) }] : []),
         { label: 'Collection & tags...', run: () => editLabels(sel) },

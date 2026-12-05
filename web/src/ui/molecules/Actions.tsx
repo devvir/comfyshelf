@@ -20,9 +20,9 @@ export function AutoButton({ active, title, onClick, disabled }: { active: boole
 }
 
 /** ‹ label ›: previous and next (pages, prompts). */
-export function Pager({ label, onPrev, onNext, canPrev, canNext, what = 'page', size = 30 }: {
-  label: React.ReactNode; onPrev: () => void; onNext: () => void; canPrev: boolean; canNext: boolean; what?: string; size?: number }) {
-  return <Group gap={6} c="dimmed" wrap="nowrap">
+export function Pager({ label, onPrev, onNext, canPrev, canNext, what = 'page', size = 30, keys }: {
+  label: React.ReactNode; onPrev: () => void; onNext: () => void; canPrev: boolean; canNext: boolean; what?: string; size?: number; keys?: string }) {
+  return <Group gap={6} c="dimmed" wrap="nowrap" title={keys}>
     <IconButton icon="prev" tone="default" size={size} label={`Previous ${what}`} tip={false} disabled={!canPrev} onClick={onPrev} />
     {label}
     <IconButton icon="next" tone="default" size={size} label={`Next ${what}`} tip={false} disabled={!canNext} onClick={onNext} />

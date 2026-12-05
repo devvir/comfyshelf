@@ -64,7 +64,8 @@ export const Stack = memo(function Stack({ st, layers, layer, index }: { st: Sta
     onPointerLeave={() => { if (fan) leave(); else disarm(); }}
     onPointerDown={e => { if (e.pointerType !== 'mouse') arm(); }}  // a long press
     onPointerUp={e => { if (e.pointerType !== 'mouse') disarm(); }} onPointerCancel={disarm}>
-    {st.cards.slice(1, 1 + PEEK).map((it, i) => <div key={it.id} className={s.behind} style={{ '--k': i + 1 } as React.CSSProperties} aria-hidden />)}
+    {st.cards.slice(1, 1 + PEEK).map((it, i) => <div key={it.id} className={s.behind} style={{ '--k': i + 1, '--ar': it.width && it.height ? `${it.width}/${it.height}` : '3/4' } as React.CSSProperties} aria-hidden>
+      <img src={it.thumb} alt="" draggable={false} loading="lazy" /></div>)}
     <div className={s.top}>{card(st.cards[0], tagOf(st.cards[0]))}</div>
     {fan && <Fan st={st} at={fan} card={card} onLeave={() => setFan(null)} />}
     <button type="button" className={s.count} title={`${n} variations: ${st.layers.join(', ')}. Open the stack`}
