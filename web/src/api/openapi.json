@@ -895,6 +895,11 @@
       "title": "Ok",
       "type": "boolean"
      },
+     "starting": {
+      "default": false,
+      "title": "Starting",
+      "type": "boolean"
+     },
      "url": {
       "title": "Url",
       "type": "string"
@@ -1015,6 +1020,11 @@
        }
       ],
       "title": "Running Id"
+     },
+     "starting": {
+      "default": false,
+      "title": "Starting",
+      "type": "boolean"
      },
      "task": {
       "anyOf": [

@@ -145,11 +145,11 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     src = json.loads(row["graph_json"])
     sa, sm = Anatomy(src), comfymeta.parse_graph(src)
     try:
-        opts, err = client.options(), None
+        opts, err, starting = client.options(), None, False
         ch = choose(c, row, client, shelf, model, workflow, prefer_shelf)
         mods = shelf_mod.models(c, client)
     except comfy.ComfyError as e:
-        opts, err, mods = None, str(e), {}
+        opts, err, starting, mods = None, str(e), e.starting, {}
         ch = {"model": sa.model_file, "family": sa.family, "workflows": [{"name": OWN, "error": None}], "name": OWN, "graph": src,
               "own": True, "missing": [], "problem": None}
     g = ch["graph"] or src
@@ -179,7 +179,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
                      for k, lbl, t in SETTINGS if k in a.free],
         "loras": _loras(c, client, ch["family"], a) if opts is not None else [],
         "seed": sm["seed"], "seedable": "seed" in a.slots,
-        "comfy": {"ok": opts is not None, "error": err, "url": client.url},
+        "comfy": {"ok": opts is not None, "error": err, "starting": starting, "url": client.url},
     }
 
 

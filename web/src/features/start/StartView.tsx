@@ -5,7 +5,7 @@ import { Group } from '@mantine/core';
 import { useCanvasNodes, useDownloads, useStatus } from '../../api/queries';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
-import { Button, Dropdown, Hint, Notice, ProgressBar, SectionTitle, Segmented, TextArea, toastError, Tour, type TourStep } from '../../ui';
+import { Button, Dropdown, EngineNotice, Hint, Notice, ProgressBar, SectionTitle, Segmented, TextArea, toastError, Tour, type TourStep } from '../../ui';
 import { canvas } from '../canvas/store';
 import { comboOptions, inputSpecs, type NodeDef } from '../canvas/doc';
 import { openData, openTemplate } from '../canvas/actions';
@@ -115,7 +115,7 @@ export function StartView() {
         <Button onClick={() => ui().set({ tab: 'canvas' })}>I know ComfyUI: the canvas</Button>
       </Group>
     </Group>
-    {st && !st.ok && <Notice tone="warn">The engine isn't answering{st.error ? `: ${st.error}` : ''}</Notice>}
+    <EngineNotice conn={st} />
     <Create />
     <StartTemplates />
     <Tour steps={TOUR} opened={tour} onClose={() => setTour(false)} />

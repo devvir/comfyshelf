@@ -343,6 +343,7 @@ class ComfyStatus(Out):
     ok: bool
     url: str
     error: str | None
+    starting: bool = False  # not answering because still starting up
     running: int
     pending: int
     running_id: str | None
@@ -364,6 +365,7 @@ class ComfyOptions(Out):
 class ComfyConn(Out):
     ok: bool
     error: str | None
+    starting: bool = False
     url: str
 
 

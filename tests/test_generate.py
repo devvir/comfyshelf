@@ -144,6 +144,9 @@ def test_template_info_lists_options(env):
     assert {s["key"] for s in info["settings"]} == {"sampler", "scheduler", "cfg", "steps"}
     dead = generate.template_info(db.connect(), _template(), comfy.Client("http://127.0.0.1:9"))
     assert not dead["comfy"]["ok"] and "not reachable" in dead["comfy"]["error"]
+    assert dead["comfy"]["starting"]  # nothing listens on the port: the engine's machine is there, ComfyUI isn't up yet
+    gone = generate.template_info(db.connect(), _template(), comfy.Client("http://no-such-host.invalid:9"))
+    assert not gone["comfy"]["ok"] and not gone["comfy"]["starting"]  # no machine at all: down, not starting
 
 
 def test_front_of_queue_keeps_seed_order(env):

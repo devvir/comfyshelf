@@ -5,14 +5,14 @@ import { Group, Text } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { create } from 'zustand';
 import { client, ok } from '../../api/client';
-import { refresh, useQueue } from '../../api/queries';
+import { refresh, useQueue, useStatus } from '../../api/queries';
 import type { QueueData, QueueJob } from '../../api/types';
 import { at, dur } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
-  AliasText, ask, Button, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField,
+  AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField,
 } from '../../ui';
 import s from './QueueView.module.css';
 
@@ -126,6 +126,7 @@ export function QueueView() {
   const [dragging, setDragging] = useState(false);
   const params = useMemo(() => ({ q: u.qq, group: u.qgroup, offset, limit: PAGE, sort: u.qsort, desc: u.qdesc }), [u.qq, u.qgroup, offset, u.qsort, u.qdesc]);
   const { data: d, error } = useQueue(params, !dragging);
+  const { data: engine } = useStatus();
   qState.data = d || null;
   const [q, setQ] = useState(u.qq);
   const applyQ = useDebouncedCallback((v: string) => { u.set({ qq: v }); setOffset(0); }, 250);
@@ -161,7 +162,7 @@ export function QueueView() {
     return () => window.removeEventListener('keydown', onKey);
   }, [offset]);
 
-  if (!d) return <TabView tools={error ? <Text c="red">{String((error as Error).message)}</Text> : <Text c="dimmed">Loading…</Text>}>{null}</TabView>;
+  if (!d) return <TabView tools={error ? <EngineNotice conn={{ ok: false, error: String((error as Error).message), starting: !!engine?.starting }} /> : <Text c="dimmed">Loading…</Text>}>{null}</TabView>;
 
   const pages = Math.ceil(d.shown / d.limit), page = Math.floor(d.offset / d.limit);
   const sortBy = (k: string) => {  // asc, desc, back to the queue's order

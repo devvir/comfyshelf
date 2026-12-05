@@ -1906,6 +1906,11 @@ export interface components {
             error: string | null;
             /** Ok */
             ok: boolean;
+            /**
+             * Starting
+             * @default false
+             */
+            starting?: boolean;
             /** Url */
             url: string;
         };
@@ -1941,6 +1946,11 @@ export interface components {
             running: number;
             /** Running Id */
             running_id: string | null;
+            /**
+             * Starting
+             * @default false
+             */
+            starting?: boolean;
             task: components["schemas"]["LiveTask"] | null;
             /** Url */
             url: string;

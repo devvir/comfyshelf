@@ -153,7 +153,7 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
         for st in out["steps"]:
             st |= {k: v for k, v in have["steps"][st["step"]].items() if k != "missing"}
     except comfy.ComfyError as e:
-        out["comfy"] = {"ok": False, "error": str(e), "url": client.url}
+        out["comfy"] = {"ok": False, "error": str(e), "starting": e.starting, "url": client.url}
     return out
 
 

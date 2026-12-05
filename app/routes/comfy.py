@@ -209,7 +209,7 @@ def comfy_status():
         r = generate.refresh(c, client)
         task = live.status(c, client, context.monitor, r["running_id"])
     except comfy.ComfyError as e:
-        return {"ok": False, "error": str(e), "url": client.url, "running": 0, "pending": 0, "running_id": None, "ours": 0,
+        return {"ok": False, "error": str(e), "starting": e.starting, "url": client.url, "running": 0, "pending": 0, "running_id": None, "ours": 0,
                 "finished_now": 0, "failed_24h": 0, "task": None, "live": None}
     if r["finished_now"] and not jobs.state["running"]:
         jobs.start(jobs.after_scan(), context.settings, auto=True)

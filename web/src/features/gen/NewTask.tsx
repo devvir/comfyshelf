@@ -12,7 +12,7 @@ import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, Clickable, ComfySelect, Suggest, TagsField, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
+  ask, Clickable, ComfySelect, EngineNotice, Suggest, TagsField, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { usePreviewUrl } from '../preview/LivePreview';
@@ -230,7 +230,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     <DialogBody>
       <DialogLayout aside={aside} asideWidth="1fr" mainWidth="1.1fr">
         <FormGrid>
-          {!tt.comfy.ok && <FormRow full><Notice>{tt.comfy.error}</Notice></FormRow>}
+          {!tt.comfy.ok && <FormRow full><EngineNotice conn={tt.comfy} /></FormRow>}
           {tt.problem && <FormRow full><Notice>{tt.problem}</Notice></FormRow>}
           {tt.warning && <FormRow full><Notice tone="warn">{tt.warning}</Notice></FormRow>}
           {tt.missing.length > 0 && <FormRow full><Notice>Missing: {tt.missing.map(m => m.file).join(', ')} · <Clickable link

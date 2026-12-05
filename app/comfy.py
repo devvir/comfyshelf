@@ -13,7 +13,17 @@ import uuid
 from pathlib import Path
 
 class ComfyError(Exception):
-    pass
+    """starting: the engine's machine answers but nothing listens yet (connection refused): ComfyUI is starting up,
+    not down. The page shows a wait instead of an error."""
+
+    def __init__(self, msg: str, starting: bool = False):
+        super().__init__(msg)
+        self.starting = starting
+
+
+def _unreachable(url: str, e: Exception) -> "ComfyError":
+    reason = getattr(e, "reason", e)
+    return ComfyError(f"ComfyUI not reachable at {url} ({reason})", starting=isinstance(reason, ConnectionRefusedError))
 
 
 # model file inputs -> ComfyUI's models folders (the newer name and the old one)
@@ -52,7 +62,7 @@ class Client:
                 detail = raw.decode(errors="replace")[:500]
             raise ComfyError(f"ComfyUI answered {e.code}: {describe_error(detail)}") from None
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
-            raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
+            raise _unreachable(self.url, e) from None
         return json.loads(raw) if raw else None
 
     def get_raw(self, path: str) -> tuple[int, bytes, dict]:
@@ -63,7 +73,7 @@ class Client:
         except urllib.error.HTTPError as e:
             return e.code, e.read(), dict(e.headers)
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
-            raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
+            raise _unreachable(self.url, e) from None
 
     def get(self, path: str, cache_s: float = 0):
         if cache_s:
