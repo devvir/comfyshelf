@@ -750,7 +750,7 @@ def test_importing_a_comfyui_asks_the_builder(monkeypatch):
             r = c.get("/api/manager/import", params={"folder": " /srv/ComfyUI "}).json()
             assert r["comfyui"] and r["models"] == "copy" and r["models_files"] == 340 and r["packs"] == 7
             assert c.get("/api/manager/import", params={"folder": "/srv/nothing"}).json() == {"comfyui": False, "models": "none", "images": "none",
-                "models_size": None, "models_files": None, "images_size": None, "images_files": None, "free": None, "workflows": 0, "packs": 0}
+                "models_size": None, "models_files": None, "images_size": None, "images_files": None, "free": None, "workflows": 0, "packs": 0, "done": False}
             assert c.post("/api/manager/import", json={"folder": "/srv/ComfyUI"}).json() == {"ok": True}
             assert seen == [{"folder": "/srv/ComfyUI"}]
             assert c.post("/api/manager/import", json={}).status_code == 422
