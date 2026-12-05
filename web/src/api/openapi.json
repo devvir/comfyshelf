@@ -1,6 +1,30 @@
 {
  "components": {
   "schemas": {
+   "Access": {
+    "additionalProperties": false,
+    "properties": {
+     "asked": {
+      "title": "Asked",
+      "type": "boolean"
+     },
+     "protected": {
+      "title": "Protected",
+      "type": "boolean"
+     },
+     "signed_in": {
+      "title": "Signed In",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "protected",
+     "signed_in",
+     "asked"
+    ],
+    "title": "Access",
+    "type": "object"
+   },
    "AliasIn": {
     "properties": {
      "alias": {
@@ -4458,6 +4482,37 @@
     "title": "PackRef",
     "type": "object"
    },
+   "PasswordIn": {
+    "properties": {
+     "current": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     }
+    },
+    "required": [
+     "password"
+    ],
+    "title": "PasswordIn",
+    "type": "object"
+   },
    "Pending": {
     "additionalProperties": false,
     "properties": {
@@ -5572,6 +5627,45 @@
     "title": "Rated",
     "type": "object"
    },
+   "Remote": {
+    "additionalProperties": false,
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on",
+     "address"
+    ],
+    "title": "Remote",
+    "type": "object"
+   },
+   "RemoteIn": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "RemoteIn",
+    "type": "object"
+   },
    "RunIn": {
     "properties": {
      "front": {
@@ -5873,6 +5967,19 @@
      "v"
     ],
     "title": "Shown",
+    "type": "object"
+   },
+   "SignIn": {
+    "properties": {
+     "password": {
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "password"
+    ],
+    "title": "SignIn",
     "type": "object"
    },
    "TaskDetail": {
@@ -6496,6 +6603,194 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/access": {
+   "get": {
+    "description": "Whether there's a password, whether you're signed in, whether the first visit asked.",
+    "operationId": "state_api_access_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Access"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "State"
+   }
+  },
+  "/api/access/open": {
+   "post": {
+    "description": "The first visit's answer: no password.",
+    "operationId": "leave_open_api_access_open_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Leave Open"
+   }
+  },
+  "/api/access/password": {
+   "put": {
+    "description": "Set, change or remove the password: the current one first, when there is one.",
+    "operationId": "password_api_access_password_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Password"
+   }
+  },
+  "/api/access/remote": {
+   "get": {
+    "operationId": "remote_api_access_remote_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Remote"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Remote"
+   },
+   "put": {
+    "description": "Let other devices reach the page (on), or this machine only (off).",
+    "operationId": "set_remote_api_access_remote_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RemoteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Remote"
+   }
+  },
+  "/api/access/sign-in": {
+   "post": {
+    "operationId": "sign_in_api_access_sign_in_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Sign In"
+   }
+  },
+  "/api/access/sign-out": {
+   "post": {
+    "operationId": "sign_out_api_access_sign_out_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Sign Out"
+   }
+  },
   "/api/aliases": {
    "get": {
     "operationId": "get_aliases_api_aliases_get",

@@ -205,3 +205,14 @@ def test_the_terminal_shows_what_matters(tmp_path):
     out = subprocess.run(["sh", "-c", fn + "\nfriendly"], input=logs, capture_output=True, text=True, check=True).stdout
     assert out.splitlines() == ["engine   got prompt", "shelf    WARNING: 3 files unreadable", "engine   Traceback (most recent call last):",
                                 "engine   Prompt executed in 4.2 seconds"]
+
+
+def test_remote_access_on_and_off(project):
+    """./shelf remote on|off (the page's Access settings ask the builder for it): where the page answers."""
+    p, sys, path = project
+    for on, host in (("on", "0.0.0.0"), ("off", "127.0.0.1")):
+        out = subprocess.run(["sh", "shelf", "remote", on], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)}, capture_output=True, text=True, timeout=60)
+        assert out.returncode == 0, out.stdout + out.stderr
+        env = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+        assert env["WEB_HOST"] == host
+    assert "this machine only" in out.stdout

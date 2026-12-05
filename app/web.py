@@ -24,5 +24,15 @@ prefs.on(("gallery.scores.on", "gallery.scores.threads"), lambda _: workers.get(
 app = FastAPI(title="ComfyShelf", lifespan=lifespan)
 # ComfyUI's page downloads what's dragged from here onto its canvas (an image, a job's workflow)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
+
+
+@app.middleware("http")
+async def signed_in(request, call_next):
+    """With a password set, nothing but signing in without a session (app/access.py)."""
+    from fastapi.responses import JSONResponse
+    from . import access
+    if not access.allowed(request.url.path, request.cookies.get(access.COOKIE)):
+        return JSONResponse({"detail": "sign in"}, status_code=401)
+    return await call_next(request)
 for r in routes.all_routers():   # every module of app/routes with a router: a new one is one new file
     app.include_router(r)

@@ -5,6 +5,7 @@ import { client, errorText, ok } from '../../api/client';
 import { queryClient, refresh, useAutoPreview, useComfyOptions, usePrefs } from '../../api/queries';
 import type { Pref, PrefLora } from '../../api/types';
 import { useSession } from '../../store/session';
+import { SETTINGS_PAGES } from '../../app/settingsPages';
 import { shortName } from '../../lib/format';
 import {
   AutoButton, ChipGroup, ComfySelect, Dialog, TabView, Dropdown, FormRow, FormSection, Hint, LoraList, NumberField, SidebarLayout, TextField, Toggle, usePhone, type IconName,
@@ -121,6 +122,7 @@ export function Settings() {
   const pages = [...new Set((data || []).filter(p => p.place === 'settings').map(p => p.group))];
   return <Dialog opened={open} onClose={() => set({ settings: false })} size={940} fullScreen={phone} flush title="Settings" subtitle="Saved as you change them">
     {data && <SidebarLayout value={page} onChange={setPage}
-      pages={pages.map(g => ({ key: g, label: g, icon: data.find(p => p.group === g)!.icon as IconName, content: <Page prefs={data.filter(p => p.group === g)} all={data} /> }))} />}
+      pages={[...pages.map(g => ({ key: g, label: g, icon: data.find(p => p.group === g)!.icon as IconName, content: <Page prefs={data.filter(p => p.group === g)} all={data} /> })),
+        ...SETTINGS_PAGES.map(x => ({ key: x.key, label: x.label, icon: x.icon, content: <x.View /> }))]} />}
   </Dialog>;
 }

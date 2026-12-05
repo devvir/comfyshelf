@@ -805,3 +805,42 @@ def test_the_engine_started_and_stopped_through_the_builder(monkeypatch):
             assert asked == ["/engine/stop", "/engine/start"]
     finally:
         b.shutdown()
+
+
+def test_access_an_optional_password(monkeypatch):
+    """The first visit asks (once); a password then guards everything but signing in; changing or removing it
+    needs the current one; ./shelf password removes it and the page asks again."""
+    import app.web as web
+    from app import access
+    monkeypatch.setattr(time, "sleep", lambda s: None)  # wrong guesses wait; not here
+    access.forget()
+    try:
+        with TestClient(web.app) as c:
+            assert c.get("/api/access").json() == {"protected": False, "signed_in": True, "asked": False}
+            assert c.post("/api/access/open").json() == {"ok": True}
+            assert c.get("/api/access").json()["asked"] and c.get("/api/jobs").status_code == 200
+            assert c.put("/api/access/password", json={"password": "abc"}).status_code == 400  # too short
+            assert c.put("/api/access/password", json={"password": "s3cret!"}).json() == {"ok": True}
+            assert c.get("/api/jobs").status_code == 200  # who set it stays signed in
+            assert "s3cret" not in (TMP / "data" / "access.json").read_text()
+            mine = c.cookies.get(access.COOKIE)
+            c.cookies.clear()  # another browser
+            assert c.get("/api/access").json() == {"protected": True, "signed_in": False, "asked": True}
+            assert c.get("/api/jobs").status_code == 401 and c.get("/api/access/remote").status_code == 401
+            assert c.post("/api/access/sign-in", json={"password": "nope"}).status_code == 401
+            assert c.post("/api/access/sign-in", json={"password": "s3cret!"}).json() == {"ok": True}
+            assert c.get("/api/jobs").status_code == 200
+            c.cookies.set(access.COOKIE, "9999999999.forged")
+            assert c.get("/api/jobs").status_code == 401
+            c.cookies.set(access.COOKIE, mine)
+            assert c.put("/api/access/password", json={"password": None, "current": "wrong"}).status_code == 401
+            assert c.put("/api/access/password", json={"password": "n3w-one", "current": "s3cret!"}).status_code == 200
+            assert c.post("/api/access/sign-out").json() == {"ok": True}
+            c.cookies.clear()
+            assert c.get("/api/jobs").status_code == 401
+            access.forget()  # ./shelf password
+            assert c.get("/api/access").json() == {"protected": False, "signed_in": True, "asked": False}
+            assert c.get("/api/jobs").status_code == 200
+    finally:
+        access.forget()
+        access.leave_open()

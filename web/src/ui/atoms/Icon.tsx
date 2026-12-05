@@ -1,14 +1,14 @@
 // The app's icons (Tabler), by name, so every place uses the same one for the same thing.
 import {
   IconAdjustmentsHorizontal, IconArrowBackUp, IconArrowForwardUp, IconChevronLeft, IconChevronRight, IconCopy, IconFolderOpen, IconFolderShare,
-  IconFolders, IconMinus, IconPhoto, IconPlayerPause, IconPlugConnected, IconPlus, IconRefresh, IconTerminal2, IconWand, IconSparkles, IconX, type IconProps,
+  IconFolders, IconLock, IconMinus, IconPhoto, IconPlayerPause, IconPlugConnected, IconPlus, IconRefresh, IconTerminal2, IconWand, IconSparkles, IconX, type IconProps,
 } from '@tabler/icons-react';
 
 const ICONS = {
   scan: IconRefresh, move: IconFolderShare, log: IconTerminal2, settings: IconAdjustmentsHorizontal, close: IconX,
   prev: IconChevronLeft, next: IconChevronRight, copy: IconCopy, all: IconArrowBackUp, open: IconFolderOpen,
   plus: IconPlus, minus: IconMinus, paused: IconPlayerPause, comfy: IconPlugConnected, library: IconFolders, gallery: IconPhoto,
-  enhance: IconWand, auto: IconSparkles, undo: IconArrowBackUp, redo: IconArrowForwardUp,
+  enhance: IconWand, auto: IconSparkles, undo: IconArrowBackUp, redo: IconArrowForwardUp, lock: IconLock,
 };
 export type IconName = keyof typeof ICONS;
 export function Icon({ name, ...p }: { name: IconName } & IconProps) {

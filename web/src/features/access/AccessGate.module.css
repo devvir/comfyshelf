@@ -1,0 +1,5 @@
+.page { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at top, rgba(255, 170, 40, .08), transparent 60%), #0e1014; }
+.card { width: 360px; display: flex; flex-direction: column; gap: 14px; padding: 28px; border-radius: 16px; border: 1px solid #2a303a; background: #141920;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.brand { margin: 0; font-size: 15px; font-weight: 800; color: var(--cs-acc); letter-spacing: .02em; }
+.title { margin: 0 0 4px; font-size: 22px; font-weight: 700; }

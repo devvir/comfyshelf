@@ -291,6 +291,19 @@ def build_status() -> dict:
     return _builder("GET", "/status")[1]
 
 
+def remote() -> dict:
+    """Whether other devices can reach the page, and at what address."""
+    return _builder("GET", "/remote")[1]
+
+
+def set_remote(on: bool) -> None:
+    code, body = _builder("POST", "/remote", {"on": on})
+    if code == 409:
+        raise ManagerError("the builder is busy: try again when it's done")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"the builder answered {code}")
+
+
 def engine(action: str) -> None:
     """The engine started, stopped or restarted (by the builder)."""
     code, body = _builder("POST", f"/engine/{action}")

@@ -46,10 +46,18 @@ def manager_world(on_built=lambda packs: None) -> None:
     (cache / "model-list.json").write_text(json.dumps({"models": [
         {"name": "4x UltraSharp", "type": "upscale", "base": "upscale", "save_path": "default", "filename": "4x-UltraSharp.pth",
          "url": "https://example.com/4x.pth", "size": "67MB", "description": "An upscaler"}]}))
+    remote = {"on": False}
     state = {"running": False, "ok": None, "started": None, "finished": None, "step": None, "task": None, "log": []}
 
     class Builder(BaseHTTPRequestHandler):
         def do_POST(self):
+            if self.path == "/remote":
+                remote["on"] = json.loads(self.rfile.read(int(self.headers["content-length"])))["on"]
+                state.update(running=False, ok=True, step=None, task="remote", log=[])
+                self.send_response(202)
+                self.end_headers()
+                self.wfile.write(b"{}")
+                return
             if self.path == "/import":  # brings in a pack, as ./shelf import does
                 state.update(running=True, ok=None, step="bringing in", task="import", log=["Bringing in ComfyUI from /srv/ComfyUI"])
 
@@ -77,6 +85,9 @@ def manager_world(on_built=lambda packs: None) -> None:
         def do_GET(self):
             self.send_response(200)
             self.end_headers()
+            if self.path.startswith("/remote"):
+                self.wfile.write(json.dumps({"on": remote["on"], "address": "http://shelfbox:8865" if remote["on"] else None}).encode())
+                return
             if self.path.startswith("/import"):
                 found = "folder=%2Fsrv%2FComfyUI" in self.path
                 self.wfile.write(json.dumps({"comfyui": "yes", "models": "choose", "models_size": "212G", "models_files": "340", "images": "link",
@@ -103,6 +114,8 @@ def main(port: int) -> None:
         os.utime(p, (old, old))
     fc = FakeComfy(TMP / "images" / "output", run_seconds=0.5)
     fc.paused = True  # jobs stay in the queue: the tests look at them there
+    from app import access
+    access.leave_open()  # the first visit's question answered (security.spec.ts asks it again)
     thing = {"name": "SN_Thing", "display_name": "Thing", "category": "things", "input": {"required": {"a": ["INT", {"default": 0}]}},
              "output": ["FLOAT"], "output_name": ["FLOAT"], "output_node": False}
     manager_world(lambda packs: fc.installed.update(SN_Thing=thing) if "Some-Nodes" in packs else None)  # built with the pack: its node

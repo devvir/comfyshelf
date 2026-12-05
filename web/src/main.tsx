@@ -9,13 +9,14 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './api/queries';
 import { cssVariables, theme } from './theme';
 import { App } from './App';
+import { AccessGate } from './features/access/AccessGate';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider theme={theme} defaultColorScheme="dark" forceColorScheme="dark" cssVariablesResolver={cssVariables}>
       <QueryClientProvider client={queryClient}>
         <Notifications position="bottom-center" limit={3} />
-        <App />
+        <AccessGate><App /></AccessGate>
       </QueryClientProvider>
     </MantineProvider>
   </StrictMode>,

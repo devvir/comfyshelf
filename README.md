@@ -114,7 +114,22 @@ ComfyUI's (narrowed to what runs here, by kind, most used first, with their mode
 (Export > Save as template); opening one offers what it lacks at once. Jobs are made as ComfyUI's page makes them; CI checks that against the page
 itself, on its own test workflows and every node's widgets.
 
-### The Manager tab
+### The Tools tab
+
+Tools work on your things; Settings (the gear) are taste and don't depend on what you have. Tools, in a sidebar:
+your library (Models, Workflows, Prompts), image tools (Enhance and Auto enhance: which models and how), and the
+engine (Node packs, Model downloads, ComfyUI with Start/Stop/Restart, Import). The engine's tools share a bar: the
+builder's state and log, and Apply (its question lists the changes).
+
+### Access
+
+An optional password: the first visit asks (Leave it open is fine), Settings > Access sets, changes or removes it
+(the current one first). With one, the page asks to sign in, and the API answers nothing else without the session
+(30 days; a new password signs everyone out). Other devices: Settings > Access > Let them in makes the page answer
+on your network (its address shown), off again for this machine only; it asks first, and warns when there's no
+password. Forgot the password: `./shelf password` removes it.
+
+### The Manager (engine tools)
 
 What the engine is built with: ComfyUI's release, and its node packs (each pinned to a commit). Find packs in
 ComfyUI-Manager's list (or add one by its git URL), update or remove them, pick another release; the changes are
@@ -135,7 +150,8 @@ templates that run here, a short tour of the tabs, and the canvas for those who 
 You need Docker (with its compose plugin). Then:
 
 ```bash
-./shelf            # builds and starts everything; the first time, offers to bring in a ComfyUI it finds
+./shelf            # builds and starts everything, then shows what it does; Ctrl+C stops it
+./shelf -d         # the same, left running in the background (./shelf stop stops it)
 ```
 
 Open http://localhost:8865. Everything ComfyShelf has lives in its `data/` folder, models included (ComfyUI's
@@ -146,6 +162,7 @@ whether to copy them or use them where they are. Its workflows and input images 
 added to the engine's list for the Manager to apply (ComfyUI-Manager excepted). Nothing in the ComfyUI folder changes.
 
 `./shelf help` lists the rest: `update` (pull the latest and start it), `stop`, `restart`, `status`, `logs`,
+`password` (remove a forgotten password), `remote on|off` (other devices),
 `hardware`, and the command-line tools (`scan`, `move --dry-run`, `move`, `undo BATCH`, `reparse`, `canvas-check`).
 
 Four containers, each built with everything it needs (what runs is what was built and tested):
@@ -239,6 +256,8 @@ If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder
 | To add | Write |
 |---|---|
 | A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
+| A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
+| A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
 | An API area | `app/routes/<name>.py` with a `router`; `app/web.py` includes every module there |
 | A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
 | A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours |

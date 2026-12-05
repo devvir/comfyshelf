@@ -813,6 +813,17 @@ class BuildState(Out):
     log: list[str]
 
 
+class Access(Out):
+    protected: bool  # there's a password
+    signed_in: bool  # this browser may use the page
+    asked: bool      # the first visit asked whether to set one
+
+
+class Remote(Out):
+    on: bool                 # other devices can reach the page
+    address: str | None      # how they reach it, when on (this machine's name)
+
+
 class ImportCheck(Out):
     comfyui: bool
     models: str  # link (the same disk: no space used twice), choose (copy or use where they are), none

@@ -5,6 +5,7 @@
   move [--dry-run] sort indexed images into the sorted folder (needs a scan first)
   undo BATCH       put back the files of one move batch (batch ids are in the move log)
   reparse          re-read metadata from the graphs stored in the database (after parser updates)
+  password --clear remove the page's password (forgotten): the page asks for a new one
   canvas-check     turn each image's saved canvas into a job as ComfyShelf's canvas does, and compare with the
                    job ComfyUI's page made from it (saved in the image too): how faithful the canvas is
 """
@@ -27,6 +28,8 @@ def main(argv=None):
     u = sub.add_parser("undo")
     u.add_argument("batch")
     sub.add_parser("reparse")
+    pw = sub.add_parser("password", help="remove the page's password (forgotten): the page asks for a new one")
+    pw.add_argument("--clear", action="store_true", required=True)
     k = sub.add_parser("canvas-check")
     k.add_argument("--limit", type=int, default=0, help="only the newest N images")
     a = ap.parse_args(argv)
@@ -50,6 +53,9 @@ def main(argv=None):
         if a.scan:
             scan(s.scan_dirs, prefs.now().library.scan.skip)
         move(prefs.sorted_dir(s), s.move_dirs, prefs.now().library.scan.min_age, dry_run=a.dry_run)
+    elif cmd == "password":
+        from .access import forget
+        forget()
     elif cmd == "reparse":
         from .reindex import reparse_all
         reparse_all()

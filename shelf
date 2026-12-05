@@ -7,6 +7,7 @@
 #   ./shelf update     get the latest version and start it
 #   ./shelf stop       stop it
 #   ./shelf password   remove the page's password (forgotten): the page asks for a new one
+#   ./shelf remote on|off   let other devices reach the page, or this machine only (or the page's settings)
 #   ./shelf restart    stop and start it
 #   ./shelf status     what's running
 #   ./shelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
@@ -283,6 +284,8 @@ case "${1:-up}" in
   up|start) shift; up "$@" ;;
   -d) up -d ;;
   update) shift; git pull --ff-only && up "$@" ;;
+  remote) case $2 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
+          dc up -d --no-deps web && say "The page answers $( [ "$2" = on ] && echo "other devices too: http://$(hostname):$(port PORT)" || echo "this machine only")." ;;
   password) dc exec api python -m app password --clear && say "The page's password is removed: the page asks for a new one." ;;
   stop|down) dc down ;;
   restart) dc down && up ;;

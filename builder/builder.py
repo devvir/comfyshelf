@@ -2,7 +2,8 @@
 comfyui.txt, packs.txt) and restarts it; GET /status says how that went, with its log. One task at a time.
 What a successful build used is copied to DATA_DIR/engine/built/: what the engine runs now.
 
-POST /engine/start|stop|restart does that to the engine.
+POST /engine/start|stop|restart does that to the engine. GET /remote says whether other devices can reach the page;
+POST /remote {on} changes it (./shelf remote on|off: WEB_HOST, and the page restarted).
 
 It also brings in a ComfyUI install (the Manager's Import): GET /import?folder= says what that would do, POST /import
 does it. Both run ./shelf import on this machine itself (in a container that sees its whole disk, as you), so paths
@@ -90,6 +91,29 @@ def engine(action: str) -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
+def env_value(key: str) -> str:
+    m = re.search(rf"^{key}=(.*)$", Path(".env").read_text() if Path(".env").exists() else "", re.M)
+    return m.group(1).strip() if m else ""
+
+
+def remote_state() -> dict:
+    """Whether other devices can reach the page (WEB_HOST), and how: this machine's name and the page's port."""
+    import socket
+    on = env_value("WEB_HOST") == "0.0.0.0"
+    return {"on": on, "address": f"http://{socket.gethostname()}:{env_value('PORT') or '8865'}" if on else None}
+
+
+def set_remote(on: bool) -> None:
+    try:
+        state["step"] = "opening" if on else "closing"
+        state["ok"] = stream(on_host("remote", "on" if on else "off"))
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 def folders() -> list[str]:
     env = Path(".env").read_text() if Path(".env").exists() else ""
     return [m.group(0) for m in re.finditer(r"^(MODELS_DIR|LIBRARY_DIR)=.*$", env, re.M)]
@@ -139,6 +163,8 @@ class Handler(BaseHTTPRequestHandler):
             if not folder_ok(folder):
                 return self._json(400, {"error": "the folder's full path, like /home/you/ComfyUI"})
             return self._json(200, check(folder))
+        if url.path == "/remote":
+            return self._json(200, remote_state())
         if url.path != "/status":
             return self._json(404, {"error": "not found"})
         with lock:
@@ -161,6 +187,13 @@ class Handler(BaseHTTPRequestHandler):
             if action not in ENGINE:
                 return self._json(404, {"error": "start, stop or restart"})
             return self._start("engine", engine, action)
+        if self.path == "/remote":
+            n = int(self.headers.get("content-length") or 0)
+            try:
+                on = bool(json.loads(self.rfile.read(n) or b"{}").get("on"))
+            except ValueError:
+                return self._json(400, {"error": "{on: true|false}"})
+            return self._start("remote", set_remote, on)
         if self.path == "/import":
             n = int(self.headers.get("content-length") or 0)
             try:

@@ -14,6 +14,10 @@ const reason = (e: unknown, r: Response): string => {
 
 export const client = createClient<paths>({ querySerializer: { array: { style: 'form', explode: true } } });
 
+/** Called when the server says "sign in" (a password was set, or the session ended): the page asks for it. */
+export const signedOut = new Set<() => void>();
+client.use({ onResponse({ response }) { if (response.status === 401 && !new URL(response.url).pathname.startsWith('/api/access')) signedOut.forEach(f => f()); } });
+
 /** The answer's data, or ApiError with the server's reason: ok(client.GET('/api/images/{iid}', { params: { path: { iid } } })). */
 export async function ok<D>(call: Promise<{ data?: D; error?: unknown; response: Response }>): Promise<D> {
   const { data, error, response } = await call;
