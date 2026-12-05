@@ -12,8 +12,8 @@
 #   ./shelf status     what's running
 #   ./shelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
 #   ./shelf hardware   what it found here, and what the engine uses (it looks again each time it starts)
-#   ./shelf import [COMFYUI_FOLDER] (or the Manager's tab)    bring in a ComfyUI install (found, or this one): its models and images (linked
-#                           when on the same disk, else copied or used in place: it asks), workflows, inputs, and
+#   ./shelf import [COMFYUI_FOLDER] (or Tools > Import)    bring in a ComfyUI install (found, or this one): its models and images (linked
+#                           when on the same disk, else copied), workflows, inputs, and
 #                           node packs (added to the engine's list: the Manager's Apply builds them in)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 set -e
@@ -28,25 +28,56 @@ dc() { docker compose "$@"; }
 
 MODEL_FOLDERS="checkpoints loras vae embeddings text_encoders diffusion_models clip_vision controlnet upscale_models"
 
-setup() {  # .env the first time (nothing to answer: everything lives in the data folder), the data folders
+# Everything lives here, as in ComfyUI: models/, custom_nodes/ (your own packs, built into the engine), output/,
+# input/, user/; ComfyShelf's own (its database, thumbnails, the engine's packs list) in .shelf/
+FOLDERS="models custom_nodes output input user user/templates .shelf/app .shelf/engine .shelf/queue-manager"
+
+setup() {  # .env the first time (nothing to answer), the folders (an older install's moved into place)
   [ -f .env ] || sed -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
-  data=$(port DATA_DIR)
-  data=${data:-./data}
-  case $data in /*) ;; *) data="$(pwd)/${data#./}"; setenv DATA_DIR "$data" ;; esac   # the builder needs it whole
-  mkdir -p "$data/comfy" "$data/shelf" "$data/library" "$data/engine"
-  # models: ComfyShelf's own folder (ComfyUI's layout), unless you chose to use another one
-  [ -n "$(port MODELS_DIR)" ] || setenv MODELS_DIR "$data/models"
-  [ "$(port MODELS_DIR)" != "$data/models" ] || for f in $MODEL_FOLDERS; do mkdir -p "$data/models/$f"; done
-  [ -n "$(port LIBRARY_DIR)" ] || setenv LIBRARY_DIR "$data/library"
+  relayout
+  for f in $FOLDERS; do mkdir -p "$f"; done
+  for f in $MODEL_FOLDERS; do mkdir -p "models/$f"; done
   # the engine's release and node packs: yours from the first run on (the Manager changes them)
-  [ -f "$data/engine/comfyui.txt" ] || cp engine/comfyui.txt "$data/engine/comfyui.txt"
-  [ -f "$data/engine/packs.txt" ] || cp engine/custom_nodes.txt "$data/engine/packs.txt"
+  [ -f .shelf/engine/comfyui.txt ] || cp engine/comfyui.txt .shelf/engine/comfyui.txt
+  [ -f .shelf/engine/packs.txt ] || cp engine/custom_nodes.txt .shelf/engine/packs.txt
   setenv PROJECT_DIR "$(pwd)"
   sock=$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null | sed -n 's|^unix://||p')
   sock=${sock:-/var/run/docker.sock}
   setenv DOCKER_SOCK "$sock"
   setenv DOCKER_GID "$(stat -c %g "$sock" 2>/dev/null || echo 0)"
   hardware
+}
+
+put() {  # FROM TO: FROM moved to TO (TO missing or empty); else left, said
+  [ -e "$1" ] || return 0
+  if [ -d "$2" ] && [ -z "$(ls -A "$2" 2>/dev/null)" ]; then rmdir "$2"; fi
+  if [ -e "$2" ]; then say "  left $1 where it is: $2 has files already"; return 0; fi
+  mkdir -p "$(dirname "$2")" && mv "$1" "$2" && say "  $1 -> $2"
+}
+
+relayout() {  # an install from before: its data/ folder (and settings pointing elsewhere) into this layout
+  old=$(port DATA_DIR); [ -d "$old" ] || old=data
+  [ -d "$old" ] || { unset_old; return 0; }
+  say "Moving ComfyShelf's folders into place (as in ComfyUI):"
+  put "$old/models" models
+  models=$(port MODELS_DIR)   # models read from elsewhere (an older choice): yours to bring in
+  if [ -n "$models" ] && [ -d "$models" ] && [ "$(cd "$models" && pwd -P)" != "$(cd models 2>/dev/null && pwd -P)" ]; then
+    say "  your models were read from $models: ./shelf import brings a ComfyUI's in (or copy them into models/)"; fi
+  put "$old/comfy/output" output
+  put "$old/comfy/input" input
+  put "$old/comfy/user" user
+  put "$old/comfy/queue-manager" .shelf/queue-manager
+  put "$old/shelf/templates" user/templates
+  put "$old/shelf" .shelf/app
+  put "$old/engine" .shelf/engine
+  if [ -n "$(ls -A "$old/library" 2>/dev/null)" ]; then put "$old/library" output/library; fi
+  find "$old" -depth -type d -empty -delete 2>/dev/null || true
+  [ -d "$old" ] && say "  left in $old: $(ls -A "$old" | tr '\n' ' ')"
+  unset_old
+}
+
+unset_old() {  # settings older versions had: the folders are fixed now
+  sed -i -e '/^DATA_DIR=/d' -e '/^MODELS_DIR=/d' -e '/^LIBRARY_DIR=/d' -e '/makes .env from this the first time (asking/d' .env
 }
 
 # ---------------------------------------------------------------- the machine's GPU: what the engine is built for
@@ -133,8 +164,7 @@ setenv() {  # KEY VALUE: set in .env (added if missing)
 }
 
 built() {  # what the engine was built from: what the Manager compares your changes with
-  data=$(port DATA_DIR)
-  mkdir -p "$data/engine/built" && cp "$data/engine/comfyui.txt" "$data/engine/packs.txt" "$data/engine/built/"
+  mkdir -p .shelf/engine/built && cp .shelf/engine/comfyui.txt .shelf/engine/packs.txt .shelf/engine/built/
 }
 
 port() { sed -n "s/^$1=//p" .env; }
@@ -205,39 +235,30 @@ bring() {  # FROM TO link|copy: the files of FROM that TO lacks (FROM's own layo
   done; echo "$l $c"; }
 }
 
-bring_big() {  # NAME FROM TO SETTING OURS: models or images: linked when on the same disk; else copied, or used where
-  # they are (SETTING points at FROM), as you choose; brought here, SETTING is OURS (ComfyShelf's own folder)
+bring_big() {  # NAME FROM TO: models or images: hard-linked when on the same disk (no space used twice), else copied
   [ -d "$2" ] || return 0
-  if can_link "$2" "$3"; then
-    set -- "$@" link
-  else
-    size=$(du -shL "$2" 2>/dev/null | cut -f1); free=$(df -h --output=avail "$3" 2>/dev/null | tail -1 | tr -d ' ')
-    a=$(eval "echo \${SHELF_$(echo "$1" | tr a-z A-Z):-}")   # the page's choice (SHELF_MODELS, SHELF_IMAGES: copy or use)
-    [ -n "$a" ] || a=$(ask "Your ComfyUI's $1 ($size) are on another disk than ComfyShelf's ($free free there). Copy them here [c], or use them where they are [u] (ComfyShelf then needs that folder)? [c/u]" c)
-    case $a in
-      u*|U*) setenv "$4" "$2"; say "ComfyShelf uses your ComfyUI's $1 where they are ($2)."; return ;;
-      *) set -- "$@" copy ;;
-    esac
+  if can_link "$2" "$3"; then how=link; else how=copy
+    need=$(du -skL "$2" 2>/dev/null | cut -f1); free=$(df -k --output=avail "$3" 2>/dev/null | tail -1 | tr -d ' ')
+    [ -z "$need" ] || [ -z "$free" ] || [ "$need" -lt "$free" ] || die "Your ComfyUI's $1 need $((need / 1048576)) GB here, $((free / 1048576)) GB free: make room, then again."
   fi
-  say "Bringing in your ComfyUI's $1..."
-  setenv "$4" "$5"   # ComfyShelf's own from now on, whatever it pointed at before
-  n=$(bring "$2" "$3" "$6"); l=${n% *}; c=${n#* }
-  say "  $1: $l linked (the same files, no space used twice), $c copied"
+  say "Bringing in your ComfyUI's $1 ($( [ $how = link ] && echo 'linked: the same files, no space used twice' || echo 'copied: another disk'))..."
+  n=$(bring "$2" "$3" $how); l=${n% *}; c=${n#* }
+  say "  $1: $l linked, $c copied"
 }
 
 check_comfyui() {  # FOLDER: what bringing it in would do, as KEY=VALUE lines (the page shows them)
   setup > /dev/null
-  src=$1 data=$(port DATA_DIR)
+  src=$1
   if ! is_comfyui "$src"; then echo "comfyui=no"; return; fi
   echo "comfyui=yes"
-  for x in "models $src/models $data/models" "images $src/output $data/comfy/output"; do
+  for x in "models $src/models models" "images $src/output output"; do
     set -- $x
     [ -d "$2" ] || { echo "$1=none"; continue; }
     echo "$1_size=$(du -shL "$2" 2>/dev/null | cut -f1)"
     echo "$1_files=$(find -L "$2" -type f 2>/dev/null | wc -l | tr -d ' ')"
-    if can_link "$2" "$3"; then echo "$1=link"; else echo "$1=choose"; fi
+    if can_link "$2" "$3"; then echo "$1=link"; else echo "$1=copy"; fi
   done
-  echo "free=$(df -h --output=avail "$data" 2>/dev/null | tail -1 | tr -d ' ')"
+  echo "free=$(df -h --output=avail . 2>/dev/null | tail -1 | tr -d ' ')"
   echo "workflows=$(find "$src/user/default/workflows" -type f 2>/dev/null | wc -l | tr -d ' ')"
   echo "packs=$(ls -d "$src"/custom_nodes/*/.git 2>/dev/null | wc -l | tr -d ' ')"
 }
@@ -248,12 +269,11 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
   src=$1
   [ -n "$src" ] || src=$(find_comfyui | head -1)
   [ -n "$src" ] && is_comfyui "$src" || die "No ComfyUI found${src:+ in $src}: ./shelf import /path/to/ComfyUI"
-  data=$(port DATA_DIR)
   say "Bringing in ComfyUI from $src (nothing there is changed)"
-  bring_big models "$src/models" "$data/models" MODELS_DIR "$data/models"
-  bring_big images "$src/output" "$data/comfy/output" LIBRARY_DIR "$data/library"
+  bring_big models "$src/models" models
+  bring_big images "$src/output" output
   for d in user/default/workflows input; do
-    if [ -d "$src/$d" ]; then n=$(bring "$src/$d" "$data/comfy/$d" link); say "  ${d##*/}: $(( ${n% *} + ${n#* } )) files"; fi
+    if [ -d "$src/$d" ]; then n=$(bring "$src/$d" "$d" link); say "  ${d##*/}: $(( ${n% *} + ${n#* } )) files"; fi
   done
   added=0
   for dir in "$src"/custom_nodes/*/; do
@@ -262,8 +282,8 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
     commit=$(git -C "$dir" rev-parse HEAD 2>/dev/null) || continue
     case $url in https://*) ;; *) say "  skipped the pack $(basename "$dir") (not an https remote: $url)"; continue ;; esac
     case $(basename "$url") in ComfyUI-Manager|comfyui-manager) continue ;; esac   # ComfyShelf's Manager does its work
-    if grep -qi "^$url[ .]" "$data/engine/packs.txt" || grep -qi "^$url.git " "$data/engine/packs.txt"; then continue; fi
-    printf '# from your ComfyUI (%s)\n%s %s\n' "$(basename "$dir")" "$url" "$commit" >> "$data/engine/packs.txt"
+    if grep -qi "^$url[ .]" .shelf/engine/packs.txt || grep -qi "^$url.git " .shelf/engine/packs.txt; then continue; fi
+    printf '# from your ComfyUI (%s)\n%s %s\n' "$(basename "$dir")" "$url" "$commit" >> .shelf/engine/packs.txt
     added=$((added + 1))
   done
   setenv IMPORTED "$src"
@@ -272,8 +292,7 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
 
 offer_import() {  # the first time (or while ComfyShelf still uses an install's folders): bring in a ComfyUI found here
   [ -z "$(port IMPORTED)" ] && [ -t 0 ] || return 0
-  src=$(dirname "$(port MODELS_DIR)")   # a ComfyUI's models folder in use (set before imports existed)
-  is_comfyui "$src" || src=$(find_comfyui | head -1)
+  src=$(find_comfyui | head -1)
   [ -n "$src" ] || { setenv IMPORTED none; return; }
   a=$(ask "Found ComfyUI in $src. Bring in its models, images, workflows and node packs (nothing there changes)? [Y/n]" y)
   case $a in n*|N*) setenv IMPORTED none ;; *) import_comfyui "$src" ;; esac

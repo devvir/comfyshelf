@@ -788,6 +788,7 @@ class EngineState(Out):
     packs: list[EnginePack]
     pending: Pending
     running: Running
+    local: list[str] = []  # your own packs: folders in custom_nodes/ (built in at the next build)
 
 
 class CatalogPack(Out):
@@ -845,7 +846,7 @@ class QueueImport(Out):
 
 class ImportCheck(Out):
     comfyui: bool
-    models: str  # link (the same disk: no space used twice), choose (copy or use where they are), none
+    models: str  # link (the same disk: no space used twice), copy (another disk), none
     models_size: str | None = None
     models_files: int | None = None
     images: str
@@ -858,8 +859,6 @@ class ImportCheck(Out):
 
 class ImportIn(BaseModel):
     folder: str
-    models: Literal["copy", "use"] = "copy"
-    images: Literal["copy", "use"] = "copy"
 
 
 class CatalogModel(Out):

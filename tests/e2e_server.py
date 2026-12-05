@@ -90,7 +90,7 @@ def manager_world(on_built=lambda packs: None) -> None:
                 return
             if self.path.startswith("/import"):
                 found = "folder=%2Fsrv%2FComfyUI" in self.path
-                self.wfile.write(json.dumps({"comfyui": "yes", "models": "choose", "models_size": "212G", "models_files": "340", "images": "link",
+                self.wfile.write(json.dumps({"comfyui": "yes", "models": "copy", "models_size": "212G", "models_files": "340", "images": "link",
                                              "images_size": "3.1G", "images_files": "2210", "free": "90G", "workflows": "12", "packs": "1"}
                                             if found else {"comfyui": "no"}).encode())
                 return

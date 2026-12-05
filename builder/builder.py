@@ -7,8 +7,7 @@ POST /remote {on} changes it (./shelf remote on|off: WEB_HOST, and the page rest
 
 It also brings in a ComfyUI install (the Manager's Import): GET /import?folder= says what that would do, POST /import
 does it. Both run ./shelf import on this machine itself (in a container that sees its whole disk, as you), so paths
-are yours and models are hard-linked where they can be; then, if it now uses folders where they are, the API and the
-engine start again with them."""
+are yours and models are hard-linked where they can be."""
 import json
 import os
 import re
@@ -114,11 +113,6 @@ def set_remote(on: bool) -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
-def folders() -> list[str]:
-    env = Path(".env").read_text() if Path(".env").exists() else ""
-    return [m.group(0) for m in re.finditer(r"^(MODELS_DIR|LIBRARY_DIR)=.*$", env, re.M)]
-
-
 def folder_ok(f: str) -> bool:
     return f.startswith("/") and "\0" not in f and "\n" not in f and not re.search(r"(^|/)\.\.(/|$)", f)
 
@@ -131,15 +125,10 @@ def check(folder: str) -> dict:
     return out
 
 
-def bring_in(folder: str, models: str, images: str) -> None:
+def bring_in(folder: str) -> None:
     try:
         state["step"] = "bringing in"
-        before = folders()
-        ok = stream(on_host("import", folder, env={"SHELF_MODELS": models, "SHELF_IMAGES": images}))
-        if ok and folders() != before:   # models or images now used where they are: the API and the engine mount them
-            state["step"] = "restarting"
-            ok = run("up", "-d", "--no-deps", "api", "engine")   # never all: compose would recreate this container too
-        state["ok"] = ok
+        state["ok"] = stream(on_host("import", folder))
     except Exception as e:  # noqa: BLE001
         log.append(f"builder: {e}")
         state["ok"] = False
@@ -201,10 +190,9 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 body = {}
             folder = str(body.get("folder") or "")
-            pick = {k: "use" if body.get(k) == "use" else "copy" for k in ("models", "images")}
             if not folder_ok(folder):
                 return self._json(400, {"error": "the folder's full path, like /home/you/ComfyUI"})
-            return self._start("import", bring_in, folder, pick["models"], pick["images"])
+            return self._start("import", bring_in, folder)
         return self._json(404, {"error": "not found"})
 
     def log_message(self, *a):

@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Group } from '@mantine/core';
 import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
 import type { components } from '../../api/schema';
-import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, Segmented, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
+import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
 import { ModelSearch } from './ModelSearch';
 import { QueueImport } from './QueueImport';
 import { BuildLog, task } from './BuildLog';
@@ -49,6 +49,13 @@ function Packs() {
         {e && !e.packs.length && <tr><td className="muted">None</td></tr>}
       </tbody>
     </Table>
+    {!!e?.local?.length && <>
+      <SectionTitle>Yours (custom_nodes/)</SectionTitle>
+      <Table><tbody>{(e.local ?? []).map(d => <tr key={d}>
+        <td>{d}</td>
+        <td>{e.running.dirs.includes(d) ? <Tag>loaded</Tag> : <Tag tone="info" title="Built in at the next start or Apply">to build</Tag>}</td>
+      </tr>)}</tbody></Table>
+    </>}
     <SectionTitle>Find packs</SectionTitle>
     <TextField placeholder="Search ComfyUI-Manager's list" value={q} onChange={setQ} w={420} />
     {error ? <Notice>{String((error as Error).message)}</Notice> : <Table className={s.found} data-loading={isFetching || undefined}>
@@ -123,24 +130,20 @@ function ComfyUI() {
 
 const files = (n: number | null | undefined, size: string | null | undefined) => `${n ?? 0} files${size ? `, ${size}` : ''}`;
 
-function Place({ what, mode, pick, onPick, free }: { what: string; mode: string; pick: 'copy' | 'use'; onPick: (v: 'copy' | 'use') => void; free?: string | null }) {
-  if (mode === 'link') return <span>linked (same disk)</span>;
-  return <Group gap="xs"><Segmented<'copy' | 'use'> size="xs" aria-label={what} data={[['copy', 'Copy here'], ['use', 'Use in place']]} value={pick} onChange={onPick} />
-    {pick === 'copy' && free && <Hint>{free} free here</Hint>}</Group>;
-}
+/** How models or images come over: the same files (same disk), or copies. */
+const how = (mode: string, free?: string | null) => mode === 'link' ? 'linked (same disk)' : `copied${free ? ` (${free} free here)` : ''}`;
 
 function Import() {
   const { data: build } = useBuild();
   const [folder, setFolder] = useState(''), [c, setC] = useState<Check | null>(null), [checking, setChecking] = useState(false), [err, setErr] = useState('');
-  const [models, setModels] = useState<'copy' | 'use'>('copy'), [images, setImages] = useState<'copy' | 'use'>('copy');
   const check = async () => {
     setChecking(true); setErr(''); setC(null);
     try { setC(await ok(client.GET('/api/manager/import', { params: { query: { folder } } }))); } catch (e) { setErr(String((e as Error).message)); }
     setChecking(false);
   };
   const rows: [string, ReactNode][] = c?.comfyui ? [
-    ['Models', c.models === 'none' ? 'none' : <Group gap="sm">{files(c.models_files, c.models_size)}<Place what="Models" mode={c.models} pick={models} onPick={setModels} free={c.free} /></Group>],
-    ['Images', c.images === 'none' ? 'none' : <Group gap="sm">{files(c.images_files, c.images_size)}<Place what="Images" mode={c.images} pick={images} onPick={setImages} free={c.free} /></Group>],
+    ['Models', c.models === 'none' ? 'none' : `${files(c.models_files, c.models_size)} · ${how(c.models, c.free)}`],
+    ['Images', c.images === 'none' ? 'none' : `${files(c.images_files, c.images_size)} · ${how(c.images, c.free)}`],
     ['Workflows', String(c.workflows)],
     ['Node packs', String(c.packs)],
   ] : [];
@@ -154,7 +157,7 @@ function Import() {
     {c && !c.comfyui && <Notice tone="warn">Not a ComfyUI folder</Notice>}
     {c?.comfyui && <>
       <KeyValues rows={rows} />
-      <Group mt="md"><Button tone="primary" disabled={!!build?.running} onClick={() => bringIn(folder, models, images)}>Bring in</Button></Group>
+      <Group mt="md"><Button tone="primary" disabled={!!build?.running} onClick={() => bringIn(folder)}>Bring in</Button></Group>
     </>}
   </>;
 }

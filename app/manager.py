@@ -304,6 +304,12 @@ def set_remote(on: bool) -> None:
         raise ManagerError(body.get("error") or f"the builder answered {code}")
 
 
+def local_packs() -> list[str]:
+    """Your own packs: the folders in custom_nodes/ (mounted at LOCAL_NODES), built into the engine as they are."""
+    root = Path(os.environ.get("LOCAL_NODES") or "/custom_nodes")
+    return sorted(d.name for d in root.iterdir() if d.is_dir() and not d.name.startswith((".", "__"))) if root.is_dir() else []
+
+
 def engine(action: str) -> None:
     """The engine started, stopped or restarted (by the builder)."""
     code, body = _builder("POST", f"/engine/{action}")
@@ -316,15 +322,15 @@ def engine(action: str) -> None:
 # ---------------------------------------------------------------- bringing in a ComfyUI install (./shelf import)
 def import_check(folder: str) -> dict:
     """What bringing in the ComfyUI at FOLDER would do: whether it is one, its models' and images' size and files,
-    whether they can be hard-linked here (link) or must be copied or used where they are (choose), workflows, packs."""
+    whether they can be hard-linked here (link) or must be copied (another disk), workflows, packs."""
     code, body = _builder("GET", "/import?" + urllib.parse.urlencode({"folder": folder}), timeout=600)
     if code >= 300 or "error" in body:
         raise ManagerError(body.get("error") or f"the builder answered {code}")
     return body
 
 
-def start_import(folder: str, models: str, images: str) -> None:
-    code, body = _builder("POST", "/import", {"folder": folder, "models": models, "images": images})
+def start_import(folder: str) -> None:
+    code, body = _builder("POST", "/import", {"folder": folder})
     if code == 409:
         raise ManagerError("the builder is busy: try again when it's done")
     if code >= 300:

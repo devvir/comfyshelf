@@ -1,5 +1,12 @@
 .env
 data/
+# what ComfyShelf keeps here, as in ComfyUI: your models, packs, images, inputs, workflows; .shelf/ is its own
+/models/
+/custom_nodes/
+/output/
+/input/
+/user/
+/.shelf/
 __pycache__/
 *.pyc
 .pytest_cache/

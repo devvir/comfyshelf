@@ -112,31 +112,23 @@ def run_import(project, cui, **env):
 def test_a_comfyui_brought_in_on_the_same_disk_is_linked(project, tmp_path):
     cui = comfyui(tmp_path)
     said, env = run_import(project, cui)
-    data = Path(env["DATA_DIR"])
+    data = project[0]   # everything in the shelf's folder, as in ComfyUI
     model = data / "models/checkpoints/big.safetensors"
-    assert env["MODELS_DIR"] == str(data / "models") and model.stat().st_ino == (cui / "models/checkpoints/big.safetensors").stat().st_ino
-    assert (data / "comfy/output/2026-12-01/ComfyUI_00001_.png").exists() and env["LIBRARY_DIR"] == str(data / "library")
-    assert (data / "comfy/user/default/workflows/mine.json").exists() and (data / "comfy/input/face.png").exists()
-    packs = (data / "engine/packs.txt").read_text()
+    assert model.stat().st_ino == (cui / "models/checkpoints/big.safetensors").stat().st_ino and "MODELS_DIR" not in env
+    assert (data / "output/2026-12-01/ComfyUI_00001_.png").exists()
+    assert (data / "user/default/workflows/mine.json").exists() and (data / "input/face.png").exists()
+    packs = (data / ".shelf/engine/packs.txt").read_text()
     assert "https://github.com/someone/Some-Pack " in packs and "2 linked" in said
     shutil.rmtree(cui)  # ComfyUI gone: ComfyShelf has all it needs
     assert model.read_bytes() == b"x" * 1000
 
 
-def test_on_another_disk_it_copies_unless_told_to_use_them_in_place(project, tmp_path):
+def test_on_another_disk_it_copies(project, tmp_path):
     cui = comfyui(tmp_path)
-    said, env = run_import(project, cui, SHELF_NO_LINKS="1")  # nobody to answer: copied
-    data = Path(env["DATA_DIR"])
-    copy = data / "models/loras/style.safetensors"
+    said, env = run_import(project, cui, SHELF_NO_LINKS="1")
+    copy = project[0] / "models/loras/style.safetensors"
     assert copy.read_bytes() == b"y" * 100 and copy.stat().st_ino != (cui / "models/loras/style.safetensors").stat().st_ino
     assert "another disk" in said and "1 copied" in said
-
-
-def test_the_pages_choice_uses_them_in_place(project, tmp_path):
-    cui = comfyui(tmp_path)
-    said, env = run_import(project, cui, SHELF_NO_LINKS="1", SHELF_MODELS="use", SHELF_IMAGES="copy")
-    assert env["MODELS_DIR"] == str(cui / "models") and env["LIBRARY_DIR"] == str(Path(env["DATA_DIR"]) / "library")
-    assert "another disk" not in said  # nothing asked
 
 
 def check(project, folder, **env):
@@ -153,15 +145,15 @@ def test_check_says_what_bringing_it_in_would_do(project, tmp_path):
     c = check(project, cui)
     assert c["comfyui"] == "yes" and c["models"] == "link" and c["models_files"] == "2" and c["images"] == "link"
     assert c["workflows"] == "1" and c["packs"] == "1" and c["free"]
-    assert check(project, cui, SHELF_NO_LINKS="1")["models"] == "choose"
+    assert check(project, cui, SHELF_NO_LINKS="1")["models"] == "copy"
     assert check(project, tmp_path / "nothing") == {"comfyui": "no"}
-    data = Path(dict(line.split("=", 1) for line in (project[0] / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))["DATA_DIR"])
+    data = project[0]
     assert not list(data.rglob(".shelf-link-test")) and not (data / "models/checkpoints/big.safetensors").exists()  # nothing brought in
 
 
 def test_the_builder_runs_shelf_import_for_the_page(project, tmp_path, monkeypatch):
     """The Manager's Import: the builder runs ./shelf import on the machine (a stand-in docker runs what it would run
-    in its container, here), then restarts the containers."""
+    in its container, here)."""
     import importlib.util
     p, sys, path = project
     (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
@@ -184,15 +176,15 @@ exit 0
     b = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(b)
     b.ENV.update(SYS_ROOT=str(sys), SHELF_NO_LINKS="1")
-    assert b.check(str(cui))["models"] == "choose"
+    assert b.check(str(cui))["models"] == "copy"
     assert not b.folder_ok("relative/ComfyUI") and not b.folder_ok("/a/../etc") and b.folder_ok("/home/me/My ComfyUI")
     b.state["running"] = True
-    b.bring_in(str(cui), "use", "copy")
+    b.bring_in(str(cui))
     assert b.state["ok"] and not b.state["running"], b.log
     env = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
-    assert env["MODELS_DIR"] == str(cui / "models") and env["IMPORTED"] == str(cui)
+    assert (p / "models/loras/style.safetensors").exists() and env["IMPORTED"] == str(cui)
     ran = calls.read_text().splitlines()
-    assert "--userspec=1000:1000" in ran[0] and "-v /:/host" in ran[0] and ran[-1] == "compose up -d --no-deps api engine"
+    assert "--userspec=1000:1000" in ran[0] and "-v /:/host" in ran[0]
 
 
 def test_the_terminal_shows_what_matters(tmp_path):
@@ -241,14 +233,24 @@ def test_the_commands_take_their_arguments(project, tmp_path):
     assert "./shelf remote on|off" in helped and "#" not in helped
 
 
-def test_after_an_import_nothing_outside_is_read(project, tmp_path):
-    """An install that pointed at ComfyUI's folders (set up before imports existed): brought in, ComfyShelf reads
-    only its own folders."""
+def test_an_older_install_is_moved_into_place(project, tmp_path):
+    """An install from before (its data/ folder, settings pointing at folders, one of them since moved): moved into
+    the ComfyUI-like layout on the next start, the settings gone."""
     p, sys, path = project
-    cui = comfyui(tmp_path)
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    old = p / "data"
+    for f, body in {"models/checkpoints/a.safetensors": "m", "comfy/output/x/1.png": "i", "comfy/user/default/workflows/w.json": "{}",
+                    "comfy/input/in.png": "n", "comfy/queue-manager/qm-queue.db": "q", "shelf/comfyshelf.sqlite": "d",
+                    "shelf/templates/t.json": "{}", "engine/packs.txt": "# p\n", "library/old.png": "l"}.items():
+        (old / f).parent.mkdir(parents=True, exist_ok=True)
+        (old / f).write_text(body)
+    (p / ".env").write_text((p / ".env").read_text() + "DATA_DIR=/gone/shelf/data\nMODELS_DIR=/gone/shelf/data/models\nLIBRARY_DIR=/gone/library\n")
+    out = subprocess.run(["sh", "shelf", "hardware"], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)}, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stdout + out.stderr
+    for f, body in {"models/checkpoints/a.safetensors": "m", "output/x/1.png": "i", "user/default/workflows/w.json": "{}", "input/in.png": "n",
+                    ".shelf/queue-manager/qm-queue.db": "q", ".shelf/app/comfyshelf.sqlite": "d", "user/templates/t.json": "{}",
+                    ".shelf/engine/packs.txt": "# p\n", "output/library/old.png": "l"}.items():
+        assert (p / f).read_text() == body, f
+    assert not old.exists()
     env = (p / ".env").read_text()
-    (p / ".env").write_text(env.replace("LIBRARY_DIR=", f"LIBRARY_DIR={cui / 'output'}") + f"\nMODELS_DIR={cui / 'models'}\n")
-    said, env = run_import(project, cui)
-    data = Path(env["DATA_DIR"])
-    assert env["LIBRARY_DIR"] == str(data / "library") and env["MODELS_DIR"] == str(data / "models")
-    assert (data / "comfy/output/2026-12-01/ComfyUI_00001_.png").exists()
+    assert "DATA_DIR=" not in env and "MODELS_DIR=" not in env and "LIBRARY_DIR=" not in env

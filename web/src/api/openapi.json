@@ -1192,6 +1192,14 @@
       ],
       "title": "Comfyui"
      },
+     "local": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Local",
+      "type": "array"
+     },
      "packs": {
       "items": {
        "$ref": "#/components/schemas/EnginePack"
@@ -3192,24 +3200,6 @@
     "properties": {
      "folder": {
       "title": "Folder",
-      "type": "string"
-     },
-     "images": {
-      "default": "copy",
-      "enum": [
-       "copy",
-       "use"
-      ],
-      "title": "Images",
-      "type": "string"
-     },
-     "models": {
-      "default": "copy",
-      "enum": [
-       "copy",
-       "use"
-      ],
-      "title": "Models",
       "type": "string"
      }
     },

@@ -31,6 +31,14 @@ COPY --from=config packs.txt /opt/packs.txt
 RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/cache/packs \
     sh /opt/install_nodes.sh /opt/packs.txt /opt/comfyui/custom_nodes /var/cache/packs
 
+# your own packs (custom_nodes/ here, as in ComfyUI: copied or cloned in by you), built in like the others; one the
+# list above has already is left as listed
+COPY --from=local . /opt/local_nodes/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    for d in /opt/local_nodes/*/; do [ -d "$d" ] || continue; n=$(basename "$d"); t=/opt/comfyui/custom_nodes/$n; \
+      if [ -e "$t" ]; then echo "custom_nodes/$n: in the list already"; continue; fi; \
+      cp -r "$d" "$t" && rm -rf "$t/.git" && if [ -f "$t/requirements.txt" ]; then pip install -r "$t/requirements.txt"; fi; done; \
+    rm -rf /opt/local_nodes
 # the Queue Manager's queue (when it's one of the packs) kept with the engine's data: it survives rebuilds
 RUN qm=/opt/comfyui/custom_nodes/comfyui_queue_manager; if [ -d "$qm" ]; then rm -rf "$qm/data" && ln -s /comfy/queue-manager "$qm/data"; fi
 # ComfyShelf's part: every task's progress and previews to ComfyShelf too, wherever it was queued

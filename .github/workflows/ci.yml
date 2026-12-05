@@ -70,9 +70,8 @@ jobs:
       - name: Models (none) and demo images in the engine's output
         run: |
           pip install pillow
-          mkdir -p /tmp/models data/comfy data/shelf
-          python -m tests.samples data/comfy/output
-          sed -e "s|^MODELS_DIR=.*|MODELS_DIR=/tmp/models|" -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
+          python -m tests.samples output
+          sed -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
       - run: ./shelf up -d   # .env is there: nothing asked; -d: in the background
       - name: The engine runs a job (no model needed)
         run: |
@@ -83,12 +82,12 @@ jobs:
           curl -sf -X POST $engine/prompt -H 'Content-Type: application/json' \
             -d '{"prompt": {"1": {"class_type": "EmptyImage", "inputs": {"width": 64, "height": 64, "batch_size": 1, "color": 255}},
                             "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "ci"}}}}'
-          for i in $(seq 60); do ls data/comfy/output/ci_*.png 2> /dev/null && break; sleep 2; done
-          ls data/comfy/output/ci_*.png
+          for i in $(seq 60); do ls output/ci_*.png 2> /dev/null && break; sleep 2; done
+          ls output/ci_*.png
       - name: The engine keeps its queue (the Queue Manager pack, its database with the engine's data)
         run: |
           curl -sf http://127.0.0.1:8288/queue_manager/version
-          test -d data/comfy/queue-manager
+          test -d .shelf/queue-manager
       - name: A task queued elsewhere (as ComfyUI's page would) is followed live here too (engine/comfyshelf_live)
         run: |
           engine=http://127.0.0.1:8288 web=http://127.0.0.1:8865
@@ -149,8 +148,8 @@ jobs:
           curl -sf -X POST $web/api/manager/import -H 'content-type: application/json' -d "{\"folder\": \"$c\"}"
           for i in $(seq 100); do curl -sf $web/api/manager/build > /tmp/build.json && grep -q '"running":false' /tmp/build.json && break; sleep 3; done
           python3 -c "import json; d = json.load(open('/tmp/build.json')); print('\n'.join(d['log'][-30:])); assert d['ok'] and d['task'] == 'import', d['step']"
-          data=$(sed -n 's/^DATA_DIR=//p' .env)
-          cmp $data/models/checkpoints/ci.safetensors $c/models/checkpoints/ci.safetensors && test -f $data/comfy/user/default/workflows/ci.json
+          data=.
+          cmp $data/models/checkpoints/ci.safetensors $c/models/checkpoints/ci.safetensors && test -f $data/user/default/workflows/ci.json
           rm -rf $c && test -s $data/models/checkpoints/ci.safetensors   # ComfyUI gone: ComfyShelf still has it
           for i in $(seq 30); do curl -sf $web/api/manager/engine > /tmp/e.json && break; sleep 2; done
           python3 -c "import json; d = json.load(open('/tmp/e.json')); assert d['pending']['added'] == ['https://github.com/someone/Some-Pack'], d['pending']"

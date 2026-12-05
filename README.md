@@ -161,11 +161,14 @@ You need Docker (with its compose plugin). Then:
 ./shelf -d         # the same, left running in the background (./shelf stop stops it)
 ```
 
-Open http://localhost:8865. Everything ComfyShelf has lives in its `data/` folder, models included (ComfyUI's
-folder layout), so it needs nothing outside it. **Bringing in a ComfyUI install** (offered on the first run, later
+Open http://localhost:8865. Everything lives in this folder, laid out as in ComfyUI: `models/` (`checkpoints/`,
+`loras/`, `vae/`...), `custom_nodes/` (packs of your own: copy or clone one in, it's built into the engine at the next
+start), `output/`, `input/`, `user/` (workflows; `user/templates/`: your templates). `.shelf/` is ComfyShelf's own
+(database, thumbnails, the engine's packs list). Nothing to configure, nothing outside it. An install from before
+(its `data/` folder) is moved into this layout on the next start. **Bringing in a ComfyUI install** (offered on the first run, later
 from the Manager's Import with the install's folder, or `./shelf import [FOLDER]`): its models and images are hard-linked when they're on the same disk (the same files, no
-space used twice, and deleting the ComfyUI folder later takes nothing from ComfyShelf); on another disk it asks
-whether to copy them or use them where they are. Its workflows and input images come along, and its node packs are
+space used twice, and deleting the ComfyUI folder later takes nothing from ComfyShelf); on another disk they're
+copied (it checks there's room). Its workflows and input images come along, and its node packs are
 added to the engine's list for the Manager to apply (ComfyUI-Manager excepted). Nothing in the ComfyUI folder changes.
 
 `./shelf help` lists the rest: `update` (pull the latest and start it), `stop`, `restart`, `status`, `logs`,
@@ -174,14 +177,14 @@ added to the engine's list for the Manager to apply (ComfyUI-Manager excepted). 
 
 Four containers, each built with everything it needs (what runs is what was built and tested):
 
-- `engine`: ComfyUI's backend, built from `data/engine/` (`comfyui.txt`: the release; `packs.txt`: the node packs; made
+- `engine`: ComfyUI's backend, built from `.shelf/engine/` and `custom_nodes/` (`comfyui.txt`: the release; `packs.txt`: the node packs; made
   from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too). It reads the
-  models folder; its output, input and user folders are in `data/comfy/`. It's built for the machine's GPU:
+  models folder; its output, input and user folders are `output/`, `input/`, `user/`. It's built for the machine's GPU:
   `./shelf` looks at the hardware each time it starts (Intel Arc, NVIDIA, AMD, or none: the CPU) and, when it
   changes, builds the engine with that GPU's runtime and PyTorch and gives it the device (`compose.hardware.yml`, made
   for this machine; `HARDWARE` in `.env` to choose yourself; `./shelf hardware` says what it found).
   ComfyUI's own options: `COMFY_ARGS` in `.env`.
-- `api`: scanning, moving, the database (in `data/shelf/`), the jobs it sends the engine, the Manager (model downloads
+- `api`: scanning, moving, the database (in `.shelf/app/`), the jobs it sends the engine, the Manager (model downloads
   go into your models folder). Port 8864.
 - `web`: the page, built and served by nginx, which passes `/api`, `/file` and `/thumb` on to the API. Port 8865.
 - `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
