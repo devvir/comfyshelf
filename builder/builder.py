@@ -71,7 +71,7 @@ SHELL = 'h=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6); export HOME="$
 def on_host(*args: str, env: dict[str, str] | None = None) -> list[str]:
     e = [x for k, v in (env or {}).items() for x in ("-e", f"{k}={v}")]
     user = f"{os.environ.get('PUID', '1000')}:{os.environ.get('PGID', '1000')}"
-    return ["docker", "run", "--rm", "-v", "/:/host", *e, "--entrypoint", "chroot", os.environ.get("BUILDER_IMAGE", "comfyshelf-next-builder:latest"),
+    return ["docker", "run", "--rm", "-v", "/:/host", *e, "--entrypoint", "chroot", os.environ.get("BUILDER_IMAGE", "comfyshelf-builder:latest"),
             f"--userspec={user}", f"--groups={os.environ.get('DOCKER_GID', '0')}", "/host", "/bin/sh", "-c", SHELL, "sh", os.getcwd(), *args]
 
 

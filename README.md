@@ -188,8 +188,6 @@ Four containers, each built with everything it needs (what runs is what was buil
 - `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
   through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
 
-**Beside the old ComfyShelf.** Its own ports, images and containers (`comfyshelf-next-*`), so it runs next to the old one (and next to your own ComfyUI) without touching them.
-
 New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now) and filed after each scan (Settings). The move icon's **Preview** shows the plan in the log, **Move now** applies it.
 
 Command line inside the container:

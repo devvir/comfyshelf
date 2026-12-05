@@ -187,7 +187,7 @@ follow() {  # what the containers say that's worth reading here: the engine's wo
 friendly() {  # docker compose's log lines, readable: "engine  | text" -> "engine  text", the noise left out
   awk -v ORS='\n' '
     { i = index($0, "|"); if (!i) next
-      who = $0; sub(/^comfyshelf(-next)?-/, "", who); sub(/[ \t]*\|.*/, "", who)
+      who = $0; sub(/^comfyshelf-/, "", who); sub(/[ \t]*\|.*/, "", who)
       line = substr($0, i + 2); sub(/^\[[0-9:. -]*\] */, "", line) }
     line ~ /^[ \t]*$/ { next }
     who == "api" && line ~ /^INFO: +[0-9.:]+ - "/ { next }                 # each request the page makes

@@ -1,7 +1,7 @@
 # ComfyShelf: the engine (ComfyUI's backend, pinned), the API and the page, each built into its own image.
 # Run it with ./shelf (it makes .env the first time). The page answers where WEB_HOST says (.env); the rest
 # on 127.0.0.1 only.
-name: comfyshelf-next
+name: comfyshelf
 
 services:
   # ComfyUI's backend at the release and with the node packs in .shelf/engine (the Manager's) and custom_nodes/
@@ -11,8 +11,8 @@ services:
       context: ./engine
       additional_contexts: { config: "./.shelf/engine", local: "./custom_nodes" }
       args: { BASE: "${ENGINE_BASE:-python:3.12-slim}", TORCH: "${TORCH:-cpu}" }   # ./shelf sets them for the GPU
-    image: comfyshelf-next-engine:latest
-    container_name: comfyshelf-next-engine
+    image: comfyshelf-engine:latest
+    container_name: comfyshelf-engine
     user: "${PUID:-1000}:${PGID:-1000}"
     network_mode: host
     environment:
@@ -30,8 +30,8 @@ services:
   # the API: scanning, moving, the database, the jobs it sends the engine
   api:
     build: .
-    image: comfyshelf-next:latest
-    container_name: comfyshelf-next-api
+    image: comfyshelf-api:latest
+    container_name: comfyshelf-api
     user: "${PUID:-1000}:${PGID:-1000}"
     network_mode: host
     environment:
@@ -59,8 +59,8 @@ services:
   # it runs docker compose here, in this folder, as you would)
   builder:
     build: ./builder
-    image: comfyshelf-next-builder:latest
-    container_name: comfyshelf-next-builder
+    image: comfyshelf-builder:latest
+    container_name: comfyshelf-builder
     user: "${PUID:-1000}:${DOCKER_GID:-0}"
     network_mode: host
     working_dir: ${PROJECT_DIR:?run ./shelf}
@@ -71,7 +71,7 @@ services:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
       DOCKER_GID: ${DOCKER_GID:-0}
-      BUILDER_IMAGE: comfyshelf-next-builder:latest
+      BUILDER_IMAGE: comfyshelf-builder:latest
     volumes:
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
       - ${PROJECT_DIR}:${PROJECT_DIR}:ro
@@ -82,8 +82,8 @@ services:
   # answers; the engine, the API and the builder answer this machine only (the page reaches the API through nginx)
   web:
     build: ./web
-    image: comfyshelf-next-web:latest
-    container_name: comfyshelf-next-web
+    image: comfyshelf-web:latest
+    container_name: comfyshelf-web
     network_mode: host
     environment:
       HOST: ${WEB_HOST:-127.0.0.1}

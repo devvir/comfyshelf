@@ -190,10 +190,10 @@ exit 0
 def test_the_terminal_shows_what_matters(tmp_path):
     """./shelf's log in the terminal: the engine's work and problems, the app's warnings; requests and chatter left out."""
     fn = subprocess.run(["sed", "-n", "/^friendly()/,/^}/p", str(ROOT / "shelf")], capture_output=True, text=True, check=True).stdout
-    logs = "\n".join(["comfyshelf-next-engine  | got prompt", "comfyshelf-next-engine  | Total VRAM 1024 MB",
-                      'comfyshelf-next-api     | INFO:     127.0.0.1:44 - "GET /api/jobs HTTP/1.1" 200 OK',
-                      "comfyshelf-next-api     | WARNING: 3 files unreadable", "comfyshelf-next-engine  | Traceback (most recent call last):",
-                      "comfyshelf-next-builder | #5 building", "comfyshelf-next-engine  | Prompt executed in 4.2 seconds"]) + "\n"
+    logs = "\n".join(["comfyshelf-engine  | got prompt", "comfyshelf-engine  | Total VRAM 1024 MB",
+                      'comfyshelf-api     | INFO:     127.0.0.1:44 - "GET /api/jobs HTTP/1.1" 200 OK',
+                      "comfyshelf-api     | WARNING: 3 files unreadable", "comfyshelf-engine  | Traceback (most recent call last):",
+                      "comfyshelf-builder | #5 building", "comfyshelf-engine  | Prompt executed in 4.2 seconds"]) + "\n"
     out = subprocess.run(["sh", "-c", fn + "\nfriendly"], input=logs, capture_output=True, text=True, check=True).stdout
     assert out.splitlines() == ["engine   got prompt", "shelf    WARNING: 3 files unreadable", "engine   Traceback (most recent call last):",
                                 "engine   Prompt executed in 4.2 seconds"]
