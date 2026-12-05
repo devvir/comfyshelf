@@ -14,7 +14,7 @@ const QM = 'https://github.com/QuietNoise/comfyui_queue_manager';
 
 export function QueueImport() {
   const [url, setUrl] = useState('http://127.0.0.1:8188'), [c, setC] = useState<Check | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const [source, setSource] = useState<'comfyui' | 'manager' | null>(null), [packs, setPacks] = useState(false);
+  const [packs, setPacks] = useState(false);
   const { data: st, refetch } = useQuery({ queryKey: ['queue-import'], queryFn: () => ok(client.GET('/api/manager/queue-import/state')),
     refetchInterval: q => q.state.data?.running ? 700 : false });
   const [waiting, setWaiting] = useState(false);
@@ -31,9 +31,9 @@ export function QueueImport() {
     }
     setWaiting(false); setBusy(false);
   };
-  const bring = async (source: 'comfyui' | 'manager') => {
-    setSource(source); setBrought(true);
-    try { await ok(client.POST('/api/manager/queue-import', { body: { url, source } })); await refetch(); } catch (e) { toastError(e); }
+  const bring = async (source: 'comfyui' | 'manager', from = url) => {
+    setBrought(true);
+    try { await ok(client.POST('/api/manager/queue-import', { body: { url: from, source } })); await refetch(); } catch (e) { toastError(e); }
   };
   const [brought, setBrought] = useState(false);  // this check's jobs were brought in: no button until the next check
   return <>
@@ -62,7 +62,7 @@ export function QueueImport() {
     {st && !st.running && Object.keys(st.missing).length > 0 && <Notice tone="warn" title="Missing nodes">
       {Object.entries(st.missing).map(([t, n]) => <div key={t}>{t}: {n} job{n === 1 ? '' : 's'}</div>)}
       <Group gap="sm" mt={6}><Button size="xs" tone="primary" onClick={() => setPacks(true)}>Install...</Button>
-        {source && <Button size="xs" onClick={() => bring(source)}>Bring in the {st.lacking}</Button>}</Group>
+        {st.source && <Button size="xs" onClick={() => { if (st.url) setUrl(st.url); bring(st.source as 'comfyui' | 'manager', st.url ?? url); }}>Bring in the {st.lacking}</Button>}</Group>
     </Notice>}
     {st && Object.keys(st.reasons).length > 0 && <Notice tone="warn" title="Rejected by the engine">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
     <Dialog opened={packs} onClose={() => setPacks(false)} title="Missing nodes" subtitle={Object.keys(st?.missing ?? {}).join(', ')} size={760}>

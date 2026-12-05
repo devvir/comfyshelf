@@ -3276,8 +3276,12 @@ export interface components {
             running: boolean;
             /** Skipped */
             skipped: number;
+            /** Source */
+            source?: string | null;
             /** Total */
             total: number;
+            /** Url */
+            url?: string | null;
         };
         /** QueueImportIn */
         QueueImportIn: {
