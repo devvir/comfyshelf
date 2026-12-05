@@ -290,6 +290,7 @@ class Pref(Out):
     default: Any
     options: list[Any]
     needs: str
+    ask: str = ""  # turning it on does this: asked first
     min: float | None
     max: float | None
     value: Any

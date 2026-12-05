@@ -8,7 +8,7 @@ import { useSession } from '../../store/session';
 import { SETTINGS_PAGES } from '../../app/settingsPages';
 import { shortName } from '../../lib/format';
 import {
-  AutoButton, ChipGroup, ComfySelect, Dialog, TabView, Dropdown, FormRow, FormSection, Hint, LoraList, NumberField, SidebarLayout, TextField, Toggle, usePhone, type IconName,
+  ask, AutoButton, ChipGroup, ComfySelect, Dialog, TabView, Dropdown, FormRow, FormSection, Hint, LoraList, NumberField, SidebarLayout, TextField, Toggle, usePhone, type IconName,
 } from '../../ui';
 
 const OWN = "Each image's own", BEST = 'Best installed', PLAIN = 'Plain resize', CUSTOM = 'Custom';
@@ -66,6 +66,7 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
   useEffect(() => { setV(local(p, p.value)); }, [p.value]);  // eslint-disable-line react-hooks/exhaustive-deps
   const listed = useComfyOptions(p.kind in COMFY).data?.[COMFY[p.kind as keyof typeof COMFY]] || [];
   const save = async (value: unknown) => {
+    if (p.ask && value === true && !await ask({ title: p.label, message: p.ask, action: 'Yes' })) { setV(local(p, p.value)); return; }
     try {
       const r = await ok(client.PUT('/api/prefs', { body: { key: p.key, value } }));
       queryClient.setQueryData<Pref[]>(['prefs'], ps => ps?.map(x => x.key === p.key ? { ...x, value: r.value } : x));

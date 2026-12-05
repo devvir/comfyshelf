@@ -30,11 +30,12 @@ def _bad(msg: str):
     raise PydanticCustomError("pref", msg)
 
 
-def S(default: Any, label: str, kind: str, hint: str = "", options: tuple = (), needs: str = "", **constraints) -> Any:
+def S(default: Any, label: str, kind: str, hint: str = "", options: tuple = (), needs: str = "", ask: str = "", **constraints) -> Any:
     """A setting: its default, its row in the window (label, kind: which field, hint, options) and another
-    setting of its page that must be set for this one to matter (needs, as section.field)."""
+    setting of its page that must be set for this one to matter (needs, as section.field). ask: what turning it on
+    does that deserves a yes first (a download, say): the page asks with these words."""
     return Field(default, title=label, description=hint,
-                 json_schema_extra={"kind": kind, "options": [list(o) if isinstance(o, tuple) else o for o in options], "needs": needs},
+                 json_schema_extra={"kind": kind, "options": [list(o) if isinstance(o, tuple) else o for o in options], "needs": needs, "ask": ask},
                  **constraints)
 
 
@@ -169,7 +170,8 @@ class Library(Page):
 
 
 class Scores(Section):
-    on: Bool = S(True, "Automatic scores", "bool")
+    on: Bool = S(False, "Automatic scores", "bool", "predicted stars for every image",
+                 ask="Automatic scores use the CLIP model: about 1 GB, downloaded once from Hugging Face into .shelf/app. Download it?")
     threads: int = S(4, "Threads", "int", ge=1, le=64)
     star_cuts: Cuts = S([4.5, 5.2, 5.8, 6.4], "Star cuts", "cuts", "aesthetic score where 2, 3, 4, 5 stars start")
 
@@ -473,7 +475,7 @@ def listing() -> list[dict]:
             "key": path, "group": pcls.model_config["title"], "icon": pcls.model_config["json_schema_extra"]["icon"],
             "place": pcls.model_config["json_schema_extra"]["place"],
             "section": sf.title, "label": f.title, "kind": x["kind"], "hint": f.description or "",
-            "default": _dump(default(path)), "options": x["options"], "needs": f"{pg}.{x['needs']}" if x["needs"] else "",
+            "default": _dump(default(path)), "options": x["options"], "needs": f"{pg}.{x['needs']}" if x["needs"] else "", "ask": x.get("ask", ""),
             "min": next((m.ge for m in f.metadata if isinstance(m, Ge)), None), "max": next((m.le for m in f.metadata if isinstance(m, Le)), None),
             "value": preset_in_use(path) if x["kind"] == "preset" else _dump(get(path)),
         })

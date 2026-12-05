@@ -4913,6 +4913,11 @@
    "Pref": {
     "additionalProperties": false,
     "properties": {
+     "ask": {
+      "default": "",
+      "title": "Ask",
+      "type": "string"
+     },
      "default": {
       "title": "Default"
      },

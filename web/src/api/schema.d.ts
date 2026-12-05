@@ -3155,6 +3155,11 @@ export interface components {
         };
         /** Pref */
         Pref: {
+            /**
+             * Ask
+             * @default
+             */
+            ask?: string;
             /** Default */
             default: unknown;
             /** Group */
