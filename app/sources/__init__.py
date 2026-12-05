@@ -12,7 +12,7 @@ from dataclasses import asdict
 
 from ._base import TIMEOUT, Found, Source, guess_folder
 
-__all__ = ["ALL", "BY_ID", "Found", "Source", "guess_folder", "search"]
+__all__ = ["ALL", "BY_ID", "Found", "Source", "guess_folder", "search", "token_for"]
 
 
 def _load() -> list[Source]:
@@ -24,10 +24,20 @@ ALL: list[Source] = _load()
 BY_ID = {s.id: s for s in ALL}
 
 
+def token_for(url: str) -> str:
+    """The account key to send with a download from url (the settings' key of the source it's from), or ''."""
+    from .. import prefs
+    host = url.split("/")[2] if url.count("/") >= 2 else ""
+    s = next((s for s in ALL if s.token and any(host == h or host.endswith("." + h) for h in s.hosts)), None)
+    return (prefs.get(f"comfy.tokens.{s.token}") or "") if s else ""
+
+
 def search(q: str, enabled: list[str] | None = None, limit: int = 40) -> dict:
     """{found: [Found as dicts], failed: {source: why}, labels: {source: its name}}: every enabled source's finds for q, most popular first
     within each source, sources interleaved."""
     sources = [s for s in ALL if enabled is None or s.id in enabled]
+    covered = {c for s in sources for c in s.covers}
+    sources = [s for s in sources if s.id not in covered]   # a twin with all its finds is asked instead
     found: dict[str, list[Found]] = {}
     failed: dict[str, str] = {}
     pool = ThreadPoolExecutor(max_workers=max(1, len(sources)))

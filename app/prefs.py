@@ -134,13 +134,18 @@ def _source_options() -> tuple:
     return tuple((s.id, s.label) for s in sources.ALL)
 
 
+def _source_defaults() -> list:
+    from . import sources
+    return [s.id for s in sources.ALL if s.default]
+
+
 Sources = Annotated[list[str], BeforeValidator(_sources)]
 
 
 class Tokens(Section):  # finding models, and downloads that need an account
-    sources: Sources = S([s for s, _ in _source_options()], "Search models in", "checks", options=_source_options())
+    sources: Sources = S(_source_defaults(), "Search models in", "checks", options=_source_options())
     huggingface: Text = S("", "Hugging Face token", "secret", "For gated models")
-    civitai: Text = S("", "Civitai API key", "secret")
+    civitai: Text = S("", "Civitai API key", "secret", ".com and .red")
 
 
 class Comfy(Page):

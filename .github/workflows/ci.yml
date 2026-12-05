@@ -24,11 +24,11 @@ jobs:
         continue-on-error: true
         run: |
           python - <<'PY'
-          from app.sources import civitai, huggingface
-          for s, q in ((huggingface, "flux lora"), (civitai, "juggernaut")):
-              found = s.search(q, 5)
-              print(s.__name__, [(f.filename, f.folder, f.base, f.size) for f in found])
-              assert found and all(f.url.startswith("https://") and f.filename for f in found), s.__name__
+          from app import sources
+          for sid, q in (("huggingface", "flux lora"), ("civitai", "juggernaut"), ("civitai-red", "juggernaut")):
+              found = sources.BY_ID[sid].search(q, 5)
+              print(sid, [(f.filename, f.folder, f.base, f.size, f.page) for f in found])
+              assert found and all(f.url.startswith("https://") and f.filename for f in found), sid
           PY
 
   page:

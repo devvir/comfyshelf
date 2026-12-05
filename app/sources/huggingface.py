@@ -27,4 +27,4 @@ def search(q: str, limit: int) -> list[Found]:
     return out[:limit]
 
 
-SOURCE = Source("huggingface", "Hugging Face", search, hosts=("huggingface.co",), rank=10)
+SOURCE = Source("huggingface", "Hugging Face", search, hosts=("huggingface.co",), token="huggingface", rank=10)

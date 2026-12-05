@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from .. import context, manager, prefs
+from .. import context, manager, prefs, sources
 from .. import schemas as S
 
 router = APIRouter()
@@ -128,7 +128,6 @@ def import_start(body: S.ImportIn):
 @router.get("/api/manager/models", response_model=S.ModelSearch)
 def models(q: str = "", limit: int = 80, source: list[str] | None = Query(None)):
     """Models to download, from each source enabled in the settings (or those asked for), merged."""
-    from .. import prefs, sources
     enabled = [s for s in (source or prefs.now().comfy.tokens.sources) if s in sources.BY_ID]
     return sources.search(q.strip(), enabled, min(limit, 300))
 
@@ -140,12 +139,7 @@ class DownloadIn(BaseModel):
 
 
 def _token(url: str) -> str | None:
-    host = url.split("/")[2] if url.count("/") >= 2 else ""
-    if host.endswith("huggingface.co"):
-        return prefs.get("comfy.tokens.huggingface") or None
-    if host.endswith("civitai.com"):
-        return prefs.get("comfy.tokens.civitai") or None
-    return None
+    return sources.token_for(url) or None
 
 
 @router.post("/api/manager/downloads", response_model=S.ModelDownload)

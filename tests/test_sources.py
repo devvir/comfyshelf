@@ -60,3 +60,26 @@ def test_folder_guesses():
     g = sources.guess_folder
     assert [g("4x-UltraSharp.pth"), g("t5xxl_fp16.safetensors"), g("sd_xl_base_1.0.safetensors"), g("ae.safetensors", "vae")] == \
         ["upscale_models", "text_encoders", "checkpoints", "vae"]
+
+
+def test_civitai_red_is_civitais_twin(monkeypatch):
+    """civitai.red: the same API on its own site; off by default; when on, civitai.com isn't asked as well."""
+    from app import prefs
+    from app.sources import civitai_red
+    seen = []
+    monkeypatch.setattr(civitai, "get_json", lambda url, headers=None: seen.append(url) or CIVITAI)
+    [f] = civitai_red.SOURCE.search("juggernaut", 10)
+    assert seen[0].startswith("https://civitai.red/api/v1/models?") and f.page == "https://civitai.red/models/7"
+    assert "civitai-red" not in prefs.Tokens().sources and "civitai" in prefs.Tokens().sources
+    seen.clear()
+    r = sources.search("juggernaut", ["civitai", "civitai-red"])
+    assert len(seen) == 1 and {x["source"] for x in r["found"]} == {"civitai-red"}
+
+
+def test_downloads_carry_their_sources_key(monkeypatch):
+    from app import prefs
+    keys = {"comfy.tokens.civitai": "CK", "comfy.tokens.huggingface": "HK"}
+    monkeypatch.setattr(prefs, "get", lambda k: keys.get(k, ""))
+    t = sources.token_for
+    assert [t("https://civitai.red/api/download/models/1"), t("https://civitai.com/x"), t("https://huggingface.co/a/b"), t("https://example.com/x")] == \
+        ["CK", "CK", "HK", ""]

@@ -34,6 +34,9 @@ class Source:
     note: str = ""   # shown with the setting
     hosts: tuple[str, ...] = field(default_factory=tuple)  # its downloads' hosts (for tokens)
     rank: int = 50   # its place in lists and results: smallest first
+    token: str = ""  # its account key in the settings (comfy.tokens.<token>), sent with searches and downloads
+    default: bool = True  # searched unless the settings say otherwise
+    covers: tuple[str, ...] = ()  # sources whose finds it has too: not asked when it is
 
 
 UA = {"User-Agent": "ComfyShelf"}
