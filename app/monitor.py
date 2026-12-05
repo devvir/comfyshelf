@@ -81,7 +81,7 @@ class Monitor:
                 with self.lock:
                     self.connected, self.error, self.task = False, str(e) or type(e).__name__, None
                 self._moved.wait(wait)
-                wait = min(wait * 2, 30)
+                wait = min(wait * 2, 5)  # the engine is close by: back soon after it restarts
 
     def _run_event(self, kind: str, d: dict) -> None:
         """What each node of a job did, for the canvas (the last 50 jobs)."""

@@ -7464,7 +7464,7 @@
   },
   "/api/comfy/preview": {
    "get": {
-    "description": "The latest sampler preview: from ComfyUI's websocket for tasks sent from here, otherwise from\nComfyUI-bleh's /bleh/last_preview (publish_last_preview must be on).",
+    "description": "The latest sampler preview, from the engine's websocket (app/live.py).",
     "operationId": "comfy_preview_api_comfy_preview_get",
     "responses": {
      "200": {

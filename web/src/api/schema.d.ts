@@ -445,8 +445,7 @@ export interface paths {
         };
         /**
          * Comfy Preview
-         * @description The latest sampler preview: from ComfyUI's websocket for tasks sent from here, otherwise from
-         *     ComfyUI-bleh's /bleh/last_preview (publish_last_preview must be on).
+         * @description The latest sampler preview, from the engine's websocket (app/live.py).
          */
         get: operations["comfy_preview_api_comfy_preview_get"];
         put?: never;
