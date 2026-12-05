@@ -34,7 +34,10 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="count what would come, change nothing")
     a = ap.parse_args(argv)
     here = Path.cwd() if (Path.cwd() / "shelf").is_file() else Path(__file__).resolve().parent.parent  # this shelf: where you run it
-    src, dst = data_dir(a.main.resolve(), "comfyshelf.sqlite"), data_dir(here, "shelf/comfyshelf.sqlite")
+    src = data_dir(a.main.resolve(), "comfyshelf.sqlite")
+    dst = here / ".shelf/app/comfyshelf.sqlite"   # this shelf's (an older layout: data/shelf/)
+    if not dst.is_file():
+        dst = data_dir(here, "shelf/comfyshelf.sqlite")
     for p in (src, dst):
         if not p.is_file():
             sys.exit(f"No database at {p}")
