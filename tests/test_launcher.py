@@ -239,3 +239,16 @@ def test_the_commands_take_their_arguments(project, tmp_path):
     assert calls.read_text().splitlines()[-1] == "compose exec api python -m app move --dry-run"
     helped = shelf("help")
     assert "./shelf remote on|off" in helped and "#" not in helped
+
+
+def test_after_an_import_nothing_outside_is_read(project, tmp_path):
+    """An install that pointed at ComfyUI's folders (set up before imports existed): brought in, ComfyShelf reads
+    only its own folders."""
+    p, sys, path = project
+    cui = comfyui(tmp_path)
+    env = (p / ".env").read_text()
+    (p / ".env").write_text(env.replace("LIBRARY_DIR=", f"LIBRARY_DIR={cui / 'output'}") + f"\nMODELS_DIR={cui / 'models'}\n")
+    said, env = run_import(project, cui)
+    data = Path(env["DATA_DIR"])
+    assert env["LIBRARY_DIR"] == str(data / "library") and env["MODELS_DIR"] == str(data / "models")
+    assert (data / "comfy/output/2026-12-01/ComfyUI_00001_.png").exists()

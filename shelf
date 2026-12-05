@@ -205,8 +205,8 @@ bring() {  # FROM TO link|copy: the files of FROM that TO lacks (FROM's own layo
   done; echo "$l $c"; }
 }
 
-bring_big() {  # NAME FROM TO SETTING: models or images: linked when on the same disk; else copied, or used where
-  # they are (SETTING points at FROM), as you choose
+bring_big() {  # NAME FROM TO SETTING OURS: models or images: linked when on the same disk; else copied, or used where
+  # they are (SETTING points at FROM), as you choose; brought here, SETTING is OURS (ComfyShelf's own folder)
   [ -d "$2" ] || return 0
   if can_link "$2" "$3"; then
     set -- "$@" link
@@ -220,7 +220,8 @@ bring_big() {  # NAME FROM TO SETTING: models or images: linked when on the same
     esac
   fi
   say "Bringing in your ComfyUI's $1..."
-  n=$(bring "$2" "$3" "$5"); l=${n% *}; c=${n#* }
+  setenv "$4" "$5"   # ComfyShelf's own from now on, whatever it pointed at before
+  n=$(bring "$2" "$3" "$6"); l=${n% *}; c=${n#* }
   say "  $1: $l linked (the same files, no space used twice), $c copied"
 }
 
@@ -249,10 +250,8 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
   [ -n "$src" ] && is_comfyui "$src" || die "No ComfyUI found${src:+ in $src}: ./shelf import /path/to/ComfyUI"
   data=$(port DATA_DIR)
   say "Bringing in ComfyUI from $src (nothing there is changed)"
-  bring_big models "$src/models" "$data/models" MODELS_DIR
-  [ "$(port MODELS_DIR)" != "$src/models" ] && setenv MODELS_DIR "$data/models"
-  bring_big images "$src/output" "$data/comfy/output" LIBRARY_DIR
-  [ "$(port LIBRARY_DIR)" != "$src/output" ] && setenv LIBRARY_DIR "$data/library"
+  bring_big models "$src/models" "$data/models" MODELS_DIR "$data/models"
+  bring_big images "$src/output" "$data/comfy/output" LIBRARY_DIR "$data/library"
   for d in user/default/workflows input; do
     if [ -d "$src/$d" ]; then n=$(bring "$src/$d" "$data/comfy/$d" link); say "  ${d##*/}: $(( ${n% *} + ${n#* } )) files"; fi
   done
