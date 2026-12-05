@@ -3510,6 +3510,11 @@ export interface components {
         };
         /** ScanResult */
         ScanResult: {
+            /**
+             * Adopted
+             * @default 0
+             */
+            adopted?: number;
             /** Changed */
             changed: number;
             /** Copies */

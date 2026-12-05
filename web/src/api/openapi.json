@@ -6214,6 +6214,11 @@
    "ScanResult": {
     "additionalProperties": false,
     "properties": {
+     "adopted": {
+      "default": 0,
+      "title": "Adopted",
+      "type": "integer"
+     },
      "changed": {
       "title": "Changed",
       "type": "integer"
