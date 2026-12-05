@@ -38,8 +38,16 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
     for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 5, y: y0 + (y1 - y0) * i / 5 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
-  const shown = () => panel.locator('img').first().getAttribute('src');
+  const shown = () => panel.locator('img[data-main]').getAttribute('src');
   const first = await shown();
+  // dragged part of the way: the next image shows beside this one; brought back and let go: this one stays
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y: 200 }] });
+  await touch('touchStart', 300); await touch('touchMove', 270); await touch('touchMove', 220);
+  await expect(panel.locator('[data-side="right"] img')).toBeVisible();
+  await page.waitForTimeout(400);  // slowly: not a flick
+  await touch('touchMove', 290); await touch('touchEnd');
+  await expect(panel.locator('[data-side]')).toHaveCount(0);
+  expect(await shown()).toBe(first);
   await drag(300, 200, 80, 210);
   await expect.poll(shown).not.toBe(first);
   await drag(80, 200, 300, 210);

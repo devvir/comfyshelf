@@ -1,6 +1,8 @@
 // Zoom and pan for an image inside a box: wheel or trackpad pinch, touch pinch, drag to pan, and − + reset
 // in the corner (on hover). The view stays while the image's src changes (the live preview's frames). With
 // onSwipe, a finger swept across the image at its natural size reports its direction (the next or previous one).
+// With beside too (the images on either side), the image follows the finger and its neighbour comes in next to
+// it: let go past a third of the way, or flick, and it takes over; otherwise the image springs back.
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Button, IconButton } from '../atoms';
 import s from './Zoomable.module.css';
@@ -13,18 +15,28 @@ export interface ZoomApi { in: () => void; out: () => void; reset: () => void }
 interface Props extends React.HTMLAttributes<HTMLDivElement> {
   src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode;
   onSwipe?: (to: 'left' | 'right') => void;  // one finger swept across, not zoomed in
+  placeholder?: string | null;  // a small picture of src, shown until src has loaded (a new src then starts empty, not on the last one)
+  beside?: { left?: Beside | null; right?: Beside | null };  // what a swipe would bring in from each side (shown while dragging)
   onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
 }
 const DBL_MS = 250, STILL = 4;  // ms to wait for a second click; px a click may move
-const SWIPE = 60;  // px across for a swipe, and twice as far across as down
+const SWIPE = 60;  // px across for a swipe, and twice as far across as down (with nothing shown beside)
+const TAKE = 1 / 3, FLICK = 0.5, FLICK_MIN = 24, SLIDE_MS = 200;  // share of the width to let go at; px/ms and px of a flick; the slide home
+export interface Beside { src: string; thumb?: string }
+interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null }
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, children, className, ...rest }, ref) {
-  const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, beside, placeholder, children, className, ...rest }, ref) {
+  const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
   const z = useRef({ s: 1, x: 0, y: 0 });
   const [pct, setPct] = useState('1×');
   const [zoomed, setZoomed] = useState(false);
   const [panning, setPanning] = useState(false);
+  const [slide, setSlide] = useState<Slide | null>(null);  // the image following a finger, or sliding home after it
+  const slideT = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(slideT.current), []);
+  // taken: the neighbour stays in the middle until the image itself has become it
+  useEffect(() => { if (slide?.taken && slide.from !== src && img.current?.complete) setSlide(null); }, [src, slide]);
 
   // the image's layout box on screen, without the transform (transform-origin is its top left corner)
   const base = (i: HTMLImageElement) => {
@@ -83,20 +95,38 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
     if (pts.current.size) return;
     setPanning(false);
     const w = sweep.current; sweep.current = null;
-    if (!w || !onSwipe || e.type !== 'pointerup') return;
+    if (!w || !onSwipe) return;
     const dx = e.clientX - w.x, dy = e.clientY - w.y;
-    if (Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) onSwipe(dx < 0 ? 'left' : 'right');
+    if (!beside) {  // nothing to show beside: the swipe alone
+      if (e.type === 'pointerup' && Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) onSwipe(dx < 0 ? 'left' : 'right');
+      return;
+    }
+    if (!slide) return;
+    const to = dx < 0 ? 'left' : 'right', width = box.current!.clientWidth, speed = Math.abs(dx) / Math.max(1, e.timeStamp - w.t);
+    const take = e.type === 'pointerup' && !!incoming(dx) && (Math.abs(dx) > width * TAKE || (Math.abs(dx) > FLICK_MIN && speed > FLICK));
+    clearTimeout(slideT.current);
+    if (take) {
+      setSlide({ dx: to === 'left' ? -width : width, settle: true, taken: to, from: src });
+      slideT.current = setTimeout(() => { onSwipe(to); slideT.current = setTimeout(() => setSlide(null), 2000); }, SLIDE_MS);  // (at the latest: an image that never loads)
+    } else {
+      setSlide({ dx: 0, settle: true });
+      slideT.current = setTimeout(() => setSlide(null), SLIDE_MS);
+    }
   };
+  const incoming = (dx: number) => dx < 0 ? beside?.right : beside?.left;  // swept to the left: the one on the right comes in
 
   return (
     <div ref={box} className={`${s.box} ${className || ''}`} data-zoomed={zoomed || undefined} data-panning={panning || undefined} {...rest}
+      data-slide={slide ? (slide.settle ? 'settle' : 'drag') : undefined} data-holder={placeholder && !slide ? '' : undefined}
+      style={{ ...rest.style, '--dx': (slide?.dx ?? 0) + 'px', ...(placeholder && !slide ? { backgroundImage: `url("${placeholder}")` } : {}) } as React.CSSProperties}
       onPointerDown={e => {
         down.current = { x: e.clientX, y: e.clientY };
         if (!img.current || (e.target as Element).closest('[data-ztools], [data-nozoom]') || (e.pointerType === 'mouse' && e.button !== 0)) return;
         if (z.current.s === 1 && e.pointerType === 'mouse') return;  // nothing to pan; leaves clicks and double-clicks alone
         e.preventDefault();
         // a swipe: one finger, at the natural size; a second finger or a zoom calls it off
-        sweep.current = !pts.current.size && z.current.s === 1 && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY } : null;
+        if (slide && !slide.taken) { clearTimeout(slideT.current); setSlide(null); }  // caught on its way back: a new start
+        sweep.current = !pts.current.size && z.current.s === 1 && e.pointerType !== 'mouse' && !slide?.taken ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
         pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         e.currentTarget.setPointerCapture(e.pointerId);
         setPanning(true);
@@ -108,7 +138,12 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         const g = gesture()!, l = last.current!, v = z.current;
         v.x += g.x - l.x; v.y += g.y - l.y;
         if (g.d && l.d) zoomAt(g.d / l.d, g.x, g.y); else apply();
-        if (v.s > 1) sweep.current = null;
+        if (v.s > 1 || pts.current.size > 1) { sweep.current = null; if (slide) setSlide(null); }
+        const w = sweep.current;
+        if (w && beside) {  // the image follows the finger; with nothing on that side it gives a little, no more
+          const dx = g.x - w.x, dy = g.y - w.y;
+          if (slide || (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy))) setSlide({ dx: incoming(dx) ? dx : dx / 4 });
+        }
         last.current = g;
       }}
       onPointerUp={up} onPointerCancel={up}
@@ -119,7 +154,14 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         clearTimeout(single.current);
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
-      {src && <img ref={img} src={src} alt={alt} draggable={false} style={imgStyle} onLoad={() => { apply(); onImgLoad?.(); }} />}
+      {src && <img ref={img} src={src} alt={alt} draggable={false} style={imgStyle} data-main key={placeholder ? src : undefined}
+        onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && slide.from !== src) setSlide(null); }} />}
+      {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
+        const b = incoming(slide.dx);
+        return b && <div className={s.beside} data-side={slide.dx < 0 ? 'right' : 'left'} style={b.thumb ? { backgroundImage: `url("${b.thumb}")` } : undefined}>
+          <img src={b.src} alt="" draggable={false} />
+        </div>;
+      })()}
       {children}
       {src && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
         <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />

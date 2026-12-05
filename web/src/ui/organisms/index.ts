@@ -6,6 +6,6 @@ export { Drawer } from './Drawer';
 export { SideSheet } from './SideSheet';
 export { ContextMenuHost, showMenu, showMenuAt, menuOpen, closeMenu, type MenuEntry, type MenuEvent } from './ContextMenu';
 export { SelectionBar, type BarAction } from './SelectionBar';
-export { Zoomable, type ZoomApi } from './Zoomable';
+export { Zoomable, type ZoomApi, type Beside } from './Zoomable';
 export { ErrorBoundary } from './ErrorBoundary';
 export { Tour, type TourStep } from './Tour';

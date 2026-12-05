@@ -15,6 +15,7 @@ import {
 import { axisLabel } from '../../lib/compare';
 import { closeDetail, imageMenu, rateItems, setFilters, walk } from '../gallery/actions';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
+import { neighbour } from '../gallery/nav';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { usePreviewUrl } from '../preview/LivePreview';
 import { setDetailZoom } from './zoomRef';
@@ -137,6 +138,15 @@ function TaskMeta({ id }: { id: string }) {
   </>;
 }
 
+/** The images on either side of this one, fetched ahead, so a swipe to them has no wait. */
+function useNeighboursLoaded(id: number | null) {
+  useEffect(() => {
+    if (id == null) return;
+    const items = galleryItems(), at = items.findIndex(x => x.id === id);
+    for (const dir of ['left', 'right'] as const) { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? items[j] : null; if (it) new Image().src = it.file; }
+  }, [id]);
+}
+
 export function DetailPanel() {
   const target = useSession(x => x.detail), set = useSession(x => x.set);
   const dw = useUi(u => u.dw), mw = useUi(u => u.mw), dh = useUi(u => u.dh), setUi = useUi(u => u.set), phone = usePhone();
@@ -156,15 +166,21 @@ export function DetailPanel() {
     const ro = new ResizeObserver(dock); ro.observe(el);
     return () => { ro.disconnect(); document.documentElement.style.setProperty('--dright', '0px'); };
   }, [target]);
+  useNeighboursLoaded(phone ? imageId : null);
   if (!target) return null;
   const card = d && (items.find(x => x.id === d.id) || d);
   const width = Math.min(dw, Math.max(560, innerWidth - ROOM)), metaW = clamp(mw, 240, width - 240);  // the tab beside it keeps some room
-  const src = target.kind === 'task' ? preview : d ? d.file : null;  // the previous image until the next one is read
+  // the picture is the card's, at once (its details may still be on their way); its neighbours, for a swipe (a phone)
+  const shown = imageId != null ? galleryItems() : [], at = shown.findIndex(x => x.id === imageId), here = shown[at];
+  const src = target.kind === 'task' ? preview : here ? here.file : d ? d.file : null;
+  const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: it.file, thumb: it.thumb } : null; };
+  const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
   return (
     <aside ref={panel} className={s.panel} aria-label="Image details" style={phone ? { gridTemplateRows: `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, Math.max(560, innerWidth - ROOM)) })} reset={980} sign={-1} />
       <Zoomable ref={zoom} src={src} className={s.img} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
+        beside={beside} placeholder={phone && here ? here.thumb : undefined}
         onDoubleClick={e => { if ((e.target as Element).closest('[data-nozoom]')) return; set({ gen: target.kind === 'task' ? { task: target.id } : { image: target.id } }); }}
         onContextMenu={e => {  // the same menu as its card, for this image alone; a running task's own
           if (target.kind === 'task') { e.preventDefault(); return taskMenu(target.id, e.clientX, e.clientY, true); }
