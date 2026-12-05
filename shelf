@@ -176,12 +176,17 @@ built() {  # what the engine was built from: what the Manager compares your chan
 
 port() { sed -n "s/^$1=//p" .env; }
 
+lan() {  # this machine's address on its network (its name when it has none): other devices seldom know it by name
+  a=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+  echo "${a:-$(hostname)}"
+}
+
 up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, which stops it
   setup
   if [ "$DEV" = 1 ]; then cf=$(port COMPOSE_FILE); export COMPOSE_FILE="${cf:-docker-compose.yml}:compose.dev.yml"; fi   # the code mounted live
   dc up -d --build --remove-orphans
   built
-  address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && hostname || echo localhost):$(port PORT)"
+  address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && lan || echo localhost):$(port PORT)"
   if [ "$1" = -d ]; then say "ComfyShelf: $address (./shelf stop stops it)"; return; fi
   trap 'say; say "Stopping ComfyShelf..."; dc stop > /dev/null 2>&1; say "Stopped."; exit 0' INT TERM HUP
   say "" "ComfyShelf${DEV:+ (development: the code in app/ and web/ runs as it is edited)}: $address" "Ctrl+C stops it." ""
@@ -308,7 +313,7 @@ case "$cmd" in
   dev) DEV=1 up "$@" ;;
   update) git pull --ff-only && up "$@" ;;
   remote) case $1 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
-          dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(hostname):$(port PORT)" || echo "this machine only")." ;;
+          dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")." ;;
   password) dc exec api python -m app password --clear && say "The page's password is removed: the page asks for a new one." ;;
   stop|down) dc down ;;
   restart) dc down && up ;;

@@ -95,11 +95,25 @@ def env_value(key: str) -> str:
     return m.group(1).strip() if m else ""
 
 
-def remote_state() -> dict:
-    """Whether other devices can reach the page (WEB_HOST), and how: this machine's name and the page's port."""
+def lan_address() -> str:
+    """This machine's address on its network: the one its traffic leaves from (nothing is sent to find it).
+    Its name only when there is no network: other devices seldom know a machine by name."""
     import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))  # a documentation address: picks the route, sends nothing
+            ip = s.getsockname()[0]
+        if ip and not ip.startswith("127."):
+            return ip
+    except OSError:
+        pass
+    return socket.gethostname()
+
+
+def remote_state() -> dict:
+    """Whether other devices can reach the page (WEB_HOST), and how: this machine's address and the page's port."""
     on = env_value("WEB_HOST") == "0.0.0.0"
-    return {"on": on, "address": f"http://{socket.gethostname()}:{env_value('PORT') or '8865'}" if on else None}
+    return {"on": on, "address": f"http://{lan_address()}:{env_value('PORT') or '8865'}" if on else None}
 
 
 def set_remote(on: bool) -> None:
