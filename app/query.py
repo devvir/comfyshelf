@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
 from fastapi import HTTPException, Query
 
@@ -54,7 +55,8 @@ class ImageFilter:
     """Everything that narrows the image list: the sidebar's values, the search box, the exact prompt (focus)."""
     values: dict[str, list[str]] = field(default_factory=dict)
     q: str = ""
-    meta: str = ""          # "with" | "without" | "" (all)
+    meta: str = ""          # "with" | "without" | "" (all) | "trash" (deleted images, in the trash)
+    made: tuple[float, float] | None = None  # made between these times (epoch seconds; the end excluded)
     missing: bool = False
     focus: str = ""         # one exact prompt hash
     starsby: str = ""       # stars: "" yours else predicted, "me" only yours, "auto" only predicted
@@ -93,7 +95,7 @@ class ImageFilter:
         return "(" + " OR ".join(parts) + ")", a
 
     def where(self) -> tuple[str, list]:
-        w, a = ["missing = ?"], [1 if self.missing else 0]
+        w, a = ["missing = ?"], [2 if self.meta == "trash" else 1 if self.missing else 0]
         stars = [int(v) for v in self.values.get("stars") or []]
         if stars:
             sw, sa = self.stars_where(stars)
@@ -160,6 +162,9 @@ class ImageFilter:
             w.append("has_meta = 1")
         elif self.meta == "without":
             w.append("has_meta = 0")
+        if self.made:
+            w.append("made_at >= ? AND made_at < ?")
+            a += list(self.made)
         return " AND ".join(w), a
 
 
@@ -181,7 +186,7 @@ def parse_seeds(spec: str) -> list[tuple[int, int]]:
 def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), prompt: list[str] = Query(None),
                  steps: list[str] = Query(None), cfg: list[str] = Query(None), seed: list[str] = Query(None),
                  sampler: list[str] = Query(None), scheduler: list[str] = Query(None), stars: list[str] = Query(None),
-                 auto: list[str] = Query(None), q: str = "", meta: str = "", missing: bool = False, focus: str = "", starsby: str = "", seeds: str = "",
+                 auto: list[str] = Query(None), q: str = "", meta: str = "", missing: bool = False, focus: str = "", starsby: str = "", seeds: str = "", made: str = "",
                  tag: list[str] = Query(None), tagmode: str = "all", coll: list[str] = Query(None)) -> ImageFilter:
     """FastAPI dependency: the filter from the query string."""
     vals = {"model": model, "lora": lora, "prompt": prompt, "steps": steps, "cfg": cfg, "seed": seed, "sampler": sampler, "scheduler": scheduler, "stars": stars,
@@ -190,12 +195,24 @@ def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), 
         ranges = parse_seeds(seeds)
     except ValueError as e:
         raise HTTPException(400, f"seeds: {e}")
-    return ImageFilter({k: v for k, v in vals.items() if v}, q, meta, missing, focus, starsby, ranges, tag or [], tagmode, coll or [])
+    return ImageFilter({k: v for k, v in vals.items() if v}, q, meta, parse_made(made), missing, focus, starsby, ranges, tag or [], tagmode, coll or [])
+
+
+def parse_made(spec: str) -> tuple[float, float] | None:
+    """'2026-12-01..2026-12-05' (days, the last included) -> epoch seconds [from, to); '' -> None."""
+    if not spec:
+        return None
+    try:
+        lo, hi = spec.split("..")
+        day = lambda s, end: (datetime.fromisoformat(s) + timedelta(days=end)).timestamp()
+        return day(lo, 0), day(hi, 1)
+    except ValueError:
+        raise HTTPException(400, "made: YYYY-MM-DD..YYYY-MM-DD") from None
 
 
 # a card needs only these; prompts, the graph and file details load when an image is opened
 def card_cols() -> str:
-    return ("id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, "
+    return ("id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, trashed, "
             f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state, "
             f"{labels.EFF_COLL} AS collection, {labels.EFF_TAGS} AS tags, "
             f"({labels.OWN_COLL} IS NOT NULL) AS own_collection, ({labels.OWN_TAGS} IS NOT NULL) AS own_tags")
@@ -210,7 +227,7 @@ def card(r, aliases: dict, prompt_aliases: dict) -> dict:
         "loras": [{"name": l["short"], "alias": aliases.get(("lora", l["short"])), "strength": l.get("strength_model")} for l in loras],
         "seed": r["seed"], "steps": r["steps"], "cfg": r["cfg"], "sampler": r["sampler"], "scheduler": r["scheduler"],
         "prompt_hash": r["prompt_hash"], "prompt_alias": prompt_aliases.get(r["prompt_hash"] or ""),
-        "has_meta": r["has_meta"], "parse_error": r["parse_error"], "stars": r["stars"], "auto": r["auto"],
+        "has_meta": r["has_meta"], "parse_error": r["parse_error"], "stars": r["stars"], "auto": r["auto"], "trashed": r["trashed"],
         "auto_state": r["auto_state"] if "auto_state" in r.keys() else None,
         "family": r["family"], "family_label": anatomy.label(r["family"]) if r["family"] else None,
         **({"collection": r["collection"], "tags": json.loads(r["tags"] or "[]"), "own_collection": bool(r["own_collection"]),

@@ -13,7 +13,8 @@ export interface Axes { x: string[]; y: string[] }
 export interface UiState {
   tab: Tab;
   // the gallery's filters (sidebar)
-  f: Filters; q: string; meta: 'with' | 'without' | ''; starsby: '' | 'me' | 'auto'; seeds: string;
+  f: Filters; q: string; meta: 'with' | 'without' | '' | 'trash'; starsby: '' | 'me' | 'auto'; seeds: string;
+  made: string;             // made between two days: 'YYYY-MM-DD..YYYY-MM-DD', or ''
   // the gallery's view
   mode: Mode; x: string[]; y: string[];
   axes: Record<string, Axes>;                     // compare axes per prompt hash; '' for All and prompts never set
@@ -36,7 +37,7 @@ const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? 
 
 export const useUi = create<UiState>()(persist(set => ({
   tab: 'start',
-  f: {}, q: '', meta: 'with', starsby: '', seeds: '',
+  f: {}, q: '', meta: 'with', starsby: '', seeds: '', made: '',
   mode: 'gallery', x: ['model'], y: ['seed'], axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'new', thumb: 200,
   side: 300, dw: 980, mw: 340, pvw: 300,
@@ -79,6 +80,6 @@ export function setAxes(x: string[], y: string[]) {
 }
 
 /** The sidebar's filters as query parameters (not the focused prompt). */
-export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'meta' | 'starsby' | 'seeds' | 'tagmode'>) {
-  return { ...s.f, q: s.q, meta: s.meta, starsby: s.starsby, seeds: s.seeds, tagmode: s.tagmode };
+export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'meta' | 'starsby' | 'seeds' | 'tagmode' | 'made'>) {
+  return { ...s.f, q: s.q, meta: s.meta, starsby: s.starsby, seeds: s.seeds, tagmode: s.tagmode, made: s.made };
 }

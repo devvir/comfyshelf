@@ -9,7 +9,7 @@ import { dragToComfy, imageUrl } from '../../lib/comfy';
 import { Body } from './Body';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, SelectionBar, dragGhost } from '../../ui';
-import { cardMenu, clickCard, deleteImages, doubleClickCard, selectAll, setFilters } from './actions';
+import { cardMenu, clickCard, deleteImages, destroyImages, doubleClickCard, restoreImages, selectAll, setFilters } from './actions';
 import { useGallery } from './useGallery';
 import s from './GalleryView.module.css';
 
@@ -27,8 +27,8 @@ function useSlow(on: boolean, ms = 120) {
 
 export function GalleryView() {
   const g = useGallery();
-  const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb);
-  const filtered = useUi(u => Object.keys(u.f).length > 0 || !!u.q);
+  const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => u.meta === 'trash');
+  const filtered = useUi(u => Object.keys(u.f).length > 0 || !!u.q || !!u.made);
   const picked = useSession(s => s.picked);
   const slow = useSlow(g.loading);
   const tools = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null);
@@ -62,7 +62,8 @@ export function GalleryView() {
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.length === 2 ? [{ label: 'Compare', run: () => compareWith(sel[0], sel[1]) }] : []),
         { label: 'Collection & tags...', run: () => editLabels(sel) },
-        { label: 'Delete...', danger: true, run: () => deleteImages(sel) },
+        ...(trash ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete permanently...', danger: true, run: () => destroyImages(sel) }]
+          : [{ label: 'Delete...', danger: true, run: () => deleteImages(sel) }]),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
         { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]} />}
     </section>

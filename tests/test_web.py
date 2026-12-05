@@ -119,6 +119,20 @@ def test_delete_moves_to_trash():
         # the scanner ignores the trash folder
         c.post("/api/jobs/scan"); j = _wait(c)
         assert j["result"]["new"] == 0
+        # in the trash: the gallery's Trash view lists them (when deleted, same ids); nothing else counts them
+        trash = c.get("/api/images", params={"meta": "trash"}).json()
+        assert {i["id"] for i in trash["items"]} == {i["id"] for i in items[:2]} and all(i["trashed"] for i in trash["items"])
+        assert c.get(trash["items"][0]["thumb"]).status_code == 200  # still viewable there
+        assert c.get("/api/facets").json()["counts"]["total"] == before - 2
+        # restored: back where it was, in the gallery again; deleted for good: gone
+        assert c.post("/api/images/restore", json={"ids": [items[0]["id"]]}).json() == {"restored": 1, "gone": 0}
+        assert c.get("/api/images").json()["total"] == before - 1 and len(list((TMP / "images" / ".trash").rglob("*.png"))) == 1
+        assert Path(c.get(f"/api/images/{items[0]['id']}").json()["path"]).name == Path(items[0]["path"]).name
+        assert c.post("/api/images/destroy", json={"all": True}).json() == {"destroyed": 1}
+        assert c.get("/api/images", params={"meta": "trash"}).json()["total"] == 0 and not list((TMP / "images" / ".trash").rglob("*"))
+        # made between two days: the filter
+        made = c.get("/api/images", params={"made": "2000-01-01..2000-01-02"}).json()["total"]
+        assert made == 0 and c.get("/api/images", params={"made": "bad"}).status_code == 400
         # a new image never takes the id of a deleted one (its thumbnail may be cached under that id)
         top = max(i["id"] for i in c.get("/api/images", params={"limit": 1000}).json()["items"])
         last = next(i for i in c.get("/api/images", params={"limit": 1000}).json()["items"] if i["id"] == top)

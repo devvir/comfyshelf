@@ -102,7 +102,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             src = dict(same[0])
             for k in ("id",):
                 src.pop(k)
-            src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=0, first_seen=now, last_seen=now)
+            src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=0, trashed=None, origin=None, first_seen=now, last_seen=now)
             cols = ",".join(src)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
             stats["copies"] += 1

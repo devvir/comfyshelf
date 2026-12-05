@@ -213,7 +213,7 @@ def totals(c) -> dict:
         "unnamed": c.execute("""SELECT COUNT(*) FROM counts k JOIN prompts p ON p.hash = k.value
                                 WHERE k.key = 'prompt' AND (p.alias IS NULL OR p.alias = '')""").fetchone()[0],
         "aliases": [r[0] for r in c.execute("SELECT DISTINCT alias FROM prompts WHERE alias IS NOT NULL AND alias != '' ORDER BY lower(alias)")],
-        "counts": {"total": n.get("all", 0), "with_meta": n.get("meta", 0), "missing": n.get("missing", 0)},
+        "counts": {"total": n.get("all", 0), "with_meta": n.get("meta", 0), "missing": n.get("missing", 0), "trash": n.get("trash", 0)},
         "scores": {"done": counts.of(c, "scored", "done"), "of": present},
     }
 

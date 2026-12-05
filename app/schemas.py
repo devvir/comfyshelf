@@ -30,6 +30,7 @@ class Lora(Out):
 
 
 class Card(Out):
+    trashed: float | None = None  # when it was deleted (in the trash)
     """An image as the gallery lists it."""
     id: int
     v: str
@@ -115,6 +116,15 @@ class Deleted(Out):
     trash: str
 
 
+class Restored(Out):
+    restored: int
+    gone: int  # the file was no longer in the trash: forgotten
+
+
+class Destroyed(Out):
+    destroyed: int
+
+
 # ---------------------------------------------------------------- the sidebar
 class PromptItem(Out):
     value: str
@@ -156,6 +166,7 @@ class Counts(Out):
     total: int
     with_meta: int
     missing: int
+    trash: int = 0
 
 
 class ScoreCounts(Out):

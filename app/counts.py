@@ -44,9 +44,10 @@ COLUMNS = ("model", "steps", "cfg", "seed", "sampler", "scheduler", "lora_names"
 COUNTS = [
     *(Count(col, f"I.{col}", SHOWN, newest=True) for col in COLUMNS),
     Count("prompt", "I.prompt_hash", "I.missing = 0", newest=True),
-    Count("image", "'all'", "1"),
-    Count("image", "'meta'", "I.has_meta = 1"),
+    Count("image", "'all'", "I.missing != 2"),
+    Count("image", "'meta'", "I.missing != 2 AND I.has_meta = 1"),
     Count("image", "'missing'", "I.missing = 1"),
+    Count("image", "'trash'", "I.missing = 2"),
     Count("image", "'shown'", SHOWN),
     Count("scored", "'done'", f"I.missing = 0 AND EXISTS (SELECT 1 FROM scores WHERE {SCORE})", ("scores",)),
     Count("aes", BIN, SHOWN, ("scores",)),

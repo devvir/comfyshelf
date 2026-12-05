@@ -15,3 +15,5 @@
   border: 1px solid var(--cs-line); background: var(--cs-gloss), var(--cs-panel2);
 }
 .metaChip[data-on] { background: linear-gradient(180deg, #ffc84d, #ff9f1c); color: #1a1204; border-color: var(--cs-acc); }
+.date { background: #141820; border: 1px solid #2a303a; border-radius: 6px; color: var(--mantine-color-text); font: inherit; font-size: 12px; padding: 3px 6px; width: 100%; min-width: 0; color-scheme: dark; }
+.dates { display: flex; align-items: center; gap: 4px; margin-top: 6px; }

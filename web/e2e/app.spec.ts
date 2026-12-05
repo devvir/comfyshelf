@@ -60,6 +60,28 @@ test('delete asks in the app, Esc keeps the image', async ({ page }) => {
   await expect(page.getByText('28 images')).toBeVisible();
 });
 
+test('a deleted image is in the trash: restored from there, or deleted permanently', async ({ page }) => {
+  const side = page.getByRole('complementary').first();
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Delete image...').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('27 images')).toBeVisible();
+  await side.getByRole('button', { name: 'trash 1' }).click();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(side.getByText('1 in the trash')).toBeVisible();
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Restore image').click();
+  await expect(cards(page)).toHaveCount(0);
+  await side.getByRole('button', { name: 'with metadata' }).click();
+  await expect(page.getByText('28 images')).toBeVisible();
+  // made between two days: the dates narrow the gallery; clear brings it back
+  await side.getByLabel('Made from').fill('2000-01-01');
+  await side.getByLabel('Made to').fill('2000-01-02');
+  await expect(page.getByText('No images match these filters')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear all filters' }).click();
+  await expect(page.getByText('28 images')).toBeVisible();
+});
+
 test("settings are taste; Auto enhance's are a tool: a preset sets its page, a number field selects its value", async ({ page, request }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });

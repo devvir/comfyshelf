@@ -116,11 +116,13 @@ def rate_images(body: RateIn):
 
 @router.post("/api/images/delete", response_model=S.Deleted)
 def delete_images(body: DeleteIn):
-    """Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders) and forget them.
-    Only what the page showed: a file whose content isn't the version on screen is left alone."""
+    """Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders); the images stay in
+    the database, in the trash (missing = 2: the gallery's Trash view, where they are restored or deleted for
+    good). Only what the page showed: a file whose content isn't the version on screen is left alone."""
     c = db.connect()
     trash = settings.scan_dirs[0] / ".trash" / time.strftime("%Y%m%d-%H%M%S")
     moved, gone, changed, kept = 0, 0, 0, 0
+    now = time.time()
     for it in body.items:
         r = c.execute("SELECT path, sha256 FROM images WHERE id=?", (it.id,)).fetchone()
         if not r or not it.v or not r["sha256"].startswith(it.v):
@@ -142,12 +144,75 @@ def delete_images(body: DeleteIn):
                 os.rename(src, dst)
             except OSError:
                 shutil.move(str(src), str(dst))
+            c.execute("UPDATE images SET path=?, origin=?, missing=2, trashed=? WHERE id=?", (str(dst), str(src), now, it.id))
             moved += 1
         else:
             gone += 1
-        c.execute("DELETE FROM images WHERE id=?", (it.id,))
+            c.execute("DELETE FROM images WHERE id=?", (it.id,))
     c.commit()
     return {"trashed": moved, "already_gone": gone, "changed": changed, "read_only": kept, "trash": rel(str(trash))}
+
+
+class TrashIn(BaseModel):
+    ids: list[int] = []
+    all: bool = False  # everything in the trash
+
+
+def _trashed(c, body: TrashIn):
+    if body.all:
+        return c.execute("SELECT id, path, origin, sha256 FROM images WHERE missing=2").fetchall()
+    q = ",".join("?" * len(body.ids))
+    return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing=2 AND id IN ({q})", body.ids).fetchall() if body.ids else []
+
+
+@router.post("/api/images/restore", response_model=S.Restored)
+def restore_images(body: TrashIn):
+    """Trashed images back: each file to where it was (or to the staging folder, to be filed again, when that
+    place is taken), and the image back in the gallery."""
+    c = db.connect()
+    restored, gone = 0, 0
+    for r in _trashed(c, body):
+        src = Path(r["path"])
+        if not src.exists():
+            gone += 1
+            c.execute("DELETE FROM images WHERE id=?", (r["id"],))
+            continue
+        dst = Path(r["origin"]) if r["origin"] and not Path(r["origin"]).exists() else settings.staging_dir / src.name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        while dst.exists():
+            dst = dst.with_name(f"{dst.stem}~{dst.suffix}")
+        try:
+            os.rename(src, dst)
+        except OSError:
+            shutil.move(str(src), str(dst))
+        c.execute("UPDATE images SET path=?, origin=NULL, missing=0, trashed=NULL WHERE id=?", (str(dst), r["id"]))
+        restored += 1
+    c.commit()
+    _tidy(settings.scan_dirs[0] / ".trash")
+    return {"restored": restored, "gone": gone}
+
+
+@router.post("/api/images/destroy", response_model=S.Destroyed)
+def destroy_images(body: TrashIn):
+    """Trashed images deleted for good: the files removed, the images forgotten."""
+    c = db.connect()
+    n = 0
+    for r in _trashed(c, body):
+        Path(r["path"]).unlink(missing_ok=True)
+        c.execute("DELETE FROM images WHERE id=?", (r["id"],))
+        n += 1
+    c.commit()
+    _tidy(settings.scan_dirs[0] / ".trash")
+    return {"destroyed": n}
+
+
+def _tidy(trash: Path) -> None:
+    """The trash's empty batch folders removed."""
+    if not trash.is_dir():
+        return
+    for d in sorted(trash.iterdir(), reverse=True):
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
 
 
 def _file(iid: int, v: str = "") -> tuple[Path, str]:

@@ -657,10 +657,31 @@ export interface paths {
         put?: never;
         /**
          * Delete Images
-         * @description Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders) and forget them.
-         *     Only what the page showed: a file whose content isn't the version on screen is left alone.
+         * @description Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders); the images stay in
+         *     the database, in the trash (missing = 2: the gallery's Trash view, where they are restored or deleted for
+         *     good). Only what the page showed: a file whose content isn't the version on screen is left alone.
          */
         post: operations["delete_images_api_images_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/images/destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Destroy Images
+         * @description Trashed images deleted for good: the files removed, the images forgotten.
+         */
+        post: operations["destroy_images_api_images_destroy_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -698,6 +719,27 @@ export interface paths {
         put?: never;
         /** Rate Images */
         post: operations["rate_images_api_images_rate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/images/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Images
+         * @description Trashed images back: each file to where it was (or to the staging folder, to be filed again, when that
+         *     place is taken), and the image back in the gallery.
+         */
+        post: operations["restore_images_api_images_restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1782,10 +1824,7 @@ export interface components {
             /** Prompt */
             prompt: boolean;
         };
-        /**
-         * Card
-         * @description An image as the gallery lists it.
-         */
+        /** Card */
         Card: {
             /** Auto */
             auto: number | null;
@@ -1851,6 +1890,8 @@ export interface components {
             tags?: string[];
             /** Thumb */
             thumb: string;
+            /** Trashed */
+            trashed?: number | null;
             /** V */
             v: string;
             /** Width */
@@ -1986,6 +2027,11 @@ export interface components {
             missing: number;
             /** Total */
             total: number;
+            /**
+             * Trash
+             * @default 0
+             */
+            trash?: number;
             /** With Meta */
             with_meta: number;
         };
@@ -2006,6 +2052,11 @@ export interface components {
             trash: string;
             /** Trashed */
             trashed: number;
+        };
+        /** Destroyed */
+        Destroyed: {
+            /** Destroyed */
+            destroyed: number;
         };
         /** DownloadIn */
         DownloadIn: {
@@ -2577,6 +2628,8 @@ export interface components {
             target?: string | null;
             /** Thumb */
             thumb: string;
+            /** Trashed */
+            trashed?: number | null;
             /** V */
             v: string;
             /** Width */
@@ -3413,6 +3466,13 @@ export interface components {
             /** On */
             on: boolean;
         };
+        /** Restored */
+        Restored: {
+            /** Gone */
+            gone: number;
+            /** Restored */
+            restored: number;
+        };
         /** RunIn */
         RunIn: {
             /**
@@ -3594,6 +3654,19 @@ export interface components {
             workflow: {
                 [key: string]: unknown;
             };
+        };
+        /** TrashIn */
+        TrashIn: {
+            /**
+             * All
+             * @default false
+             */
+            all?: boolean;
+            /**
+             * Ids
+             * @default []
+             */
+            ids?: number[];
         };
         /** TypesIn */
         TypesIn: {
@@ -4596,6 +4669,7 @@ export interface operations {
                 focus?: string;
                 starsby?: string;
                 seeds?: string;
+                made?: string;
                 tag?: string[];
                 tagmode?: string;
                 coll?: string[];
@@ -4786,6 +4860,7 @@ export interface operations {
                 focus?: string;
                 starsby?: string;
                 seeds?: string;
+                made?: string;
                 tag?: string[];
                 tagmode?: string;
                 coll?: string[];
@@ -4849,6 +4924,39 @@ export interface operations {
             };
         };
     };
+    destroy_images_api_images_destroy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destroyed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     image_ids_api_images_ids_get: {
         parameters: {
             query?: {
@@ -4870,6 +4978,7 @@ export interface operations {
                 focus?: string;
                 starsby?: string;
                 seeds?: string;
+                made?: string;
                 tag?: string[];
                 tagmode?: string;
                 coll?: string[];
@@ -4920,6 +5029,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Rated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_images_api_images_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restored"];
                 };
             };
             /** @description Validation Error */
@@ -5961,6 +6103,7 @@ export interface operations {
                 focus?: string;
                 starsby?: string;
                 seeds?: string;
+                made?: string;
                 tag?: string[];
                 tagmode?: string;
                 coll?: string[];

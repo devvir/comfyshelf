@@ -469,7 +469,6 @@
    },
    "Card": {
     "additionalProperties": false,
-    "description": "An image as the gallery lists it.",
     "properties": {
      "auto": {
       "anyOf": [
@@ -689,6 +688,17 @@
      "thumb": {
       "title": "Thumb",
       "type": "string"
+     },
+     "trashed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trashed"
      },
      "v": {
       "title": "V",
@@ -1082,6 +1092,11 @@
       "title": "Total",
       "type": "integer"
      },
+     "trash": {
+      "default": 0,
+      "title": "Trash",
+      "type": "integer"
+     },
      "with_meta": {
       "title": "With Meta",
       "type": "integer"
@@ -1143,6 +1158,20 @@
      "trash"
     ],
     "title": "Deleted",
+    "type": "object"
+   },
+   "Destroyed": {
+    "additionalProperties": false,
+    "properties": {
+     "destroyed": {
+      "title": "Destroyed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "destroyed"
+    ],
+    "title": "Destroyed",
     "type": "object"
    },
    "DownloadIn": {
@@ -3099,6 +3128,17 @@
      "thumb": {
       "title": "Thumb",
       "type": "string"
+     },
+     "trashed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trashed"
      },
      "v": {
       "title": "V",
@@ -6057,6 +6097,25 @@
     "title": "RemoteIn",
     "type": "object"
    },
+   "Restored": {
+    "additionalProperties": false,
+    "properties": {
+     "gone": {
+      "title": "Gone",
+      "type": "integer"
+     },
+     "restored": {
+      "title": "Restored",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "restored",
+     "gone"
+    ],
+    "title": "Restored",
+    "type": "object"
+   },
    "RunIn": {
     "properties": {
      "front": {
@@ -6656,6 +6715,25 @@
      "workflow"
     ],
     "title": "TemplateIn",
+    "type": "object"
+   },
+   "TrashIn": {
+    "properties": {
+     "all": {
+      "default": false,
+      "title": "All",
+      "type": "boolean"
+     },
+     "ids": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "title": "TrashIn",
     "type": "object"
    },
    "TypesIn": {
@@ -8242,6 +8320,16 @@
      },
      {
       "in": "query",
+      "name": "made",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Made",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "tag",
       "required": false,
       "schema": {
@@ -8781,6 +8869,16 @@
      },
      {
       "in": "query",
+      "name": "made",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Made",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "tag",
       "required": false,
       "schema": {
@@ -8841,7 +8939,7 @@
   },
   "/api/images/delete": {
    "post": {
-    "description": "Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders) and forget them.\nOnly what the page showed: a file whose content isn't the version on screen is left alone.",
+    "description": "Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders); the images stay in\nthe database, in the trash (missing = 2: the gallery's Trash view, where they are restored or deleted for\ngood). Only what the page showed: a file whose content isn't the version on screen is left alone.",
     "operationId": "delete_images_api_images_delete_post",
     "requestBody": {
      "content": {
@@ -8876,6 +8974,45 @@
      }
     },
     "summary": "Delete Images"
+   }
+  },
+  "/api/images/destroy": {
+   "post": {
+    "description": "Trashed images deleted for good: the files removed, the images forgotten.",
+    "operationId": "destroy_images_api_images_destroy_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TrashIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Destroyed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Destroy Images"
    }
   },
   "/api/images/ids": {
@@ -9085,6 +9222,16 @@
      },
      {
       "in": "query",
+      "name": "made",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Made",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "tag",
       "required": false,
       "schema": {
@@ -9179,6 +9326,45 @@
      }
     },
     "summary": "Rate Images"
+   }
+  },
+  "/api/images/restore": {
+   "post": {
+    "description": "Trashed images back: each file to where it was (or to the staging folder, to be filed again, when that\nplace is taken), and the image back in the gallery.",
+    "operationId": "restore_images_api_images_restore_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TrashIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Restored"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Restore Images"
    }
   },
   "/api/images/{iid}": {
@@ -10583,6 +10769,16 @@
       "schema": {
        "default": "",
        "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "made",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Made",
        "type": "string"
       }
      },

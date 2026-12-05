@@ -5,10 +5,11 @@ import { useDebouncedCallback } from '@mantine/hooks';
 import { useFacetValues, useFacets, useLabels } from '../../api/queries';
 import type { FacetItem, Facets } from '../../api/types';
 import { num } from '../../lib/format';
-import { filterQuery, useUi } from '../../store/ui';
+import { filterQuery, ui, useUi } from '../../store/ui';
 import { PickFilter, Segmented, TextField, Tip, toast, type PickOption } from '../../ui';
 import { seedsOk, tidySeeds } from '../../lib/seeds';
 import { Chip } from './FilterItems';
+import { destroyImages } from './actions';
 import { clearSel, setSel } from './selection';
 import s from './Sidebar.module.css';
 
@@ -61,6 +62,28 @@ function Labels() {
   </>;
 }
 
+const day = (d: Date) => d.toISOString().slice(0, 10);
+const ago = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return day(d); };
+
+/** When the images were made: today, the last days, or any two days. */
+function Made() {
+  const made = useUi(u => u.made);
+  const [lo, hi] = made ? made.split('..') : ['', ''];
+  const set = (a: string, b: string) => ui().set({ made: a && b ? `${a}..${b}` : '' });
+  const quick: [string, string][] = [['today', ago(0)], ['7 days', ago(6)], ['30 days', ago(29)]];
+  return <section>
+    <h3 className={s.h}>Made<span className={s.sp} />{made && <button className={s.clear} onClick={() => set('', '')}>clear</button>}</h3>
+    <div className={s.chips}>
+      {quick.map(([l, from]) => <button key={l} className={s.metaChip} data-on={lo === from && hi === ago(0) || undefined} onClick={() => set(from, ago(0))}>{l}</button>)}
+    </div>
+    <div className={s.dates}>
+      <input type="date" className={s.date} aria-label="Made from" value={lo} max={hi || undefined} onChange={e => set(e.currentTarget.value, hi || e.currentTarget.value)} />
+      <span className="muted">–</span>
+      <input type="date" className={s.date} aria-label="Made to" value={hi} min={lo || undefined} onChange={e => set(lo || e.currentTarget.value, e.currentTarget.value)} />
+    </div>
+  </section>;
+}
+
 function Section({ k, F }: { k: string; F: Facets }) {
   const f = (F as unknown as Record<string, { items: any[]; total: number }>)[k] || { items: [], total: 0 };
   const starsby = useUi(u => u.starsby), set = useUi(u => u.set);
@@ -85,7 +108,7 @@ function Section({ k, F }: { k: string; F: Facets }) {
 
 export function Sidebar() {
   const u = useUi();
-  const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.meta, u.starsby, u.seeds, u.tagmode]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.meta, u.starsby, u.seeds, u.tagmode, u.made]);  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: F } = useFacets(filters);
 
   // a picked value without images left (deleted, renamed elsewhere) would only give an empty gallery: drop it
@@ -109,12 +132,15 @@ export function Sidebar() {
       <Labels />
       {LISTS.map(([k]) => <Section key={k} k={k} F={F} />)}
       {SEARCHED.map(([k, label]) => <Searched key={k} k={k} label={label} F={F} />)}
+      <Made />
       <h3 className={s.h}>Images</h3>
       <div className={s.chips}>
-        {([['with', 'with metadata'], ['without', 'without'], ['', 'all']] as const).map(([v, l]) =>
-          <button key={v} className={s.metaChip} data-on={u.meta === v || undefined} onClick={() => u.set({ meta: v })}>{l}</button>)}
+        {([['with', 'with metadata'], ['without', 'without'], ['', 'all'], ['trash', 'trash']] as const).map(([v, l]) =>
+          <button key={v} className={s.metaChip} data-on={u.meta === v || undefined} onClick={() => u.set({ meta: v })}>{l}{v === 'trash' && F.counts.trash ? ` ${F.counts.trash}` : ''}</button>)}
       </div>
-      <p className={`${s.note} muted`}>{F.counts.total || 0} images, {F.counts.with_meta || 0} with metadata{F.counts.missing ? `, ${F.counts.missing} missing` : ''}</p>
+      {u.meta === 'trash'
+        ? <p className={`${s.note} muted`}>{F.counts.trash || 0} in the trash{F.counts.trash ? <> · <button className={s.clear} onClick={() => destroyImages([], true)}>empty trash</button></> : null}</p>
+        : <p className={`${s.note} muted`}>{F.counts.total || 0} images, {F.counts.with_meta || 0} with metadata{F.counts.missing ? `, ${F.counts.missing} missing` : ''}</p>}
     </aside>
   );
 }

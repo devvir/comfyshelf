@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS images (
   size        INTEGER NOT NULL,
   mtime_ns    INTEGER NOT NULL,
   path        TEXT NOT NULL UNIQUE,
-  missing     INTEGER NOT NULL DEFAULT 0,
+  missing     INTEGER NOT NULL DEFAULT 0, -- 1: the file is gone; 2: in the trash (path is there; origin where it was)
+  trashed     REAL,
+  origin      TEXT,
   width       INTEGER, height INTEGER,
   made_at     REAL,               -- file mtime when first seen = generation time
   first_seen  REAL, last_seen REAL,
@@ -262,7 +264,15 @@ def _m4_queue(c: sqlite3.Connection) -> None:
     c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS queue ("):SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_sub_sig")])
 
 
-MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue]
+def _m5_trash(c: sqlite3.Connection) -> None:
+    """Deleted images stay as rows, in the trash (missing = 2), until restored or deleted for good."""
+    have = {r[1] for r in c.execute("PRAGMA table_info(images)")}
+    for col, typ in (("trashed", "REAL"), ("origin", "TEXT")):
+        if col not in have:
+            c.execute(f"ALTER TABLE images ADD COLUMN {col} {typ}")
+
+
+MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

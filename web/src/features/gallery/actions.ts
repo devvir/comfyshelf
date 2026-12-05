@@ -109,8 +109,30 @@ export async function deleteImages(its: Card[]) {
   refresh.images();
 }
 
+/** Trashed images back in the gallery (the file to where it was). */
+export async function restoreImages(its: Card[]) {
+  try {
+    const r = await ok(client.POST('/api/images/restore', { body: { ids: its.map(x => x.id) } }));
+    toast(`${r.restored} restored${r.gone ? `. ${r.gone} no longer in the trash` : ''}`);
+  } catch (e) { return toastError(e); }
+  session().set({ picked: new Set(), detail: null });
+  refresh.images();
+}
+
+/** Trashed images deleted for good. all: the whole trash. */
+export async function destroyImages(its: Card[], all = false) {
+  const n = all ? 'everything in the trash' : `${its.length} image${its.length > 1 ? 's' : ''}`;
+  if (!await ask({ title: `Delete ${n} permanently?`, message: 'The files are removed. This cannot be undone.', action: 'Delete permanently', danger: true })) return;
+  try {
+    const r = await ok(client.POST('/api/images/destroy', { body: all ? { all: true } : { ids: its.map(x => x.id) } }));
+    toast(`${r.destroyed} deleted permanently`);
+  } catch (e) { return toastError(e); }
+  session().set({ picked: new Set(), detail: null });
+  refresh.images();
+}
+
 // ------------------------------------------------ filters from an image
-export function setFilters(f: Filters, q = ui().q) { ui().set({ f, q }); }
+export function setFilters(f: Filters, q = ui().q) { ui().set({ f, q, ...(Object.keys(f).length || q ? {} : { made: '' }) }); }  // clearing all clears the dates too
 const only = (f: Filters) => () => setFilters({ ...ui().f, ...f });
 
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
@@ -153,7 +175,10 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',
-    { label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => deleteImages(sel) });
+    ...(ui().meta === 'trash'
+      ? [{ label: n > 1 ? `Restore ${n} images` : 'Restore image', run: () => restoreImages(sel) },
+         { label: n > 1 ? `Delete ${n} images permanently...` : 'Delete image permanently...', danger: true, run: () => destroyImages(sel) }]
+      : [{ label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => deleteImages(sel) }]));
   showMenu(x, y, E);
 }
 
