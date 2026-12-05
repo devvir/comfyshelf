@@ -1,281 +1,54 @@
 # ComfyShelf
 
-**What it's for:** ComfyUI's power without its learning curve. One command installs and starts everything. A first
-visit lands on a page that makes an image from a prompt; templates are a click away; whatever a workflow needs (a
-node pack, a model) is offered and fetched, never without asking; your images live in a real gallery, sorted the way
-you like; everything that's a matter of taste is a setting. The full canvas is there when you want it, not before:
-"I know ComfyUI" takes you straight to it.
+A friendlier way to run [ComfyUI](https://github.com/comfyanonymous/ComfyUI).
 
-Index, browse and sort ComfyUI images by the settings that made them.
+ComfyUI is the most capable tool for generating images with open models, and the hardest to get started with. ComfyShelf
+wraps it in a web app that handles the setup, generates images from a simple form, and keeps your library organized.
+The ComfyUI canvas stays one click away for when you want it.
 
-- **Scan** reads the metadata ComfyUI embeds in every PNG (the executed graph) and stores model, LoRAs, seed, steps, CFG, sampler, scheduler, denoise and prompts in SQLite, with each file's path, size and sha256.
-- **Gallery** filters by any of those. Two modes:
-  - **Gallery**: all matching images or one exact prompt, picked with the navigator (`‹ abcd1234 (4/18) ›`), optionally grouped by prompt, model, LoRA, CFG, steps, seed, sampler or scheduler.
-  - **Compare**: "Compare *X* across *Y*" (rows = X, e.g. model; columns = Y, e.g. seed), for all images or one exact prompt. X and Y each take up to 3 fields (e.g. model + sampler): every combination of their values is one row or column. The navigator lists the prompts with 2+ values of X, those you can actually compare. Arrow keys read the table like text: left/right go along each line of images (a row's first images across its cells, then its second ones...) and on to the next row; up/down go down each column (through a cell, then the next row) and on to the next column.
+## What you get
 
-  Each mode remembers its own prompt, and in Compare each prompt its own axes (All uses the general ones, also the start for a prompt not set yet). Next to the navigator: back to All, copy the hash, "Filter by this prompt". The side panel shows the image's prompt hash: click it to show that prompt, or type a hash (6+ characters, `#` optional) in the search box. Its image and the live preview zoom and pan: wheel or pinch to zoom, drag to pan, −/+/Reset in the corner on hover (keys `+`, `-`, `0` in the side panel).
-  Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a list searched on the server. Seeds show the six most used, and a box takes any others as seeds and ranges (`2-8,100,2300-2400`), together with the picked ones. Double-click a prompt (or press F2 on it) to name it. Prompts without an alias are marked "unnamed" and counted at the top of the Prompt filter. The sidebar is resizable.
-  The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu, its groups in submenus beside it like a file manager's: New task, Enhance (All, Face, Textures), Show only (this prompt, model, LoRA, seed…), Prompt (name the selected images' prompts, copy), then open, copy the path, delete. Delete moves files to `.trash/` in the images folder, and only files that are still the version shown on the page. Image ids are never reused and image URLs carry the file's hash, so a cached thumbnail can't show a different image.
-  **Collections and tags**: a prompt has a collection (`default` unless given; slashes make folders: `outdoors/park`) and tags, and every image of it has them too. An image can have its own instead, over its prompt's in full; "Back to the prompt's" removes them. Set them from the side panel, the right-click menu or the selection bar (Collection & tags). The sidebar lists the collections (picking one shows it and everything under it) and the most recent tags, with a search for the rest; picked tags show in the top bar (× on hover takes one off) with All / Any once there are two. New task, opened while a collection or tags are picked, starts with them.
-  **New task keys**: Ctrl+Enter queues at the end, Shift+Enter at the top (like ComfyUI), focus staying where it is: pick the next model, queue again.
-  **Naming prompts ahead**: in the Queue, name a waiting job's prompt (right-click, the selection bar or the job's details): that's its collection, and its images arrive in it.
-  **To ComfyUI**: drag an image, a queue row (waiting, running or finished) or the live preview onto ComfyUI's canvas to open its workflow there, in a new tab named after it (the layout too when ComfyUI's editor queued it; ComfyUI lays out the rest). Hold Alt while dropping an image for a Load Image node instead (ComfyUI's own rule).
-  Keys in the gallery: arrows move the current card (outlined), Shift+arrows select, Enter opens the side panel (then arrows move it), Space opens New task, Delete deletes, 1–5 give stars (the same again: off) to the selection or the current card; the side panel has them to click too. Stars are kept by file content, so they survive moves and rescans; filter by them in the sidebar or sort by them.
-  **Automatic scores**: every image also gets predicted stars, outlined until you give yours (the same number confirms them). They come from an aesthetic score (about 1 to 10) mapped by fixed cut points (a setting), so an image's predicted stars never depend on the rest of the library. The Stars filter counts yours where you gave them, else the predicted ones (all), or only yours (mine), or only the predicted (auto). The side panel shows the score and how well the image matches its prompt.
-- **Filing**: new images are moved into their collection's folder, named by their content:
+- **One command to install and run.** `./shelf` detects your GPU (NVIDIA, AMD, Intel Arc, or none), builds ComfyUI
+  for it, and starts everything. No Python environments, no driver guesswork.
+- **Generate from a form.** Pick a model, write a prompt, choose how many images. Templates cover common workflows,
+  and the app offers to fetch any node pack or model a workflow needs. Nothing is downloaded without your OK.
+- **A real gallery.** Every image is indexed by its generation settings, so you can filter by prompt, model, LoRA,
+  seed, or anything else. Organize with collections and tags, rate with stars, compare images side by side.
+- **Queue control.** See every job waiting in ComfyUI, reorder them by dragging, pause, stop, or cancel.
+- **The full canvas when you want it.** Open any image's workflow in the ComfyUI editor, built into the app.
+- **Bring your existing ComfyUI with you.** Models, images, workflows, and queued jobs are imported without
+  duplicating files on disk.
 
-```
-output/images/<collection>/<hash>.png      (videos/ and 3d/ the same way)
-```
+## Install
 
-`<hash>` is the first 16 characters of the file's sha256 (`-2` after it in the rare case of a different file with the same start). No model, LoRA or settings in paths: those are in the database, and filters find them. A second copy of a file already there goes to `output/.trash/duplicates/`. Changing a collection moves its images at once. Only files outside `output/images|videos|3d` are filed after a scan; filed ones stay where they are.
-
-## New jobs in ComfyUI
-
-From any image (double-click, right-click, or the side panel), any prompt (right-click in the filters: it uses its newest image) or the running task (live preview), **New task** queues new images in ComfyUI:
-
-- **Model**: every checkpoint and diffusion model ComfyUI has (GGUF too), grouped by family. The family comes from the folder (`SDXL/`, `Pony/`, `Pony V7/`, `Chroma/`, `Flux.2/`...), refined by the file name within a line (`Flux/flux-2-klein-9b…` is Klein 9B), else the file name, else the images made with it; or set it in Models.
-- **Workflow**: the one meant for the model first (Flux schnell, Krea dev, Z-Image base, Klein base, turbo variants…). For a model of the image's own family, "This image's" (its whole workflow, IPAdapter and all) or that family's shelf workflows; for another family, its shelf workflows. Only workflows that load that kind of file (checkpoint, or diffusion model) can be picked; regular and GGUF diffusion models swap loaders by themselves. 📂 opens any API-format workflow from ComfyUI's `user/default/workflows/`: one for another family than the model's is refused. "Add to shelf" keeps it as one of the family's workflows.
-- **Prompt**: editable. Negative only where the workflow uses one (not Z-Image turbo, Flux, Krea 2...). SDXL's `txt2img-gl` workflow has separate G and L prompts. A fixed system prompt in front (NetaYume) stays; a prompt built from several nodes otherwise stays read-only. Prompt upsamplers and layout prompts in ComfyUI's templates are left out.
-- **Size**: the image's; in another family, the same aspect at that family's native area (its workflow's own size).
-- **Settings**: in a workflow that splits its steps between samplers (NitroFusion2's two steps, base + refiner), only the seed: steps, CFG and the rest belong to the split.
-- **Settings** otherwise: only the ones the workflow has, wherever it keeps them: sampler, scheduler, CFG, Flux guidance, steps, shift.
-- **LoRAs**: the family's optional speed/quality LoRAs, on or off (SDXL: DMD2; Chroma: Hyper low-step and rescaled CFG; Flux: Turbo Alpha; Flux.2: Turbo; Qwen-Image: Lightning v1 and 2512; Anima: Turbo).
-- **Seeds**: the same seed, N random, or a range like `1-100, 250`.
-
-**Several images at once**: right-click a selection > New task for N images, or pick Images: Selected / All shown in the window (a whole category: filter by it); in the Queue tab, the same for selected jobs (right-click, or the selection bar). Each image keeps its own prompt and size (at a new family's native area when the model's family differs); model, settings and LoRAs are each image's own unless set for all (a LoRA: own / on / off); the seed options apply to each image ("same" keeps each one's seed: the same images with another model). Up to 1000 jobs at once; images that can't be done are counted, with why.
-
-### Enhance
-
-Right-click an image (or the side panel's image) > **Enhance** > All, Face or Textures: a light second pass over the image itself, with its own model, LoRAs, prompt, sampler, steps and CFG, or with one model set for every enhancement (gear > Enhance > Model, or the window's Model), whatever made the image: img2img works from the pixels, so a plain SDXL base can add texture to a Flux or Z-Image picture. That model, with any LoRAs set for it, types the image's prompt with its own encoder and samples with the sampler, scheduler, steps and CFG set beside it (a distilled model's 1 CFG and few steps tend to make a second pass look painted). The image's LoRAs aren't used then, so a character LoRA's likeness can drift at higher denoise. The result files under the same prompt.
-
-- **Face**: Impact Pack's FaceDetailer finds the faces (Impact Subpack's YOLO detector, `face_yolov8m.pt`) and redraws each larger. Denoise 0.3, "detailed eyes" added to the prompt.
-- **Textures**: an upscale model (4x-UltraSharp first, else a plain resize) to 1.25, 1.5 or 2× the size, then a pass at denoise 0.35 over the whole image; at 1× the pass alone, at the image's size. Built-in nodes only.
-- **All**: every standard enhancement in one job, one after the other (Face, then Textures), each with its own settings in the window.
-
-The window sets the model, denoise, words added to the prompt (their own encoder, so the prompt stays the same prompt), the seed (the image's), and for Textures the scale and upscaler. Images: this one, the selection, or everything shown (a whole category: filter by it), up to 1000; a batch keeps each image's seed; done ones are skipped. Ctrl+click in the menu (or Ctrl+Enter on the item) queues at once with the defaults (Shift+click: at the top of the queue), unless ComfyUI lacks something: then the window opens and lists it, with download links and where each goes. The image is uploaded to ComfyUI's input folder (`shelf-<hash>.png`, once per image).
-
-### Automatic enhancement
-
-Gear > **Auto enhance** enhances the good ones among new images by itself, so a batch comes back curated. Once an image is scored (the background scorer, on the CPU), it's judged: stars (yours, else predicted), aesthetic and prompt match against their minimums (0: any); in a New task batch, only the best N or top % pass, once the whole batch is done. One that passes gets its steps queued (Face, Textures, and an Upscale step: an upscale model or a plain resize, no diffusion), with this page's own model, sampling and step settings: they start from Enhance's but are never tied to them.
-
-- **Mode**: Off, **Dry run** (marks images, queues nothing: for tuning the minimums), On. Only images seen after you switch it on count; an enhancement's result is never judged.
-- **Images**: from New task only, or every new image (made in ComfyUI directly too; best N and top % apply to New task batches).
-- **Preset**: CPU only (best 2 of a batch, Face and a plain 2× resize), Balanced, GPU fast, GPU quality (slow). A preset sets every setting on the page; change one and it reads Custom.
-- Under the minimums, a line says how many of your last 200 images they'd let through, and why the others wouldn't.
-
-Each decision is kept with its reason: the sidebar's **Auto enhance** filter (enhanced, failed, waiting, would pass, skipped), an "enhanced" tag on cards, and in the side panel the decision with **Enhance anyway**. Giving an image fewer stars than the minimum takes back its enhancement while it still waits in ComfyUI's queue.
-
-### Model families and the Workflows tab
-
-Every open-weight text-to-image family ComfyUI ships a template for: SDXL (Pony V6, Illustrious, NoobAI), SD 1.5, Flux (dev, schnell, Krea dev), Flux.2 dev, Flux.2 Klein 9B and 4B, Flux 3 Klein, Chroma, Chroma Radiance, Z-Image (turbo, base, NitroFusion2 in 1 or 2 steps), Qwen-Image (v1, 2512), Qwen-Image 2 (2.0, 2.1), Krea 2, AuraFlow (Pony V7), SD 3.5, HiDream (I1 full/dev/fast), HiDream O1, Lumina 2 (NetaYume), NewBie, Anima, ERNIE-Image, Ideogram 4, MiniMax H3, P-H3, MOSS-Image, Lens, Boogu, Mage-Flow, Ming Image, LongCat, Ovis, Kandinsky 5, Capybara, PixelDiT, OmniGen2. Settings are found wherever a workflow keeps them: a single KSampler, or ComfyUI's split nodes (SamplerCustomAdvanced with RandomNoise, KSamplerSelect, BasicScheduler, CFGGuider), FluxGuidance, ModelSampling shift.
-
-ComfyShelf's workflows are API-format files in ComfyUI's `user/default/workflows/shelf/<Family>/<name>.json`. A family with models gets its `txt2img` and variants (SDXL `txt2img-gl`; Flux `-krea`, `-schnell`; `-aio` for all-in-one checkpoints; `-base`, `-turbo`, `-dev`...), built from ComfyUI's official templates, with your last-used model of that kind and your copies of the text encoders and VAEs (GGUF ones too). From then on the file is yours: run a task, open it from the queue in ComfyUI, edit it, and Workflow > Export (API) over the same file. Any other `.json` in the folder is another workflow for that family.
-
-The **Workflows** tab shows each family with models: its workflows and how many of your models each can load, files they need that ComfyUI doesn't have (download link, or pick which of your files it is), and the optional LoRAs. ⚠ marks what needs attention. Families without models are listed under Not installed, with their workflows and a link to the main model: nothing is written for them, and they aren't offered in New task.
-
-The **Prompts** tab lists alias groups (open one to see and move its prompts) and the unnamed prompts. The **Models** tab has Denoisers and LoRAs by family (with how the family was told, images made, and short names for folder names; a file of no known family, or one that isn't a model at all, can be set there) and Others: VAEs and text encoders, with the shelf workflows using each. Both tabs take a short note (up to 120 characters) per prompt or file, seen only there.
-
-Nothing is sent twice. Every image stores a fingerprint of its workflow (all node settings except titles and the file name prefix); a job whose fingerprint matches an existing image, a job still queued, or one finished in the last 30 minutes is skipped. Random keeps going until it has N new seeds. Shift+click on Queue puts the jobs at the top of ComfyUI's queue. When jobs sent from here finish, a scan runs so the new images show up.
-
-The **live preview** (bottom right) opens by itself when tasks from here are running, and shows the running task's settings on hover (model, LoRAs, seed, steps, CFG, sampler, size, prompt).
-
-### The Queue tab
-
-ComfyUI's whole queue, whoever queued the jobs (the tab shows how many wait). With the [ComfyUI Queue Manager](https://github.com/QuietNoise/comfyui_queue_manager) extension, which keeps waiting jobs in its own database (ComfyUI's own queue then lists none), its queue: read, moved and cancelled through its API, and paused or resumed: ▶/⏸ in the toolbar pauses once the running job is done, ■ stops now (the running job is cancelled and put back at the top, so nothing is lost). The running job with its progress, then the waiting ones in order: prompt (its collection, if it has one), model, LoRAs, size, settings, seed, how long each should take and when it should start. ▸ shows a job's details; double-click opens New task from it. Below, the finished jobs with how long they took, and the errors of the failed ones.
-
-- **Sort the list** with Order (▴/▾: direction) or a column header (again: descending, again: queue order): only the list, not the queue.
-- **Pages** of 100; filtering, grouping, selecting (Ctrl+A, a group header) and moving cover the whole queue.
-- **Select** like files (click, Ctrl, Shift, Ctrl+A, ↑/↓, Shift+↑/↓); a group header selects its jobs.
-- **Move** them: Top, Up, Down, Bottom, right-click, or drag (Alt+↑/↓ steps). The selection moves as one block, in the order seen: sort first to have it in that order, go back to queue order first to keep theirs. Up and down go by the selected job furthest that way in the queue. ComfyUI has no reorder call: a job is taken out and put back with the same id, workflow and client (progress still goes to whoever queued it), under a number between its new neighbours; ComfyUI's own queue panel shows the new order. One that started meanwhile is left alone.
-- **Cancel** them (Delete).
-- **Filter** (prompt, model, LoRA, family, seed...) and **group by** prompt, model, family, LoRAs or who queued them.
-- **Duplicates**: a job identical to one ahead of it (same fingerprint: it would make the same image) is marked *repeat*; one whose image is already in the gallery, *made*. "Remove N duplicates" takes them all out.
-- **Estimates** come from how long finished jobs took, kept by ComfyShelf (ComfyUI forgets on restart): the same model, size and steps, else that model's time per megapixel-step, else everyone's. A job with nothing to go by shows `?`, and the start times after it too.
-
-For tasks sent from here everything comes from ComfyUI's websocket: the node running, step x/y with a progress bar, speed, time left on the node, and the sampler previews. ComfyUI sends progress and previews only to the client that queued a task, so for tasks queued in ComfyUI's own page the app shows their settings and elapsed time, and the preview only with [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh) (`publish_last_preview: true` in its `blehconfig.yaml`). Tasks sent from here ask ComfyUI for previews (`preview_method: auto`); for the others it depends on ComfyUI's own setting.
-
-Requirements: `COMFYUI_DIR` in `.env`, ComfyUI's address in Settings (default `http://127.0.0.1:8188`).
-
-### The Canvas tab
-
-ComfyShelf's own canvas for ComfyUI workflows, in place of ComfyUI's page. Open a saved workflow, ComfyUI's templates,
-a file (JSON, or a PNG that carries one), or an image from the gallery (its menu, or drop it on the canvas). Nodes have
-their sockets and fields as ComfyUI's page makes them (a dynamic list's choice brings its own; every widget can take a
-link); wire, add (search, or drop a link on empty canvas), mute, bypass, copy, paste, undo, group, colour, widen.
-Subgraphs open on their own canvas, nodes become a subgraph and back. Nodes that load an image take an upload and a
-painted mask. Run (a count beside it: seeds move on each time) shows each node's progress, the sampler's preview, and
-what the nodes made. What the workflow needs that the engine lacks shows over the canvas, with the packs that have the
-missing nodes (ticked and installed at a click: the engine rebuilt and restarted, the workflow complete) and the
-models (one you have instead, the workflow's own link, one found in the model sources, or a link you give). Templates:
-ComfyUI's (narrowed to what runs here, by kind, most used first, with their models' size), ComfyShelf's and yours
-(Export > Save as template); opening one offers what it lacks at once. Jobs are made as ComfyUI's page makes them; CI checks that against the page
-itself, on its own test workflows and every node's widgets.
-
-### Comparing two images
-
-Select two and press Compare (the selection bar, or the menu's "Compare these 2"), or "Compare with..." on one and
-pick the other: the same prompt's images first, or what the gallery shows. Side by side (zoom or pan one and both
-follow), a slider (before and after), or the difference (black where they're the same, a gain for small changes).
-The settings that differ (seed, steps, model...) are listed; Swap, Another B, zoom and Fit are in the bar.
-
-### The Tools tab
-
-Tools work on your things; Settings (the gear) are taste and don't depend on what you have. Tools, in a sidebar:
-your library (Models, Workflows, Prompts), image tools (Enhance and Auto enhance: which models and how), and the
-engine (Node packs, Model downloads, ComfyUI with Start/Stop/Restart, Import). The engine's tools share a bar: the
-builder's state and log, and Apply (its question lists the changes).
-
-### Access
-
-An optional password: the first visit asks (Leave it open is fine), Settings > Access sets, changes or removes it
-(the current one first). With one, the page asks to sign in, and the API answers nothing else without the session
-(30 days; a new password signs everyone out). Other devices: Settings > Access > Let them in makes the page answer
-on your network (its address shown), off again for this machine only; it asks first, and warns when there's no
-password. Forgot the password: `./shelf password` removes it.
-
-### The Manager (engine tools)
-
-What the engine is built with: ComfyUI's release, and its node packs (each pinned to a commit). Find packs in
-ComfyUI-Manager's list (or add one by its git URL), update or remove them, pick another release; the changes are
-listed until you apply them, which rebuilds the engine's image with them and restarts it (the build's log is there; a
-failed build leaves the engine as it was; each pack's clone and downloads are kept between builds, so adding one
-fetches that one only). Models: one search across the sources chosen in Settings (ComfyUI-Manager's list, Hugging
-Face, Civitai), or a URL; they download into your models folder (Hugging Face and Civitai tokens in Settings).
-Import brings in a ComfyUI install from its folder.
-
-### The Start tab
-
-Where a first visit lands: a prompt, a model, a size, Create (ComfyShelf's Simple image template, run as is; "How
-it's made" opens it on the canvas). No model yet: download SDXL, find another, or bring in your ComfyUI. Popular
-templates that run here, a short tour of the tabs, and the canvas for those who know ComfyUI. The engine's log, and freeing its memory.
-
-## Run it
-
-You need Docker (with its compose plugin). Then:
+You need Docker with the Compose plugin. Then:
 
 ```bash
-./shelf            # builds and starts everything, then shows what it does; Ctrl+C stops it
-./shelf -d         # the same, left running in the background (./shelf stop stops it)
+git clone https://github.com/devvir/comfyshelf && cd comfyshelf
+./shelf
 ```
 
-Open http://localhost:8865. Everything lives in this folder, laid out as in ComfyUI: `models/` (`checkpoints/`,
-`loras/`, `vae/`...), `custom_nodes/` (packs of your own: copy or clone one in, it's built into the engine at the next
-start), `output/`, `input/`, `user/` (workflows; `user/templates/`: your templates). `.shelf/` is ComfyShelf's own
-(database, thumbnails, the engine's packs list). Nothing to configure, nothing outside it. An install from before
-(its `data/` folder) is moved into this layout on the next start. **Bringing in a ComfyUI install** (the page offers one it finds on the first visit; later
-from Tools > Import with the install's folder, or `./shelf import [FOLDER]`): its models and images are hard-linked when they're on the same disk (the same files, no
-space used twice, and deleting the ComfyUI folder later takes nothing from ComfyShelf); on another disk they're
-copied (it checks there's room). Its workflows and input images come along, and its node packs are
-added to the engine's list for the Manager to apply (ComfyUI-Manager excepted). Nothing in the ComfyUI folder changes.
+Open http://localhost:8865. The first start builds the ComfyUI engine, which takes a few minutes.
 
-`./shelf help` lists the rest: `update` (pull the latest and start it), `stop`, `restart`, `status`, `logs`,
-`password` (remove a forgotten password), `remote on|off` (other devices),
-`hardware`, and the command-line tools (`scan`, `move --dry-run`, `move`, `undo BATCH`, `reparse`, `canvas-check`).
+Everything lives in this folder, laid out like ComfyUI: `models/`, `custom_nodes/`, `output/`, `input/`, `user/`.
 
-Four containers, each built with everything it needs (what runs is what was built and tested):
-
-- `engine`: ComfyUI's backend, built from `.shelf/engine/` and `custom_nodes/` (`comfyui.txt`: the release; `packs.txt`: the node packs; made
-  from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too). It reads the
-  models folder; its output, input and user folders are `output/`, `input/`, `user/`. It's built for the machine's GPU:
-  `./shelf` looks at the hardware each time it starts (Intel Arc, NVIDIA, AMD, or none: the CPU) and, when it
-  changes, builds the engine with that GPU's runtime and PyTorch and gives it the device (`compose.hardware.yml`, made
-  for this machine; `HARDWARE` in `.env` to choose yourself; `./shelf hardware` says what it found).
-  ComfyUI's own options: `COMFY_ARGS` in `.env`.
-- `api`: scanning, moving, the database (in `.shelf/app/`), the jobs it sends the engine, the Manager (model downloads
-  go into your models folder). Port 8864.
-- `web`: the page, built and served by nginx, which passes `/api`, `/file` and `/thumb` on to the API. Port 8865.
-- `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
-  through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
-
-New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now) and filed after each scan (Settings). The move icon's **Preview** shows the plan in the log, **Move now** applies it.
-
-Command line inside the container:
+## Day to day
 
 ```bash
-docker compose exec comfyshelf python -m app scan
-docker compose exec comfyshelf python -m app move --dry-run
-docker compose exec comfyshelf python -m app move
-docker compose exec comfyshelf python -m app undo 20261128-102006-6b5efd   # batch id from the move log
-docker compose exec comfyshelf python -m app reparse   # re-read metadata from the stored graphs after a parser update
+./shelf           # start (Ctrl+C stops it)
+./shelf -d        # start in the background
+./shelf stop
+./shelf update    # pull the latest version and restart
+./shelf help      # everything else
 ```
 
-## Run without Docker
+The page is private to your machine by default. To use it from other devices on your network, turn on remote access
+in Settings > Access (or `./shelf remote on`) and set a password.
 
-```bash
-python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-export COMFYUI_DIR=$HOME/ComfyUI APP_DATA_DIR=./data
-RELOAD=1 python -m app serve   # the API on 127.0.0.1:8764, restarting on code changes; or: scan, move --dry-run, move, undo BATCH
-cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot reload (Node 20+)
-```
+## Learn more
 
-## How the pieces behave
+- [Reference](docs/reference.md): every feature in detail, settings, the command line, and how the code is organized.
 
-**Scanner** (`app/scanner.py`). Walks the folders recursively. A file whose path, size and mtime match the database is skipped without reading it. Anything else gets a sha256: a known hash at a path that no longer exists means the file moved (its row follows it), a known hash whose original still exists is a copy (metadata copied, not re-parsed), an unknown hash is parsed. Rows of files that disappeared are marked missing and found again if they come back.
+## License
 
-**Parser** (`app/comfymeta.py`). Assumes one KSampler (or KSamplerAdvanced). From it, follows `model` back through LoRA, IPAdapter and other patch nodes to the checkpoint or UNet loader, collecting LoRAs on the way (upstream first). Follows `positive` and `negative` back through ControlNet and conditioning nodes to the text encoder: `CLIPTextEncode`, or `CLIPTextEncodeSDXL` with `text_g` / `text_l`. Text that comes from other nodes (Concatenate Text, primitives) is resolved. Prompts are hashed after collapsing whitespace; an SDXL encoder with identical g and l hashes the same as the basic encoder, and an empty negative hashes like no negative.
-
-**Scores** (`app/scores.py`). A separate process (`python -m app.scores`, started by the server) at the lowest priority scores images newest first: CLIP ViT-L/14 (OpenAI's weights) turns each image into an embedding, the LAION aesthetic predictor (a small network trained on human ratings of photos and art) gives the aesthetic score, and the cosine with the prompt's embedding the match. It judges how pleasing an image looks, not whether the anatomy is right. The first time it downloads its weights (about 1 GB) into `DATA_DIR/models`; on CPU, roughly a second per image with free cores, much slower while ComfyUI keeps them busy. Scores, and the embedding (kept for a model of your own taste later), are stored by file content.
-
-**Upgrades.** The database stores each image's graph, so a parser or hash change only needs `reparse`, not a rescan of the files. It runs by itself when the hash format changes (aliases move to the new hashes).
-
-**Mover** (`app/mover.py`). Works only from the database, so scan first. Files only images outside `output/images|videos|3d` (or the ones whose collection just changed), skipping files younger than the setting (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment) and hidden folders. Never overwrites: a different file with the same name gets `-2`; the same content already there sends the copy to `.trash/duplicates/`. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty; scan roots always stay).
-
-## Settings
-
-The gear (top right) holds what the app does, a page per part (a sidebar; tabs on a phone), each page's settings under headings. Each change is saved and applies at once; Auto puts one back to the app's own value:
-
-- **ComfyUI**: its address (new tasks, the queue, the live preview).
-- **Library**: Scan: every N minutes (0: only by hand), leave files younger than N seconds (ComfyUI may still be writing them), folders to skip (hidden ones always are). File new images after each scan.
-- **Gallery**: Sidebar: how many prompts it lists, and names per category, before Show all. Scores: on or off, threads (never more than the machine has), the star cuts (aesthetic score where 2, 3, 4 and 5 predicted stars start).
-- **New task**: the random seed count and range it starts with.
-- **Enhance**: Model: the default for every enhancement (Auto: each image's own). Sampling, with that model only: LoRAs on it with a strength each, sampler, scheduler, steps, CFG. Face and Textures: denoise, words added to the prompt; Textures' scale (1× to 2×).
-- **Auto enhance**: mode, which images, a preset; minimums and best of each batch; the steps; the model, sampling, Face, Textures and Upscale settings it uses.
-
-`.env` only says where things are:
-
-| Variable | Default | |
-|---|---|---|
-| `COMFYUI_DIR` | required | ComfyUI's folder, mounted at `/comfyui`: images from `output/` (recursively), workflows in `user/default/workflows/shelf/` |
-| `DATA_DIR` | `./data` | sqlite database (settings included) and thumbnail cache |
-| `PORT` | `8765` | the page, served on 127.0.0.1 only |
-| `API_PORT` | `8764` | the API (the page passes `/api` to it) |
-| `PUID` / `PGID` | `1000` | the container runs as this user, so files stay yours |
-
-If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder and set `SCAN_DIRS` to it in `docker-compose.yml`. Moving from the old `IMAGES_DIR` setting needs no rescan: the stored paths follow.
-
-## Limits
-
-- PNG only (what ComfyUI's SaveImage writes).
-- One sampler per workflow. With more, the lowest node id is used and a warning is stored.
-- File names contain `|`. Fine on Linux and macOS filesystems; not on Windows or SMB shares.
-
-## Code
-
-### Adding things (each is one new file, nothing else changes)
-
-| To add | Write |
-|---|---|
-| A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
-| A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
-| A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
-| A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
-| An API area | `app/routes/<name>.py` with a `router`; `app/web.py` includes every module there |
-| A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
-| A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours |
-| A kind of setting field | one entry in `FIELDS` (`web/src/features/settings/Settings.tsx`), named by `S(..., kind)` in `app/prefs.py` |
-
-Backend: `app/routes/` (one FastAPI router per area; what each answers is declared in `app/schemas.py`, and the frontend's types are generated from it: after changing a route or a schema, `npm run api` in `web/` regenerates `web/src/api/schema.d.ts`, then `tsc` shows what the page must follow), `app/db.py` (the schema; a change to it is a new numbered migration at the end of `MIGRATIONS`), `app/prefs.py` (the settings: typed models, a page, a section and a field each; the settings window is drawn from them), `app/workers.py` (everything that runs in the background, started and stopped with the server; the scorer as its own process; `/api/workers` says how each is doing), `app/graph.py` (ComfyUI graphs: built node by node, and checked against ComfyUI's node definitions before a job is sent), `app/pipeline.py` (the steps jobs are made of: a checkpoint with LoRAs, the prompt, face fix, resize, img2img pass...), `app/counts.py` (the sidebar's counts, kept by triggers), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, how they're told apart, optional LoRAs), `app/recipes/` (each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks), `app/queue.py` (the Queue tab: moving jobs, estimates), `app/scores.py` (automatic scores). Frontend (`web/`): React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). Components in `src/ui/`, by level (atomic design): `atoms/` (one control or piece of text each: Button, IconButton, Dropdown, NumberField with presets for denoise, CFG, steps, seed and size, TextField, Notice, Tag, SectionTitle...), `molecules/` (a few atoms as one unit: FormRow, ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, QueueButton, AutoButton, Pager, InlineEdit, KeyValues, MissingNotice...), `organisms/` (Dialog with its QueueFooter, FormSection, the context menu, the selection bar, the zoomable image), `templates/` (TabView, SidebarLayout, DialogLayout). The views, one folder per part in `src/features/` (gallery, detail, preview, gen, enhance, settings, queue, models, workflows, prompts, names, shell), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first. `src/lib/` holds formatting, compare-table values, seeds and which images a window acts on.
-
-## Tests
-
-```bash
-pip install -r requirements-dev.txt && python -m pytest -q
-cd web && npm test && npm run typecheck && npm run lint
-cd web && npx playwright install chromium && npm run e2e   # the page in a browser, against a demo library and a stand-in ComfyUI
-python -m tests.samples demo_images   # a folder of fake ComfyUI PNGs to play with
-```
-
-The Python tests check every route's answer against what it declares, and that the generated frontend types are current
-(`npm run api` after an API change). The stand-in ComfyUI (`tests/fake_comfy.py`) serves node definitions from
-`tests/fixtures/object_info.json`; after adding a recipe or a node the app builds, `python -m tests.make_object_info`.
+MIT
