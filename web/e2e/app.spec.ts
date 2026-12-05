@@ -197,21 +197,34 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
   await request.put('/api/labels', { data: { prompts: [it.prompt_hash], collection: null, tags: [] } });
 });
 
-test('variations stack into one card: stacked by CFG, fanned on hover, opened on their own, one layer at a time', async ({ page }) => {
+test('variations stack into one card: stacked by CFG, unfolded on a hold, kept open by a click, one layer at a time', async ({ page }) => {
   await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();  // the picker closed (clicking on while it fades reopens it)
+  await page.mouse.move(2, 2);
   const stacks = page.locator('button[title*=" variations: "]');
   await expect(stacks.first()).toBeVisible();
   const n = Number(await stacks.first().textContent());  // CFG values of one seed, model and prompt
   expect(n).toBeGreaterThan(1);
-  const before = await cards(page).count();
-  await stacks.first().click();  // opened on its own
-  await expect(page.getByRole('button', { name: '‹ Back' })).toBeVisible();
-  await expect(cards(page)).toHaveCount(n);
-  await page.keyboard.press('Escape');
-  await expect(cards(page)).toHaveCount(before);
+  const panel = page.locator('[class*="panel"]');
+  const top = stacks.first().locator('..').locator('[data-i]').first(), b = (await top.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);  // held: a preview
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(/CFG$/)).toBeVisible();  // the axis named
+  await expect(panel.locator('[data-i]')).toHaveCount(n);
+  await page.mouse.move(2, 2);  // gone: folded
+  await expect(panel).toHaveCount(0);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);  // clicked: kept open, no details
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New task...' })).toHaveCount(0);
+  await page.mouse.move(2, 2);
+  await expect(panel).toBeVisible();  // stays
+  await panel.locator('[data-i]').nth(1).click();  // a card in the grid: its details
+  await expect(page.getByRole('button', { name: 'New task...' })).toBeVisible();
+  await page.keyboard.press('Escape');  // the details
+  await page.keyboard.press('Escape');  // the stack
+  await expect(panel).toHaveCount(0);
   await page.getByRole('button', { name: 'Layer above' }).click();  // the first layer: one card per stack, in place
   await expect(page.getByText(/^1\/\d$/)).toBeVisible();
   await expect(stacks).toHaveCount(0);  // one card per stack, no counts

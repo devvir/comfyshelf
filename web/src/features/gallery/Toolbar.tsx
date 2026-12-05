@@ -30,16 +30,18 @@ function AxisPicker({ isX }: { isX: boolean }) {
     tip={`Up to ${MAX_AXES} fields: every combination`} note={`Up to ${MAX_AXES}; ${isX ? 'at least one' : 'none'}`} />;
 }
 
-/** Z: the fields that vary a picture; their images stack into one card. Not a compare axis. */
+/** Z: the fields that vary a picture; their images stack into one card. Not a compare axis. Two at most: a stack
+ * unfolds onto a grid, the first field across and the second down. */
+const MAX_Z = 2;
 function ZPicker() {
   const z = useUi(u => u.z), x = useUi(u => u.x), y = useUi(u => u.y), mode = useUi(u => u.mode);
   const taken = mode === 'compare' ? [...x, ...y] : [];
   const toggle = (v: string) => {
-    const next = z.includes(v) ? z.filter(a => a !== v) : z.length < MAX_AXES ? [...z, v] : z;
+    const next = z.includes(v) ? z.filter(a => a !== v) : z.length < MAX_Z ? [...z, v] : z;
     setAxes(x, y, next);  // kept with the prompt's axes in Compare
   };
   return <OrderedPicker options={AXES.filter(([v]) => !taken.includes(v))} value={z} onToggle={toggle} label={z.length ? axisLabel(z) : 'none'}
-    tip="Variations of one picture stack into one card" note={`Up to ${MAX_AXES}`} />;
+    tip="Variations of one picture stack into one card" note={`Up to ${MAX_Z}: the first across, the second down`} />;
 }
 
 /** The layer shown: one Z value of every stack, stepped through (PageUp / PageDown); none: the stacks as they are. */

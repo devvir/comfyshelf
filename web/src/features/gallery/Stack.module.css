@@ -1,29 +1,38 @@
-.stack { position: relative; min-width: 0; }  /* as narrow as its cell, like a card (whose overflow is hidden) */
-.top, .layer { min-width: 0; }
-.stack .top { position: relative; z-index: 1; }
-/* the cards behind: the next pictures, each turned a little and pushed up, like a hand of cards; the
- * stack's box is a card's, so the grid keeps its rows, and the peeks use the gap around it */
-.stack .top { transition: transform .15s; }
+/* at rest: the top card, with the next two behind it, turned and pushed a little so they show as a stack */
+.stack { position: relative; min-width: 0; }  /* as narrow as its cell, like a card */
+.top, .layer { position: relative; min-width: 0; }
+.top { z-index: 1; }
 .behind {
-  position: absolute; left: 0; right: 0; top: 0; border-radius: 10px; border: 1px solid var(--cs-line); overflow: hidden;
-  background: var(--cs-panel); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); z-index: 0;
-  transform-origin: 50% 90%; transform: translateY(calc(var(--k) * -6px)) rotate(calc(var(--k) * var(--turn, 2.5deg)));
-  opacity: calc(1 - var(--k) * .18);
+  position: absolute; inset: 0; border-radius: 10px; border: 1px solid #3a4150; overflow: hidden; background: var(--cs-panel);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .5); z-index: 0; transform-origin: 50% 60%;
 }
-.behind:nth-child(2n) { --turn: -2.5deg; }
-.behind img { width: 100%; aspect-ratio: var(--ar); object-fit: cover; display: block; filter: brightness(.8); }
-.stack:hover .top { transform: translateY(2px); }
+.behind[data-k="1"] { transform: translate(-6px, -3px) rotate(-5deg); }
+.behind[data-k="2"] { transform: translate(6px, -5px) rotate(5deg); }
+.behind img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(.75); }
+.stack[data-open] .top, .stack[data-open] .behind { visibility: hidden; }
 .count {
-  position: absolute; top: -6px; right: -6px; z-index: 3; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
+  position: absolute; top: -6px; right: -6px; z-index: 3; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
   border: 1px solid var(--cs-acc); background: #1a1204; color: var(--cs-acc); font: 700 12px var(--cs-mono); cursor: pointer;
 }
 .count:hover { background: var(--cs-acc); color: #1a1204; }
-/* fanned out (over the page, at the stack's place): the cards start stacked and slide out side by side */
-.stack[data-fan] .top { visibility: hidden; }
-.fan { position: fixed; z-index: 100; height: 0; }  /* under menus (300), bars (150), windows */
-.fanCard { position: absolute; top: 0; left: 0; width: var(--w); transition: transform .28s cubic-bezier(.2, .8, .2, 1); filter: drop-shadow(0 16px 30px rgba(0, 0, 0, .55)); }
+
+/* unfolded, over the page: a light translucent panel; the cards slide out of their stacked pose onto a grid */
+.backdrop { position: fixed; inset: 0; z-index: 99; }
+.panel {
+  position: fixed; z-index: 100; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .12);  /* under menus (300) */
+  background: rgba(14, 16, 20, .55); backdrop-filter: blur(10px) saturate(1.2); box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
+  opacity: 0; transition: opacity .2s;
+}
+.panel[data-out] { opacity: 1; }
+.panel[data-pinned] { border-color: rgba(255, 178, 36, .45); }
+.cell { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+.across, .down { position: absolute; display: flex; gap: 12px; font: 600 11px var(--cs-mono); color: var(--cs-acc); }
+.across span, .down span { text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.down { flex-direction: column; width: 18px; }
+.down span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.axes { position: absolute; right: 12px; top: 5px; font-size: 11px; color: var(--cs-muted); }
+
 /* one layer shown: a stack with nothing on it shows the nearest below, blurred, or above, faded */
-.layer { position: relative; }
 .layer[data-where="below"] > :first-child { filter: blur(3px) brightness(.7); }
 .layer[data-where="above"] > :first-child { opacity: .3; }
 .none { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .7); color: var(--cs-muted); font-size: 11px; white-space: nowrap; }

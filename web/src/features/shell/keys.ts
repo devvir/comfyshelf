@@ -31,7 +31,7 @@ function onKey(e: KeyboardEvent) {
   if (typing(e.target)) return;
   if (e.key === 'Escape') {
     if (s.detail) return closeDetail();
-    if (ui().tab === 'gallery' && s.stack) return s.set({ stack: null, picked: new Set() });  // an opened stack: back to the gallery
+    if (ui().tab === 'gallery' && s.stack) return s.set({ stack: null });  // an unfolded stack folds
     if (ui().tab === 'gallery' && s.picked.size) return s.set({ picked: new Set() });
     return;
   }

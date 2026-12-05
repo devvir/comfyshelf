@@ -1,12 +1,11 @@
 // The gallery's images: a grid, groups by a field, or the compare table (X values as rows, Y as columns). With Z
-// fields picked, variations of one picture stack into one card (Stack.tsx); a stack opened on its own shows alone.
+// fields picked, variations of one picture stack into one card (Stack.tsx).
 import { memo, useMemo } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { axisLabel, bucket, cellKey, distinct, valueOf } from '../../lib/compare';
 import { layersOf, stacks } from '../../lib/stack';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
-import { Button } from '../../ui';
 import { Card } from './Card';
 import { Stack } from './Stack';
 import { useGalleryPage } from './useGallery';
@@ -24,7 +23,10 @@ function Cards({ items, index, except = [] }: { items: CardT[]; index: Index; ex
   return <>{items.map(it => <Card key={it.id} it={it} i={index.get(it)!} current={it.id === current} picked={picked.has(it.id)} />)}</>;
 }
 
-const Grid = ({ items, index }: { items: CardT[]; index: Index }) => <div className={s.grid}><Cards items={items} index={index} /></div>;
+function Grid({ items, index }: { items: CardT[]; index: Index }) {
+  const stacked = useUi(u => u.z.length > 0);
+  return <div className={s.grid} data-stacks={stacked || undefined}><Cards items={items} index={index} /></div>;
+}
 
 function Groups({ items, a, index }: { items: CardT[]; a: string | string[]; index: Index }) {
   const by = bucket(items, i => valueOf(i, a));
@@ -43,23 +45,8 @@ function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string
   </table>;
 }
 
-/** A stack opened on its own: its cards as a grid, and the way back. */
-function Opened({ ids, items, index }: { ids: number[]; items: CardT[]; index: Index }) {
-  const z = useUi(u => u.z);
-  const cards = ids.map(id => items.find(it => it.id === id)).filter((it): it is CardT => !!it);
-  const st = stacks(cards, z)[0];
-  const current = useSession(x => x.current), picked = useSession(x => x.picked);
-  return <section>
-    <div className={s.group}><Button size="compact-sm" onClick={() => useSession.getState().set({ stack: null })}>‹ Back</Button>
-      {st ? <>{axisLabel(z)}: {st.layers.join(', ')}</> : 'Stack'} <small>{cards.length}</small></div>
-    <div className={s.grid}>{(st?.cards ?? cards).map((it, k) => <Card key={it.id} it={it} i={index.get(it)!} current={it.id === current} picked={picked.has(it.id)} tag={st?.layers[k]} />)}</div>
-  </section>;
-}
-
 export const Body = memo(function Body({ items, mode, group, x, y }: { items: CardT[]; mode: string; group: string; x: string[]; y: string[] }) {
   const index = useMemo(() => new Map(items.map((it, i) => [it, i])), [items]);
-  const opened = useSession(x => x.stack);
-  if (opened) return <Opened ids={opened} items={items} index={index} />;
   if (mode === 'compare') return y.length ? <Matrix items={items} x={x} y={y} index={index} /> : <Groups items={items} a={x} index={index} />;
   return group ? <Groups items={items} a={group} index={index} /> : <Grid items={items} index={index} />;
 });

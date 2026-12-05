@@ -13,7 +13,7 @@ interface Session {
   anchor: number | null;     // where a Shift+click or Shift+arrow range starts (card index)
   current: number | null;    // the outlined card (id): arrows move it, the side panel shows it
   detail: DetailTarget;
-  stack: number[] | null;    // a stack opened on its own (the gallery's cards by id); Back returns to the gallery as it was
+  stack: number[] | null;    // the stack kept unfolded over the gallery (its cards by id); Esc or a click outside folds it
   gen: GenSource | null;
   enhance: EnhanceRequest | null;
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)

@@ -1,4 +1,5 @@
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--thumb), 1fr)); gap: 12px; }
+.grid[data-stacks] { gap: 18px 22px; padding: 6px 10px; }  /* room for the cards turned behind a stack */
 .group { margin: 20px 0 8px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; }
 .group small { color: var(--cs-muted); font-weight: 400; }
 .matrix { border-collapse: collapse; }
