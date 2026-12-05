@@ -1,7 +1,7 @@
 // Settings > Access: your password, how far the page reaches (root), the guest (root), signing out.
 // Settings > Users (root): the people who may sign in and the shared spaces they may use.
 import { useState } from 'react';
-import { Group, Text } from '@mantine/core';
+import { Group, Stack, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import { queryClient, useBuild, usePrefs } from '../../api/queries';
@@ -108,8 +108,8 @@ function Users() {
   const disable = async (id: number, disabled: boolean) => {
     try { await ok(client.PUT('/api/users/{uid}', { params: { path: { uid: id } }, body: { disabled } })); refresh(); } catch (e) { toast(errorText(e)); }
   };
-  return <FormSection title="Users" labelWidth={0}>
-    <Hint>Each user has a space of their own, which only they and you see. Shared spaces (below) can be given to any of them.</Hint>
+  return <FormSection title="Users"><FormRow full><Stack gap="sm">
+    <Hint>Each user has their own space</Hint>
     <Table>
       <thead><tr><th>Name</th><th>Shared spaces</th><th></th></tr></thead>
       <tbody>{(users || []).filter(u => u.role !== 'guest').map(u => <tr key={u.id}>
@@ -125,7 +125,7 @@ function Users() {
       <TextField w={220} placeholder="Name" value={name} onChange={setName} onCommit={() => name.trim() && void add()} aria-label="New user's name" error={err || undefined} />
       <Button tone="primary" disabled={!name.trim()} onClick={add}>Add user</Button>
     </Group>
-  </FormSection>;
+  </Stack></FormRow></FormSection>;
 }
 
 function Spaces() {
@@ -141,8 +141,8 @@ function Spaces() {
   };
   const people = (users || []).filter(u => u.role === 'user');
   const shared = (profiles || []).filter(p => !p.own);
-  return <FormSection title="Shared spaces" labelWidth={0}>
-    <Hint>A shared space is a folder of its own under output. The users given it see the same images there; you always do.</Hint>
+  return <FormSection title="Shared spaces"><FormRow full><Stack gap="sm">
+    <Hint>Seen by the users you pick</Hint>
     {shared.length > 0 && <Table>
       <thead><tr><th>Space</th>{people.map(u => <th key={u.id}>{u.name}</th>)}</tr></thead>
       <tbody>{shared.map(p => <tr key={p.id}>
@@ -154,7 +154,7 @@ function Spaces() {
       <TextField w={220} placeholder="Name" value={name} onChange={setName} onCommit={() => name.trim() && void add()} aria-label="New space's name" error={err || undefined} />
       <Button tone="primary" disabled={!name.trim()} onClick={add}>Add space</Button>
     </Group>
-  </FormSection>;
+  </Stack></FormRow></FormSection>;
 }
 
 function UsersPage() {
