@@ -721,7 +721,7 @@ def test_importing_a_comfyui_asks_the_builder(monkeypatch):
     class Builder(BaseHTTPRequestHandler):
         def do_GET(self):
             folder = parse_qs(urlsplit(self.path).query)["folder"][0]
-            body = {"comfyui": "yes", "models": "choose", "models_size": "212G", "models_files": "340", "images": "link",
+            body = {"comfyui": "yes", "models": "copy", "models_size": "212G", "models_files": "340", "images": "link",
                     "images_size": "3.1G", "images_files": "2210", "free": "90G", "workflows": "12", "packs": "7"} \
                 if folder == "/srv/ComfyUI" else {"comfyui": "no"}
             self.send_response(200)
@@ -743,12 +743,12 @@ def test_importing_a_comfyui_asks_the_builder(monkeypatch):
     try:
         with TestClient(web.app) as c:
             r = c.get("/api/manager/import", params={"folder": " /srv/ComfyUI "}).json()
-            assert r["comfyui"] and r["models"] == "choose" and r["models_files"] == 340 and r["packs"] == 7
+            assert r["comfyui"] and r["models"] == "copy" and r["models_files"] == 340 and r["packs"] == 7
             assert c.get("/api/manager/import", params={"folder": "/srv/nothing"}).json() == {"comfyui": False, "models": "none", "images": "none",
                 "models_size": None, "models_files": None, "images_size": None, "images_files": None, "free": None, "workflows": 0, "packs": 0}
-            assert c.post("/api/manager/import", json={"folder": "/srv/ComfyUI", "models": "use"}).json() == {"ok": True}
-            assert seen == [{"folder": "/srv/ComfyUI", "models": "use", "images": "copy"}]
-            assert c.post("/api/manager/import", json={"folder": "/srv/ComfyUI", "models": "move"}).status_code == 422
+            assert c.post("/api/manager/import", json={"folder": "/srv/ComfyUI"}).json() == {"ok": True}
+            assert seen == [{"folder": "/srv/ComfyUI"}]
+            assert c.post("/api/manager/import", json={}).status_code == 422
     finally:
         b.shutdown()
 

@@ -1895,6 +1895,11 @@ export interface components {
         EngineState: {
             /** Comfyui */
             comfyui: string | null;
+            /**
+             * Local
+             * @default []
+             */
+            local?: string[];
             /** Packs */
             packs: components["schemas"]["EnginePack"][];
             pending: components["schemas"]["Pending"];
@@ -2457,18 +2462,6 @@ export interface components {
         ImportIn: {
             /** Folder */
             folder: string;
-            /**
-             * Images
-             * @default copy
-             * @enum {string}
-             */
-            images?: "copy" | "use";
-            /**
-             * Models
-             * @default copy
-             * @enum {string}
-             */
-            models?: "copy" | "use";
         };
         /** JobStarted */
         JobStarted: {

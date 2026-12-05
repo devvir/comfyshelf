@@ -45,9 +45,8 @@ test('import: a ComfyUI checked, then brought in', async ({ page }) => {
   await expect(page.getByText('Not a ComfyUI folder')).toBeVisible();
   await folder.fill('/srv/ComfyUI');
   await page.getByRole('button', { name: 'Check' }).first().click();
-  await expect(page.getByText('340 files, 212G')).toBeVisible();
-  await expect(page.getByText('linked (same disk)')).toBeVisible();
-  await page.getByRole('radiogroup', { name: 'Models' }).getByText('Use in place').click();
+  await expect(page.getByText('340 files, 212G · copied (90G free here)')).toBeVisible();
+  await expect(page.getByText('2210 files, 3.1G · linked (same disk)')).toBeVisible();
   await page.getByRole('button', { name: 'Bring in' }).click();
   await expect(page.getByText('Brought in')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: /^Apply \d+ changes?$/ }).click();  // its pack, to apply

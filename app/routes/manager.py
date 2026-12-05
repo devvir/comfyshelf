@@ -39,7 +39,7 @@ def engine():
     run = _running()
     return {"comfyui": manager.read_version(), "packs": [{"url": p.url, "commit": p.commit, "dir": p.dir, "notes": [n.lstrip("# ") for n in p.notes],
                                                          "loaded": p.dir in run["dirs"]} for p in packs],
-            "pending": manager.pending(), "running": run}
+            "pending": manager.pending(), "running": run, "local": manager.local_packs()}
 
 
 class PackIn(BaseModel):
@@ -164,7 +164,7 @@ def import_check(folder: str):
 @router.post("/api/manager/import", response_model=S.Ok)
 def import_start(body: S.ImportIn):
     """Bring in the ComfyUI install at FOLDER: models, images, workflows, inputs, node packs (the builder does it)."""
-    _m(lambda: manager.start_import(body.folder.strip(), body.models, body.images))
+    _m(lambda: manager.start_import(body.folder.strip()))
     return {"ok": True}
 
 
