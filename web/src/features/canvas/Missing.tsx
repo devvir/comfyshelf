@@ -2,13 +2,11 @@
 // installed from here) and model files (one you have instead, the workflow's own link, one found in the model
 // sources, or a link you give; nothing is downloaded without a click).
 import { useEffect, useMemo, useState } from 'react';
-import { Group } from '@mantine/core';
-import { client, ok } from '../../api/client';
-import { queryClient, useBuild, useCanvasNodes, useDownloads } from '../../api/queries';
-import { ask, askText, Button, Check, Code, Dialog, Dropdown, Hint, Link, Notice, ProgressBar, Table, toast, toastError } from '../../ui';
-import { download, installPacks, short } from '../manager/actions';
-import { BuildLog } from '../manager/BuildLog';
+import { useCanvasNodes, useDownloads } from '../../api/queries';
+import { askText, Button, Code, Dialog, Dropdown, Hint, ProgressBar, Table } from '../../ui';
+import { download } from '../manager/actions';
 import { ModelSearch } from '../manager/ModelSearch';
+import { PacksFor, reloadNodes } from '../manager/PacksFor';
 import { folderOf } from './modelFolders';
 import { comboOptions, inputSpecs, specOpts, specType, VIRTUAL, type NodeDef, type WfNode, type Workflow } from './doc';
 import { definitions, swapValue } from './subgraph';
@@ -16,7 +14,6 @@ import { edit, useCanvas } from './store';
 import s from './Canvas.module.css';
 
 interface File { node: string; input: string; value: string; url?: string; folder?: string }
-type Packs = Record<string, { url: string; title: string }[]>;
 
 /** Every node of the workflow, its subgraphs' too. */
 const allNodes = (wf: Workflow): WfNode[] => [...wf.nodes, ...[...definitions(wf).values()].flatMap(d => d.nodes)];
@@ -40,66 +37,6 @@ function needs(wf: Workflow, defs: Record<string, NodeDef>, layouts: Record<stri
     });
   }
   return { types: [...types].sort(), files };
-}
-
-type Phase = 'pick' | 'building' | 'starting' | 'done' | 'failed';
-
-/** The engine's node definitions again, fresh (after it was rebuilt). */
-const reloadNodes = () => queryClient.fetchQuery({ queryKey: ['canvas-nodes'], staleTime: 0,
-  queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })) });
-
-/** The packs that have the missing node types (one ticked per type), installed at a click: added, the engine
- * rebuilt and restarted, the node definitions reloaded; done when the workflow lacks none of them. */
-function PacksFor({ types, onClose }: { types: string[]; onClose: () => void }) {
-  const [found, setFound] = useState<Packs | null>(null), [error, setError] = useState('');
-  const [picked, setPicked] = useState<Set<string>>(new Set()), [phase, setPhase] = useState<Phase>('pick'), [log, setLog] = useState(false);
-  const { data: build } = useBuild();
-  useEffect(() => {
-    ok(client.POST('/api/manager/missing', { body: { types } })).then(f => {
-      setFound(f);
-      setPicked(new Set(Object.values(f).map(ps => ps[0]?.url).filter((u): u is string => !!u)));
-    }, e => setError(String(e.message)));
-  }, [types]);
-  useEffect(() => {  // the build ended
-    if (phase === 'building' && build?.running === false && build.ok != null) setPhase(build.ok ? 'starting' : 'failed');
-  }, [phase, build?.running, build?.ok]);
-  useEffect(() => {  // then the engine restarts: wait for it to answer with the new nodes
-    if (phase !== 'starting') return;
-    let tries = 0;
-    const t = setInterval(async () => {
-      const d = await reloadNodes().catch(() => null);
-      if (d && types.every(x => x in d.nodes)) { clearInterval(t); setPhase('done'); toast('Installed'); onClose(); }
-      else if (++tries > 60) { clearInterval(t); setPhase('done'); }
-    }, 3000);
-    return () => clearInterval(t);
-  }, [phase]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const packs = new Map<string, { title: string; types: string[] }>();
-  for (const [t, ps] of Object.entries(found ?? {})) for (const p of ps) packs.set(p.url, { title: p.title, types: [...(packs.get(p.url)?.types ?? []), t] });
-  const none = types.filter(t => found && !found[t]?.length);
-  const install = async () => {
-    if (!await ask({ title: `Install ${picked.size} pack${picked.size === 1 ? '' : 's'}?`, message: 'The engine restarts with them: running jobs stop.', action: 'Install' })) return;
-    try { setPhase('building'); await installPacks([...picked]); } catch (e) { setPhase('pick'); toastError(e); }
-  };
-  const busy = phase === 'building' || phase === 'starting';
-  return <>
-    {error && <Notice>{error}</Notice>}
-    {!found && !error && <Hint>Looking them up...</Hint>}
-    <Table><tbody>{[...packs].map(([url, p]) => <tr key={url}>
-      <td style={{ width: 1 }}><Check aria-label={p.title} checked={picked.has(url)} disabled={busy}
-        onChange={on => setPicked(x => { const n = new Set(x); if (on) n.add(url); else n.delete(url); return n; })} /></td>
-      <td><Link href={url}>{p.title}</Link><Hint>{short(url)}</Hint></td>
-      <td className={s.typesCell}>{p.types.join(', ')}</td>
-    </tr>)}</tbody></Table>
-    {none.length > 0 && <Hint mt="sm">In no known pack: {none.join(', ')}</Hint>}
-    {phase === 'failed' && <Notice>The install failed</Notice>}
-    {phase === 'done' && <Notice tone="warn">The engine still lacks some: see its log in the Manager</Notice>}
-    <Group justify="flex-end" mt="md">
-      {busy && <span className={s.installing}>{phase === 'starting' ? 'Starting the engine' : `Installing: ${build?.step ?? 'starting'}`}...<ProgressBar w={80} value={100} animated /></span>}
-      {(busy || phase === 'failed') && <Button onClick={() => setLog(true)}>Log</Button>}
-      <Button tone="primary" disabled={!picked.size || busy} onClick={install}>{picked.size ? `Install ${picked.size}` : 'Install'}</Button>
-    </Group>
-    <BuildLog opened={log} onClose={() => setLog(false)} />
-  </>;
 }
 
 /** One missing model: use one you have (the input's list), download the workflow's own link for it, find one in the

@@ -866,6 +866,7 @@ class QueueImport(Out):
     skipped: int
     failed: int
     reasons: dict[str, int]  # why jobs weren't taken: how many each
+    missing: dict[str, int]  # node types the engine lacks: how many jobs need each (those weren't sent)
     error: str | None
 
 

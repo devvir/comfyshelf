@@ -5,14 +5,16 @@ import { Group } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import type { components } from '../../api/schema';
-import { Button, Hint, KeyValues, Notice, ProgressBar, SectionTitle, TextField, toastError } from '../../ui';
+import { Button, Dialog, Hint, KeyValues, Notice, ProgressBar, SectionTitle, TextField, toastError } from '../../ui';
 import { installPacks } from './actions';
+import { PacksFor } from './PacksFor';
 
 type Check = components['schemas']['QueueCheck'];
 const QM = 'https://github.com/QuietNoise/comfyui_queue_manager';
 
 export function QueueImport() {
   const [url, setUrl] = useState('http://127.0.0.1:8188'), [c, setC] = useState<Check | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [source, setSource] = useState<'comfyui' | 'manager' | null>(null), [packs, setPacks] = useState(false);
   const { data: st, refetch } = useQuery({ queryKey: ['queue-import'], queryFn: () => ok(client.GET('/api/manager/queue-import/state')),
     refetchInterval: q => q.state.data?.running ? 700 : false });
   const check = async () => {
@@ -21,6 +23,7 @@ export function QueueImport() {
     setBusy(false);
   };
   const bring = async (source: 'comfyui' | 'manager') => {
+    setSource(source);
     try { await ok(client.POST('/api/manager/queue-import', { body: { url, source } })); await refetch(); } catch (e) { toastError(e); }
   };
   return <>
@@ -45,7 +48,15 @@ export function QueueImport() {
       {st.running && <ProgressBar w={200} value={100 * st.done / st.total} />}
       <Hint>{st.added} queued here{st.skipped ? ` · ${st.skipped} already here` : ''}{st.failed ? ` · ${st.failed} not taken` : ''} · {st.done} of {st.total}</Hint>
     </Group>}
-    {st && st.failed > 0 && <Notice tone="warn" title="Not taken">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
+    {st && !st.running && Object.keys(st.missing).length > 0 && <Notice tone="warn" title="Nodes missing here">
+      {Object.entries(st.missing).map(([t, n]) => <div key={t}>{t}: {n} job{n === 1 ? '' : 's'}</div>)}
+      <Group gap="sm" mt={6}><Button size="xs" tone="primary" onClick={() => setPacks(true)}>Install...</Button>
+        {source && <Button size="xs" onClick={() => bring(source)}>Bring in the rest</Button>}</Group>
+    </Notice>}
+    {st && Object.keys(st.reasons).length > 0 && <Notice tone="warn" title="Not taken">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
+    <Dialog opened={packs} onClose={() => setPacks(false)} title="Missing nodes" subtitle={Object.keys(st?.missing ?? {}).join(', ')} size={760}>
+      {packs && st && <PacksFor types={Object.keys(st.missing)} onClose={() => setPacks(false)} />}
+    </Dialog>
     {st?.error && <Notice>{st.error}</Notice>}
   </>;
 }

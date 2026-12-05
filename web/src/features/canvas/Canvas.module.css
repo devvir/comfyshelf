@@ -65,7 +65,6 @@
 .missing { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 18px; align-items: center;
   padding: 6px 12px; border-radius: 8px; background: rgba(60, 44, 10, .92); border: 1px solid #6a5420; color: #f2dfae; font-size: 13px; }
 .missing > span { display: inline-flex; gap: 6px; align-items: center; }
-.typesCell { color: var(--cs-muted); font-size: 12px; }
 .templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .template { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 8px; border: 1px solid #2a303a; background: #161b23; text-align: left; }
 .template:hover { border-color: var(--cs-acc); }

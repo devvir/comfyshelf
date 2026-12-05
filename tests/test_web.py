@@ -867,18 +867,19 @@ def test_bringing_in_another_comfyuis_queue():
     for n in range(3):
         old.pending.append((float(n), f"job-{n}", {"1": {"class_type": "EmptyImage", "inputs": {"width": 8 + n}}},
                             {"client_id": "page", "db_id": n, "extra_pnginfo": {"workflow": {"n": n}}}))
+    old.pending.append((3.0, "job-gguf", {"1": {"class_type": "UnetLoaderGGUF", "inputs": {}}}, {"db_id": 3}))  # its pack isn't here
     context.comfy_client = comfy.Client(f"http://127.0.0.1:{s2.server_address[1]}")
     try:
         with TestClient(web.app) as c:
             chk = c.get("/api/manager/queue-import", params={"url": url}).json()
-            assert chk["manager"] and chk["manager_pending"] == 3 and chk["comfyui"] == 0 and not chk["here_manager"]
+            assert chk["manager"] and chk["manager_pending"] == 4 and chk["comfyui"] == 0 and not chk["here_manager"]
             assert c.post("/api/manager/queue-import", json={"url": url, "source": "manager"}).json() == {"ok": True}
             for _ in range(100):
                 st = c.get("/api/manager/queue-import/state").json()
                 if not st["running"]:
                     break
                 time.sleep(0.05)
-            assert (st["total"], st["added"], st["failed"]) == (3, 3, 0)
+            assert (st["total"], st["added"], st["failed"], st["missing"]) == (4, 3, 1, {"UnetLoaderGGUF": 1})  # that one not even sent
             assert [g["1"]["inputs"]["width"] for g in here.received] == [8, 9, 10]  # in their order
             assert [e["extra_pnginfo"]["workflow"]["n"] for _, _, _, e in sorted(here.pending)] == [0, 1, 2]
             assert all(e["client_id"] == context.comfy_client.client_id for _, _, _, e in here.pending)

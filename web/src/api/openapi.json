@@ -5491,6 +5491,13 @@
       "title": "Failed",
       "type": "integer"
      },
+     "missing": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Missing",
+      "type": "object"
+     },
      "reasons": {
       "additionalProperties": {
        "type": "integer"
@@ -5519,6 +5526,7 @@
      "skipped",
      "failed",
      "reasons",
+     "missing",
      "error"
     ],
     "title": "QueueImport",

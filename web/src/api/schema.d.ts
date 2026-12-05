@@ -3242,6 +3242,10 @@ export interface components {
             error: string | null;
             /** Failed */
             failed: number;
+            /** Missing */
+            missing: {
+                [key: string]: number;
+            };
             /** Reasons */
             reasons: {
                 [key: string]: number;

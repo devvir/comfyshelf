@@ -6,3 +6,5 @@
 .found[data-loading] { opacity: .6; }
 .progress { min-width: 220px; }
 .state { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.typesCell { color: var(--cs-muted); font-size: 12px; }
+.installing { display: flex; align-items: center; gap: 8px; color: var(--cs-muted); font-size: 13px; margin-right: auto; }
