@@ -329,6 +329,12 @@ def import_check(folder: str) -> dict:
     return body
 
 
+def import_found() -> list[str]:
+    """The ComfyUI installs on this machine (a running one first)."""
+    code, body = _builder("GET", "/import/find", timeout=300)
+    return body.get("folders") or [] if code < 300 else []
+
+
 def start_import(folder: str) -> None:
     code, body = _builder("POST", "/import", {"folder": folder})
     if code == 409:

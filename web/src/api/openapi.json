@@ -3209,6 +3209,28 @@
     "title": "ImportIn",
     "type": "object"
    },
+   "ImportOffer": {
+    "additionalProperties": false,
+    "properties": {
+     "folders": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Folders",
+      "type": "array"
+     },
+     "offer": {
+      "title": "Offer",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "offer",
+     "folders"
+    ],
+    "title": "ImportOffer",
+    "type": "object"
+   },
    "JobStarted": {
     "additionalProperties": false,
     "properties": {
@@ -4388,6 +4410,17 @@
      "name"
     ],
     "title": "NoteIn",
+    "type": "object"
+   },
+   "OfferIn": {
+    "properties": {
+     "offered": {
+      "default": true,
+      "title": "Offered",
+      "type": "boolean"
+     }
+    },
+    "title": "OfferIn",
     "type": "object"
    },
    "Ok": {
@@ -9333,6 +9366,62 @@
      }
     },
     "summary": "Import Start"
+   }
+  },
+  "/api/manager/import/offer": {
+   "get": {
+    "description": "On the first visits, until answered: the ComfyUI installs found here, to offer bringing one in.",
+    "operationId": "import_offer_api_manager_import_offer_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportOffer"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Import Offer"
+   },
+   "post": {
+    "description": "Answered (brought in, or not now): not offered again; offered=false offers it again.",
+    "operationId": "import_offered_api_manager_import_offer_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OfferIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Import Offered"
    }
   },
   "/api/manager/missing": {

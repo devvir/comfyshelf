@@ -720,6 +720,11 @@ def test_importing_a_comfyui_asks_the_builder(monkeypatch):
 
     class Builder(BaseHTTPRequestHandler):
         def do_GET(self):
+            if self.path.startswith("/import/find"):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"folders": ["/srv/ComfyUI"]}')
+                return
             folder = parse_qs(urlsplit(self.path).query)["folder"][0]
             body = {"comfyui": "yes", "models": "copy", "models_size": "212G", "models_files": "340", "images": "link",
                     "images_size": "3.1G", "images_files": "2210", "free": "90G", "workflows": "12", "packs": "7"} \
@@ -749,6 +754,9 @@ def test_importing_a_comfyui_asks_the_builder(monkeypatch):
             assert c.post("/api/manager/import", json={"folder": "/srv/ComfyUI"}).json() == {"ok": True}
             assert seen == [{"folder": "/srv/ComfyUI"}]
             assert c.post("/api/manager/import", json={}).status_code == 422
+            assert c.get("/api/manager/import/offer").json() == {"offer": True, "folders": ["/srv/ComfyUI"]}
+            assert c.post("/api/manager/import/offer", json={"offered": True}).json() == {"ok": True}
+            assert c.get("/api/manager/import/offer").json() == {"offer": False, "folders": []}  # once
     finally:
         b.shutdown()
 

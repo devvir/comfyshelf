@@ -88,6 +88,9 @@ def manager_world(on_built=lambda packs: None) -> None:
             if self.path.startswith("/remote"):
                 self.wfile.write(json.dumps({"on": remote["on"], "address": "http://shelfbox:8865" if remote["on"] else None}).encode())
                 return
+            if self.path.startswith("/import/find"):
+                self.wfile.write(json.dumps({"folders": ["/srv/ComfyUI", "/home/me/ComfyUI"]}).encode())
+                return
             if self.path.startswith("/import"):
                 found = "folder=%2Fsrv%2FComfyUI" in self.path
                 self.wfile.write(json.dumps({"comfyui": "yes", "models": "copy", "models_size": "212G", "models_files": "340", "images": "link",
@@ -126,6 +129,9 @@ def main(port: int) -> None:
                  ("library.scan.min_age", 0), ("gallery.scores.on", False)):
         prefs.put(k, v)
     jobs.run_now("scan", settings)
+    from app import db
+    db.set_setting(db.connect(), "import_offered", "1")  # answered (start.spec.ts offers it again)
+    db.connect().commit()
     uvicorn.run("app.web:app", host="127.0.0.1", port=port, log_level="warning")
 
 

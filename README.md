@@ -165,8 +165,8 @@ Open http://localhost:8865. Everything lives in this folder, laid out as in Comf
 `loras/`, `vae/`...), `custom_nodes/` (packs of your own: copy or clone one in, it's built into the engine at the next
 start), `output/`, `input/`, `user/` (workflows; `user/templates/`: your templates). `.shelf/` is ComfyShelf's own
 (database, thumbnails, the engine's packs list). Nothing to configure, nothing outside it. An install from before
-(its `data/` folder) is moved into this layout on the next start. **Bringing in a ComfyUI install** (offered on the first run, later
-from the Manager's Import with the install's folder, or `./shelf import [FOLDER]`): its models and images are hard-linked when they're on the same disk (the same files, no
+(its `data/` folder) is moved into this layout on the next start. **Bringing in a ComfyUI install** (the page offers one it finds on the first visit; later
+from Tools > Import with the install's folder, or `./shelf import [FOLDER]`): its models and images are hard-linked when they're on the same disk (the same files, no
 space used twice, and deleting the ComfyUI folder later takes nothing from ComfyShelf); on another disk they're
 copied (it checks there's room). Its workflows and input images come along, and its node packs are
 added to the engine's list for the Manager to apply (ComfyUI-Manager excepted). Nothing in the ComfyUI folder changes.

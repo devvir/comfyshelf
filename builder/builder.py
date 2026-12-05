@@ -147,6 +147,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
+        if url.path == "/import/find":
+            p = subprocess.run(on_host("import", "--find"), capture_output=True, text=True, timeout=300, env=ENV)
+            return self._json(200, {"folders": [f for f in p.stdout.splitlines() if f.startswith("/")]})
         if url.path == "/import":
             folder = (parse_qs(url.query).get("folder") or [""])[0]
             if not folder_ok(folder):

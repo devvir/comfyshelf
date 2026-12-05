@@ -1,13 +1,14 @@
 // The Manager tab: the engine's node packs (added, updated, removed, found in ComfyUI-Manager's list), models
 // (found and downloaded into your models folder), ComfyUI's release; changes are applied by rebuilding the engine.
 // Import brings in a ComfyUI install (models, images, workflows, inputs, node packs): the builder runs ./shelf import.
-import { type ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Group } from '@mantine/core';
 import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
 import { ModelSearch } from './ModelSearch';
 import { QueueImport } from './QueueImport';
+import { ImportRows } from './ImportRows';
 import { BuildLog, task } from './BuildLog';
 import { addPack, addPackByUrl, apply, bringIn, cancelDownload, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
 import { useQuery } from '@tanstack/react-query';
@@ -128,11 +129,6 @@ function ComfyUI() {
   </>;
 }
 
-const files = (n: number | null | undefined, size: string | null | undefined) => `${n ?? 0} files${size ? `, ${size}` : ''}`;
-
-/** How models or images come over: the same files (same disk), or copies. */
-const how = (mode: string, free?: string | null) => mode === 'link' ? 'linked (same disk)' : `copied${free ? ` (${free} free here)` : ''}`;
-
 function Import() {
   const { data: build } = useBuild();
   const [folder, setFolder] = useState(''), [c, setC] = useState<Check | null>(null), [checking, setChecking] = useState(false), [err, setErr] = useState('');
@@ -141,12 +137,6 @@ function Import() {
     try { setC(await ok(client.GET('/api/manager/import', { params: { query: { folder } } }))); } catch (e) { setErr(String((e as Error).message)); }
     setChecking(false);
   };
-  const rows: [string, ReactNode][] = c?.comfyui ? [
-    ['Models', c.models === 'none' ? 'none' : `${files(c.models_files, c.models_size)} · ${how(c.models, c.free)}`],
-    ['Images', c.images === 'none' ? 'none' : `${files(c.images_files, c.images_size)} · ${how(c.images, c.free)}`],
-    ['Workflows', String(c.workflows)],
-    ['Node packs', String(c.packs)],
-  ] : [];
   return <>
     <SectionTitle>Bring in a ComfyUI</SectionTitle>
     <Group gap="sm" align="flex-end">
@@ -156,7 +146,7 @@ function Import() {
     {err && <Notice tone="warn">{err}</Notice>}
     {c && !c.comfyui && <Notice tone="warn">Not a ComfyUI folder</Notice>}
     {c?.comfyui && <>
-      <KeyValues rows={rows} />
+      <ImportRows c={c} />
       <Group mt="md"><Button tone="primary" disabled={!!build?.running} onClick={() => bringIn(folder)}>Bring in</Button></Group>
     </>}
   </>;

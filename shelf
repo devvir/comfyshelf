@@ -1,8 +1,8 @@
 #!/bin/sh
 # ComfyShelf: start, stop, update and use it. It runs in containers (Docker); this is all you need to know of them.
 #
-#   ./shelf            start it, and stay: what it does shows here; Ctrl+C stops it (the first time: offers to
-#                      bring in a ComfyUI it finds, then builds everything)
+#   ./shelf            start it, and stay: what it does shows here; Ctrl+C stops it (the first time: builds
+#                      everything; the page then offers to bring in a ComfyUI it finds)
 #   ./shelf -d         start it and leave it running in the background (./shelf stop stops it)
 #   ./shelf update     get the latest version and start it
 #   ./shelf stop       stop it
@@ -171,7 +171,6 @@ port() { sed -n "s/^$1=//p" .env; }
 
 up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, which stops it
   setup
-  offer_import
   dc up -d --build --remove-orphans
   built
   address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && hostname || echo localhost):$(port PORT)"
@@ -265,6 +264,7 @@ check_comfyui() {  # FOLDER: what bringing it in would do, as KEY=VALUE lines (t
 
 import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here so ComfyShelf needs nothing of it
   [ "$1" != --check ] || { check_comfyui "$2"; return; }
+  [ "$1" != --find ] || { find_comfyui; return; }   # the installs here (the page offers to bring one in)
   setup
   src=$1
   [ -n "$src" ] || src=$(find_comfyui | head -1)
@@ -290,13 +290,6 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
   say "  node packs: $added added (the Manager's Apply builds the engine with them)"
 }
 
-offer_import() {  # the first time (or while ComfyShelf still uses an install's folders): bring in a ComfyUI found here
-  [ -z "$(port IMPORTED)" ] && [ -t 0 ] || return 0
-  src=$(find_comfyui | head -1)
-  [ -n "$src" ] || { setenv IMPORTED none; return; }
-  a=$(ask "Found ComfyUI in $src. Bring in its models, images, workflows and node packs (nothing there changes)? [Y/n]" y)
-  case $a in n*|N*) setenv IMPORTED none ;; *) import_comfyui "$src" ;; esac
-}
 
 cmd=${1:-up}
 if [ $# -gt 0 ]; then shift; fi   # what follows the command: its arguments

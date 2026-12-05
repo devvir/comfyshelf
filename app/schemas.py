@@ -844,6 +844,11 @@ class QueueImport(Out):
     error: str | None
 
 
+class ImportOffer(Out):
+    offer: bool          # ask whether to bring one in
+    folders: list[str]   # the installs found (a running one first)
+
+
 class ImportCheck(Out):
     comfyui: bool
     models: str  # link (the same disk: no space used twice), copy (another disk), none

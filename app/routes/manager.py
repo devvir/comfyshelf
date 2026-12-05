@@ -152,6 +152,33 @@ def engine_action(action: Literal["start", "stop", "restart"]):
     return {"ok": True}
 
 
+@router.get("/api/manager/import/offer", response_model=S.ImportOffer)
+def import_offer():
+    """On the first visits, until answered: the ComfyUI installs found here, to offer bringing one in."""
+    from .. import db
+    if db.get_setting(db.connect(), "import_offered"):
+        return {"offer": False, "folders": []}
+    try:
+        folders = manager.import_found()
+    except manager.ManagerError:
+        folders = []
+    return {"offer": bool(folders), "folders": folders}
+
+
+class OfferIn(BaseModel):
+    offered: bool = True
+
+
+@router.post("/api/manager/import/offer", response_model=S.Ok)
+def import_offered(body: OfferIn):
+    """Answered (brought in, or not now): not offered again; offered=false offers it again."""
+    from .. import db
+    c = db.connect()
+    db.set_setting(c, "import_offered", "1" if body.offered else "")
+    c.commit()
+    return {"ok": True}
+
+
 @router.get("/api/manager/import", response_model=S.ImportCheck)
 def import_check(folder: str):
     """What bringing in the ComfyUI install at FOLDER would do."""

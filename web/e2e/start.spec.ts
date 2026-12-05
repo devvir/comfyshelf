@@ -40,3 +40,15 @@ test('the tour walks the tabs; the canvas for those who know ComfyUI', async ({ 
   await page.reload();  // where you were, next time
   await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
 });
+
+test('a ComfyUI found on the machine is offered once; brought in from there', async ({ page, request }) => {
+  await request.post('/api/manager/import/offer', { data: { offered: false } });
+  await page.reload();
+  const offer = page.getByRole('dialog', { name: 'Bring in your ComfyUI?' });
+  await expect(offer.getByText('340 files, 212G · copied (90G free here)')).toBeVisible();
+  await offer.getByRole('button', { name: 'Bring in' }).click();
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Import' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByText('Brought in')).toBeVisible({ timeout: 10_000 });
+  await page.reload();
+  await expect(page.getByRole('dialog', { name: 'Bring in your ComfyUI?' })).toHaveCount(0);  // once
+});

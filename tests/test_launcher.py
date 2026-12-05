@@ -254,3 +254,15 @@ def test_an_older_install_is_moved_into_place(project, tmp_path):
     assert not old.exists()
     env = (p / ".env").read_text()
     assert "DATA_DIR=" not in env and "MODELS_DIR=" not in env and "LIBRARY_DIR=" not in env
+
+
+def test_installs_found_for_the_page(project, tmp_path):
+    """./shelf import --find: the ComfyUI installs under your home (the page offers to bring one in)."""
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    home = tmp_path / "home"
+    cui = comfyui(home / "AI")
+    out = subprocess.run(["sh", "shelf", "import", "--find"], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys), "HOME": str(home)},
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert str(cui) in out.stdout.splitlines()

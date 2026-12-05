@@ -999,6 +999,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manager/import/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Import Offer
+         * @description On the first visits, until answered: the ComfyUI installs found here, to offer bringing one in.
+         */
+        get: operations["import_offer_api_manager_import_offer_get"];
+        put?: never;
+        /**
+         * Import Offered
+         * @description Answered (brought in, or not now): not offered again; offered=false offers it again.
+         */
+        post: operations["import_offered_api_manager_import_offer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manager/missing": {
         parameters: {
             query?: never;
@@ -2463,6 +2487,13 @@ export interface components {
             /** Folder */
             folder: string;
         };
+        /** ImportOffer */
+        ImportOffer: {
+            /** Folders */
+            folders: string[];
+            /** Offer */
+            offer: boolean;
+        };
         /** JobStarted */
         JobStarted: {
             /** Dry Run */
@@ -2794,6 +2825,14 @@ export interface components {
              * @default
              */
             note?: string;
+        };
+        /** OfferIn */
+        OfferIn: {
+            /**
+             * Offered
+             * @default true
+             */
+            offered?: boolean;
         };
         /** Ok */
         Ok: {
@@ -5123,6 +5162,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_offer_api_manager_import_offer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOffer"];
+                };
+            };
+        };
+    };
+    import_offered_api_manager_import_offer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferIn"];
             };
         };
         responses: {
