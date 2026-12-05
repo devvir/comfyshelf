@@ -879,7 +879,7 @@ def test_bringing_in_another_comfyuis_queue():
                 if not st["running"]:
                     break
                 time.sleep(0.05)
-            assert (st["total"], st["added"], st["failed"], st["missing"]) == (4, 3, 1, {"UnetLoaderGGUF": 1})  # that one not even sent
+            assert (st["total"], st["added"], st["lacking"], st["failed"], st["missing"]) == (4, 3, 1, 0, {"UnetLoaderGGUF": 1})  # that one not even sent
             assert [g["1"]["inputs"]["width"] for g in here.received] == [8, 9, 10]  # in their order
             assert [e["extra_pnginfo"]["workflow"]["n"] for _, _, _, e in sorted(here.pending)] == [0, 1, 2]
             assert all(e["client_id"] == context.comfy_client.client_id for _, _, _, e in here.pending)

@@ -78,8 +78,10 @@ def test_catalogues_search_and_missing_nodes(cfg):
          "install_type": "git-clone", "description": "Arithmetic"},
         {"title": "A script", "author": "z", "reference": "https://example.com/a.py", "files": ["https://example.com/a.py"], "install_type": "copy"}]}))
     (cache / "extension-node-map.json").write_text(json.dumps({
+        "https://github.com/fork/Bundle": [["FaceDetailer"], {"title_aux": "A bundle"}],
         "https://github.com/x/Impact": [["FaceDetailer", "SAMLoader"], {"title_aux": "Impact"}],
         "https://github.com/y/Math": [["CM_Add"], {"title_aux": "Math", "nodename_pattern": "^CM_"}]}))
+    (cache / "github-stats.json").write_text(json.dumps({"https://github.com/x/Impact": {"stars": 3000}, "https://github.com/fork/Bundle": {"stars": 4}}))
     (cache / "model-list.json").write_text(json.dumps({"models": [
         {"name": "4x UltraSharp", "type": "upscale", "base": "upscale", "save_path": "default", "filename": "4x-UltraSharp.pth",
          "url": "https://example.com/4x.pth", "size": "67MB", "description": ""},
@@ -89,8 +91,9 @@ def test_catalogues_search_and_missing_nodes(cfg):
     assert [(p["title"], p["added"], p["description"]) for p in found] == [("Impact Pack", True, "Detailers and more")]
     assert [p["title"] for p in manager.search_packs("")] == ["Impact Pack", "Math Nodes"]  # a copied script can't be built in
     assert manager.packs_for(["FaceDetailer", "CM_Mul", "Nope"]) == {
-        "FaceDetailer": [{"url": "https://github.com/x/Impact", "title": "Impact Pack"}],
-        "CM_Mul": [{"url": "https://github.com/y/Math", "title": "Math Nodes"}], "Nope": []}
+        "FaceDetailer": [{"url": "https://github.com/x/Impact", "title": "Impact Pack", "stars": 3000},  # the original first
+                         {"url": "https://github.com/fork/Bundle", "title": "A bundle", "stars": 4}],
+        "CM_Mul": [{"url": "https://github.com/y/Math", "title": "Math Nodes", "stars": 0}], "Nope": []}
     assert [(m["name"], m["folder"]) for m in manager.search_models("")] == [("4x UltraSharp", "upscale_models"), ("Face YOLO", "ultralytics/bbox")]
 
 

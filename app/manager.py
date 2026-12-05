@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 MANAGER_RAW = "https://raw.githubusercontent.com/Comfy-Org/ComfyUI-Manager/main/"
-LISTS = {"nodes": "custom-node-list.json", "node_map": "extension-node-map.json", "models": "model-list.json"}
+LISTS = {"nodes": "custom-node-list.json", "node_map": "extension-node-map.json", "models": "model-list.json", "stats": "github-stats.json"}
 RELEASES = "https://api.github.com/repos/Comfy-Org/ComfyUI/releases?per_page=15"
 CACHE_S = 24 * 3600
 UA = {"User-Agent": "ComfyShelf"}
@@ -212,9 +212,19 @@ def search_packs(q: str, limit: int = 60) -> list[dict]:
     return [h[2] for h in hits[:limit]]
 
 
+def _stars() -> dict[str, int]:
+    """Each pack's GitHub stars (ComfyUI-Manager's stats), by URL; none when the list isn't reachable."""
+    try:
+        return {_norm(u): int((v or {}).get("stars") or 0) for u, v in catalogue("stats").items()}
+    except (ManagerError, AttributeError, TypeError, ValueError):
+        return {}
+
+
 def packs_for(types: list[str]) -> dict[str, list[dict]]:
-    """Which packs have these node types (ComfyUI-Manager's map, and the patterns some packs declare)."""
+    """Which packs have these node types (ComfyUI-Manager's map, and the patterns some packs declare), the most
+    starred first: many packs copy a popular node (forks, bundles), the original is nearly always the most starred."""
     m = catalogue("node_map")
+    stars = _stars()
     titles = {_norm(p["url"]): p["title"] for p in _git_packs()}
     out: dict[str, list[dict]] = {}
     for t in types:
@@ -222,8 +232,9 @@ def packs_for(types: list[str]) -> dict[str, list[dict]]:
         for url, (names, meta) in m.items():
             pat = (meta or {}).get("nodename_pattern")
             if t in names or (pat and re.search(pat, t)):
-                found.append({"url": url, "title": titles.get(_norm(url)) or (meta or {}).get("title_aux") or url.rsplit("/", 1)[-1]})
-        out[t] = found
+                found.append({"url": url, "title": titles.get(_norm(url)) or (meta or {}).get("title_aux") or url.rsplit("/", 1)[-1],
+                              "stars": stars.get(_norm(url), 0)})
+        out[t] = sorted(found, key=lambda p: -p["stars"])
     return out
 
 

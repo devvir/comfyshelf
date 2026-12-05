@@ -35,6 +35,7 @@ def manager_world(on_built=lambda packs: None) -> None:
          "files": ["https://github.com/someone/Some-Nodes"], "install_type": "git-clone", "description": "Things"},
         {"title": "ComfyUI Impact Pack", "author": "Dr.Lt.Data", "reference": "https://github.com/ltdrdata/ComfyUI-Impact-Pack",
          "files": ["https://github.com/ltdrdata/ComfyUI-Impact-Pack"], "install_type": "git-clone", "description": "Detailers"}]}))
+    (cache / "github-stats.json").write_text(json.dumps({"https://github.com/someone/Some-Nodes": {"stars": 50}}))
     (cache / "extension-node-map.json").write_text(json.dumps({"https://github.com/evanspearman/ComfyMath": [["CM_IntToFloat"], {"title_aux": "ComfyMath"}],
                                                               "https://github.com/someone/Some-Nodes": [["SN_Thing"], {"title_aux": "Some Nodes"}]}))
     from app import manager

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import comfy
 
-state = {"running": False, "done": 0, "total": 0, "added": 0, "skipped": 0, "failed": 0, "reasons": {}, "missing": {}, "error": None}
+state = {"running": False, "done": 0, "total": 0, "added": 0, "skipped": 0, "failed": 0, "reasons": {}, "missing": {}, "lacking": 0, "error": None}
 _lock = threading.Lock()
 _brought: set[str] | None = None   # source prompt ids already queued here (read from the data folder once)
 
@@ -91,7 +91,7 @@ def _bring(url: str, source: str, engine: comfy.Client) -> None:
             if pid in brought() or _digest(graph) in here:
                 state["skipped"] += 1
             elif lacks:  # not sent: ComfyUI would only refuse it (and log a warning for each)
-                state["failed"] += 1
+                state["lacking"] += 1
                 missing.update(lacks)
                 state["missing"] = dict(missing)
             else:
@@ -121,5 +121,5 @@ def start(url: str, source: str, engine: comfy.Client) -> None:
     with _lock:
         if state["running"]:
             raise RuntimeError("an import is running")
-        state.update(running=True, done=0, total=0, added=0, skipped=0, failed=0, reasons={}, missing={}, error=None)
+        state.update(running=True, done=0, total=0, added=0, skipped=0, failed=0, reasons={}, missing={}, lacking=0, error=None)
     threading.Thread(target=_bring, args=(url, source, engine), daemon=True, name="queue-import").start()

@@ -827,6 +827,7 @@ class CatalogPack(Out):
 class PackRef(Out):
     url: str
     title: str
+    stars: int = 0
 
 
 class BuildState(Out):
@@ -864,8 +865,9 @@ class QueueImport(Out):
     total: int
     added: int
     skipped: int
-    failed: int
-    reasons: dict[str, int]  # why jobs weren't taken: how many each
+    failed: int          # refused by the engine
+    lacking: int         # need node types the engine lacks (not sent)
+    reasons: dict[str, int]  # why the engine refused jobs: how many each
     missing: dict[str, int]  # node types the engine lacks: how many jobs need each (those weren't sent)
     error: str | None
 

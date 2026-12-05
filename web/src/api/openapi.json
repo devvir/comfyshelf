@@ -4675,6 +4675,11 @@
    "PackRef": {
     "additionalProperties": false,
     "properties": {
+     "stars": {
+      "default": 0,
+      "title": "Stars",
+      "type": "integer"
+     },
      "title": {
       "title": "Title",
       "type": "string"
@@ -5491,6 +5496,10 @@
       "title": "Failed",
       "type": "integer"
      },
+     "lacking": {
+      "title": "Lacking",
+      "type": "integer"
+     },
      "missing": {
       "additionalProperties": {
        "type": "integer"
@@ -5525,6 +5534,7 @@
      "added",
      "skipped",
      "failed",
+     "lacking",
      "reasons",
      "missing",
      "error"

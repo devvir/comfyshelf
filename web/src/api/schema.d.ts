@@ -3008,6 +3008,11 @@ export interface components {
         };
         /** PackRef */
         PackRef: {
+            /**
+             * Stars
+             * @default 0
+             */
+            stars?: number;
             /** Title */
             title: string;
             /** Url */
@@ -3242,6 +3247,8 @@ export interface components {
             error: string | null;
             /** Failed */
             failed: number;
+            /** Lacking */
+            lacking: number;
             /** Missing */
             missing: {
                 [key: string]: number;

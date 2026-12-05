@@ -46,12 +46,12 @@ export function QueueImport() {
     </>}
     {st && st.total > 0 && <Group gap="sm" mt="md">
       {st.running && <ProgressBar w={200} value={100 * st.done / st.total} />}
-      <Hint>{st.added} queued here{st.skipped ? ` · ${st.skipped} already here` : ''}{st.failed ? ` · ${st.failed} left there` : ''} · {st.done} of {st.total}</Hint>
+      <Hint>{st.added} queued{st.skipped ? ` · ${st.skipped} already queued` : ''}{st.lacking ? ` · ${st.lacking} need missing nodes` : ''}{st.failed ? ` · ${st.failed} refused` : ''} · {st.done} of {st.total}</Hint>
     </Group>}
-    {st && !st.running && Object.keys(st.missing).length > 0 && <Notice tone="warn" title="Need nodes this engine lacks">
+    {st && !st.running && Object.keys(st.missing).length > 0 && <Notice tone="warn" title="Missing nodes">
       {Object.entries(st.missing).map(([t, n]) => <div key={t}>{t}: {n} job{n === 1 ? '' : 's'}</div>)}
       <Group gap="sm" mt={6}><Button size="xs" tone="primary" onClick={() => setPacks(true)}>Install...</Button>
-        {source && <Button size="xs" onClick={() => bring(source)}>Bring in the rest</Button>}</Group>
+        {source && <Button size="xs" onClick={() => bring(source)}>Bring in the {st.lacking}</Button>}</Group>
     </Notice>}
     {st && Object.keys(st.reasons).length > 0 && <Notice tone="warn" title="Refused by the engine">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
     <Dialog opened={packs} onClose={() => setPacks(false)} title="Missing nodes" subtitle={Object.keys(st?.missing ?? {}).join(', ')} size={760}>
