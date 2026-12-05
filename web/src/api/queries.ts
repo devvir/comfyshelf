@@ -59,6 +59,7 @@ export const useModels = () => useQuery({ queryKey: ['models'], queryFn: () => o
 export const useWorkflows = () => useQuery({ queryKey: ['workflows'], queryFn: () => ok(client.GET('/api/workflows')) });
 export const useWorkflowFiles = (enabled: boolean) => useQuery({ queryKey: ['workflow-files'], queryFn: () => ok(client.GET('/api/workflows/files')), enabled });
 // the canvas: the engine's nodes (with the widgets the page makes for each) and its saved workflows
+export const useLabels = () => useQuery({ queryKey: ['labels'], queryFn: () => ok(client.GET('/api/labels')), staleTime: 30_000 });
 export const useCanvasNodes = () => useQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
 export const useCanvasWorkflows = (enabled: boolean) => useQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')), enabled, staleTime: 0 });
 // the Manager: the engine's release and packs, the builder, catalogues, downloads
@@ -91,7 +92,7 @@ export const refresh = {
   /** names (aliases, categories, notes): everything that shows them, the queue too */
   names: () => inv('facets', 'facet', 'nav', 'images', 'image', 'prompts', 'queue', 'models'),
   /** new or moved images (a scan, a move, a delete) */
-  images: () => inv('facets', 'facet', 'nav', 'images', 'image', 'prompts'),
+  images: () => inv('facets', 'facet', 'nav', 'images', 'image', 'prompts', 'labels'),
   /** stars changed: counts only, the gallery stays as it is (even sorted or filtered by stars) */
   stars: () => inv('facets'),
   queue: () => inv('queue', 'status'),

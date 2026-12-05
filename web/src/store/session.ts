@@ -16,6 +16,7 @@ interface Session {
   gen: GenSource | null;
   enhance: EnhanceRequest | null;
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)
+  labels: Card[] | null;     // their collection and tags being set (features/labels)
   settings: boolean;
   alias: AliasRequest | null;
   list: { key: string; unnamed: boolean } | null;  // a filter's "All values" window
@@ -26,7 +27,7 @@ interface Session {
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), anchor: null, current: null, detail: null,
-  gen: null, enhance: null, compare: null, settings: false, alias: null, list: null, log: false,
+  gen: null, enhance: null, compare: null, labels: null, settings: false, alias: null, list: null, log: false,
   preview: { open: false, closedByUser: false },
   set: p => set(p),
 }));

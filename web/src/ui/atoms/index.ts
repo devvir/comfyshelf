@@ -12,3 +12,4 @@ export { SectionTitle, Hint, Tag, TextBlock, Code, Link, Clickable } from './Tex
 export { Thumb, Notice, ProgressBar, Tip, ExpandButton, Table, tableText, Accordion, Count } from './Visual';
 export { Resizer, clamp } from './Resizer';
 export { AliasText } from './AliasText';
+export { TagsField } from './TagsField';

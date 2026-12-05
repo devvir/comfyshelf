@@ -910,3 +910,32 @@ def test_bringing_in_another_comfyuis_queue():
         s1.shutdown(); s2.shutdown()
         queue_import._brought = set()
         queue_import._keep()
+
+
+def test_collections_and_tags_on_prompts_and_images():
+    """A prompt's collection and tags, an image's own over them (in full), back to the prompt's; filtering by tags
+    (all or any) and by collection (with what's below it)."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        c.post("/api/jobs/scan"); _wait(c)
+        items = c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"]
+        counts = {h: sum(i["prompt_hash"] == h for i in items) for h in {i["prompt_hash"] for i in items}}
+        h1, h2 = sorted(counts, key=lambda h: -counts[h])[:2]
+        a = [i for i in items if i["prompt_hash"] == h1]
+        assert c.put("/api/labels", json={"prompts": [h1], "collection": "outdoors/old town", "tags": ["outdoors", "Town", "town "]}).json() == {"ok": True}
+        assert c.put("/api/labels", json={"prompts": [h2], "tags": ["outdoors"]}).status_code == 200
+        assert c.put("/api/labels", json={"images": [a[0]["id"]], "tags": ["favourite"]}).status_code == 200  # its own, in full
+        got = {i["id"]: i for i in c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"]}
+        assert got[a[0]["id"]]["tags"] == ["favourite"] and got[a[0]["id"]]["own_tags"] and got[a[0]["id"]]["collection"] == "outdoors/old town"
+        assert got[a[1]["id"]]["tags"] == ["outdoors", "Town"] and not got[a[1]["id"]]["own_tags"]
+        ids = lambda **q: {i["id"] for i in c.get("/api/images", params={"limit": 1000, **q}).json()["items"]}
+        both, any_ = ids(tag=["outdoors", "town"]), ids(tag=["outdoors", "favourite"], tagmode="any")
+        assert both == {i["id"] for i in a[1:]} and a[0]["id"] in any_ and both <= any_
+        assert ids(coll=["outdoors"]) == {i["id"] for i in a} and ids(coll=["outdoors/old"]) == set()
+        ov = c.get("/api/labels").json()
+        assert {t["name"].lower() for t in ov["tags"]} >= {"outdoors", "town", "favourite"}
+        assert {x["name"] for x in ov["collections"]} >= {"outdoors/old town", "default"}
+        assert c.put("/api/labels", json={"images": [a[0]["id"]], "inherit": ["tags"]}).status_code == 200  # back to its prompt's
+        assert {i["id"]: i for i in c.get("/api/images", params={"limit": 1000}).json()["items"]}[a[0]["id"]]["tags"] == ["outdoors", "Town"]
+        assert c.put("/api/labels", json={"tags": ["x"]}).status_code == 400
+        c.put("/api/labels", json={"prompts": [h1, h2], "collection": None, "tags": []})

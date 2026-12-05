@@ -55,6 +55,21 @@ class Card(Out):
     auto_state: str | None
     family: str | None
     family_label: str | None
+    collection: str = "default"  # where it lives (its own, else its prompt's)
+    tags: list[str] = []         # its own, else its prompt's
+    own_collection: bool = False
+    own_tags: bool = False
+
+
+class LabelCount(Out):
+    name: str
+    n: int
+    last: float | None = None
+
+
+class Labels(Out):
+    tags: list[LabelCount]         # newest use first
+    collections: list[LabelCount]
 
 
 class ImageDetail(Card):
@@ -198,12 +213,22 @@ class MoveResult(Out):
     failed: int
     dry_run: bool
     batch: str | None = None
+    empty_dirs_removed: int = 0
     plan_preview: list[PlannedMove] | None = None
 
 
 class ScanMoveResult(Out):
     scan: ScanResult
     move: MoveResult
+
+
+class Paused(Out):
+    paused: bool
+
+
+class Stopped(Out):
+    stopped: str | None   # the job stopped (None: nothing was running)
+    requeued: str | None  # its id back in the queue
 
 
 class JobState(Out):

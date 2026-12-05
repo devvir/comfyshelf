@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from .. import auto, comfymeta, context, db, facets, naming, prefs
+from .. import auto, comfymeta, context, db, facets, labels, naming, prefs
 from ..scanner import sha256_file
 from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_filter
@@ -56,7 +56,9 @@ def prompt_nav(f: ImageFilter = Depends(image_filter), axis: str = ""):
 def image_detail(iid: int):
     c = db.connect()
     r = c.execute(f"""SELECT *, coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {SCORE('aesthetic')} AS aesthetic, {SCORE('match')} AS match,
-                      (SELECT state FROM auto WHERE image_id=images.id) AS auto_state, (SELECT reason FROM auto WHERE image_id=images.id) AS auto_reason
+                      (SELECT state FROM auto WHERE image_id=images.id) AS auto_state, (SELECT reason FROM auto WHERE image_id=images.id) AS auto_reason,
+                      {labels.EFF_COLL} AS collection, {labels.EFF_TAGS} AS tags,
+                      ({labels.OWN_COLL} IS NOT NULL) AS own_collection, ({labels.OWN_TAGS} IS NOT NULL) AS own_tags
                       FROM images WHERE id=?""", (iid,)).fetchone()
     if not r:
         raise HTTPException(404)
@@ -72,8 +74,7 @@ def image_detail(iid: int):
             d.update(guidance=m["guidance"], shift=m["shift"])
         except Exception:
             pass
-    if r["has_meta"]:
-        d["target"] = rel(str(naming.target_dir(r, prefs.sorted_dir(settings), al, pal) / (naming.base_name(r) + "_NNNNN" + Path(r["path"]).suffix)))
+    d["target"] = rel(str(naming.place(prefs.sorted_dir(settings), Path(r["path"]), r["collection"]) / naming.file_name(r["sha256"], Path(r["path"]).suffix)))
     return d
 
 

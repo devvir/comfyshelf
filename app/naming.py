@@ -89,3 +89,28 @@ def next_free(directory: Path, base: str, ext: str, taken: set[str]) -> Path:
         nums += [int(m.group(1)) for f in directory.iterdir() if (m := pat.match(f.name))]
     nums += [int(m.group(1)) for t in taken if (m := pat.match(Path(t).name)) and Path(t).parent == directory]
     return directory / f"{base}_{max(nums) + 1:05d}{ext}"
+
+
+# ---------------------------------------------------------------- where an image lives: output/<kind>/<collection>/<hash>.<ext>
+KINDS = {"videos": (".mp4", ".webm", ".mov", ".mkv", ".gif"), "3d": (".glb", ".gltf", ".obj", ".ply", ".fbx")}
+HASH_LEN = 16
+
+
+def kind(path: Path) -> str:
+    ext = path.suffix.lower()
+    return next((k for k, exts in KINDS.items() if ext in exts), "images")
+
+
+def place(root: Path, path: Path, collection: str | None) -> Path:
+    """The folder an image goes in: its kind, then its collection's folders ("outdoors/oldtown": two)."""
+    parts = [safe(p) for p in (collection or "default").split("/") if p.strip()] or ["default"]
+    return root.joinpath(kind(path), *parts)
+
+
+def file_name(sha: str, ext: str, n: int = 1) -> str:
+    """Its content's hash; another file with the same 16 characters (never yet) takes -2, -3..."""
+    return f"{sha[:HASH_LEN]}{'' if n == 1 else f'-{n}'}{ext.lower()}"
+
+
+def in_place(path: Path, folder: Path, sha: str) -> bool:
+    return path.parent == folder and re.fullmatch(re.escape(sha[:HASH_LEN]) + r"(-\d+)?" + re.escape(path.suffix), path.name) is not None

@@ -26,6 +26,7 @@ export interface UiState {
   shutDetail: string[];                           // side panel groups closed
   modelsTab: 'denoisers' | 'loras' | 'others';
   tool: string;                                   // the Tools tab's tool
+  tagmode: 'all' | 'any';                         // the gallery's tags filter: images with all of them, or any
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   set: (p: Partial<UiState>) => void;
 }
@@ -40,7 +41,7 @@ export const useUi = create<UiState>()(persist(set => ({
   sort: 'new', thumb: 200,
   side: 300, dw: 980, mw: 340, pvw: 300,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
-  modelsTab: 'denoisers', tool: '',
+  modelsTab: 'denoisers', tool: '', tagmode: 'all',
   qq: '', qgroup: '', qsort: '', qdesc: false,
   set: p => set(p),
 }), {
@@ -78,6 +79,6 @@ export function setAxes(x: string[], y: string[]) {
 }
 
 /** The sidebar's filters as query parameters (not the focused prompt). */
-export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'meta' | 'starsby' | 'seeds'>) {
-  return { ...s.f, q: s.q, meta: s.meta, starsby: s.starsby, seeds: s.seeds };
+export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'meta' | 'starsby' | 'seeds' | 'tagmode'>) {
+  return { ...s.f, q: s.q, meta: s.meta, starsby: s.starsby, seeds: s.seeds, tagmode: s.tagmode };
 }

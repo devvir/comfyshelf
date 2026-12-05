@@ -43,7 +43,7 @@ export function ConfirmHost() {
   const q = useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => open);
   return <Dialog opened={!!q} onClose={() => q?.done(false)} size={420} title={q?.title ?? ''} onTop>
     {q && <form onSubmit={e => { e.preventDefault(); q.done(true); }} data-confirm>
-      {q.message && <Text size="sm" c="dimmed" mb="lg">{q.message}</Text>}
+      {q.message && <Text component="div" size="sm" c="dimmed" mb="lg">{q.message}</Text>}
       {q.input && <AskInput label={q.input.label} />}
       <Group justify="flex-end" gap="sm">
         <Button onClick={() => q.done(false)}>{q.cancel ?? 'Cancel'}</Button>

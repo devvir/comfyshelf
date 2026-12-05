@@ -163,8 +163,7 @@ class Scan(Section):
 
 
 class Move(Section):
-    after_scan: Bool = S(False, "Move after each scan", "bool")
-    folder: Folder = S("sorted", "Sorted folder", "folder", "in output/; new moves only")
+    after_scan: Bool = S(True, "File new images", "bool", "into output/images/<collection>/")
 
 
 class Library(Page):
@@ -380,8 +379,9 @@ def get(path: str) -> Any:
 
 
 def sorted_dir(settings) -> Path:
-    """Where the mover sorts to: a folder in the first scanned folder (ComfyUI's output/), so moves are renames."""
-    return settings.scan_dirs[0] / now().library.move.folder
+    """Where the mover files images: the first scanned folder (output/), under images/<collection>/ (naming.place),
+    so moves are renames."""
+    return settings.scan_dirs[0]
 
 
 def forget() -> None:

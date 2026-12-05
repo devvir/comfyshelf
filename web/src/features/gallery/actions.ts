@@ -1,6 +1,7 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
 import { compareWith } from '../compare/CompareWindow';
+import { editLabels } from '../labels/LabelsDialog';
 import { client, ok } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
@@ -8,7 +9,6 @@ import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError 
 import { num, stars } from '../../lib/format';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
-import { nameImages, saveAlias } from '../names/aliases';
 import { galleryItems } from './useGallery';
 import { openImage } from '../canvas/actions';
 import { neighbour, range, scrollToCard } from './nav';
@@ -123,9 +123,6 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
       label, title: (title ? title + ' · ' : '') + 'Ctrl+click: queue now · Shift+click: at the top',
       run: (ev: MenuEvent) => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
     });
-    const named = sel.filter(x => x.prompt_hash), hashes = [...new Set(named.map(x => x.prompt_hash!))];
-    const aliases = [...new Set(named.map(x => x.prompt_alias || ''))];
-    const what = hashes.length > 1 ? `${hashes.length} prompts` : 'prompt';
     E.push({ label: 'New task...', run: () => session().set({ gen: { image: it.id } }) },
       ...(many ? [{ label: `New task for ${n} images...`, run: () => session().set({ gen: { image: it.id, images: ids } }) }] : []),
       { label: many ? `Enhance ${n} images` : 'Enhance', sub: [
@@ -142,10 +139,6 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
         { label: `Sampler ${it.sampler} | ${it.scheduler}`, run: only({ sampler: [String(it.sampler)], scheduler: [String(it.scheduler)] }) }, '-',
         { label: 'Clear all filters', run: () => setFilters({}, '') }] },
       { label: 'Prompt', sub: [
-        { label: aliases.length === 1 && aliases[0] ? `Rename “${aliases[0]}”...` : `Name ${what}...`, run: () => nameImages(sel) },
-        ...(aliases.some(Boolean) ? [{ label: `Remove alias from ${what}`, run: async () => {
-          await saveAlias(hashes, '', [...new Set(named.map(x => x.prompt_alias ? 'alias:' + x.prompt_alias : x.prompt_hash!))]); toast('Alias removed'); } }] : []),
-        '-',
         { label: 'Copy hash', run: () => copy(it.prompt_hash, 'Hash') },
         { label: 'Copy positive prompt', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).positive || '', 'Prompt') },
         { label: 'Copy seed', run: () => copy(it.seed, 'Seed') }] },
@@ -154,6 +147,7 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
   const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
   E.push(other ? { label: 'Compare these 2', title: 'Side by side, slider, difference', run: () => compareWith(it, other) }
     : { label: 'Compare with...', title: 'Pick the other: the same prompt first', run: () => compareWith(it) }, '-');
+  E.push({ label: 'Collection & tags...', run: () => editLabels(many ? sel : [it]) }, '-');
   E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
     ...(it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },

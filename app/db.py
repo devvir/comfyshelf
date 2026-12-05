@@ -50,8 +50,16 @@ CREATE TABLE IF NOT EXISTS prompts (
   hash       TEXT PRIMARY KEY,    -- full sha256; names use the first 8 characters
   text       TEXT,
   negative   TEXT,
-  alias      TEXT,                -- several prompts may share one alias (= one folder)
-  first_seen REAL
+  alias      TEXT,                -- its collection (labels.py): where its images live; several prompts may share one
+  first_seen REAL,
+  tags       TEXT                 -- its tags, a JSON list (labels.py)
+);
+
+CREATE TABLE IF NOT EXISTS image_labels (   -- an image's own collection and/or tags, over its prompt's (labels.py)
+  sha256     TEXT PRIMARY KEY,
+  collection TEXT,                -- NULL: its prompt's
+  tags       TEXT,                -- a JSON list; NULL: its prompt's
+  at         REAL
 );
 CREATE INDEX IF NOT EXISTS ix_prompts_alias ON prompts(alias);
 
@@ -97,7 +105,8 @@ CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   status     TEXT NOT NULL DEFAULT 'queued',  -- queued | done | error
   error      TEXT,
   kind       TEXT,                         -- what sent it: task | enhance | auto
-  batch      TEXT                          -- the submit it was part of
+  batch      TEXT,                         -- the submit it was part of
+  labels     TEXT                          -- {"collection", "tags"} its images get (theirs, over the prompt's)
 );
 CREATE TABLE IF NOT EXISTS auto (   -- automatic enhancement: what was decided for each new image (see auto.py)
   image_id   INTEGER PRIMARY KEY,
@@ -225,7 +234,18 @@ def _m2_pref_paths(c: sqlite3.Connection) -> None:
         c.execute("UPDATE settings SET key = ? WHERE key = ?", ("pref:" + new, "pref:" + old))
 
 
-MIGRATIONS = [_m1_before_versions, _m2_pref_paths]
+def _m3_labels(c: sqlite3.Connection) -> None:
+    """Collections and tags (labels.py): aliases are collections; an alias's parts its first tags."""
+    from . import labels
+    for table, col in (("prompts", "tags"), ("submissions", "labels")):
+        if col not in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN {col} TEXT")
+    c.execute("CREATE TABLE IF NOT EXISTS image_labels (sha256 TEXT PRIMARY KEY, collection TEXT, tags TEXT, at REAL)")
+    for h, a in c.execute("SELECT hash, alias FROM prompts WHERE alias IS NOT NULL AND alias != ''").fetchall():
+        c.execute("UPDATE prompts SET tags = ? WHERE hash = ?", (json.dumps(labels.from_alias(a)), h))
+
+
+MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

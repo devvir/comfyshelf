@@ -56,6 +56,22 @@ function Running({ j }: { j: QueueJob }) {
   </div>;
 }
 
+// Play/pause (pausing lets the running job finish) and stop (pauses now; the running job goes back to the top).
+function Playback({ d }: { d: QueueData }) {
+  const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await f(); refresh.queue(); } catch (e) { toastError(e); } finally { setBusy(false); }
+  };
+  const no = !d.manager && 'Needs the Queue Manager pack';
+  return <Group gap={2} wrap="nowrap">
+    <IconButton icon={d.paused ? 'play' : 'pause'} label={d.paused ? 'Resume' : 'Pause'} tip={no || (d.paused ? 'Resume' : 'Pause after this job')}
+      disabled={!!no || busy} onClick={() => run(() => ok(client.PUT('/api/queue/paused', { body: { paused: !d.paused } })))} />
+    <IconButton icon="stop" label="Stop" tip={no || 'Stop now, keep the job'} disabled={!!no || busy || !d.running}
+      onClick={() => run(() => ok(client.POST('/api/queue/stop')))} />
+  </Group>;
+}
+
 // ---------------------------------------------------------------- state outside React: the menus and keys use it too
 const qState = { data: null as QueueData | null };
 interface Sel { sel: Set<string>; anchor: string | null; focus: string | null; open: Set<string> }
@@ -174,7 +190,8 @@ export function QueueView() {
   let last: string | null = null;
   return (
     <TabView tools={<>
-        <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <Tip label="Paused in ComfyUI Queue Manager"><span className="warn">⏸ paused</span></Tip></>
+        <Playback d={d} />
+        <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <span className="warn">paused</span></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
           {d.unknown > 0 && <Tip label="No finished job of these models yet"><span> · {d.unknown} not estimated</span></Tip>}
           {d.unread > 0 && <Tip label={d.unread_sample || ''}><span className="warn"> ⚠ {d.unread} more ComfyUI reports, unreadable</span></Tip>}</Text>

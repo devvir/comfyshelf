@@ -46,6 +46,22 @@ def move(body: MoveIn):
     return _run(lambda: queue.move(context.comfy_client, body.ids, body.to, body.ref))
 
 
+class PausedIn(BaseModel):
+    paused: bool
+
+
+@router.put("/api/queue/paused", response_model=S.Paused)
+def paused(body: PausedIn):
+    """Pause (after the running job) or resume the queue."""
+    return _run(lambda: {"paused": queue.set_paused(context.comfy_client, body.paused)})
+
+
+@router.post("/api/queue/stop", response_model=S.Stopped)
+def stop():
+    """Pause now: the running job stops and goes back to the top of the queue."""
+    return _run(lambda: queue.stop(context.comfy_client))
+
+
 @router.post("/api/queue/cancel", response_model=S.Cancelled)
 def cancel(body: IdsIn):
     return _run(lambda: queue.cancel(context.comfy_client, body.ids))

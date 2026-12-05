@@ -1,4 +1,5 @@
 // The gallery's toolbar: mode, group by / compare axes, the prompt navigator, the count, pages, sort, size.
+import { ActiveLabels } from '../labels/ActiveLabels';
 import { useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import type { NavPrompt } from '../../api/types';
@@ -71,6 +72,7 @@ export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: 
         : <ToolbarField label="Group by"><Dropdown size="xs" w={120} value={group} onChange={v => set({ group: v })}
             data={[{ value: '', label: 'none' }, ...AXES.map(([value, label]) => ({ value, label }))]} /></ToolbarField>}
       <PromptNav nav={nav} focus={focus} />
+      <ActiveLabels />
       <span className={s.sp} />
       <Text size="sm" c="dimmed"><b className={s.total}>{total}</b> images</Text>
       <Pager total={total} size={size} />

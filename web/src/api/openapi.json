@@ -504,6 +504,11 @@
       ],
       "title": "Cfg"
      },
+     "collection": {
+      "default": "default",
+      "title": "Collection",
+      "type": "string"
+     },
      "family": {
       "anyOf": [
        {
@@ -577,6 +582,16 @@
        }
       ],
       "title": "Model Alias"
+     },
+     "own_collection": {
+      "default": false,
+      "title": "Own Collection",
+      "type": "boolean"
+     },
+     "own_tags": {
+      "default": false,
+      "title": "Own Tags",
+      "type": "boolean"
      },
      "parse_error": {
       "anyOf": [
@@ -662,6 +677,14 @@
        }
       ],
       "title": "Steps"
+     },
+     "tags": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
      },
      "thumb": {
       "title": "Thumb",
@@ -1994,6 +2017,17 @@
    },
    "GenIn": {
     "properties": {
+     "collection": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Collection"
+     },
      "count": {
       "default": 10,
       "title": "Count",
@@ -2106,6 +2140,20 @@
        }
       ],
       "title": "Size"
+     },
+     "tags": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tags"
      },
      "task_id": {
       "anyOf": [
@@ -2716,6 +2764,11 @@
       ],
       "title": "Cfg"
      },
+     "collection": {
+      "default": "default",
+      "title": "Collection",
+      "type": "string"
+     },
      "denoise": {
       "anyOf": [
        {
@@ -2853,6 +2906,16 @@
       ],
       "title": "Negative"
      },
+     "own_collection": {
+      "default": false,
+      "title": "Own Collection",
+      "type": "boolean"
+     },
+     "own_tags": {
+      "default": false,
+      "title": "Own Tags",
+      "type": "boolean"
+     },
      "parse_error": {
       "anyOf": [
        {
@@ -2989,6 +3052,14 @@
        }
       ],
       "title": "Steps"
+     },
+     "tags": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
      },
      "target": {
       "anyOf": [
@@ -3378,6 +3449,116 @@
      "files"
     ],
     "title": "KindFiles",
+    "type": "object"
+   },
+   "LabelCount": {
+    "additionalProperties": false,
+    "properties": {
+     "last": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "n"
+    ],
+    "title": "LabelCount",
+    "type": "object"
+   },
+   "Labels": {
+    "additionalProperties": false,
+    "properties": {
+     "collections": {
+      "items": {
+       "$ref": "#/components/schemas/LabelCount"
+      },
+      "title": "Collections",
+      "type": "array"
+     },
+     "tags": {
+      "items": {
+       "$ref": "#/components/schemas/LabelCount"
+      },
+      "title": "Tags",
+      "type": "array"
+     }
+    },
+    "required": [
+     "tags",
+     "collections"
+    ],
+    "title": "Labels",
+    "type": "object"
+   },
+   "LabelsIn": {
+    "properties": {
+     "collection": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Collection"
+     },
+     "images": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Images",
+      "type": "array"
+     },
+     "inherit": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Inherit",
+      "type": "array"
+     },
+     "prompts": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Prompts",
+      "type": "array"
+     },
+     "tags": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tags"
+     }
+    },
+    "title": "LabelsIn",
     "type": "object"
    },
    "Live": {
@@ -4221,6 +4402,11 @@
       "title": "Dry Run",
       "type": "boolean"
      },
+     "empty_dirs_removed": {
+      "default": 0,
+      "title": "Empty Dirs Removed",
+      "type": "integer"
+     },
      "failed": {
       "title": "Failed",
       "type": "integer"
@@ -4534,6 +4720,33 @@
      "password"
     ],
     "title": "PasswordIn",
+    "type": "object"
+   },
+   "Paused": {
+    "additionalProperties": false,
+    "properties": {
+     "paused": {
+      "title": "Paused",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "paused"
+    ],
+    "title": "Paused",
+    "type": "object"
+   },
+   "PausedIn": {
+    "properties": {
+     "paused": {
+      "title": "Paused",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "paused"
+    ],
+    "title": "PausedIn",
     "type": "object"
    },
    "Pending": {
@@ -6118,6 +6331,39 @@
      "password"
     ],
     "title": "SignIn",
+    "type": "object"
+   },
+   "Stopped": {
+    "additionalProperties": false,
+    "properties": {
+     "requeued": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requeued"
+     },
+     "stopped": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stopped"
+     }
+    },
+    "required": [
+     "stopped",
+     "requeued"
+    ],
+    "title": "Stopped",
     "type": "object"
    },
    "TaskDetail": {
@@ -7947,6 +8193,40 @@
        "title": "Seeds",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "tag",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Tag",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tagmode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "coll",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Coll",
+       "type": "array"
+      }
      }
     ],
     "responses": {
@@ -8452,6 +8732,40 @@
        "title": "Seeds",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "tag",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Tag",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tagmode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "coll",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Coll",
+       "type": "array"
+      }
      }
     ],
     "responses": {
@@ -8722,6 +9036,40 @@
        "title": "Seeds",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "tag",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Tag",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tagmode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "coll",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Coll",
+       "type": "array"
+      }
      }
     ],
     "responses": {
@@ -8939,6 +9287,62 @@
      }
     },
     "summary": "Run Job"
+   }
+  },
+  "/api/labels": {
+   "get": {
+    "description": "Every tag (newest use first, with counts) and every collection (with counts), as the images have them.",
+    "operationId": "overview_api_labels_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Labels"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Overview"
+   },
+   "put": {
+    "description": "Set what's given (a field left out stays as it is).",
+    "operationId": "set_labels_api_labels_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LabelsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Labels"
    }
   },
   "/api/manager/apply": {
@@ -10135,6 +10539,40 @@
        "title": "Seeds",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "tag",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Tag",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tagmode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "coll",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Coll",
+       "type": "array"
+      }
      }
     ],
     "responses": {
@@ -10476,6 +10914,64 @@
      }
     },
     "summary": "Name Prompts"
+   }
+  },
+  "/api/queue/paused": {
+   "put": {
+    "description": "Pause (after the running job) or resume the queue.",
+    "operationId": "paused_api_queue_paused_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PausedIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Paused"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Paused"
+   }
+  },
+  "/api/queue/stop": {
+   "post": {
+    "description": "Pause now: the running job stops and goes back to the top of the queue.",
+    "operationId": "stop_api_queue_stop_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Stopped"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Stop"
    }
   },
   "/api/queue/{pid}/workflow/{name}": {

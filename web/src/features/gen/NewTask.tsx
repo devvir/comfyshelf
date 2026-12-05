@@ -5,14 +5,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { client, errorText, ok } from '../../api/client';
-import { refresh, useGenTemplate, usePref, useWorkflowFiles } from '../../api/queries';
+import { refresh, useGenTemplate, useLabels, usePref, useWorkflowFiles } from '../../api/queries';
 import type { GenPlan, GenTemplate } from '../../api/types';
 import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, Clickable, ComfySelect, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
+  ask, Clickable, ComfySelect, Suggest, TagsField, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { usePreviewUrl } from '../preview/LivePreview';
@@ -70,6 +70,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const sel = src.images || [];
   const options = src.image != null && !src.task ? scopes(sel.length, total, inGallery) : [];
   const [scope, setScope] = useState<Scope>(sel.length > 1 ? 'sel' : 'one');
+  // the collection and tags its images get: the gallery's, when it shows one collection or some tags
+  const [coll, setColl] = useState(() => ui().f.coll?.[0] ?? ''), [tags, setTags] = useState<string[]>(() => ui().f.tag ?? []);
+  const { data: known } = useLabels();
   const jobs = (src.tasks?.length || 0) > 1 ? src.tasks! : null;  // jobs selected in the Queue tab
   const batch = scope !== 'one' || !!jobs;
 
@@ -138,6 +141,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     return () => { alive = false; };
   }, [scope]);  // eslint-disable-line react-hooks/exhaustive-deps
   const body = useMemo(() => req && (jobs ? { ...req, task_ids: jobs } : batch ? ids && { ...req, image_ids: ids } : req), [req, batch, ids, jobs]);
+  const labels = coll.trim() || tags.length ? { collection: coll.trim() || null, tags } : {};
   const [debounced] = useDebouncedValue(body, 300);
   const [plan, setPlan] = useState<GenPlan | null>(null), [planError, setPlanError] = useState<string | null>(null), [nonce, setNonce] = useState(0);
   const blocked = !t || !!t.problem || t.missing.length > 0 || !t.comfy.ok;
@@ -159,7 +163,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     setSending(true);
     const key = JSON.stringify(body);
     try {
-      const r = await ok(client.POST('/api/gen/submit', { body: { ...body, front } }));
+      const r = await ok(client.POST('/api/gen/submit', { body: { ...body, ...labels, front } }));
       if (r.error && !r.sent) throw new Error(r.error);
       sent.current = key;
       const skipped = r.skipped_existing + r.skipped_queued;
@@ -231,6 +235,13 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           {tt.warning && <FormRow full><Notice tone="warn">{tt.warning}</Notice></FormRow>}
           {tt.missing.length > 0 && <FormRow full><Notice>Missing: {tt.missing.map(m => m.file).join(', ')} · <Clickable link
             onClick={() => { set({ gen: null }); goTool('workflows'); }}>Workflows</Clickable></Notice></FormRow>}
+          <FormRow label="Collection">
+            <Suggest size="xs" placeholder="its prompt's" value={coll} onChange={setColl} aria-label="Collection"
+              data={known?.collections.map(c => c.name).filter(c => c !== 'default') ?? []} />
+          </FormRow>
+          <FormRow label="Tags">
+            <TagsField size="xs" placeholder={tags.length ? '' : "its prompt's"} value={tags} onChange={setTags} data={known?.tags.map(t => t.name) ?? []} aria-label="Tags" />
+          </FormRow>
           <FormRow label="Model">
             <ComfySelect value={own ? '' : tt.model} auto={batch ? OWN : undefined}
               data={tt.models.map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))}

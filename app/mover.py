@@ -1,10 +1,12 @@
-"""Move images into the sorted tree, using what the last scan stored (run a scan first).
+"""Put images in their place: output/<kind>/<collection>/<hash>.<ext> (naming.place), using what the last scan stored.
+Their collection is their own, else their prompt's (labels.py), else "default".
 
-Every move updates the image's path in the database in the same step and is logged in the
-"moves" table. Files the database thinks exist but don't are marked missing and skipped.
-Renaming a prompt alias, model alias or LoRA alias and running the mover again moves the
-affected folders' files to their new place.
-"""
+Only images not filed yet are looked at (new ones: wherever the engine wrote them, or brought in), and those whose
+collection just changed (by id: labels.py's callers). A file whose content is there already (the same hash) goes to
+the trash: one copy of each image.
+
+Every move updates the image's path in the database in the same step and is logged in the "moves" table (undo puts
+a batch back). Files the database thinks exist but don't are marked missing and skipped."""
 from __future__ import annotations
 
 import os
@@ -14,32 +16,54 @@ import uuid
 from pathlib import Path
 from typing import Callable
 
-from . import db, naming
+from . import db, labels, naming
 
 Log = Callable[[str], None]
 
 
-def plan(sorted_dir: Path, roots: list[Path], min_age: int) -> list[dict]:
+def _free(folder: Path, sha: str, ext: str, taken: set[str]) -> tuple[Path, bool]:
+    """(where it goes, whether that file is this very content already: a duplicate)."""
+    n = 1
+    while True:
+        dst = folder / naming.file_name(sha, ext, n)
+        if str(dst) not in taken and not dst.exists():
+            return dst, False
+        if dst.exists() and str(dst) not in taken:
+            from .scanner import sha256_file
+            if sha256_file(dst) == sha:
+                return dst, True
+        n += 1
+
+
+def plan(sorted_dir: Path, roots: list[Path], min_age: int, ids: list[int] | None = None) -> list[dict]:
+    """What to move: these images (ids), or those not filed yet (outside output/<kind>/)."""
     c = db.connect()
-    al, pal = db.aliases(c), db.prompt_aliases(c)
     root_strs = [str(r).rstrip("/") + "/" for r in roots]
     now = time.time()
     taken: set[str] = set()
     out = []
-    rows = c.execute("SELECT * FROM images WHERE has_meta=1 AND missing=0 ORDER BY made_at, id").fetchall()
+    cols = f"SELECT id, path, sha256, made_at, {labels.EFF_COLL} AS collection FROM images WHERE has_meta=1 AND missing=0"
+    if ids is not None:
+        rows = c.execute(f"{cols} AND id IN ({','.join('?' * len(ids))}) ORDER BY made_at, id", ids).fetchall() if ids else []
+    else:
+        filed = [f"{str(sorted_dir).rstrip('/')}/{k}/%" for k in ("images", *naming.KINDS)]
+        rows = c.execute(f"{cols} AND {' AND '.join('path NOT LIKE ?' for _ in filed)} ORDER BY made_at, id", filed).fetchall()
+    rows = [r for r in rows if any(r["path"].startswith(rs) for rs in root_strs) and not any(p.startswith(".") for p in Path(r["path"]).parts)]
+    there: set[tuple[str, str]] = set()  # (folder, content) planned this run: a second copy is a duplicate
     for r in rows:
         src = Path(r["path"])
-        if not any(r["path"].startswith(rs) for rs in root_strs):
-            continue
         if now - (r["made_at"] or 0) < min_age:
             continue
-        tdir = naming.target_dir(r, sorted_dir, al, pal)
-        base = naming.base_name(r)
-        if src.parent == tdir and naming.is_named(src, base):
+        folder = naming.place(sorted_dir, src, r["collection"])
+        if naming.in_place(src, folder, r["sha256"]):
             continue
-        dst = naming.next_free(tdir, base, src.suffix.lower(), taken)
+        if (str(folder), r["sha256"]) in there:  # this content is there already (or will be, this run)
+            dst, dup = folder / naming.file_name(r["sha256"], src.suffix), True
+        else:
+            dst, dup = _free(folder, r["sha256"], src.suffix, taken)
+            there.add((str(folder), r["sha256"]))
         taken.add(str(dst))
-        out.append({"id": r["id"], "src": str(src), "dst": str(dst)})
+        out.append({"id": r["id"], "src": str(src), "dst": str(dst), "duplicate": dup})
     return out
 
 
@@ -62,9 +86,9 @@ def remove_emptied(dirs: set[Path], keep: list[Path]) -> int:
 
 
 def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = False, log: Log = print,
-         progress: Callable[[int, int], None] | None = None) -> dict:
+         progress: Callable[[int, int], None] | None = None, ids: list[int] | None = None) -> dict:
     c = db.connect()
-    todo = plan(sorted_dir, roots, min_age)
+    todo = plan(sorted_dir, roots, min_age, ids)
     stats = dict(planned=len(todo), moved=0, missing=0, failed=0, dry_run=dry_run)
     if dry_run:
         for m in todo[:200]:
@@ -85,16 +109,21 @@ def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = Fals
             c.commit()
             stats["missing"] += 1
             continue
+        if m.get("duplicate"):  # this content is there already: one copy of each image
+            dst = sorted_dir / ".trash" / "duplicates" / f"{batch}-{src.name}"
         try:
             dst.parent.mkdir(parents=True, exist_ok=True)
             if dst.exists():  # appeared since planning
-                dst = naming.next_free(dst.parent, dst.name.rsplit("_", 1)[0], dst.suffix, set())
+                dst = dst.with_name(f"{dst.stem}-{uuid.uuid4().hex[:4]}{dst.suffix}")
             try:
                 os.rename(src, dst)
             except OSError:
                 shutil.move(str(src), str(dst))  # across filesystems
             st = dst.stat()
-            c.execute("UPDATE images SET path=?, mtime_ns=?, last_seen=? WHERE id=?", (str(dst), st.st_mtime_ns, time.time(), m["id"]))
+            if m.get("duplicate"):
+                c.execute("UPDATE images SET path=?, missing=1 WHERE id=?", (str(dst), m["id"]))
+            else:
+                c.execute("UPDATE images SET path=?, mtime_ns=?, last_seen=? WHERE id=?", (str(dst), st.st_mtime_ns, time.time(), m["id"]))
             c.execute("INSERT INTO moves(image_id,src,dst,at,batch) VALUES (?,?,?,?,?)", (m["id"], str(src), str(dst), time.time(), batch))
             c.commit()
             stats["moved"] += 1

@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import comfymeta, db, workflow
+from . import comfymeta, db, labels, workflow
 
 IMAGE_EXT = (".png",)
 Log = Callable[[str], None]
@@ -112,6 +112,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             cols = ",".join(vals)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
             db.remember_prompt(c, meta)
+            labels.arrived(c, sha, vals.get("prompt_hash"), sig)
             stats["new"] += 1
             if err:
                 stats["errors"] += 1

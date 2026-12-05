@@ -124,29 +124,57 @@ def test_scan_marks_missing(lib):
     assert s["missing"] == 1
 
 
-def test_move_sorts_and_is_idempotent(lib):
+def test_move_files_by_collection_and_hash_and_is_idempotent(lib):
+    """output/images/<collection>/<hash>.png: the collection its own or its prompt's ("default" without), the name its
+    content's hash; the model, LoRAs and settings no longer in paths."""
     scanner.scan([lib], [], log=lambda *_: None)
-    sorted_dir = lib / "sorted"
-    dry = mover.move(sorted_dir, [lib], 0, dry_run=True, log=lambda *_: None)
-    assert dry["planned"] == 28 and not sorted_dir.exists()
-    res = mover.move(sorted_dir, [lib], 0, log=lambda *_: None)
+    root = lib
+    dry = mover.move(root, [lib], 0, dry_run=True, log=lambda *_: None)
+    assert dry["planned"] == 28 and not (root / "images").exists()
+    res = mover.move(root, [lib], 0, log=lambda *_: None)
     assert res["moved"] == 28 and res["failed"] == 0
-    folders = sorted(p.name for p in sorted_dir.iterdir())
-    assert "juggernautXL_ragnarok|dmd2" in folders and "cyberrealisticXL_v60|dmd2" in folders and "juggernautXL_ragnarok" in folders
-    f = next((sorted_dir / "juggernautXL_ragnarok|dmd2").rglob("*CFG=1.3*"))
-    assert f.name.endswith("_00001.png") and "|S=8|Z=" in f.name and f.name.split("|")[0] == f.parent.name
-    # db paths follow the files
     c = db.connect()
-    for r in c.execute("SELECT path FROM images WHERE has_meta=1"):
-        assert Path(r["path"]).exists() and "/sorted/" in r["path"]
+    for r in c.execute("SELECT path, sha256 FROM images WHERE has_meta=1"):
+        p = Path(r["path"])
+        assert p.exists() and p.parent == root / "images" / "default" and p.name == r["sha256"][:16] + ".png"
     # nothing left to do, and a scan finds everything where the db says
-    assert mover.move(sorted_dir, [lib], 0, log=lambda *_: None)["planned"] == 0
+    assert mover.move(root, [lib], 0, log=lambda *_: None)["planned"] == 0
     s = scanner.scan([lib], [], log=lambda *_: None)
     assert s["unchanged"] == 29 and s["moved"] == 0
-    # the file without metadata stays put
-    assert (lib / "not_from_comfy.png").exists()
-    # the folder emptied by the move is gone; the root and the sorted folder stay
-    assert not (lib / "experiments").exists() and lib.is_dir() and sorted_dir.is_dir()
+    assert (lib / "not_from_comfy.png").exists()  # the file without metadata stays put
+    assert not (lib / "experiments").exists() and lib.is_dir()  # the folder emptied by the move is gone
+
+
+def test_collections_are_folders_and_images_can_have_their_own(lib):
+    from app import labels
+    scanner.scan([lib], [], log=lambda *_: None)
+    c = db.connect()
+    h = c.execute("SELECT prompt_hash FROM images WHERE positive LIKE '%old town%' LIMIT 1").fetchone()[0]
+    labels.set_prompts(c, [h], "outdoors/old town", ["outdoors", "town"])
+    one = c.execute("SELECT id, sha256 FROM images WHERE prompt_hash=? LIMIT 1", (h,)).fetchone()
+    labels.set_images(c, [one["sha256"]], "favourites", ...)
+    c.commit()
+    mover.move(lib, [lib], 0, log=lambda *_: None)
+    town = list((lib / "images/outdoors/old town").glob("*.png"))
+    assert town and all(p.stem in {r[0][:16] for r in c.execute("SELECT sha256 FROM images WHERE prompt_hash=?", (h,))} for p in town)
+    assert (lib / "images/favourites" / (one["sha256"][:16] + ".png")).exists()   # its own collection
+    labels.set_images(c, [one["sha256"]], inherit=("collection",))                 # back to its prompt's
+    c.commit()
+    assert mover.move(lib, [lib], 0, log=lambda *_: None)["planned"] == 0          # filed images aren't looked at again
+    mover.move(lib, [lib], 0, log=lambda *_: None, ids=[one["id"]])                 # those whose collection changed are
+    assert (lib / "images/outdoors/old town" / (one["sha256"][:16] + ".png")).exists() and not (lib / "images/favourites").exists()
+
+
+def test_a_second_copy_of_an_image_goes_to_the_trash(lib):
+    import shutil
+    scanner.scan([lib], [], log=lambda *_: None)
+    c = db.connect()
+    src = Path(c.execute("SELECT path FROM images WHERE has_meta=1 LIMIT 1").fetchone()[0])
+    shutil.copy(src, lib / "copy.png")
+    scanner.scan([lib], [], log=lambda *_: None)
+    res = mover.move(lib, [lib], 0, log=lambda *_: None)
+    assert res["failed"] == 0 and len(list((lib / ".trash/duplicates").glob("*copy.png"))) + len(list((lib / ".trash/duplicates").glob("*.png"))) >= 1
+    assert len({p.name for p in (lib / "images").rglob("*.png")}) == 28  # one of each
 
 
 def test_remove_emptied_never_forces(tmp_path):
@@ -160,22 +188,6 @@ def test_remove_emptied_never_forces(tmp_path):
     assert root.is_dir()
     (tmp_path / "outside").mkdir()
     assert mover.remove_emptied({tmp_path / "outside", root}, [root]) == 0  # outside the roots, or a root: kept
-
-
-def test_prompt_alias_renames_folder(lib):
-    scanner.scan([lib], [], log=lambda *_: None)
-    sorted_dir = lib / "sorted"
-    mover.move(sorted_dir, [lib], 0, log=lambda *_: None)
-    c = db.connect()
-    h = c.execute("SELECT prompt_hash FROM images WHERE positive LIKE '%old town%' LIMIT 1").fetchone()[0]
-    c.execute("UPDATE prompts SET alias='old-town-walk' WHERE hash=?", (h,))
-    c.commit()
-    res = mover.move(sorted_dir, [lib], 0, log=lambda *_: None)
-    assert res["moved"] > 0
-    assert list(sorted_dir.rglob("old-town-walk/*.png"))
-    assert not list(sorted_dir.rglob(h[:8]))  # old folder removed when empty
-    # hash stays in the file names
-    assert all(p.name.startswith(h[:8]) for p in sorted_dir.rglob("old-town-walk/*.png"))
 
 
 def test_min_age_protects_fresh_files(lib):
@@ -193,7 +205,8 @@ def _legacy(path):
     import sqlite3
     sql = db.SCHEMA.replace(" AUTOINCREMENT", "")
     sql = re.sub(r"(graph_json  TEXT),(.*\n)  gen_sig .*\n  family .*\n", r"\1\2", sql)
-    sql = re.sub(r"(error      TEXT),\n  kind .*\n  batch .*\n", r"\1\n", sql)
+    sql = re.sub(r"(error      TEXT),\n  kind .*\n  batch .*\n  labels .*\n", r"\1\n", sql)
+    sql = re.sub(r"(first_seen REAL),\n  tags .*\n", r"\1\n", sql)
     sql = "\n".join(l for l in sql.split("\n") if "ix_images_sig" not in l and "(batch)" not in l)
     sql = sql.replace("kind  TEXT NOT NULL,                 -- model | lora", "kind  TEXT NOT NULL CHECK (kind IN ('model','lora')), -- model | lora")
     old = sqlite3.connect(path)
@@ -263,11 +276,10 @@ def test_several_prompts_share_an_alias_folder(lib):
     assert len(hashes) == 2
     c.executemany("UPDATE prompts SET alias='man-variants' WHERE hash=?", [(h,) for h in hashes])
     c.commit()
-    sorted_dir = lib / "sorted"
-    mover.move(sorted_dir, [lib], 0, log=lambda *_: None)
-    folder = sorted_dir / "juggernautXL_ragnarok|dmd2" / "man-variants"
-    names = [p.name for p in folder.iterdir()]
-    assert {n[:8] for n in names} == {h[:8] for h in hashes}  # both hashes live in one folder
+    mover.move(lib, [lib], 0, log=lambda *_: None)
+    folder = lib / "images" / "man-variants"
+    shas = {r[0][:16] for r in c.execute("SELECT sha256 FROM images WHERE has_meta=1")}
+    assert {p.stem for p in folder.iterdir()} == shas  # both prompts' images in one folder
 
 
 def test_migration_from_positive_only_hash(lib):

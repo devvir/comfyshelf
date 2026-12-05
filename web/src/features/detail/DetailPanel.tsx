@@ -1,4 +1,5 @@
 // The side panel: one image (its prompts and graph load only here), or the task running in ComfyUI.
+import { editLabels } from '../labels/LabelsDialog';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { client, ok } from '../../api/client';
@@ -8,14 +9,12 @@ import { num, dateTime } from '../../lib/format';
 import { useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
-  AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Suggest, Tag, TextBlock, Zoomable, clamp, copy, toast,
+  AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Tag, TextBlock, Zoomable, clamp, copy, toast,
   toastError, type KeyValue,
 } from '../../ui';
 import { axisLabel } from '../../lib/compare';
 import { closeDetail, imageMenu, rateItems, setFilters, walk } from '../gallery/actions';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
-import { saveAlias } from '../names/aliases';
-import { useAliasOptions } from '../names/useAliasOptions';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { usePreviewUrl } from '../preview/LivePreview';
 import { setDetailZoom } from './zoomRef';
@@ -75,19 +74,6 @@ function HashRow({ hash, alias }: { hash: string; alias?: string | null }) {
   </Group>;
 }
 
-function AliasSave({ d }: { d: ImageDetail }) {
-  const [v, setV] = useState(d.prompt_alias || ''), [saved, setSaved] = useState(false);
-  const options = useAliasOptions();
-  useEffect(() => { setV(d.prompt_alias || ''); setSaved(false); }, [d.id, d.prompt_alias]);
-  const save = async (alias = v) => {
-    try { await saveAlias([d.prompt_hash!], alias.trim(), [d.prompt_alias ? 'alias:' + d.prompt_alias : d.prompt_hash!]); setSaved(true); } catch (e) { toastError(e); }
-  };
-  return <Group gap={6} wrap="nowrap">
-    <Suggest style={{ flex: 1 }} size="sm" value={v} onChange={x => { setV(x); setSaved(false); }} data={options} placeholder="alias (folder name)"
-      onCommit={save} />
-    <Button size="sm" onClick={() => save()}>{saved ? 'Saved' : 'Save'}</Button>
-  </Group>;
-}
 
 function Graph({ id, nodes }: { id: number; nodes: number }) {
   const [text, setText] = useState<string | null>(null);
@@ -111,7 +97,10 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
       <Link href={d.file} size="sm">Full size</Link>
     </Group>
     <Part id="prompt" title="Prompt" aside={d.prompt_alias || (d.prompt_hash ? '#' + d.prompt_hash.slice(0, 8) : '')}>
-      {d.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={d.prompt_hash} />], ['alias', <AliasSave key="a" d={d} />]]} />}
+      {d.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={d.prompt_hash} />]]} />}
+      <KeyValues rows={[
+        ['collection', <Clickable key="c" link onClick={() => editLabels([d])} title={d.own_collection ? 'Its own' : "Its prompt's"}>{d.collection}{d.own_collection ? ' *' : ''}</Clickable>],
+        ['tags', <Clickable key="t" link onClick={() => editLabels([d])} title={d.own_tags ? 'Its own' : "Its prompt's"}>{d.tags?.join(', ') || 'none'}{d.own_tags ? ' *' : ''}</Clickable>]]} />
       <Prompts positive={d.positive || d.parse_error || '—'} negative={d.negative || '—'} />
       {d.prompt_hash && <Group gap={6} mt="sm">
         <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: [d.prompt_hash!] })}>Filter by this prompt</Button>
@@ -121,7 +110,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     <Part id="model" title="Model" aside={d.model_alias || d.model}><KeyValues rows={modelKv(d)} /></Part>
     <Part id="sampling" title="Sampling" aside={`${num(d.steps)} steps · cfg ${num(d.cfg)}`}><KeyValues rows={samplingKv(d)} /></Part>
     <Part id="file" title="File" aside={`${d.width}×${d.height}`}>
-      <KeyValues rows={[['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sorted as', d.target || '—'],
+      <KeyValues rows={[['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['goes to', d.target || '—'],
         ['sha256', d.sha256.slice(0, 16) + '…', d.sha256]]} />
       <Graph id={d.id} nodes={d.graph_nodes} />
     </Part>

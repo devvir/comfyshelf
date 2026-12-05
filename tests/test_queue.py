@@ -223,3 +223,29 @@ def test_naming_a_prompt_before_its_images(env):
     assert [j["prompt_alias"] for j in queue.snapshot(c, client)["pending"]] == ["first look", "first look"]
     assert queue.name_prompts(c, client, [a], "")["alias"] is None
     assert queue.name_prompts(c, client, ["nope"], "x")["prompts"] == 0
+
+
+def test_pause_resume_and_stop_keep_the_running_job_at_the_top(env):
+    c, fc, client, other = env
+    fc.manager = True
+    assert queue.set_paused(client, False) is False and fc.paused is False
+    assert queue.set_paused(client, False) is False  # already playing: no toggle
+    fc.run_seconds = 30
+    first, second = other.queue_prompt(graph(1)), other.queue_prompt(graph(2))
+    t0 = time.time()
+    while not fc.running:
+        assert time.time() - t0 < 5; time.sleep(0.02)
+    out = queue.stop(client)
+    assert out["stopped"] == first and out["requeued"] and fc.paused
+    assert order(c, client) == [1, 2]  # the stopped job is back, ahead of the rest
+    t0 = time.time()
+    while fc.running:  # interrupted, and nothing new starts while paused
+        assert time.time() - t0 < 5; time.sleep(0.02)
+    assert first in fc.history and second not in fc.history
+    assert queue.stop(client) == {"stopped": None, "requeued": None}
+
+
+def test_pausing_needs_the_queue_manager(env):
+    c, fc, client, other = env
+    with pytest.raises(queue.QueueError):
+        queue.set_paused(client, True)

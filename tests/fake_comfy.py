@@ -215,6 +215,9 @@ class FakeComfy:
                     return self._json(200, {"queue_running": run, "queue_pending": [] if fake.manager else pend})
                 if fake.manager and p == "/queue_manager/version":
                     return self._json(200, {"version": "fake"})
+                if fake.manager and p == "/queue_manager/toggle":
+                    fake.paused = not fake.paused
+                    return self._json(200, {"paused": fake.paused})
                 if fake.manager and p == "/queue_manager/playback":
                     return self._json(200, {"paused": fake.paused})
                 if fake.manager and p == "/queue_manager/queue":

@@ -16,21 +16,19 @@ Index, browse and sort ComfyUI images by the settings that made them.
   Each mode remembers its own prompt, and in Compare each prompt its own axes (All uses the general ones, also the start for a prompt not set yet). Next to the navigator: back to All, copy the hash, "Filter by this prompt". The side panel shows the image's prompt hash: click it to show that prompt, or type a hash (6+ characters, `#` optional) in the search box. Its image and the live preview zoom and pan: wheel or pinch to zoom, drag to pan, −/+/Reset in the corner on hover (keys `+`, `-`, `0` in the side panel).
   Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a list searched on the server. Seeds show the six most used, and a box takes any others as seeds and ranges (`2-8,100,2300-2400`), together with the picked ones. Double-click a prompt (or press F2 on it) to name it. Prompts without an alias are marked "unnamed" and counted at the top of the Prompt filter. The sidebar is resizable.
   The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu, its groups in submenus beside it like a file manager's: New task, Enhance (All, Face, Textures), Show only (this prompt, model, LoRA, seed…), Prompt (name the selected images' prompts, copy), then open, copy the path, delete. Delete moves files to `.trash/` in the images folder, and only files that are still the version shown on the page. Image ids are never reused and image URLs carry the file's hash, so a cached thumbnail can't show a different image.
-  **Prompt categories**: an alias "category/name" (e.g. `outdoors/park`) puts the name in a category; the bare category (`outdoors`) is its main name. In the Prompt filter a category is one entry: picking it filters by all its names and opens it; its arrow only opens or closes it (several can stay open, to pick names across categories). Open, it lists its names (10, then "Show all"), picked like any entry. The All list and the Prompts tab group names the same way. Renaming a category (double-click or F2 on it, or its field in the Prompts tab) renames every name in it. Folders follow: `outdoors/park` is a folder inside `outdoors`. The sidebar shows 10 prompts.
+  **Collections and tags**: a prompt has a collection (`default` unless given; slashes make folders: `outdoors/park`) and tags, and every image of it has them too. An image can have its own instead, over its prompt's in full; "Back to the prompt's" removes them. Set them from the side panel, the right-click menu or the selection bar (Collection & tags). The sidebar lists the collections (picking one shows it and everything under it) and the most recent tags, with a search for the rest; picked tags show in the top bar (× on hover takes one off) with All / Any once there are two. New task, opened while a collection or tags are picked, starts with them.
   **New task keys**: Ctrl+Enter queues at the end, Shift+Enter at the top (like ComfyUI), focus staying where it is: pick the next model, queue again.
-  **Naming prompts ahead**: in the Queue, name a waiting job's prompt (right-click, the selection bar or the job's details); its images arrive already named.
+  **Naming prompts ahead**: in the Queue, name a waiting job's prompt (right-click, the selection bar or the job's details): that's its collection, and its images arrive in it.
   **To ComfyUI**: drag an image, a queue row (waiting, running or finished) or the live preview onto ComfyUI's canvas to open its workflow there, in a new tab named after it (the layout too when ComfyUI's editor queued it; ComfyUI lays out the rest). Hold Alt while dropping an image for a Load Image node instead (ComfyUI's own rule).
   Keys in the gallery: arrows move the current card (outlined), Shift+arrows select, Enter opens the side panel (then arrows move it), Space opens New task, Delete deletes, 1–5 give stars (the same again: off) to the selection or the current card; the side panel has them to click too. Stars are kept by file content, so they survive moves and rescans; filter by them in the sidebar or sort by them.
   **Automatic scores**: every image also gets predicted stars, outlined until you give yours (the same number confirms them). They come from an aesthetic score (about 1 to 10) mapped by fixed cut points (a setting), so an image's predicted stars never depend on the rest of the library. The Stars filter counts yours where you gave them, else the predicted ones (all), or only yours (mine), or only the predicted (auto). The side panel shows the score and how well the image matches its prompt.
-- **Move** sorts files into folders and renames them:
+- **Filing**: new images are moved into their collection's folder, named by their content:
 
 ```
-sorted/<model>|<lora>|<lora>/<prompt alias or hash>/<hash>|S=<steps>|Z=<seed>|CFG=<cfg>|<sampler>|<scheduler>_00001.png
+output/images/<collection>/<hash>.png      (videos/ and 3d/ the same way)
 ```
 
-`S` = steps, `Z` = seed. The hash is the first 8 characters of the sha256 of the positive and negative prompt. It is in the file name too, so the same prompt can be found across models. Give a prompt an alias (Prompts tab) and its folder takes the alias. Several prompts can share one alias: small variations then live in one folder, and each file name keeps its own hash. Give a model or LoRA a short name (Model & LoRA names tab) and folders use it. `dmd2_sdxl_4step_lora` and its `_fp16` version start out as `dmd2`.
-
-At CFG 1 ComfyUI skips the negative prompt entirely, but it still counts for the hash: two runs that differ only in an unused negative get different hashes. Share an alias between them if you want them in one folder.
+`<hash>` is the first 16 characters of the file's sha256 (`-2` after it in the rare case of a different file with the same start). No model, LoRA or settings in paths: those are in the database, and filters find them. A second copy of a file already there goes to `output/.trash/duplicates/`. Changing a collection moves its images at once. Only files outside `output/images|videos|3d` are filed after a scan; filed ones stay where they are.
 
 ## New jobs in ComfyUI
 
@@ -84,7 +82,7 @@ The **live preview** (bottom right) opens by itself when tasks from here are run
 
 ### The Queue tab
 
-ComfyUI's whole queue, whoever queued the jobs (the tab shows how many wait). With the [ComfyUI Queue Manager](https://github.com/QuietNoise/comfyui_queue_manager) extension, which keeps waiting jobs in its own database (ComfyUI's own queue then lists none), its queue: read, moved and cancelled through its API, and "paused" when it is. The running job with its progress, then the waiting ones in order: prompt (alias if it has one), model, LoRAs, size, settings, seed, how long each should take and when it should start. ▸ shows a job's details; double-click opens New task from it. Below, the finished jobs with how long they took, and the errors of the failed ones.
+ComfyUI's whole queue, whoever queued the jobs (the tab shows how many wait). With the [ComfyUI Queue Manager](https://github.com/QuietNoise/comfyui_queue_manager) extension, which keeps waiting jobs in its own database (ComfyUI's own queue then lists none), its queue: read, moved and cancelled through its API, and paused or resumed: ▶/⏸ in the toolbar pauses once the running job is done, ■ stops now (the running job is cancelled and put back at the top, so nothing is lost). The running job with its progress, then the waiting ones in order: prompt (its collection, if it has one), model, LoRAs, size, settings, seed, how long each should take and when it should start. ▸ shows a job's details; double-click opens New task from it. Below, the finished jobs with how long they took, and the errors of the failed ones.
 
 - **Sort the list** with Order (▴/▾: direction) or a column header (again: descending, again: queue order): only the list, not the queue.
 - **Pages** of 100; filtering, grouping, selecting (Ctrl+A, a group header) and moving cover the whole queue.
@@ -190,14 +188,9 @@ Four containers, each built with everything it needs (what runs is what was buil
 - `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
   through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
 
-**Beside the current ComfyShelf.** This is the `next` branch: its own ports, images, containers and data, so it runs
-next to the one on `main` (and next to your own ComfyUI) without touching them:
+**Beside the old ComfyShelf.** Its own ports, images and containers (`comfyshelf-next-*`), so it runs next to the old one (and next to your own ComfyUI) without touching them.
 
-```bash
-git worktree add ../shelf-next next && cd ../shelf-next && ./shelf
-```
-
-New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now). The move icon's **Preview** shows the plan in the log, **Move now** applies it; or let each scan move (Settings).
+New images are indexed on their own (Settings: scan every N minutes; the scan icon, top right, scans now) and filed after each scan (Settings). The move icon's **Preview** shows the plan in the log, **Move now** applies it.
 
 Command line inside the container:
 
@@ -228,14 +221,14 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 **Upgrades.** The database stores each image's graph, so a parser or hash change only needs `reparse`, not a rescan of the files. It runs by itself when the hash format changes (aliases move to the new hashes).
 
-**Mover** (`app/mover.py`). Works only from the database, so scan first. Skips files younger than the setting (Leave files younger than) (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment), files already in the right place with the right name, and images without ComfyUI metadata. Numbers files in generation order and never overwrites. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty: anything written there meanwhile keeps the folder; scan roots and the sorted folder always stay). Change an alias and run Move again to rename folders.
+**Mover** (`app/mover.py`). Works only from the database, so scan first. Files only images outside `output/images|videos|3d` (or the ones whose collection just changed), skipping files younger than the setting (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment) and hidden folders. Never overwrites: a different file with the same name gets `-2`; the same content already there sends the copy to `.trash/duplicates/`. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty; scan roots always stay).
 
 ## Settings
 
 The gear (top right) holds what the app does, a page per part (a sidebar; tabs on a phone), each page's settings under headings. Each change is saved and applies at once; Auto puts one back to the app's own value:
 
 - **ComfyUI**: its address (new tasks, the queue, the live preview).
-- **Library**: Scan: every N minutes (0: only by hand), leave files younger than N seconds (ComfyUI may still be writing them), folders to skip (hidden ones always are). Move: after each scan, the sorted folder's name in `output/` (new moves only).
+- **Library**: Scan: every N minutes (0: only by hand), leave files younger than N seconds (ComfyUI may still be writing them), folders to skip (hidden ones always are). File new images after each scan.
 - **Gallery**: Sidebar: how many prompts it lists, and names per category, before Show all. Scores: on or off, threads (never more than the machine has), the star cuts (aesthetic score where 2, 3, 4 and 5 predicted stars start).
 - **New task**: the random seed count and range it starts with.
 - **Enhance**: Model: the default for every enhancement (Auto: each image's own). Sampling, with that model only: LoRAs on it with a strength each, sampler, scheduler, steps, CFG. Face and Textures: denoise, words added to the prompt; Textures' scale (1× to 2×).

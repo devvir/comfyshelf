@@ -1,5 +1,6 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
 import { compareWith } from '../compare/CompareWindow';
+import { editLabels } from '../labels/LabelsDialog';
 import { useEffect, useRef, useState } from 'react';
 import { Group } from '@mantine/core';
 import { useUi } from '../../store/ui';
@@ -9,7 +10,6 @@ import { Body } from './Body';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, SelectionBar, dragGhost } from '../../ui';
 import { cardMenu, clickCard, deleteImages, doubleClickCard, selectAll, setFilters } from './actions';
-import { nameImages } from '../names/aliases';
 import { useGallery } from './useGallery';
 import s from './GalleryView.module.css';
 
@@ -61,7 +61,7 @@ export function GalleryView() {
       </div>
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.length === 2 ? [{ label: 'Compare', run: () => compareWith(sel[0], sel[1]) }] : []),
-        { label: 'Name prompts...', run: () => nameImages(sel) },
+        { label: 'Collection & tags...', run: () => editLabels(sel) },
         { label: 'Delete...', danger: true, run: () => deleteImages(sel) },
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
         { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]} />}

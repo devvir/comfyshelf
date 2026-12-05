@@ -1,4 +1,5 @@
 // The sidebar: search, and per field its values to filter by (prompts first), picked like files.
+import { LabelsFilter } from '../labels/LabelsFilter';
 import { useEffect, useMemo, useState } from 'react';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useFacets, usePref } from '../../api/queries';
@@ -63,7 +64,7 @@ function Section({ k, F }: { k: string; F: Facets }) {
 
 export function Sidebar() {
   const u = useUi();
-  const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.meta, u.starsby, u.seeds]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.meta, u.starsby, u.seeds, u.tagmode]);  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: F } = useFacets(filters);
 
   // a picked value without images left (deleted, renamed elsewhere) would only give an empty gallery: drop it
@@ -84,6 +85,7 @@ export function Sidebar() {
   return (
     <aside className={s.side}>
       <Search />
+      <LabelsFilter />
       <Section k="prompt" F={F} />
       {FIELDS.map(([k]) => <Section key={k} k={k} F={F} />)}
       <h3 className={s.h}>Images</h3>

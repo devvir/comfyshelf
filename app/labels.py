@@ -1,0 +1,96 @@
+"""Collections and tags. A prompt has a collection (where its images live on disk: output/images/<collection>/, slashes
+for subfolders; "default" when none) and tags (any number, for finding them: the sidebar, All or Any). An image
+inherits its prompt's, unless it has its own: an override of the collection, of the tags, or both, each in full
+(an image's tags replace its prompt's, not add to them); removing the override, it inherits again.
+
+The prompt's collection is the alias column of older versions (aliases became collections); tags are a JSON list.
+Image overrides are kept by content (image_labels, by sha256), like stars: they survive moves and rescans."""
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import time
+
+DEFAULT = "default"
+_BAD = re.compile(r'[\\:*?"<>|\x00-\x1f]')
+
+# an image's effective collection and tags, for SQL over the images table
+OWN_COLL = "(SELECT l.collection FROM image_labels l WHERE l.sha256 = images.sha256)"
+OWN_TAGS = "(SELECT l.tags FROM image_labels l WHERE l.sha256 = images.sha256)"
+EFF_COLL = f"COALESCE({OWN_COLL}, (SELECT p.alias FROM prompts p WHERE p.hash = images.prompt_hash), '{DEFAULT}')"
+EFF_TAGS = f"COALESCE({OWN_TAGS}, (SELECT p.tags FROM prompts p WHERE p.hash = images.prompt_hash), '[]')"
+
+
+def clean_collection(s: str | None) -> str | None:
+    """'Outdoors / old town/' -> 'Outdoors/old town': folder names, each safe; nothing (or 'default') -> None."""
+    parts = [_BAD.sub("_", p).strip().lstrip(".")[:80] for p in (s or "").replace("\\", "/").split("/")]
+    out = "/".join(p for p in parts if p)
+    return out if out and out != DEFAULT else None
+
+
+def clean_tags(tags) -> list[str]:
+    """Each once (whatever its case), trimmed, in the order given; commas split."""
+    items = [part for x in (tags if isinstance(tags, list) else [tags or ""]) for part in str(x).split(",")]
+    out, seen = [], set()
+    for t in (str(x).strip()[:60] for x in items):
+        if t and t.lower() not in seen:
+            seen.add(t.lower())
+            out.append(t)
+    return out
+
+
+def from_alias(alias: str | None) -> list[str]:
+    """An older alias's tags: its parts ('outdoors/park' -> outdoors, park)."""
+    return clean_tags((alias or "").split("/"))
+
+
+def set_prompts(c: sqlite3.Connection, hashes: list[str], collection=..., tags=...) -> int:
+    """Collection and/or tags of these prompts (... leaves one as it is)."""
+    n = 0
+    for h in hashes:
+        if collection is not ...:
+            n += c.execute("UPDATE prompts SET alias = ? WHERE hash = ?", (clean_collection(collection), h)).rowcount
+        if tags is not ...:
+            n += c.execute("UPDATE prompts SET tags = ? WHERE hash = ?", (json.dumps(clean_tags(tags)), h)).rowcount
+    return n
+
+
+def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=..., inherit: tuple[str, ...] = ()) -> None:
+    """These images' own collection and/or tags (... leaves one as it is); inherit: 'collection', 'tags': back to
+    the prompt's."""
+    for s in shas:
+        c.execute("INSERT OR IGNORE INTO image_labels (sha256, at) VALUES (?, ?)", (s, time.time()))
+        if collection is not ...:
+            c.execute("UPDATE image_labels SET collection = ? WHERE sha256 = ?", (clean_collection(collection) or DEFAULT, s))
+        if tags is not ...:
+            c.execute("UPDATE image_labels SET tags = ? WHERE sha256 = ?", (json.dumps(clean_tags(tags)), s))
+        for f in inherit:
+            c.execute(f"UPDATE image_labels SET {'collection' if f == 'collection' else 'tags'} = NULL WHERE sha256 = ?", (s,))
+    c.execute("DELETE FROM image_labels WHERE collection IS NULL AND tags IS NULL")
+
+
+def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None) -> None:
+    """A new image of a job sent with a collection or tags (the New task's): its prompt gets them when it has none
+    yet; else the image keeps them as its own, where they differ."""
+    row = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig,)).fetchone() if sig else None
+    if not row:
+        return
+    want = json.loads(row[0])
+    p = c.execute("SELECT alias, tags FROM prompts WHERE hash = ?", (prompt_hash,)).fetchone() if prompt_hash else None
+    coll, tags = want.get("collection"), want.get("tags")
+    if p is not None and not p[0] and not json.loads(p[1] or "[]"):
+        set_prompts(c, [prompt_hash], coll if coll is not None else ..., tags if tags is not None else ...)
+        return
+    have_coll, have_tags = (p[0] if p else None) or DEFAULT, json.loads((p[1] if p else None) or "[]")
+    set_images(c, [sha], coll if coll is not None and (clean_collection(coll) or DEFAULT) != have_coll else ...,
+               tags if tags is not None and [t.lower() for t in clean_tags(tags)] != [t.lower() for t in have_tags] else ...)
+
+
+def overview(c: sqlite3.Connection, limit: int = 400) -> dict:
+    """Every tag (with how many images have it, and when one was last made) and every collection, as the images have
+    them now (their own, else their prompt's)."""
+    tags = c.execute(f"""SELECT j.value AS name, COUNT(*) AS n, MAX(images.made_at) AS last FROM images, json_each({EFF_TAGS}) j
+                         WHERE images.missing = 0 GROUP BY lower(j.value) ORDER BY last DESC LIMIT ?""", (limit,)).fetchall()
+    colls = c.execute(f"""SELECT {EFF_COLL} AS name, COUNT(*) AS n FROM images WHERE missing = 0 GROUP BY name ORDER BY name""").fetchall()
+    return {"tags": [dict(r) for r in tags], "collections": [dict(r) for r in colls]}

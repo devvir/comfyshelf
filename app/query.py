@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from fastapi import HTTPException, Query
 
-from . import anatomy, db, prefs, scores
+from . import anatomy, db, labels, prefs, scores
 from .context import rel
 
 # stars: yours, else the ones predicted from the automatic aesthetic score (fixed cut points, a setting, so an
@@ -59,6 +59,9 @@ class ImageFilter:
     focus: str = ""         # one exact prompt hash
     starsby: str = ""       # stars: "" yours else predicted, "me" only yours, "auto" only predicted
     seeds: list = field(default_factory=list)  # typed seeds: (from, to) ranges, besides the picked ones
+    tags: list = field(default_factory=list)   # images with these tags (their own, else their prompt's: labels.py)
+    tagmode: str = "all"                       # all of them, or any
+    colls: list = field(default_factory=list)  # in these collections (or below them)
 
     def column(self, key: str) -> str:
         return stars_sql(self.starsby) if key == "stars" else COLUMNS[key]
@@ -138,6 +141,18 @@ class ImageFilter:
             else:
                 w.append("(positive LIKE ? OR negative LIKE ? OR path LIKE ?)")
                 a += [f"%{q}%"] * 3
+        if self.tags:
+            have = f"(SELECT COUNT(DISTINCT lower(j.value)) FROM json_each({labels.EFF_TAGS}) j WHERE lower(j.value) IN ({','.join('?' * len(self.tags))}))"
+            a += [t.lower() for t in self.tags]
+            if self.tagmode == "any":
+                w.append(f"{have} >= 1")
+            else:
+                w.append(f"{have} >= ?")
+                a.append(len({t.lower() for t in self.tags}))
+        if self.colls:
+            w.append("(" + " OR ".join(f"({labels.EFF_COLL} = ? OR {labels.EFF_COLL} LIKE ? || '/%')" for _ in self.colls) + ")")
+            for col in self.colls:
+                a += [col, col]
         if self.focus:
             w.append("prompt_hash = ?")
             a.append(self.focus)
@@ -166,7 +181,8 @@ def parse_seeds(spec: str) -> list[tuple[int, int]]:
 def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), prompt: list[str] = Query(None),
                  steps: list[str] = Query(None), cfg: list[str] = Query(None), seed: list[str] = Query(None),
                  sampler: list[str] = Query(None), scheduler: list[str] = Query(None), stars: list[str] = Query(None),
-                 auto: list[str] = Query(None), q: str = "", meta: str = "", missing: bool = False, focus: str = "", starsby: str = "", seeds: str = "") -> ImageFilter:
+                 auto: list[str] = Query(None), q: str = "", meta: str = "", missing: bool = False, focus: str = "", starsby: str = "", seeds: str = "",
+                 tag: list[str] = Query(None), tagmode: str = "all", coll: list[str] = Query(None)) -> ImageFilter:
     """FastAPI dependency: the filter from the query string."""
     vals = {"model": model, "lora": lora, "prompt": prompt, "steps": steps, "cfg": cfg, "seed": seed, "sampler": sampler, "scheduler": scheduler, "stars": stars,
             "auto": auto}
@@ -174,13 +190,15 @@ def image_filter(model: list[str] = Query(None), lora: list[str] = Query(None), 
         ranges = parse_seeds(seeds)
     except ValueError as e:
         raise HTTPException(400, f"seeds: {e}")
-    return ImageFilter({k: v for k, v in vals.items() if v}, q, meta, missing, focus, starsby, ranges)
+    return ImageFilter({k: v for k, v in vals.items() if v}, q, meta, missing, focus, starsby, ranges, tag or [], tagmode, coll or [])
 
 
 # a card needs only these; prompts, the graph and file details load when an image is opened
 def card_cols() -> str:
     return ("id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, "
-            f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state")
+            f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state, "
+            f"{labels.EFF_COLL} AS collection, {labels.EFF_TAGS} AS tags, "
+            f"({labels.OWN_COLL} IS NOT NULL) AS own_collection, ({labels.OWN_TAGS} IS NOT NULL) AS own_tags")
 
 
 def card(r, aliases: dict, prompt_aliases: dict) -> dict:
@@ -195,4 +213,6 @@ def card(r, aliases: dict, prompt_aliases: dict) -> dict:
         "has_meta": r["has_meta"], "parse_error": r["parse_error"], "stars": r["stars"], "auto": r["auto"],
         "auto_state": r["auto_state"] if "auto_state" in r.keys() else None,
         "family": r["family"], "family_label": anatomy.label(r["family"]) if r["family"] else None,
+        **({"collection": r["collection"], "tags": json.loads(r["tags"] or "[]"), "own_collection": bool(r["own_collection"]),
+            "own_tags": bool(r["own_tags"])} if "collection" in r.keys() else {}),
     }

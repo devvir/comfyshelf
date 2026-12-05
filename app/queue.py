@@ -381,6 +381,38 @@ def _manager_move(client: comfy.Client, moving: list[dict], rest: list[dict], at
 QM_REORDER, QM_SELECTION = comfy.QM + "/reorder", comfy.QM + "/selection"
 
 
+def set_paused(client: comfy.Client, paused: bool) -> bool:
+    """Pause (the running job finishes; the next doesn't start) or resume: the Queue Manager's. Its state after."""
+    if not client.manager():
+        raise QueueError("pausing needs the Queue Manager pack (Tools > Node packs)")
+    if bool(client.manager_paused()) != paused:
+        client._req("GET", comfy.QM + "/toggle?clean_caches=false")
+    client.forget()
+    return bool(client.manager_paused())
+
+
+def stop(client: comfy.Client) -> dict:
+    """Stop now: pause, stop the running job, and put it back at the top of the queue, to run again on resume."""
+    set_paused(client, True)
+    running = client.running()
+    if not running:
+        return {"stopped": None, "requeued": None}
+    pid, graph = running
+    item = client._item(pid) or []
+    extra = dict(item[3]) if len(item) > 3 and isinstance(item[3], dict) else {}
+    extra.pop("client_id", None)
+    client.interrupt(pid)
+    r = client._req("POST", "/prompt", {"prompt": graph, "client_id": client.client_id, "extra_data": extra, "front": True})
+    new = (r or {}).get("prompt_id")
+    client.forget()
+    if new:
+        try:
+            move(client, [new], "top")
+        except (comfy.ComfyError, KeyError, ValueError):
+            pass  # queued anyway; at the top where the queue allows it
+    return {"stopped": pid, "requeued": new}
+
+
 def cancel(client: comfy.Client, ids: list[str]) -> dict:
     """Take pending jobs out of the queue; stop the running one if it's among them."""
     running, _ = client.queue()

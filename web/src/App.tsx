@@ -13,6 +13,7 @@ import { NewTask } from './features/gen/NewTask';
 import { Enhance } from './features/enhance/Enhance';
 import { CompareWindow } from './features/compare/CompareWindow';
 import { ImportOffer } from './features/manager/ImportOffer';
+import { LabelsDialog } from './features/labels/LabelsDialog';
 import { Settings } from './features/settings/Settings';
 import { AliasDialog } from './features/names/AliasDialog';
 import { ListModal } from './features/gallery/ListModal';
@@ -36,6 +37,7 @@ export function App() {
       <ErrorBoundary name="Enhance"><Enhance /></ErrorBoundary>
       <ErrorBoundary name="Compare"><CompareWindow /></ErrorBoundary>
       <ErrorBoundary name="Import"><ImportOffer /></ErrorBoundary>
+      <ErrorBoundary name="Collection & tags"><LabelsDialog /></ErrorBoundary>
       <ErrorBoundary name="Settings"><Settings /></ErrorBoundary>
       <AliasDialog />
       <ListModal />

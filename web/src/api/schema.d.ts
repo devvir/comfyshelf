@@ -772,6 +772,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description Every tag (newest use first, with counts) and every collection (with counts), as the images have them.
+         */
+        get: operations["overview_api_labels_get"];
+        /**
+         * Set Labels
+         * @description Set what's given (a field left out stays as it is).
+         */
+        put: operations["set_labels_api_labels_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manager/apply": {
         parameters: {
             query?: never;
@@ -1357,6 +1381,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/paused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Paused
+         * @description Pause (after the running job) or resume the queue.
+         */
+        put: operations["paused_api_queue_paused_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop
+         * @description Pause now: the running job stops and goes back to the top of the queue.
+         */
+        post: operations["stop_api_queue_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/{pid}/workflow/{name}": {
         parameters: {
             query?: never;
@@ -1709,6 +1773,11 @@ export interface components {
             auto_state: string | null;
             /** Cfg */
             cfg: number | null;
+            /**
+             * Collection
+             * @default default
+             */
+            collection?: string;
             /** Family */
             family: string | null;
             /** Family Label */
@@ -1727,6 +1796,16 @@ export interface components {
             model: string | null;
             /** Model Alias */
             model_alias: string | null;
+            /**
+             * Own Collection
+             * @default false
+             */
+            own_collection?: boolean;
+            /**
+             * Own Tags
+             * @default false
+             */
+            own_tags?: boolean;
             /** Parse Error */
             parse_error: string | null;
             /** Path */
@@ -1745,6 +1824,11 @@ export interface components {
             stars: number;
             /** Steps */
             steps: number | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags?: string[];
             /** Thumb */
             thumb: string;
             /** V */
@@ -2154,6 +2238,8 @@ export interface components {
         };
         /** GenIn */
         GenIn: {
+            /** Collection */
+            collection?: string | null;
             /**
              * Count
              * @default 10
@@ -2200,6 +2286,8 @@ export interface components {
             };
             /** Size */
             size?: number[] | null;
+            /** Tags */
+            tags?: string[] | null;
             /** Task Id */
             task_id?: string | null;
             /** Task Ids */
@@ -2368,6 +2456,11 @@ export interface components {
             auto_state: string | null;
             /** Cfg */
             cfg: number | null;
+            /**
+             * Collection
+             * @default default
+             */
+            collection?: string;
             /** Denoise */
             denoise: number | null;
             /** Family */
@@ -2400,6 +2493,16 @@ export interface components {
             model_alias: string | null;
             /** Negative */
             negative: string | null;
+            /**
+             * Own Collection
+             * @default false
+             */
+            own_collection?: boolean;
+            /**
+             * Own Tags
+             * @default false
+             */
+            own_tags?: boolean;
             /** Parse Error */
             parse_error: string | null;
             /** Path */
@@ -2430,6 +2533,11 @@ export interface components {
             stars: number;
             /** Steps */
             steps: number | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags?: string[];
             /** Target */
             target?: string | null;
             /** Thumb */
@@ -2532,6 +2640,44 @@ export interface components {
             kind: string;
             /** Label */
             label: string;
+        };
+        /** LabelCount */
+        LabelCount: {
+            /** Last */
+            last?: number | null;
+            /** N */
+            n: number;
+            /** Name */
+            name: string;
+        };
+        /** Labels */
+        Labels: {
+            /** Collections */
+            collections: components["schemas"]["LabelCount"][];
+            /** Tags */
+            tags: components["schemas"]["LabelCount"][];
+        };
+        /** LabelsIn */
+        LabelsIn: {
+            /** Collection */
+            collection?: string | null;
+            /**
+             * Images
+             * @default []
+             */
+            images?: number[];
+            /**
+             * Inherit
+             * @default []
+             */
+            inherit?: string[];
+            /**
+             * Prompts
+             * @default []
+             */
+            prompts?: string[];
+            /** Tags */
+            tags?: string[] | null;
         };
         /** Live */
         Live: {
@@ -2759,6 +2905,11 @@ export interface components {
             batch?: string | null;
             /** Dry Run */
             dry_run: boolean;
+            /**
+             * Empty Dirs Removed
+             * @default 0
+             */
+            empty_dirs_removed?: number;
             /** Failed */
             failed: number;
             /** Missing */
@@ -2868,6 +3019,16 @@ export interface components {
             current?: string | null;
             /** Password */
             password: string | null;
+        };
+        /** Paused */
+        Paused: {
+            /** Paused */
+            paused: boolean;
+        };
+        /** PausedIn */
+        PausedIn: {
+            /** Paused */
+            paused: boolean;
         };
         /** Pending */
         Pending: {
@@ -3313,6 +3474,13 @@ export interface components {
         SignIn: {
             /** Password */
             password: string;
+        };
+        /** Stopped */
+        Stopped: {
+            /** Requeued */
+            requeued: string | null;
+            /** Stopped */
+            stopped: string | null;
         };
         /**
          * TaskDetail
@@ -4376,6 +4544,9 @@ export interface operations {
                 focus?: string;
                 starsby?: string;
                 seeds?: string;
+                tag?: string[];
+                tagmode?: string;
+                coll?: string[];
             };
             header?: never;
             path?: never;
@@ -4563,6 +4734,9 @@ export interface operations {
                 focus?: string;
                 starsby?: string;
                 seeds?: string;
+                tag?: string[];
+                tagmode?: string;
+                coll?: string[];
             };
             header?: never;
             path?: never;
@@ -4644,6 +4818,9 @@ export interface operations {
                 focus?: string;
                 starsby?: string;
                 seeds?: string;
+                tag?: string[];
+                tagmode?: string;
+                coll?: string[];
             };
             header?: never;
             path?: never;
@@ -4808,6 +4985,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_labels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Labels"];
+                };
+            };
+        };
+    };
+    set_labels_api_labels_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */
@@ -5679,6 +5909,9 @@ export interface operations {
                 focus?: string;
                 starsby?: string;
                 seeds?: string;
+                tag?: string[];
+                tagmode?: string;
+                coll?: string[];
             };
             header?: never;
             path?: never;
@@ -5925,6 +6158,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paused_api_queue_paused_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PausedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Paused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_queue_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stopped"];
                 };
             };
         };

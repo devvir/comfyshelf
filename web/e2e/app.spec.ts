@@ -84,6 +84,8 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
   await page.getByRole('tab', { name: /Queue/ }).click();
   const rows = page.locator('[data-job]');
   await expect(rows.first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeDisabled();  // no Queue Manager in this ComfyUI
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeDisabled();
   const n = await rows.count();
   await rows.first().click({ button: 'right' });
   await menu(page).getByText(/Cancel/).click();
@@ -124,4 +126,30 @@ test('two images compared: side by side, slider, difference; the other picked fr
   await menu(page).getByText('Compare with...').click();
   await expect(win.getByText('Compare with...')).toBeVisible();
   await page.keyboard.press('Escape');
+});
+
+test('collection and tags: set on a prompt, filtered by collection and by tags (all or any)', async ({ page, request }) => {
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Collection & tags...').click();
+  const win = page.getByRole('dialog', { name: 'Collection & tags' });
+  await win.getByLabel('Collection').fill('outdoors/park');
+  for (const t of ['sunny', 'family']) { await win.getByLabel('Tags').pressSequentially(t); await page.keyboard.press('Enter'); }
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved')).toBeVisible();
+  const side = page.getByRole('complementary').first();
+  await side.getByRole('button', { name: /^outdoors\/park/ }).click();  // the collection
+  await expect(page.getByRole('button', { name: 'Not outdoors/park' })).toBeAttached();
+  const inPark = await cards(page).count();
+  expect(inPark).toBeGreaterThan(1);
+  await page.getByRole('button', { name: 'Not outdoors/park' }).click({ force: true });
+  await side.getByRole('button', { name: /^sunny/ }).click();
+  await side.getByRole('button', { name: /^family/ }).click();
+  await expect(cards(page)).toHaveCount(inPark);
+  await page.getByRole('radiogroup', { name: 'Tags' }).getByText('Any').click();
+  await expect(cards(page)).toHaveCount(inPark);
+  await page.getByRole('button', { name: 'Not sunny' }).click({ force: true });
+  await page.getByRole('button', { name: 'Not family' }).click({ force: true });
+  // put it back as it was
+  const it = (await (await request.get('/api/images', { params: { limit: 1000 } })).json()).items.find((x: { collection: string }) => x.collection === 'outdoors/park');
+  await request.put('/api/labels', { data: { prompts: [it.prompt_hash], collection: null, tags: [] } });
 });
