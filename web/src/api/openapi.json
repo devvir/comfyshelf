@@ -9476,6 +9476,16 @@
        "title": "Version",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "nsfw",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Nsfw",
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
@@ -9605,6 +9615,16 @@
        "title": "Id",
        "type": "string"
       }
+     },
+     {
+      "in": "query",
+      "name": "nsfw",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Nsfw",
+       "type": "boolean"
+      }
      }
     ],
     "responses": {
@@ -9703,6 +9723,16 @@
        "default": "",
        "title": "After",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "nsfw",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Nsfw",
+       "type": "boolean"
       }
      }
     ],

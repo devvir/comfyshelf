@@ -5522,6 +5522,7 @@ export interface operations {
             query: {
                 source: string;
                 version: string;
+                nsfw?: boolean;
             };
             header?: never;
             path?: never;
@@ -5616,6 +5617,7 @@ export interface operations {
             query: {
                 source: string;
                 id: string;
+                nsfw?: boolean;
             };
             header?: never;
             path?: never;
@@ -5653,6 +5655,7 @@ export interface operations {
                 sort?: string;
                 period?: string;
                 after?: string;
+                nsfw?: boolean;
             };
             header?: never;
             path?: never;

@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { errorText } from '../../api/client';
-import { ask as confirm, Button, Dropdown, Notice, Segmented, Tag, TextField, toast, usePhone } from '../../ui';
+import { ask as confirm, Button, Dropdown, Notice, Segmented, Tag, TextField, Toggle, ToolbarField, toast, usePhone } from '../../ui';
 import { TabView } from '../../ui/templates';
 import { queryClient } from '../../api/queries';
-import { count, identify, useDownloads, useIdentify, useModels, useOptions, type Ask, type Card } from './api';
+import { count, identify, saveNsfw, savedNsfw, useDownloads, useIdentify, useModels, useOptions, type Ask, type Card } from './api';
 import { Downloads } from './Downloads';
 import { ModelDialog } from './ModelDialog';
 import s from './Explore.module.css';
@@ -57,12 +57,13 @@ function MoreButton({ more, busy }: { more: () => void; busy: boolean }) {
 export function ExploreView() {
   const { data: opt, error: optError } = useOptions();
   const phone = usePhone();
-  const [ask, setAsk] = useState<Ask>({ source: '', q: '', type: '', base: '', sort: '', period: '' });
+  const [ask, setAsk] = useState<Ask>({ source: '', q: '', type: '', base: '', sort: '', period: '', nsfw: savedNsfw() });
   const [typed, setTyped] = useState('');
   const [open, setOpen] = useState<Card | null>(null);
   const site = opt?.sites.find(x => x.id === ask.source) ?? opt?.sites[0];
   useEffect(() => { if (opt && !ask.source && opt.sites[0]) setAsk(a => ({ ...a, source: opt.sites[0].id })); }, [opt, ask.source]);
-  const models = useModels(ask, !!ask.source);
+  const nsfw = !!opt?.adult && ask.nsfw;  // the switch counts only where the setting allows it
+  const models = useModels({ ...ask, nsfw }, !!ask.source);
   const downloads = useDownloads(!!opt?.can_download);
   const set = (p: Partial<Ask>) => setAsk(a => ({ ...a, ...p }));
   const items = models.data?.pages.flatMap(p => p.items) ?? [];
@@ -80,6 +81,7 @@ export function ExploreView() {
       data={[{ value: '', label: 'Any base' }, ...site.bases.map(b => ({ value: b, label: b }))]} />}
     {site && pick(site.sorts, ask.sort, v => set({ sort: v }), 'Sort')}
     {site && !ask.q && pick(site.periods, ask.period || 'Month', v => set({ period: v }), 'Period', 120)}
+    {opt?.adult && <ToolbarField label="NSFW"><Toggle label="NSFW" checked={ask.nsfw} onChange={v => { saveNsfw(v); set({ nsfw: v }); }} /></ToolbarField>}
     <span className={s.gap} />
     {site?.identify && opt?.can_identify && <Identify source={site.id} />}
     {opt?.can_download && <Downloads list={downloads.data ?? []} />}
@@ -91,6 +93,6 @@ export function ExploreView() {
             <div className={s.grid}>{items.map(m => <ModelCard key={`${m.source}:${m.id}:${m.file ?? ""}`} m={m} onOpen={() => setOpen(m)} />)}</div>
             {models.hasNextPage && <Group justify="center" my="lg"><MoreButton more={() => models.fetchNextPage()} busy={models.isFetchingNextPage} /></Group>}
           </>}
-    {open && <ModelDialog card={open} site={opt?.sites.find(x => x.id === open.source)?.label ?? ''} canDownload={!!opt?.can_download} downloads={downloads.data ?? []} examples={!!opt?.sites.find(x => x.id === open.source)?.examples} onClose={() => setOpen(null)} />}
+    {open && <ModelDialog card={open} nsfw={nsfw} site={opt?.sites.find(x => x.id === open.source)?.label ?? ''} canDownload={!!opt?.can_download} downloads={downloads.data ?? []} examples={!!opt?.sites.find(x => x.id === open.source)?.examples} onClose={() => setOpen(null)} />}
   </TabView>;
 }

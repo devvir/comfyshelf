@@ -152,7 +152,7 @@ class Tokens(Section):  # finding models, and downloads that need an account
 
 
 class Explore(Section):  # the Explorer (app/explore)
-    adult: Bool = S(False, "Adult content", "bool", "also asks civitai.red")
+    adult: Bool = S(False, "Adult content", "bool", "NSFW switch in the Explorer")
 
 
 class Comfy(Page):

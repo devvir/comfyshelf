@@ -11,7 +11,7 @@ export type Version = components['schemas']['ExploreVersion'];
 export type ModelFile = components['schemas']['ExploreFile'];
 export type Picture = components['schemas']['ExplorePicture'];
 export type Download = components['schemas']['ModelDownload'];
-export interface Ask { source: string; q: string; type: string; base: string; sort: string; period: string }
+export interface Ask { source: string; q: string; type: string; base: string; sort: string; period: string; nsfw: boolean }
 
 export const useOptions = () => useQuery({ queryKey: ['explore-options'], queryFn: () => ok(client.GET('/api/explore/options')), staleTime: 300_000 });
 
@@ -23,15 +23,20 @@ export const useModels = (ask: Ask, on: boolean) => useInfiniteQuery({
   getNextPageParam: last => last.next || undefined,
 });
 
-export const useModel = (source: string | null, id: string | null) => useQuery({
-  queryKey: ['explore-model', source, id], enabled: !!source && !!id, staleTime: 120_000, retry: false,
-  queryFn: () => ok(client.GET('/api/explore/model', { params: { query: { source: source!, id: id! } } })),
+export const useModel = (source: string | null, id: string | null, nsfw: boolean) => useQuery({
+  queryKey: ['explore-model', source, id, nsfw], enabled: !!source && !!id, staleTime: 120_000, retry: false,
+  queryFn: () => ok(client.GET('/api/explore/model', { params: { query: { source: source!, id: id!, nsfw } } })),
 });
 
-export const useExamples = (source: string, version: string | null, on: boolean) => useQuery({
-  queryKey: ['explore-examples', source, version], enabled: on && !!version, staleTime: 300_000, retry: false,
-  queryFn: () => ok(client.GET('/api/explore/examples', { params: { query: { source, version: version! } } })),
+export const useExamples = (source: string, version: string | null, on: boolean, nsfw: boolean) => useQuery({
+  queryKey: ['explore-examples', source, version, nsfw], enabled: on && !!version, staleTime: 300_000, retry: false,
+  queryFn: () => ok(client.GET('/api/explore/examples', { params: { query: { source, version: version!, nsfw } } })),
 });
+
+/** The NSFW switch, kept in this browser (shown only where the setting allows adult content). */
+const NSFW = 'comfyshelf-explore-nsfw';
+export const savedNsfw = () => { try { return localStorage.getItem(NSFW) === '1'; } catch { return false; } };
+export const saveNsfw = (on: boolean) => { try { localStorage.setItem(NSFW, on ? '1' : '0'); } catch { /* private mode: for this visit only */ } };
 
 /** The downloads, looked at every second while one is on its way. */
 export const useDownloads = (on: boolean) => useQuery({

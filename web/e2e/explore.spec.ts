@@ -97,3 +97,23 @@ test('on a phone', async ({ page }) => {
   expect(box!.width).toBe(390);  // the model fills the screen
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('the NSFW switch: in the Explorer where the setting allows adult content, off by default, kept', async ({ page, request }) => {
+  await expect(page.getByTitle('Cafe Style')).toBeVisible();
+  await expect(page.getByLabel('NSFW')).toHaveCount(0);  // the setting off: SFW only, no switch
+  await request.put('/api/prefs', { data: { key: 'comfy.explore.adult', value: true } });
+  try {
+    await page.reload();
+    await page.getByRole('tab', { name: 'Explore' }).click();
+    const nsfw = page.getByRole('switch', { name: 'NSFW' });
+    await expect(nsfw).not.toBeChecked();
+    const asked = page.waitForRequest(r => r.url().includes('/api/explore/models') && r.url().includes('nsfw=true'));
+    await nsfw.click({ force: true });
+    await asked;
+    await page.reload();
+    await page.getByRole('tab', { name: 'Explore' }).click();
+    await expect(page.getByRole('switch', { name: 'NSFW' })).toBeChecked();  // kept in this browser
+  } finally {
+    await request.put('/api/prefs', { data: { key: 'comfy.explore.adult', value: null } });
+  }
+});

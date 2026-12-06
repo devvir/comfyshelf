@@ -1362,11 +1362,14 @@ def test_explorer(monkeypatch):
                     break
                 time.sleep(0.05)
             assert len(asked) == n
-            # adult content: root's setting; civitai.red is asked then
+            # adult content: the Explorer's NSFW switch, there when root's setting allows it; civitai.red is asked then
+            assert c.get("/api/explore/models", params={"source": "civitai", "nsfw": True}).json()["items"] and "civitai.com/" in asked[-1]  # not allowed: the switch does nothing
             assert c.put("/api/prefs", json={"key": "comfy.explore.adult", "value": True}).status_code == 200
-            page = c.get("/api/explore/models", params={"source": "civitai"}).json()
+            assert c.get("/api/explore/options").json()["adult"]
+            assert c.get("/api/explore/models", params={"source": "civitai"}).status_code == 200 and "civitai.com/" in asked[-1] and "nsfw=false" in asked[-1]  # switch off
+            page = c.get("/api/explore/models", params={"source": "civitai", "nsfw": True}).json()
             assert "civitai.red/api/v1/models?" in asked[-1] and "nsfw=true" in asked[-1] and len(page["items"]) == 2
-            assert len(c.get("/api/explore/model", params={"source": "civitai", "id": "11"}).json()["versions"][0]["pictures"]) == 2
+            assert len(c.get("/api/explore/model", params={"source": "civitai", "id": "11", "nsfw": True}).json()["versions"][0]["pictures"]) == 2
             # downloads: a site's own file, by who may
             body = {"url": "https://civitai.com/api/download/models/111", "folder": "loras", "filename": "cafe.safetensors"}
             assert c.post("/api/explore/downloads", json=body).json()["id"] == "d1" and started[-1] == (body["url"], "loras", "cafe.safetensors")

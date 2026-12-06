@@ -36,13 +36,13 @@ function Pictures({ list, onPick, picked }: { list: Picture[]; onPick: (p: Pictu
   </button>)}</div>;
 }
 
-export function ModelDialog({ card, site, canDownload, downloads, examples, onClose }: { card: Card; site: string; canDownload: boolean; downloads: Download[]; examples: boolean; onClose: () => void }) {
-  const { data: m, error } = useModel(card.source, card.id);
+export function ModelDialog({ card, nsfw, site, canDownload, downloads, examples, onClose }: { card: Card; nsfw: boolean; site: string; canDownload: boolean; downloads: Download[]; examples: boolean; onClose: () => void }) {
+  const { data: m, error } = useModel(card.source, card.id, nsfw);
   const [vid, setVid] = useState<string | null>(null);
   const [shot, setShot] = useState<Picture | null>(null);
   useEffect(() => { setVid(null); setShot(null); }, [card.id]);
   const v = m?.versions.find(x => x.id === vid) ?? m?.versions[0];
-  const made = useExamples(card.source, v?.id ?? null, examples);
+  const made = useExamples(card.source, v?.id ?? null, examples, nsfw);
   const meta = shot?.meta;
   const settings = meta ? [meta.sampler, meta.steps != null && `${meta.steps} steps`, meta.cfg != null && `CFG ${meta.cfg}`, meta.seed != null && `seed ${meta.seed}`, meta.size].filter(Boolean).join(' · ') : '';
   return <Dialog opened onClose={onClose} size={980} title={card.name}

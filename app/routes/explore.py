@@ -13,10 +13,15 @@ from .. import schemas as S
 router = APIRouter()
 
 
-def _adult() -> bool:
-    """Adult content: root's setting; never for the guest."""
+def _allowed() -> bool:
+    """Adult content may be shown: root's setting turns on the Explorer's NSFW switch; never for the guest."""
     w = users.current()
     return bool(prefs.now().comfy.explore.adult) and not (w and w.guest)
+
+
+def _adult(nsfw: bool) -> bool:
+    """Adult content in this answer: the Explorer's switch on, where the setting allows it."""
+    return nsfw and _allowed()
 
 
 def _site(source: str) -> explore.Site:
@@ -48,7 +53,7 @@ def options():
     pair = lambda xs: [{"value": v, "label": l} for v, l in xs]
     return {"sites": [{"id": s.id, "label": s.label, "types": pair(s.types), "sorts": pair(s.sorts), "periods": pair(s.periods),
                        "bases": _bases(s), "examples": s.examples is not None, "identify": s.identify is not None} for s in explore.ALL],
-            "adult": _adult(), "can_download": users.may_download(), "can_identify": users.is_root()}
+            "adult": _allowed(), "can_download": users.may_download(), "can_identify": users.is_root()}
 
 
 def _bases(s: explore.Site) -> list[str]:
@@ -59,15 +64,15 @@ def _bases(s: explore.Site) -> list[str]:
 
 
 @router.get("/api/explore/models", response_model=S.ExplorePage)
-def browse(source: str, q: str = "", type: str = "", base: str = "", sort: str = "", period: str = "", after: str = ""):
+def browse(source: str, q: str = "", type: str = "", base: str = "", sort: str = "", period: str = "", after: str = "", nsfw: bool = False):
     s = _site(source)
-    return _ask(lambda: s.browse(q=q, type=type, base=base, sort=sort, period=period, after=after, adult=_adult()))
+    return _ask(lambda: s.browse(q=q, type=type, base=base, sort=sort, period=period, after=after, adult=_adult(nsfw)))
 
 
 @router.get("/api/explore/model", response_model=S.ExploreModel)
-def model(source: str, id: str):
+def model(source: str, id: str, nsfw: bool = False):
     s = _site(source)
-    return _ask(lambda: s.model(id, adult=_adult()))
+    return _ask(lambda: s.model(id, adult=_adult(nsfw)))
 
 
 @router.get("/api/explore/picture")
@@ -84,11 +89,11 @@ def picture(source: str, id: str):
 
 
 @router.get("/api/explore/examples", response_model=list[S.ExplorePicture])
-def examples(source: str, version: str):
+def examples(source: str, version: str, nsfw: bool = False):
     s = _site(source)
     if not s.examples:
         return []
-    return _ask(lambda: s.examples(version, adult=_adult()))
+    return _ask(lambda: s.examples(version, adult=_adult(nsfw)))
 
 
 def _identifier(source: str):
@@ -126,7 +131,7 @@ def _may() -> None:
 def download(body: DownloadIn):
     """A model file fetched into the models folder: one of a site's own files, by a user who may."""
     _may()
-    if not explore.may_fetch(body.url, _adult()):
+    if not explore.may_fetch(body.url, _allowed()):
         raise HTTPException(400, "Only files of the sites in the Explorer are downloaded here.")
     try:
         d = manager.start_download(body.url, body.folder, body.filename, sources.token_for(body.url) or None)
