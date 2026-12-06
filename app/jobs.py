@@ -28,16 +28,26 @@ def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
     auto: started by the app itself (periodic, or after tasks)."""
     if not _lock.acquire(blocking=not auto, timeout=3 if not auto else -1):
         return False
-    state.update(name=name, auto=auto, running=True, started=time.time(), finished=None, done=0, total=0, result=None, error=None)
+    # the watch (every second, nearly always finding nothing) says so only when something arrived: the state is
+    # what the page reads of the last job, and a job you started must not lose its result to an idle look
+    silent = auto and name == "watch"
+    began = time.time()
+    if not silent:
+        state.update(name=name, auto=auto, running=True, started=began, finished=None, done=0, total=0, result=None, error=None)
 
     def run():
         try:
-            state["result"] = run_now(name, settings, **kw)
+            result = run_now(name, settings, **kw)
+            if not silent:
+                state["result"] = result
+            elif result["scan"]["new"] or result["scan"]["moved"] or result["move"]:
+                state.update(name=name, auto=auto, started=began, done=0, total=0, result=result, error=None)
         except Exception as e:
-            state["error"] = repr(e)
+            state.update(name=name, auto=auto, started=began, result=None, error=repr(e))
             _log(traceback.format_exc())
         finally:
-            state.update(running=False, finished=time.time())
+            if not silent or state["started"] == began:
+                state.update(running=False, finished=time.time())
             _lock.release()
 
     threading.Thread(target=run, daemon=True, name=f"job-{name}").start()

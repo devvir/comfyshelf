@@ -200,7 +200,10 @@ def test_generate_and_preview_endpoints():
                     break
                 time.sleep(0.05)
             assert s["ok"]
-            _wait(c)  # the status call started a scan for the finished jobs
+            for _ in range(100):  # the watch (silent, every second) indexes and files what the jobs made
+                if c.post("/api/gen/plan", json=body).json()["exist"] == 3:
+                    break
+                time.sleep(0.1)
             assert c.post("/api/gen/plan", json=body).json()["exist"] == 3
             pv = c.get("/api/comfy/preview")
             assert pv.status_code == 200 and pv.headers["content-type"] == "image/png" and pv.headers["x-refresh-ms"] == "1000"
@@ -270,7 +273,7 @@ def _enhance(c, fc, it):
         if c.get("/api/comfy/status").json()["ours"] == 0:
             break
         time.sleep(0.05)
-    _wait(c)
+    c.post("/api/jobs/watch"); _wait(c)  # what the jobs made, indexed and filed (the app's own watch says nothing)
     made = c.get("/api/images", params={"prompt": [it["prompt_hash"]], "sort": "new"}).json()["items"]
     assert any(c.get(f"/api/images/{x['id']}").json().get("denoise") == 0.3 for x in made)  # the result files under the same prompt
 
@@ -280,7 +283,7 @@ def _idle(c):
         if c.get("/api/comfy/status").json()["ours"] == 0:
             break
         time.sleep(0.05)
-    _wait(c)
+    c.post("/api/jobs/watch"); _wait(c)  # what the jobs made, indexed and filed
 
 
 def _auto(c, fc, it):
