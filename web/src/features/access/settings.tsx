@@ -57,7 +57,8 @@ function Reach({ has }: { has: boolean }) {
     <FormSection title="Where from" labelWidth={200}>
       <FormRow label="Reach" hint={busy ? 'Applying...' : error ? errorText(error) : undefined}>
         <Dropdown w={220} value={data?.level || 'local'} onChange={v => v && set(v)} data={LEVELS} disabled={!data || busy} aria-label="Reach" /></FormRow>
-      {data?.level !== 'local' && data?.address && <FormRow label="Address"><Code>{data.address}</Code></FormRow>}
+      {data?.level !== 'local' && data?.address && <FormRow label="On your network"><Code>{data.address}</Code></FormRow>}
+      {data?.level === 'everywhere' && <FormRow label="From outside"><Hint>Your router's or tunnel's address, to port {data.address?.split(':').pop() || '8865'}</Hint></FormRow>}
       {!has && <FormRow label=""><Hint>Other devices need root to have a password.</Hint></FormRow>}
     </FormSection>
     {data?.level === 'everywhere' && <FormSection title="Guest" labelWidth={200}>

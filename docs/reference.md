@@ -136,7 +136,9 @@ page asks to sign in, and the API answers nothing else without the session (30 d
 user out everywhere). Forgot root's password: `./shelf password` removes it.
 
 **Reach** (Settings > Access, root): this machine only, the local network, or everywhere. Beyond this machine root
-needs a password. The page's address is shown; "the local network" also refuses requests from public addresses.
+needs a password. The page's address on your network is shown; "the local network" also refuses requests from
+public addresses. "Everywhere" accepts them, but ComfyShelf does not open your router: reaching it from outside
+takes a port forwarded to this machine, or a tunnel, and the address is the one that gives you.
 
 ### Users and spaces
 
