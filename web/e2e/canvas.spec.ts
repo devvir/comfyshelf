@@ -623,6 +623,23 @@ test('links as in ComfyUI: the dot in the middle, letting go on a node or on emp
   await drag(db.x + db.width / 2, db.y + db.height / 2);
   await expect(page.locator(`.react-flow__edge[aria-label="Edge from ${await latent.getAttribute('data-id')} to ${await decode.getAttribute('data-id')}"]`)).toHaveCount(1);
   await expect(edges).toHaveCount(e0 + 1);   // it took the place of the link that was there
+
+  // from an input let go on empty canvas: nodes that give it; the one picked feeds the input
+  const vb2 = (await vaeIn.boundingBox())!, reroutes = page.locator('.react-flow__node-reroute');
+  await page.mouse.move(vb2.x + vb2.width / 2, vb2.y + vb2.height / 2); await page.mouse.down();
+  await page.mouse.move(vb2.x - 80, pane.y + pane.height - 80, { steps: 4 }); await page.mouse.move(vb2.x - 120, pane.y + pane.height - 60, { steps: 4 }); await page.mouse.up();
+  await expect(menu.getByText('Search...', { exact: true })).toBeVisible();
+  await expect(menu.getByText('Empty Latent Image', { exact: true })).toHaveCount(0);   // it gives no VAE
+  const r0 = await reroutes.count();
+  await menu.getByText('Add reroute', { exact: true }).click();
+  await expect(reroutes).toHaveCount(r0 + 1);
+  await expect(edges).toHaveCount(e0 + 1);   // the reroute now feeds vae, in place of the link that was there
+
+  // a middle click on a socket: a reroute beside it, linked
+  const ob2 = (await out.boundingBox())!;
+  await page.mouse.click(ob2.x + ob2.width / 2, ob2.y + ob2.height / 2, { button: 'middle' });
+  await expect(reroutes).toHaveCount(r0 + 2);
+  await expect(edges).toHaveCount(e0 + 2);
 });
 
 test('a bar over the selected nodes, as ComfyUI\'s: delete, color, group, convert, bypass, run the selected outputs, more', async ({ page }) => {

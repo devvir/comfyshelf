@@ -8,6 +8,7 @@ import { persist } from 'zustand/middleware';
 import type { components } from '../../api/schema';
 import { empty, floor, type Workflow } from './doc';
 import { graphAt, highest, withGraph } from './subgraph';
+import type { From, To } from './adding';
 
 export type CanvasRun = components['schemas']['CanvasRun'];
 
@@ -34,7 +35,7 @@ export interface CanvasState {
   path: number[];           // the subgraph shown: instance ids from the workflow down ([]: the workflow)
   picked: number[];         // selected node ids (in the graph shown)
   run: { pid: string; state: CanvasRun | null; at?: number; of?: number } | null;  // at, of: this run of a batch (1-based), how many
-  search: { x: number; y: number; from?: { node: number; slot: number; type: string } } | null;  // adding a node
+  search: { x: number; y: number; from?: From; to?: To } | null;  // adding a node
   templates: boolean;       // the templates window is open
   needs: number;            // counts openings that should offer what's missing at once (a template)
   count: number;            // runs per Run

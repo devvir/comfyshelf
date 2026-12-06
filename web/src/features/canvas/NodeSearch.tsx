@@ -9,6 +9,8 @@ import { canvas, useCanvas } from './store';
 import { addNode, VIRTUAL } from './adding';
 import s from './Canvas.module.css';
 
+const outputsOf = (d: NodeDef) => (Array.isArray(d.output) ? d.output : []).map(String);
+
 
 function score(d: NodeDef, words: string[]): number {
   const name = d.name.toLowerCase(), disp = (d.display_name ?? '').toLowerCase(), all = `${name} ${disp} ${(d.category ?? '').toLowerCase()}`;
@@ -31,8 +33,9 @@ export function NodeSearch() {
   }, [wf, path]);
   const defs = useMemo(() => [...subs, ...Object.values((data?.nodes ?? {}) as unknown as Record<string, NodeDef>), ...VIRTUAL], [data, subs]);
   const list = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean), from = at?.from;
-    return defs.filter(d => !from || inputSpecs(d).some(([, sp]) => fits(specType(sp), from.type)) || (d.name === 'Reroute'))
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean), from = at?.from, to = at?.to;
+    return defs.filter(d => d.name === 'Reroute' || (!from || inputSpecs(d).some(([, sp]) => fits(specType(sp), from.type)))
+      && (!to || outputsOf(d).some(o => fits(o, to.type))))
       .map(d => [d, score(d, words)] as const).filter(([, sc]) => sc >= 0)
       .sort((a, b) => b[1] - a[1] || (a[0].display_name ?? a[0].name).localeCompare(b[0].display_name ?? b[0].name))
       .slice(0, 60).map(([d]) => d);
@@ -45,7 +48,7 @@ export function NodeSearch() {
     close();
   };
 
-  return <Dialog opened={!!at} onClose={close} title={at?.from ? `Add a node for ${at.from.type}` : 'Add a node'} size={520}>
+  return <Dialog opened={!!at} onClose={close} title={at?.from ? `Add a node for ${at.from.type}` : at?.to ? `Add a node giving ${at.to.type}` : 'Add a node'} size={520}>
     <TextField data-autofocus placeholder="Search nodes" value={q} onChange={v => { setQ(v); setI(0); }}
       onKeyDown={e => {
         if (e.key === 'ArrowDown') { e.preventDefault(); setI(x => Math.min(list.length - 1, x + 1)); }

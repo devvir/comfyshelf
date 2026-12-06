@@ -14,7 +14,7 @@ import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabS
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, xy, type NodeDef, type Workflow } from './doc';
 import { clearWorkflow, close, closeTabs, deleteSaved, download, duplicateTab, openFile, openImage, openNew, openSaved, pickFile, rename, run, save, saveAs, saveAsTemplate, stop } from './actions';
 import { addGroupAt, alignNodes, canPaste, convertToSubgraph, copyNodes, deleteNodes, drawn, duplicate, groupMenu, groupNodes, leave, nodeMenu, pasteNodes, targets, toggleFlag, toggleMode } from './menus';
-import { addMenu, addNode, VIRTUAL } from './adding';
+import { addMenu, addNode, VIRTUAL, type From, type To } from './adding';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
 import { LinkEdge } from './Link';
@@ -215,20 +215,49 @@ function Flow() {
       }
       return;
     }
-    if (!fromOut) return;
-    const slot = +(st.fromHandle.id ?? 'out:0').slice(4), type = String(outputType(g, st.fromNode.id, `out:${slot}`) ?? '*');
-    const from = { node: +st.fromNode.id, slot, type }, search = () => canvas().set({ search: { x: at.x, y: at.y, from } });
+    // on empty canvas: from an output, nodes that take it; from an input, nodes that give it (ComfyUI's release menu)
+    let from: From | undefined, to: To | undefined, type: string;
+    if (fromOut) {
+      const slot = +(st.fromHandle.id ?? 'out:0').slice(4);
+      type = String(outputType(g, st.fromNode.id, `out:${slot}`) ?? '*');
+      from = { node: +st.fromNode.id, slot, type };
+    } else {
+      const node = g.nodes.find(n => String(n.id) === st.fromNode!.id);
+      type = String(inputType(g, defs, st.fromNode.id, st.fromHandle.id ?? '') ?? '*');
+      to = { node: +st.fromNode.id, input: (st.fromHandle.id ?? '').slice(3), type, def: node && defs?.[node.type] };
+    }
+    const search = () => canvas().set({ search: { x: at.x, y: at.y, from, to } });
     if (e.shiftKey) { search(); return; }
     const widgets = (info?.widgets ?? {}) as Record<string, CanvasWidget[]>;
-    const takers = Object.values(defs ?? {}).filter(d => inputSpecs(d).some(([, sp]) => fits(specType(sp), type)))
+    const fitting = (d: NodeDef) => fromOut ? inputSpecs(d).some(([, sp]) => fits(specType(sp), type))
+      : (Array.isArray(d.output) ? d.output : []).some(o => o !== '*' && fits(o, type));
+    const near = Object.values(defs ?? {}).filter(fitting)
       .sort((a, b) => Number(!!a.category?.includes('/')) - Number(!!b.category?.includes('/')) || (a.display_name ?? a.name).localeCompare(b.display_name ?? b.name)).slice(0, 8);
     showMenu(p.clientX, p.clientY, [
       { label: 'Search...', title: 'Shift', run: search },
-      ...(takers.length ? ['-' as const, ...takers.map(d => ({ label: d.display_name ?? d.name, run: () => addNode(d, { ...at, from }, widgets) }))] : []),
+      ...(near.length ? ['-' as const, ...near.map(d => ({ label: d.display_name ?? d.name, run: () => addNode(d, { ...at, from, to }, widgets) }))] : []),
       '-',
-      { label: 'Add reroute', run: () => addNode(VIRTUAL.find(v => v.name === 'Reroute')!, { ...at, from }, widgets) },
+      { label: 'Add reroute', run: () => addNode(VIRTUAL.find(v => v.name === 'Reroute')!, { x: fromOut ? at.x : at.x - 26, y: at.y, from, to }, widgets) },
     ]);
   }, [rf, defs, info]);
+
+  /** A middle click on a socket: a reroute beside it, linked to it (ComfyUI's Comfy.Node.MiddleClickRerouteNode). */
+  const onAuxClick = (e: React.MouseEvent) => {
+    const h = e.button === 1 ? (e.target as Element).closest('.react-flow__handle') : null;
+    const node = h?.getAttribute('data-nodeid'), id = h?.getAttribute('data-handleid');
+    if (!h || !node || !/^\d+$/.test(node) || !id || id.endsWith(':new')) return;
+    e.preventDefault();
+    const g = graph(), n = g.nodes.find(x => String(x.id) === node), box = rf.getNode(node);
+    if (!n || !box || n.flags?.collapsed) return;
+    const y = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }).y - 8, width = box.measured?.width ?? 300;
+    const reroute = VIRTUAL.find(v => v.name === 'Reroute')!, widgets = (info?.widgets ?? {}) as Record<string, CanvasWidget[]>;
+    if (id.startsWith('out:')) {
+      const slot = +id.slice(4);
+      addNode(reroute, { x: box.position.x + width + 30, y, from: { node: n.id, slot, type: String(n.outputs?.[slot]?.type ?? '*') } }, widgets);
+    } else {
+      addNode(reroute, { x: box.position.x - 30 - 26, y, to: { node: n.id, input: id.slice(3), type: String(inputType(g, defs, node, id) ?? '*'), def: defs?.[n.type] } }, widgets);
+    }
+  };
 
   // ---- dropping files and gallery images
   const onDrop = (e: React.DragEvent) => {
@@ -238,7 +267,7 @@ function Flow() {
     if (f) void openFile(f); else if (img) void openImage(+img[1]);
   };
 
-  return <div ref={wrap} className={`${s.flow} ${linking ? s.linking : ''}`} onDragOver={e => e.preventDefault()} onDrop={onDrop}
+  return <div ref={wrap} className={`${s.flow} ${linking ? s.linking : ''}`} onDragOver={e => e.preventDefault()} onDrop={onDrop} onAuxClick={onAuxClick}
     onFocus={e => setTyping(inField(e.target))} onBlur={e => setTyping(inField(e.relatedTarget))}
     onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); pointer = [p.x, p.y]; }}
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>

@@ -124,10 +124,14 @@ collection and tags. A workflow opened from an image starts with that image's co
 **Menus.** A right click opens the menu of what is under the pointer: a node, a group, a link's middle dot, or
 the empty canvas (Add node by category, Add group, Paste). Selected nodes also get a bar above them: delete,
 color, align, group, convert to a subgraph, bypass, run the selected outputs, and the rest of the node's menu.
+A node that shows a picture adds Open image, Copy image and Save image to its menu.
 
 **Links.** Let a link go on a node and it joins the node's first matching input. Let it go on empty canvas and a
-menu offers a search, nodes that take it, and a reroute; with Shift held, the search opens at once. Deleting a
-node in a chain keeps the chain linked where the types match.
+menu offers a search, a few fitting nodes, and a reroute. Dragged from an output, the nodes listed take it. Dragged
+from an input, the nodes listed give it. With Shift held, the search opens at once.
+
+A middle click on a socket adds a reroute beside it, already linked. Deleting a node in a chain keeps the chain
+linked where the types match.
 
 **Numbers.** Drag across a number to change it, or use − and +. Click it to type; a sum such as `512*2` is
 worked out.
