@@ -79,15 +79,18 @@ jobs:
           for i in $(seq 120); do curl -sf $engine/system_stats > /dev/null && break; sleep 2; done
           curl -sf $engine/object_info > object_info.json
           python3 -c "import json; d = json.load(open('object_info.json')); assert {'KSampler', 'SaveImage', 'FaceDetailer', 'UltralyticsDetectorProvider'} <= set(d), sorted(d)[:20]"
-          curl -sf -X POST $engine/prompt -H 'Content-Type: application/json' \
+          pid=$(curl -sf -X POST $engine/prompt -H 'Content-Type: application/json' \
             -d '{"prompt": {"1": {"class_type": "EmptyImage", "inputs": {"width": 64, "height": 64, "batch_size": 1, "color": 255}},
-                            "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "ci"}}}}'
-          for i in $(seq 60); do ls output/ci_*.png 2> /dev/null && break; sleep 2; done
-          ls output/ci_*.png
-      - name: The engine keeps its queue (the Queue Manager pack, its database with the engine's data)
+                            "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "ci"}}}}' | python3 -c "import json, sys; print(json.load(sys.stdin)['prompt_id'])")
+          # the engine saves into output/.staging, and ComfyShelf files what lands there: ask the engine what it made
+          for i in $(seq 60); do curl -sf $engine/history/$pid | grep -q '"filename": *"ci_' && break; sleep 2; done
+          curl -sf $engine/history/$pid | grep -q '"filename": *"ci_'
+      - name: The queue is ComfyShelf's own (no Queue Manager pack in the engine)
         run: |
-          curl -sf http://127.0.0.1:8288/queue_manager/version
-          test -d .shelf/queue-manager
+          web=http://127.0.0.1:8865
+          for i in $(seq 90); do curl -sf $web/api/queue > /tmp/queue.json && break; sleep 2; done
+          python3 -c "import json; d = json.load(open('/tmp/queue.json')); assert 'pending' in d and 'paused' in d, d"
+          ! curl -sf http://127.0.0.1:8288/queue_manager/version
       - name: A task queued elsewhere (as ComfyUI's page would) is followed live here too (engine/comfyshelf_live)
         run: |
           engine=http://127.0.0.1:8288 web=http://127.0.0.1:8865
@@ -162,15 +165,19 @@ jobs:
           curl -sf -X POST $web/api/manager/engine/start && wait
           for i in $(seq 60); do curl -sf $engine/system_stats > /dev/null && break; sleep 2; done
           curl -sf $engine/system_stats > /dev/null
-      - name: Other devices let in from the page, and out again (the builder sets WEB_HOST and restarts the page)
+      - name: The page's reach set from the page, and back (root needs a password first; the builder sets WEB_HOST and restarts the page)
         run: |
-          web=http://127.0.0.1:8865 ip=$(hostname -I | awk '{print $1}')
-          wait() { for i in $(seq 60); do curl -sf $web/api/manager/build > /tmp/b.json && grep -q '"running":false' /tmp/b.json && break; sleep 2; done; }
+          web=http://127.0.0.1:8865 ip=$(hostname -I | awk '{print $1}') jar=/tmp/jar
+          wait() { for i in $(seq 60); do curl -sf -b $jar $web/api/manager/build > /tmp/b.json && grep -q '"running":false' /tmp/b.json && break; sleep 2; done; }
           ! curl -sf --max-time 3 http://$ip:8865/api/access
-          curl -sf -X PUT $web/api/access/remote -H 'content-type: application/json' -d '{"on": true}' && sleep 3 && wait
+          ! curl -sf -X PUT $web/api/access/reach -H 'content-type: application/json' -d '{"level": "lan"}'   # no password: refused
+          curl -sf -c $jar -X PUT $web/api/access/password -H 'content-type: application/json' -d '{"password": "ci-password"}'
+          ! curl -sf $web/api/jobs > /dev/null   # without the session: sign in
+          curl -sf -b $jar -X PUT $web/api/access/reach -H 'content-type: application/json' -d '{"level": "lan"}' && sleep 3 && wait
           for i in $(seq 30); do curl -sf --max-time 3 http://$ip:8865/api/access && break; sleep 2; done
-          curl -sf $web/api/access/remote | grep -q '"on":true'
-          curl -sf -X PUT $web/api/access/remote -H 'content-type: application/json' -d '{"on": false}' && sleep 3 && wait
+          curl -sf -b $jar $web/api/access/reach | tee /tmp/reach.json | grep -q '"level":"lan"'
+          grep -q "\"address\":\"http://$ip:8865\"" /tmp/reach.json   # this machine's address on its network
+          curl -sf -b $jar -X PUT $web/api/access/reach -H 'content-type: application/json' -d '{"level": "local"}' && sleep 3 && wait
           for i in $(seq 30); do curl -sf $web/api/access > /dev/null && break; sleep 2; done
           ! curl -sf --max-time 3 http://$ip:8865/api/access
       - uses: actions/upload-artifact@v4

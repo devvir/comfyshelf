@@ -5,4 +5,4 @@
   background: var(--cs-gloss), rgba(42, 33, 18, .92); backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(0, 0, 0, .6), var(--cs-hi);
 }
 
-@media (max-width: 48em) { .bar { left: 8px; right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); transform: none; max-width: none; justify-content: center; } }  /* above the tab bar, across */
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .bar { left: 8px; right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); transform: none; max-width: none; justify-content: center; } }  /* above the tab bar, across */

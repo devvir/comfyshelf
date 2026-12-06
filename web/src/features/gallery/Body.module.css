@@ -14,4 +14,4 @@
 .matrix tbody tr:nth-child(odd) > td, .matrix tbody tr:nth-child(odd) > th.r { background: #12161c; }
 .cell { display: grid; gap: 6px; width: var(--thumb); }
 
-@media (max-width: 48em) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .grid[data-stacks] { gap: 14px 16px; } }  /* a phone: two across, whatever the size */
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .grid[data-stacks] { gap: 14px 16px; } }  /* a phone: two across, whatever the size */

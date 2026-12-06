@@ -279,3 +279,21 @@ def test_a_retired_pack_leaves_your_list(project):
     said, _, _ = run(project)
     packs = (p / ".shelf" / "engine" / "packs.txt").read_text()
     assert "x/Keep abc" in packs and "queue_manager" not in packs and "no longer needed" in said
+
+
+def test_dev_mode_holds_for_later_commands(project):
+    """./shelf dev mounts the code live (compose.dev.yml); a later command that recreates a container (the page,
+    when its reach changes) keeps it so, until ./shelf puts the built images back."""
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True)
+    seen = p / "docker.log"
+    (Path(path.split(":")[0]) / "docker").write_text(f'#!/bin/sh\necho "$COMPOSE_FILE|$*" >> {seen}\nexit 0\n')
+    go = lambda *a: subprocess.run(["sh", "shelf", *a], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)}, capture_output=True, text=True, timeout=60)
+    last = lambda what: [l for l in seen.read_text().splitlines() if what in l][-1].split("|")[0]
+    go("dev", "-d")
+    assert last("compose up -d --build").endswith(":compose.dev.yml")
+    go("remote", "on")
+    assert last("--no-deps web").endswith(":compose.dev.yml")  # still the live page
+    go("-d")
+    go("remote", "off")
+    assert "compose.dev.yml" not in last("--no-deps web")

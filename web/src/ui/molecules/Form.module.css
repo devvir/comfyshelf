@@ -7,7 +7,7 @@
 .action { height: 36px; display: flex; align-items: center; }
 .hint { grid-column: 2; margin-top: -6px; min-height: 1.3em; }
 .full { grid-column: 1 / -1; }
-@media (max-width: 48em) {
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) {
   .grid { grid-template-columns: minmax(0, 1fr); }
   .label { min-height: 0; padding-top: 4px; }
   .hint { grid-column: 1; }

@@ -6,4 +6,4 @@
 .flushView > .tools { flex: none; }
 .flushBody { flex: 1; min-height: 0; position: relative; }
 
-@media (max-width: 48em) { .tools { flex-wrap: wrap !important; gap: 6px !important; padding: 6px 8px; } .body { padding: 10px 8px 80px; } }  /* a phone: the toolbar wraps */
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .tools { flex-wrap: wrap !important; gap: 6px !important; padding: 6px 8px; } .body { padding: 10px 8px 80px; } }  /* a phone: the toolbar wraps */

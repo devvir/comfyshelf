@@ -34,7 +34,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
   const [zoomed, setZoomed] = useState(false);
   const [panning, setPanning] = useState(false);
   const [slide, setSlide] = useState<Slide | null>(null);  // the image following a finger, or sliding home after it
-  const slideT = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const slideT = useRef<ReturnType<typeof setTimeout>>(undefined), owed = useRef<'left' | 'right' | null>(null);  // a swipe taken, not yet reported
   useEffect(() => () => clearTimeout(slideT.current), []);
   // taken: the neighbour's layer stays in the middle, over the image, until the image itself has become it and is
   // ready to paint; then the layer fades off it (the same picture under it: nothing flashes)
@@ -118,7 +118,8 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
     clearTimeout(slideT.current);
     if (take) {
       setSlide({ dx: to === 'left' ? -width : width, settle: true, taken: to, from: src });
-      slideT.current = setTimeout(() => { onSwipe(to); slideT.current = setTimeout(() => setSlide(null), 2000); }, SLIDE_MS);  // (at the latest: an image that never loads)
+      owed.current = to;
+      slideT.current = setTimeout(() => { owed.current = null; onSwipe(to); slideT.current = setTimeout(() => setSlide(null), 2000); }, SLIDE_MS);  // (at the latest: an image that never loads)
     } else {
       setSlide({ dx: 0, settle: true });
       slideT.current = setTimeout(() => setSlide(null), SLIDE_MS);
@@ -136,8 +137,13 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         if (z.current.s === 1 && e.pointerType === 'mouse') return;  // nothing to pan; leaves clicks and double-clicks alone
         e.preventDefault();
         // a swipe: one finger, at the natural size; a second finger or a zoom calls it off
-        if (slide && !slide.taken) { clearTimeout(slideT.current); setSlide(null); }  // caught on its way back: a new start
-        sweep.current = !pts.current.size && z.current.s === 1 && e.pointerType !== 'mouse' && !slide?.taken ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+        if (slide) {  // touched again while it settles: that one is done now (reported, if it was taken), and this is a new start
+          clearTimeout(slideT.current);
+          const to = owed.current; owed.current = null;
+          if (to) onSwipe?.(to);
+          setSlide(null);
+        }
+        sweep.current = !pts.current.size && z.current.s === 1 && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
         pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         e.currentTarget.setPointerCapture(e.pointerId);
         setPanning(true);

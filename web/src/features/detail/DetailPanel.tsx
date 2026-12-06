@@ -9,7 +9,7 @@ import { num, dateTime, shortHash } from '../../lib/format';
 import { useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
-  AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Tag, TextBlock, Zoomable, clamp, copy, toast, usePhone,
+  AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Tag, TextBlock, Zoomable, clamp, copy, isPhone, toast, usePhone,
   toastError, type KeyValue,
 } from '../../ui';
 import { axisLabel } from '../../lib/compare';
@@ -160,7 +160,7 @@ export function DetailPanel() {
   // the live preview sits left of the panel while it is open, so it never covers its buttons
   useEffect(() => {
     const el = panel.current;
-    const dock = () => document.documentElement.style.setProperty('--dright', target && el && innerWidth > 800 ? el.offsetWidth + 'px' : '0px');
+    const dock = () => document.documentElement.style.setProperty('--dright', target && el && !isPhone() ? el.offsetWidth + 'px' : '0px');
     dock();
     if (!el) return;
     const ro = new ResizeObserver(dock); ro.observe(el);

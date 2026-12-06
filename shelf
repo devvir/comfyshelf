@@ -26,7 +26,13 @@ die() { say "$*" >&2; exit 1; }
 
 command -v docker > /dev/null || die "ComfyShelf runs in Docker: install it first (https://docs.docker.com/engine/install/)."
 docker compose version > /dev/null 2>&1 || die "Docker's compose plugin is missing: https://docs.docker.com/compose/install/linux/"
-dc() { docker compose "$@"; }
+dc() {  # development (./shelf dev, remembered in .env) holds for every later command too: one that recreates a
+        # container (the page, when its reach changes) must not put the built image back
+  if [ "$(sed -n 's/^SHELF_DEV=//p' .env 2>/dev/null)" = 1 ]; then
+    cf=$(sed -n 's/^COMPOSE_FILE=//p' .env)
+    COMPOSE_FILE="${cf:-docker-compose.yml}:compose.dev.yml" docker compose "$@"
+  else docker compose "$@"; fi
+}
 
 MODEL_FOLDERS="checkpoints loras vae embeddings text_encoders diffusion_models clip_vision controlnet upscale_models"
 
@@ -183,7 +189,7 @@ lan() {  # this machine's address on its network (its name when it has none): ot
 
 up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, which stops it
   setup
-  if [ "$DEV" = 1 ]; then cf=$(port COMPOSE_FILE); export COMPOSE_FILE="${cf:-docker-compose.yml}:compose.dev.yml"; fi   # the code mounted live
+  setenv SHELF_DEV "${DEV:-0}"   # ./shelf dev: the code mounted live (compose.dev.yml, added by dc); ./shelf: the built images
   dc up -d --build --remove-orphans
   built
   address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && lan || echo localhost):$(port PORT)"
