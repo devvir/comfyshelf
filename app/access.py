@@ -135,3 +135,23 @@ def resolve(token: str | None) -> users.Who | None:
 
 def open_path(path: str) -> bool:
     return any(path == p or path.startswith(p + "/") for p in OPEN_PATHS)
+
+
+UNSAFE = ("POST", "PUT", "PATCH", "DELETE")
+
+
+def from_elsewhere(method: str, headers) -> bool:
+    """A request that changes something, sent by a page of another site (or another port of this one): refused,
+    so a page visited in the same browser cannot act here (while root has no password, it would act as root).
+    The browser says where a request comes from (Sec-Fetch-Site); without that, its Origin against the address."""
+    if method not in UNSAFE:
+        return False
+    site = headers.get("sec-fetch-site")
+    if site:
+        return site not in ("same-origin", "none")
+    origin = headers.get("origin")
+    if not origin or origin == "null":
+        return bool(origin)
+    from urllib.parse import urlparse
+    here = headers.get("x-forwarded-host") or headers.get("host") or ""
+    return urlparse(origin).netloc.lower() != here.lower()

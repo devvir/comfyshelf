@@ -168,6 +168,8 @@ def _installed(data: bytes) -> dict:
 async def install(request: Request):
     """A module from its .zip (the request's body), root's to install: its code runs in the app."""
     _root()
+    if request.headers.get("content-type", "").split(";")[0].strip() not in ("application/zip", "application/x-zip-compressed", "application/octet-stream"):
+        raise HTTPException(415, "A module is sent as a .zip file.")
     return _installed(await request.body())
 
 

@@ -1500,6 +1500,10 @@ def test_modules_installed_by_root():
         assert post(_module_zip("portrait")).json() == {"id": "portrait"}
         assert post(_module_zip("palette", inside=True)).json() == {"id": "palette"}
         assert post(b"nope").status_code == 400 and "zip" in post(b"nope").json()["detail"]
+        # a page of another site cannot install one, nor send one as plain text
+        evil = c.post("/api/attributes/modules/install", content=_module_zip("portrait"), headers={"content-type": "text/plain", "origin": "https://evil.example"})
+        assert evil.status_code == 403
+        assert c.post("/api/attributes/modules/install", content=_module_zip("portrait"), headers={"content-type": "text/plain"}).status_code == 415
         o = c.get("/api/attributes").json()
         mods = {m["id"]: m for m in o["modules"]}
         assert mods["portrait"]["installed"] and mods["portrait"]["version"] == "1.0" and mods["portrait"]["page"] is None

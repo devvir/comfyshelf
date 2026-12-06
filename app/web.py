@@ -36,6 +36,8 @@ async def signed_in(request, call_next):
     from . import access, users
     if not access.reachable(access.client_ip(request.headers, request.client.host if request.client else None)):
         return JSONResponse({"detail": "ComfyShelf is not open to this network"}, status_code=403)
+    if access.from_elsewhere(request.method, request.headers):
+        return JSONResponse({"detail": "Another site cannot make changes here."}, status_code=403)
     w = access.resolve(request.cookies.get(access.COOKIE))
     if not w and not access.open_path(request.url.path):
         return JSONResponse({"detail": "sign in"}, status_code=401)

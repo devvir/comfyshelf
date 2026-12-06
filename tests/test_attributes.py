@@ -78,3 +78,14 @@ def test_stars_move_to_each_space_with_the_image(tmp_path):
     db.migrate(c)
     stars = lambda p, s: storage.image_values(c, "stars", p, s)
     assert (stars(0, "a"), stars(3, "a"), stars(3, "b"), stars(0, "b"), stars(0, "gone")) == ([4], [4], [2], None, [5])
+
+
+def test_a_page_of_another_site_cannot_make_changes():
+    """While root has no password every request is root's: a page of another site must not be able to act here."""
+    from app.access import from_elsewhere
+    assert from_elsewhere("POST", {"sec-fetch-site": "cross-site"}) and from_elsewhere("POST", {"sec-fetch-site": "same-site"})
+    assert not from_elsewhere("POST", {"sec-fetch-site": "same-origin"}) and not from_elsewhere("GET", {"sec-fetch-site": "cross-site"})
+    assert from_elsewhere("POST", {"origin": "https://evil.example", "host": "localhost:8865"})
+    assert not from_elsewhere("POST", {"origin": "http://localhost:8865", "host": "localhost:8865"})
+    assert not from_elsewhere("DELETE", {})  # no browser: the command line, the tests
+    assert from_elsewhere("PUT", {"origin": "null"})
