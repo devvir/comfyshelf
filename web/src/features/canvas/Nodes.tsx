@@ -67,12 +67,25 @@ function Progress({ id }: { id: number }) {
   return p ? <><div className={s.progress}><div style={{ width: `${100 * p.value / p.max}%` }} /></div><LivePreview step={p.value} /></> : null;
 }
 
+/** A node's title bar. A double click on the title's text renames it there; elsewhere on the bar it collapses or
+ * expands the node (so does the dot at its start). */
 function Head({ n, title, missing }: { n: WfNode; title: string; missing?: boolean }) {
   const shut = !!n.flags?.collapsed;
-  return <header className={s.head} onDoubleClick={e => { if (!(e.target as Element).closest('button')) toggleFlag([n.id], 'collapsed'); }}>
+  const [naming, setNaming] = useState(false);
+  const named = (t: string) => {
+    setNaming(false);
+    const v = t.trim();
+    if (v && v !== title) edit(w => setNode(w, n.id, { title: v }));
+  };
+  return <header className={s.head} onDoubleClick={e => { if (!(e.target as Element).closest('button, input, [data-title]')) toggleFlag([n.id], 'collapsed'); }}>
     <button type="button" className={`nodrag ${s.fold}`} data-shut={shut || undefined} aria-label={shut ? 'Expand' : 'Collapse'} title={shut ? 'Expand' : 'Collapse'}
       onClick={() => toggleFlag([n.id], 'collapsed')} />
-    <span className={s.title} title={n.type}>{title}</span>
+    {naming
+      ? <input className={`nodrag ${s.titleEdit}`} aria-label="Title" defaultValue={title} autoFocus onFocus={e => e.currentTarget.select()}
+          onBlur={e => named(e.currentTarget.value)}
+          onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') named(e.currentTarget.value); if (e.key === 'Escape') setNaming(false); }} />
+      : <span className={s.title} data-title title={n.type} onDoubleClick={() => setNaming(true)}>{title}</span>}
+    <span className={s.spring} />
     {missing && <span className="warn" title="This node is not installed">⚠</span>}
     {n.mode === MUTED && <span className={s.badge}>muted</span>}
     {n.mode === BYPASSED && <span className={s.badge}>bypass</span>}

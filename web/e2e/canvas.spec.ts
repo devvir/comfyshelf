@@ -348,7 +348,8 @@ test('Ctrl and a drag over the canvas selects the nodes the box touches', async 
 test("ComfyUI's canvas keys and gestures: collapse, pin, Alt+drag copies, a prompt's weights", async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
   await page.getByRole('menu').getByText('Open in canvas').click();
-  const save = nodes(page).filter({ hasText: 'Save Image' }).first();
+  const saveId = await nodes(page).filter({ hasText: 'Save Image' }).first().getAttribute('data-id');
+  const save = page.locator(`.react-flow__node[data-id="${saveId}"]`);   // the node itself, whatever its title
   await expect(save).toBeVisible();
   const count = await nodes(page).count();
 
@@ -369,9 +370,15 @@ test("ComfyUI's canvas keys and gestures: collapse, pin, Alt+drag copies, a prom
   await expect(save.getByLabel('collection')).toBeVisible();
   await save.getByRole('button', { name: 'Collapse' }).click();
   await expect(save.getByLabel('collection')).toBeHidden();
-  await save.locator('header span').first().dblclick();   // a double click on its title, too
+  const beside = save.locator('header [class*="spring"]');
+  await beside.dblclick();   // a double click on its bar, beside the title: expanded
   await expect(save.getByLabel('collection')).toBeVisible();
-  await save.locator('header span').first().dblclick();
+  await save.locator('[data-title]').dblclick();                       // on the title's text: renamed there
+  await page.keyboard.type('Keeper');
+  await page.keyboard.press('Enter');
+  await expect(save.locator('[data-title]')).toHaveText('Keeper');
+  await expect(save.getByLabel('collection')).toBeVisible();          // and not collapsed by it
+  await beside.dblclick();
   await expect(save.getByLabel('collection')).toBeHidden();
   const edges = await page.locator('.react-flow__edge').count();
   await save.click({ position: { x: 30, y: 10 } });
@@ -395,7 +402,7 @@ test("ComfyUI's canvas keys and gestures: collapse, pin, Alt+drag copies, a prom
   await page.mouse.move(b.x + 30, b.y + 10); await page.mouse.down(); await page.mouse.move(b.x + 40, b.y + 60, { steps: 4 }); await page.mouse.move(b.x + 30, b.y + b.height + 60, { steps: 4 }); await page.mouse.up();
   await page.keyboard.up('Alt');
   await expect(nodes(page)).toHaveCount(count + 1);
-  await expect(nodes(page).filter({ hasText: 'Save Image' })).toHaveCount(2);
+  await expect(nodes(page).filter({ hasText: 'Keeper' })).toHaveCount(2);
   expect(Math.abs((await save.boundingBox())!.y - b.y)).toBeLessThan(2);
 
   // Ctrl+Up on a prompt's selected words: they weigh more
