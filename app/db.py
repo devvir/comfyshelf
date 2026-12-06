@@ -164,7 +164,8 @@ CREATE TABLE IF NOT EXISTS users (   -- who may sign in (users.py): root (the ow
   key         TEXT NOT NULL,                  -- signs this user's sessions; a new one signs everyone out
   must_set    INTEGER NOT NULL DEFAULT 0,     -- a password given by root: the user sets their own first
   disabled    INTEGER NOT NULL DEFAULT 0,
-  created_at  REAL
+  created_at  REAL,
+  can_download INTEGER NOT NULL DEFAULT 0     -- may download models (root always may, the guest never: users.py)
 );
 CREATE TABLE IF NOT EXISTS profiles (   -- the spaces images live in: a folder under output/ each
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -335,7 +336,13 @@ def _m7_labels_per_space(c: sqlite3.Connection) -> None:
     c.execute("DROP TABLE image_labels_old")
 
 
-MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space]
+def _m8_downloads(c: sqlite3.Connection) -> None:
+    """Who may download models: a switch per user, root's to set."""
+    if "can_download" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+        c.execute("ALTER TABLE users ADD COLUMN can_download INTEGER NOT NULL DEFAULT 0")
+
+
+MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

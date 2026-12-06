@@ -151,10 +151,15 @@ class Tokens(Section):  # finding models, and downloads that need an account
     civitai: Text = S("", "Civitai API key", "secret", ".com and .red")
 
 
+class Explore(Section):  # the Explorer (app/explore)
+    adult: Bool = S(False, "Adult content", "bool", "also asks civitai.red")
+
+
 class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
     tokens: Tokens = section(Tokens, "Downloads")
+    explore: Explore = section(Explore, "Explorer")
 
 
 class Scan(Section):

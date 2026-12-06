@@ -873,6 +873,7 @@ class UserOut(Out):
     role: str                # root | user | guest
     disabled: bool
     must_set: bool           # still on the password root gave them
+    can_download: bool = False  # may download models (root always, the guest never)
     profiles: list[str]      # the shared spaces given to them
 
 
@@ -981,3 +982,94 @@ class ModelDownload(Out):
 
 class EngineLog(Out):
     text: str
+
+
+# ---------------------------------------------------------------- the Explorer (app/explore)
+class ExploreChoice(Out):
+    value: str
+    label: str
+
+
+class ExploreSite(Out):
+    id: str
+    label: str
+    types: list[ExploreChoice]
+    sorts: list[ExploreChoice]
+    periods: list[ExploreChoice]
+    bases: list[str]
+    examples: bool           # it has pictures people made with a version
+
+
+class ExploreOptions(Out):
+    sites: list[ExploreSite]
+    adult: bool              # adult content is shown (a setting, root's)
+    can_download: bool       # this user may download models
+
+
+class ExploreCard(Out):
+    source: str
+    id: str
+    name: str
+    type: str
+    base: str
+    creator: str
+    downloads: int
+    likes: int
+    preview: str | None      # a picture's address at the site, or none (the card shows the name)
+    adult: bool
+    page: str                # the model's page at the site
+
+
+class ExplorePage(Out):
+    items: list[ExploreCard]
+    next: str | None         # where to go on (given back as `after`), or the end
+
+
+class ExploreMeta(Out):
+    prompt: str | None = None
+    negative: str | None = None
+    sampler: str | None = None
+    steps: int | str | None = None
+    cfg: float | str | None = None
+    seed: int | str | None = None
+    size: str | None = None
+    model: str | None = None
+
+
+class ExplorePicture(Out):
+    url: str
+    thumb: str | None
+    width: int | None
+    height: int | None
+    adult: bool
+    meta: ExploreMeta | None  # how it was made, when its maker shared it
+
+
+class ExploreFile(Out):
+    name: str
+    size: int
+    url: str
+    kind: str
+    primary: bool
+    format: str
+    sha256: str
+    folder: str               # where it would go in the models folder
+    installed: str | None     # the folder it is in already, by name
+    path: str | None = None
+
+
+class ExploreVersion(Out):
+    id: str
+    name: str
+    base: str
+    words: list[str]          # its trigger words
+    published: str | None
+    files: list[ExploreFile]
+    pictures: list[ExplorePicture]
+
+
+class ExploreModel(ExploreCard):
+    description: str
+    tags: list[str]
+    gated: bool               # the site asks for an account that accepted its terms (a token in the settings)
+    versions: list[ExploreVersion]

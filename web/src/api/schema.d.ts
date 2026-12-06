@@ -574,6 +574,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Downloads */
+        get: operations["downloads_api_explore_downloads_get"];
+        put?: never;
+        /**
+         * Download
+         * @description A model file fetched into the models folder: one of a site's own files, by a user who may.
+         */
+        post: operations["download_api_explore_downloads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/downloads/{did}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel */
+        delete: operations["cancel_api_explore_downloads__did__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Examples */
+        get: operations["examples_api_explore_examples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Model */
+        get: operations["model_api_explore_model_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Browse */
+        get: operations["browse_api_explore_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Options
+         * @description The sites, what each can be filtered by, and what this user may do.
+         */
+        get: operations["options_api_explore_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/facets": {
         parameters: {
             query?: never;
@@ -2373,6 +2482,177 @@ export interface components {
             /** Upscalers */
             upscalers?: string[] | null;
         };
+        /** ExploreCard */
+        ExploreCard: {
+            /** Adult */
+            adult: boolean;
+            /** Base */
+            base: string;
+            /** Creator */
+            creator: string;
+            /** Downloads */
+            downloads: number;
+            /** Id */
+            id: string;
+            /** Likes */
+            likes: number;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string;
+            /** Preview */
+            preview: string | null;
+            /** Source */
+            source: string;
+            /** Type */
+            type: string;
+        };
+        /** ExploreChoice */
+        ExploreChoice: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ExploreFile */
+        ExploreFile: {
+            /** Folder */
+            folder: string;
+            /** Format */
+            format: string;
+            /** Installed */
+            installed: string | null;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Path */
+            path?: string | null;
+            /** Primary */
+            primary: boolean;
+            /** Sha256 */
+            sha256: string;
+            /** Size */
+            size: number;
+            /** Url */
+            url: string;
+        };
+        /** ExploreMeta */
+        ExploreMeta: {
+            /** Cfg */
+            cfg?: number | string | null;
+            /** Model */
+            model?: string | null;
+            /** Negative */
+            negative?: string | null;
+            /** Prompt */
+            prompt?: string | null;
+            /** Sampler */
+            sampler?: string | null;
+            /** Seed */
+            seed?: number | string | null;
+            /** Size */
+            size?: string | null;
+            /** Steps */
+            steps?: number | string | null;
+        };
+        /** ExploreModel */
+        ExploreModel: {
+            /** Adult */
+            adult: boolean;
+            /** Base */
+            base: string;
+            /** Creator */
+            creator: string;
+            /** Description */
+            description: string;
+            /** Downloads */
+            downloads: number;
+            /** Gated */
+            gated: boolean;
+            /** Id */
+            id: string;
+            /** Likes */
+            likes: number;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string;
+            /** Preview */
+            preview: string | null;
+            /** Source */
+            source: string;
+            /** Tags */
+            tags: string[];
+            /** Type */
+            type: string;
+            /** Versions */
+            versions: components["schemas"]["ExploreVersion"][];
+        };
+        /** ExploreOptions */
+        ExploreOptions: {
+            /** Adult */
+            adult: boolean;
+            /** Can Download */
+            can_download: boolean;
+            /** Sites */
+            sites: components["schemas"]["ExploreSite"][];
+        };
+        /** ExplorePage */
+        ExplorePage: {
+            /** Items */
+            items: components["schemas"]["ExploreCard"][];
+            /** Next */
+            next: string | null;
+        };
+        /** ExplorePicture */
+        ExplorePicture: {
+            /** Adult */
+            adult: boolean;
+            /** Height */
+            height: number | null;
+            meta: components["schemas"]["ExploreMeta"] | null;
+            /** Thumb */
+            thumb: string | null;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number | null;
+        };
+        /** ExploreSite */
+        ExploreSite: {
+            /** Bases */
+            bases: string[];
+            /** Examples */
+            examples: boolean;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Periods */
+            periods: components["schemas"]["ExploreChoice"][];
+            /** Sorts */
+            sorts: components["schemas"]["ExploreChoice"][];
+            /** Types */
+            types: components["schemas"]["ExploreChoice"][];
+        };
+        /** ExploreVersion */
+        ExploreVersion: {
+            /** Base */
+            base: string;
+            /** Files */
+            files: components["schemas"]["ExploreFile"][];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Pictures */
+            pictures: components["schemas"]["ExplorePicture"][];
+            /** Published */
+            published: string | null;
+            /** Words */
+            words: string[];
+        };
         /** Facet */
         Facet: {
             /** Items */
@@ -3886,11 +4166,18 @@ export interface components {
         };
         /** UserIn */
         UserIn: {
+            /** Can Download */
+            can_download?: boolean | null;
             /** Disabled */
-            disabled: boolean;
+            disabled?: boolean | null;
         };
         /** UserOut */
         UserOut: {
+            /**
+             * Can Download
+             * @default false
+             */
+            can_download?: boolean;
             /** Disabled */
             disabled: boolean;
             /** Id */
@@ -4945,6 +5232,211 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    downloads_api_explore_downloads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownload"][];
+                };
+            };
+        };
+    };
+    download_api_explore_downloads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_explore_downloads__did__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                did: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    examples_api_explore_examples_get: {
+        parameters: {
+            query: {
+                source: string;
+                version: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorePicture"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_api_explore_model_get: {
+        parameters: {
+            query: {
+                source: string;
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreModel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    browse_api_explore_models_get: {
+        parameters: {
+            query: {
+                source: string;
+                q?: string;
+                type?: string;
+                base?: string;
+                sort?: string;
+                period?: string;
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    options_api_explore_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreOptions"];
                 };
             };
         };

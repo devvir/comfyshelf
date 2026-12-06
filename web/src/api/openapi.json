@@ -1738,6 +1738,607 @@
     "title": "EnhanceStep",
     "type": "object"
    },
+   "ExploreCard": {
+    "additionalProperties": false,
+    "properties": {
+     "adult": {
+      "title": "Adult",
+      "type": "boolean"
+     },
+     "base": {
+      "title": "Base",
+      "type": "string"
+     },
+     "creator": {
+      "title": "Creator",
+      "type": "string"
+     },
+     "downloads": {
+      "title": "Downloads",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "likes": {
+      "title": "Likes",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "page": {
+      "title": "Page",
+      "type": "string"
+     },
+     "preview": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Preview"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "type": {
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "id",
+     "name",
+     "type",
+     "base",
+     "creator",
+     "downloads",
+     "likes",
+     "preview",
+     "adult",
+     "page"
+    ],
+    "title": "ExploreCard",
+    "type": "object"
+   },
+   "ExploreChoice": {
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "value",
+     "label"
+    ],
+    "title": "ExploreChoice",
+    "type": "object"
+   },
+   "ExploreFile": {
+    "additionalProperties": false,
+    "properties": {
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "format": {
+      "title": "Format",
+      "type": "string"
+     },
+     "installed": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Installed"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     },
+     "primary": {
+      "title": "Primary",
+      "type": "boolean"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "size",
+     "url",
+     "kind",
+     "primary",
+     "format",
+     "sha256",
+     "folder",
+     "installed"
+    ],
+    "title": "ExploreFile",
+    "type": "object"
+   },
+   "ExploreMeta": {
+    "additionalProperties": false,
+    "properties": {
+     "cfg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cfg"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "negative": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Negative"
+     },
+     "prompt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt"
+     },
+     "sampler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampler"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
+     }
+    },
+    "title": "ExploreMeta",
+    "type": "object"
+   },
+   "ExploreModel": {
+    "additionalProperties": false,
+    "properties": {
+     "adult": {
+      "title": "Adult",
+      "type": "boolean"
+     },
+     "base": {
+      "title": "Base",
+      "type": "string"
+     },
+     "creator": {
+      "title": "Creator",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "downloads": {
+      "title": "Downloads",
+      "type": "integer"
+     },
+     "gated": {
+      "title": "Gated",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "likes": {
+      "title": "Likes",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "page": {
+      "title": "Page",
+      "type": "string"
+     },
+     "preview": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Preview"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+     },
+     "type": {
+      "title": "Type",
+      "type": "string"
+     },
+     "versions": {
+      "items": {
+       "$ref": "#/components/schemas/ExploreVersion"
+      },
+      "title": "Versions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "source",
+     "id",
+     "name",
+     "type",
+     "base",
+     "creator",
+     "downloads",
+     "likes",
+     "preview",
+     "adult",
+     "page",
+     "description",
+     "tags",
+     "gated",
+     "versions"
+    ],
+    "title": "ExploreModel",
+    "type": "object"
+   },
+   "ExploreOptions": {
+    "additionalProperties": false,
+    "properties": {
+     "adult": {
+      "title": "Adult",
+      "type": "boolean"
+     },
+     "can_download": {
+      "title": "Can Download",
+      "type": "boolean"
+     },
+     "sites": {
+      "items": {
+       "$ref": "#/components/schemas/ExploreSite"
+      },
+      "title": "Sites",
+      "type": "array"
+     }
+    },
+    "required": [
+     "sites",
+     "adult",
+     "can_download"
+    ],
+    "title": "ExploreOptions",
+    "type": "object"
+   },
+   "ExplorePage": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ExploreCard"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next"
+     }
+    },
+    "required": [
+     "items",
+     "next"
+    ],
+    "title": "ExplorePage",
+    "type": "object"
+   },
+   "ExplorePicture": {
+    "additionalProperties": false,
+    "properties": {
+     "adult": {
+      "title": "Adult",
+      "type": "boolean"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height"
+     },
+     "meta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ExploreMeta"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "thumb": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thumb"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "required": [
+     "url",
+     "thumb",
+     "width",
+     "height",
+     "adult",
+     "meta"
+    ],
+    "title": "ExplorePicture",
+    "type": "object"
+   },
+   "ExploreSite": {
+    "additionalProperties": false,
+    "properties": {
+     "bases": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Bases",
+      "type": "array"
+     },
+     "examples": {
+      "title": "Examples",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "periods": {
+      "items": {
+       "$ref": "#/components/schemas/ExploreChoice"
+      },
+      "title": "Periods",
+      "type": "array"
+     },
+     "sorts": {
+      "items": {
+       "$ref": "#/components/schemas/ExploreChoice"
+      },
+      "title": "Sorts",
+      "type": "array"
+     },
+     "types": {
+      "items": {
+       "$ref": "#/components/schemas/ExploreChoice"
+      },
+      "title": "Types",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "types",
+     "sorts",
+     "periods",
+     "bases",
+     "examples"
+    ],
+    "title": "ExploreSite",
+    "type": "object"
+   },
+   "ExploreVersion": {
+    "additionalProperties": false,
+    "properties": {
+     "base": {
+      "title": "Base",
+      "type": "string"
+     },
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/ExploreFile"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "pictures": {
+      "items": {
+       "$ref": "#/components/schemas/ExplorePicture"
+      },
+      "title": "Pictures",
+      "type": "array"
+     },
+     "published": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published"
+     },
+     "words": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "base",
+     "words",
+     "published",
+     "files",
+     "pictures"
+    ],
+    "title": "ExploreVersion",
+    "type": "object"
+   },
    "Facet": {
     "additionalProperties": false,
     "properties": {
@@ -6942,20 +7543,40 @@
    },
    "UserIn": {
     "properties": {
+     "can_download": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Can Download"
+     },
      "disabled": {
-      "title": "Disabled",
-      "type": "boolean"
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabled"
      }
     },
-    "required": [
-     "disabled"
-    ],
     "title": "UserIn",
     "type": "object"
    },
    "UserOut": {
     "additionalProperties": false,
     "properties": {
+     "can_download": {
+      "default": false,
+      "title": "Can Download",
+      "type": "boolean"
+     },
      "disabled": {
       "title": "Disabled",
       "type": "boolean"
@@ -8466,6 +9087,322 @@
      }
     },
     "summary": "Enhance Info"
+   }
+  },
+  "/api/explore/downloads": {
+   "get": {
+    "operationId": "downloads_api_explore_downloads_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ModelDownload"
+         },
+         "title": "Response Downloads Api Explore Downloads Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Downloads"
+   },
+   "post": {
+    "description": "A model file fetched into the models folder: one of a site's own files, by a user who may.",
+    "operationId": "download_api_explore_downloads_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DownloadIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelDownload"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download"
+   }
+  },
+  "/api/explore/downloads/{did}": {
+   "delete": {
+    "operationId": "cancel_api_explore_downloads__did__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "did",
+      "required": true,
+      "schema": {
+       "title": "Did",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel"
+   }
+  },
+  "/api/explore/examples": {
+   "get": {
+    "operationId": "examples_api_explore_examples_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "source",
+      "required": true,
+      "schema": {
+       "title": "Source",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "version",
+      "required": true,
+      "schema": {
+       "title": "Version",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExplorePicture"
+         },
+         "title": "Response Examples Api Explore Examples Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Examples"
+   }
+  },
+  "/api/explore/model": {
+   "get": {
+    "operationId": "model_api_explore_model_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "source",
+      "required": true,
+      "schema": {
+       "title": "Source",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExploreModel"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Model"
+   }
+  },
+  "/api/explore/models": {
+   "get": {
+    "operationId": "browse_api_explore_models_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "source",
+      "required": true,
+      "schema": {
+       "title": "Source",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "type",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Type",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "base",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Base",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Sort",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "period",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Period",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "After",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExplorePage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Browse"
+   }
+  },
+  "/api/explore/options": {
+   "get": {
+    "description": "The sites, what each can be filtered by, and what this user may do.",
+    "operationId": "options_api_explore_options_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExploreOptions"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Options"
    }
   },
   "/api/facets": {

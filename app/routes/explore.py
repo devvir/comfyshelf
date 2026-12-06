@@ -1,0 +1,118 @@
+"""The Explorer: models browsed at Civitai and Hugging Face, and downloaded into the models folder (app/explore)."""
+from __future__ import annotations
+
+import urllib.error
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from .. import explore, manager, prefs, sources, users
+from .. import schemas as S
+
+router = APIRouter()
+
+
+def _adult() -> bool:
+    """Adult content: root's setting; never for the guest."""
+    w = users.current()
+    return bool(prefs.now().comfy.explore.adult) and not (w and w.guest)
+
+
+def _site(source: str) -> explore.Site:
+    s = explore.BY_ID.get(source)
+    if not s:
+        raise HTTPException(404, "no such site")
+    return s
+
+
+def _ask(fn):
+    """A site's answer, or what went wrong in words a person can use."""
+    try:
+        return fn()
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from None
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    except urllib.error.HTTPError as e:
+        why = {401: "The site asks for an account key (Settings > ComfyUI).", 403: "The site refused: an account key with access is needed (Settings > ComfyUI).",
+               404: "The site has no such model.", 429: "The site says too many requests. Try again in a moment."}.get(e.code, f"The site answered {e.code}.")
+        raise HTTPException(502, why) from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HTTPException(502, f"The site did not answer: {getattr(e, 'reason', e)}") from None
+
+
+@router.get("/api/explore/options", response_model=S.ExploreOptions)
+def options():
+    """The sites, what each can be filtered by, and what this user may do."""
+    pair = lambda xs: [{"value": v, "label": l} for v, l in xs]
+    return {"sites": [{"id": s.id, "label": s.label, "types": pair(s.types), "sorts": pair(s.sorts), "periods": pair(s.periods),
+                       "bases": _bases(s), "examples": s.examples is not None} for s in explore.ALL],
+            "adult": _adult(), "can_download": users.may_download()}
+
+
+def _bases(s: explore.Site) -> list[str]:
+    try:
+        return s.bases() if s.bases else []
+    except Exception:  # noqa: BLE001 - a filter less, not a page less
+        return []
+
+
+@router.get("/api/explore/models", response_model=S.ExplorePage)
+def browse(source: str, q: str = "", type: str = "", base: str = "", sort: str = "", period: str = "", after: str = ""):
+    s = _site(source)
+    return _ask(lambda: s.browse(q=q, type=type, base=base, sort=sort, period=period, after=after, adult=_adult()))
+
+
+@router.get("/api/explore/model", response_model=S.ExploreModel)
+def model(source: str, id: str):
+    s = _site(source)
+    return _ask(lambda: s.model(id, adult=_adult()))
+
+
+@router.get("/api/explore/examples", response_model=list[S.ExplorePicture])
+def examples(source: str, version: str):
+    s = _site(source)
+    if not s.examples:
+        return []
+    return _ask(lambda: s.examples(version, adult=_adult()))
+
+
+class DownloadIn(BaseModel):
+    url: str
+    folder: str
+    filename: str | None = None
+
+
+def _may() -> None:
+    if not users.may_download():
+        raise HTTPException(403, "Downloading models is for root, and for the users root allowed.")
+
+
+@router.post("/api/explore/downloads", response_model=S.ModelDownload)
+def download(body: DownloadIn):
+    """A model file fetched into the models folder: one of a site's own files, by a user who may."""
+    _may()
+    if not explore.may_fetch(body.url, _adult()):
+        raise HTTPException(400, "Only files of the sites in the Explorer are downloaded here.")
+    try:
+        d = manager.start_download(body.url, body.folder, body.filename, sources.token_for(body.url) or None)
+    except manager.ManagerError as e:
+        raise HTTPException(400, str(e)) from None
+    explore._base._have = (0.0, {})  # what is installed: looked at again
+    return vars(d)
+
+
+@router.get("/api/explore/downloads", response_model=list[S.ModelDownload])
+def downloads():
+    _may()
+    return [vars(d) for d in sorted(manager.downloads.values(), key=lambda d: -d.started)]
+
+
+@router.delete("/api/explore/downloads/{did}", response_model=S.Ok)
+def cancel(did: str):
+    _may()
+    try:
+        manager.cancel_download(did)
+    except manager.ManagerError as e:
+        raise HTTPException(400, str(e)) from None
+    return {"ok": True}

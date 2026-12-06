@@ -1154,3 +1154,106 @@ def test_collections_and_tags_on_prompts_and_images():
         assert (one()["collection"], one()["own_collection"]) == ("outdoors/old town", False)
         assert c.put("/api/labels", json={"tags": ["x"]}).status_code == 400
         c.put("/api/labels", json={"prompts": [h1, h2], "collection": None, "tags": []})
+
+
+CIVITAI_MODELS = {"items": [
+    {"id": 11, "name": "Cafe Style", "type": "LORA", "nsfw": False, "creator": {"username": "ana"}, "stats": {"downloadCount": 900, "thumbsUpCount": 40},
+     "description": "<p>A style.</p><p>Use it <b>well</b>.</p>", "tags": ["style"],
+     "modelVersions": [{"id": 111, "name": "v2", "baseModel": "SDXL 1.0", "trainedWords": ["cafestyle"], "publishedAt": "2026-11-01T00:00:00Z",
+                        "files": [{"name": "cafe_style_v2.safetensors", "sizeKB": 2048, "type": "Model", "primary": True, "downloadUrl": "https://civitai.com/api/download/models/111",
+                                   "hashes": {"SHA256": "ABCD"}, "metadata": {"format": "SafeTensor"}},
+                                  {"name": "training.zip", "sizeKB": 10, "type": "Training Data", "downloadUrl": "https://civitai.com/api/download/models/111?type=Training"}],
+                        "images": [{"url": "https://image.civitai.com/x/abc/original=true/1.jpeg", "type": "image", "nsfwLevel": 8, "width": 832, "height": 1216},
+                                   {"url": "https://image.civitai.com/x/def/width=832/2.jpeg", "type": "image", "nsfwLevel": 1, "width": 832, "height": 1216,
+                                    "meta": {"prompt": "a cafe", "negativePrompt": "blurry", "sampler": "Euler a", "steps": 28, "cfgScale": 5, "seed": 7}}]}]},
+    {"id": 12, "name": "Not for here", "type": "Checkpoint", "nsfw": True, "modelVersions": [{"id": 121, "files": [], "images": []}]}],
+    "metadata": {"nextPage": "https://civitai.com/api/v1/models?limit=24&cursor=abc"}}
+
+
+def test_explorer(monkeypatch):
+    """Models browsed at the sites, in one shape: cards (adult ones only when root's setting says so, and then from
+    civitai.red), a model's versions with files that know their folder and whether they are here, pictures with how
+    they were made; downloads by root and by the users root allowed, of the sites' own files only."""
+    import app.web as web
+    from app import access, explore, manager
+    from app.explore import civitai, huggingface
+    asked = []
+
+    def fake_civitai(url):
+        asked.append(url)
+        if "/api/v1/images" in url:
+            return {"items": CIVITAI_MODELS["items"][0]["modelVersions"][0]["images"]}
+        if "/api/v1/models/11" in url:
+            return CIVITAI_MODELS["items"][0]
+        if "/enums" in url:
+            return {"ActiveBaseModel": ["SDXL 1.0", "Flux.1 D"]}
+        return CIVITAI_MODELS
+
+    def fake_hf(url):
+        asked.append(url)
+        if "/api/models/black" in url:
+            return {"id": "black/flux-dev", "tags": ["text-to-image", "base_model:black/flux"], "gated": "auto", "downloads": 5, "likes": 2, "lastModified": "2026-10-01",
+                    "cardData": {"license": "other", "instance_prompt": "TOK"},
+                    "siblings": [{"rfilename": "flux1-dev.safetensors", "size": 100}, {"rfilename": "README.md"}, {"rfilename": "vae/ae.safetensors", "lfs": {"size": 50, "sha256": "EF"}}]}, None
+        return [{"id": "black/flux-dev", "tags": ["text-to-image"], "downloads": 5, "likes": 2, "pipeline_tag": "text-to-image"}], "https://huggingface.co/api/models?cursor=zz"
+
+    monkeypatch.setattr(civitai, "_get", fake_civitai)
+    monkeypatch.setattr(huggingface, "_get", fake_hf)
+    monkeypatch.setattr(civitai, "_bases", (0.0, []))
+    started = []
+    monkeypatch.setattr(manager, "start_download", lambda url, folder, filename=None, token=None: started.append((url, folder, filename)) or manager.Download("d1", url, folder, filename or "f"))
+    (TMP / "models").mkdir(exist_ok=True)
+    monkeypatch.setattr(manager, "_models_root", lambda: TMP / "models")
+    (TMP / "models" / "loras").mkdir(exist_ok=True)
+    (TMP / "models" / "loras" / "Cafe_Style_v2.safetensors").write_bytes(b"x")
+    explore._base._have = (0.0, {})
+    access.forget()
+    try:
+        with TestClient(web.app) as c:
+            o = c.get("/api/explore/options").json()
+            assert [s["id"] for s in o["sites"]] == ["civitai", "huggingface"] and o["can_download"] and not o["adult"]
+            assert o["sites"][0]["bases"] == ["SDXL 1.0", "Flux.1 D"] and o["sites"][0]["examples"] and not o["sites"][1]["examples"]
+            page = c.get("/api/explore/models", params={"source": "civitai", "q": "cafe", "type": "LORA", "base": "SDXL 1.0"}).json()
+            assert "civitai.com/api/v1/models?" in asked[-1] and "nsfw=false" in asked[-1] and "query=cafe" in asked[-1] and "baseModels=SDXL+1.0" in asked[-1]
+            assert [i["name"] for i in page["items"]] == ["Cafe Style"] and page["next"].startswith("https://civitai.com/")  # the adult one left out
+            card = page["items"][0]
+            assert (card["base"], card["creator"], card["downloads"], card["preview"]) == ("SDXL 1.0", "ana", 900, "https://image.civitai.com/x/def/width=450/2.jpeg")
+            assert c.get("/api/explore/models", params={"source": "civitai", "after": page["next"]}).status_code == 200 and asked[-1] == page["next"]
+            assert c.get("/api/explore/models", params={"source": "civitai", "after": "https://evil.example/x"}).status_code == 400  # the site's own pages only
+            m = c.get("/api/explore/model", params={"source": "civitai", "id": "11"}).json()
+            v = m["versions"][0]
+            assert m["description"] == "A style.\nUse it well." and v["words"] == ["cafestyle"] and len(v["pictures"]) == 1
+            assert [(f["name"], f["folder"], f["installed"], f["size"]) for f in v["files"]] == [("cafe_style_v2.safetensors", "loras", "loras", 2048 * 1024)]  # here already, by name
+            ex = c.get("/api/explore/examples", params={"source": "civitai", "version": "111"}).json()
+            assert ex[0]["meta"] == {"prompt": "a cafe", "negative": "blurry", "sampler": "Euler a", "steps": 28, "cfg": 5, "seed": 7, "size": None, "model": None}
+            hf = c.get("/api/explore/models", params={"source": "huggingface"}).json()
+            assert hf["items"][0]["name"] == "flux-dev" and hf["items"][0]["preview"] is None and "filter=text-to-image" in asked[-2 if False else -1]
+            hm = c.get("/api/explore/model", params={"source": "huggingface", "id": "black/flux-dev"}).json()
+            assert hm["gated"] and hm["versions"][0]["words"] == ["TOK"]
+            assert [(f["name"], f["folder"], f["size"]) for f in hm["versions"][0]["files"]] == [("flux1-dev.safetensors", "diffusion_models", 100), ("ae.safetensors", "vae", 50)]
+            # adult content: root's setting; civitai.red is asked then
+            assert c.put("/api/prefs", json={"key": "comfy.explore.adult", "value": True}).status_code == 200
+            page = c.get("/api/explore/models", params={"source": "civitai"}).json()
+            assert "civitai.red/api/v1/models?" in asked[-1] and "nsfw=true" in asked[-1] and len(page["items"]) == 2
+            assert len(c.get("/api/explore/model", params={"source": "civitai", "id": "11"}).json()["versions"][0]["pictures"]) == 2
+            # downloads: a site's own file, by who may
+            body = {"url": "https://civitai.com/api/download/models/111", "folder": "loras", "filename": "cafe.safetensors"}
+            assert c.post("/api/explore/downloads", json=body).json()["id"] == "d1" and started[-1] == (body["url"], "loras", "cafe.safetensors")
+            assert c.post("/api/explore/downloads", json={**body, "url": "https://example.com/x.safetensors"}).status_code == 400
+            assert c.put("/api/access/password", json={"password": "r00tpw"}).status_code == 200
+            root_cookie = c.cookies.get(access.COOKIE)
+            u = c.post("/api/users", json={"name": f"Dana{int(time.time()) % 100000}"}).json()
+            assert u["user"]["can_download"] is False
+            c.cookies.clear()
+            assert c.post("/api/access/sign-in", json={"name": u["user"]["name"], "password": u["password"]}).status_code == 200
+            assert c.get("/api/explore/options").json()["can_download"] is False and c.get("/api/explore/models", params={"source": "civitai"}).status_code == 200
+            assert c.post("/api/explore/downloads", json=body).status_code == 403 and c.get("/api/explore/downloads").status_code == 403
+            dana = c.cookies.get(access.COOKIE)
+            c.cookies.set(access.COOKIE, root_cookie)
+            assert c.put(f"/api/users/{u['user']['id']}", json={"can_download": True}).json() == {"ok": True}
+            c.cookies.set(access.COOKIE, dana)
+            assert c.get("/api/explore/options").json()["can_download"] is True and c.post("/api/explore/downloads", json=body).status_code == 200
+            c.cookies.set(access.COOKIE, root_cookie)
+    finally:
+        access.forget()
+        prefs.put("comfy.explore.adult", None)

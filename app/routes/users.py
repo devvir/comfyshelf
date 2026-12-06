@@ -56,15 +56,23 @@ def reset(uid: int):
 
 
 class UserIn(BaseModel):
-    disabled: bool
+    disabled: bool | None = None
+    can_download: bool | None = None
 
 
 @router.put("/api/users/{uid}", response_model=S.Ok)
 def update(uid: int, body: UserIn):
     root_only()
     c = db.connect()
+    u = _user(c, uid)
     try:
-        users.set_disabled(c, _user(c, uid), body.disabled)
+        if body.disabled is not None:
+            users.set_disabled(c, u, body.disabled)
+        if body.can_download is not None:
+            if u["role"] != "user":
+                raise ValueError("root always may, the guest never")
+            c.execute("UPDATE users SET can_download = ? WHERE id = ?", (int(body.can_download), uid))
+            c.commit()
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     return {"ok": True}

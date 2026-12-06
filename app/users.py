@@ -76,6 +76,14 @@ def is_root() -> bool:
     return w is None or w.root
 
 
+def may_download() -> bool:
+    """Models are the machine's, and its disk: root always may, the guest never, a user when root said so."""
+    w = who.get()
+    if w is None or w.root:
+        return True
+    return not w.guest and bool(db.connect().execute("SELECT can_download FROM users WHERE id = ?", (w.user["id"],)).fetchone()[0])
+
+
 def sees_job(c: sqlite3.Connection, prompt_id: str | None) -> bool:
     """May the request know about this job (its preview, its prompt, its progress)? root: any job. Others: a job
     of the space they are in. A job that is not ComfyShelf's (queued on the engine by something else): root only."""
