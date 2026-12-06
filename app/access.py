@@ -92,8 +92,11 @@ def level() -> str:
 
 
 def client_ip(headers, peer: str | None) -> str:
-    """The address a request came from: what nginx saw (X-Real-IP), else the peer's."""
-    return headers.get("x-real-ip") or peer or "127.0.0.1"
+    """The address a request came from. Through a tunnel on this machine (ngrok) nginx sees this machine itself;
+    the tunnel names the real visitor in X-Forwarded-For, the last entry being the one it added (earlier ones
+    are the visitor's own claim). Otherwise what nginx saw (X-Real-IP), else the peer's."""
+    forwarded = [a.strip() for a in (headers.get("x-forwarded-for") or "").split(",") if a.strip()]
+    return forwarded[-1] if forwarded else headers.get("x-real-ip") or peer or "127.0.0.1"
 
 
 def from_here(ip: str) -> bool:
@@ -106,9 +109,16 @@ def from_here(ip: str) -> bool:
 
 
 def reachable(ip: str) -> bool:
-    """May a request from this address go on, at the access level set? Only lan looks at the address: local
-    answers on 127.0.0.1 alone (nothing else arrives), everywhere takes all."""
-    return level() != "lan" or from_here(ip)
+    """May a request from this address go on, at the access level set? everywhere: all. lan: the local network.
+    local: this machine, which is all that arrives on 127.0.0.1, except through a tunnel: a visitor it brings
+    from a public address is refused like on lan (a name that is no address is a local peer: a socket, a test)."""
+    if level() == "everywhere":
+        return True
+    try:
+        ipaddress.ip_address(ip.split("%")[0])
+    except ValueError:
+        return level() == "local"
+    return from_here(ip)
 
 
 def resolve(token: str | None) -> users.Who | None:

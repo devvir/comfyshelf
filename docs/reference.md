@@ -138,7 +138,9 @@ user out everywhere). Forgot root's password: `./shelf password` removes it.
 **Reach** (Settings > Access, root): this machine only, the local network, or everywhere. Beyond this machine root
 needs a password. The page's address on your network is shown; "the local network" also refuses requests from
 public addresses. "Everywhere" accepts them, but ComfyShelf does not open your router: reaching it from outside
-takes a port forwarded to this machine, or a tunnel, and the address is the one that gives you.
+takes a port forwarded to this machine, or a tunnel. With [ngrok](https://ngrok.com) installed, `ngrok http 8865`
+on this machine is enough: ComfyShelf sees the tunnel and shows its address under From outside. Visitors a tunnel
+brings are treated as coming from outside, so they get in only when the reach is Everywhere.
 
 ### Users and spaces
 

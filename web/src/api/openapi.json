@@ -6231,6 +6231,22 @@
      "level": {
       "title": "Level",
       "type": "string"
+     },
+     "port": {
+      "default": "8865",
+      "title": "Port",
+      "type": "string"
+     },
+     "public": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Public"
      }
     },
     "required": [

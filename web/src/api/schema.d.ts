@@ -3649,6 +3649,13 @@ export interface components {
             applying: boolean;
             /** Level */
             level: string;
+            /**
+             * Port
+             * @default 8865
+             */
+            port?: string;
+            /** Public */
+            public?: string | null;
         };
         /** ReachIn */
         ReachIn: {

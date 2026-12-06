@@ -156,7 +156,9 @@ def _address() -> dict:
 def reach():
     me()
     r = _address()
-    return {"level": access.level(), "address": r.get("address") if access.level() != "local" else None, "applying": False}
+    from .. import tunnel
+    return {"level": access.level(), "address": r.get("address") if access.level() != "local" else None, "applying": False,
+            "public": tunnel.public_url() if access.level() == "everywhere" else None, "port": tunnel.web_port()}
 
 
 class ReachIn(BaseModel):

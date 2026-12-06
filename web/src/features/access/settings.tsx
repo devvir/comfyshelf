@@ -39,7 +39,7 @@ function Password({ has, root }: { has: boolean; root: boolean }) {
 
 /** How far the page reaches (root): this machine, the local network, everywhere; and the guest, when everywhere. */
 function Reach({ has }: { has: boolean }) {
-  const { data, error } = useQuery({ queryKey: ['reach'], queryFn: () => ok(client.GET('/api/access/reach')), staleTime: 0 });
+  const { data, error } = useQuery({ queryKey: ['reach'], queryFn: () => ok(client.GET('/api/access/reach')), staleTime: 0, refetchInterval: 5000 });  // a tunnel started meanwhile shows
   const { data: build } = useBuild();
   const prefs = usePrefs();
   const busy = !!build?.running && build.task === 'remote';
@@ -58,7 +58,9 @@ function Reach({ has }: { has: boolean }) {
       <FormRow label="Reach" hint={busy ? 'Applying...' : error ? errorText(error) : undefined}>
         <Dropdown w={220} value={data?.level || 'local'} onChange={v => v && set(v)} data={LEVELS} disabled={!data || busy} aria-label="Reach" /></FormRow>
       {data?.level !== 'local' && data?.address && <FormRow label="On your network"><Code>{data.address}</Code></FormRow>}
-      {data?.level === 'everywhere' && <FormRow label="From outside"><Hint>Your router's or tunnel's address, to port {data.address?.split(':').pop() || '8865'}</Hint></FormRow>}
+      {data?.level === 'everywhere' && <FormRow label="From outside">
+        {data.public ? <Code>{data.public}</Code> : <Hint>No tunnel running. Start one with <Code>ngrok http {data.port}</Code>, or forward port {data.port} on your router.</Hint>}
+      </FormRow>}
       {!has && <FormRow label=""><Hint>Other devices need root to have a password.</Hint></FormRow>}
     </FormSection>
     {data?.level === 'everywhere' && <FormSection title="Guest" labelWidth={200}>

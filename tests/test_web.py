@@ -908,6 +908,30 @@ def test_access_an_optional_password(monkeypatch):
         access.forget()
 
 
+def test_reach_through_a_tunnel(monkeypatch):
+    """ngrok brings outside visitors in as this machine: the address it names decides, and only "everywhere" lets
+    a public one in. Its tunnel to the page's port is the page's address from outside."""
+    import io
+    from app import access, tunnel
+    ip = access.client_ip
+    assert ip({"x-real-ip": "127.0.0.1", "x-forwarded-for": "10.0.0.5, 8.8.4.4"}, "127.0.0.1") == "8.8.4.4"  # the tunnel's word, not the visitor's
+    assert ip({"x-real-ip": "192.168.0.7"}, "127.0.0.1") == "192.168.0.7" and ip({}, "testclient") == "testclient"
+    for lv, public, lan, name in (("local", False, True, True), ("lan", False, True, False), ("everywhere", True, True, True)):
+        monkeypatch.setattr(access, "level", lambda lv=lv: lv)
+        assert (access.reachable("8.8.4.4"), access.reachable("192.168.0.7"), access.reachable("testclient")) == (public, lan, name)
+    monkeypatch.setenv("WEB_PORT", "8865")
+    reply = {"tunnels": [{"public_url": "http://ab12.ngrok-free.app", "config": {"addr": "http://localhost:8865"}},
+                         {"public_url": "https://ab12.ngrok-free.app", "config": {"addr": "http://localhost:8865"}},
+                         {"public_url": "https://other.ngrok-free.app", "config": {"addr": "http://localhost:3000"}}]}
+    monkeypatch.setattr(tunnel.urllib.request, "urlopen", lambda url, timeout=0: io.BytesIO(json.dumps(reply).encode()))
+    assert tunnel.public_url() == "https://ab12.ngrok-free.app"
+
+    def down(url, timeout=0):
+        raise OSError("refused")
+    monkeypatch.setattr(tunnel.urllib.request, "urlopen", down)
+    assert tunnel.public_url() is None  # no ngrok: nothing to show
+
+
 def test_users_and_spaces(monkeypatch):
     """root makes users (a one-time password each, their own space) and shared spaces; a user sees their own
     images and the shared spaces given to them; root looks into every space but adds only to its own and the

@@ -891,6 +891,8 @@ class Reach(Out):
     level: str               # local | lan | everywhere
     address: str | None      # how other devices reach the page, when they may (this machine's name)
     applying: bool           # the page's address is being changed
+    public: str | None = None  # the page's address from outside, when a tunnel to it runs on this machine (ngrok)
+    port: str = "8865"       # the page's port (for a tunnel or a router to point at)
 
 
 class NewUser(Out):

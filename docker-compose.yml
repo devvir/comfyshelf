@@ -40,6 +40,7 @@ services:
       APP_DATA_DIR: /data
       APP_HOST: 127.0.0.1
       APP_PORT: ${API_PORT:-8864}
+      WEB_PORT: ${PORT:-8865}               # the page's port: to recognise a tunnel to it (app/tunnel.py)
       ENGINE_CONFIG: /engine
       BUILDER_URL: http://127.0.0.1:${BUILDER_PORT:-8866}
     volumes:
