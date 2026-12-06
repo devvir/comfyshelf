@@ -75,6 +75,16 @@ test('root\'s password, other devices, a user with a space of their own, a share
   await expect(p3.getByRole('button', { name: 'Switch space' })).toContainText(FAMILY);
   await p3.getByRole('button', { name: 'Settings' }).click();
   await expect(p3.getByRole('dialog', { name: 'Settings' }).getByRole('tab', { name: 'Users' })).toHaveCount(0);  // root's
+  await p3.keyboard.press('Escape');
+  await p3.getByRole('tab', { name: 'Explore' }).click();  // she browses models; downloading is root's to allow
+  await p3.getByTitle('Street Realism XL').click();
+  await expect(p3.getByText('street_realism_v4.safetensors')).toBeVisible();
+  await expect(p3.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
+  await settings.getByRole('switch', { name: `${BEA} may download models` }).click({ force: true });
+  await expect(settings.getByRole('switch', { name: `${BEA} may download models` })).toBeChecked();
+  await p3.reload();
+  await p3.getByTitle('Street Realism XL').click();
+  await expect(p3.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
   await beas.close();
 
   await settings.getByRole('tab', { name: 'Access' }).click();

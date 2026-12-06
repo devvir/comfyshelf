@@ -108,19 +108,21 @@ function Users() {
     if (!await ask({ title: `A new password for ${who}?`, action: 'Reset', message: `${who}'s password stops working. They get a new one-time password and choose their own.` })) return;
     try { const r = await ok(client.POST('/api/users/{uid}/reset', { params: { path: { uid: id } } })); shown(who, r.password); refresh(); } catch (e) { toast(errorText(e)); }
   };
-  const disable = async (id: number, disabled: boolean) => {
-    try { await ok(client.PUT('/api/users/{uid}', { params: { path: { uid: id } }, body: { disabled } })); refresh(); } catch (e) { toast(errorText(e)); }
+  const change = async (id: number, body: { disabled?: boolean; can_download?: boolean }) => {
+    try { await ok(client.PUT('/api/users/{uid}', { params: { path: { uid: id } }, body })); refresh(); } catch (e) { toast(errorText(e)); }
   };
   return <FormSection title="Users"><FormRow full><Stack gap="sm">
     <Hint>Each user has their own space</Hint>
     <Table>
-      <thead><tr><th>Name</th><th>Shared spaces</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Shared spaces</th><th>Downloads</th><th></th></tr></thead>
       <tbody>{(users || []).filter(u => u.role !== 'guest').map(u => <tr key={u.id}>
         <td>{u.name}{u.role === 'root' && <Tag>root</Tag>}{u.disabled && <Tag>disabled</Tag>}{u.must_set && <Tag title="Still on the password you gave them">first sign-in pending</Tag>}</td>
         <td>{u.role === 'root' ? <Text size="sm" c="dimmed">all</Text> : u.profiles.join(', ') || <Text size="sm" c="dimmed">none</Text>}</td>
+        <td>{u.role === 'root' ? <Text size="sm" c="dimmed">always</Text>
+          : <Toggle label={`${u.name} may download models`} checked={!!u.can_download} onChange={v => change(u.id, { can_download: v })} />}</td>
         <td>{u.role === 'user' && <Group gap={4} wrap="nowrap">
           <Button size="compact-xs" onClick={() => reset(u.id, u.name)}>Reset password</Button>
-          <Button size="compact-xs" tone={u.disabled ? 'default' : 'danger'} onClick={() => disable(u.id, !u.disabled)}>{u.disabled ? 'Enable' : 'Disable'}</Button>
+          <Button size="compact-xs" tone={u.disabled ? 'default' : 'danger'} onClick={() => change(u.id, { disabled: !u.disabled })}>{u.disabled ? 'Enable' : 'Disable'}</Button>
         </Group>}</td>
       </tr>)}</tbody>
     </Table>

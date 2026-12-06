@@ -42,6 +42,8 @@ This is not privacy from the owner. Root has the server and the files; the app s
 - **Settings.** The machine's settings are root's. A user may change only their New task and Enhance defaults.
 - **Reach.** This machine, the local network, or everywhere. A tunnel's visitors count as outside.
 - **Guest limits.** Jobs waiting at once, jobs per day.
+- **Model downloads.** Root always may. A user may when root turned it on for them. The guest never may.
+  Everyone may browse the model sites.
 
 ## Known gaps (isolation is not complete)
 
@@ -96,7 +98,6 @@ These are real leaks or shared state. Each must be closed before sharing the app
 
 **Disk and cost.**
 - No quota per space. One user can fill the disk. Idea: a size per space shown to root, an optional cap.
-- Who may download models (Explorer)? Proposal: root, plus a switch per user.
 
 ## Things to verify before sharing
 

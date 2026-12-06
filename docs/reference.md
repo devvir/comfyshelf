@@ -172,6 +172,29 @@ fetches that one only). Models: one search across the sources chosen in Settings
 Face, Civitai), or a URL; they download into your models folder (Hugging Face and Civitai tokens in Settings).
 Import brings in a ComfyUI install from its folder.
 
+### The Explore tab
+
+Models at Civitai and Hugging Face, browsed without leaving ComfyShelf. Pick a site, search, and narrow by kind,
+base model, order and period. Browsing needs no account at either site.
+
+A card opens the model. Its window shows the versions, the trigger words (click one to copy it), the files, the
+pictures the author published and, at Civitai, pictures other people made with it. A picture with a dot knows how
+it was made: click it to see the prompt and the settings, each with a copy button.
+
+Each file has a folder, already chosen from the kind of model, and a Download button. A file that is in your models
+folder is marked Installed. The Downloads button in the toolbar lists what is on its way and what arrived.
+
+| Who | May download |
+| --- | --- |
+| Root | Always |
+| A user | When root turned on Downloads for them (Settings > Users) |
+| The guest | Never |
+
+Some files need an account at the site. Put the site's token in Settings > ComfyUI; both sites give one for free.
+
+Adult content is hidden. Root can show it (Settings > ComfyUI > Explore), and Civitai's adult models then come from
+civitai.red.
+
 ### The Start tab
 
 Where a first visit lands: a prompt, a model, a size, Create (ComfyShelf's Simple image template, run as is; "How

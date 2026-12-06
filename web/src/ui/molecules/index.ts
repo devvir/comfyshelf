@@ -8,3 +8,4 @@ export { ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, StarRatin
   type LoraValue, type LoraSwitch, type Seeds } from './Pickers';
 export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, DownloadLink, MissingNotice, KeyValues,
   type Needed, type KeyValue } from './Actions';
+export { PopoverButton } from './PopoverButton';

@@ -107,6 +107,77 @@ def manager_world(on_built=lambda packs: None) -> None:
     os.environ["BUILDER_URL"] = f"http://127.0.0.1:{b.server_address[1]}"
 
 
+def explorer_world() -> None:
+    """The model sites as two made-up catalogues (no network): Civitai with two models, Hugging Face with one.
+    Their pictures are the demo library's thumbnails, and a download "arrives" in a second."""
+    from app import explore, manager
+    from app.explore import civitai, huggingface
+
+    def pic(n: int, level: int = 1, meta: bool = True) -> dict:
+        return {"url": f"/thumb/@{n}", "type": "image", "nsfwLevel": level, "width": 832, "height": 1216,
+                **({"meta": {"prompt": "a quiet cafe, morning light", "negativePrompt": "blurry", "sampler": "Euler a", "steps": 28, "cfgScale": 5, "seed": 7}} if meta else {})}
+
+    cafe = {"id": 11, "name": "Cafe Style", "type": "LORA", "nsfw": False, "creator": {"username": "ana"}, "stats": {"downloadCount": 15300, "thumbsUpCount": 420},
+            "description": "<p>A warm cafe look.</p><p>Strength 0.6 to 0.9 works best.</p>", "tags": ["style", "interior"],
+            "modelVersions": [
+                {"id": 111, "name": "v2", "baseModel": "SDXL 1.0", "trainedWords": ["cafestyle", "warm light"], "publishedAt": "2026-11-01T00:00:00Z",
+                 "files": [{"name": "cafe_style_v2.safetensors", "sizeKB": 223000, "type": "Model", "primary": True, "downloadUrl": "https://civitai.com/api/download/models/111",
+                            "hashes": {"SHA256": "ABCD"}, "metadata": {"format": "SafeTensor"}}],
+                 "images": [pic(1), pic(2, meta=False), pic(3)]},
+                {"id": 110, "name": "v1", "baseModel": "SD 1.5", "trainedWords": ["cafe"], "publishedAt": "2026-06-01T00:00:00Z",
+                 "files": [{"name": "cafe_style_v1.safetensors", "sizeKB": 148000, "type": "Model", "primary": True, "downloadUrl": "https://civitai.com/api/download/models/110",
+                            "hashes": {"SHA256": "ABCE"}, "metadata": {"format": "SafeTensor"}}],
+                 "images": [pic(4)]}]}
+    real = {"id": 12, "name": "Street Realism XL", "type": "Checkpoint", "nsfw": False, "creator": {"username": "bo"}, "stats": {"downloadCount": 2100000, "thumbsUpCount": 88000},
+            "description": "<p>A photographic checkpoint.</p>", "tags": ["photo"],
+            "modelVersions": [{"id": 121, "name": "v4", "baseModel": "SDXL 1.0", "trainedWords": [], "publishedAt": "2026-10-01T00:00:00Z",
+                               "files": [{"name": "street_realism_v4.safetensors", "sizeKB": 6800000, "type": "Model", "primary": True,
+                                          "downloadUrl": "https://civitai.com/api/download/models/121", "hashes": {"SHA256": "ABCF"}, "metadata": {"format": "SafeTensor"}}],
+                               "images": [pic(5), pic(6)]}]}
+    models = {"11": cafe, "12": real}
+
+    def real_pictures(answer: dict) -> dict:
+        """The n-th picture of the demo library, by the id the scan gave it."""
+        import json
+        import re
+
+        from app import db
+        ids = [r[0] for r in db.connect().execute("SELECT id FROM images ORDER BY id LIMIT 12")]
+        return json.loads(re.sub(r"/thumb/@(\d+)", lambda m: f"/thumb/{ids[int(m.group(1)) % len(ids)]}", json.dumps(answer)))
+
+    def fake_civitai(url: str) -> dict:
+        if "/api/v1/images" in url:
+            return real_pictures({"items": [pic(7), pic(8)]})
+        if "/enums" in url:
+            return {"ActiveBaseModel": ["SD 1.5", "SDXL 1.0", "Flux.1 D"]}
+        if "/api/v1/models/" in url:
+            return real_pictures(models.get(url.rsplit("/", 1)[-1].split("?")[0], {}))
+        found = [m for m in models.values() if "query=street" not in url or m is real]
+        return real_pictures({"items": found, "metadata": {}})
+
+    def fake_hf(url: str):
+        repo = {"id": "black/flux-dev", "tags": ["text-to-image"], "downloads": 5200000, "likes": 9000, "pipeline_tag": "text-to-image", "gated": "auto",
+                "lastModified": "2026-10-01", "cardData": {"license": "other"}, "siblings": [{"rfilename": "flux1-dev.safetensors", "size": 23800000000}]}
+        return (repo, None) if "/api/models/black" in url else ([repo], None)
+
+    def arrive(d: manager.Download, dest: Path, token: str | None) -> None:
+        d.state, d.total = "downloading", 100
+        for done in (30, 60, 100):
+            time.sleep(0.4)
+            if d.state == "cancelled":
+                return
+            d.done = done
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"x")
+        d.state = "done"
+        explore._base._have = (0.0, {})
+
+    civitai._get, huggingface._get, manager._download = fake_civitai, fake_hf, arrive
+    (TMP / "models" / "loras").mkdir(parents=True)
+    (TMP / "models" / "loras" / "cafe_style_v1.safetensors").write_bytes(b"x")  # one file is here already
+    manager._models_root = lambda: TMP / "models"
+
+
 def main(port: int) -> None:
     import uvicorn
 
@@ -123,6 +194,7 @@ def main(port: int) -> None:
     thing = {"name": "SN_Thing", "display_name": "Thing", "category": "things", "input": {"required": {"a": ["INT", {"default": 0}]}},
              "output": ["FLOAT"], "output_name": ["FLOAT"], "output_node": False}
     manager_world(lambda packs: fc.installed.update(SN_Thing=thing) if "Some-Nodes" in packs else None)  # built with the pack: its node
+    explorer_world()
     srv = fc.serve()
     from app import jobs, prefs
     from app.context import settings
