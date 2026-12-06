@@ -102,6 +102,8 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
         if gone:
             c.execute("UPDATE images SET path=?, size=?, mtime_ns=?, missing=0, last_seen=?, profile=? WHERE id=?",
                       (sp, st.st_size, st.st_mtime_ns, now, space(p), gone["id"]))
+            if gone["prompt_hash"]:  # moved into another space, maybe: its prompt is known there, by its text
+                db.know_prompts(c, space(p), [gone["prompt_hash"]])
             stats["moved"] += 1
         elif same:
             src = dict(same[0])
@@ -110,6 +112,8 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=0, trashed=None, origin=None, first_seen=now, last_seen=now, profile=space(p))
             cols = ",".join(src)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
+            if src.get("prompt_hash"):
+                db.know_prompts(c, src["profile"], [src["prompt_hash"]])
             stats["copies"] += 1
         else:
             meta, graph_json, w, h, err, sig = parse_file(p)

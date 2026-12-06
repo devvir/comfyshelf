@@ -47,8 +47,6 @@ This is not privacy from the owner. Root has the server and the files; the app s
 
 These are real leaks or shared state. Each must be closed before sharing the app.
 
-3. **Model and LoRA usage counts** (Tools, name lists) are counted over every space. The names are the
-   machine's and may be shared, but the counts say what others use.
 4. **Settings that are personal are stored once.** New task and Enhance defaults are one value for the machine;
    one user changing theirs changes everyone's. *Fix:* per-user values over the machine's defaults.
 5. **Page state is per browser, not per user.** Filters, the chosen mode and axes are in the browser's storage.
@@ -57,8 +55,8 @@ These are real leaks or shared state. Each must be closed before sharing the app
    library) or whether each user needs their own, with shared ones read-only.
 7. **The canvas** shows a node's output files from the engine by file name, without checking whose job made them.
 8. **Auto-enhance** runs as the machine, over every space's new images, with root's settings.
-10. **Duplicates.** A second copy of a file goes to the shared trash even when the first copy is in another
-    space. Two users generating the same image would lose one. Duplicates must be judged per space.
+10. **Stars are kept by file content.** The same file in two spaces shares its stars. Rare (a file copied between
+    spaces), but stars should be per space like the other labels.
 
 ## Open questions
 
