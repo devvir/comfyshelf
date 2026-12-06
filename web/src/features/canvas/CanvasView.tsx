@@ -94,6 +94,9 @@ function Flow() {
   const rf = useReactFlow();
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edgeSel, setEdgeSel] = useState<string[]>([]);
+  // while a field of a node has the cursor, Shift is the field's (Shift+click selects text up to there), not the canvas's
+  const [typing, setTyping] = useState(false);
+  const inField = (el: EventTarget | null) => el instanceof HTMLElement && (el.matches('input, textarea, select') || el.isContentEditable);
   const wrap = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setNodes(prev => build(wf, picked, prev)); }, [wf, picked]);
@@ -185,6 +188,7 @@ function Flow() {
   };
 
   return <div ref={wrap} className={s.flow} onDragOver={e => e.preventDefault()} onDrop={onDrop}
+    onFocus={e => setTyping(inField(e.target))} onBlur={e => setTyping(inField(e.relatedTarget))}
     onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); pointer = [p.x, p.y]; }}
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} colorMode="dark" minZoom={0.05} maxZoom={3} zoomOnDoubleClick={false}
@@ -192,7 +196,8 @@ function Flow() {
       onConnect={onConnect} isValidConnection={valid} onConnectEnd={onConnectEnd}
       edgesReconnectable onReconnectStart={() => { reconnected.current = false; }} onReconnect={onReconnect}
       onReconnectEnd={(_, edge) => { if (!reconnected.current) edit(w => disconnect(w, +edge.id)); reconnected.current = true; }}
-      deleteKeyCode={['Delete', 'Backspace']} multiSelectionKeyCode={['Control', 'Meta', 'Shift']}>
+      deleteKeyCode={['Delete', 'Backspace']} multiSelectionKeyCode={typing ? ['Control', 'Meta'] : ['Control', 'Meta', 'Shift']}
+      selectionKeyCode={typing ? null : 'Shift'}>
       <Background gap={20} size={1} color="#2a303a" />
       <Controls showInteractive={false} />
       <MiniMap position="top-right" pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />

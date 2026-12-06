@@ -211,3 +211,19 @@ test('each workflow opens in its own tab; closing one with changes asks', async 
   await page.getByRole('button', { name: /^Close Untitled/ }).last().click();  // the empty one: gone without a word
   await expect(tabs).toHaveCount(1);
 });
+
+test('in a text field of a node, Shift+click selects text up to there (it is not the canvas\'s)', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const node = page.locator('.react-flow__node').filter({ hasText: 'Concatenate' }).first();
+  const area = node.locator('textarea').first();
+  await area.click({ position: { x: 10, y: 8 } });
+  const box = (await area.boundingBox())!;
+  await page.keyboard.down('Shift');
+  await page.mouse.click(box.x + box.width - 20, box.y + 8);
+  await page.keyboard.up('Shift');
+  const sel = await area.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd, document.activeElement === el]);
+  expect(sel[2]).toBe(true);
+  expect((sel[1] as number) - (sel[0] as number)).toBeGreaterThan(3);
+  await expect(node).toHaveClass(/selected/);  // and its node stays selected
+});
