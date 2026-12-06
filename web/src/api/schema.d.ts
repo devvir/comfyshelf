@@ -186,12 +186,81 @@ export interface paths {
         };
         /**
          * Overview
-         * @description Every attribute (in module order), every type, and the modules that define them.
+         * @description Every attribute (in module order) with where this user shows it, every type, and every module (on or off).
          */
         get: operations["overview_api_attributes_get"];
         put?: never;
+        /**
+         * Define
+         * @description An attribute of one's own (root), on a built-in type: its id.
+         */
+        post: operations["define_api_attributes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attributes/modules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch
+         * @description A module on or off (root); its attributes go with it, their values stay.
+         */
+        put: operations["switch_api_attributes_modules__id__put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attributes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget
+         * @description An attribute root defined, gone with every value given to it.
+         */
+        delete: operations["forget_api_attributes__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attributes/{id}/show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Show
+         * @description Where this user shows an attribute: the sidebar and the menu (a position each, or none), the side panel, cards,
+         *     at creation, compare axes.
+         */
+        put: operations["set_show_api_attributes__id__show_put"];
+        post?: never;
+        /**
+         * Reset Show
+         * @description Where this user shows an attribute: back to its definition's.
+         */
+        delete: operations["reset_show_api_attributes__id__show_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2094,6 +2163,11 @@ export interface components {
         };
         /** Attribute */
         Attribute: {
+            /**
+             * Custom
+             * @default false
+             */
+            custom?: boolean;
             /** Filter */
             filter: boolean;
             /** Id */
@@ -2139,10 +2213,14 @@ export interface components {
             attributes: string[];
             /** Builtin */
             builtin: boolean;
+            /** Enabled */
+            enabled: boolean;
             /** Id */
             id: string;
             /** Label */
             label: string;
+            /** Required */
+            required: boolean;
         };
         /** AttributeParam */
         AttributeParam: {
@@ -2188,6 +2266,8 @@ export interface components {
         Attributes: {
             /** Attributes */
             attributes: components["schemas"]["Attribute"][];
+            /** Definable */
+            definable: string[];
             /** Modules */
             modules: components["schemas"]["AttributeModule"][];
             /** Types */
@@ -2551,6 +2631,32 @@ export interface components {
             trash?: number;
             /** With Meta */
             with_meta: number;
+        };
+        /** DefineIn */
+        DefineIn: {
+            /**
+             * Choices
+             * @default []
+             */
+            choices?: string[];
+            /** Label */
+            label: string;
+            /** Max */
+            max?: number | null;
+            /** Min */
+            min?: number | null;
+            /**
+             * On Prompt
+             * @default false
+             */
+            on_prompt?: boolean;
+            /** Type */
+            type: string;
+        };
+        /** Defined */
+        Defined: {
+            /** Id */
+            id: string;
         };
         /** DeleteIn */
         DeleteIn: {
@@ -3763,6 +3869,11 @@ export interface components {
             /** Others */
             others: components["schemas"]["KindFiles"][];
         };
+        /** ModuleIn */
+        ModuleIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** MoveResult */
         MoveResult: {
             /** Batch */
@@ -4405,6 +4516,33 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ShowIn */
+        ShowIn: {
+            /**
+             * Axis
+             * @default false
+             */
+            axis?: boolean;
+            /**
+             * Card
+             * @default false
+             */
+            card?: boolean;
+            /**
+             * Create
+             * @default false
+             */
+            create?: boolean;
+            /** Menu */
+            menu?: number | null;
+            /**
+             * Panel
+             * @default false
+             */
+            panel?: boolean;
+            /** Sidebar */
+            sidebar?: number | null;
+        };
         /** Shown */
         Shown: {
             /** Id */
@@ -4993,6 +5131,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Attributes"];
+                };
+            };
+        };
+    };
+    define_api_attributes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Defined"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_api_attributes_modules__id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_api_attributes__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_show_api_attributes__id__show_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_show_api_attributes__id__show_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

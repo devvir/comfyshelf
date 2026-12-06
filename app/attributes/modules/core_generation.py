@@ -45,7 +45,7 @@ def _counted(col: str, value: str, when: str):
 
 
 SHOWN = "I.missing = 0 AND I.has_meta = 1"
-MODULE = Module("core_generation", "Generation", builtin=True, attributes=(
+MODULE = Module("core_generation", "Generation", builtin=True, required=True, attributes=(
     Attribute("prompt", "Prompt", "prompt", G, show=Show(axis=True),
               hooks=Hooks(where=_prompts.where, facet=_prompts.facet, values=_prompts.values, axis=lambda a: "prompt_hash",
                           counts=_counted("prompt", "I.prompt_hash", "I.missing = 0"))),

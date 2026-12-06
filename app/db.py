@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from .attributes import storage
+from .attributes import defined, storage
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS images (
@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS model_info (   -- what a model site said about a file
   checked  REAL NOT NULL
 );
 """
-SCHEMA += storage.TABLE  # attributes people give (app/attributes/storage.py)
+SCHEMA += storage.TABLE + defined.TABLE  # attributes people give, and those root defines (app/attributes)
 
 DEFAULT_ALIASES = [
     ("lora", "dmd2_sdxl_4step_lora", "dmd2"),
@@ -216,7 +216,8 @@ def init(path: Path) -> None:
         migrate(c)
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
     c.commit()
-    from . import counts, users  # they read the scorer's name and this module
+    from . import attributes, counts, users  # they read the scorer's name and this module
+    attributes.reload()  # with the attributes root defined, and the modules switched off
     counts.setup(c)
     users.ensure(c)  # root, root's space and guest exist (an older version's password comes with access.setup)
 
@@ -389,8 +390,13 @@ def _m11_stars_per_space(c: sqlite3.Connection) -> None:
                        WHERE sha256 NOT IN (SELECT sha256 FROM images)) s ON s.sha256 = r.sha256""")
 
 
+def _m12_attribute_defs(c: sqlite3.Connection) -> None:
+    """Attributes root defines in Settings, modules switched off, and where each user shows each attribute."""
+    c.executescript(defined.TABLE)
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
-              _m10_attribute_values, _m11_stars_per_space]
+              _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

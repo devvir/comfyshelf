@@ -91,14 +91,25 @@ def where_any(attr: str, on_prompt: bool, values: list, all_of: bool = False) ->
     return (f"{have} >= ?", a + [len(set(a))]) if all_of else (f"{have} >= 1", a)
 
 
-def stored(attr_id: str, on_prompt: bool, many: bool, clean: Callable[[object], list] | None = None, all_param: str = "") -> Hooks:
+def where_path(attr: str, on_prompt: bool, values: list) -> tuple[str, list]:
+    """SQL: images whose value is one of these folders, or below one."""
+    parts = " OR ".join("(v.value = ? OR v.value LIKE ? || '/%')" for _ in values)
+    return f"EXISTS (SELECT 1 {effective(attr, on_prompt)} AND ({parts}))", [x for p in values for x in (p, p)]
+
+
+def stored(attr_id: str, on_prompt: bool, many: bool, clean: Callable[[object], list] | None = None, all_param: str = "", prefix: bool = False) -> Hooks:
     """Hooks for an attribute kept here. clean(value) -> the values to keep (cleaned, each once); all_param: the
-    address value that asks for images with all the picked values ("all") rather than any."""
+    address value that asks for images with all the picked values ("all") rather than any; prefix: a folder path
+    (a filter takes what is below a folder too)."""
     from .columns import listed, searched
 
     def where(attr, f):
         vals = f.picked.get(attr.key) or []
-        return where_any(attr_id, on_prompt, vals, all_of=bool(all_param) and f.extra.get(all_param, "all") != "any") if vals else None
+        if not vals:
+            return None
+        if prefix:
+            return where_path(attr_id, on_prompt, vals)
+        return where_any(attr_id, on_prompt, vals, all_of=bool(all_param) and f.extra.get(all_param, "all") != "any")
 
     def values(attr, c, extra):
         from .. import users
@@ -131,7 +142,7 @@ def stored(attr_id: str, on_prompt: bool, many: bool, clean: Callable[[object], 
                 put(c, attr_id, P, "image", shas, vals)
         c.commit()
 
-    return Hooks(where=where, facet=listed(), values=searched(values), read=read, set=set_, stored=True,
+    return Hooks(where=where, facet=listed(), values=searched(values), read=read, set=set_, stored=True, axis=lambda a: as_json(attr_id, on_prompt),
                  params=(Param(all_param, "all"),) if all_param else ())
 
 

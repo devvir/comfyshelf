@@ -7,7 +7,7 @@ import inspect
 import re
 from dataclasses import dataclass, field
 
-from fastapi import Query
+from fastapi import Query, Request
 
 from .. import attributes
 
@@ -87,13 +87,21 @@ def dependency():
     params = [P(k, P.KEYWORD_ONLY, default=Query(None), annotation=list[str]) for k in lists]
     params += [P(p.name, P.KEYWORD_ONLY, default=p.default, annotation=p.kind) for p in extras.values()]
     params += [P("q", P.KEYWORD_ONLY, default="", annotation=str), P("missing", P.KEYWORD_ONLY, default=False, annotation=bool),
-               P("focus", P.KEYWORD_ONLY, default="", annotation=str)]
+               P("focus", P.KEYWORD_ONLY, default="", annotation=str), P("request", P.KEYWORD_ONLY, annotation=Request)]
 
     def read(**kw) -> Filter:
         for p in extras.values():
             if p.check and kw[p.name]:
                 p.check(kw[p.name])
-        return Filter({k: kw[k] for k in lists if kw.get(k)}, {k: kw[k] for k in extras}, kw["q"], kw["focus"], kw["missing"])
+        picked, extra = {k: kw[k] for k in lists if kw.get(k)}, {k: kw[k] for k in extras}
+        qp = kw["request"].query_params  # attributes added since the app started (root defined them): read as they come
+        for a in attributes.all():
+            if a.hooks.where and a.hooks.picks and a.key not in lists and qp.getlist(a.key):
+                picked[a.key] = qp.getlist(a.key)
+            for p in a.hooks.params:
+                if p.name not in extras:
+                    extra[p.name] = qp.get(p.name, p.default)
+        return Filter(picked, extra, kw["q"], kw["focus"], kw["missing"])
     read.__signature__ = inspect.Signature(params)  # type: ignore[attr-defined]
     return read
 

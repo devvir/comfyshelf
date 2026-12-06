@@ -114,6 +114,7 @@ class Module:
     label: str
     attributes: tuple[Attribute, ...] = ()
     builtin: bool = False        # ships with the app
+    required: bool = False       # cannot be switched off (the app needs it)
 
 
 def _load(package: str, name: str) -> list:
@@ -122,6 +123,8 @@ def _load(package: str, name: str) -> list:
     return [getattr(m, name) for m in mods if hasattr(m, name)]
 
 
+_off: set[str] = set()   # modules switched off (Settings)
+_every: list[Module] = []  # every module, those switched off too
 _types: dict[str, Type] | None = None
 _modules: list[Module] | None = None
 _attrs: dict[str, Attribute] | None = None
@@ -144,11 +147,25 @@ def _check(a: Attribute, types: dict[str, Type]) -> None:
         raise DefinitionError(f"{a.module}.{a.id}: min is above max")
 
 
+def _from_db() -> tuple[list[Module], set[str]]:
+    """The attributes root defined (one more module) and the modules switched off, once the database is open."""
+    from .. import db
+    if db._path is None:
+        return [], set()
+    from . import defined
+    c = db.connect()
+    return [defined.module(c)], defined.disabled(c)
+
+
 def load() -> None:
-    """Every type and module there is, each attribute checked against its type."""
-    global _types, _modules, _attrs
+    """Every type and module there is (those switched off left out), each attribute checked against its type."""
+    global _types, _modules, _attrs, _off, _every
     types = {t.id: t for t in _load(f"{__name__}.types", "TYPE")}
-    modules = sorted(_load(f"{__name__}.modules", "MODULE"), key=lambda m: (not m.builtin, m.id))
+    extra, off = _from_db()
+    modules = sorted([*_load(f"{__name__}.modules", "MODULE"), *extra], key=lambda m: (not m.builtin, m.id))
+    _off = {m.id for m in modules if m.id in off and not m.required}
+    every_ = modules
+    modules = [m for m in modules if m.id not in _off]
     attrs: dict[str, Attribute] = {}
     for m in modules:
         for a in m.attributes:
@@ -156,13 +173,40 @@ def load() -> None:
             t = types.get(a.type)
             if t and t.sort and not a.hooks.sort:  # the type's way of ordering values, unless the attribute has its own
                 a = Attribute(**{**a.__dict__, "hooks": Hooks(**{**a.hooks.__dict__, "sort": t.sort})})
-            if a.id in attrs:
-                raise DefinitionError(f"{m.id}.{a.id}: {attrs[a.id].module} defines it already")
-            _check(a, types)
+            try:
+                if a.id in attrs or a.key in {x.key for x in attrs.values()}:
+                    raise DefinitionError(f"{m.id}.{a.id}: {attrs.get(a.id, a).module} defines it already")
+                _check(a, types)
+            except DefinitionError:
+                if m.builtin:
+                    raise
+                import logging  # another module's mistake leaves that attribute out, not the app
+                logging.getLogger("comfyshelf.attributes").exception("attribute left out")
+                continue
             attrs[a.id] = a
     if sum(a.role == "folder" for a in attrs.values()) > 1:
         raise DefinitionError("only one attribute may decide the folder")
-    _types, _modules, _attrs = types, modules, attrs
+    _types, _modules, _attrs, _every = types, modules, attrs, every_
+
+
+def reload() -> None:
+    """Again, after a module or a definition changed (Settings), or once the database is open."""
+    global _attrs
+    _attrs = None
+    load()
+
+
+def every_module() -> list[Module]:
+    """Every module, those switched off too (Settings lists them)."""
+    if _attrs is None:
+        load()
+    return list(_every)
+
+
+def switched_off() -> set[str]:
+    if _attrs is None:
+        load()
+    return set(_off)
 
 
 def all_types() -> dict[str, Type]:

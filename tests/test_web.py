@@ -1430,3 +1430,48 @@ def test_explorer(monkeypatch):
     finally:
         access.forget()
         prefs.put("comfy.explore.adult", None)
+
+
+def test_attributes_of_ones_own():
+    """Root defines an attribute (Settings > Image attributes): it filters, lists its values, is given to images or
+    their prompts, travels with a job, shows where each user puts it, and goes with its values. A module off leaves."""
+    import app.web as web
+    from app import attributes
+    with TestClient(web.app) as c:
+        c.post("/api/jobs/scan"); _wait(c)
+        assert c.post("/api/attributes", json={"label": "Style", "type": "choice", "choices": ["anime", "photo"], "on_prompt": True}).json() == {"id": "style"}
+        assert c.post("/api/attributes", json={"label": "style", "type": "text"}).status_code == 400  # that name is taken
+        assert c.post("/api/attributes", json={"label": "Mood", "type": "choice"}).status_code == 400  # a choice needs choices
+        assert c.post("/api/attributes", json={"label": "Age", "type": "rating", "min": 1, "max": 3}).json() == {"id": "age"}
+        o = c.get("/api/attributes").json()
+        style = next(a for a in o["attributes"] if a["id"] == "style")
+        assert style["custom"] and style["settable"] and style["filter"] and style["show"]["sidebar"] is not None
+        items = c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"]
+        one, other = items[0], next(i for i in items if i["prompt_hash"] != items[0]["prompt_hash"])
+        assert c.put("/api/attributes/style/values", json={"prompts": [one["prompt_hash"]], "value": "anime"}).status_code == 200
+        assert c.put("/api/attributes/style/values", json={"images": [other["id"]], "value": "cubist"}).status_code == 400  # not a choice
+        assert c.put("/api/attributes/style/values", json={"images": [other["id"]], "value": "photo"}).status_code == 200
+        assert c.put("/api/attributes/age/values", json={"images": [other["id"]], "value": 4}).status_code == 400  # above its max
+        assert c.put("/api/attributes/age/values", json={"prompts": [other["prompt_hash"]], "value": 2}).status_code == 400  # given to images only
+        same = sum(i["prompt_hash"] == one["prompt_hash"] for i in items)
+        anime = c.get("/api/images", params={"style": ["anime"], "limit": 1000}).json()
+        assert anime["total"] == same and all(i["attrs"]["style"] == {"value": "anime", "own": False} for i in anime["items"])
+        assert c.get("/api/images", params={"style": ["photo"]}).json()["total"] == 1
+        vals = {o["value"]: o["count"] for o in c.get("/api/facets").json()["values"]["style"]["items"]}
+        assert vals == {"anime": same, "photo": 1}
+        assert c.get("/api/facets/style", params={"q": "pho"}).json()["total"] == 1
+        # where this user shows it: theirs, over the definition's
+        assert c.put("/api/attributes/style/show", json={"sidebar": None, "menu": 5, "panel": True, "create": True}).status_code == 200
+        shown = next(a for a in c.get("/api/attributes").json()["attributes"] if a["id"] == "style")["show"]
+        assert (shown["sidebar"], shown["menu"], shown["create"]) == (None, 5, True)
+        # a module off: its attributes leave (a required one stays)
+        assert c.put("/api/attributes/modules/core_stars", json={"enabled": False}).status_code == 200
+        assert "stars" not in {a["id"] for a in c.get("/api/attributes").json()["attributes"]} and "stars" not in c.get("/api/facets").json()["values"]
+        assert c.put("/api/attributes/modules/core_stars", json={"enabled": True}).status_code == 200 and attributes.get("stars")
+        assert c.put("/api/attributes/modules/core_labels", json={"enabled": False}).status_code == 400
+        # gone, with its values
+        for id in ("style", "age"):
+            assert c.delete(f"/api/attributes/{id}").status_code == 200
+        assert c.delete("/api/attributes/tags").status_code == 404  # a module's, not one's own
+        assert db.connect().execute("SELECT COUNT(*) FROM attribute_values WHERE attr IN ('style', 'age')").fetchone()[0] == 0
+        assert "style" not in c.get("/api/facets").json()["values"]

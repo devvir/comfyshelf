@@ -23,7 +23,7 @@ def test_the_sidebar_is_described_as_it_is():
     # the address: every filter's list and extra value, as before
     import inspect
     assert set(inspect.signature(query.image_filter).parameters) == {"prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "coll", "tag",
-                                                                     "stars", "auto", "seeds", "starsby", "tagmode", "made", "meta", "q", "missing", "focus"}
+                                                                     "stars", "auto", "seeds", "starsby", "tagmode", "made", "meta", "q", "missing", "focus", "request"}
 
 
 def test_axes_are_described_as_they_are():

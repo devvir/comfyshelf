@@ -17,7 +17,8 @@ CORE = ("collection", "tags")  # labels.py's
 
 
 def creatable() -> list:
-    return [a for a in attributes.all() if a.show.create and a.hooks.set]
+    """The attributes a job may carry: any people give (each user chooses which New task and the canvas show)."""
+    return [a for a in attributes.all() if a.hooks.set]
 
 
 def clean(want: Any) -> dict:

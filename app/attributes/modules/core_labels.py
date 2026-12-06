@@ -45,7 +45,7 @@ def _as_given(items: list[dict]) -> list[dict]:
     return items  # tags: the most recently used first, as overview() gives them
 
 
-MODULE = Module("core_labels", "Collection and tags", builtin=True, attributes=(
+MODULE = Module("core_labels", "Collection and tags", builtin=True, required=True, attributes=(
     Attribute("collection", "Collection", "path", "user", on_prompt=True, role="folder", param="coll", options={"default": "default", "open": True},
               show=Show(sidebar=10, menu=10, panel=True, create=True), hooks=Hooks(where=_coll_where, facet=listed(), values=searched(_collections), read=_read_coll, set=_setter("collection"))),
     Attribute("tags", "Tags", "labels", "user", many=True, on_prompt=True, param="tag", options={"open": True},

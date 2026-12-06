@@ -48,7 +48,7 @@ def _auto_counts():
     return (Count("auto", "(SELECT state FROM auto WHERE auto.image_id = I.id)", SHOWN, ("auto",)),)
 
 
-MODULE = Module("core_status", "Status", builtin=True, attributes=(
+MODULE = Module("core_status", "Status", builtin=True, required=True, attributes=(
     Attribute("auto", "Auto enhance", "choice", S, options={"choices": AUTO}, show=Show(sidebar=40),
               hooks=Hooks(where=_auto_where, facet=listed(), values=searched(_auto_values), axis=lambda a: AUTO_STATE,
                           counts=_auto_counts(), tables={"auto": ("I.id = {r}.image_id", ("image_id", "state"))})),

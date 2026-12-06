@@ -1,4 +1,5 @@
-"""Image attributes (app/attributes): what an image can have, of which type, and where each shows."""
+"""Image attributes (app/attributes): what an image can have, of which type, and where each shows; giving them
+values; and Settings > Image attributes (root: modules on or off, attributes of one's own; anyone: where each shows)."""
 from __future__ import annotations
 
 from typing import Any
@@ -6,18 +7,39 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import attributes, db
+from .. import attributes, db, users
 from .. import schemas as S
+from ..attributes import DefinitionError, defined
 
 router = APIRouter()
 
 
+def _root() -> None:
+    if not users.is_root():
+        raise HTTPException(403, "Image attributes are root's to define.")
+
+
+def _me() -> int:
+    w = users.current()
+    return w.user["id"] if w else 0
+
+
 @router.get("/api/attributes", response_model=S.Attributes)
 def overview():
-    """Every attribute (in module order), every type, and the modules that define them."""
-    return {"attributes": [a.to_json() for a in attributes.all()],
+    """Every attribute (in module order) with where this user shows it, every type, and every module (on or off)."""
+    mine = defined.shown(db.connect(), _me())
+    out = []
+    for a in attributes.all():
+        d = a.to_json()
+        d["show"] = {**d["show"], **mine.get(a.id, {})}
+        d["custom"] = a.module == defined.CUSTOM
+        out.append(d)
+    off = attributes.switched_off()
+    return {"attributes": out,
             "types": [{"id": t.id, "label": t.label, "value": t.value, "ranged": t.ranged, "needs": list(t.needs)} for t in attributes.all_types().values()],
-            "modules": [{"id": m.id, "label": m.label, "builtin": m.builtin, "attributes": [a.id for a in m.attributes]} for m in attributes.all_modules()]}
+            "definable": list(defined.TYPES),
+            "modules": [{"id": m.id, "label": m.label, "builtin": m.builtin, "required": m.required, "enabled": m.id not in off,
+                         "attributes": [a.id for a in m.attributes]} for m in attributes.every_module()]}
 
 
 class ValuesIn(BaseModel):
@@ -40,3 +62,85 @@ def set_values(id: str, body: ValuesIn):
         raise HTTPException(400, f"{a.label} is given to images, not to prompts")
     a.hooks.set(a, db.connect(), {"prompts": body.prompts, "images": body.images, "jobs": body.jobs}, body.value, body.inherit)
     return {"ok": True}
+
+
+class ShowIn(BaseModel):
+    sidebar: int | None = None
+    menu: int | None = None
+    panel: bool = False
+    card: bool = False
+    create: bool = False
+    axis: bool = False
+
+
+@router.put("/api/attributes/{id}/show", response_model=S.Ok)
+def set_show(id: str, body: ShowIn):
+    """Where this user shows an attribute: the sidebar and the menu (a position each, or none), the side panel, cards,
+    at creation, compare axes."""
+    if not attributes.get(id):
+        raise HTTPException(404, "no such attribute")
+    defined.show(db.connect(), _me(), id, body.model_dump())
+    return {"ok": True}
+
+
+@router.delete("/api/attributes/{id}/show", response_model=S.Ok)
+def reset_show(id: str):
+    """Where this user shows an attribute: back to its definition's."""
+    c = db.connect()
+    c.execute("DELETE FROM attribute_show WHERE user = ? AND attr = ?", (_me(), id))
+    c.commit()
+    return {"ok": True}
+
+
+class DefineIn(BaseModel):
+    label: str
+    type: str
+    on_prompt: bool = False
+    choices: list[str] = []
+    min: float | None = None
+    max: float | None = None
+
+
+@router.post("/api/attributes", response_model=S.Defined)
+def define(body: DefineIn):
+    """An attribute of one's own (root), on a built-in type: its id."""
+    _root()
+    try:
+        id = defined.define(db.connect(), body.label, body.type, body.on_prompt, {"choices": body.choices, "min": body.min, "max": body.max})
+    except DefinitionError as e:
+        raise HTTPException(400, str(e)) from None
+    attributes.reload()
+    return {"id": id}
+
+
+@router.delete("/api/attributes/{id}", response_model=S.Ok)
+def forget(id: str):
+    """An attribute root defined, gone with every value given to it."""
+    _root()
+    a = attributes.get(id)
+    if not a or a.module != defined.CUSTOM:
+        raise HTTPException(404, "no such attribute of your own")
+    defined.forget(db.connect(), id)
+    attributes.reload()
+    return {"ok": True}
+
+
+class ModuleIn(BaseModel):
+    enabled: bool
+
+
+@router.put("/api/attributes/modules/{id}", response_model=S.Ok)
+def switch(id: str, body: ModuleIn):
+    """A module on or off (root); its attributes go with it, their values stay."""
+    _root()
+    m = next((m for m in attributes.every_module() if m.id == id), None)
+    if not m:
+        raise HTTPException(404, "no such module")
+    if m.required and not body.enabled:
+        raise HTTPException(400, f"{m.label} cannot be switched off: the app needs it.")
+    c = db.connect()
+    c.execute("INSERT INTO attribute_modules (id, enabled) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled", (id, int(body.enabled)))
+    c.commit()
+    attributes.reload()
+    return {"ok": True}
+

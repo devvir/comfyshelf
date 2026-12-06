@@ -259,3 +259,37 @@ test('in Compare, a field put on the grid (X or Y) leaves Stack by', async ({ pa
   await expect(page.getByRole('button', { name: 'CFG ▾', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'none ▾' })).toHaveCount(1);  // Stack by, empty again
 });
+
+test('an attribute of your own: defined in Settings, given from the image menu, filtered in the sidebar, then deleted', async ({ page }) => {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await expect(settings.getByText('Generation')).toBeVisible();  // the modules, the one the app needs always on
+  await settings.getByLabel("New attribute's name").fill('Style');
+  await settings.getByLabel("New attribute's type").click();
+  await page.getByRole('option', { name: 'Choice' }).click();
+  for (const c of ['anime', 'photo']) { await settings.getByLabel('Choices').pressSequentially(c); await page.keyboard.press('Enter'); }
+  await settings.getByRole('button', { name: 'Add attribute' }).click();
+  await expect(settings.getByRole('cell', { name: 'Style', exact: true }).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Style...').click();
+  const win = page.getByRole('dialog', { name: 'Style' });
+  await win.getByLabel('Style').click();
+  await page.getByRole('option', { name: 'photo' }).click();
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win).toHaveCount(0);
+  const side = page.getByRole('complementary').first();
+  const chip = side.locator('[data-list="style"] [data-v="photo"]');
+  await expect(chip).toContainText('1');
+  await chip.click();
+  await expect(cards(page)).toHaveCount(1);
+  await side.locator('[data-list="style"]').locator('..').getByRole('button', { name: 'clear' }).click();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await settings.getByRole('row', { name: /Style/ }).getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog', { name: 'Delete Style?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(settings.getByRole('cell', { name: 'Style', exact: true })).toHaveCount(0);
+});

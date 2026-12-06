@@ -95,6 +95,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} />
     <Text size="xs" c="dimmed" mb="sm" title="When it was made · aesthetic score (about 1-10) · prompt match">{facts}</Text>
     <AutoLine d={d} />
+    <AttributeRows d={d} onPrompt={false} />
     <Group gap={6} mb="xs">
       <Button tone="primary" disabled={!d.has_meta} title="Double-click the image also opens this" onClick={() => set({ gen: { image: d.id } })}>New task...</Button>
       <Link href={d.file} size="sm">Full size</Link>

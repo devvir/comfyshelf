@@ -126,6 +126,11 @@
    "Attribute": {
     "additionalProperties": false,
     "properties": {
+     "custom": {
+      "default": false,
+      "title": "Custom",
+      "type": "boolean"
+     },
      "filter": {
       "title": "Filter",
       "type": "boolean"
@@ -246,6 +251,10 @@
       "title": "Builtin",
       "type": "boolean"
      },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -253,12 +262,18 @@
      "label": {
       "title": "Label",
       "type": "string"
+     },
+     "required": {
+      "title": "Required",
+      "type": "boolean"
      }
     },
     "required": [
      "id",
      "label",
      "builtin",
+     "required",
+     "enabled",
      "attributes"
     ],
     "title": "AttributeModule",
@@ -393,6 +408,13 @@
       "title": "Attributes",
       "type": "array"
      },
+     "definable": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Definable",
+      "type": "array"
+     },
      "modules": {
       "items": {
        "$ref": "#/components/schemas/AttributeModule"
@@ -411,6 +433,7 @@
     "required": [
      "attributes",
      "types",
+     "definable",
      "modules"
     ],
     "title": "Attributes",
@@ -1491,6 +1514,73 @@
      "missing"
     ],
     "title": "Counts",
+    "type": "object"
+   },
+   "DefineIn": {
+    "properties": {
+     "choices": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Choices",
+      "type": "array"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "max": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max"
+     },
+     "min": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min"
+     },
+     "on_prompt": {
+      "default": false,
+      "title": "On Prompt",
+      "type": "boolean"
+     },
+     "type": {
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "type"
+    ],
+    "title": "DefineIn",
+    "type": "object"
+   },
+   "Defined": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "Defined",
     "type": "object"
    },
    "DeleteIn": {
@@ -5666,6 +5756,19 @@
     "title": "Models",
     "type": "object"
    },
+   "ModuleIn": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "ModuleIn",
+    "type": "object"
+   },
    "MoveResult": {
     "additionalProperties": false,
     "properties": {
@@ -7779,6 +7882,54 @@
     "title": "Shelved",
     "type": "object"
    },
+   "ShowIn": {
+    "properties": {
+     "axis": {
+      "default": false,
+      "title": "Axis",
+      "type": "boolean"
+     },
+     "card": {
+      "default": false,
+      "title": "Card",
+      "type": "boolean"
+     },
+     "create": {
+      "default": false,
+      "title": "Create",
+      "type": "boolean"
+     },
+     "menu": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Menu"
+     },
+     "panel": {
+      "default": false,
+      "title": "Panel",
+      "type": "boolean"
+     },
+     "sidebar": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sidebar"
+     }
+    },
+    "title": "ShowIn",
+    "type": "object"
+   },
    "Shown": {
     "properties": {
      "id": {
@@ -8991,7 +9142,7 @@
   },
   "/api/attributes": {
    "get": {
-    "description": "Every attribute (in module order), every type, and the modules that define them.",
+    "description": "Every attribute (in module order) with where this user shows it, every type, and every module (on or off).",
     "operationId": "overview_api_attributes_get",
     "responses": {
      "200": {
@@ -9006,6 +9157,221 @@
      }
     },
     "summary": "Overview"
+   },
+   "post": {
+    "description": "An attribute of one's own (root), on a built-in type: its id.",
+    "operationId": "define_api_attributes_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DefineIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Defined"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Define"
+   }
+  },
+  "/api/attributes/modules/{id}": {
+   "put": {
+    "description": "A module on or off (root); its attributes go with it, their values stay.",
+    "operationId": "switch_api_attributes_modules__id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModuleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Switch"
+   }
+  },
+  "/api/attributes/{id}": {
+   "delete": {
+    "description": "An attribute root defined, gone with every value given to it.",
+    "operationId": "forget_api_attributes__id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Forget"
+   }
+  },
+  "/api/attributes/{id}/show": {
+   "delete": {
+    "description": "Where this user shows an attribute: back to its definition's.",
+    "operationId": "reset_show_api_attributes__id__show_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reset Show"
+   },
+   "put": {
+    "description": "Where this user shows an attribute: the sidebar and the menu (a position each, or none), the side panel, cards,\nat creation, compare axes.",
+    "operationId": "set_show_api_attributes__id__show_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShowIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Show"
    }
   },
   "/api/attributes/{id}/values": {

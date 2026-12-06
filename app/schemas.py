@@ -1129,6 +1129,7 @@ class Attribute(Out):
     picks: bool              # its filter's picked values are a list under key in the address
     values: bool             # its values are listed (/api/facets), with their counts
     settable: bool           # people can give it (PUT /api/attributes/{id}/values)
+    custom: bool = False     # root defined it (Settings), not a module
     params: list[AttributeParam]  # the other values its filter reads from the address
 
 
@@ -1144,10 +1145,17 @@ class AttributeModule(Out):
     id: str
     label: str
     builtin: bool
+    required: bool           # cannot be switched off
+    enabled: bool
     attributes: list[str]
 
 
 class Attributes(Out):
     attributes: list[Attribute]
     types: list[AttributeType]
+    definable: list[str]     # the types root may define attributes of
     modules: list[AttributeModule]
+
+
+class Defined(Out):
+    id: str
