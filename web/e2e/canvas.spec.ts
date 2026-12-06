@@ -450,3 +450,29 @@ test.skip('a run shows the node at work and the sampler\'s preview, for every ru
     await request.post('/api/test/unmake');
   }
 });
+
+test('Ctrl+Z in a field of a node undoes the typing, as in any field; on the canvas it undoes the last change', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const area = nodes(page).filter({ hasText: 'Concatenate' }).first().locator('textarea').first();
+  await area.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  const before = await area.inputValue();
+  await page.keyboard.type(' at dusk');
+  await expect(area).toHaveValue(before + ' at dusk');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(area).toHaveValue(before);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(area).toHaveValue(before + ' at dusk');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(area).toHaveValue(before);
+  const steps = nodes(page).filter({ hasText: 'KSampler' }).first().getByRole('textbox', { name: 'steps' });
+  const was = await steps.inputValue();
+  await steps.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('9');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(steps).toHaveValue(was);
+  await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('9');
+  await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });   // out of the field: the canvas's undo
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(steps).toHaveValue(was);
+});

@@ -24,7 +24,8 @@ test('a first visit starts on Start: a prompt makes an image, and shows how', as
   await request.post('/api/queue/cancel', { data: { ids: [prompt_id] } });
   await page.getByRole('button', { name: "How it's made" }).click();
   await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.react-flow__node').getByText('a red bicycle')).toBeVisible();
+  await expect(page.locator('.react-flow__node textarea').first()).toBeVisible();
+  expect(await page.locator('.react-flow__node textarea').evaluateAll(t => t.map(x => (x as HTMLTextAreaElement).value))).toContain('a red bicycle');
 });
 
 test('the tour walks the tabs; the canvas for those who know ComfyUI', async ({ page }) => {
@@ -32,7 +33,7 @@ test('the tour walks the tabs; the canvas for those who know ComfyUI', async ({ 
   await expect(page.getByRole('dialog', { name: 'Gallery' })).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.getByRole('button', { name: 'I know ComfyUI: the canvas' }).click();
