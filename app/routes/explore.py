@@ -4,6 +4,7 @@ from __future__ import annotations
 import urllib.error
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from .. import explore, manager, prefs, sources, users
@@ -67,6 +68,19 @@ def browse(source: str, q: str = "", type: str = "", base: str = "", sort: str =
 def model(source: str, id: str):
     s = _site(source)
     return _ask(lambda: s.model(id, adult=_adult()))
+
+
+@router.get("/api/explore/picture")
+def picture(source: str, id: str):
+    """A model's picture, for its card: a link to the site's picture (none: 404, the card shows the name)."""
+    s = _site(source)
+    try:
+        url = s.picture(id) if s.picture else None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        url = None
+    if not url:
+        raise HTTPException(404, "no picture")
+    return RedirectResponse(url, headers={"Cache-Control": "max-age=86400"})
 
 
 @router.get("/api/explore/examples", response_model=list[S.ExplorePicture])

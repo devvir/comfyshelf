@@ -9750,6 +9750,53 @@
     "summary": "Options"
    }
   },
+  "/api/explore/picture": {
+   "get": {
+    "description": "A model's picture, for its card: a link to the site's picture (none: 404, the card shows the name).",
+    "operationId": "picture_api_explore_picture_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "source",
+      "required": true,
+      "schema": {
+       "title": "Source",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Picture"
+   }
+  },
   "/api/facets": {
    "get": {
     "description": "Per filter the most recent few values plus the selected ones (the same query as /api/images).",

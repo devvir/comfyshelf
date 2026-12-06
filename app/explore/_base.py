@@ -21,6 +21,7 @@ class Site:
     rank: int = 50
     identify: Callable[[], dict] | None = None                    # it knows the models here by asking a site: starts that (root's to start)
     progress: Callable[[], dict] | None = None                    # and how far that is
+    picture: Callable[[str], str | None] | None = None            # a model's picture, for a card whose page of models did not say
 
 
 # ---------------------------------------------------------------- what is in the models folder already

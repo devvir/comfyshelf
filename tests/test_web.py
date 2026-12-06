@@ -1297,7 +1297,8 @@ def test_explorer(monkeypatch):
         if "/api/models/black" in url:
             return {"id": "black/flux-dev", "tags": ["text-to-image", "base_model:black/flux"], "gated": "auto", "downloads": 5, "likes": 2, "lastModified": "2026-10-01",
                     "cardData": {"license": "other", "instance_prompt": "TOK"},
-                    "siblings": [{"rfilename": "flux1-dev.safetensors", "size": 100}, {"rfilename": "README.md"}, {"rfilename": "vae/ae.safetensors", "lfs": {"size": 50, "sha256": "EF"}}]}, None
+                    "siblings": [{"rfilename": "flux1-dev.safetensors", "size": 100}, {"rfilename": "README.md"}, {"rfilename": "vae/ae.safetensors", "lfs": {"size": 50, "sha256": "EF"}},
+                                 {"rfilename": "samples/cat.png"}]}, None
         return [{"id": "black/flux-dev", "tags": ["text-to-image"], "downloads": 5, "likes": 2, "pipeline_tag": "text-to-image"}], "https://huggingface.co/api/models?cursor=zz"
 
     monkeypatch.setattr(civitai, "_get", fake_civitai)
@@ -1330,7 +1331,10 @@ def test_explorer(monkeypatch):
             ex = c.get("/api/explore/examples", params={"source": "civitai", "version": "111"}).json()
             assert ex[0]["meta"] == {"prompt": "a cafe", "negative": "blurry", "sampler": "Euler a", "steps": 28, "cfg": 5, "seed": 7, "size": None, "model": None}
             hf = c.get("/api/explore/models", params={"source": "huggingface"}).json()
-            assert hf["items"][0]["name"] == "flux-dev" and hf["items"][0]["preview"] is None and "filter=text-to-image" in asked[-2 if False else -1]
+            assert hf["items"][0]["name"] == "flux-dev" and "filter=text-to-image" in asked[-1]
+            # its picture, asked when the card shows: one kept in the repository
+            pic = c.get(hf["items"][0]["preview"], follow_redirects=False)
+            assert pic.status_code == 307 and pic.headers["location"] == "https://huggingface.co/black/flux-dev/resolve/main/samples/cat.png"
             hm = c.get("/api/explore/model", params={"source": "huggingface", "id": "black/flux-dev"}).json()
             assert hm["gated"] and hm["versions"][0]["words"] == ["TOK"]
             assert [(f["name"], f["folder"], f["size"]) for f in hm["versions"][0]["files"]] == [("flux1-dev.safetensors", "diffusion_models", 100), ("ae.safetensors", "vae", 50)]

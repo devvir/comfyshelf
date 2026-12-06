@@ -35,14 +35,28 @@ def _small(url: str | None, width: int = 450) -> str | None:
     return re.sub(r"/(width=\d+|original=true)[^/]*/", f"/width={width}/", url)
 
 
+SAFE = (None, 0, 1, 2, "None", "Soft")  # the levels the site shows to everyone (PG, PG-13)
+
+
+def _still(url: str, width: int = 450) -> str:
+    """A video's first frame as a picture (the site makes one when asked)."""
+    head, _, name = url.rpartition("/")
+    head = re.sub(r"/(width=\d+|original=true|transcode=true|anim=)[^/]*$", "", head)
+    return f"{head}/anim=false,transcode=true,width={width}/{re.sub(r'[.][^.]+$', '.jpeg', name)}"
+
+
 def _pictures(images: list | None, adult: bool) -> list[dict]:
     out = []
     for i in images or []:
-        if (i.get("type") or "image") != "image" or not i.get("url"):
+        kind = i.get("type") or "image"
+        if kind not in ("image", "video") or not i.get("url"):
             continue
         level = i.get("nsfwLevel")
-        grown = (level not in (None, 0, 1, "None")) if level is not None else bool(i.get("nsfw")) and i.get("nsfw") != "None"
+        grown = (level not in SAFE) if level is not None else bool(i.get("nsfw")) and i.get("nsfw") not in SAFE
         if grown and not adult:
+            continue
+        if kind == "video":
+            out.append({"url": _still(i["url"], 1200), "thumb": _still(i["url"]), "width": i.get("width"), "height": i.get("height"), "adult": grown, "meta": None})
             continue
         m = i.get("meta") or {}
         out.append({"url": i["url"], "thumb": _small(i["url"]), "width": i.get("width"), "height": i.get("height"), "adult": grown,
@@ -65,8 +79,9 @@ def _version(v: dict, kind: str, adult: bool) -> dict:
 
 
 def _card(m: dict, adult: bool) -> dict:
-    v = (m.get("modelVersions") or [{}])[0]
-    pics = _pictures(v.get("images"), adult)
+    versions = m.get("modelVersions") or [{}]
+    v = versions[0]
+    pics = next((p for p in (_pictures(x.get("images"), adult) for x in versions) if p), [])  # the newest version with a picture
     st = m.get("stats") or {}
     return {"source": "civitai", "id": str(m.get("id")), "name": m.get("name") or "", "type": m.get("type") or "", "base": v.get("baseModel") or "",
             "creator": (m.get("creator") or {}).get("username") or "", "downloads": int(st.get("downloadCount") or 0), "likes": int(st.get("thumbsUpCount") or st.get("favoriteCount") or 0),
