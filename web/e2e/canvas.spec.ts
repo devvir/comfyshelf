@@ -562,3 +562,49 @@ test('a right click, as in ComfyUI: a node\'s menu, the canvas\'s menu (add a no
   await menu.getByText('Remove group', { exact: true }).click();
   await expect(page.locator('.react-flow__node-group')).toHaveCount(0);
 });
+
+test('links as in ComfyUI: the dot in the middle, letting go on a node or on empty canvas, a deleted node bridged', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const edges = page.locator('.react-flow__edge'), menu = page.getByRole('menu');
+  await expect(nodes(page).filter({ hasText: 'Load LoRA' }).first()).toBeVisible();
+  const e0 = await edges.count(), n0 = await nodes(page).count();
+
+  // a node deleted in a chain: what went in comes out past it (MODEL in, MODEL out)
+  await nodes(page).filter({ hasText: 'Load LoRA' }).first().locator('header').click({ button: 'right' });
+  await menu.getByText('Delete', { exact: true }).click();
+  await expect(nodes(page)).toHaveCount(n0 - 1);
+  await expect(edges).toHaveCount(e0 - 1);
+
+  // the dot on the link into VAE Decode's vae: deleting it
+  const decode = nodes(page).filter({ hasText: 'VAE Decode' }).first();
+  const vaeIn = decode.locator('.react-flow__handle[data-handleid="in:vae"]');
+  const linkIn = page.locator(`.react-flow__edge[aria-label*="${await decode.getAttribute('data-id')}"]`);
+  const dots = page.getByRole('button', { name: 'Link menu' });
+  const vb = (await vaeIn.boundingBox())!;
+  let best = -1, dist = 1e9;
+  for (let i = 0; i < await dots.count(); i++) { const b = (await dots.nth(i).boundingBox())!; const d = Math.hypot(b.x - vb.x, b.y - vb.y); if (b.x < vb.x && d < dist) { dist = d; best = i; } }
+  void linkIn;
+  await dots.nth(best).click();
+  await menu.getByText('Add reroute', { exact: true }).click();   // a reroute on it: one more node, one more link
+  await expect(nodes(page).or(page.locator('.react-flow__node-reroute'))).toHaveCount(n0);
+  await expect(edges).toHaveCount(e0);
+
+  // a link let go on empty canvas: a menu (Search, nodes that take it, a reroute)
+  const latent = nodes(page).filter({ hasText: 'Empty Latent Image' }).first(), out = latent.locator('.react-flow__handle[data-handleid="out:0"]');
+  const ob = (await out.boundingBox())!, pane = (await page.locator('.react-flow__pane').boundingBox())!;
+  const drag = async (x: number, y: number) => {
+    await page.mouse.move(ob.x + ob.width / 2, ob.y + ob.height / 2); await page.mouse.down();
+    await page.mouse.move((ob.x + x) / 2, (ob.y + y) / 2, { steps: 4 }); await page.mouse.move(x, y, { steps: 4 }); await page.mouse.up();
+  };
+  await drag(ob.x + 60, pane.y + pane.height - 60);
+  await expect(menu.getByText('Search...', { exact: true })).toBeVisible();
+  await menu.getByText('Add reroute', { exact: true }).click();
+  await expect(edges).toHaveCount(e0 + 1);
+
+  // let go on a node's body: its first fitting input (VAE Decode's samples)
+  const db = (await decode.boundingBox())!;
+  await drag(db.x + db.width / 2, db.y + db.height / 2);
+  await expect(page.locator(`.react-flow__edge[aria-label="Edge from ${await latent.getAttribute('data-id')} to ${await decode.getAttribute('data-id')}"]`)).toHaveCount(1);
+  await expect(edges).toHaveCount(e0 + 1);   // it took the place of the link that was there
+});

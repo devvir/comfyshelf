@@ -119,3 +119,7 @@
 .fold[data-shut] { background: transparent; }
 .fold:hover { border-color: var(--cs-acc); background: var(--cs-acc); }
 
+
+/* the dot in a link's middle: its menu */
+.linkDot { position: absolute; width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid rgba(0,0,0,.5); pointer-events: all; cursor: pointer; }
+.linkDot:hover { width: 12px; height: 12px; outline: 2px solid var(--cs-acc); }

@@ -5,7 +5,7 @@ import type { components } from '../../api/schema';
 import { ask, askText, type MenuEntry } from '../../ui';
 import { definitions, graphAt, removeIO, renameIO, toSubgraph, unpack } from './subgraph';
 import type { Group } from './doc';
-import { BYPASSED, copyOf, MUTED, paste, remove, setNode, xy, type Clip } from './doc';
+import { add, BYPASSED, connect, copyOf, disconnect, linkOf, MUTED, paste, removeBridging, setNode, xy, type Clip, type NodeDef } from './doc';
 import { canvas, commit, commitGraph, edit, graph, prepared } from './store';
 
 /** The nodes an action is for: the selection if it holds this one (or none is named), else just it. */
@@ -29,7 +29,7 @@ export function toggleFlag(ids: number[], flag: 'collapsed' | 'pinned') {
 
 export function deleteNodes(ids: number[]) {
   if (!ids.length) return;
-  edit(w => remove(w, ids));
+  edit(w => removeBridging(w, ids));
   canvas().set({ picked: [] });
 }
 
@@ -205,5 +205,25 @@ export function groupMenu(i: number): MenuEntry[] {
     { label: 'Color', sub: Object.keys(COLORS).map(k => ({ label: colorName(k), on: g?.color === COLORS[k].groupcolor, run: () => setGroup(i, { color: COLORS[k].groupcolor }) })) },
     '-',
     { label: 'Remove group', title: 'The nodes stay', danger: true, run: () => setGroup(i, null) },
+  ];
+}
+
+// ---------------------------------------------------------------- links
+const REROUTE = { name: 'Reroute', output: ['*'], input: { required: { '': ['*'] } } } as unknown as NodeDef;
+
+/** A link's menu (the dot in its middle), as ComfyUI's: a node on it, a reroute on it, deleting it. */
+export function linkMenu(id: number, x: number, y: number, search: (from: { node: number; slot: number; type: string }) => void): MenuEntry[] {
+  const l = graph().links.map(linkOf).find(k => k[0] === id);
+  if (!l) return [];
+  return [
+    { label: 'Add node...', run: () => search({ node: l[1], slot: l[2], type: String(l[5]) }) },
+    { label: 'Add reroute', run: () => edit(w => {
+      const to = w.nodes.find(n => n.id === l[3]), name = l[3] >= 0 ? to?.inputs?.[l[4]]?.name : String(l[4]);
+      if (name == null) return w;
+      const [g, rid] = add(disconnect(w, id), 'Reroute', REROUTE, [], [Math.round(x - 13), Math.round(y - 8)]);
+      return connect(connect(g, l[1], l[2], rid, '', undefined), rid, 0, l[3], name, undefined);
+    }) },
+    '-',
+    { label: 'Delete', danger: true, run: () => edit(w => disconnect(w, id)) },
   ];
 }

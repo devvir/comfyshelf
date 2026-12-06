@@ -269,6 +269,23 @@ export function connect(wf0: Workflow, from: number, slot: number, to: number, i
   return wf;
 }
 
+/** Nodes deleted as ComfyUI does: what went through each (an input and an output of the same type) is linked
+ * past it, so a chain stays whole. */
+export function removeBridging(wf0: Workflow, ids: number[]): Workflow {
+  const all = links(wf0), gone = new Set(ids), bridges: [number, number, number, string][] = [];
+  for (const id of ids) {
+    const ins = all.filter(l => l[3] === id && !gone.has(l[1])), outs = all.filter(l => l[1] === id && !gone.has(l[3]));
+    for (const o of outs) {
+      const i = ins.find(l => fits(l[5], o[5]));
+      const to = wf0.nodes.find(n => n.id === o[3]), name = to?.inputs?.[o[4]]?.name;
+      if (i && name != null && o[3] >= 0) bridges.push([i[1], i[2], o[3], name]);
+    }
+  }
+  let wf = remove(wf0, ids);
+  for (const [from, slot, to, name] of bridges) wf = connect(wf, from, slot, to, name, undefined);
+  return wf;
+}
+
 export function remove(wf0: Workflow, ids: number[]): Workflow {
   let wf = wf0;
   for (const l of links(wf0)) if (ids.includes(l[1]) || ids.includes(l[3])) wf = disconnect(wf, l[0]);

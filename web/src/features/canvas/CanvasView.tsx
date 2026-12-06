@@ -14,9 +14,10 @@ import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabS
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, xy, type NodeDef, type Workflow } from './doc';
 import { clearWorkflow, close, closeTabs, deleteSaved, download, duplicateTab, openFile, openImage, openNew, openSaved, pickFile, rename, run, save, saveAs, saveAsTemplate, stop } from './actions';
 import { addGroupAt, alignNodes, canPaste, convertToSubgraph, copyNodes, deleteNodes, drawn, duplicate, groupMenu, groupNodes, leave, nodeMenu, pasteNodes, targets, toggleFlag, toggleMode } from './menus';
-import { addMenu, VIRTUAL } from './adding';
+import { addMenu, addNode, VIRTUAL } from './adding';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
+import { LinkEdge } from './Link';
 import { PhoneGate } from './PhoneGate';
 import { MissingBar } from './Missing';
 import { Templates } from './Templates';
@@ -26,6 +27,7 @@ import s from './Canvas.module.css';
 
 const TITLE = 30;  // a workflow file's node position is below its title bar
 const nodeTypes = { comfy: ComfyNode, reroute: RerouteNode, group: GroupNode, sgio: IONode };
+const edgeTypes = { link: LinkEdge };
 type Defs = Record<string, NodeDef>;
 
 // ---------------------------------------------------------------- the workflow as React Flow's nodes and edges
@@ -112,7 +114,7 @@ function Flow() {
   const edges: Edge[] = useMemo(() => wf.links.map(linkOf).map(l => {
     const to = wf.nodes.find(n => n.id === l[3]), name = l[3] === SUB_OUT ? String(l[4]) : to?.inputs?.[l[4]]?.name ?? '';
     const off = to?.mode === MUTED || to?.mode === BYPASSED;
-    return { id: String(l[0]), source: String(l[1]), sourceHandle: `out:${l[2]}`, target: String(l[3]), targetHandle: `in:${name}`,
+    return { id: String(l[0]), type: 'link', source: String(l[1]), sourceHandle: `out:${l[2]}`, target: String(l[3]), targetHandle: `in:${name}`,
       selected: edgeSel.includes(String(l[0])), style: { stroke: typeColor(l[5]), strokeWidth: 2, opacity: off ? 0.35 : 1 } };
   }), [wf, edgeSel]);
 
@@ -190,12 +192,42 @@ function Flow() {
   }, [defs, info]);
   const reconnected = useRef(true);
   const onReconnect = useCallback((old: Edge, c: Connection) => { reconnected.current = true; edit(w => wire(disconnect(w, +old.id), c, defs)); }, [defs]);
+  /** A link let go off a socket, as ComfyUI: on a node, it takes the node's first fitting input (or output);
+   * on empty canvas, a menu (Search, a few nodes that take it, a reroute), or with Shift the search at once. */
   const onConnectEnd: OnConnectEnd = useCallback((e: MouseEvent | TouchEvent, st: FinalConnectionState) => {
-    if (st.isValid || st.toHandle || st.fromHandle?.type !== 'source' || !st.fromNode || st.fromHandle.id === 'out:new') return;
+    if (st.isValid || st.toHandle || !st.fromHandle || !st.fromNode || st.fromHandle.id === 'out:new' || st.fromHandle.id === 'in:new') return;
     const p = 'changedTouches' in e ? e.changedTouches[0] : e, at = rf.screenToFlowPosition({ x: p.clientX, y: p.clientY });
-    const slot = +(st.fromHandle.id ?? 'out:0').slice(4), type = String(outputType(graph(), st.fromNode.id, `out:${slot}`) ?? '*');
-    canvas().set({ search: { x: at.x, y: at.y, from: { node: +st.fromNode.id, slot, type } } });
-  }, [rf]);
+    const onto = (document.elementFromPoint(p.clientX, p.clientY) as Element | null)?.closest('.react-flow__node')?.getAttribute('data-id');
+    const g = graph(), fromOut = st.fromHandle.type === 'source';
+    if (onto && /^\d+$/.test(onto) && onto !== st.fromNode.id) {  // dropped on a node
+      const node = g.nodes.find(n => String(n.id) === onto), d = node && defs?.[node.type];
+      if (fromOut) {
+        const type = outputType(g, st.fromNode.id, st.fromHandle.id ?? 'out:0');
+        const names = [...(node?.inputs ?? []).map(x => x.name), ...(d ? inputSpecs(d).map(([n]) => n) : [])].filter((n, i, a) => a.indexOf(n) === i);
+        const ok = names.filter(n => fits(type, inputType(g, defs, onto, `in:${n}`)));
+        const free = ok.find(n => node?.inputs?.find(x => x.name === n)?.link == null) ?? ok[0];
+        if (free != null) edit(w => wire(w, { source: st.fromNode!.id, sourceHandle: st.fromHandle!.id!, target: onto, targetHandle: `in:${free}` }, defs));
+      } else {
+        const want = inputType(g, defs, st.fromNode.id, st.fromHandle.id ?? '');
+        const k = (node?.outputs ?? []).findIndex(o => fits(o.type, want));
+        if (k >= 0) edit(w => wire(w, { source: onto, sourceHandle: `out:${k}`, target: st.fromNode!.id, targetHandle: st.fromHandle!.id! }, defs));
+      }
+      return;
+    }
+    if (!fromOut) return;
+    const slot = +(st.fromHandle.id ?? 'out:0').slice(4), type = String(outputType(g, st.fromNode.id, `out:${slot}`) ?? '*');
+    const from = { node: +st.fromNode.id, slot, type }, search = () => canvas().set({ search: { x: at.x, y: at.y, from } });
+    if (e.shiftKey) { search(); return; }
+    const widgets = (info?.widgets ?? {}) as Record<string, CanvasWidget[]>;
+    const takers = Object.values(defs ?? {}).filter(d => inputSpecs(d).some(([, sp]) => fits(specType(sp), type)))
+      .sort((a, b) => Number(!!a.category?.includes('/')) - Number(!!b.category?.includes('/')) || (a.display_name ?? a.name).localeCompare(b.display_name ?? b.name)).slice(0, 8);
+    showMenu(p.clientX, p.clientY, [
+      { label: 'Search...', title: 'Shift', run: search },
+      ...(takers.length ? ['-' as const, ...takers.map(d => ({ label: d.display_name ?? d.name, run: () => addNode(d, { ...at, from }, widgets) }))] : []),
+      '-',
+      { label: 'Add reroute', run: () => addNode(VIRTUAL.find(v => v.name === 'Reroute')!, { ...at, from }, widgets) },
+    ]);
+  }, [rf, defs, info]);
 
   // ---- dropping files and gallery images
   const onDrop = (e: React.DragEvent) => {
@@ -209,7 +241,7 @@ function Flow() {
     onFocus={e => setTyping(inField(e.target))} onBlur={e => setTyping(inField(e.relatedTarget))}
     onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); pointer = [p.x, p.y]; }}
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} colorMode="dark" minZoom={0.05} maxZoom={3} zoomOnDoubleClick={false}
+    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} colorMode="dark" minZoom={0.05} maxZoom={3} zoomOnDoubleClick={false}
       onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop}
       onNodeContextMenu={(e, node) => {  // a right click, as in ComfyUI: a node's menu, a group's
         e.preventDefault();
