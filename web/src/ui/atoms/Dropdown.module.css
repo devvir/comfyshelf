@@ -1,0 +1,4 @@
+.list { min-width: max-content; max-width: min(92vw, 720px); }
+.option { white-space: nowrap; }
+.name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.name[data-on] { color: var(--cs-acc); }
