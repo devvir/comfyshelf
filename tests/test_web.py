@@ -1133,5 +1133,10 @@ def test_collections_and_tags_on_prompts_and_images():
         assert {x["name"] for x in ov["collections"]} >= {"outdoors/old town", "default"}
         assert c.put("/api/labels", json={"images": [a[0]["id"]], "inherit": ["tags"]}).status_code == 200  # back to its prompt's
         assert {i["id"]: i for i in c.get("/api/images", params={"limit": 1000}).json()["items"]}[a[0]["id"]]["tags"] == ["outdoors", "Town"]
+        one = lambda: {i["id"]: i for i in c.get("/api/images", params={"limit": 1000}).json()["items"]}[a[0]["id"]]
+        assert c.put("/api/labels", json={"images": [a[0]["id"]], "collection": "outdoors/market"}).status_code == 200  # its own collection
+        assert (one()["collection"], one()["own_collection"]) == ("outdoors/market", True)
+        assert c.put("/api/labels", json={"images": [a[0]["id"]], "collection": None}).status_code == 200  # cleared: its prompt's again
+        assert (one()["collection"], one()["own_collection"]) == ("outdoors/old town", False)
         assert c.put("/api/labels", json={"tags": ["x"]}).status_code == 400
         c.put("/api/labels", json={"prompts": [h1, h2], "collection": None, "tags": []})

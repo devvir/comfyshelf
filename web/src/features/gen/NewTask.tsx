@@ -70,8 +70,11 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const sel = src.images || [];
   const options = src.image != null && !src.task ? scopes(sel.length, total, inGallery) : [];
   const [scope, setScope] = useState<Scope>(sel.length > 1 ? 'sel' : 'one');
-  // the collection and tags its images get: the gallery's, when it shows one collection or some tags
-  const [coll, setColl] = useState(() => ui().f.coll?.[0] ?? ''), [tags, setTags] = useState<string[]>(() => ui().f.tag ?? []);
+  // the collection and tags its images get. From an image, a prompt or a job: its prompt's, unless given here (a
+  // filter that happens to be on must not send a prompt's images elsewhere). From nothing: the gallery's, when it
+  // shows one collection or some tags
+  const blank = src.image == null && !src.prompt && !src.task && !src.tasks?.length;
+  const [coll, setColl] = useState(() => (blank ? ui().f.coll?.[0] : '') ?? ''), [tags, setTags] = useState<string[]>(() => (blank ? ui().f.tag : []) ?? []);
   const { data: known } = useLabels();
   const jobs = (src.tasks?.length || 0) > 1 ? src.tasks! : null;  // jobs selected in the Queue tab
   const batch = scope !== 'one' || !!jobs;

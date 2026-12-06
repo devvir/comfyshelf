@@ -144,6 +144,9 @@ brings are treated as coming from outside, so they get in only when the reach is
 
 ### Users and spaces
 
+Isolation between spaces is not complete yet: what is done, the known gaps and the open questions are in
+[spaces.md](spaces.md). Read it before sharing ComfyShelf with anyone.
+
 A space is a folder in `output/`: a user's own space is `output/:name:/` (root's is `output/:root:/`), a shared one
 `output/<name>/`. Images, filters, counts and the queue's list are those of the space you are in; the engine,
 the models, the workflows and the settings are the machine's.

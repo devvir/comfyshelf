@@ -5,8 +5,10 @@ import { num, stars } from '../../lib/format';
 import { AliasText } from '../../ui';
 import s from './Card.module.css';
 
-export const PromptTag = ({ it }: { it: CardT }) => it.prompt_alias
-  ? <AliasText alias={it.prompt_alias} className="alias" /> : <span className="hash">#{(it.prompt_hash || '').slice(0, 8)}</span>;
+/** Where the image is: its own collection when it has one (marked, as in the side panel), else its prompt's name. */
+export const PromptTag = ({ it }: { it: CardT }) => it.own_collection && it.collection
+  ? <span className="alias" title="Its own collection"><AliasText alias={it.collection} /> *</span>
+  : it.prompt_alias ? <AliasText alias={it.prompt_alias} className="alias" /> : <span className="hash">#{(it.prompt_hash || '').slice(0, 8)}</span>;
 
 /** tag: what sets this card apart in its stack (its Z value), shown on the picture. */
 export const Card = memo(function Card({ it, i, current, picked, tag }: { it: CardT; i: number; current: boolean; picked: boolean; tag?: string }) {

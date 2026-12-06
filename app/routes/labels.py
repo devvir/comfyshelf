@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import db, labels
+from .. import db, labels, users
 from .. import schemas as S
 
 router = APIRouter()
@@ -45,7 +45,9 @@ def set_labels(body: LabelsIn):
                                                  AND {labels.OWN_COLL} IS NULL""", body.prompts)]
     if body.images:
         inherit = tuple(x for x in body.inherit if x in ("collection", "tags"))
-        shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE id IN ({','.join('?' * len(body.images))})", body.images)]
+        if coll is not ... and not labels.clean_collection(coll):  # its own collection cleared: its prompt's again
+            coll, inherit = ..., (*inherit, "collection")
+        shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE profile = ? AND id IN ({','.join('?' * len(body.images))})", [users.profile_id(), *body.images])]
         labels.set_images(c, shas, coll, tags, inherit)
         if coll is not ... or "collection" in inherit:
             moved += body.images
