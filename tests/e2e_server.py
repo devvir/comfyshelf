@@ -198,13 +198,39 @@ def main(port: int) -> None:
     manager_world(lambda packs: fc.installed.update(SN_Thing=thing) if "Some-Nodes" in packs else None)  # built with the pack: its node
     explorer_world()
     srv = fc.serve()
+    # for a test that watches a job run: the stand-in's queue let go, or held again (POST /api/test/engine?paused=false&seconds=3)
+    import app.web as web_app
+
+    def engine(paused: bool, seconds: float = 0.5):
+        fc.paused, fc.run_seconds = paused, seconds  # seconds: how long a job takes (long enough to be watched)
+        return {"paused": fc.paused}
+    web_app.app.add_api_route("/api/test/engine", engine, methods=["POST"])
+    web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     from app import jobs, prefs
     from app.context import settings
     for k, v in (("comfy.server.url", f"http://127.0.0.1:{srv.server_address[1]}"), ("library.scan.every_minutes", 0),
                  ("library.scan.min_age", 0), ("gallery.scores.on", False)):
         prefs.put(k, v)
+    from app import context
+    ws = fc.serve_ws()  # the engine's live side: the node at work, its steps, its previews
+    context.monitor.ws_url = f"ws://127.0.0.1:{ws.socket.getsockname()[1]}/ws?clientId={context.monitor.client_id}"
+    context.monitor._moved.set()
     jobs.run_now("scan", settings)
     from app import db
+    demo = {r[0] for r in db.connect().execute("SELECT id FROM images")}
+
+    def unmake():
+        """The images made since the start, gone (a test that ran jobs leaves the library as the others expect it)."""
+        jobs.run_now("watch", settings)
+        c = db.connect()
+        made = [r for r in c.execute("SELECT id, path FROM images") if r["id"] not in demo]
+        for r in made:
+            Path(r["path"]).unlink(missing_ok=True)
+        c.executemany("DELETE FROM images WHERE id = ?", [(r["id"],) for r in made])
+        c.commit()
+        return {"gone": len(made)}
+    web_app.app.add_api_route("/api/test/unmake", unmake, methods=["POST"])
+    web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     db.set_setting(db.connect(), "import_offered", "1")  # answered (start.spec.ts offers it again)
     db.connect().commit()
     uvicorn.run("app.web:app", host="127.0.0.1", port=port, log_level="warning")

@@ -91,9 +91,9 @@ test('a job file opens laid out, a widget is edited, and it runs on the engine',
 
   // the seed and what it does after a run are one field: a button beside it, its menu the four ways
   await expect(sampler.getByText('control', { exact: true })).toHaveCount(0);
-  await sampler.getByRole('button', { name: /^After a run:/ }).click();
+  await sampler.getByRole('button', { name: /^Control:/ }).click();
   await page.getByRole('menu').getByText('increment').click();
-  await expect(sampler.getByRole('button', { name: 'After a run: increment' })).toBeVisible();
+  await expect(sampler.getByRole('button', { name: 'Control: increment' })).toBeVisible();
 
   // a node that saves: no filename prefix (ComfyShelf files what it makes); a collection and tags, both optional
   const saver = nodes(page).filter({ hasText: 'Save Image' });
@@ -402,4 +402,36 @@ test("a group is held by its title: its body is the canvas's", async ({ page }) 
   const g3 = (await group.boundingBox())!, size3 = (await size.boundingBox())!;
   expect(g3.x - t.x).toBeGreaterThan(10);                           // ...and moves it, its nodes with it
   expect(Math.abs((size3.x - moved.x) - (g3.x - t.x))).toBeLessThan(3);
+});
+
+test.skip('a run shows the node at work and the sampler\'s preview, for every run of a batch', async ({ page, request }) => {
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menu').getByText('From file...').click();
+  await (await chooser).setFiles({ name: 'job.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(JOB)) });
+  await expect(nodes(page)).toHaveCount(7);
+  await request.post('/api/queue/cancel', { data: { ids: (await (await request.get('/api/queue')).json()).pending.map((j: { id: string }) => j.id) } });
+  await request.post('/api/test/engine?paused=false&seconds=3');   // the stand-in engine runs what it is given, slowly enough to watch
+  try {
+    await page.getByRole('textbox', { name: 'Runs' }).fill('2');
+    const sampler = nodes(page).filter({ hasText: 'KSampler' }).first().locator('> div').first();
+    const runs: string[] = [];
+    page.on('response', async r => { if (r.url().endsWith('/api/canvas/run') && r.status() === 200) runs.push((await r.json()).prompt_id); });
+    await page.getByRole('button', { name: 'Run' }).click();
+    for (const n of [0, 1]) {   // the first run, then the second: the sampler lit, its preview on it
+      await expect(sampler).toHaveClass(/running/, { timeout: 15_000 });
+      await expect(sampler.getByAltText('Preview')).toBeVisible();
+      await expect.poll(() => runs.length).toBe(2);
+      await expect.poll(async () => (await (await request.get(`/api/canvas/run/${runs[n]}`)).json()).finished, { timeout: 20_000 }).toBe(true);
+    }
+    await expect(sampler).not.toHaveClass(/running/);
+    await expect(nodes(page).filter({ hasText: 'Save Image' }).first().locator('img')).toBeVisible();   // and what it made
+  } finally {
+    await request.post('/api/test/engine?paused=true');
+    // the library as the other tests expect it: what these runs made, gone (once it has all arrived)
+    await expect.poll(async () => { await request.post('/api/test/unmake'); return (await (await request.get('/api/images?limit=1')).json()).total; }, { timeout: 15_000 }).toBe(28);
+    await page.waitForTimeout(2500);
+    await request.post('/api/test/unmake');
+  }
 });

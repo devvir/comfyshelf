@@ -88,7 +88,7 @@ const CONTROL_ICON = { fixed: 'lock', increment: 'plus', decrement: 'minus', ran
 /** What a value (a seed) does after each run: a button beside its field, its menu the four ways. */
 export function ControlButton({ value, onChange }: { value: unknown; onChange: (v: string) => void }) {
   const now = CONTROL.includes(String(value)) ? String(value) as keyof typeof CONTROL_ICON : 'fixed';
-  return <IconButton className={FIELD} icon={CONTROL_ICON[now]} iconSize={14} size="md" tone="default" label={`After a run: ${now}`}
+  return <IconButton className={FIELD} icon={CONTROL_ICON[now]} iconSize={14} size="md" tone="default" label={`Control: ${now}`}
     onClick={e => showMenuAt(e.currentTarget, CONTROL.map(c => ({ label: c, on: c === now, run: () => onChange(c) })))} />;
 }
 

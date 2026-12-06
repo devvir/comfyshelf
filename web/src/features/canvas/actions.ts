@@ -106,27 +106,34 @@ export function download() {
 // ---------------------------------------------------------------- running
 let polling = 0;
 
-async function follow(pid: string) {
+/** A batch followed node by node, one run after the other (pids grows while the batch is still being queued):
+ * the node at work, its progress, the sampler's preview, and what each node made. */
+async function follow(pids: string[]) {
   const me = ++polling;
-  for (;;) {
-    if (me !== polling || canvas().run?.pid !== pid) return;
-    try {
-      const state = await ok(client.GET('/api/canvas/run/{prompt_id}', { params: { path: { prompt_id: pid } } }));
-      if (canvas().run?.pid !== pid) return;
-      canvas().set({ run: { pid, state } });
-      if (state.finished) {
-        if (state.error) toastError(new Error(state.error.message || 'The run failed'));
-        return;
-      }
-    } catch (e) { toastError(e); return; }
-    await new Promise(r => setTimeout(r, 500));
+  for (let i = 0; i < pids.length; i++) {
+    const pid = pids[i];
+    if (i > 0) { if (me !== polling) return; canvas().set({ run: { pid, state: null } }); }
+    for (;;) {
+      if (me !== polling || canvas().run?.pid !== pid) return;
+      try {
+        const state = await ok(client.GET('/api/canvas/run/{prompt_id}', { params: { path: { prompt_id: pid } } }));
+        if (canvas().run?.pid !== pid) return;
+        canvas().set({ run: { pid, state } });
+        if (state.finished) {
+          if (state.error) { toastError(new Error(state.error.message || 'The run failed')); return; }
+          break;
+        }
+      } catch (e) { toastError(e); return; }
+      await new Promise(r => setTimeout(r, 500));
+    }
   }
 }
 
 /** The workflow queued count times (canvas().count), "control after generate" moving values on after each, as
- * the page does (a new seed each time); the first run followed node by node, the others in the queue. */
+ * the page does (a new seed each time); each run followed node by node as its turn comes. */
 export async function run(front = false) {
-  let first: string | null = null, last: string | null = null;  // last: a batch keeps its order, wherever it goes in the queue
+  let last: string | null = null;  // a batch keeps its order, wherever it goes in the queue
+  const pids: string[] = [];
   try {
     const { nodes, widgets } = await nodeDefs();
     for (let i = 0; i < Math.max(1, canvas().count); i++) {
@@ -135,10 +142,10 @@ export async function run(front = false) {
       const { prompt_id, unused } = started;
       if (i === 0 && unused?.length) toast(unused.length === 1 ? `${unused[0]} is not connected to an output. The job runs without this node.`
         : `${unused.length} nodes are not connected to an output. The job runs without these nodes.`);
-      first ??= prompt_id; last = prompt_id;
+      last = prompt_id; pids.push(prompt_id);
       const s = canvas(), next = afterRun(s.wf, nodes as unknown as Record<string, NodeDef>, widgets);
       s.set({ wf: next, dirty: s.dirty || next !== s.wf && JSON.stringify(next) !== JSON.stringify(s.wf), ...(i === 0 && { run: { pid: prompt_id, state: null } }) });
-      if (i === 0) void follow(prompt_id);
+      if (i === 0) void follow(pids);
     }
   } catch (e) { toastError(e); }
 }
