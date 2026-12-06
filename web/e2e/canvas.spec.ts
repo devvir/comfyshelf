@@ -227,3 +227,49 @@ test('in a text field of a node, Shift+click selects text up to there (it is not
   expect((sel[1] as number) - (sel[0] as number)).toBeGreaterThan(3);
   await expect(node).toHaveClass(/selected/);  // and its node stays selected
 });
+
+test('a number field of a node is an input like any other: what is typed stays as typed', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const field = nodes(page).filter({ hasText: 'Load LoRA' }).first().getByRole('textbox', { name: 'strength_model' });
+  await field.click();
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBe(0);  // the cursor where it was put, nothing selected
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('0.2');
+  await expect(field).toHaveValue('0.2');
+  await page.keyboard.press('Backspace');
+  await expect(field).toHaveValue('0.');   // not "0"
+  await page.keyboard.type('3');
+  await expect(field).toHaveValue('0.3');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await expect(field).toHaveValue('');     // emptied: stays empty while typing
+  await page.keyboard.type('-0.75');
+  await expect(field).toHaveValue('-0.75');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('1');           // in the middle
+  await expect(field).toHaveValue('-0.175');
+  await nodes(page).filter({ hasText: 'KSampler' }).first().getByRole('textbox', { name: 'steps' }).click();  // leaving it: the node has the number
+  await expect(field).toHaveValue('-0.175');
+  await field.click();
+  await page.keyboard.press('ArrowUp');     // a step up
+  await expect(field).toHaveValue('-0.165');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('abc');          // not a number: on leaving, the node's last number is back
+  await page.keyboard.press('Tab');
+  await expect(field).toHaveValue('-0.165');
+  const steps = nodes(page).filter({ hasText: 'KSampler' }).first().getByRole('textbox', { name: 'steps' });
+  await steps.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('0');            // below the input's range: put within it on leaving
+  await page.keyboard.press('Tab');
+  await expect(steps).toHaveValue('1');
+  const seed = nodes(page).filter({ hasText: 'KSampler' }).first().getByRole('textbox', { name: 'seed' });
+  await seed.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('12345678901234');
+  await expect(seed).toHaveValue('12345678901234');
+});
