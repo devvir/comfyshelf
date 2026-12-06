@@ -123,24 +123,46 @@ export function ioMenu(kind: 'inputs' | 'outputs'): MenuEntry[] {
   ]);
 }
 
+/** A node's menu (its ⋯ button, a right click), in ComfyUI's order: the node itself, what it does when run, its
+ * structure, its look, deleting it. With several selected, it acts on all of them. */
 export function nodeMenu(id: number): MenuEntry[] {
   const ids = targets(id), n = ids.length, node = graph().nodes.find(x => x.id === id);
   const many = n > 1 ? ` ${n} nodes` : '', isSub = !!node && definitions(canvas().wf).has(node.type);
   return [
-    ...(isSub && n === 1 ? [{ label: 'Open subgraph', run: () => enter(id) }, { label: 'Unpack subgraph', run: () => unpackSubgraph(id) }, '-' as const] : []),
     ...(n === 1 ? [{ label: 'Rename...', run: () => rename(id) }] : []),
-    { label: `Mute${many}`, title: 'Ctrl+M', on: node?.mode === MUTED, run: () => toggleMode(ids, MUTED) },
-    { label: `Bypass${many}`, title: 'Ctrl+B', on: node?.mode === BYPASSED, run: () => toggleMode(ids, BYPASSED) },
-    { label: `Collapse${many}`, title: 'Alt+C', on: !!node?.flags?.collapsed, run: () => toggleFlag(ids, 'collapsed') },
-    { label: `Pin${many}`, title: 'P', on: !!node?.flags?.pinned, run: () => toggleFlag(ids, 'pinned') },
     { label: `Copy${many}`, title: 'Ctrl+C', run: () => copyNodes(ids) },
     { label: `Duplicate${many}`, title: 'Ctrl+D', run: () => duplicate(ids) },
+    '-',
+    { label: node?.flags?.pinned ? `Unpin${many}` : `Pin${many}`, title: 'P', run: () => toggleFlag(ids, 'pinned') },
+    { label: node?.mode === BYPASSED ? `Remove bypass${many}` : `Bypass${many}`, title: 'Ctrl+B', run: () => toggleMode(ids, BYPASSED) },
+    { label: node?.mode === MUTED ? `Unmute${many}` : `Mute${many}`, title: 'Ctrl+M', run: () => toggleMode(ids, MUTED) },
+    '-',
     { label: `Convert${many || ''} to subgraph`, title: 'Ctrl+Shift+E', run: () => convertToSubgraph(ids) },
-    { label: 'Colour', sub: [{ label: 'None', on: !node?.bgcolor, run: () => colorNodes(ids, null) },
+    ...(isSub && n === 1 ? [{ label: 'Open subgraph', run: () => enter(id) }, { label: 'Unpack subgraph', run: () => unpackSubgraph(id) }] : []),
+    ...(n > 1 ? [{ label: 'Align', sub: (['top', 'bottom', 'left', 'right'] as const).map(side => ({ label: side[0].toUpperCase() + side.slice(1), run: () => alignNodes(ids, side) })) }] : []),
+    { label: node?.flags?.collapsed ? `Expand${many}` : `Collapse${many}`, title: 'Alt+C', run: () => toggleFlag(ids, 'collapsed') },
+    '-',
+    { label: 'Color', sub: [{ label: 'None', on: !node?.bgcolor, run: () => colorNodes(ids, null) },
       ...Object.keys(COLORS).map(k => ({ label: colorName(k), on: node?.bgcolor === COLORS[k].bgcolor, run: () => colorNodes(ids, k) }))] },
     '-',
     { label: `Delete${many}`, title: 'Delete', danger: true, run: () => deleteNodes(ids) },
   ];
+}
+
+/** Where each node is drawn (x, y, width, height), set by the canvas, which knows its sizes. */
+export const drawn: { box: ((id: number) => [number, number, number, number] | null) | null } = { box: null };
+
+/** Nodes lined up on one side: their top, bottom, left or right edges level with the farthest one. */
+export function alignNodes(ids: number[], side: 'top' | 'bottom' | 'left' | 'right') {
+  const boxes = ids.map(id => [id, drawn.box?.(id)] as const).filter(([, b]) => b) as [number, [number, number, number, number]][];
+  if (boxes.length < 2) return;
+  const edge = side === 'top' ? Math.min(...boxes.map(([, b]) => b[1])) : side === 'left' ? Math.min(...boxes.map(([, b]) => b[0]))
+    : side === 'bottom' ? Math.max(...boxes.map(([, b]) => b[1] + b[3])) : Math.max(...boxes.map(([, b]) => b[0] + b[2]));
+  edit(w => boxes.reduce((x, [id, b]) => {
+    const n = x.nodes.find(y => y.id === id); if (!n) return x;
+    const [px, py] = xy(n.pos), dx = side === 'left' ? edge - b[0] : side === 'right' ? edge - b[0] - b[2] : 0, dy = side === 'top' ? edge - b[1] : side === 'bottom' ? edge - b[1] - b[3] : 0;
+    return setNode(x, id, { pos: [Math.round(px + dx), Math.round(py + dy)] });
+  }, w));
 }
 
 // ---------------------------------------------------------------- groups
@@ -156,6 +178,22 @@ export function groupNodes(ids: number[], box: (id: number) => [number, number, 
   edit(w => ({ ...w, groups: [...(w.groups ?? []), { title: 'Group', bounding: [x, y, r - x, bottom - y], color: COLORS.pale_blue.groupcolor }] }));
 }
 
+/** A group made bigger or smaller to hold the nodes inside it, with a margin. */
+function fitGroup(i: number) {
+  const g = graph().groups?.[i];
+  if (!g) return;
+  const [gx, gy, gw, gh] = g.bounding;
+  const ins = graph().nodes.filter(n => { const [x, y] = xy(n.pos); return x >= gx && y >= gy && x < gx + gw && y < gy + gh; });
+  const boxes = ins.map(n => drawn.box?.(n.id)).filter(Boolean) as [number, number, number, number][];
+  if (!boxes.length) return;
+  const x = Math.min(...boxes.map(b => b[0])) - 10, y = Math.min(...boxes.map(b => b[1])) - 44;
+  setGroup(i, { bounding: [x, y, Math.max(...boxes.map(b => b[0] + b[2])) + 10 - x, Math.max(...boxes.map(b => b[1] + b[3])) + 10 - y] });
+}
+
+/** A new, empty group at a place. */
+export const addGroupAt = (x: number, y: number) =>
+  edit(w => ({ ...w, groups: [...(w.groups ?? []), { title: 'Group', bounding: [Math.round(x), Math.round(y), 400, 300], color: COLORS.pale_blue.groupcolor }] }));
+
 export function groupMenu(i: number): MenuEntry[] {
   const g = graph().groups?.[i];
   return [
@@ -163,7 +201,8 @@ export function groupMenu(i: number): MenuEntry[] {
       const t = await askText({ title: 'Rename group', action: 'Rename', input: { label: 'Title', value: g?.title ?? '' } });
       if (t != null) setGroup(i, { title: t });
     } },
-    { label: 'Colour', sub: Object.keys(COLORS).map(k => ({ label: colorName(k), on: g?.color === COLORS[k].groupcolor, run: () => setGroup(i, { color: COLORS[k].groupcolor }) })) },
+    { label: 'Fit to nodes', run: () => fitGroup(i) },
+    { label: 'Color', sub: Object.keys(COLORS).map(k => ({ label: colorName(k), on: g?.color === COLORS[k].groupcolor, run: () => setGroup(i, { color: COLORS[k].groupcolor }) })) },
     '-',
     { label: 'Remove group', title: 'The nodes stay', danger: true, run: () => setGroup(i, null) },
   ];

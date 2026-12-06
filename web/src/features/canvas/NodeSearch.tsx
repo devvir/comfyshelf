@@ -3,15 +3,12 @@
 import { useMemo, useState } from 'react';
 import { useCanvasNodes } from '../../api/queries';
 import { Clickable, Dialog, TextField } from '../../ui';
-import { add, connect, fits, floor, inputSpecs, specType, type NodeDef } from './doc';
-import { definitions, graphAt, place } from './subgraph';
-import { canvas, commitGraph, prepared, useCanvas } from './store';
+import { fits, inputSpecs, specType, type CanvasWidget, type NodeDef } from './doc';
+import { definitions, graphAt } from './subgraph';
+import { canvas, useCanvas } from './store';
+import { addNode, VIRTUAL } from './adding';
 import s from './Canvas.module.css';
 
-const VIRTUAL: NodeDef[] = [
-  { name: 'Note', display_name: 'Note', category: 'utils' },
-  { name: 'Reroute', display_name: 'Reroute', category: 'utils' },
-];
 
 function score(d: NodeDef, words: string[]): number {
   const name = d.name.toLowerCase(), disp = (d.display_name ?? '').toLowerCase(), all = `${name} ${disp} ${(d.category ?? '').toLowerCase()}`;
@@ -44,17 +41,7 @@ export function NodeSearch() {
 
   const pick = (d: NodeDef) => {
     if (!at || !data) return;
-    const g = prepared(), pos: [number, number] = [at.x, at.y], sub = definitions(canvas().wf).get(d.name);
-    const [next, id] = sub ? place(g, sub, pos, Math.max(floor.node, ...g.nodes.map(n => n.id)) + 1)
-      : d.name === 'Reroute' ? add(g, d.name, { name: 'Reroute', output: ['*'], input: { required: { '': ['*'] } } }, [], pos)
-      : add(g, d.name, d, data.widgets[d.name] ?? [], pos);
-    let out = next;
-    if (d.name === 'Note') out = { ...out, nodes: out.nodes.map(n => n.id === id ? { ...n, inputs: [], outputs: [], widgets_values: [''] } : n) };
-    if (at.from) {
-      const target = d.name === 'Reroute' ? '' : inputSpecs(d).find(([, sp]) => fits(specType(sp), at.from!.type))?.[0];
-      if (target != null) out = connect(out, at.from.node, at.from.slot, id, target, d.name === 'Reroute' || sub ? undefined : d);
-    }
-    commitGraph(out, '', { picked: [id] });
+    addNode(d, at, data.widgets as Record<string, CanvasWidget[]>);
     close();
   };
 

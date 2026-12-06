@@ -13,7 +13,8 @@ import { queryClient, useCanvasNodes } from '../../api/queries';
 import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, TabView, Tip, showMenu, showMenuAt, toast, toastError, type MenuEntry } from '../../ui';
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, xy, type NodeDef, type Workflow } from './doc';
 import { clearWorkflow, close, closeTabs, deleteSaved, download, duplicateTab, openFile, openImage, openNew, openSaved, pickFile, rename, run, save, saveAs, saveAsTemplate, stop } from './actions';
-import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleFlag, toggleMode } from './menus';
+import { addGroupAt, alignNodes, canPaste, convertToSubgraph, copyNodes, deleteNodes, drawn, duplicate, groupMenu, groupNodes, leave, nodeMenu, pasteNodes, targets, toggleFlag, toggleMode } from './menus';
+import { addMenu, VIRTUAL } from './adding';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
 import { PhoneGate } from './PhoneGate';
@@ -210,6 +211,16 @@ function Flow() {
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} colorMode="dark" minZoom={0.05} maxZoom={3} zoomOnDoubleClick={false}
       onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop}
+      onNodeContextMenu={(e, node) => {  // a right click, as in ComfyUI: a node's menu, a group's
+        e.preventDefault();
+        if (node.id.startsWith('g:')) { showMenu(e.clientX, e.clientY, groupMenu(+node.id.slice(2))); return; }
+        if (node.type === 'sgio') return;
+        const id = +node.id;
+        if (!canvas().picked.includes(id)) canvas().set({ picked: [id] });
+        showMenu(e.clientX, e.clientY, nodeMenu(id));
+      }}
+      onSelectionContextMenu={(e, ns) => { e.preventDefault(); const first = ns.find(n => !n.id.startsWith('g:') && n.type !== 'sgio'); if (first) showMenu(e.clientX, e.clientY, nodeMenu(+first.id)); }}
+      onPaneContextMenu={e => { e.preventDefault(); showMenu(e.clientX, e.clientY, canvasMenu(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }), info)); }}
       onConnect={onConnect} isValidConnection={valid} onConnectEnd={onConnectEnd}
       edgesReconnectable onReconnectStart={() => { reconnected.current = false; }} onReconnect={onReconnect}
       onReconnectEnd={(_, edge) => { if (!reconnected.current) edit(w => disconnect(w, +edge.id)); reconnected.current = true; }}
@@ -287,6 +298,21 @@ function tabMenu(id: number, x: number, y: number) {
   ]);
 }
 
+/** The canvas's own menu (a right click on empty canvas), as ComfyUI's: add a node there (by category), add a group
+ * there, paste there; with several nodes selected, what can be done to them together. */
+function canvasMenu(at: { x: number; y: number }, info: ReturnType<typeof useCanvasNodes>['data']): MenuEntry[] {
+  const defs = [...Object.values(info?.nodes ?? {}) as unknown as NodeDef[], ...VIRTUAL], widgets = (info?.widgets ?? {}) as Record<string, CanvasWidget[]>;
+  const picked = canvas().picked;
+  return [
+    { label: 'Add node', sub: addMenu(defs, at, widgets) },
+    { label: 'Search nodes...', run: () => addNodeAt(at) },
+    { label: 'Add group', run: () => addGroupAt(at.x, at.y) },
+    { label: 'Paste', title: 'Ctrl+V', disabled: !canPaste(), run: () => pasteNodes([at.x, at.y]) },
+    ...(picked.length > 1 ? ['-' as const, { label: `Convert ${picked.length} nodes to subgraph`, run: () => convertToSubgraph(picked) },
+      { label: 'Align', sub: (['top', 'bottom', 'left', 'right'] as const).map(side => ({ label: side[0].toUpperCase() + side.slice(1), run: () => alignNodes(picked, side) })) }] : []),
+  ];
+}
+
 /** The node a job id names ("10:3": node 3 inside instance 10), wherever it is. */
 function nodeOf(wf: Workflow, id: string) {
   const parts = id.split(':').map(Number), g = graphAt(wf, parts.slice(0, -1));
@@ -351,7 +377,7 @@ function Tools() {
   const rf = useReactFlow();
   const at = (): [number, number] => { const p = rf.screenToFlowPosition(viewCenter()); return [p.x, p.y]; };
   const box = boxOf(rf);
-  useEffect(() => { groupKey = () => groupNodes(targets(), box); return () => { groupKey = null; }; });
+  useEffect(() => { groupKey = () => groupNodes(targets(), box); drawn.box = box; return () => { groupKey = null; drawn.box = null; }; });
   return <>
     <Button data-canvas-open onClick={e => openMenu(e.currentTarget)}>Open</Button>
     <Button onClick={save} disabled={!dirty && !!name}>Save</Button>

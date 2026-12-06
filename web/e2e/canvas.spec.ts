@@ -535,3 +535,30 @@ test("a tab's menu, as ComfyUI's: rename, duplicate, close the others", async ({
   await expect(tabs).toHaveCount(1);
   await expect(tabs.first()).toContainText('e2e/renamed');
 });
+
+test('a right click, as in ComfyUI: a node\'s menu, the canvas\'s menu (add a node by category, a group), a group\'s menu', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const ks = nodes(page).filter({ hasText: 'KSampler' }).first();
+  await ks.locator('header').click({ button: 'right' });
+  const menu = page.getByRole('menu');
+  for (const e of ['Rename...', 'Copy', 'Duplicate', 'Pin', 'Bypass', 'Mute', 'Convert to subgraph', 'Collapse', 'Color', 'Delete']) await expect(menu.getByText(e, { exact: true })).toBeVisible();
+  await menu.getByText('Bypass', { exact: true }).click();
+  await expect(ks.getByText('bypass')).toBeVisible();
+  const count = await nodes(page).count();
+  const pane = (await page.locator('.react-flow__pane').boundingBox())!;
+  await page.mouse.click(pane.x + 600, pane.y + pane.height - 80, { button: 'right' });   // empty canvas
+  await menu.getByText('Add node', { exact: true }).hover();
+  await menu.getByText('latent', { exact: true }).hover();   // a category, then a node in it
+  await expect(page.getByRole('menu')).toHaveCount(3);   // the category's own list, open
+  await page.getByRole('menu').last().getByRole('menuitem').first().click();
+  await expect(nodes(page)).toHaveCount(count + 1);
+  await page.mouse.click(pane.x + 1000, pane.y + pane.height - 80, { button: 'right' });   // beside the new node
+  await menu.getByText('Add group', { exact: true }).click();
+  const group = page.locator('.react-flow__node-group').last();
+  await expect(group).toBeVisible();
+  await group.locator('[class*="groupTitle"]').click({ button: 'right' });
+  await expect(menu.getByText('Fit to nodes', { exact: true })).toBeVisible();
+  await menu.getByText('Remove group', { exact: true }).click();
+  await expect(page.locator('.react-flow__node-group')).toHaveCount(0);
+});
