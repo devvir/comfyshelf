@@ -127,3 +127,6 @@
 /* the bar over the selected nodes */
 .toolbox { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 8px; background: #1b2029; border: 1px solid #323a47; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
 .toolSep { width: 1px; height: 18px; background: #323a47; margin: 0 3px; }
+
+/* links hidden (the canvas toolbar's switch): still there, not drawn */
+.noLinks :global(.react-flow__edges), .noLinks :global(.react-flow__edgelabel-renderer) { visibility: hidden; }

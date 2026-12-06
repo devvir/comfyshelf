@@ -694,3 +694,32 @@ test('Tab moves through a node\'s fields in order before leaving the node', asyn
   const plus = (await lora.getByRole('button', { name: 'More strength_model' }).boundingBox())!;
   expect(plus.x + plus.width).toBeLessThanOrEqual(lb.x + lb.width);
 });
+
+test("ComfyUI's canvas toolbar: select or hand, the minimap, the links", async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const node = nodes(page).filter({ hasText: 'KSampler' }).first();
+  await expect(node).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hide minimap' }).click();
+  await expect(page.locator('.react-flow__minimap')).toHaveCount(0);
+  await page.keyboard.press('Alt+Shift+M');
+  await expect(page.locator('.react-flow__minimap')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hide links' }).click();
+  await expect(page.locator('.react-flow__edge').first()).toBeHidden();
+  await page.getByRole('button', { name: 'Show links' }).click();
+  await expect(page.locator('.react-flow__edge').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Hand' }).click();  // only panning: a node stays where it is
+  const other = nodes(page).filter({ hasText: 'VAE Decode' }).first();
+  const gap = async () => (await node.boundingBox())!.x - (await other.boundingBox())!.x, before = await gap();
+  const b = (await node.locator('header').boundingBox())!;
+  await page.mouse.move(b.x + 40, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x + 140, b.y + 80, { steps: 5 }); await page.mouse.up();
+  expect((await node.boundingBox())!.x).not.toBeCloseTo(b.x, 0);   // the whole canvas moved
+  expect(await gap()).toBeCloseTo(before, 0);   // the node with it, not on its own
+  await expect(node).not.toHaveClass(/selected/);
+  await page.keyboard.press('v');
+  await expect(page.getByRole('button', { name: 'Hand' })).toBeVisible();
+});

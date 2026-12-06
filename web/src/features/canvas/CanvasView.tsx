@@ -4,13 +4,13 @@
 // workflow) and gallery images dropped on it open.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow, useStore,
+  Background, ControlButton, Controls, MiniMap, ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow, useStore,
   type Connection, type Edge, type EdgeChange, type FinalConnectionState, type Node, type NodeChange, type OnConnectEnd,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { client, ok } from '../../api/client';
 import { queryClient, useCanvasNodes } from '../../api/queries';
-import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, TabView, Tip, showMenu, showMenuAt, toast, toastError, type MenuEntry } from '../../ui';
+import { asking, Button, Icon, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, TabView, Tip, showMenu, showMenuAt, toast, toastError, type MenuEntry } from '../../ui';
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, xy, type NodeDef, type Workflow } from './doc';
 import { clearWorkflow, close, closeTabs, deleteSaved, download, duplicateTab, openFile, openImage, openNew, openSaved, pickFile, rename, run, save, saveAs, saveAsTemplate, stop } from './actions';
 import { addGroupAt, alignNodes, canPaste, convertToSubgraph, copyNodes, deleteNodes, drawn, duplicate, groupMenu, groupNodes, leave, nodeMenu, pasteNodes, targets, toggleFlag, toggleMode } from './menus';
@@ -38,12 +38,12 @@ function build(wf: Workflow, picked: number[], prev: Node[]): Node[] {
     const id = `g:${i}`, [x, y, w, h] = g.bounding, p = before.get(id);
     const data = { i, title: g.title, color: g.color, w, h };
     return p && p.position.x === x && p.position.y === y && JSON.stringify(p.data) === JSON.stringify(data) ? p
-      : { ...p, id, type: 'group', position: { x, y }, width: w, height: h, data, zIndex: -1, selectable: true };
+      : { ...p, id, type: 'group', position: { x, y }, width: w, height: h, data, zIndex: -1 };
   });
   const nodes = wf.nodes.map(n => {
     const id = String(n.id), p = before.get(id), sel = picked.includes(n.id), [x, y] = xy(n.pos);
     if (p && (p.data as NodeData).n === n && !!p.selected === sel) return p;
-    return { ...p, id, type: n.type === 'Reroute' ? 'reroute' : 'comfy', position: { x, y: y - TITLE }, data: { n }, selected: sel, draggable: !n.flags?.pinned, className: n.flags?.pinned ? 'nopan' : undefined };
+    return { ...p, id, type: n.type === 'Reroute' ? 'reroute' : 'comfy', position: { x, y: y - TITLE }, data: { n }, selected: sel, draggable: n.flags?.pinned ? false : undefined, className: n.flags?.pinned ? 'nopan' : undefined };
   });
   const io: Node[] = [];
   for (const [kind, box, id] of [['inputs', wf.inputNode, String(SUB_IN)], ['outputs', wf.outputNode, String(SUB_OUT)]] as const) {
@@ -267,7 +267,8 @@ function Flow() {
     if (f) void openFile(f); else if (img) void openImage(+img[1]);
   };
 
-  return <div ref={wrap} className={`${s.flow} ${linking ? s.linking : ''}`} onDragOver={e => e.preventDefault()} onDrop={onDrop} onAuxClick={onAuxClick}
+  const look = useCanvas(c => c.view), hand = look.hand;
+  return <div ref={wrap} className={`${s.flow} ${linking ? s.linking : ''} ${look.links ? '' : s.noLinks}`} onDragOver={e => e.preventDefault()} onDrop={onDrop} onAuxClick={onAuxClick}
     onFocus={e => setTyping(inField(e.target))} onBlur={e => setTyping(inField(e.relatedTarget))}
     onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); pointer = [p.x, p.y]; }}
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
@@ -291,11 +292,19 @@ function Flow() {
       edgesReconnectable onReconnectStart={() => { reconnected.current = false; }} onReconnect={onReconnect}
       onReconnectEnd={(_, edge) => { if (!reconnected.current) edit(w => disconnect(w, +edge.id)); reconnected.current = true; }}
       deleteKeyCode={['Delete', 'Backspace']} multiSelectionKeyCode={typing ? ['Control', 'Meta'] : ['Control', 'Meta', 'Shift']}
-      selectionKeyCode={typing ? null : ['Control', 'Meta', 'Shift']} selectionMode={SelectionMode.Partial}>
+      selectionKeyCode={typing || hand ? null : ['Control', 'Meta', 'Shift']} selectionMode={SelectionMode.Partial}
+      nodesDraggable={!hand} nodesConnectable={!hand} elementsSelectable={!hand}>
       <Background gap={20} size={1} color="#2a303a" />
       <Toolbox />
-      <Controls showInteractive={false} />
-      <MiniMap position="bottom-right" style={{ marginBottom: 56 }} pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />  {/* as ComfyUI's, clear of the Preview button */}
+      <Controls showInteractive={false}>  {/* and ComfyUI's canvas toolbar: select or hand, the minimap, the links */}
+        <ControlButton onClick={() => setView({ hand: !hand })} title={hand ? 'Select (V)' : 'Hand (H)'} aria-label={hand ? 'Select' : 'Hand'}>
+          <Icon name={hand ? 'pointer' : 'hand'} size={14} /></ControlButton>
+        <ControlButton onClick={() => setView({ minimap: !look.minimap })} title={`${look.minimap ? 'Hide' : 'Show'} minimap (Alt+Shift+M)`} aria-label={`${look.minimap ? 'Hide' : 'Show'} minimap`}>
+          <Icon name="map" size={14} /></ControlButton>
+        <ControlButton onClick={() => setView({ links: !look.links })} title={look.links ? 'Hide links' : 'Show links'} aria-label={look.links ? 'Hide links' : 'Show links'}>
+          <Icon name={look.links ? 'link' : 'linkOff'} size={14} /></ControlButton>
+      </Controls>
+      {look.minimap && <MiniMap position="bottom-right" style={{ marginBottom: 56 }} pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />}  {/* as ComfyUI's, clear of the Preview button */}
     </ReactFlow>
     <MissingBar />
     {!wf.nodes.length && <div className={s.empty}><span className="muted">Empty workflow</span>
@@ -310,7 +319,9 @@ const boxOf = (rf: ReturnType<typeof useReactFlow>) => (id: number): [number, nu
 };
 let view: { zoom: (by: 1 | -1) => void; fit: () => void } | null = null;  // Alt+=, Alt+-, "." (set by the canvas, which has the view)
 const reloadNodes = () => { void queryClient.fetchQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })) }).then(() => toast('Nodes reloaded'), toastError); };
-let groupKey: (() => void) | null = null;  // Ctrl+G, set by the toolbar (which knows the boxes)
+let groupKey: (() => void) | null = null;
+/** The canvas toolbar's switches (ComfyUI's): hand or select, the minimap, the links. */
+const setView = (p: Partial<ReturnType<typeof canvas>['view']>) => canvas().set({ view: { ...canvas().view, ...p } });  // Ctrl+G, set by the toolbar (which knows the boxes)
 
 let pointer: [number, number] | null = null;  // where pasting puts nodes: the last place the mouse was on the canvas
 const viewCenter = () => { const el = document.querySelector<HTMLElement>(`.${s.flow}`), r = el?.getBoundingClientRect(); return r ? { x: r.left + r.width / 3, y: r.top + r.height / 3 } : { x: 300, y: 200 }; };
@@ -482,6 +493,9 @@ function useKeys() {
       else if (!mod && !e.altKey && k === 'p') { e.preventDefault(); toggleFlag(targets(), 'pinned'); }
       else if (!mod && !e.altKey && e.key === '.') { e.preventDefault(); view?.fit(); }
       else if (!mod && !e.altKey && k === 'r') { e.preventDefault(); reloadNodes(); }
+      else if (!mod && !e.altKey && k === 'h') { e.preventDefault(); setView({ hand: true }); }
+      else if (!mod && !e.altKey && k === 'v') { e.preventDefault(); setView({ hand: false }); }
+      else if (e.altKey && e.shiftKey && k === 'm') { e.preventDefault(); setView({ minimap: !canvas().view.minimap }); }
       else if (mod && k === 'm') { e.preventDefault(); toggleMode(targets(), MUTED); }
       else if (mod && k === 'b') { e.preventDefault(); toggleMode(targets(), BYPASSED); }
       else if (mod && e.shiftKey && k === 'e') { e.preventDefault(); convertToSubgraph(targets()); }

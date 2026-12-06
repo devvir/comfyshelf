@@ -159,8 +159,14 @@ worked out.
 | Alt + =, Alt + - | Zoom in, zoom out |
 | . | Fit the view to the selection |
 | R | Reload the node definitions |
+| H, V | Hand (the canvas only pans), select |
+| Alt + Shift + M | Show or hide the minimap |
+| Middle click on a socket | Add a reroute, linked |
 | Ctrl + Up, Ctrl + Down in a prompt | Give the selected words more or less weight |
 | Delete | Delete |
+
+**View.** The buttons at the bottom left zoom, fit the view, switch between select and hand, and show or hide the
+minimap and the links. Hidden links still work; they are only not drawn.
 
 **Resizing.** Drag any side or corner of a node, selected or not. A node is never shorter than what it shows.
 

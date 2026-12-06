@@ -40,17 +40,18 @@ export interface CanvasState {
   needs: number;            // counts openings that should offer what's missing at once (a template)
   count: number;            // runs per Run
   past: Workflow[]; future: Workflow[];  // undo, redo
+  view: { minimap: boolean; links: boolean; hand: boolean };  // as ComfyUI's canvas toolbar: shown or hidden; hand: only panning
   set: (p: Partial<CanvasState>) => void;
 }
 
 export const useCanvas = create<CanvasState>()(persist(set => ({
   id: 1, others: [], order: [1],
-  wf: empty(), name: null, dirty: false, opened: 0, path: [], picked: [], run: null, search: null, templates: false, needs: 0, count: 1, past: [], future: [],
+  wf: empty(), name: null, dirty: false, opened: 0, path: [], picked: [], run: null, search: null, templates: false, needs: 0, count: 1, past: [], future: [], view: { minimap: true, links: true, hand: false },
   set: p => set(p),
 }), {
   name: 'comfyshelf-canvas',
   version: 2,
-  partialize: ({ id, others, order, wf, name, dirty, path, count }) => ({ id, others: others.map(t => ({ ...t, past: [], future: [], run: null })), order, wf, name, dirty, path, count }),
+  partialize: ({ id, others, order, wf, name, dirty, path, count, view }) => ({ id, others: others.map(t => ({ ...t, past: [], future: [], run: null })), order, wf, name, dirty, path, count, view }),
   migrate: (st: unknown) => ({ id: 1, others: [] as TabState[], order: [1], ...(st as object) }) as Partial<CanvasState>,
 }));
 
