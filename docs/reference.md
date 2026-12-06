@@ -14,11 +14,11 @@ Everything the app does, in detail. For an overview, see the [README](../README.
   Each mode remembers its own prompt, and in Compare each prompt its own axes (All uses the general ones, also the start for a prompt not set yet). Next to the navigator: back to All, copy the hash, "Filter by this prompt". The side panel opens beside the gallery, which narrows to make room. It shows the image's prompt hash: click it to show that prompt, or type a hash (6+ characters, `#` optional) in the search box. Its image and the live preview zoom and pan: wheel or pinch to zoom, drag to pan, −/+/Reset in the corner on hover (keys `+`, `-`, `0` in the side panel).
   Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a list searched on the server. Seeds show the six most used, and a box takes any others as seeds and ranges (`2-8,100,2300-2400`), together with the picked ones. Double-click a prompt (or press F2 on it) to name it. Prompts without an alias are marked "unnamed" and counted at the top of the Prompt filter. The sidebar is resizable.
   The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu, its groups in submenus beside it like a file manager's: New task, Enhance (All, Face, Textures), Show only (this prompt, model, LoRA, seed…), Prompt (name the selected images' prompts, copy), then open, copy the path, delete. Delete moves files to `.trash/` in the images folder (only files that are still the version shown on the page); the image keeps everything it had in ComfyShelf. The sidebar's Images filter has a **trash** view: there, right-click an image to **Restore** it (the file goes back where it was, the image back in the gallery with its settings, labels and stars) or **Delete permanently**; "empty trash" under the count deletes them all. **Made** filters by the day the images were made: today, the last 7 or 30 days, or any two days. Image ids are never reused and image URLs carry the file's hash, so a cached thumbnail can't show a different image.
-  **Collections and tags**: a prompt has a collection (`default` unless given; slashes make folders: `outdoors/park`) and tags, and every image of it has them too. An image can have its own instead, over its prompt's in full; "Back to the prompt's" removes them. Set them from the side panel, the right-click menu or the selection bar (Collection & tags). The sidebar lists the collections (picking one shows it and everything under it) and the most recent tags, with a search for the rest; picked tags show in the top bar (× on hover takes one off) with All / Any once there are two. New task, opened while a collection or tags are picked, starts with them.
+  **Collections and tags**: a prompt has a collection (`default` unless given; slashes make folders: `outdoors/park`) and tags, and every image of it has them too. An image can have its own instead, over its prompt's in full; "Back to the prompt's" removes them. Set them from the side panel, the right-click menu or the selection bar (Collection..., Tags...). The sidebar lists the collections (picking one shows it and everything under it) and the most recent tags, with a search for the rest; picked tags show in the top bar (× on hover takes one off) with All / Any once there are two. New task, opened while a collection or tags are picked, starts with them.
   **New task keys**: Ctrl+Enter queues at the end, Shift+Enter at the top (like ComfyUI), focus staying where it is: pick the next model, queue again.
   **Naming prompts ahead**: in the Queue, name a waiting job's prompt (right-click, the selection bar or the job's details): that's its collection, and its images arrive in it.
   **To ComfyUI**: drag an image, a queue row (waiting, running or finished) or the live preview onto ComfyUI's canvas to open its workflow there, in a new tab named after it (the layout too when ComfyUI's editor queued it; ComfyUI lays out the rest). Hold Alt while dropping an image for a Load Image node instead (ComfyUI's own rule).
-  Keys in the gallery: arrows move the current card (outlined), Shift+arrows select, Enter opens the side panel (then arrows move it), Space opens New task, Delete deletes, 1–5 give stars (the same again: off) to the selection or the current card; the side panel has them to click too. Stars are kept by file content, so they survive moves and rescans; filter by them in the sidebar or sort by them.
+  Keys in the gallery: arrows move the current card (outlined), Shift+arrows select, Enter opens the side panel (then arrows move it), Space opens New task, Delete deletes, 1–5 give stars (the same again: off) to the selection or the current card; the side panel has them to click too. Stars are kept by file content, in each space, so they survive moves and rescans; filter by them in the sidebar or sort by them.
   **Automatic scores** (off until you turn them on in Settings > Gallery; the first time downloads the CLIP model, about 1 GB, from Hugging Face): every image also gets predicted stars, outlined until you give yours (the same number confirms them). They come from an aesthetic score (about 1 to 10) mapped by fixed cut points (a setting), so an image's predicted stars never depend on the rest of the library. The Stars filter counts yours where you gave them, else the predicted ones (all), or only yours (mine), or only the predicted (auto). The side panel shows the score and how well the image matches its prompt.
 - **Filing**: new images are moved into their space's folder (see Users and spaces), then their collection's folder, named by their content:
 
@@ -27,6 +27,42 @@ output/:root:/images/<collection>/<hash>.png      (videos/ and 3d/ the same way;
 ```
 
 `<hash>` is the first 16 characters of the file's sha256 (`-2` after it in the rare case of a different file with the same start). No model, LoRA or settings in paths: those are in the database, and filters find them. A second copy of a file already there goes to `output/.trash/duplicates/`. Changing a collection moves its images at once. Only files outside a space's `images|videos|3d` folders are filed after a scan; filed ones stay where they are. A library from an earlier version, at `output/images/`, is filed into `output/:root:/` the same way (renames on the same disk; recorded like any move).
+
+## Image attributes
+
+Everything an image can be filtered by is an attribute. Some come from the image's file and never change: the model,
+LoRAs, seed, steps, CFG, sampler, scheduler and prompt. Others are given by people: the collection, tags and stars.
+The app also keeps a few of its own, such as when an image was made.
+
+**Settings > Image attributes** has three parts:
+
+- **Modules** (root). Attributes come in modules. The built-in ones can be switched off, except those the app needs.
+  Root can install more modules, see below.
+- **Your attributes** (root). Define an attribute of your own, such as a Style with the choices anime and photo. Give
+  it a name and a type, and say whether it is set on the prompt, so that every image of the prompt has it unless the
+  image has its own. Deleting an attribute deletes every value given to it.
+- **Where each shows** (each user, for themselves). For each attribute: the sidebar, the image menu (both in an
+  order you choose), the side panel, and New task and the canvas's output node.
+
+Types to define an attribute with:
+
+| Type | Filter | Given with |
+| --- | --- | --- |
+| Text | Pick values by searching | A text field with suggestions |
+| Folder path | Pick a folder, with everything below it | A text field, `/` between folders |
+| Labels | Pick values; images with all of them or any | Pills |
+| Choice | A chip for each value | A list of the choices |
+| Number | Pick values by searching | A number field |
+| Rating | A chip for each value | Stars |
+| Yes or no | Two chips | A checkbox |
+
+An attribute is given from the image menu or the selection bar (one entry each), from the side panel, or at creation
+in New task and on the canvas. Values belong to a space, like the images.
+
+**Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Image attributes. A
+module runs its own code in ComfyShelf, on the server and in the page, so install only modules from people you trust.
+Removing a module removes its attributes. Values already given to them stay, and come back if it is installed again.
+Writing a module is in [modules.md](modules.md).
 
 ## On a phone
 
@@ -117,7 +153,7 @@ ComfyUI's (narrowed to what runs here, by kind, most used first, with their mode
 (Export > Save as template); opening one offers what it lacks at once. Jobs are made as ComfyUI's page makes them; CI checks that against the page
 itself, on its own test workflows and every node's widgets.
 
-**Where the images go.** A node that saves images has a Collection and Tags, both optional, in place of ComfyUI's
+**Where the images go.** A node that saves images has the attributes shown at creation (a Collection and Tags at first), all optional, in place of ComfyUI's
 filename prefix. ComfyShelf names and files the images itself. Leave both empty and the images follow their prompt's
 collection and tags. A workflow opened from an image starts with that image's collection and tags.
 
@@ -391,6 +427,9 @@ If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder
 | An API area | `app/routes/<name>.py` with a `router`; `app/web.py` includes every module there |
 | A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
 | A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours |
+| A type of image attribute | `app/attributes/types/<id>.py` with `TYPE = Type(...)`, and `web/src/features/attributes/types/<id>.tsx` exporting `ui: TypeUI` (its filter and editor) |
+| A module of image attributes (shipped with the app) | `app/attributes/modules/<id>.py` with `MODULE = Module(...)`; its own look, if any, in `web/src/features/attributes/modules/<id>.tsx` |
+| A module of image attributes (installed) | a .zip with `manifest.json`, `server.py`, optionally `page.js`: see [modules.md](modules.md) |
 | A kind of setting field | one entry in `FIELDS` (`web/src/features/settings/Settings.tsx`), named by `S(..., kind)` in `app/prefs.py` |
 
 Backend: `app/routes/` (one FastAPI router per area; what each answers is declared in `app/schemas.py`, and the frontend's types are generated from it: after changing a route or a schema, `npm run api` in `web/` regenerates `web/src/api/schema.d.ts`, then `tsc` shows what the page must follow), `app/db.py` (the schema; a change to it is a new numbered migration at the end of `MIGRATIONS`), `app/prefs.py` (the settings: typed models, a page, a section and a field each; the settings window is drawn from them), `app/workers.py` (everything that runs in the background, started and stopped with the server; the scorer as its own process; `/api/workers` says how each is doing), `app/graph.py` (ComfyUI graphs: built node by node, and checked against ComfyUI's node definitions before a job is sent), `app/pipeline.py` (the steps jobs are made of: a checkpoint with LoRAs, the prompt, face fix, resize, img2img pass...), `app/counts.py` (the sidebar's counts, kept by triggers), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, how they're told apart, optional LoRAs), `app/recipes/` (each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks), `app/queue.py` (the Queue tab: moving jobs, estimates), `app/scores.py` (automatic scores). Frontend (`web/`): React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). Components in `src/ui/`, by level (atomic design): `atoms/` (one control or piece of text each: Button, IconButton, Dropdown, NumberField with presets for denoise, CFG, steps, seed and size, TextField, Notice, Tag, SectionTitle...), `molecules/` (a few atoms as one unit: FormRow, ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, QueueButton, AutoButton, Pager, InlineEdit, KeyValues, MissingNotice...), `organisms/` (Dialog with its QueueFooter, FormSection, the context menu, the selection bar, the zoomable image), `templates/` (TabView, SidebarLayout, DialogLayout). The views, one folder per part in `src/features/` (gallery, detail, preview, gen, enhance, settings, queue, models, workflows, prompts, names, shell), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first. `src/lib/` holds formatting, compare-table values, seeds and which images a window acts on.

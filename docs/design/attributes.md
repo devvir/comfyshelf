@@ -1,6 +1,6 @@
 # Image attributes: design proposal
 
-Status: proposal, for review before any code changes.
+Status: built (steps 1 to 7 below). What is left is in section 6.
 
 ## 1. What exists today
 
@@ -128,3 +128,25 @@ Each step ships alone, with the app behaving as before, and its tests passing.
 2. Root may install modules that bring their own code (new types), trusted like a ComfyUI custom node pack.
 3. Any attribute may be set on the prompt and overridden per image. This is a switch in its definition. Collection
    and tags keep it on.
+
+## 6. As built
+
+| Step | Commit | What |
+| --- | --- | --- |
+| 1 | e8a58da | The registry, describing the filters of then |
+| 2 | 8e8bfc6 | The server's filter, values, counts, axes and sorting from the attributes' hooks |
+| 3 | f3d036b, e34444a | The sidebar, menus, side panel and the window to give a value, from the registry |
+| 4 | f679594, a536c85 | `attribute_values`; tags there (migration 10); stars per space (migration 11) |
+| 5 | 862e8e2 | New task and the canvas's output node give any attribute at creation |
+| 6 | fe75182 | Settings > Image attributes: modules on or off, attributes of one's own, where each shows (migration 12) |
+| 7 | 136020f | Modules root installs, with server and page code; examples in `examples/modules/` |
+
+Differences from the proposal, and what is left:
+
+- The collection stays in its own tables (`prompts.alias`, `image_labels.collection`). It is also the prompt's name,
+  read by the prompt navigator, the queue and the folder names. It behaves like any other attribute everywhere else.
+  Moving its storage is a separate change.
+- Attributes of one's own are not compare axes or groups yet: the page's axes are still a fixed list
+  (`web/src/lib/compare.ts`). Their server side is ready (each stored attribute has an axis hook).
+- Cards show stars only. The `card` place in Show is kept, not yet read.
+- Old columns (`prompts.tags`, `image_labels.tags`) and the `ratings` table are kept, unused, for one release.
