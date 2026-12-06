@@ -113,6 +113,7 @@ def open_file(body: OpenIn):
 class RunIn(BaseModel):
     workflow: dict[str, Any]
     front: bool = False
+    after: str | None = None  # the job before this one in a batch: this one goes right behind it
 
 
 @router.post("/api/canvas/run", response_model=S.CanvasStarted)
@@ -129,7 +130,7 @@ def run(body: RunIn):
     problems = graph_mod.check(job, defs.get)
     if problems:
         raise HTTPException(422, "; ".join(problems[:5]))
-    pid = jobqueue.add(db.connect(), job, workflow=body.workflow, front=body.front, labels=canvas.output_labels(body.workflow))
+    pid = jobqueue.add(db.connect(), job, workflow=body.workflow, front=body.front, labels=canvas.output_labels(body.workflow), after=body.after)
     jobqueue.tick(db.connect(), context.comfy_client)  # at once, when the engine is free
     return {"prompt_id": pid, "unused": unused}
 

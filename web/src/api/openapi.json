@@ -7047,6 +7047,17 @@
    },
    "RunIn": {
     "properties": {
+     "after": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "After"
+     },
      "front": {
       "default": false,
       "title": "Front",

@@ -36,6 +36,15 @@ def _top(c) -> float:
     return (r if r is not None else 1.0) - 1.0
 
 
+def _behind(c, pid: str) -> float | None:
+    """The place right behind a waiting job (ahead of the one that follows it); None when it no longer waits."""
+    r = c.execute("SELECT position FROM queue WHERE id = ? AND state = 'waiting'", (pid,)).fetchone()
+    if not r:
+        return None
+    nxt = c.execute("SELECT MIN(position) FROM queue WHERE state = 'waiting' AND position > ?", (r[0],)).fetchone()[0]
+    return (r[0] + nxt) / 2 if nxt is not None else r[0] + 1.0
+
+
 def _bottom(c) -> float:
     r = c.execute("SELECT MAX(position) FROM queue WHERE state IN ('waiting','running')").fetchone()[0]
     return (r if r is not None else 0.0) + 1.0
@@ -68,8 +77,9 @@ def own_labels(row) -> dict | None:
 
 
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
-        labels: dict[str, dict] | None = None) -> str:
-    """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one). Its id.
+        labels: dict[str, dict] | None = None, after: str | None = None) -> str:
+    """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one), or right after
+    another job (the next of a batch sent to the front: the batch stays in its order). Its id.
     The job belongs to the request's user and space (users.py): its images go there. labels: the collection and
     tags of its output nodes, by node id (the canvas's); they travel in the images, and are theirs on arrival."""
     from . import users
@@ -95,7 +105,8 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     graph = in_space(graph, w.profile["slug"] if w else users.own_slug(users.ROOT))
     with _lock:
         c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user) VALUES (?,?,?,?,?,?,?,?,?)",
-                  (pid, _top(c) if front else _bottom(c), "waiting", json.dumps(graph), json.dumps(ex), time.time(), source, profile, user))
+                  (pid, (_behind(c, after) if after else None) or (_top(c) if front else _bottom(c)), "waiting", json.dumps(graph), json.dumps(ex),
+                   time.time(), source, profile, user))
         c.commit()
     if labels:
         from . import labels as labels_mod

@@ -126,15 +126,16 @@ async function follow(pid: string) {
 /** The workflow queued count times (canvas().count), "control after generate" moving values on after each, as
  * the page does (a new seed each time); the first run followed node by node, the others in the queue. */
 export async function run(front = false) {
-  let first: string | null = null;
+  let first: string | null = null, last: string | null = null;  // last: a batch keeps its order, wherever it goes in the queue
   try {
     const { nodes, widgets } = await nodeDefs();
     for (let i = 0; i < Math.max(1, canvas().count); i++) {
       const sent = canvas().wf;
-      const { prompt_id, unused } = await ok(client.POST('/api/canvas/run', { body: { workflow: sent as unknown as Record<string, unknown>, front } }));
+      const started: { prompt_id: string; unused?: string[] } = await ok(client.POST('/api/canvas/run', { body: { workflow: sent as unknown as Record<string, unknown>, front, after: last } }));
+      const { prompt_id, unused } = started;
       if (i === 0 && unused?.length) toast(unused.length === 1 ? `${unused[0]} is not connected to an output. The job runs without this node.`
         : `${unused.length} nodes are not connected to an output. The job runs without these nodes.`);
-      first ??= prompt_id;
+      first ??= prompt_id; last = prompt_id;
       const s = canvas(), next = afterRun(s.wf, nodes as unknown as Record<string, NodeDef>, widgets);
       s.set({ wf: next, dirty: s.dirty || next !== s.wf && JSON.stringify(next) !== JSON.stringify(s.wf), ...(i === 0 && { run: { pid: prompt_id, state: null } }) });
       if (i === 0) void follow(prompt_id);

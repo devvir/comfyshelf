@@ -748,6 +748,17 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             # a job laid out (an image without its canvas, a queued task): the filing ComfyShelf put in it is not shown
             laid = c.post("/api/canvas/open", json={"data": sent}).json()
             assert next(n for n in laid["nodes"] if n["type"] == "SaveImage")["widgets_values"] == ["ComfyShelf"]
+            # a batch sent to the front stays in its order: each job right behind the one before it
+            fc.paused = True
+            held = [c.post("/api/canvas/run", json={"workflow": wf}).json()["prompt_id"] for _ in range(2)]  # the first may start; the second waits
+            batch, last = [], None
+            for _ in range(3):
+                last = c.post("/api/canvas/run", json={"workflow": wf, "front": True, "after": last}).json()["prompt_id"]
+                batch.append(last)
+            order = [r["id"] for r in db.connect().execute("SELECT id FROM queue WHERE state = 'waiting' ORDER BY position")]
+            assert [i for i in order if i in batch] == batch and order.index(batch[-1]) < order.index(held[-1]), (order, batch, held)
+            c.post("/api/queue/cancel", json={"ids": [*held, *batch]})
+            fc.paused = False
             # a node wired to nothing (a spare prompt): no error; the job runs without it, and says so
             spare = json.loads(json.dumps(wf))
             enc = next(n for n in spare["nodes"] if n["type"].startswith("CLIPTextEncode"))
