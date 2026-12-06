@@ -11,7 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .. import auto, comfymeta, context, db, facets, labels, naming, prefs, thumbs, users
+from .. import attributes, auto, comfymeta, context, db, facets, labels, naming, prefs, thumbs, users
+from ..attributes import storage
 from ..scanner import sha256_file
 from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_filter
@@ -69,7 +70,7 @@ def image_detail(iid: int):
     r = c.execute(f"""SELECT *, coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {SCORE('aesthetic')} AS aesthetic, {SCORE('match')} AS match,
                       (SELECT state FROM auto WHERE image_id=images.id) AS auto_state, (SELECT reason FROM auto WHERE image_id=images.id) AS auto_reason,
                       {labels.EFF_COLL} AS collection, {labels.EFF_TAGS} AS tags,
-                      ({labels.OWN_COLL} IS NOT NULL) AS own_collection, ({labels.OWN_TAGS} IS NOT NULL) AS own_tags
+                      ({labels.OWN_COLL} IS NOT NULL) AS own_collection, {labels.OWN_TAGS} AS own_tags{storage.card_columns([a for a in attributes.all() if a.hooks.stored])}
                       FROM images WHERE id=? AND {in_space()}""", (iid,)).fetchone()
     if not r:
         raise HTTPException(404)

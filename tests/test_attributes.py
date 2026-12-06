@@ -38,3 +38,24 @@ def test_a_bad_definition_says_what_is_wrong():
         A._check(A.Attribute("x", "X", "nope", "user"), A.all_types())
     with pytest.raises(A.DefinitionError, match="min is above max"):
         A._check(A.Attribute("x", "X", "rating", "user", options={"min": 5, "max": 1}), A.all_types())
+
+
+def test_tags_move_to_attribute_values(tmp_path):
+    """Migration 10: a prompt's tags and an image's own (an own empty list too) become attribute values, in order."""
+    import sqlite3
+
+    from app import db
+    from app.attributes import storage
+    c = sqlite3.connect(tmp_path / "old.sqlite")
+    c.row_factory = sqlite3.Row
+    c.executescript(db.SCHEMA)
+    c.execute("DROP TABLE attribute_values")
+    c.execute("INSERT INTO prompts (profile, hash, tags) VALUES (0, 'p1', '[\"sunny\", \"Park\"]'), (2, 'p2', '[]')")
+    c.execute("INSERT INTO image_labels (profile, sha256, collection, tags) VALUES (0, 's1', NULL, '[\"mine\"]'), (0, 's2', 'here', '[]'), (0, 's3', NULL, NULL)")
+    c.execute("PRAGMA user_version = 9")
+    c.commit()
+    db.migrate(c)
+    assert storage.prompt_values(c, "tags", 0, "p1") == ["sunny", "Park"] and storage.prompt_values(c, "tags", 2, "p2") == []
+    assert storage.image_values(c, "tags", 0, "s1") == ["mine"] and storage.image_values(c, "tags", 0, "s2") == [] and storage.image_values(c, "tags", 0, "s3") is None
+    assert [tuple(r) for r in c.execute("SELECT sha256, collection FROM image_labels ORDER BY sha256")] == [("s2", "here")]  # the collection stays where it was
+    assert c.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)

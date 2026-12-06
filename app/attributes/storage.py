@@ -1,0 +1,140 @@
+"""Where attributes people give are kept: one table for all of them (attribute_values), so a new attribute needs
+no new column. A value belongs to an image (by its content: sha256, so it survives moves and rescans) or, for an
+attribute set on the prompt, to a prompt (by its hash), in a space. An image with values of its own has those;
+else its prompt's. An image's own "none" is one row whose value is NULL.
+
+stored() gives an attribute kept here its hooks: its filter, its values with counts, reading and setting it."""
+from __future__ import annotations
+
+import sqlite3
+import time
+from collections.abc import Callable
+
+from . import Hooks, Param
+
+TABLE = """CREATE TABLE IF NOT EXISTS attribute_values (   -- values of attributes people give (app/attributes/storage.py)
+  profile INTEGER NOT NULL,      -- the space
+  attr    TEXT NOT NULL,         -- the attribute's id
+  kind    TEXT NOT NULL,         -- image | prompt
+  target  TEXT NOT NULL,         -- the image's sha256, or the prompt's hash
+  value,                         -- as given (numbers stay numbers); NULL: an image's own "none"
+  at      REAL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_attribute_values ON attribute_values(profile, attr, kind, target, value);
+CREATE INDEX IF NOT EXISTS ix_attribute_values ON attribute_values(profile, attr, value);
+"""
+
+
+def own(attr: str, img: str = "images") -> str:
+    """SQL: the image has values of its own for the attribute."""
+    return (f"EXISTS (SELECT 1 FROM attribute_values o WHERE o.profile = {img}.profile AND o.attr = '{attr}' AND o.kind = 'image'"
+            f" AND o.target = {img}.sha256)")
+
+
+def effective(attr: str, on_prompt: bool, img: str = "images") -> str:
+    """SQL: the rows (v) of the attribute's values an image has: its own, else its prompt's."""
+    mine = f"(v.kind = 'image' AND v.target = {img}.sha256)"
+    theirs = f" OR (v.kind = 'prompt' AND v.target = {img}.prompt_hash AND NOT {own(attr, img)})" if on_prompt else ""
+    return f"FROM attribute_values v WHERE v.profile = {img}.profile AND v.attr = '{attr}' AND ({mine}{theirs})"
+
+
+def as_json(attr: str, on_prompt: bool, img: str = "images") -> str:
+    """SQL: an image's values as a JSON list, in the order given (its "none" left out)."""
+    return f"(SELECT coalesce(json_group_array(value), '[]') FROM (SELECT v.value {effective(attr, on_prompt, img)} AND v.value IS NOT NULL ORDER BY v.rowid))"
+
+
+def first(attr: str, on_prompt: bool, img: str = "images") -> str:
+    """SQL: an image's value (one value)."""
+    return f"(SELECT v.value {effective(attr, on_prompt, img)} AND v.value IS NOT NULL LIMIT 1)"
+
+
+def prompt_values(c: sqlite3.Connection, attr: str, profile: int, h: str) -> list:
+    return [r[0] for r in c.execute("SELECT value FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'prompt' AND target = ? AND value IS NOT NULL ORDER BY rowid",
+                                    (profile, attr, h))]
+
+
+def image_values(c: sqlite3.Connection, attr: str, profile: int, sha: str) -> list | None:
+    """An image's own values (None: it has none of its own, its prompt's count)."""
+    rows = c.execute("SELECT value FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'image' AND target = ? ORDER BY rowid", (profile, attr, sha)).fetchall()
+    return [r[0] for r in rows if r[0] is not None] if rows else None
+
+
+def put(c: sqlite3.Connection, attr: str, profile: int, kind: str, targets: list[str], values: list) -> None:
+    """These targets' values, in place of what they had (an image given none: its own "none")."""
+    now = time.time()
+    for t in targets:
+        c.execute("DELETE FROM attribute_values WHERE profile = ? AND attr = ? AND kind = ? AND target = ?", (profile, attr, kind, t))
+        rows = values or ([None] if kind == "image" else [])
+        c.executemany("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (?, ?, ?, ?, ?, ?)",
+                      [(profile, attr, kind, t, v, now) for v in rows])
+
+
+def drop_own(c: sqlite3.Connection, attr: str, profile: int, shas: list[str]) -> None:
+    """These images' own values gone: their prompt's again."""
+    c.executemany("DELETE FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'image' AND target = ?", [(profile, attr, s) for s in shas])
+
+
+def listing(c: sqlite3.Connection, attr: str, on_prompt: bool, profile: int) -> list[dict]:
+    """Every value the images of a space have (their own, else their prompt's), with how many have it and when the
+    newest was made, the most recent first; values that differ only in case are one."""
+    return [dict(r) for r in c.execute(f"""SELECT v.value AS name, COUNT(DISTINCT images.id) AS n, MAX(images.made_at) AS last FROM images JOIN attribute_values v
+                                           ON v.profile = images.profile AND v.attr = '{attr}' AND ((v.kind = 'image' AND v.target = images.sha256)
+                                           {f"OR (v.kind = 'prompt' AND v.target = images.prompt_hash AND NOT {own(attr)})" if on_prompt else ""})
+                                           WHERE images.missing = 0 AND images.profile = ? AND v.value IS NOT NULL
+                                           GROUP BY lower(v.value) ORDER BY last DESC""", (profile,))]
+
+
+def where_any(attr: str, on_prompt: bool, values: list, all_of: bool = False) -> tuple[str, list]:
+    """SQL: images with any of these values (case aside), or with all of them."""
+    have = f"(SELECT COUNT(DISTINCT lower(v.value)) {effective(attr, on_prompt)} AND lower(v.value) IN ({','.join('?' * len(values))}))"
+    a = [str(x).lower() for x in values]
+    return (f"{have} >= ?", a + [len(set(a))]) if all_of else (f"{have} >= 1", a)
+
+
+def stored(attr_id: str, on_prompt: bool, many: bool, clean: Callable[[object], list] | None = None, all_param: str = "") -> Hooks:
+    """Hooks for an attribute kept here. clean(value) -> the values to keep (cleaned, each once); all_param: the
+    address value that asks for images with all the picked values ("all") rather than any."""
+    from .columns import listed, searched
+
+    def where(attr, f):
+        vals = f.picked.get(attr.key) or []
+        return where_any(attr_id, on_prompt, vals, all_of=bool(all_param) and f.extra.get(all_param, "all") != "any") if vals else None
+
+    def values(attr, c, extra):
+        from .. import users
+        return [{"value": r["name"], "count": r["n"], "label": None} for r in listing(c, attr_id, on_prompt, users.profile_id())]
+
+    def read(attr, r):
+        key = f"a_{attr_id}"
+        if key not in r.keys():
+            return None
+        import json
+        got = json.loads(r[key] or "[]")
+        return {"value": got if many else (got[0] if got else None), "own": bool(r[f"o_{attr_id}"])}
+
+    def set_(attr, c, to: dict, value, inherit: bool):
+        from .. import users
+        P = users.profile_id()
+        vals = (clean or (lambda v: [x for x in (v if isinstance(v, list) else [v]) if x not in (None, "")]))(value)
+        if to.get("jobs"):
+            from .. import queue
+            to = {**to, "prompts": sorted({*to.get("prompts", []), *queue.prompts_of(c, to["jobs"])})}
+        if to.get("prompts"):
+            from .. import db
+            db.know_prompts(c, P, to["prompts"])
+            put(c, attr_id, P, "prompt", to["prompts"], vals)
+        if to.get("images"):
+            shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE profile = ? AND id IN ({','.join('?' * len(to['images']))})", [P, *to["images"]])]
+            if inherit:
+                drop_own(c, attr_id, P, shas)
+            else:
+                put(c, attr_id, P, "image", shas, vals)
+        c.commit()
+
+    return Hooks(where=where, facet=listed(), values=searched(values), read=read, set=set_, stored=True,
+                 params=(Param(all_param, "all"),) if all_param else ())
+
+
+def card_columns(attrs) -> str:
+    """For the cards' query: each stored attribute's values (a_<id>, JSON) and whether they are the image's own (o_<id>)."""
+    return "".join(f", {as_json(a.id, a.on_prompt)} AS a_{a.id}, {own(a.id) if a.on_prompt else '1'} AS o_{a.id}" for a in attrs)

@@ -3,8 +3,9 @@ for subfolders; "default" when none) and tags (any number, for finding them: the
 inherits its prompt's, unless it has its own: an override of the collection, of the tags, or both, each in full
 (an image's tags replace its prompt's, not add to them); removing the override, it inherits again.
 
-The prompt's collection is the alias column of older versions (aliases became collections); tags are a JSON list.
-Image overrides are kept by content (image_labels, by sha256), like stars: they survive moves and rescans."""
+The prompt's collection is the alias column of older versions (aliases became collections); an image's own is in
+image_labels, by content (sha256), so it survives moves and rescans. Tags are kept like any attribute people give
+(app/attributes/storage.py)."""
 from __future__ import annotations
 
 import json
@@ -12,14 +13,16 @@ import re
 import sqlite3
 import time
 
+from .attributes import storage
+
 DEFAULT = "default"
 _BAD = re.compile(r'[\\:*?"<>|\x00-\x1f]')
 
 # an image's effective collection and tags, for SQL over the images table
 OWN_COLL = "(SELECT l.collection FROM image_labels l WHERE l.profile = images.profile AND l.sha256 = images.sha256)"
-OWN_TAGS = "(SELECT l.tags FROM image_labels l WHERE l.profile = images.profile AND l.sha256 = images.sha256)"
 EFF_COLL = f"COALESCE({OWN_COLL}, (SELECT p.alias FROM prompts p WHERE p.profile = images.profile AND p.hash = images.prompt_hash), '{DEFAULT}')"
-EFF_TAGS = f"COALESCE({OWN_TAGS}, (SELECT p.tags FROM prompts p WHERE p.profile = images.profile AND p.hash = images.prompt_hash), '[]')"
+EFF_TAGS = storage.as_json("tags", True)    # a JSON list
+OWN_TAGS = storage.own("tags")              # true when the image has tags of its own
 
 
 def clean_collection(s: str | None) -> str | None:
@@ -59,7 +62,8 @@ def set_prompts(c: sqlite3.Connection, hashes: list[str], collection=..., tags=.
         if collection is not ...:
             n += c.execute("UPDATE prompts SET alias = ? WHERE profile = ? AND hash = ?", (clean_collection(collection), P, h)).rowcount
         if tags is not ...:
-            n += c.execute("UPDATE prompts SET tags = ? WHERE profile = ? AND hash = ?", (json.dumps(clean_tags(tags)), P, h)).rowcount
+            storage.put(c, "tags", P, "prompt", [h], clean_tags(tags))
+            n += 1
     return n
 
 
@@ -68,14 +72,16 @@ def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=...,
     the prompt's."""
     P = _space(profile)
     for s in shas:
-        c.execute("INSERT OR IGNORE INTO image_labels (profile, sha256, at) VALUES (?, ?, ?)", (P, s, time.time()))
         if collection is not ...:
+            c.execute("INSERT OR IGNORE INTO image_labels (profile, sha256, at) VALUES (?, ?, ?)", (P, s, time.time()))
             c.execute("UPDATE image_labels SET collection = ? WHERE profile = ? AND sha256 = ?", (clean_collection(collection) or DEFAULT, P, s))
-        if tags is not ...:
-            c.execute("UPDATE image_labels SET tags = ? WHERE profile = ? AND sha256 = ?", (json.dumps(clean_tags(tags)), P, s))
-        for f in inherit:
-            c.execute(f"UPDATE image_labels SET {'collection' if f == 'collection' else 'tags'} = NULL WHERE profile = ? AND sha256 = ?", (P, s))
-    c.execute("DELETE FROM image_labels WHERE collection IS NULL AND tags IS NULL")
+        if "collection" in inherit:
+            c.execute("UPDATE image_labels SET collection = NULL WHERE profile = ? AND sha256 = ?", (P, s))
+    if tags is not ...:
+        storage.put(c, "tags", P, "image", shas, clean_tags(tags))
+    if "tags" in inherit:
+        storage.drop_own(c, "tags", P, shas)
+    c.execute("DELETE FROM image_labels WHERE collection IS NULL")
 
 
 def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) -> None:
@@ -93,8 +99,8 @@ def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) 
     if not h:
         return
     db.remember_prompt(c, meta, profile)
-    p = c.execute("SELECT alias, tags FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).fetchone()
-    if p is not None and not p[0] and not json.loads(p[1] or "[]"):
+    p = c.execute("SELECT alias FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).fetchone()
+    if p is not None and not p[0] and not storage.prompt_values(c, "tags", profile, h):
         set_prompts(c, [h], want["collection"] if want.get("collection") is not None else ..., want["tags"] if want.get("tags") is not None else ..., profile=profile)
     c.commit()
 
@@ -123,12 +129,13 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
         if not row:
             return
         want = json.loads(row[0])
-    p = c.execute("SELECT alias, tags FROM prompts WHERE profile = ? AND hash = ?", (profile, prompt_hash)).fetchone() if prompt_hash else None
+    p = c.execute("SELECT alias FROM prompts WHERE profile = ? AND hash = ?", (profile, prompt_hash)).fetchone() if prompt_hash else None
     coll, tags = want.get("collection"), want.get("tags")
-    if p is not None and not p[0] and not json.loads(p[1] or "[]"):
+    prompt_tags = storage.prompt_values(c, "tags", profile, prompt_hash) if p is not None else []
+    if p is not None and not p[0] and not prompt_tags:
         set_prompts(c, [prompt_hash], coll if coll is not None else ..., tags if tags is not None else ..., profile=profile)
         return
-    have_coll, have_tags = (p[0] if p else None) or DEFAULT, json.loads((p[1] if p else None) or "[]")
+    have_coll, have_tags = (p[0] if p else None) or DEFAULT, prompt_tags
     set_images(c, [sha], coll if coll is not None and (clean_collection(coll) or DEFAULT) != have_coll else ...,
                tags if tags is not None and [t.lower() for t in clean_tags(tags)] != [t.lower() for t in have_tags] else ..., profile=profile)
 
@@ -138,10 +145,9 @@ def overview(c: sqlite3.Connection, limit: int | None = 400) -> dict:
     them now (their own, else their prompt's)."""
     from . import users
     P = users.profile_id()  # the request's space: another's collections and tags are not shown, not even by name
-    tags = c.execute(f"""SELECT j.value AS name, COUNT(*) AS n, MAX(images.made_at) AS last FROM images, json_each({EFF_TAGS}) j
-                         WHERE images.missing = 0 AND images.profile = ? GROUP BY lower(j.value) ORDER BY last DESC LIMIT ?""", (P, -1 if limit is None else limit)).fetchall()
+    tags = storage.listing(c, "tags", True, P)[:limit]
     colls = c.execute(f"""SELECT {EFF_COLL} AS name, COUNT(*) AS n FROM images WHERE missing = 0 AND profile = ? GROUP BY name ORDER BY name""", (P,)).fetchall()
-    return {"tags": [dict(r) for r in tags], "collections": [dict(r) for r in colls]}
+    return {"tags": tags, "collections": [dict(r) for r in colls]}
 
 
 def apply(c: sqlite3.Connection, prompts: list[str], images: list[int], jobs: list[str], collection=..., tags=..., inherit=()) -> None:

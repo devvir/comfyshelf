@@ -64,6 +64,7 @@ class Hooks:
     read: Callable | None = None    # read(attr, row) -> {value, own} | None: an image's value, from its card's row
     set: Callable | None = None     # set(attr, c, to, value, inherit): to = {prompts, images, jobs}; inherit: back to the prompt's
     params: tuple[Param, ...] = ()
+    stored: bool = False         # kept in attribute_values (storage.py): the cards' query reads it there
     picks: bool = True           # its filter's values are picked: a list in the address, under its key (else only params)
     counts: tuple = ()
     tables: dict = field(default_factory=dict)

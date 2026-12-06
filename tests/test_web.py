@@ -742,7 +742,9 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     n["inputs"]["string_a"] = "a prompt nobody has seen, " + n["inputs"]["string_a"]
             h = comfymeta.parse_graph(job)["prompt_hash"]
             labels_mod.queued(db.connect(), job, {"collection": "canvas/new", "tags": ["fresh"]}, users_mod.ROOT_PROFILE)
-            assert tuple(db.connect().execute("SELECT alias, tags FROM prompts WHERE profile = ? AND hash = ?", (users_mod.ROOT_PROFILE, h)).fetchone()) == ("canvas/new", '["fresh"]')
+            from app.attributes import storage
+            assert db.connect().execute("SELECT alias FROM prompts WHERE profile = ? AND hash = ?", (users_mod.ROOT_PROFILE, h)).fetchone()[0] == "canvas/new"
+            assert storage.prompt_values(db.connect(), "tags", users_mod.ROOT_PROFILE, h) == ["fresh"]
             labels_mod.queued(db.connect(), job, {"collection": "elsewhere", "tags": None}, users_mod.ROOT_PROFILE)  # it has its own now: kept
             assert db.connect().execute("SELECT alias FROM prompts WHERE profile = ? AND hash = ?", (users_mod.ROOT_PROFILE, h)).fetchone()[0] == "canvas/new"
             db.connect().execute("DELETE FROM prompts WHERE hash = ?", (h,)); db.connect().commit()

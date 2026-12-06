@@ -7,6 +7,8 @@ import threading
 import time
 from pathlib import Path
 
+from .attributes import storage
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS images (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,  -- never reused: a page loaded earlier can't point at another image
@@ -57,7 +59,7 @@ CREATE TABLE IF NOT EXISTS prompts (   -- a prompt as a space knows it: each spa
   negative   TEXT,
   alias      TEXT,                -- its collection (labels.py): where its images live; several prompts may share one
   first_seen REAL,
-  tags       TEXT,                -- its tags, a JSON list (labels.py)
+  tags       TEXT,                -- unused since migration 10: tags are in attribute_values
   PRIMARY KEY (profile, hash)
 );
 
@@ -65,7 +67,7 @@ CREATE TABLE IF NOT EXISTS image_labels (   -- an image's own collection and/or 
   profile    INTEGER NOT NULL DEFAULT 0,
   sha256     TEXT NOT NULL,
   collection TEXT,                -- NULL: its prompt's
-  tags       TEXT,                -- a JSON list; NULL: its prompt's
+  tags       TEXT,                -- unused since migration 10: tags are in attribute_values
   at         REAL,
   PRIMARY KEY (profile, sha256)
 );
@@ -191,6 +193,7 @@ CREATE TABLE IF NOT EXISTS model_info (   -- what a model site said about a file
   checked  REAL NOT NULL
 );
 """
+SCHEMA += storage.TABLE  # attributes people give (app/attributes/storage.py)
 
 DEFAULT_ALIASES = [
     ("lora", "dmd2_sdxl_4step_lora", "dmd2"),
@@ -358,7 +361,27 @@ def _m9_model_info(c: sqlite3.Connection) -> None:
     c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS model_files ("):])
 
 
-MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info]
+def _m10_attribute_values(c: sqlite3.Connection) -> None:
+    """Attributes people give are kept in one table (app/attributes/storage.py). Tags move there: a prompt's, and an
+    image's own (an own empty list: its "none"). The old columns stay, unused, for one release."""
+    c.executescript(storage.TABLE)
+    now = time.time()
+    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
+                 SELECT p.profile, 'tags', 'prompt', p.hash, j.value, ? FROM prompts p, json_each(coalesce(p.tags, '[]')) j
+                 WHERE json_valid(coalesce(p.tags, '[]'))""", (now,))
+    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
+                 SELECT l.profile, 'tags', 'image', l.sha256, j.value, coalesce(l.at, ?) FROM image_labels l, json_each(l.tags) j
+                 WHERE l.tags IS NOT NULL AND json_valid(l.tags)""", (now,))
+    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
+                 SELECT l.profile, 'tags', 'image', l.sha256, NULL, coalesce(l.at, ?) FROM image_labels l
+                 WHERE l.tags IS NOT NULL AND json_valid(l.tags) AND json_array_length(l.tags) = 0""", (now,))
+    c.execute("UPDATE prompts SET tags = NULL")
+    c.execute("UPDATE image_labels SET tags = NULL")
+    c.execute("DELETE FROM image_labels WHERE collection IS NULL")
+
+
+MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
+              _m10_attribute_values]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

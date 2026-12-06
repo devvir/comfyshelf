@@ -69,10 +69,12 @@ def parse_made(spec: str) -> tuple[float, float] | None:
 
 # a card needs only these; prompts, the graph and file details load when an image is opened
 def card_cols() -> str:
+    from .attributes import all as every, storage
     return ("id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, trashed, "
             f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state, "
             f"{labels.EFF_COLL} AS collection, {labels.EFF_TAGS} AS tags, "
-            f"({labels.OWN_COLL} IS NOT NULL) AS own_collection, ({labels.OWN_TAGS} IS NOT NULL) AS own_tags")
+            f"({labels.OWN_COLL} IS NOT NULL) AS own_collection, {labels.OWN_TAGS} AS own_tags"
+            + storage.card_columns([a for a in every() if a.hooks.stored]))
 
 
 def card(r, aliases: dict, prompt_aliases: dict) -> dict:
