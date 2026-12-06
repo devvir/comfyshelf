@@ -11,6 +11,8 @@ export default defineConfig({
     host: process.env.WEB_HOST || '127.0.0.1',
     port: Number(process.env.WEB_PORT || 8765),
     strictPort: true,
+    // a tunnel's host name (ngrok) is let through like the machine's own; who gets in is the API's to decide (app/access.py)
+    allowedHosts: ['.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app', '.ngrok.dev', '.ngrok.io', ...(process.env.ALLOWED_HOSTS || '').split(',').filter(Boolean)],
     proxy: { '/api': api, '/file': api, '/thumb': api },
   },
   test: { environment: 'jsdom', exclude: [...configDefaults.exclude, 'e2e/**'] },
