@@ -185,12 +185,12 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         clearTimeout(single.current);
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
-      {show && <img ref={img} src={show} alt={alt} draggable={false} style={imgStyle} data-main key={holder ? show : undefined}
+      {show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={holder ? show : undefined}
         onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
         const b = slide.taken ? slide.nb : incoming(slide.dx);
         return b && <div className={s.beside} data-side={slide.dx < 0 ? 'right' : 'left'} style={b.thumb ? { backgroundImage: `url("${b.thumb}")` } : undefined}>
-          <img src={b.src} alt="" draggable={false} style={imgStyle} />
+          <img src={b.src} referrerPolicy="no-referrer" alt="" draggable={false} style={imgStyle} />
         </div>;
       })()}
       {children}

@@ -595,6 +595,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/canvas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Picture Canvas
+         * @description A picture's workflow for the canvas: the one the site kept or its file carries (full), else a plain one
+         *     made from the prompt and settings its maker shared (partial).
+         */
+        post: operations["picture_canvas_api_explore_canvas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/explore/downloads": {
         parameters: {
             query?: never;
@@ -2633,6 +2654,10 @@ export interface components {
             size?: string | null;
             /** Steps */
             steps?: number | string | null;
+            /** Workflow */
+            workflow?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ExploreModel */
         ExploreModel: {
@@ -2867,6 +2892,37 @@ export interface components {
             node: string;
             /** Use */
             use: string;
+        };
+        /** Fill */
+        Fill: {
+            /** Cfg */
+            cfg?: number | null;
+            /** Checkpoint */
+            checkpoint?: string | null;
+            /** Height */
+            height?: number | null;
+            /** Lora */
+            lora?: string | null;
+            /**
+             * Negative
+             * @default
+             */
+            negative?: string;
+            /**
+             * Positive
+             * @default
+             */
+            positive?: string;
+            /** Sampler */
+            sampler?: string | null;
+            /** Scheduler */
+            scheduler?: string | null;
+            /** Seed */
+            seed?: number | null;
+            /** Steps */
+            steps?: number | null;
+            /** Width */
+            width?: number | null;
         };
         /** GenIn */
         GenIn: {
@@ -3692,6 +3748,25 @@ export interface components {
             known: boolean;
             /** Removed */
             removed: string[];
+        };
+        /** PictureCanvas */
+        PictureCanvas: {
+            /** Full */
+            full: boolean;
+            /** Workflow */
+            workflow: {
+                [key: string]: unknown;
+            };
+        };
+        /** PictureIn */
+        PictureIn: {
+            fill?: components["schemas"]["Fill"] | null;
+            /** Url */
+            url: string;
+            /** Workflow */
+            workflow?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** PlannedMove */
         PlannedMove: {
@@ -5420,6 +5495,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnhanceInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_canvas_api_explore_canvas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PictureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureCanvas"];
                 };
             };
             /** @description Validation Error */

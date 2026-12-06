@@ -2045,6 +2045,18 @@
        }
       ],
       "title": "Steps"
+     },
+     "workflow": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workflow"
      }
     },
     "title": "ExploreMeta",
@@ -2853,6 +2865,121 @@
      "use"
     ],
     "title": "FileIn",
+    "type": "object"
+   },
+   "Fill": {
+    "properties": {
+     "cfg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cfg"
+     },
+     "checkpoint": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checkpoint"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height"
+     },
+     "lora": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lora"
+     },
+     "negative": {
+      "default": "",
+      "title": "Negative",
+      "type": "string"
+     },
+     "positive": {
+      "default": "",
+      "title": "Positive",
+      "type": "string"
+     },
+     "sampler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampler"
+     },
+     "scheduler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "title": "Fill",
     "type": "object"
    },
    "GenIn": {
@@ -5678,6 +5805,61 @@
      "changed"
     ],
     "title": "Pending",
+    "type": "object"
+   },
+   "PictureCanvas": {
+    "additionalProperties": false,
+    "properties": {
+     "full": {
+      "title": "Full",
+      "type": "boolean"
+     },
+     "workflow": {
+      "additionalProperties": true,
+      "title": "Workflow",
+      "type": "object"
+     }
+    },
+    "required": [
+     "workflow",
+     "full"
+    ],
+    "title": "PictureCanvas",
+    "type": "object"
+   },
+   "PictureIn": {
+    "properties": {
+     "fill": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Fill"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "workflow": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workflow"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "PictureIn",
     "type": "object"
    },
    "PlannedMove": {
@@ -9355,6 +9537,45 @@
      }
     },
     "summary": "Enhance Info"
+   }
+  },
+  "/api/explore/canvas": {
+   "post": {
+    "description": "A picture's workflow for the canvas: the one the site kept or its file carries (full), else a plain one\nmade from the prompt and settings its maker shared (partial).",
+    "operationId": "picture_canvas_api_explore_canvas_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PictureIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PictureCanvas"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Picture Canvas"
    }
   },
   "/api/explore/downloads": {

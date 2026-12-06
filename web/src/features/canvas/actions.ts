@@ -16,6 +16,9 @@ function show(wf: Workflow, name: string | null) {
   ui().set({ tab: 'canvas' });
 }
 
+/** A workflow from elsewhere (a picture at a site) opened in a new tab. */
+export const showWorkflow = (wf: unknown) => show(wf as Workflow, null);
+
 const tryOpen = async (load: () => Promise<unknown>, name: string | null) => {
   try { show(await load() as Workflow, name); } catch (e) { toastError(e); }
 };

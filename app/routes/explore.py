@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import urllib.error
+import urllib.parse
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import RedirectResponse
@@ -114,6 +115,102 @@ def identify(source: str):
 @router.get("/api/explore/identify", response_model=S.ExploreProgress)
 def identifying(source: str):
     return _identifier(source).progress()
+
+
+PICTURE_HOSTS = ("image.civitai.com", "huggingface.co", "cdn-uploads.huggingface.co")
+
+
+def _picture_bytes(url: str) -> bytes:
+    """A picture of a site as it was uploaded (at most 40 MB): what its file says of how it was made."""
+    import urllib.request
+    from ..explore import civitai
+    from ..sources._base import TIMEOUT, UA
+    host = urllib.parse.urlparse(url).hostname or ""
+    if host not in PICTURE_HOSTS:
+        raise ValueError("not a picture of the sites in the Explorer")
+    if host == "image.civitai.com":
+        url = civitai.original(url)
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=TIMEOUT) as r:
+        return r.read(40 << 20)
+
+
+def _carried(data: bytes) -> dict | None:
+    """The workflow a picture file carries (ComfyUI keeps it in a PNG), else its job."""
+    import io
+    import json
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            info = dict(im.info)
+    except OSError:
+        return None
+    for key in ("workflow", "prompt"):
+        try:
+            got = json.loads(info.get(key) or "null")
+        except ValueError:
+            got = None
+        if isinstance(got, dict) and got:
+            return got
+    return None
+
+
+class Fill(BaseModel):
+    positive: str = ""
+    negative: str = ""
+    sampler: str | None = None
+    scheduler: str | None = None
+    steps: int | None = None
+    cfg: float | None = None
+    seed: int | None = None
+    width: int | None = None
+    height: int | None = None
+    checkpoint: str | None = None   # the model file, when the picture's model is a checkpoint
+    lora: str | None = None         # the LoRA file, when it is a LoRA
+
+
+class PictureIn(BaseModel):
+    url: str
+    workflow: dict | None = None    # what the site kept, when it did
+    fill: Fill | None = None        # what the site said of how it was made, in ComfyUI's words
+
+
+def _plain(f: Fill) -> dict:
+    """A plain text-to-image job with what is known: the prompts, the settings, the model."""
+    import json
+    from .. import context, generate
+    g = json.loads(generate.blank_row(context.comfy_client)["graph_json"])
+    if f.checkpoint:
+        g["1"]["inputs"]["ckpt_name"] = f.checkpoint
+    g["2"]["inputs"]["text"], g["3"]["inputs"]["text"] = f.positive, f.negative
+    k = g["5"]["inputs"]
+    for name, v in (("sampler_name", f.sampler), ("scheduler", f.scheduler), ("steps", f.steps), ("cfg", f.cfg), ("seed", f.seed)):
+        if v is not None:
+            k[name] = v
+    if f.width and f.height:
+        g["4"]["inputs"].update(width=f.width, height=f.height)
+    if f.lora:  # the LoRA between the checkpoint and what uses it
+        g["8"] = {"class_type": "LoraLoader", "inputs": {"lora_name": f.lora, "strength_model": 1.0, "strength_clip": 1.0, "model": ["1", 0], "clip": ["1", 1]}}
+        k["model"] = ["8", 0]
+        g["2"]["inputs"]["clip"] = g["3"]["inputs"]["clip"] = ["8", 1]
+    return g
+
+
+@router.post("/api/explore/canvas", response_model=S.PictureCanvas)
+def picture_canvas(body: PictureIn):
+    """A picture's workflow for the canvas: the one the site kept or its file carries (full), else a plain one
+    made from the prompt and settings its maker shared (partial)."""
+    from .canvas import _as_workflow
+    got = body.workflow
+    if not got:
+        try:
+            got = _carried(_picture_bytes(body.url))
+        except (ValueError, urllib.error.URLError, TimeoutError, OSError):  # not a site's picture, or not reached: what was shared
+            got = None
+    if got:
+        return {"workflow": _as_workflow(got), "full": True}
+    if body.fill and body.fill.positive:
+        return {"workflow": _as_workflow(_plain(body.fill)), "full": False}
+    raise HTTPException(404, "This picture does not say how it was made.")
 
 
 class DownloadIn(BaseModel):

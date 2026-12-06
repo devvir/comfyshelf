@@ -1052,6 +1052,7 @@ class ExploreMeta(Out):
     seed: int | str | None = None
     size: str | None = None
     model: str | None = None
+    workflow: dict[str, Any] | None = None  # the ComfyUI workflow, where the site kept it
 
 
 class ExplorePicture(Out):
@@ -1061,6 +1062,11 @@ class ExplorePicture(Out):
     height: int | None
     adult: bool
     meta: ExploreMeta | None  # how it was made, when its maker shared it
+
+
+class PictureCanvas(Out):
+    workflow: dict[str, Any]
+    full: bool  # false: made from the prompt and settings only
 
 
 class ExploreFile(Out):

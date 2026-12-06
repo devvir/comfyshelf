@@ -1329,7 +1329,7 @@ def test_explorer(monkeypatch):
             assert m["description"] == "A style.\nUse it well." and v["words"] == ["cafestyle"] and len(v["pictures"]) == 1
             assert [(f["name"], f["folder"], f["installed"], f["size"]) for f in v["files"]] == [("cafe_style_v2.safetensors", "loras", "loras", 2048 * 1024)]  # here already, by name
             ex = c.get("/api/explore/examples", params={"source": "civitai", "version": "111"}).json()
-            assert ex[0]["meta"] == {"prompt": "a cafe", "negative": "blurry", "sampler": "Euler a", "steps": 28, "cfg": 5, "seed": 7, "size": None, "model": None}
+            assert ex[0]["meta"] == {"prompt": "a cafe", "negative": "blurry", "sampler": "Euler a", "steps": 28, "cfg": 5, "seed": 7, "size": None, "model": None, "workflow": None}
             hf = c.get("/api/explore/models", params={"source": "huggingface"}).json()
             assert hf["items"][0]["name"] == "flux-dev" and "filter=text-to-image" in asked[-1]
             # its picture, asked when the card shows: one kept in the repository
@@ -1362,6 +1362,32 @@ def test_explorer(monkeypatch):
                     break
                 time.sleep(0.05)
             assert len(asked) == n
+            # a picture on the canvas: the workflow the site kept; else the one its file carries; else a plain one from its prompt
+            from app.routes import explore as explore_routes, canvas as canvas_routes
+            from tests.test_canvas import DEFS
+            monkeypatch.setattr(canvas_routes, "_defs", lambda fresh=False: DEFS)  # the engine's nodes, as the pinned ComfyUI has them
+            import io as _io
+            from PIL import Image as _Image, PngImagePlugin as _Png
+            kept = {"nodes": [{"id": 1, "type": "KSampler", "pos": [0, 0], "size": [200, 100], "inputs": [], "outputs": [], "widgets_values": [1, "fixed", 20, 7, "euler", "normal", 1]}], "links": []}
+            r = c.post("/api/explore/canvas", json={"url": "https://image.civitai.com/x/a/width=450/1.jpeg", "workflow": kept})
+            r = r.json()
+            assert r["full"] and r["workflow"]["nodes"][0]["type"] == "KSampler"
+            info = _Png.PngInfo(); info.add_text("prompt", json.dumps({"9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "x", "images": ["8", 0]}}}))
+            buf = _io.BytesIO(); _Image.new("RGB", (4, 4)).save(buf, "PNG", pnginfo=info)
+            fetched = []
+            monkeypatch.setattr(explore_routes, "_picture_bytes", lambda url: fetched.append(url) or buf.getvalue())
+            r = c.post("/api/explore/canvas", json={"url": "https://image.civitai.com/x/a/width=450/1.jpeg"}).json()
+            assert r["full"] and any(n["type"] == "SaveImage" for n in r["workflow"]["nodes"])
+            monkeypatch.setattr(explore_routes, "_picture_bytes", lambda url: b"not a picture")
+            fill = {"positive": "a cafe", "negative": "blurry", "steps": 28, "cfg": 5, "seed": 7, "sampler": "euler_ancestral", "width": 832, "height": 1216,
+                    "checkpoint": "base.safetensors", "lora": "cafe_style_v2.safetensors"}
+            r = c.post("/api/explore/canvas", json={"url": "https://image.civitai.com/x/a/width=450/1.jpeg", "fill": fill})
+            assert r.status_code == 200, r.text
+            r = r.json()
+            types = {n["type"]: n for n in r["workflow"]["nodes"]}
+            assert not r["full"] and "LoraLoader" in types and types["LoraLoader"]["widgets_values"][0] == "cafe_style_v2.safetensors"
+            assert types["CheckpointLoaderSimple"]["widgets_values"][0] == "base.safetensors" and 28 in types["KSampler"]["widgets_values"]
+            assert c.post("/api/explore/canvas", json={"url": "https://image.civitai.com/x/a/1.jpeg"}).status_code == 404  # nothing to go on
             # adult content: the Explorer's NSFW switch, there when root's setting allows it; civitai.red is asked then
             assert c.get("/api/explore/models", params={"source": "civitai", "nsfw": True}).json()["items"] and "civitai.com/" in asked[-1]  # not allowed: the switch does nothing
             assert c.put("/api/prefs", json={"key": "comfy.explore.adult", "value": True}).status_code == 200

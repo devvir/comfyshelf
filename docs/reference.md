@@ -233,12 +233,19 @@ Import brings in a ComfyUI install from its folder.
 ### The Explore tab
 
 Models at Civitai and Hugging Face, browsed without leaving ComfyShelf. Pick a site, search, and narrow by kind,
-base model, order and period. Browsing needs no account at either site.
+base model, order and period. Browsing needs no account at either site. More models load as you scroll, and on a
+large screen they load until the screen is full.
 
-A card opens the model. Its window shows the versions, the trigger words (click one to copy it), the files, the
-pictures the author published and, at Civitai, pictures other people made with it. A picture with a dot knows how
-it was made: click it to see the prompt and the settings. Copy them, or press New task to start a job with that
-prompt, sampler, steps and seed already filled in. You choose the model.
+A card opens the model. Its window shows the versions, the trigger words (click one to copy it) and the files. Below
+them are the pictures: those the author published, and at Civitai those other people made with the model.
+
+A picture opens large. Step through the pictures with the arrows beside it or the arrow keys. A picture with a dot
+knows how it was made, and its prompt and settings show beside it. Copy them, or press New task to start a job with
+that prompt, sampler, steps and seed already filled in.
+
+Open in canvas puts the picture's workflow on the canvas. When the site kept the whole ComfyUI workflow, or the
+picture's file carries it, that workflow opens as it was. Otherwise ComfyShelf builds a plain text-to-image workflow
+from the prompt and settings, with this model in it. A message says when the workflow is only that partial one.
 
 Each file has a folder, already chosen from the kind of model, and a Download button. A file that is in your models
 folder is marked Installed. The Downloads button in the toolbar lists what is on its way and what arrived.
@@ -257,8 +264,9 @@ in Tools > Models.
 
 Some files need an account at the site. Put the site's token in Settings > ComfyUI; both sites give one for free.
 
-Adult content is hidden. Root can show it (Settings > ComfyUI > Explore), and Civitai's adult models then come from
-civitai.red.
+Adult content is hidden. Root can allow it in Settings > ComfyUI > Explore. The Explore toolbar then has an NSFW
+switch, off until you turn it on, and the browser remembers it. With the switch on, Civitai's models come from
+civitai.red, adult ones included. While the setting is off, the switch is not there and everyone sees SFW content only.
 
 ### The Start tab
 

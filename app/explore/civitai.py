@@ -2,6 +2,7 @@
 civitai.red is asked instead: the same API and models, the adult ones too."""
 from __future__ import annotations
 
+import json
 import re
 import time
 import urllib.parse
@@ -61,8 +62,29 @@ def _pictures(images: list | None, adult: bool) -> list[dict]:
         m = i.get("meta") or {}
         out.append({"url": i["url"], "thumb": _small(i["url"]), "width": i.get("width"), "height": i.get("height"), "adult": grown,
                     "meta": {"prompt": m.get("prompt"), "negative": m.get("negativePrompt"), "sampler": m.get("sampler"), "steps": m.get("steps"),
-                             "cfg": m.get("cfgScale"), "seed": m.get("seed"), "size": m.get("Size"), "model": m.get("Model")} if m.get("prompt") else None})
+                             "cfg": m.get("cfgScale"), "seed": m.get("seed"), "size": m.get("Size"), "model": m.get("Model"),
+                             "workflow": _comfy(m.get("comfy"))} if m.get("prompt") or m.get("comfy") else None})
     return out
+
+
+def _comfy(raw) -> dict | None:
+    """The ComfyUI workflow a picture was made with, as the site keeps it (its canvas, else its job)."""
+    try:
+        c = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        return None
+    if not isinstance(c, dict):
+        return None
+    wf = c.get("workflow")
+    if isinstance(wf, dict) and wf.get("nodes"):
+        return wf
+    job = c.get("prompt")
+    return job if isinstance(job, dict) and job else None
+
+
+def original(url: str) -> str:
+    """A picture's address as it was uploaded (the file, with what it carries)."""
+    return re.sub(r"/(width=\d+|original=true|anim=|transcode=)[^/]*/", "/original=true/", url)
 
 
 def _file(f: dict, kind: str) -> dict:

@@ -1,6 +1,8 @@
 // The Explorer's data: the sites and their filters, a page of models, a model, examples, downloads.
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
+import { toast, toastError } from '../../ui';
+import { showWorkflow } from '../canvas/actions';
 import { queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import type { GenFill } from '../../store/session';
@@ -84,4 +86,22 @@ export function fillFrom(meta: NonNullable<Picture['meta']>): GenFill {
   const wh = /^(\d+)\s*x\s*(\d+)$/.exec(String(meta.size || ''));
   return { positive: meta.prompt || '', negative: meta.negative || undefined, settings, size: wh ? [Number(wh[1]), Number(wh[2])] : undefined,
     seed: typeof meta.seed === 'number' ? meta.seed : undefined };
+}
+
+/** A picture's workflow on the canvas: the whole one where the site or the picture's file kept it, else a plain
+ *  text-to-image one from the prompt and settings, with the model (true: opened). */
+export async function openInCanvas(p: Picture, v: Version): Promise<boolean> {
+  const meta = p.meta, f = meta?.prompt ? fillFrom(meta) : null;
+  const file = v.files.find(x => x.primary) ?? v.files[0], named = meta?.model ? `${meta.model}.safetensors` : undefined;
+  const fill = f && {
+    positive: f.positive, negative: f.negative ?? '', seed: f.seed, width: f.size?.[0], height: f.size?.[1],
+    sampler: f.settings?.sampler as string | undefined, scheduler: f.settings?.scheduler as string | undefined,
+    steps: f.settings?.steps as number | undefined, cfg: f.settings?.cfg as number | undefined,
+    checkpoint: file?.folder === 'checkpoints' ? file.name : named, lora: file?.folder === 'loras' ? file.name : undefined };
+  try {
+    const r = await ok(client.POST('/api/explore/canvas', { body: { url: p.url, workflow: meta?.workflow ?? null, fill } }));
+    showWorkflow(r.workflow);
+    if (!r.full) toast('Only the prompt and settings were shared. The rest of the workflow is a plain text-to-image one.');
+    return true;
+  } catch (e) { toastError(e); return false; }
 }
