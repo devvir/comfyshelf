@@ -460,7 +460,7 @@ test("a group is held by its title: its body is the canvas's", async ({ page }) 
   expect(Math.abs((size3.x - moved.x) - (g3.x - t.x))).toBeLessThan(3);
 });
 
-test.skip('a run shows the node at work and the sampler\'s preview, for every run of a batch', async ({ page, request }) => {
+test('a run shows the node at work and the sampler\'s preview, for every run of a batch', async ({ page, request }) => {
   await page.getByRole('tab', { name: 'Canvas' }).click();
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
@@ -468,6 +468,7 @@ test.skip('a run shows the node at work and the sampler\'s preview, for every ru
   await (await chooser).setFiles({ name: 'job.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(JOB)) });
   await expect(nodes(page)).toHaveCount(7);
   await request.post('/api/queue/cancel', { data: { ids: (await (await request.get('/api/queue')).json()).pending.map((j: { id: string }) => j.id) } });
+  const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
   await request.post('/api/test/engine?paused=false&seconds=3');   // the stand-in engine runs what it is given, slowly enough to watch
   try {
     await page.getByRole('textbox', { name: 'Runs' }).fill('2');
@@ -486,9 +487,7 @@ test.skip('a run shows the node at work and the sampler\'s preview, for every ru
   } finally {
     await request.post('/api/test/engine?paused=true');
     // the library as the other tests expect it: what these runs made, gone (once it has all arrived)
-    await expect.poll(async () => { await request.post('/api/test/unmake'); return (await (await request.get('/api/images?limit=1')).json()).total; }, { timeout: 15_000 }).toBe(28);
-    await page.waitForTimeout(2500);
-    await request.post('/api/test/unmake');
+    await expect.poll(async () => { await request.post('/api/test/unmake'); return total(); }, { timeout: 15_000 }).toBe(before);
   }
 });
 
