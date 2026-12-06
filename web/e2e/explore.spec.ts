@@ -62,6 +62,8 @@ test('the models here, identified', async ({ page }) => {
   await page.getByText('Installed', { exact: true }).click();
   const file = page.getByTitle('loras/cafe_style_v1.safetensors');
   await expect(file).toBeDisabled();  // not known yet: a name, nothing to open
+  await expect(file).toContainText('LoRA');  // its kind, as the other sites say it
+  await expect(page.getByLabel('Kind').first()).toHaveValue('Any kind');
   await page.getByRole('button', { name: 'Identify' }).click();
   const sure = page.getByRole('dialog', { name: 'Identify your models?' });
   await expect(sure).toContainText('Only a fingerprint of each file is sent.');

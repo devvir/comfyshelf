@@ -40,7 +40,7 @@ def _known(c) -> dict[str, dict | None]:
 
 def _card(f: dict, info: dict | None, adult: bool) -> dict:
     if not info:  # not asked yet ({}), or not at the site (None)
-        return {"source": "mine", "id": "", "name": f["name"], "type": f["folder"], "base": "", "creator": "", "downloads": 0, "likes": 0, "preview": None,
+        return {"source": "mine", "id": "", "name": f["name"], "type": KIND.get(f["folder"].split("/")[0], f["folder"]), "base": "", "creator": "", "downloads": 0, "likes": 0, "preview": None,
                 "adult": False, "page": "", "version": None, "note": "Not at Civitai" if info is None else None, "file": f["path"]}
     pics = [p for p in info["pictures"] if adult or not p["adult"]]
     return {"source": "civitai", "id": info["model_id"], "name": info["name"], "type": info["type"], "base": info["base"], "creator": "", "version": info["version"], "downloads": 0, "likes": 0,
@@ -154,6 +154,8 @@ def identify() -> dict:
     return asdict(state)
 
 
-TYPES = [("", "Any folder"), ("checkpoints", "Checkpoints"), ("diffusion_models", "Diffusion models"), ("loras", "LoRAs"), ("vae", "VAE"),
-         ("text_encoders", "Text encoders"), ("controlnet", "ControlNet"), ("embeddings", "Embeddings"), ("upscale_models", "Upscalers")]
-SITE = Site("mine", "Installed", browse, model, None, TYPES, [("", "By folder"), ("update", "Updates first")], [], None, rank=90, identify=identify, progress=lambda: asdict(state))
+# the kinds of model, as the other sites name them; each is a folder of the models folder
+TYPES = [("", "Any kind"), ("checkpoints", "Checkpoint"), ("diffusion_models", "Diffusion model"), ("loras", "LoRA"), ("vae", "VAE"),
+         ("text_encoders", "Text encoder"), ("controlnet", "ControlNet"), ("embeddings", "Embedding"), ("upscale_models", "Upscaler")]
+KIND = dict(TYPES[1:])
+SITE = Site("mine", "Installed", browse, model, None, TYPES, [("", "By kind"), ("update", "Updates first")], [], None, rank=90, identify=identify, progress=lambda: asdict(state))
