@@ -18,6 +18,9 @@ export interface EditorProps {
   onChange: (v: unknown) => void;
   /** The values it has now, for suggestions. */
   known: string[];
+  size?: 'xs';
+  placeholder?: string;
+  className?: string;
 }
 
 export interface TypeUI {

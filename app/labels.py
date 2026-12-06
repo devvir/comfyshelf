@@ -118,7 +118,7 @@ def sent_with(path) -> dict | None:
         return None
     by_node = (got or {}).get("labels") if isinstance(got, dict) else None
     want = by_node.get(m.group(1)) if m and isinstance(by_node, dict) else None
-    return want if isinstance(want, dict) and (want.get("collection") or want.get("tags")) else None
+    return want if isinstance(want, dict) and any(want.values()) else None
 
 
 def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0, want: dict | None = None) -> None:

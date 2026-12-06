@@ -3074,6 +3074,10 @@ export interface components {
         };
         /** GenIn */
         GenIn: {
+            /** Attributes */
+            attributes?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Blank
              * @default false

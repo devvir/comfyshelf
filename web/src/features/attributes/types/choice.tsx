@@ -31,9 +31,9 @@ function Choice(p: FilterProps) {
   return p.facet.items.length ? <Chips {...p} /> : null;  // until something has one of its values
 }
 
-function Pick({ a, value, onChange }: EditorProps) {
+function Pick({ a, value, onChange, size, placeholder, className }: EditorProps) {
   const choices = Object.entries((a.options.choices ?? {}) as Record<string, string>);
-  return <Dropdown aria-label={a.label} value={value == null ? null : String(value)} onChange={onChange} data={choices.map(([v, l]) => ({ value: v, label: l }))} />;
+  return <Dropdown size={size} className={className} placeholder={placeholder} aria-label={a.label} value={value == null ? null : String(value)} onChange={onChange} data={choices.map(([v, l]) => ({ value: v, label: l }))} />;
 }
 
 export const ui: TypeUI = { type: 'choice', Filter: Choice, Editor: Pick, text: (v, a) => ((a.options.choices ?? {}) as Record<string, string>)[String(v)] ?? String(v ?? 'none') };

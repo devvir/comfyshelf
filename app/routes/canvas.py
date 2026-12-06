@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from .. import canvas, comfy, comfymeta, context, db, jobqueue, users
 from .. import graph as graph_mod
-from .. import labels as labels_mod
+from ..attributes import creation
 from .. import schemas as S
 
 router = APIRouter()
@@ -97,7 +97,7 @@ def workflow_delete(path: str):
 
 def _as_workflow(data: dict, labels: dict | None = None) -> dict:
     """A workflow file as it is, or one laid out for a job (the API format) given instead. Its output nodes say
-    nothing of where ComfyShelf filed things; given labels (an image's), they have its collection and tags."""
+    nothing of where ComfyShelf filed things; given labels (an image's values), they have its attributes given at creation."""
     defs = _defs().get
     try:
         return canvas.file_outputs(data if isinstance(data.get("nodes"), list) else canvas.to_workflow(data, defs), defs, labels)
@@ -108,7 +108,7 @@ def _as_workflow(data: dict, labels: dict | None = None) -> dict:
 @router.get("/api/canvas/image/{iid}", response_model=S.Json)
 def from_image(iid: int):
     """The workflow an image was made with: the canvas saved in it, else its job laid out."""
-    r = db.connect().execute(f"SELECT path, graph_json, {labels_mod.EFF_COLL} AS collection, {labels_mod.EFF_TAGS} AS tags FROM images"
+    r = db.connect().execute(f"SELECT path, graph_json FROM images"
                              f" WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
     if not r:
         raise HTTPException(404, "no such image")
@@ -120,7 +120,7 @@ def from_image(iid: int):
         saved = json.loads(raw) if raw else None
     except ValueError:
         saved = None
-    mine = {"collection": "" if r["collection"] == labels_mod.DEFAULT else r["collection"], "tags": json.loads(r["tags"] or "[]")}
+    mine = creation.of_image(db.connect(), iid, users.profile_id())
     if isinstance(saved, dict) and saved.get("nodes"):  # an empty canvas says nothing: the job does
         return _as_workflow(saved, mine)
     if not r["graph_json"]:

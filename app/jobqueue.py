@@ -73,7 +73,7 @@ def own_labels(row) -> dict | None:
         by_node = ((json.loads(row["extra"] or "{}").get("extra_pnginfo") or {}).get("comfyshelf") or {}).get("labels") or {}
     except (ValueError, TypeError, AttributeError):
         return None
-    return next((v for v in by_node.values() if isinstance(v, dict) and (v.get("collection") or v.get("tags"))), None)
+    return next((v for v in by_node.values() if isinstance(v, dict) and any(v.values())), None)
 
 
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
@@ -109,8 +109,8 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
                    time.time(), source, profile, user))
         c.commit()
     if labels:
-        from . import labels as labels_mod
-        labels_mod.queued(c, graph, next(iter(labels.values())), profile)
+        from .attributes import creation
+        creation.queued(c, graph, next(iter(labels.values())), profile)
     return pid
 
 

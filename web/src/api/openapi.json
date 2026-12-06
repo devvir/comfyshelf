@@ -3250,6 +3250,18 @@
    },
    "GenIn": {
     "properties": {
+     "attributes": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attributes"
+     },
      "blank": {
       "default": false,
       "title": "Blank",

@@ -37,8 +37,9 @@ export function Searched({ a, facet }: FilterProps) {
   </PickFilter>;
 }
 
-export function OneText({ a, value, onChange, known }: EditorProps) {
-  return <Suggest placeholder={String(a.options.default ?? '')} value={String(value ?? '')} onChange={onChange} data={known.filter(v => v !== a.options.default)} aria-label={a.label} />;
+export function OneText({ a, value, onChange, known, size, placeholder, className }: EditorProps) {
+  return <Suggest size={size} className={className} placeholder={placeholder ?? String(a.options.default ?? '')} value={String(value ?? '')} onChange={onChange}
+    data={known.filter(v => v !== a.options.default)} aria-label={a.label} />;
 }
 
 export const ui: TypeUI = { type: 'text', Filter: Searched, Editor: OneText };

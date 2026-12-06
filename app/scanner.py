@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import comfymeta, db, labels, thumbs, workflow
+from .attributes import creation
 
 IMAGE_EXT = (".png",)
 Log = Callable[[str], None]
@@ -123,7 +124,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             cols = ",".join(vals)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
             db.remember_prompt(c, meta, vals["profile"])
-            labels.arrived(c, sha, vals.get("prompt_hash"), sig, vals["profile"], labels.sent_with(p))
+            creation.arrived(c, sha, vals.get("prompt_hash"), sig, vals["profile"], labels.sent_with(p))
             if thumb_dir:
                 try:
                     thumbs.make(thumb_dir, p, sha)

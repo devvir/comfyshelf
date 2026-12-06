@@ -1,12 +1,15 @@
 """ComfyUI: new tasks from images or tasks, the queue, cancelling, and the live preview."""
 from __future__ import annotations
 
+from typing import Any
+
 import json
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from ..attributes import creation
 from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, shelf, users
 
 from .. import schemas as S
@@ -30,7 +33,8 @@ class GenIn(BaseModel):
     seed_spec: str = ""
     count: int = 10
     front: bool = False
-    collection: str | None = None  # what its images get (their prompt's, when it has none yet; else their own)
+    attributes: dict[str, Any] | None = None  # what its images get, by attribute id (app/attributes/creation.py)
+    collection: str | None = None  # the same, as earlier pages send them
     tags: list[str] | None = None
 
 
@@ -171,8 +175,9 @@ def gen_submit(body: GenIn):
             r = generate.submit_many(c, body.model_dump(), context.comfy_client, context.shelf)
         else:
             r = generate.submit(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
-        if body.collection is not None or body.tags is not None:  # applied as its images arrive (scanner: labels.arrived)
-            got = json.dumps({"collection": body.collection, "tags": body.tags})
+        given = creation.clean({**{k: v for k, v in (("collection", body.collection), ("tags", body.tags)) if v is not None}, **(body.attributes or {})})
+        if given:  # applied as its images arrive (scanner: creation.arrived)
+            got = json.dumps(given)
             c.executemany("UPDATE submissions SET labels = ? WHERE prompt_id = ?", [(got, pid) for pid in r["prompt_ids"]])
             c.commit()
         return r

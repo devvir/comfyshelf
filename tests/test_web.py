@@ -305,6 +305,7 @@ def _auto(c, fc, it):
     for k, v in (("auto.quality.best_n", 1), ("auto.quality.min_stars", 0), ("auto.steps.textures", False)):
         prefs.put(k, v)
     assert [p["value"] for p in c.get("/api/prefs").json() if p["key"] == "auto.when.preset"] == [""]  # changed: Custom
+    _idle(c)  # what the steps before made, in and filed: not counted as this batch's
     prefs.put("auto.when.mode", "on")  # from now on
     r = c.post("/api/gen/submit", json={"image_id": it["id"], "seed_mode": "list", "seed_spec": "901-903"}).json()
     assert r["sent"] == 3
