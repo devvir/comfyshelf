@@ -2,11 +2,11 @@
 // and follow the run node by node, stop.
 import { ApiError, client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
-import { ask, askText, toast, toastError } from '../../ui';
+import { ask, askText, choose, toast, toastError } from '../../ui';
 import { ui } from '../../store/ui';
 import { afterRun, empty, type NodeDef, type Workflow } from './doc';
 import { readWorkflowFile } from './png';
-import { canvas, closeTab, commit, openInTab, useCanvas } from './store';
+import { canvas, closeTab, commit, openInTab, switchTab, useCanvas } from './store';
 
 export const nodeDefs = () => queryClient.fetchQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
 
@@ -20,11 +20,21 @@ const tryOpen = async (load: () => Promise<unknown>, name: string | null) => {
   try { show(await load() as Workflow, name); } catch (e) { toastError(e); }
 };
 
-/** A tab closed; one with unsaved changes asks first. */
+/** A tab closed. One with unsaved changes asks first, as ComfyUI: save it, close it anyway, or keep it open. */
 export async function close(id: number) {
   const s = canvas();
   const t = id === s.id ? s : s.others.find(x => x.id === id);
-  if (t?.dirty && !await ask({ title: 'Close without saving?', message: `${t.name?.replace(/\.json$/, '') || 'This workflow'} has unsaved changes.`, action: 'Close', danger: true })) return;
+  if (t?.dirty) {
+    const name = t.name?.replace(/\.json$/, '') || 'Untitled';
+    const a = await choose({ title: 'Save changes?', message: `${name} has unsaved changes. Closing without saving loses these changes.`,
+      action: 'Save', other: 'Close without saving' });
+    if (!a) return;
+    if (a === 'action') {
+      switchTab(id);
+      await save();
+      if (canvas().dirty) return;  // not saved (cancelled, or it failed): the tab stays
+    }
+  }
   closeTab(id);
 }
 

@@ -214,9 +214,20 @@ test('each workflow opens in its own tab; closing one with changes asks', async 
   await page.getByRole('dialog').getByPlaceholder('Search nodes').fill('preview image');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: /^Close Untitled/ }).first().click();
-  await expect(page.getByRole('dialog', { name: 'Close without saving?' })).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  const sure = page.getByRole('dialog', { name: 'Save changes?' });   // as ComfyUI: save, close anyway, or keep it
+  await expect(sure.getByRole('button', { name: 'Close without saving' })).toBeVisible();
+  await sure.getByRole('button', { name: 'Cancel' }).click();
   await expect(tabs).toHaveCount(2);
+  await page.getByRole('button', { name: /^Close Untitled/ }).first().click();
+  await sure.getByRole('button', { name: 'Save', exact: true }).click();   // Save: named first, then closed
+  await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('Untitled');
+  await page.getByRole('dialog').getByRole('textbox').fill('e2e/closed-saved');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(tabs).toHaveCount(1);
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByRole('menu').getByText('e2e', { exact: true }).hover();
+  await expect(page.getByRole('menu').getByText('closed-saved', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Close Untitled/ }).last().click();  // the empty one: gone without a word
   await expect(tabs).toHaveCount(1);
 });
