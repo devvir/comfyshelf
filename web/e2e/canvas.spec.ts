@@ -639,6 +639,10 @@ test('a bar over the selected nodes, as ComfyUI\'s: delete, color, group, conver
   await expect(bar.getByRole('button', { name: 'Delete 2 nodes' })).toBeVisible();
   await bar.getByRole('button', { name: 'Group' }).click();
   await expect(page.locator('.react-flow__node-group')).toHaveCount(1);
+  await page.locator('.react-flow__node-group').getByText('Group', { exact: true }).dblclick();   // its title: renamed there
+  await page.keyboard.type('Ending');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.react-flow__node-group').getByText('Ending', { exact: true })).toBeVisible();
   await save.locator('header').click({ position: { x: 60, y: 8 } });
   const started = page.waitForResponse(r => r.url().endsWith('/api/canvas/run'));
   await bar.getByRole('button', { name: 'Run the selected outputs' }).click();

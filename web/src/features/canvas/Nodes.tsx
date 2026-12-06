@@ -318,13 +318,28 @@ export const RerouteNode = memo(function RerouteNode({ data }: NodeProps) {
 export type GroupData = { i: number; title: string; color?: string; w: number; h: number };
 const hex6 = (c: string) => /^#[0-9a-f]{3}$/i.test(c) ? '#' + [...c.slice(1)].map(x => x + x).join('') : c;
 
+/** A group's title: a double click renames it there, as in ComfyUI. */
+function GroupTitle({ i, title }: { i: number; title: string }) {
+  const [naming, setNaming] = useState(false);
+  const named = (t: string) => {
+    setNaming(false);
+    const v = t.trim();
+    if (v && v !== title) edit(wf => ({ ...wf, groups: wf.groups!.map((g, k) => k === i ? { ...g, title: v } : g) }));
+  };
+  return naming
+    ? <input className={`nodrag ${s.titleEdit}`} aria-label="Group title" defaultValue={title} autoFocus onFocus={e => e.currentTarget.select()}
+        onBlur={e => named(e.currentTarget.value)}
+        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') named(e.currentTarget.value); if (e.key === 'Escape') setNaming(false); }} />
+    : <span onDoubleClick={() => setNaming(true)}>{title}</span>;
+}
+
 export const GroupNode = memo(function GroupNode({ data }: NodeProps) {
   const { i, title, color } = data as GroupData, c = hex6(color ?? '#3f789e');
   return <div className={s.group} style={{ width: '100%', height: '100%', background: c + '33', borderColor: c + '88' }}>
     <NodeResizer isVisible minWidth={120} minHeight={60} autoScale={false} lineClassName={s.groupGrip} handleClassName={s.groupGrip}
       onResizeEnd={(_, p) => edit(wf => ({ ...wf, groups: wf.groups!.map((g, k) => k === i ? { ...g, bounding: [p.x, p.y, Math.round(p.width), Math.round(p.height)] as [number, number, number, number] } : g) }))} />
     <div className={s.groupTitle} style={{ background: c + '66' }}>
-      <span>{title}</span>
+      <GroupTitle i={i} title={title} />
       <IconButton className="nodrag" icon="⋯" label="Group menu" size="sm" onClick={e => showMenuAt(e.currentTarget, groupMenu(i))} />
     </div>
   </div>;

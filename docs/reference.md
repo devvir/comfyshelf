@@ -121,11 +121,23 @@ itself, on its own test workflows and every node's widgets.
 filename prefix. ComfyShelf names and files the images itself. Leave both empty and the images follow their prompt's
 collection and tags. A workflow opened from an image starts with that image's collection and tags.
 
+**Menus.** A right click opens the menu of what is under the pointer: a node, a group, a link's middle dot, or
+the empty canvas (Add node by category, Add group, Paste). Selected nodes also get a bar above them: delete,
+color, align, group, convert to a subgraph, bypass, run the selected outputs, and the rest of the node's menu.
+
+**Links.** Let a link go on a node and it joins the node's first matching input. Let it go on empty canvas and a
+menu offers a search, nodes that take it, and a reroute; with Shift held, the search opens at once. Deleting a
+node in a chain keeps the chain linked where the types match.
+
+**Numbers.** Drag across a number to change it, or use − and +. Click it to type; a sum such as `512*2` is
+worked out.
+
 **Keys and gestures.** The canvas follows ComfyUI's. Each key also has a control: the toolbar, the Edit menu or a node's menu.
 
 | Key or gesture | What it does |
 | --- | --- |
 | Ctrl + drag, Shift + drag | Select every node the box touches |
+| Double click on a title | Rename a node or a group; elsewhere on a node's title bar, collapse it |
 | Ctrl + click, Shift + click | Add a node to the selection |
 | Alt + drag | Leave a copy where the nodes are dropped |
 | Space + drag | Move the canvas |
