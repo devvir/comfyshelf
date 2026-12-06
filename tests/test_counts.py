@@ -10,7 +10,7 @@ def _all(c):
 
 
 def test_counts_follow_every_change(tmp_path):
-    from app import facets  # imports the app's settings: not before test_web.py sets its own
+    from app.attributes.modules import core_stars  # imports the app's settings: not before test_web.py sets its own
     from app.query import stars_sql
 
     db._local.__dict__.clear()
@@ -62,4 +62,4 @@ def test_counts_follow_every_change(tmp_path):
             assert _all(c) == kept, step
             for by in ("", "me", "auto"):  # the sidebar's stars: what the filters find
                 direct = Counter(dict(c.execute(f"SELECT {stars_sql(by)} v, COUNT(*) FROM images WHERE missing = 0 AND has_meta = 1 GROUP BY v").fetchall()))
-                assert +facets._stars(c, by) == direct, (step, by)
+                assert +core_stars._counts_by_stars(c, by) == direct, (step, by)

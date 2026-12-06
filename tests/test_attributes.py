@@ -18,9 +18,12 @@ def test_the_sidebar_is_described_as_it_is():
     from app import facets, query
     keys = [a.key for a in A.in_sidebar()]
     assert keys == ["coll", "tag", "stars", "auto", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "made", "meta"]
-    # every value filter the server knows is an attribute, by the same key
-    assert set(facets.KEYS) <= {a.key for a in A.all()}
-    assert set(query.COLUMNS) <= {a.key for a in A.all()}
+    # the values the sidebar lists, as before the registry
+    assert facets.keys() == ["prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "stars", "auto"]
+    # the address: every filter's list and extra value, as before
+    import inspect
+    assert set(inspect.signature(query.image_filter).parameters) == {"prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "coll", "tag",
+                                                                     "stars", "auto", "seeds", "starsby", "tagmode", "made", "meta", "q", "missing", "focus"}
 
 
 def test_axes_are_described_as_they_are():

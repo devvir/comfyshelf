@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
+from typing import Any
 
 ORIGINS = ("generation", "system", "user")  # read from the file (fixed) | worked out by the app | given by people
 
@@ -32,6 +34,40 @@ class Show:
 
 
 @dataclass(frozen=True)
+class Param:
+    """A value besides the picked ones that an attribute's filter reads from the address (seed ranges, all or any)."""
+    name: str
+    default: Any = ""
+    kind: type = str
+    check: Callable | None = field(default=None, compare=False)  # check(value): raises an HTTPException (400) when it is wrong
+
+
+@dataclass(frozen=True)
+class Hooks:
+    """What the server does with an attribute: its code, from its type (types/) or its module. Each is optional.
+
+    where(attr, f) -> (sql, args) | None      the images it keeps, for what is picked (f: filtering.Filter)
+    facet(attr, c, picked, f) -> {items, total}  the sidebar's few values (most recent) and the picked ones
+    values(attr, c, q, unnamed, extra) -> items  every value, searched ("show all")
+    sort(items) -> items                       values as read (A-Z, numbers by value...)
+    axis(attr) -> sql                          its value over images, for compare axes and groups
+    order(attr, f) -> sql                      the gallery sorted by it
+    counts, tables, watch                      what counts.py keeps for it (Count entries, the other tables they
+                                               read with how a row finds its images, the images columns they read)"""
+    where: Callable | None = None
+    facet: Callable | None = None
+    values: Callable | None = None
+    sort: Callable | None = None
+    axis: Callable | None = None
+    order: Callable | None = None   # order(attr, f) -> sql: the gallery sorted by it
+    params: tuple[Param, ...] = ()
+    picks: bool = True           # its filter's values are picked: a list in the address, under its key (else only params)
+    counts: tuple = ()
+    tables: dict = field(default_factory=dict)
+    watch: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Attribute:
     id: str
     label: str
@@ -44,13 +80,16 @@ class Attribute:
     options: dict = field(default_factory=dict)  # what its type needs: min, max, choices, open...
     param: str = ""              # its key in a filter's address (/api/images?<param>=...); the id when empty
     show: Show = Show()
+    hooks: Hooks = field(default=Hooks(), compare=False, repr=False)  # its server code: the type's, or the module's own
 
     @property
     def key(self) -> str:
         return self.param or self.id
 
     def to_json(self) -> dict:
-        return {**asdict(self), "key": self.key}
+        d = asdict(self)
+        d.pop("hooks")
+        return {**d, "key": self.key, "filter": self.hooks.where is not None}
 
 
 @dataclass(frozen=True)
@@ -60,6 +99,7 @@ class Type:
     value: str                   # what a value is: text | number | date | flag
     ranged: bool = False         # its filter takes ranges (from, to), besides values
     needs: tuple[str, ...] = ()  # options an attribute of this type must have
+    sort: Callable | None = field(default=None, compare=False, repr=False)  # values as read, for attributes without their own
 
 
 @dataclass(frozen=True)
@@ -107,6 +147,9 @@ def load() -> None:
     for m in modules:
         for a in m.attributes:
             a = Attribute(**{**a.__dict__, "module": m.id})
+            t = types.get(a.type)
+            if t and t.sort and not a.hooks.sort:  # the type's way of ordering values, unless the attribute has its own
+                a = Attribute(**{**a.__dict__, "hooks": Hooks(**{**a.hooks.__dict__, "sort": t.sort})})
             if a.id in attrs:
                 raise DefinitionError(f"{m.id}.{a.id}: {attrs[a.id].module} defines it already")
             _check(a, types)

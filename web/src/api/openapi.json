@@ -108,6 +108,10 @@
    "Attribute": {
     "additionalProperties": false,
     "properties": {
+     "filter": {
+      "title": "Filter",
+      "type": "boolean"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -181,7 +185,8 @@
      "role",
      "options",
      "param",
-     "show"
+     "show",
+     "filter"
     ],
     "title": "Attribute",
     "type": "object"
@@ -10316,6 +10321,18 @@
     "parameters": [
      {
       "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Prompt",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "model",
       "required": false,
       "schema": {
@@ -10340,13 +10357,25 @@
      },
      {
       "in": "query",
-      "name": "prompt",
+      "name": "sampler",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Prompt",
+       "title": "Sampler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scheduler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Scheduler",
        "type": "array"
       }
      },
@@ -10388,25 +10417,25 @@
      },
      {
       "in": "query",
-      "name": "sampler",
+      "name": "coll",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Sampler",
+       "title": "Coll",
        "type": "array"
       }
      },
      {
       "in": "query",
-      "name": "scheduler",
+      "name": "tag",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Scheduler",
+       "title": "Tag",
        "type": "array"
       }
      },
@@ -10436,11 +10465,41 @@
      },
      {
       "in": "query",
-      "name": "q",
+      "name": "seeds",
       "required": false,
       "schema": {
        "default": "",
-       "title": "Q",
+       "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tagmode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "made",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Made",
        "type": "string"
       }
      },
@@ -10451,6 +10510,16 @@
       "schema": {
        "default": "",
        "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
        "type": "string"
       }
      },
@@ -10472,70 +10541,6 @@
        "default": "",
        "title": "Focus",
        "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "starsby",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Starsby",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "seeds",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Seeds",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "made",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Made",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "tag",
-      "required": false,
-      "schema": {
-       "items": {
-        "type": "string"
-       },
-       "title": "Tag",
-       "type": "array"
-      }
-     },
-     {
-      "in": "query",
-      "name": "tagmode",
-      "required": false,
-      "schema": {
-       "default": "all",
-       "title": "Tagmode",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "coll",
-      "required": false,
-      "schema": {
-       "items": {
-        "type": "string"
-       },
-       "title": "Coll",
-       "type": "array"
       }
      }
     ],
@@ -10875,6 +10880,18 @@
      },
      {
       "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Prompt",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "model",
       "required": false,
       "schema": {
@@ -10899,13 +10916,25 @@
      },
      {
       "in": "query",
-      "name": "prompt",
+      "name": "sampler",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Prompt",
+       "title": "Sampler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scheduler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Scheduler",
        "type": "array"
       }
      },
@@ -10947,25 +10976,25 @@
      },
      {
       "in": "query",
-      "name": "sampler",
+      "name": "coll",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Sampler",
+       "title": "Coll",
        "type": "array"
       }
      },
      {
       "in": "query",
-      "name": "scheduler",
+      "name": "tag",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Scheduler",
+       "title": "Tag",
        "type": "array"
       }
      },
@@ -10995,11 +11024,41 @@
      },
      {
       "in": "query",
-      "name": "q",
+      "name": "seeds",
       "required": false,
       "schema": {
        "default": "",
-       "title": "Q",
+       "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tagmode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "made",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Made",
        "type": "string"
       }
      },
@@ -11010,6 +11069,16 @@
       "schema": {
        "default": "",
        "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
        "type": "string"
       }
      },
@@ -11031,70 +11100,6 @@
        "default": "",
        "title": "Focus",
        "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "starsby",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Starsby",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "seeds",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Seeds",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "made",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Made",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "tag",
-      "required": false,
-      "schema": {
-       "items": {
-        "type": "string"
-       },
-       "title": "Tag",
-       "type": "array"
-      }
-     },
-     {
-      "in": "query",
-      "name": "tagmode",
-      "required": false,
-      "schema": {
-       "default": "all",
-       "title": "Tagmode",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "coll",
-      "required": false,
-      "schema": {
-       "items": {
-        "type": "string"
-       },
-       "title": "Coll",
-       "type": "array"
       }
      }
     ],
@@ -11228,6 +11233,18 @@
      },
      {
       "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Prompt",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "model",
       "required": false,
       "schema": {
@@ -11252,13 +11269,25 @@
      },
      {
       "in": "query",
-      "name": "prompt",
+      "name": "sampler",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Prompt",
+       "title": "Sampler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scheduler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Scheduler",
        "type": "array"
       }
      },
@@ -11300,25 +11329,25 @@
      },
      {
       "in": "query",
-      "name": "sampler",
+      "name": "coll",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Sampler",
+       "title": "Coll",
        "type": "array"
       }
      },
      {
       "in": "query",
-      "name": "scheduler",
+      "name": "tag",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Scheduler",
+       "title": "Tag",
        "type": "array"
       }
      },
@@ -11348,11 +11377,41 @@
      },
      {
       "in": "query",
-      "name": "q",
+      "name": "seeds",
       "required": false,
       "schema": {
        "default": "",
-       "title": "Q",
+       "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tagmode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "made",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Made",
        "type": "string"
       }
      },
@@ -11363,6 +11422,16 @@
       "schema": {
        "default": "",
        "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
        "type": "string"
       }
      },
@@ -11384,70 +11453,6 @@
        "default": "",
        "title": "Focus",
        "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "starsby",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Starsby",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "seeds",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Seeds",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "made",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Made",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "tag",
-      "required": false,
-      "schema": {
-       "items": {
-        "type": "string"
-       },
-       "title": "Tag",
-       "type": "array"
-      }
-     },
-     {
-      "in": "query",
-      "name": "tagmode",
-      "required": false,
-      "schema": {
-       "default": "all",
-       "title": "Tagmode",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "coll",
-      "required": false,
-      "schema": {
-       "items": {
-        "type": "string"
-       },
-       "title": "Coll",
-       "type": "array"
       }
      }
     ],
@@ -12889,6 +12894,18 @@
      },
      {
       "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Prompt",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "model",
       "required": false,
       "schema": {
@@ -12913,13 +12930,25 @@
      },
      {
       "in": "query",
-      "name": "prompt",
+      "name": "sampler",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Prompt",
+       "title": "Sampler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scheduler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Scheduler",
        "type": "array"
       }
      },
@@ -12961,25 +12990,25 @@
      },
      {
       "in": "query",
-      "name": "sampler",
+      "name": "coll",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Sampler",
+       "title": "Coll",
        "type": "array"
       }
      },
      {
       "in": "query",
-      "name": "scheduler",
+      "name": "tag",
       "required": false,
       "schema": {
        "items": {
         "type": "string"
        },
-       "title": "Scheduler",
+       "title": "Tag",
        "type": "array"
       }
      },
@@ -13009,11 +13038,41 @@
      },
      {
       "in": "query",
-      "name": "q",
+      "name": "seeds",
       "required": false,
       "schema": {
        "default": "",
-       "title": "Q",
+       "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tagmode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "made",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Made",
        "type": "string"
       }
      },
@@ -13024,6 +13083,16 @@
       "schema": {
        "default": "",
        "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
        "type": "string"
       }
      },
@@ -13045,70 +13114,6 @@
        "default": "",
        "title": "Focus",
        "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "starsby",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Starsby",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "seeds",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Seeds",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "made",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Made",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "tag",
-      "required": false,
-      "schema": {
-       "items": {
-        "type": "string"
-       },
-       "title": "Tag",
-       "type": "array"
-      }
-     },
-     {
-      "in": "query",
-      "name": "tagmode",
-      "required": false,
-      "schema": {
-       "default": "all",
-       "title": "Tagmode",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "coll",
-      "required": false,
-      "schema": {
-       "items": {
-        "type": "string"
-       },
-       "title": "Coll",
-       "type": "array"
       }
      }
     ],

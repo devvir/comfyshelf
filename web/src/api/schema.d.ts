@@ -2064,6 +2064,8 @@ export interface components {
         };
         /** Attribute */
         Attribute: {
+            /** Filter */
+            filter: boolean;
             /** Id */
             id: string;
             /** Key */
@@ -5968,26 +5970,26 @@ export interface operations {
     sidebar_api_facets_get: {
         parameters: {
             query?: {
+                prompt?: string[];
                 model?: string[];
                 lora?: string[];
-                prompt?: string[];
+                sampler?: string[];
+                scheduler?: string[];
                 steps?: string[];
                 cfg?: string[];
                 seed?: string[];
-                sampler?: string[];
-                scheduler?: string[];
+                coll?: string[];
+                tag?: string[];
                 stars?: string[];
                 auto?: string[];
-                q?: string;
+                seeds?: string;
+                tagmode?: string;
+                starsby?: string;
+                made?: string;
                 meta?: string;
+                q?: string;
                 missing?: boolean;
                 focus?: string;
-                starsby?: string;
-                seeds?: string;
-                made?: string;
-                tag?: string[];
-                tagmode?: string;
-                coll?: string[];
             };
             header?: never;
             path?: never;
@@ -6160,26 +6162,26 @@ export interface operations {
                 sort?: string;
                 limit?: number;
                 offset?: number;
+                prompt?: string[];
                 model?: string[];
                 lora?: string[];
-                prompt?: string[];
+                sampler?: string[];
+                scheduler?: string[];
                 steps?: string[];
                 cfg?: string[];
                 seed?: string[];
-                sampler?: string[];
-                scheduler?: string[];
+                coll?: string[];
+                tag?: string[];
                 stars?: string[];
                 auto?: string[];
-                q?: string;
+                seeds?: string;
+                tagmode?: string;
+                starsby?: string;
+                made?: string;
                 meta?: string;
+                q?: string;
                 missing?: boolean;
                 focus?: string;
-                starsby?: string;
-                seeds?: string;
-                made?: string;
-                tag?: string[];
-                tagmode?: string;
-                coll?: string[];
             };
             header?: never;
             path?: never;
@@ -6278,26 +6280,26 @@ export interface operations {
             query?: {
                 sort?: string;
                 limit?: number;
+                prompt?: string[];
                 model?: string[];
                 lora?: string[];
-                prompt?: string[];
+                sampler?: string[];
+                scheduler?: string[];
                 steps?: string[];
                 cfg?: string[];
                 seed?: string[];
-                sampler?: string[];
-                scheduler?: string[];
+                coll?: string[];
+                tag?: string[];
                 stars?: string[];
                 auto?: string[];
-                q?: string;
+                seeds?: string;
+                tagmode?: string;
+                starsby?: string;
+                made?: string;
                 meta?: string;
+                q?: string;
                 missing?: boolean;
                 focus?: string;
-                starsby?: string;
-                seeds?: string;
-                made?: string;
-                tag?: string[];
-                tagmode?: string;
-                coll?: string[];
             };
             header?: never;
             path?: never;
@@ -7491,26 +7493,26 @@ export interface operations {
         parameters: {
             query?: {
                 axis?: string;
+                prompt?: string[];
                 model?: string[];
                 lora?: string[];
-                prompt?: string[];
+                sampler?: string[];
+                scheduler?: string[];
                 steps?: string[];
                 cfg?: string[];
                 seed?: string[];
-                sampler?: string[];
-                scheduler?: string[];
+                coll?: string[];
+                tag?: string[];
                 stars?: string[];
                 auto?: string[];
-                q?: string;
+                seeds?: string;
+                tagmode?: string;
+                starsby?: string;
+                made?: string;
                 meta?: string;
+                q?: string;
                 missing?: boolean;
                 focus?: string;
-                starsby?: string;
-                seeds?: string;
-                made?: string;
-                tag?: string[];
-                tagmode?: string;
-                coll?: string[];
             };
             header?: never;
             path?: never;

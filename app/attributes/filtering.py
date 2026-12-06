@@ -1,0 +1,104 @@
+"""The gallery's filter, from the registry: each attribute's filter (its hooks.where) narrows the images; the
+search box and the exact prompt in focus are the filter's own. The address it is read from (/api/images?...) has
+a list per attribute (its key) and the extra values attributes read (Param: seed ranges, all or any...)."""
+from __future__ import annotations
+
+import inspect
+import re
+from dataclasses import dataclass, field
+
+from fastapi import Query
+
+from .. import attributes
+
+HASH_RE = re.compile(r"#?([0-9a-f]{6,64})", re.I)
+
+
+def hash_match(column: str, hashes: list[str]) -> tuple[str, list]:
+    """SQL for rows whose hash is one of these, each given whole or as its start (the short form)."""
+    parts, args = [], []
+    for h in hashes:
+        h = h.lstrip("#").lower()
+        if len(h) >= 64:
+            parts.append(f"{column} = ?"); args.append(h)
+        else:
+            parts.append(f"{column} LIKE ?"); args.append(h + "%")
+    return "(" + " OR ".join(parts) + ")" if parts else "0", args
+
+
+@dataclass
+class Filter:
+    """Everything that narrows the image list: the values picked per attribute, the extra values attributes read
+    (extra), the search box (q), the exact prompt (focus), and the missing files instead of the present ones."""
+    picked: dict[str, list[str]] = field(default_factory=dict)
+    extra: dict = field(default_factory=dict)
+    q: str = ""
+    focus: str = ""
+    missing: bool = False
+
+    # what older callers read
+    @property
+    def values(self) -> dict[str, list[str]]:
+        return self.picked
+
+    @property
+    def starsby(self) -> str:
+        return self.extra.get("starsby", "")
+
+    def order(self, sort: str) -> str:
+        """The gallery's order: newest (new), oldest (old), or by an attribute (its order hook)."""
+        if sort == "old":
+            return "made_at ASC, id ASC"
+        a = attributes.by_key(sort)
+        return a.hooks.order(a, self) if a and a.hooks.order else "made_at DESC, id DESC"
+
+    def where(self) -> tuple[str, list]:
+        from .. import users
+        w, a = ["profile = ?"], [users.profile_id()]  # the request's space
+        for attr in attributes.all():
+            got = attr.hooks.where(attr, self) if attr.hooks.where else None
+            if got:
+                w.append(got[0])
+                a += got[1]
+        q = self.q.strip()
+        if q:
+            m = HASH_RE.fullmatch(q)
+            if m:  # a prompt hash (or its start) typed in the search box
+                w.append("prompt_hash LIKE ?")
+                a.append(m.group(1).lower() + "%")
+            else:
+                w.append("(positive LIKE ? OR negative LIKE ? OR path LIKE ?)")
+                a += [f"%{q}%"] * 3
+        if self.focus:
+            hw, ha = hash_match("prompt_hash", [self.focus])
+            w.append(hw)
+            a += ha
+        return " AND ".join(w), a
+
+
+def dependency():
+    """A FastAPI dependency reading a Filter from the address: one list per attribute that filters, the extra
+    values they read, and the filter's own (q, focus, missing). Its signature is built from the registry, so a new
+    attribute's filter is in the API (and its types) at once."""
+    attrs = [a for a in attributes.all() if a.hooks.where]
+    lists = [a.key for a in attrs if a.hooks.picks]
+    extras = {p.name: p for a in attrs for p in a.hooks.params}
+    P = inspect.Parameter
+    params = [P(k, P.KEYWORD_ONLY, default=Query(None), annotation=list[str]) for k in lists]
+    params += [P(p.name, P.KEYWORD_ONLY, default=p.default, annotation=p.kind) for p in extras.values()]
+    params += [P("q", P.KEYWORD_ONLY, default="", annotation=str), P("missing", P.KEYWORD_ONLY, default=False, annotation=bool),
+               P("focus", P.KEYWORD_ONLY, default="", annotation=str)]
+
+    def read(**kw) -> Filter:
+        for p in extras.values():
+            if p.check and kw[p.name]:
+                p.check(kw[p.name])
+        return Filter({k: kw[k] for k in lists if kw.get(k)}, {k: kw[k] for k in extras}, kw["q"], kw["focus"], kw["missing"])
+    read.__signature__ = inspect.Signature(params)  # type: ignore[attr-defined]
+    return read
+
+
+def axis_sql(key: str) -> str | None:
+    """An attribute's value over images, for compare axes and groups (None: not an axis)."""
+    a = attributes.by_key(key)
+    return a.hooks.axis(a) if a and a.hooks.axis else None

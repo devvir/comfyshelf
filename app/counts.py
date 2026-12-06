@@ -11,7 +11,7 @@ import hashlib
 import sqlite3
 from dataclasses import dataclass
 
-from . import db, scores
+from . import db
 
 TABLE = """CREATE TABLE IF NOT EXISTS counts (
   profile INTEGER NOT NULL,  -- the space counted (images.profile)
@@ -38,32 +38,33 @@ class Count:
 
 
 SHOWN = "I.missing = 0 AND I.has_meta = 1"
-SCORE = f"scores.sha256 = I.sha256 AND scores.model = '{scores.MODEL}'"
-BIN = f"(SELECT CAST(aesthetic * 100 AS INTEGER) FROM scores WHERE {SCORE} AND aesthetic IS NOT NULL)"
-COLUMNS = ("model", "steps", "cfg", "seed", "sampler", "scheduler", "lora_names")
 
-COUNTS = [
-    *(Count(col, f"I.{col}", SHOWN, newest=True) for col in COLUMNS),
-    Count("prompt", "I.prompt_hash", "I.missing = 0", newest=True),
+# what is counted whatever the attributes: the images themselves
+IMAGES = [
     Count("image", "'all'", "I.missing != 2"),
     Count("image", "'meta'", "I.missing != 2 AND I.has_meta = 1"),
     Count("image", "'missing'", "I.missing = 1"),
     Count("image", "'trash'", "I.missing = 2"),
     Count("image", "'shown'", SHOWN),
-    Count("scored", "'done'", f"I.missing = 0 AND EXISTS (SELECT 1 FROM scores WHERE {SCORE})", ("scores",)),
-    Count("aes", BIN, SHOWN, ("scores",)),
-    Count("raes", BIN, f"{SHOWN} AND EXISTS (SELECT 1 FROM ratings WHERE ratings.sha256 = I.sha256)", ("scores", "ratings")),
-    Count("mine", "(SELECT stars FROM ratings WHERE ratings.sha256 = I.sha256)", SHOWN, ("ratings",)),
-    Count("auto", "(SELECT state FROM auto WHERE auto.image_id = I.id)", SHOWN, ("auto",)),
 ]
-
 # per table: the images one of its rows touches (R: the row), and the columns whose change matters
-TABLES = {
-    "images": ("I.id = {r}.id", ("missing", "has_meta", "made_at", "sha256", "prompt_hash", "profile", *COLUMNS)),
-    "scores": ("I.sha256 = {r}.sha256", ("sha256", "model", "aesthetic")),
-    "ratings": ("I.sha256 = {r}.sha256", ("sha256", "stars")),
-    "auto": ("I.id = {r}.image_id", ("image_id", "state")),
-}
+WATCHED = ("missing", "has_meta", "made_at", "sha256", "prompt_hash", "profile")
+
+
+def all_counts() -> list[Count]:
+    """The images', and each attribute's (its module's hooks.counts)."""
+    from . import attributes
+    return [*(k for a in attributes.all() for k in a.hooks.counts), *IMAGES]
+
+
+def tables() -> dict[str, tuple[str, tuple[str, ...]]]:
+    from . import attributes
+    watched = list(WATCHED)
+    out: dict = {}
+    for a in attributes.all():
+        watched += [c for c in a.hooks.watch if c not in watched]
+        out |= a.hooks.tables
+    return {"images": ("I.id = {r}.id", tuple(watched)), **out}
 
 
 def _add(k: Count, link: str) -> str:
@@ -89,8 +90,9 @@ def _newest(k: Count) -> str:
 
 def triggers() -> list[str]:
     out = []
-    for t, (link, watched) in TABLES.items():
-        ks = [k for k in COUNTS if t == "images" or t in k.reads]
+    every = all_counts()
+    for t, (link, watched) in tables().items():
+        ks = [k for k in every if t == "images" or t in k.reads]
         add = " ".join(_add(k, link.format(r="NEW")) for k in ks)
         remove = " ".join(_remove(k, link.format(r="OLD")) for k in ks)
         newest = " ".join(_newest(k) for k in ks if k.newest) if t == "images" else ""
@@ -125,7 +127,7 @@ def setup(c: sqlite3.Connection) -> None:
 def rebuild(c: sqlite3.Connection) -> None:
     """Everything counted from the images, as the triggers would have."""
     c.execute("DELETE FROM counts")
-    for k in COUNTS:
+    for k in all_counts():
         c.execute(_add(k, "1").split(" ON CONFLICT")[0])
 
 

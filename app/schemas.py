@@ -1122,6 +1122,7 @@ class Attribute(Out):
     options: dict[str, Any]
     param: str
     show: AttributeShow
+    filter: bool             # it narrows the gallery (its filter's values are under key in the address)
 
 
 class AttributeType(Out):
