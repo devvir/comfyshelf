@@ -23,7 +23,8 @@ const DBL_MS = 250, STILL = 4;  // ms to wait for a second click; px a click may
 const SWIPE = 60;  // px across for a swipe, and twice as far across as down (with nothing shown beside)
 const TAKE = 1 / 3, FLICK = 0.5, FLICK_MIN = 24, SLIDE_MS = 200;  // share of the width to let go at; px/ms and px of a flick; the slide home
 export interface Beside { src: string; thumb?: string }
-interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null }
+const FADE_MS = 160;  // the neighbour's layer fading off the image that has become it
+interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean }
 
 export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, beside, placeholder, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -35,8 +36,18 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
   const [slide, setSlide] = useState<Slide | null>(null);  // the image following a finger, or sliding home after it
   const slideT = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(slideT.current), []);
-  // taken: the neighbour stays in the middle until the image itself has become it
-  useEffect(() => { if (slide?.taken && slide.from !== src && img.current?.complete) setSlide(null); }, [src, slide]);
+  // taken: the neighbour's layer stays in the middle, over the image, until the image itself has become it and is
+  // ready to paint; then the layer fades off it (the same picture under it: nothing flashes)
+  const landed = () => {
+    const i = img.current;
+    const fade = () => {
+      setSlide(v => v?.taken ? { ...v, fade: true } : v);
+      clearTimeout(slideT.current);
+      slideT.current = setTimeout(() => setSlide(null), FADE_MS);
+    };
+    if (i?.decode) i.decode().then(fade, fade); else fade();
+  };
+  useEffect(() => { if (slide?.taken && !slide.fade && slide.from !== src && img.current?.complete) landed(); }, [src, slide]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // the image's layout box on screen, without the transform (transform-origin is its top left corner)
   const base = (i: HTMLImageElement) => {
@@ -117,7 +128,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
 
   return (
     <div ref={box} className={`${s.box} ${className || ''}`} data-zoomed={zoomed || undefined} data-panning={panning || undefined} {...rest}
-      data-slide={slide ? (slide.settle ? 'settle' : 'drag') : undefined} data-holder={placeholder && !slide ? '' : undefined}
+      data-slide={slide ? (slide.fade ? 'fade' : slide.settle ? 'settle' : 'drag') : undefined} data-holder={placeholder && !slide ? '' : undefined}
       style={{ ...rest.style, '--dx': (slide?.dx ?? 0) + 'px', ...(placeholder && !slide ? { backgroundImage: `url("${placeholder}")` } : {}) } as React.CSSProperties}
       onPointerDown={e => {
         down.current = { x: e.clientX, y: e.clientY };
@@ -155,11 +166,11 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
       {src && <img ref={img} src={src} alt={alt} draggable={false} style={imgStyle} data-main key={placeholder ? src : undefined}
-        onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && slide.from !== src) setSlide(null); }} />}
+        onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== src) landed(); }} />}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
         const b = incoming(slide.dx);
         return b && <div className={s.beside} data-side={slide.dx < 0 ? 'right' : 'left'} style={b.thumb ? { backgroundImage: `url("${b.thumb}")` } : undefined}>
-          <img src={b.src} alt="" draggable={false} />
+          <img src={b.src} alt="" draggable={false} style={imgStyle} />
         </div>;
       })()}
       {children}

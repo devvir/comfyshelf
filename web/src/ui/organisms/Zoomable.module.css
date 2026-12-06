@@ -11,8 +11,11 @@
 @media (hover: none) { .tools { opacity: .75; } }  /* touch: always there, a little see-through */
 /* a swipe: the image follows the finger (--dx), its neighbour beside it; let go, and they slide to rest */
 .box[data-slide] > img[data-main] { translate: var(--dx) 0; }
-.beside { position: absolute; inset: 0; background: center / contain no-repeat; translate: calc(var(--dx) + 100%) 0; pointer-events: none; }
+.box[data-slide="fade"] > img[data-main] { translate: none; }  /* in place, under the neighbour's layer */
+.box[data-slide="fade"] > .beside { opacity: 0; transition: opacity .16s; }
+.beside { position: absolute; inset: 0; z-index: 1; background: center / contain no-repeat; translate: calc(var(--dx) + 100%) 0; pointer-events: none; }
 .beside[data-side="left"] { translate: calc(var(--dx) - 100%) 0; }
-.beside img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.beside { display: grid; place-items: center; }
+.beside img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }  /* laid out as the image itself: the same place and size */
 .box[data-slide="settle"] > img[data-main], .box[data-slide="settle"] > .beside { transition: translate .2s cubic-bezier(.2, .8, .2, 1); }
 .box[data-holder] { background-position: center; background-size: contain; background-repeat: no-repeat; }
