@@ -105,6 +105,248 @@
     "title": "AliasRow",
     "type": "object"
    },
+   "Attribute": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "many": {
+      "title": "Many",
+      "type": "boolean"
+     },
+     "module": {
+      "title": "Module",
+      "type": "string"
+     },
+     "on_prompt": {
+      "title": "On Prompt",
+      "type": "boolean"
+     },
+     "options": {
+      "additionalProperties": true,
+      "title": "Options",
+      "type": "object"
+     },
+     "origin": {
+      "enum": [
+       "generation",
+       "system",
+       "user"
+      ],
+      "title": "Origin",
+      "type": "string"
+     },
+     "param": {
+      "title": "Param",
+      "type": "string"
+     },
+     "role": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role"
+     },
+     "show": {
+      "$ref": "#/components/schemas/AttributeShow"
+     },
+     "type": {
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "key",
+     "label",
+     "type",
+     "origin",
+     "module",
+     "many",
+     "on_prompt",
+     "role",
+     "options",
+     "param",
+     "show"
+    ],
+    "title": "Attribute",
+    "type": "object"
+   },
+   "AttributeModule": {
+    "additionalProperties": false,
+    "properties": {
+     "attributes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Attributes",
+      "type": "array"
+     },
+     "builtin": {
+      "title": "Builtin",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "builtin",
+     "attributes"
+    ],
+    "title": "AttributeModule",
+    "type": "object"
+   },
+   "AttributeShow": {
+    "additionalProperties": false,
+    "properties": {
+     "axis": {
+      "title": "Axis",
+      "type": "boolean"
+     },
+     "card": {
+      "title": "Card",
+      "type": "boolean"
+     },
+     "create": {
+      "title": "Create",
+      "type": "boolean"
+     },
+     "menu": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Menu"
+     },
+     "panel": {
+      "title": "Panel",
+      "type": "boolean"
+     },
+     "sidebar": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sidebar"
+     }
+    },
+    "required": [
+     "sidebar",
+     "menu",
+     "panel",
+     "card",
+     "create",
+     "axis"
+    ],
+    "title": "AttributeShow",
+    "type": "object"
+   },
+   "AttributeType": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "needs": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Needs",
+      "type": "array"
+     },
+     "ranged": {
+      "title": "Ranged",
+      "type": "boolean"
+     },
+     "value": {
+      "enum": [
+       "text",
+       "number",
+       "date",
+       "flag"
+      ],
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "value",
+     "ranged",
+     "needs"
+    ],
+    "title": "AttributeType",
+    "type": "object"
+   },
+   "Attributes": {
+    "additionalProperties": false,
+    "properties": {
+     "attributes": {
+      "items": {
+       "$ref": "#/components/schemas/Attribute"
+      },
+      "title": "Attributes",
+      "type": "array"
+     },
+     "modules": {
+      "items": {
+       "$ref": "#/components/schemas/AttributeModule"
+      },
+      "title": "Modules",
+      "type": "array"
+     },
+     "types": {
+      "items": {
+       "$ref": "#/components/schemas/AttributeType"
+      },
+      "title": "Types",
+      "type": "array"
+     }
+    },
+    "required": [
+     "attributes",
+     "types",
+     "modules"
+    ],
+    "title": "Attributes",
+    "type": "object"
+   },
    "AutoFailed": {
     "additionalProperties": false,
     "properties": {
@@ -8685,6 +8927,25 @@
      }
     },
     "summary": "Set Alias"
+   }
+  },
+  "/api/attributes": {
+   "get": {
+    "description": "Every attribute (in module order), every type, and the modules that define them.",
+    "operationId": "overview_api_attributes_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Attributes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Overview"
    }
   },
   "/api/auto/preview": {

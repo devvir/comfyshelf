@@ -1,0 +1,149 @@
+"""Image attributes: what an image can have (its model, seed, collection, tags, stars...), each described as data,
+and what the app does with each (filter by it, set it, show it), decided by its type.
+
+- An attribute (Attribute) is a definition: an id, a name, its type, one value or many, whether it can be set on
+  the prompt (every image of it has it unless the image has its own), and a role when the app gives it a job
+  (folder: the attribute whose value is where a file is filed).
+- A type (types/<id>.py) is code: how values are matched, listed and counted, and on the page how a filter, an
+  editor and a value look (web/src/attributes/types/<id>.tsx).
+- A module (modules/<id>.py) is a package of attributes, and maybe of types. The app's own filters are the modules
+  that ship with it (core_*). A module, a type or an attribute is added by adding its file: nothing else changes.
+
+Where each attribute shows (the sidebar, the image menu, the side panel, cards, New task and the canvas, compare
+axes) is presentation: each definition says where by default (Show), and Settings changes it."""
+from __future__ import annotations
+
+import importlib
+import pkgutil
+from dataclasses import asdict, dataclass, field
+
+ORIGINS = ("generation", "system", "user")  # read from the file (fixed) | worked out by the app | given by people
+
+
+@dataclass(frozen=True)
+class Show:
+    """Where an attribute shows, by default. A number is a position (lower first); None: not there."""
+    sidebar: int | None = None   # a filter in the gallery's sidebar
+    menu: int | None = None      # an entry in the image menu, to set it
+    panel: bool = False          # the side panel's details
+    card: bool = False           # on the gallery's cards
+    create: bool = False         # given when an image is made: New task, the canvas's output node
+    axis: bool = False           # a compare axis, a group, a stack
+
+
+@dataclass(frozen=True)
+class Attribute:
+    id: str
+    label: str
+    type: str                    # a type's id (types/)
+    origin: str                  # one of ORIGINS
+    module: str = ""             # the module that defines it (set when the module is loaded)
+    many: bool = False           # an image can have several values (tags), else one (collection)
+    on_prompt: bool = False      # set on the prompt; an image has its prompt's unless it has its own
+    role: str | None = None      # a job in the app: "folder" (where files are filed)
+    options: dict = field(default_factory=dict)  # what its type needs: min, max, choices, open...
+    param: str = ""              # its key in a filter's address (/api/images?<param>=...); the id when empty
+    show: Show = Show()
+
+    @property
+    def key(self) -> str:
+        return self.param or self.id
+
+    def to_json(self) -> dict:
+        return {**asdict(self), "key": self.key}
+
+
+@dataclass(frozen=True)
+class Type:
+    id: str
+    label: str
+    value: str                   # what a value is: text | number | date | flag
+    ranged: bool = False         # its filter takes ranges (from, to), besides values
+    needs: tuple[str, ...] = ()  # options an attribute of this type must have
+
+
+@dataclass(frozen=True)
+class Module:
+    id: str
+    label: str
+    attributes: tuple[Attribute, ...] = ()
+    builtin: bool = False        # ships with the app
+
+
+def _load(package: str, name: str) -> list:
+    pkg = importlib.import_module(package)
+    mods = [importlib.import_module(f"{package}.{m.name}") for m in pkgutil.iter_modules(pkg.__path__) if not m.name.startswith("_")]
+    return [getattr(m, name) for m in mods if hasattr(m, name)]
+
+
+_types: dict[str, Type] | None = None
+_modules: list[Module] | None = None
+_attrs: dict[str, Attribute] | None = None
+
+
+class DefinitionError(ValueError):
+    pass
+
+
+def _check(a: Attribute, types: dict[str, Type]) -> None:
+    t = types.get(a.type)
+    if not t:
+        raise DefinitionError(f"{a.module}.{a.id}: no type {a.type!r}")
+    if a.origin not in ORIGINS:
+        raise DefinitionError(f"{a.module}.{a.id}: origin {a.origin!r} is not one of {', '.join(ORIGINS)}")
+    missing = [o for o in t.needs if o not in a.options]
+    if missing:
+        raise DefinitionError(f"{a.module}.{a.id}: a {t.id} needs {', '.join(missing)}")
+    if t.id in ("number", "rating") and "min" in a.options and "max" in a.options and a.options["min"] > a.options["max"]:
+        raise DefinitionError(f"{a.module}.{a.id}: min is above max")
+
+
+def load() -> None:
+    """Every type and module there is, each attribute checked against its type."""
+    global _types, _modules, _attrs
+    types = {t.id: t for t in _load(f"{__name__}.types", "TYPE")}
+    modules = sorted(_load(f"{__name__}.modules", "MODULE"), key=lambda m: (not m.builtin, m.id))
+    attrs: dict[str, Attribute] = {}
+    for m in modules:
+        for a in m.attributes:
+            a = Attribute(**{**a.__dict__, "module": m.id})
+            if a.id in attrs:
+                raise DefinitionError(f"{m.id}.{a.id}: {attrs[a.id].module} defines it already")
+            _check(a, types)
+            attrs[a.id] = a
+    if sum(a.role == "folder" for a in attrs.values()) > 1:
+        raise DefinitionError("only one attribute may decide the folder")
+    _types, _modules, _attrs = types, modules, attrs
+
+
+def all_types() -> dict[str, Type]:
+    if _types is None:
+        load()
+    return _types  # type: ignore[return-value]
+
+
+def all_modules() -> list[Module]:
+    if _modules is None:
+        load()
+    return _modules  # type: ignore[return-value]
+
+
+def all() -> list[Attribute]:  # noqa: A001 - the registry's own word
+    if _attrs is None:
+        load()
+    return list(_attrs.values())  # type: ignore[union-attr]
+
+
+def get(id: str) -> Attribute | None:  # noqa: A002
+    if _attrs is None:
+        load()
+    return _attrs.get(id)  # type: ignore[union-attr]
+
+
+def by_key(key: str) -> Attribute | None:
+    """The attribute a filter's address names (its param, else its id)."""
+    return next((a for a in all() if a.key == key), None)
+
+
+def in_sidebar() -> list[Attribute]:
+    return sorted((a for a in all() if a.show.sidebar is not None), key=lambda a: a.show.sidebar)  # type: ignore[arg-type, return-value]

@@ -1097,3 +1097,49 @@ class ExploreModel(ExploreCard):
     tags: list[str]
     gated: bool               # the site asks for an account that accepted its terms (a token in the settings)
     versions: list[ExploreVersion]
+
+
+# ---------------------------------------------------------------- image attributes (app/attributes)
+class AttributeShow(Out):
+    sidebar: int | None
+    menu: int | None
+    panel: bool
+    card: bool
+    create: bool
+    axis: bool
+
+
+class Attribute(Out):
+    id: str
+    key: str                 # its key in a filter's address
+    label: str
+    type: str
+    origin: Literal["generation", "system", "user"]
+    module: str
+    many: bool
+    on_prompt: bool
+    role: str | None
+    options: dict[str, Any]
+    param: str
+    show: AttributeShow
+
+
+class AttributeType(Out):
+    id: str
+    label: str
+    value: Literal["text", "number", "date", "flag"]
+    ranged: bool
+    needs: list[str]
+
+
+class AttributeModule(Out):
+    id: str
+    label: str
+    builtin: bool
+    attributes: list[str]
+
+
+class Attributes(Out):
+    attributes: list[Attribute]
+    types: list[AttributeType]
+    modules: list[AttributeModule]

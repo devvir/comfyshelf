@@ -34,7 +34,7 @@ def test_api_end_to_end():
         prefs.put(k, v)
     with TestClient(web.app) as c:
         c.post("/api/jobs/scan"); j = _wait(c)
-        assert j["result"]["new"] == 29
+        assert j["result"]["new"] == 29, j
         assert c.get("/api/images", params={"cfg": ["1.3"], "model": ["juggernautXL_ragnarok"]}).json()["total"] == 4
         hashes = [p["hash"] for p in c.get("/api/prompts").json()]
         assert c.put("/api/prompts", json={"hashes": hashes, "alias": "group"}).json()["updated"] == 2

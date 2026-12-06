@@ -177,6 +177,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description Every attribute (in module order), every type, and the modules that define them.
+         */
+        get: operations["overview_api_attributes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auto/preview": {
         parameters: {
             query?: never;
@@ -2041,6 +2061,88 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+        };
+        /** Attribute */
+        Attribute: {
+            /** Id */
+            id: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Many */
+            many: boolean;
+            /** Module */
+            module: string;
+            /** On Prompt */
+            on_prompt: boolean;
+            /** Options */
+            options: {
+                [key: string]: unknown;
+            };
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "generation" | "system" | "user";
+            /** Param */
+            param: string;
+            /** Role */
+            role: string | null;
+            show: components["schemas"]["AttributeShow"];
+            /** Type */
+            type: string;
+        };
+        /** AttributeModule */
+        AttributeModule: {
+            /** Attributes */
+            attributes: string[];
+            /** Builtin */
+            builtin: boolean;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** AttributeShow */
+        AttributeShow: {
+            /** Axis */
+            axis: boolean;
+            /** Card */
+            card: boolean;
+            /** Create */
+            create: boolean;
+            /** Menu */
+            menu: number | null;
+            /** Panel */
+            panel: boolean;
+            /** Sidebar */
+            sidebar: number | null;
+        };
+        /** AttributeType */
+        AttributeType: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Needs */
+            needs: string[];
+            /** Ranged */
+            ranged: boolean;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "text" | "number" | "date" | "flag";
+        };
+        /** Attributes */
+        Attributes: {
+            /** Attributes */
+            attributes: components["schemas"]["Attribute"][];
+            /** Modules */
+            modules: components["schemas"]["AttributeModule"][];
+            /** Types */
+            types: components["schemas"]["AttributeType"][];
         };
         /** AutoFailed */
         AutoFailed: {
@@ -4796,6 +4898,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_attributes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attributes"];
                 };
             };
         };
