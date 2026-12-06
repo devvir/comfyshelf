@@ -125,13 +125,14 @@ class FakeComfy:
             self.counter += 1
             info = PngInfo()
             info.add_text("prompt", json.dumps(graph))
-            wf = (self.extra_of.get(pid, {}).get("extra_pnginfo") or {}).get("workflow")
-            if wf is not None:  # the canvas it came from, as SaveImage keeps it
-                info.add_text("workflow", json.dumps(wf))
+            for key, v in (self.extra_of.get(pid, {}).get("extra_pnginfo") or {}).items():
+                info.add_text(key, json.dumps(v))  # as SaveImage: the canvas it came from, and whatever else was sent along
             self.out.mkdir(parents=True, exist_ok=True)
-            name = f"ComfyUI_fake_{self.counter:05d}_.png"
-            im.save(self.out / name, pnginfo=info)
             save = next((k for k, n in graph.items() if n.get("class_type") == "SaveImage"), None)
+            prefix = str(graph[save]["inputs"].get("filename_prefix") or "") if save else ""
+            base = prefix.rsplit("/", 1)[-1] if prefix.rsplit("/", 1)[-1].startswith("cs-") else "ComfyUI_fake"  # named by its prefix, as ComfyUI
+            name = f"{base}_{self.counter:05d}_.png"
+            im.save(self.out / name, pnginfo=info)
             if save:
                 self._emit(cid, {"type": "executed", "data": {"node": save, "prompt_id": pid,
                                                               "output": {"images": [{"filename": name, "subfolder": "", "type": "output"}]}}})

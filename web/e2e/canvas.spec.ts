@@ -87,6 +87,20 @@ test('a job file opens laid out, a widget is edited, and it runs on the engine',
   await steps.fill('6');
   await expect(steps).toHaveValue('6');
 
+  // the seed and what it does after a run are one field: a button beside it, its menu the four ways
+  await expect(sampler.getByText('control', { exact: true })).toHaveCount(0);
+  await sampler.getByRole('button', { name: /^After a run:/ }).click();
+  await page.getByRole('menu').getByText('increment').click();
+  await expect(sampler.getByRole('button', { name: 'After a run: increment' })).toBeVisible();
+
+  // a node that saves: no filename prefix (ComfyShelf files what it makes); a collection and tags, both optional
+  const saver = nodes(page).filter({ hasText: 'Save Image' });
+  await expect(saver.getByText('filename_prefix')).toHaveCount(0);
+  await expect(saver.getByLabel('collection')).toHaveValue('');
+  await saver.getByLabel('collection').fill('canvas/made');
+  await saver.getByLabel('tags').fill('night');
+  await saver.getByLabel('tags').press('Enter');
+
   // the sampler and the decoder into a subgraph: entered, then out again
   await sampler.click({ position: { x: 40, y: 12 } });
   await nodes(page).filter({ hasText: 'VAE Decode' }).click({ position: { x: 40, y: 12 }, modifiers: ['Shift'] });
@@ -106,6 +120,8 @@ test('a job file opens laid out, a widget is edited, and it runs on the engine',
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
   const wf = await (await request.get(`/api/queue/${prompt_id}/workflow/job.json`)).json();  // the canvas went with the job
   expect(wf.definitions.subgraphs[0].nodes.find((n: { type: string }) => n.type === 'KSampler').widgets_values).toContain(6);
+  expect(wf.definitions.subgraphs[0].nodes.find((n: { type: string }) => n.type === 'KSampler').widgets_values).toContain('increment');
+  expect(wf.nodes.find((n: { type: string }) => n.type === 'SaveImage').properties.comfyshelf).toEqual({ collection: 'canvas/made', tags: ['night'] });
   await request.post('/api/queue/cancel', { data: { ids: [prompt_id] } });  // the stand-in's queue holds still: leave it as found
 });
 

@@ -78,13 +78,30 @@ def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=...,
     c.execute("DELETE FROM image_labels WHERE collection IS NULL AND tags IS NULL")
 
 
-def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0) -> None:
-    """A new image of a job sent with a collection or tags (the New task's): its prompt gets them when it has none
-    yet; else the image keeps them as its own, where they differ."""
-    row = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig,)).fetchone() if sig else None
-    if not row:
-        return
-    want = json.loads(row[0])
+def sent_with(path) -> dict | None:
+    """The collection and tags an image file was made to have: those of the canvas's output node that saved it
+    (jobqueue.add puts them in the file; its name says which node). None when it carries none."""
+    from PIL import Image
+    name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
+    m = re.match(r"cs-(.+)_\d+_\.", name)
+    try:
+        with Image.open(path) as im:
+            got = json.loads(im.info.get("comfyshelf") or "null")
+    except (OSError, ValueError, TypeError):
+        return None
+    by_node = (got or {}).get("labels") if isinstance(got, dict) else None
+    want = by_node.get(m.group(1)) if m and isinstance(by_node, dict) else None
+    return want if isinstance(want, dict) and (want.get("collection") or want.get("tags")) else None
+
+
+def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0, want: dict | None = None) -> None:
+    """A new image of a job sent with a collection or tags (the New task's, by its job; the canvas's, given as
+    want): its prompt gets them when it has none yet; else the image keeps them as its own, where they differ."""
+    if want is None:
+        row = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig,)).fetchone() if sig else None
+        if not row:
+            return
+        want = json.loads(row[0])
     p = c.execute("SELECT alias, tags FROM prompts WHERE profile = ? AND hash = ?", (profile, prompt_hash)).fetchone() if prompt_hash else None
     coll, tags = want.get("collection"), want.get("tags")
     if p is not None and not p[0] and not json.loads(p[1] or "[]"):

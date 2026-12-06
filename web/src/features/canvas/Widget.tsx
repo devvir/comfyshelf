@@ -1,6 +1,8 @@
 // One widget on a node: the field its input's type makes (number, text, list, switch), or a plain value
 // (a node the engine doesn't know, a page-only node).
-import { Dropdown, NumberField, TextArea, TextField, Toggle } from '../../ui';
+import type { ReactNode } from 'react';
+import { Dropdown, IconButton, NumberField, showMenuAt, TextArea, TextField, Toggle } from '../../ui';
+import s from './Canvas.module.css';
 import { comboOptions, specOpts, specType, type Spec } from './doc';
 
 export const CONTROL = ['fixed', 'increment', 'decrement', 'randomize'];
@@ -41,6 +43,16 @@ export function PlainField({ name, value, onChange }: { name: string; value: unk
   return <code className="muted">{JSON.stringify(value)?.slice(0, 80)}</code>;
 }
 
-export function ControlField({ value, onChange }: { value: unknown; onChange: (v: string) => void }) {
-  return <Dropdown className={FIELD} size="xs" aria-label="control after generate" data={CONTROL} value={String(value ?? 'fixed')} onChange={onChange} />;
+const CONTROL_ICON = { fixed: 'lock', increment: 'plus', decrement: 'minus', randomize: 'shuffle' } as const;
+
+/** What a value (a seed) does after each run: a button beside its field, its menu the four ways. */
+export function ControlButton({ value, onChange }: { value: unknown; onChange: (v: string) => void }) {
+  const now = CONTROL.includes(String(value)) ? String(value) as keyof typeof CONTROL_ICON : 'fixed';
+  return <IconButton className={FIELD} icon={CONTROL_ICON[now]} iconSize={14} size="md" tone="default" label={`After a run: ${now}`}
+    onClick={e => showMenuAt(e.currentTarget, CONTROL.map(c => ({ label: c, on: c === now, run: () => onChange(c) })))} />;
+}
+
+/** A field with its control button on its right. */
+export function Controlled({ children, value, onChange }: { children: ReactNode; value: unknown; onChange: (v: string) => void }) {
+  return <span className={s.controlled}>{children}<ControlButton value={value} onChange={onChange} /></span>;
 }

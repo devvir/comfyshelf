@@ -467,6 +467,58 @@ def to_api(workflow: dict, defs: Defs, rng: random.Random = random) -> dict:
     return out
 
 
+# ---------------------------------------------------------------- output nodes: where their files go
+# A node that saves files has a filename prefix. ComfyShelf files what a job makes itself (jobqueue.in_space), so
+# the prefix is not the creator's to set: an output node has a collection and tags instead, both optional, kept
+# in the workflow file among the node's properties (ComfyUI's own page leaves them alone).
+LABELS, PREFIX, PLAIN = "comfyshelf", "filename_prefix", "ComfyShelf"
+
+
+def saves(d: dict | None) -> bool:
+    """A node that saves files (it names them with a prefix)."""
+    return d is not None and _spec_type(dict(input_specs(d)).get(PREFIX) or []) == "STRING"
+
+
+def clean_labels(p: Any) -> dict:
+    """An output node's collection and tags as given: {"collection": text or None, "tags": [text] or None}."""
+    p = p if isinstance(p, dict) else {}
+    tags = p.get("tags")
+    tags = [t.strip() for t in (tags if isinstance(tags, list) else str(tags or "").split(",")) if isinstance(t, str) and t.strip()]
+    return {"collection": str(p.get("collection") or "").strip().strip("/") or None, "tags": tags or None}
+
+
+def output_labels(workflow: dict) -> dict[str, dict]:
+    """The collection and tags of a workflow's output nodes that have any, by the id each has in the job."""
+    out = {}
+    for n in flatten(workflow).get("nodes") or []:
+        got = clean_labels((n.get("properties") or {}).get(LABELS))
+        if n.get("mode", 0) not in (NEVER, BYPASS) and (got["collection"] or got["tags"]):
+            out[str(n["id"])] = got
+    return out
+
+
+def file_outputs(workflow: dict, defs: Defs, labels: dict | None = None) -> dict:
+    """A workflow to show: its output nodes' prefixes plain (a job ComfyShelf ran carries its own filing there),
+    and, given labels (those of the image the workflow comes from), their collection and tags set to them."""
+    wf = json.loads(json.dumps(workflow))
+    for n in [*(wf.get("nodes") or []), *(x for sub in subgraphs(wf).values() for x in sub.get("nodes") or [])]:
+        d = defs(n.get("type")) if isinstance(n.get("type"), str) else None
+        if not saves(d):
+            continue
+        values = n.get("widgets_values")
+        if isinstance(values, list):
+            at = next((i for i, w in enumerate(widgets(d, values)) if w["input"] == PREFIX), None)
+            if at is not None and at < len(values) and isinstance(values[at], str):
+                values[at] = PLAIN
+        if labels is not None:
+            got = clean_labels(labels)
+            props = {k: v for k, v in (n.get("properties") or {}).items() if k != LABELS}
+            if got["collection"] or got["tags"]:
+                props[LABELS] = {k: v for k, v in got.items() if v}
+            n["properties"] = props
+    return wf
+
+
 # ---------------------------------------------------------------- a job back into a workflow to edit
 def _default(spec: list) -> Any:
     o, t = _spec_options(spec), _spec_type(spec)

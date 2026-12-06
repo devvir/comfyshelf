@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from .. import canvas, comfy, comfymeta, context, db, jobqueue, users
 from .. import graph as graph_mod
+from .. import labels as labels_mod
 from .. import schemas as S
 
 router = APIRouter()
@@ -66,12 +67,12 @@ def workflow_save(body: SaveIn):
     return {"ok": True}
 
 
-def _as_workflow(data: dict) -> dict:
-    """A workflow file as it is, or one laid out for a job (the API format) given instead."""
-    if isinstance(data.get("nodes"), list):
-        return data
+def _as_workflow(data: dict, labels: dict | None = None) -> dict:
+    """A workflow file as it is, or one laid out for a job (the API format) given instead. Its output nodes say
+    nothing of where ComfyShelf filed things; given labels (an image's), they have its collection and tags."""
+    defs = _defs().get
     try:
-        return canvas.to_workflow(data, _defs().get)
+        return canvas.file_outputs(data if isinstance(data.get("nodes"), list) else canvas.to_workflow(data, defs), defs, labels)
     except canvas.CanvasError as e:
         raise HTTPException(422, str(e)) from None
 
@@ -79,7 +80,8 @@ def _as_workflow(data: dict) -> dict:
 @router.get("/api/canvas/image/{iid}", response_model=S.Json)
 def from_image(iid: int):
     """The workflow an image was made with: the canvas saved in it, else its job laid out."""
-    r = db.connect().execute(f"SELECT path, graph_json FROM images WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
+    r = db.connect().execute(f"SELECT path, graph_json, {labels_mod.EFF_COLL} AS collection, {labels_mod.EFF_TAGS} AS tags FROM images"
+                             f" WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
     if not r:
         raise HTTPException(404, "no such image")
     try:
@@ -90,11 +92,12 @@ def from_image(iid: int):
         saved = json.loads(raw) if raw else None
     except ValueError:
         saved = None
+    mine = {"collection": "" if r["collection"] == labels_mod.DEFAULT else r["collection"], "tags": json.loads(r["tags"] or "[]")}
     if isinstance(saved, dict) and saved.get("nodes"):  # an empty canvas says nothing: the job does
-        return saved
+        return _as_workflow(saved, mine)
     if not r["graph_json"]:
         raise HTTPException(422, "this image has no workflow")
-    return _as_workflow(json.loads(r["graph_json"]))
+    return _as_workflow(json.loads(r["graph_json"]), mine)
 
 
 class OpenIn(BaseModel):
@@ -124,7 +127,7 @@ def run(body: RunIn):
     problems = graph_mod.check(job, defs.get)
     if problems:
         raise HTTPException(422, "; ".join(problems[:5]))
-    pid = jobqueue.add(db.connect(), job, workflow=body.workflow, front=body.front)
+    pid = jobqueue.add(db.connect(), job, workflow=body.workflow, front=body.front, labels=canvas.output_labels(body.workflow))
     jobqueue.tick(db.connect(), context.comfy_client)  # at once, when the engine is free
     return {"prompt_id": pid}
 

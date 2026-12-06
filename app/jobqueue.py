@@ -10,6 +10,7 @@ for the Queue tab's list of what ran; the oldest are trimmed."""
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 import uuid
@@ -40,23 +41,28 @@ def _bottom(c) -> float:
     return (r if r is not None else 0.0) + 1.0
 
 
-SAVERS = ("SaveImage", "SaveAnimatedWEBP", "SaveAnimatedPNG", "VHS_VideoCombine", "SaveAudio", "SaveGLB")
+def mark(node_id) -> str:
+    """A node's id as it is in the names of the files it saves."""
+    return re.sub(r"[^0-9A-Za-z]+", "-", str(node_id))
 
 
 def in_space(graph: dict, slug: str) -> dict:
     """The job's files saved under the space's own folder of the staging folder (.staging/<slug>/...), so the
-    watcher files them into that space."""
+    watcher files them into that space. Each node that saves files names them after itself (cs-<its id>): where
+    files go is ComfyShelf's to decide, and a file says which output node made it (labels.sent_with)."""
     out = {}
     for k, n in graph.items():
-        if isinstance(n, dict) and n.get("class_type") in SAVERS and isinstance(n.get("inputs", {}).get("filename_prefix"), str):
-            n = {**n, "inputs": {**n["inputs"], "filename_prefix": f"{slug}/{n['inputs']['filename_prefix'].lstrip('/')}"}}
+        if isinstance(n, dict) and isinstance(n.get("inputs", {}).get("filename_prefix"), str):
+            n = {**n, "inputs": {**n["inputs"], "filename_prefix": f"{slug}/cs-{mark(k)}"}}
         out[k] = n
     return out
 
 
-def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf") -> str:
+def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
+        labels: dict[str, dict] | None = None) -> str:
     """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one). Its id.
-    The job belongs to the request's user and space (users.py): its images go there."""
+    The job belongs to the request's user and space (users.py): its images go there. labels: the collection and
+    tags of its output nodes, by node id (the canvas's); they travel in the images, and are theirs on arrival."""
     from . import users
     w = users.current()
     if w and not w.can_add:
@@ -74,6 +80,8 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     ex = dict(extra or {})
     if workflow is not None:
         ex["extra_pnginfo"] = {"workflow": workflow}
+    if labels:
+        ex["extra_pnginfo"] = {**(ex.get("extra_pnginfo") or {}), "comfyshelf": {"labels": {mark(k): v for k, v in labels.items()}}}
     profile, user = (w.profile["id"], w.user["id"]) if w else (users.ROOT_PROFILE, None)
     graph = in_space(graph, w.profile["slug"] if w else users.own_slug(users.ROOT))
     with _lock:

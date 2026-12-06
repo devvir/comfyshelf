@@ -117,6 +117,12 @@ ComfyUI's (narrowed to what runs here, by kind, most used first, with their mode
 (Export > Save as template); opening one offers what it lacks at once. Jobs are made as ComfyUI's page makes them; CI checks that against the page
 itself, on its own test workflows and every node's widgets.
 
+**Where the images go.** A node that saves images has a Collection and Tags, both optional, in place of ComfyUI's
+filename prefix. ComfyShelf names and files the images itself. Leave both empty and the images follow their prompt's
+collection and tags. A workflow opened from an image starts with that image's collection and tags.
+
+**Seeds.** The button beside a seed sets what the seed does after each run: fixed, increment, decrement or randomize.
+
 ### Comparing two images
 
 Select two and press Compare (the selection bar, or the menu's "Compare these 2"), or "Compare with..." on one and

@@ -692,7 +692,38 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             assert v.status_code == 200 and v.content[:4] == b"\x89PNG"
             jobs_mod.run_now("watch", context.settings)  # as the app does every second: the staging folder
             made = c.get("/api/images", params={"limit": 1}).json()["items"][0]
-            assert c.get(f"/api/canvas/image/{made['id']}").json() == wf  # its canvas, as it was
+            back = c.get(f"/api/canvas/image/{made['id']}").json()
+            save = next(n for n in back["nodes"] if n["type"] == "SaveImage")
+            # its canvas, as it was, the output node saying how the image is filed now (here: its prompt's collection, if any)
+            shown = save["properties"].pop("comfyshelf", {})
+            assert back == wf and shown.get("collection", "") == ("" if made["collection"] == "default" else made["collection"])
+            # an output node: no prefix of the creator's (ComfyShelf files things), a collection and tags instead, both optional
+            assert next(n for n in wf["nodes"] if n["type"] == "SaveImage")["widgets_values"] == ["ComfyShelf"]
+            sent = json.loads(db.connect().execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()[0])
+            assert sent[str(save["id"])]["inputs"]["filename_prefix"] == f":root:/cs-{save['id']}"
+            mine = json.loads(json.dumps(wf))
+            for n in mine["nodes"]:
+                if n["type"] == "SaveImage":
+                    n["properties"]["comfyshelf"] = {"collection": "canvas/tests", "tags": ["made here", "canvas"]}
+                if n["type"] == "KSampler":
+                    n["widgets_values"][0] = 424242
+            pid2 = c.post("/api/canvas/run", json={"workflow": mine}).json()["prompt_id"]
+            for _ in range(100):
+                if c.get(f"/api/canvas/run/{pid2}").json()["finished"]:
+                    break
+                time.sleep(0.05)
+            jobs_mod.run_now("watch", context.settings)
+            made2 = c.get("/api/images", params={"limit": 1}).json()["items"][0]
+            assert made2["seed"] == 424242 and made2["collection"] == "canvas/tests" and sorted(made2["tags"]) == ["canvas", "made here"], made2
+            again = c.get(f"/api/canvas/image/{made2['id']}").json()  # opened from the image: filled in from it
+            assert next(n for n in again["nodes"] if n["type"] == "SaveImage")["properties"]["comfyshelf"] == {"collection": "canvas/tests", "tags": ["made here", "canvas"]}
+            c.put("/api/labels", json={"images": [made2["id"]], "collection": "moved"})  # and from how it is filed now
+            again = c.get(f"/api/canvas/image/{made2['id']}").json()
+            assert next(n for n in again["nodes"] if n["type"] == "SaveImage")["properties"]["comfyshelf"]["collection"] == "moved"
+            c.put("/api/labels", json={"images": [made2["id"]], "inherit": ["collection", "tags"]})  # as it was, for the tests after
+            # a job laid out (an image without its canvas, a queued task): the filing ComfyShelf put in it is not shown
+            laid = c.post("/api/canvas/open", json={"data": sent}).json()
+            assert next(n for n in laid["nodes"] if n["type"] == "SaveImage")["widgets_values"] == ["ComfyShelf"]
             bad = json.loads(json.dumps(wf))
             bad["nodes"][0]["type"] = "NoSuchNode"
             r = c.post("/api/canvas/run", json={"workflow": bad})

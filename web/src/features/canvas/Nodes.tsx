@@ -1,7 +1,7 @@
 // The canvas's nodes: an engine node (inputs on the left, outputs on the right, then its widgets, then the
 // images it made), a note, a reroute, a group's frame. Each widget that sets an input has its own socket, so
 // a link can feed it instead.
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
 import { Handle, NodeResizeControl, NodeResizer, Position, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
 import { Button, IconButton, showMenuAt, TextArea, toastError } from '../../ui';
@@ -10,7 +10,8 @@ import { edit, useCanvas, type CanvasState } from './store';
 import { enter, groupMenu, ioMenu, nodeMenu } from './menus';
 import { definitions, ioSpec, promoted, type Promoted } from './subgraph';
 import { pickUpload, uploadFile } from './actions';
-import { ControlField, PlainField, SpecField } from './Widget';
+import { CONTROL, Controlled, PlainField, SpecField } from './Widget';
+import { Filing, FILE_PREFIX } from './Filing';
 import { MaskEditor } from './MaskEditor';
 import s from './Canvas.module.css';
 
@@ -144,19 +145,22 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
       if (w.name === 'upload') return upload && <div key={i} className={s.widget}><span /><span className={s.buttons}>
         <Button className="nodrag" size="compact-xs" onClick={() => pickUpload(upload)}>Upload...</Button>
         {imageFile && <Button className="nodrag" size="compact-xs" onClick={() => setMasking(true)}>Mask...</Button>}</span></div>;
-      if (w.name === 'control_after_generate') return w.control_of && linked.has(w.control_of) ? null
-        : <div key={i} className={s.widget}><label>control</label><ControlField value={values[i]} onChange={set(n.id, i)} /></div>;
-      const spec = w.spec;
+      if (w.name === 'control_after_generate') return null;  // on its field's row (below)
+      if (w.input === FILE_PREFIX && !linked.has(FILE_PREFIX)) return null;  // ComfyShelf files what it saves: Filing, below
+      const spec = w.spec, next = layout[i + 1];
+      const control = !!w.input && next?.name === 'control_after_generate' && next.control_of === w.input && !linked.has(w.input);
+      const field = (el: ReactNode) => control ? <Controlled value={values[i + 1]} onChange={set(n.id, i + 1)}>{el}</Controlled> : el;
       if (w.page && !spec) return <div key={i} className={s.widget}><label>{w.name}</label><span className="muted">{w.page}: not shown here</span></div>;
       return <div key={i} className={s.widget}>
         {w.input && <Socket kind="in" id={`in:${w.input}`} type={spec ? specType(spec) : '*'} />}
         <label title={String((spec && specOpts(spec).tooltip) || w.name)}>{w.name.includes('.') ? w.name.split('.').pop() : w.name}</label>
-        {w.input && linked.has(w.input) ? <span className="muted">linked</span> : spec && specType(spec) !== DYNAMIC_COMBO
+        {w.input && linked.has(w.input) ? <span className="muted">linked</span> : field(spec && specType(spec) !== DYNAMIC_COMBO
           ? <SpecField name={w.name} spec={spec} value={values[i]} onChange={set(n.id, i)} />
           : spec ? <SpecField name={w.name} spec={[(specOpts(spec).options ?? []).map((o: { key: string }) => o.key)]} value={values[i]} onChange={set(n.id, i)} />
-          : <PlainField name={w.name} value={values[i]} onChange={set(n.id, i)} />}
+          : <PlainField name={w.name} value={values[i]} onChange={set(n.id, i)} />)}
       </div>;
     }) : n.widgets_values ? <div className={s.note}>Widgets of its pack's page: not editable here</div> : null}
+    {layout.some(w => w.input === FILE_PREFIX) && <Filing n={n} />}
     {upload && typeof values?.[file] === 'string' && values[file] && !linked.has(layout[file].input!) &&
       <div className={s.images}><img src={inputUrl(values[file] as string)} alt={values[file] as string} /></div>}
     <Progress id={n.id} />
@@ -174,8 +178,9 @@ function PlainNode({ n, missing, defs, selected }: { n: WfNode; missing: boolean
     <Head n={n} title={n.title || n.type} missing={missing} />
     <Sockets ins={n.inputs ?? []} outs={n.outputs ?? []} />
     {values.map((v, i) => <div key={i} className={s.widget}>
-      {prim && i === 0 ? <SpecField name="value" spec={prim} value={v} onChange={set(n.id, i)} />
-        : prim && i === 1 && typeof v === 'string' && ['fixed', 'increment', 'decrement', 'randomize'].includes(v) ? <><label>control</label><ControlField value={v} onChange={set(n.id, i)} /></>
+      {prim && i === 0 ? (CONTROL.includes(String(values[1])) ? <Controlled value={values[1]} onChange={set(n.id, 1)}><SpecField name="value" spec={prim} value={v} onChange={set(n.id, i)} /></Controlled>
+          : <SpecField name="value" spec={prim} value={v} onChange={set(n.id, i)} />)
+        : prim && i === 1 && CONTROL.includes(String(v)) ? null
         : <PlainField name={`value ${i + 1}`} value={v} onChange={set(n.id, i)} />}
     </div>)}
     <Outputs id={n.id} />
@@ -220,6 +225,7 @@ function SubgraphNode({ n, sub, selected }: { n: WfNode; sub: Workflow; selected
     <Head n={n} title={n.title || sub.name || 'Subgraph'} />
     <Sockets ins={(n.inputs ?? []).filter(i => !asWidget.has(i.name))} outs={n.outputs ?? []} />
     {kept.map(p => {
+      if (p.name === FILE_PREFIX && !(p.input && linked.has(p.input))) return null;  // set inside, on the node that saves (Filing)
       const io = specOf(p), type = (sub.inputs ?? []).find(y => y.name === p.input)?.type ?? (io ? specType(io.spec) : '*');
       return <div key={p.index} className={s.widget}>
         {p.input && <Socket kind="in" id={`in:${p.input}`} type={type} />}
