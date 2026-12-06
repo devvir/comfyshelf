@@ -1443,6 +1443,11 @@ def test_attributes_of_ones_own():
         assert c.post("/api/attributes", json={"label": "style", "type": "text"}).status_code == 400  # that name is taken
         assert c.post("/api/attributes", json={"label": "Mood", "type": "choice"}).status_code == 400  # a choice needs choices
         assert c.post("/api/attributes", json={"label": "Age", "type": "rating", "min": 1, "max": 3}).json() == {"id": "age"}
+        assert c.post("/api/attributes", json={"label": "Weight", "type": "number", "min": 0}).json() == {"id": "weight"}
+        for word in ("Limit", "Sort", "Seeds", "Tagmode", "Q"):  # a word the address uses: given another id, never read as a filter
+            got = c.post("/api/attributes", json={"label": word, "type": "text"}).json()["id"]
+            assert got != word.lower() and c.get("/api/images", params={"limit": 1}).json()["total"] > 1
+            assert c.delete(f"/api/attributes/{got}").status_code == 200
         o = c.get("/api/attributes").json()
         style = next(a for a in o["attributes"] if a["id"] == "style")
         assert style["custom"] and style["settable"] and style["filter"] and style["show"]["sidebar"] is not None
@@ -1453,6 +1458,22 @@ def test_attributes_of_ones_own():
         assert c.put("/api/attributes/style/values", json={"images": [other["id"]], "value": "photo"}).status_code == 200
         assert c.put("/api/attributes/age/values", json={"images": [other["id"]], "value": 4}).status_code == 400  # above its max
         assert c.put("/api/attributes/age/values", json={"prompts": [other["prompt_hash"]], "value": 2}).status_code == 400  # given to images only
+        assert c.put("/api/attributes/weight/values", json={"images": [other["id"]], "value": "nan"}).status_code == 400
+        assert "at least 0" in c.put("/api/attributes/weight/values", json={"images": [other["id"]], "value": -1}).json()["detail"]
+        assert c.put("/api/attributes/weight/values", json={"images": [other["id"]], "value": 2}).status_code == 200
+        assert c.get("/api/images", params={"weight": ["2.0"]}).json()["total"] == 1  # numbers as numbers
+        assert c.get("/api/images", params={"weight_ranges": "1-3"}).json()["total"] == 1  # and ranges of them
+        assert c.put("/api/attributes/age/values", json={"images": [other["id"]], "value": 2}).status_code == 200
+        assert c.put("/api/attributes/age/values", json={"images": [other["id"]], "value": 0}).status_code == 200  # 0: no rating
+        # values a job carries are cleaned as given by hand: what cannot be is left out
+        from app.attributes import creation
+        assert creation.clean({"style": "cubist", "age": 99, "weight": "abc", "tags": "a, b"}) == {"tags": ["a", "b"]}
+        assert creation.clean({"style": "anime", "age": 2}) == {"style": "anime", "age": 2}
+        # a definition changed: renamed, a choice added; its values stay
+        assert c.patch("/api/attributes/style", json={"label": "Look", "choices": ["anime", "photo", "ink"]}).status_code == 200
+        assert c.put("/api/attributes/style/values", json={"images": [other["id"]], "value": "ink"}).status_code == 200
+        assert c.patch("/api/attributes/style", json={"label": "Look", "choices": ["anime", "photo"]}).status_code == 200
+        assert c.put("/api/attributes/style/values", json={"images": [other["id"]], "value": "photo"}).status_code == 200
         same = sum(i["prompt_hash"] == one["prompt_hash"] for i in items)
         anime = c.get("/api/images", params={"style": ["anime"], "limit": 1000}).json()
         assert anime["total"] == same and all(i["attrs"]["style"] == {"value": "anime", "own": False} for i in anime["items"])
@@ -1470,12 +1491,17 @@ def test_attributes_of_ones_own():
         assert c.put("/api/attributes/modules/core_stars", json={"enabled": False}).status_code == 200
         assert "stars" not in {a["id"] for a in c.get("/api/attributes").json()["attributes"]} and "stars" not in c.get("/api/facets").json()["values"]
         assert c.put("/api/attributes/modules/core_stars", json={"enabled": True}).status_code == 200 and attributes.get("stars")
+        rated = sum(o["count"] for o in c.get("/api/facets", params={"starsby": "me"}).json()["values"]["stars"]["items"] if o["value"])
+        assert c.post("/api/images/rate", json={"ids": [one["id"]], "stars": 4}).json()["rated"] == 1  # counted again, at once
+        after = sum(o["count"] for o in c.get("/api/facets", params={"starsby": "me"}).json()["values"]["stars"]["items"] if o["value"])
+        assert after == rated + (0 if one["stars"] else 1)
+        c.post("/api/images/rate", json={"ids": [one["id"]], "stars": one["stars"]})
         assert c.put("/api/attributes/modules/core_labels", json={"enabled": False}).status_code == 400
         # gone, with its values
-        for id in ("style", "age"):
+        for id in ("style", "age", "weight"):
             assert c.delete(f"/api/attributes/{id}").status_code == 200
         assert c.delete("/api/attributes/tags").status_code == 404  # a module's, not one's own
-        assert db.connect().execute("SELECT COUNT(*) FROM attribute_values WHERE attr IN ('style', 'age')").fetchone()[0] == 0
+        assert db.connect().execute("SELECT COUNT(*) FROM attribute_values WHERE attr IN ('style', 'age', 'weight')").fetchone()[0] == 0
         assert "style" not in c.get("/api/facets").json()["values"]
 
 
@@ -1517,8 +1543,18 @@ def test_modules_installed_by_root():
         assert got["total"] == 1 and got["items"][0]["attrs"]["colour"]["value"] == "#aa3300"
         assert c.put("/api/attributes/modules/portrait", json={"enabled": False}).status_code == 200  # off: gone from the app, values kept
         assert "age" not in c.get("/api/facets").json()["values"] and c.get("/api/attributes").json()["modules"][-1]
+        took = c.post("/api/attributes", json={"label": "Age", "type": "text"}).json()["id"]  # its id is still its module's
+        assert took != "age" and c.delete(f"/api/attributes/{took}").status_code == 200
         assert c.put("/api/attributes/modules/portrait", json={"enabled": True}).status_code == 200
         assert c.get("/api/images", params={"age": ["old"]}).json()["total"] == 1
+        # a version whose code fails does not replace the one that works
+        import io, zipfile
+        bad = io.BytesIO()
+        with zipfile.ZipFile(bad, "w") as z:
+            z.writestr("manifest.json", '{"id": "portrait", "label": "Portraits", "version": "2.0"}')
+            z.writestr("server.py", "raise RuntimeError('broken')")
+        assert "broken" in post(bad.getvalue()).json()["detail"]
+        assert next(m for m in c.get("/api/attributes").json()["modules"] if m["id"] == "portrait")["version"] == "1.0"
         for m in ("portrait", "palette"):
             assert c.delete(f"/api/attributes/modules/{m}").status_code == 200
         assert c.delete("/api/attributes/modules/core_stars").status_code == 404  # the app's own: off at most

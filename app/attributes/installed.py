@@ -22,6 +22,7 @@ from . import Module, Type
 log = logging.getLogger("comfyshelf.attributes")
 ID = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
 MAX = 20 << 20  # a module's .zip, at most
+MAX_FILES = 100 << 20  # what it holds, unpacked
 
 
 def folder() -> Path | None:
@@ -50,13 +51,18 @@ def _run(d: Path, m: dict):
     return mod
 
 
-def load() -> tuple[list[Module], list[Type], dict[str, dict]]:
-    """Every installed module's MODULE and TYPES, and its manifest (a module whose code fails is left out, logged)."""
+def load(off: set[str] = frozenset()) -> tuple[list[Module], list[Type], dict[str, dict]]:
+    """Every installed module's MODULE and TYPES, and its manifest (a module whose code fails is left out, logged).
+    A module switched off is listed (to switch it on again), its code not run."""
     root = folder()
     modules, types, found = [], [], {}
     for d in sorted(root.iterdir()) if root and root.is_dir() else []:
         m = manifest(d) if d.is_dir() else None
         if not m:
+            continue
+        if m["id"] in off:
+            found[m["id"]] = {**m, "page": (d / "page.js").is_file()}
+            modules.append(Module(m["id"], m.get("label") or m["id"]))
             continue
         try:
             code = _run(d, m)
@@ -98,6 +104,8 @@ def install(data: bytes) -> str:
         raise ValueError("No data folder.")
     tmp = root / f".{m['id']}.new"
     shutil.rmtree(tmp, ignore_errors=True)
+    if sum(i.file_size for i in z.infolist()) > MAX_FILES:
+        raise ValueError("A module holds at most 100 MB of files.")
     for n in names:
         if not n.startswith(prefix):
             continue
@@ -108,9 +116,20 @@ def install(data: bytes) -> str:
         dest = tmp / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(z.read(n))
-    target = root / m["id"]
-    shutil.rmtree(target, ignore_errors=True)
+    (tmp / "manifest.json").write_text(json.dumps({**m}))  # its id as the folder's name (below)
+    try:  # its code runs before it takes the place of the version there: a broken one leaves that one working
+        _run(tmp, {**m, "id": f"_trial_{m['id']}"}) if (tmp / "server.py").is_file() else None
+    except Exception as e:  # noqa: BLE001 - whatever its code raises
+        shutil.rmtree(tmp, ignore_errors=True)
+        sys.modules.pop(f"comfyshelf_modules._trial_{m['id']}", None)
+        raise ValueError(f"The module's code failed: {type(e).__name__}: {e}") from None
+    sys.modules.pop(f"comfyshelf_modules._trial_{m['id']}", None)
+    target, old = root / m["id"], root / f".{m['id']}.old"
+    shutil.rmtree(old, ignore_errors=True)
+    if target.exists():
+        target.rename(old)
     tmp.rename(target)
+    shutil.rmtree(old, ignore_errors=True)
     sys.modules.pop(f"comfyshelf_modules.{m['id']}", None)
     return m["id"]
 

@@ -22,20 +22,21 @@ def creatable() -> list:
 
 
 def clean(want: Any) -> dict:
-    """What a job carries, from what was given: attributes given at creation only, each with a value; a list for an
-    attribute with many values (commas split), else one value."""
+    """What a job carries, from what was given: values of attributes people give, each cleaned as its attribute
+    says (a value that cannot be is left out); a list for an attribute with many values, else one value."""
     if not isinstance(want, dict):
         return {}
     out = {}
     for a in creatable():
-        v = want.get(a.id)
-        if a.many:
-            items = v if isinstance(v, list) else str(v or "").split(",")
-            vals = [x.strip() if isinstance(x, str) else x for x in items if x not in (None, "") and (not isinstance(x, str) or x.strip())]
-            if vals:
-                out[a.id] = vals
-        elif v not in (None, "") and not (isinstance(v, str) and not v.strip().strip("/")):
-            out[a.id] = v.strip().strip("/") if isinstance(v, str) and a.role == "folder" else v.strip() if isinstance(v, str) else v
+        if a.id not in want or a.hooks.clean is None:
+            continue
+        v = want[a.id]
+        try:
+            vals = a.hooks.clean(v.split(",") if a.many and isinstance(v, str) else v)
+        except Exception:  # noqa: BLE001 - a value that cannot be (ValueError, or a module's HTTPException): not carried
+            continue
+        if vals:
+            out[a.id] = vals if a.many else vals[0]
     return out
 
 

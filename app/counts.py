@@ -46,6 +46,8 @@ IMAGES = [
     Count("image", "'missing'", "I.missing = 1"),
     Count("image", "'trash'", "I.missing = 2"),
     Count("image", "'shown'", SHOWN),
+    # how many are scored (the sidebar's "Scored n/of"), whatever modules are on
+    Count("scored", "'done'", "I.missing = 0 AND EXISTS (SELECT 1 FROM scores WHERE scores.sha256 = I.sha256 AND scores.model = '{model}')", ("scores",)),
 ]
 # per table: the images one of its rows touches (R: the row), and the columns whose change matters
 WATCHED = ("missing", "has_meta", "made_at", "sha256", "prompt_hash", "profile")
@@ -53,14 +55,15 @@ WATCHED = ("missing", "has_meta", "made_at", "sha256", "prompt_hash", "profile")
 
 def all_counts() -> list[Count]:
     """The images', and each attribute's (its module's hooks.counts)."""
-    from . import attributes
-    return [*(k for a in attributes.all() for k in a.hooks.counts), *IMAGES]
+    from . import attributes, scores
+    images = [Count(k.key, k.value, k.when.format(model=scores.MODEL), k.reads) for k in IMAGES]
+    return [*(k for a in attributes.all() for k in a.hooks.counts), *images]
 
 
 def tables() -> dict[str, tuple[str, tuple[str, ...]]]:
     from . import attributes
     watched = list(WATCHED)
-    out: dict = {}
+    out: dict = {"scores": ("I.sha256 = {r}.sha256", ("sha256", "model", "aesthetic"))}
     for a in attributes.all():
         watched += [c for c in a.hooks.watch if c not in watched]
         out |= a.hooks.tables

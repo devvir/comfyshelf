@@ -17,7 +17,14 @@ router = APIRouter()
 
 def _root() -> None:
     if not users.is_root():
-        raise HTTPException(403, "Image attributes are root's to define.")
+        raise HTTPException(403, "Only root can change which image attributes there are.")
+
+
+def _changed() -> None:
+    """The attributes again, and the counts kept for them (triggers follow the attributes there are)."""
+    from .. import counts
+    attributes.reload()
+    counts.setup(db.connect())
 
 
 def _me() -> int:
@@ -38,7 +45,7 @@ def overview():
     off, theirs = attributes.switched_off(), attributes.installed_modules()
     return {"attributes": out,
             "types": [{"id": t.id, "label": t.label, "value": t.value, "ranged": t.ranged, "needs": list(t.needs)} for t in attributes.all_types().values()],
-            "definable": list(defined.TYPES),
+            "definable": defined.definable(),
             "modules": [_module(m, off, theirs) for m in attributes.every_module()]}
 
 
@@ -64,9 +71,9 @@ def set_values(id: str, body: ValuesIn):
     if not a or not a.hooks.set:
         raise HTTPException(404, "no such attribute to set")
     if not body.prompts and not body.images and not body.jobs:
-        raise HTTPException(400, "prompts, jobs or images")
+        raise HTTPException(400, "Say which prompts, jobs or images get the value.")
     if (body.prompts or body.jobs) and not a.on_prompt:
-        raise HTTPException(400, f"{a.label} is given to images, not to prompts")
+        raise HTTPException(400, f"{a.label} is given to images, not to prompts.")
     a.hooks.set(a, db.connect(), {"prompts": body.prompts, "images": body.images, "jobs": body.jobs}, body.value, body.inherit)
     return {"ok": True}
 
@@ -116,8 +123,30 @@ def define(body: DefineIn):
         id = defined.define(db.connect(), body.label, body.type, body.on_prompt, {"choices": body.choices, "min": body.min, "max": body.max})
     except DefinitionError as e:
         raise HTTPException(400, str(e)) from None
-    attributes.reload()
+    _changed()
     return {"id": id}
+
+
+class ChangeIn(BaseModel):
+    label: str | None = None
+    on_prompt: bool | None = None
+    choices: list[str] | None = None
+    min: float | None = None
+    max: float | None = None
+
+
+@router.patch("/api/attributes/{id}", response_model=S.Ok)
+def change(id: str, body: ChangeIn):
+    """An attribute of one's own, changed (root): its name, on the prompt or not, its choices, its bounds."""
+    _root()
+    given = body.model_fields_set
+    try:
+        defined.change(db.connect(), id, body.label, body.on_prompt,
+                       {k: getattr(body, k) for k in ("choices", "min", "max") if k in given} if given & {"choices", "min", "max"} else None)
+    except DefinitionError as e:
+        raise HTTPException(400, str(e)) from None
+    _changed()
+    return {"ok": True}
 
 
 @router.delete("/api/attributes/{id}", response_model=S.Ok)
@@ -128,7 +157,7 @@ def forget(id: str):
     if not a or a.module != defined.CUSTOM:
         raise HTTPException(404, "no such attribute of your own")
     defined.forget(db.connect(), id)
-    attributes.reload()
+    _changed()
     return {"ok": True}
 
 
@@ -144,13 +173,12 @@ def switch(id: str, body: ModuleIn):
     if not m:
         raise HTTPException(404, "no such module")
     if m.required and not body.enabled:
-        raise HTTPException(400, f"{m.label} cannot be switched off: the app needs it.")
+        raise HTTPException(400, f"{m.label} cannot be switched off. The app needs it.")
     c = db.connect()
     c.execute("INSERT INTO attribute_modules (id, enabled) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled", (id, int(body.enabled)))
     c.commit()
-    attributes.reload()
+    _changed()
     return {"ok": True}
-
 
 
 def _installed(data: bytes) -> dict:
@@ -158,9 +186,9 @@ def _installed(data: bytes) -> dict:
         id = installed.install(data)
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
-    attributes.reload()
+    _changed()
     if id not in attributes.installed_modules():
-        raise HTTPException(400, "The module was put in place, but its code failed to load: see the log.")
+        raise HTTPException(400, "The module's code failed to load. The server's log says why.")
     return {"id": id}
 
 
@@ -184,7 +212,7 @@ def fetch(body: FetchIn):
     import urllib.request
     _root()
     if not body.url.startswith("https://"):
-        raise HTTPException(400, "A link starting with https://")
+        raise HTTPException(400, "A module's link starts with https://.")
     try:
         with urllib.request.urlopen(urllib.request.Request(body.url, headers={"User-Agent": "ComfyShelf"}), timeout=30) as r:
             data = r.read(installed.MAX + 1)
@@ -199,7 +227,7 @@ def uninstall(id: str):
     _root()
     if not installed.remove(id):
         raise HTTPException(404, "no such installed module")
-    attributes.reload()
+    _changed()
     return {"ok": True}
 
 

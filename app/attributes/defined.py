@@ -27,53 +27,20 @@ CREATE TABLE IF NOT EXISTS attribute_show (   -- where a user shows an attribute
 );
 """
 CUSTOM = "custom"
-TYPES = ("text", "path", "labels", "choice", "number", "rating", "flag")  # what root may define attributes as
 SLUG = re.compile(r"[^a-z0-9]+")
 
 
-def _hooks(a: Attribute):
-    from . import storage
-    return storage.stored(a.id, a.on_prompt, a.many, clean=cleaner(a), all_param=f"{a.key}_mode" if a.many else "", prefix=a.type == "path")
-
-
-def cleaner(a: Attribute):
-    """What a value given to the attribute becomes: the values to keep (a 400 for one that cannot be)."""
-    from fastapi import HTTPException
-
-    def run(v) -> list:
-        items = v if isinstance(v, list) else [] if v in (None, "") else [v]
-        out, seen = [], set()
-        for x in items:
-            if a.type in ("number", "rating"):
-                try:
-                    x = float(x)
-                except (TypeError, ValueError):
-                    raise HTTPException(400, f"{a.label}: a number") from None
-                x = int(x) if x == int(x) else x
-                lo, hi = a.options.get("min"), a.options.get("max")
-                if (lo is not None and x < lo) or (hi is not None and x > hi):
-                    raise HTTPException(400, f"{a.label}: from {lo} to {hi}")
-            elif a.type == "flag":
-                x = 1 if x in (True, 1, "1", "yes", "true") else 0
-            else:
-                x = str(x).strip()[:120]
-                if a.type == "path":
-                    x = "/".join(p.strip() for p in x.replace("\\", "/").split("/") if p.strip())
-                if a.type == "choice" and x not in (a.options.get("choices") or {}):
-                    raise HTTPException(400, f"{a.label}: one of {', '.join(a.options.get('choices') or {})}")
-                if not x:
-                    continue
-            if str(x).lower() not in seen:
-                seen.add(str(x).lower())
-                out.append(x)
-        return out if a.many else out[:1]
-    return run
+def definable() -> list[str]:
+    """The types root may define attributes of: the app's and installed modules' that say so."""
+    from . import all_types
+    return [t.id for t in all_types().values() if t.definable]
 
 
 def _attribute(id: str, d: dict) -> Attribute:
+    from . import storage
     a = Attribute(id, d["label"], d["type"], "user", many=d["type"] == "labels", on_prompt=bool(d.get("on_prompt")), options=d.get("options") or {},
                   show=Show(**{"sidebar": 1000, "menu": 1000, "panel": True, "axis": True, **(d.get("show") or {})}))
-    return Attribute(**{**a.__dict__, "hooks": _hooks(a)})
+    return Attribute(**{**a.__dict__, "hooks": storage.stored(a)})
 
 
 def module(c: sqlite3.Connection) -> Module:
@@ -85,33 +52,77 @@ def disabled(c: sqlite3.Connection) -> set[str]:
     return {r[0] for r in c.execute("SELECT id FROM attribute_modules WHERE enabled = 0")}
 
 
+def _options(type: str, given: dict) -> dict:
+    """What root set for a type (its settings: choices, min, max), checked; a DefinitionError says what is wrong."""
+    from . import all_types
+    t = all_types()[type]
+    out: dict = {}
+    if "choices" in t.settings:
+        names = list(dict.fromkeys(" ".join(str(x).split()) for x in (given.get("choices") or []) if str(x).strip()))
+        if not names:
+            raise DefinitionError("A choice needs at least one value to choose from.")
+        out["choices"] = {x: x for x in names}
+    for k in ("min", "max"):
+        if k in t.settings and given.get(k) is not None:
+            out[k] = given[k] if t.id != "rating" else int(given[k])
+    if t.id == "rating":
+        out = {"min": out.get("min", 1), "max": out.get("max", 5)}
+    if out.get("min") is not None and out.get("max") is not None and out["min"] > out["max"]:
+        raise DefinitionError("The lowest value is above the highest.")
+    return out
+
+
+def _taken(c: sqlite3.Connection) -> set[str]:
+    """Ids and keys in use: every module's (those switched off too), root's, values kept under an id, the address's words."""
+    from . import every_module, reserved
+    return ({a.id for m in every_module() for a in m.attributes} | {a.key for m in every_module() for a in m.attributes}
+            | {r[0] for r in c.execute("SELECT id FROM attribute_defs")} | {r[0] for r in c.execute("SELECT DISTINCT attr FROM attribute_values")}
+            | reserved())
+
+
 def define(c: sqlite3.Connection, label: str, type: str, on_prompt: bool = False, options: dict | None = None) -> str:
     """A new attribute (its id from its name); a DefinitionError says what is wrong with it."""
-    from . import all as every, all_types, _check
-    label = label.strip()[:40]
+    from . import _check, all, all_types
+    label = " ".join(label.split())[:40]
     if not label:
-        raise DefinitionError("a name")
-    if type not in TYPES:
-        raise DefinitionError(f"a type, one of {', '.join(TYPES)}")
+        raise DefinitionError("An attribute needs a name.")
+    if type not in definable():
+        raise DefinitionError(f"An attribute's type is one of: {', '.join(all_types()[t].label for t in definable())}.")
+    if any(a.label.lower() == label.lower() for a in all()):
+        raise DefinitionError(f"An attribute is named {label} already.")
+    options = _options(type, options or {})
     base = SLUG.sub("_", label.lower()).strip("_") or "attribute"
-    taken = {a.id for a in every()} | {a.key for a in every()} | {r[0] for r in c.execute("SELECT id FROM attribute_defs")}
-    id, n = base, 2
+    base = base if base[0].isalpha() else f"a_{base}"
+    taken, id, n = _taken(c), base[:40], 2
     while id in taken:
-        id, n = f"{base}_{n}", n + 1
-    options = {k: v for k, v in (options or {}).items() if k in ("choices", "min", "max")}
-    if type == "choice":
-        names = [str(x).strip() for x in (options.get("choices") or []) if str(x).strip()]
-        if not names:
-            raise DefinitionError("some choices")
-        options["choices"] = {x: x for x in names}
-    if type == "rating":
-        options = {"min": int(options.get("min") or 1), "max": int(options.get("max") or 5)}
-    if any(a.label.lower() == label.lower() for a in every()):
-        raise DefinitionError(f"{label}: an attribute has that name already")
+        id, n = f"{base[:36]}_{n}", n + 1
     _check(Attribute(id, label, type, "user", module=CUSTOM, options=options), all_types())
     c.execute("INSERT INTO attribute_defs (id, def, at) VALUES (?, ?, ?)", (id, json.dumps({"label": label, "type": type, "on_prompt": on_prompt, "options": options}), time.time()))
     c.commit()
     return id
+
+
+def change(c: sqlite3.Connection, id: str, label: str | None = None, on_prompt: bool | None = None, options: dict | None = None) -> None:
+    """An attribute root defined, renamed, set on the prompt or not, its choices or bounds changed (its values stay;
+    a value no longer among the choices stays until it is given again)."""
+    from . import all
+    r = c.execute("SELECT def FROM attribute_defs WHERE id = ?", (id,)).fetchone()
+    if not r:
+        raise DefinitionError("No such attribute of your own.")
+    d = json.loads(r[0])
+    if label is not None:
+        label = " ".join(label.split())[:40]
+        if not label:
+            raise DefinitionError("An attribute needs a name.")
+        if any(a.label.lower() == label.lower() and a.id != id for a in all()):
+            raise DefinitionError(f"An attribute is named {label} already.")
+        d["label"] = label
+    if on_prompt is not None:
+        d["on_prompt"] = on_prompt
+    if options is not None:
+        d["options"] = _options(d["type"], {**d.get("options", {}), **options, "choices": options.get("choices", list((d.get("options") or {}).get("choices") or {}))})
+    c.execute("UPDATE attribute_defs SET def = ? WHERE id = ?", (json.dumps(d), id))
+    c.commit()
 
 
 def forget(c: sqlite3.Connection, id: str) -> None:

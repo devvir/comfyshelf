@@ -2,8 +2,6 @@
 swatches in the sidebar, a colour picker to give one."""
 import re
 
-from fastapi import HTTPException
-
 from app.attributes import Module, Show, Type
 from app.attributes.kit import attribute
 from app.attributes.types.text import by_name
@@ -16,7 +14,7 @@ def clean(value):
     if not v:
         return []
     if not HEX.match(v):
-        raise HTTPException(400, "Main colour: #rrggbb")
+        raise ValueError("Main colour is a colour written #rrggbb.")
     return [v]
 
 

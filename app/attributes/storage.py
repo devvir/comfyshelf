@@ -109,19 +109,45 @@ def where_path(attr: str, on_prompt: bool, values: list) -> tuple[str, list]:
     return f"EXISTS (SELECT 1 {effective(attr, on_prompt)} WHERE {parts})", [x for p in values for x in (p, p)]
 
 
-def stored(attr_id: str, on_prompt: bool, many: bool, clean: Callable[[object], list] | None = None, all_param: str = "", prefix: bool = False) -> Hooks:
-    """Hooks for an attribute kept here. clean(value) -> the values to keep (cleaned, each once); all_param: the
-    address value that asks for images with all the picked values ("all") rather than any; prefix: a folder path
-    (a filter takes what is below a folder too)."""
-    from .columns import listed, searched
+def where_ranges(attr: str, on_prompt: bool, spans: list[tuple[float, float]]) -> tuple[str, list]:
+    """SQL: images with a value in one of these ranges (from, to, both included)."""
+    parts = " OR ".join("v.value BETWEEN ? AND ?" for _ in spans)
+    return f"EXISTS (SELECT 1 {effective(attr, on_prompt)} WHERE {parts})", [x for r in spans for x in r]
+
+
+def stored(a, clean: Callable[[object], list] | None = None, all_param: str | None = None) -> Hooks:
+    """Hooks for an attribute kept here, its behaviour its type's: how a given value is cleaned (or clean(value) ->
+    the values to keep), how a filter matches (exact, numbers, a folder and below). With many values, all_param is the
+    address value asking for images with all the picked values rather than any ({key}_mode unless given); a number
+    also takes ranges ({key}_ranges)."""
+    from fastapi import HTTPException
+
+    from . import all_types, clean_value
+    from .columns import listed, parse_ranges, searched
+    attr_id, on_prompt, many = a.id, a.on_prompt, a.many
+    t = all_types().get(a.type)
+    match = t.match if t else "exact"
+    mode = (all_param or f"{a.key}_mode") if many else ""
+    ranges = f"{a.key}_ranges" if match == "number" and t and t.ranged else ""
+    keep = clean or (lambda v: clean_value(a, v))
 
     def where(attr, f):
-        vals = f.picked.get(attr.key) or []
-        if not vals:
+        vals, spans = f.picked.get(attr.key) or [], parse_ranges(f.extra.get(ranges, "")) if ranges else []
+        if not vals and not spans:
             return None
-        if prefix:
+        if match == "prefix":
             return where_path(attr_id, on_prompt, vals)
-        return where_any(attr_id, on_prompt, vals, all_of=bool(all_param) and f.extra.get(all_param, "all") != "any")
+        parts, args = [], []
+        if vals:
+            try:
+                w, x = where_any(attr_id, on_prompt, vals, all_of=bool(mode) and f.extra.get(mode, "all") != "any", numeric=match == "number")
+            except ValueError:
+                raise HTTPException(400, f"{attr.label}: numbers only.") from None
+            parts.append(w); args += x
+        if spans:
+            w, x = where_ranges(attr_id, on_prompt, spans)
+            parts.append(w); args += x
+        return "(" + " OR ".join(parts) + ")", args
 
     def values(attr, c, extra):
         from .. import users
@@ -138,7 +164,10 @@ def stored(attr_id: str, on_prompt: bool, many: bool, clean: Callable[[object], 
     def set_(attr, c, to: dict, value, inherit: bool):
         from .. import users
         P = users.profile_id()
-        vals = (clean or (lambda v: [x for x in (v if isinstance(v, list) else [v]) if x not in (None, "")]))(value)
+        try:
+            vals = keep(value)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
         if to.get("jobs"):
             from .. import queue
             to = {**to, "prompts": sorted({*to.get("prompts", []), *queue.prompts_of(c, to["jobs"])})}
@@ -154,8 +183,10 @@ def stored(attr_id: str, on_prompt: bool, many: bool, clean: Callable[[object], 
                 put(c, attr_id, P, "image", shas, vals)
         c.commit()
 
-    return Hooks(where=where, facet=listed(), values=searched(values), read=read, set=set_, stored=True, axis=lambda a: as_json(attr_id, on_prompt),
-                 params=(Param(all_param, "all"),) if all_param else ())
+    params = (Param(mode, "all"),) if mode else ()
+    params += (Param(ranges, check=parse_ranges, narrows=True),) if ranges else ()
+    return Hooks(where=where, facet=listed(), values=searched(values), read=read, set=set_, stored=True, clean=keep,
+                 axis=lambda _a: as_json(attr_id, on_prompt), params=params)
 
 
 def card_columns(attrs) -> str:

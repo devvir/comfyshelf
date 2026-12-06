@@ -78,8 +78,7 @@ def _counts():
     score = f"scores.sha256 = I.sha256 AND scores.model = '{scores.MODEL}'"
     mine = "FROM attribute_values r WHERE r.profile = I.profile AND r.attr = 'stars' AND r.kind = 'image' AND r.target = I.sha256"
     bin_ = f"(SELECT CAST(aesthetic * 100 AS INTEGER) FROM scores WHERE {score} AND aesthetic IS NOT NULL)"
-    return (Count("scored", "'done'", f"I.missing = 0 AND EXISTS (SELECT 1 FROM scores WHERE {score})", ("scores",)),
-            Count("aes", bin_, SHOWN, ("scores",)),
+    return (Count("aes", bin_, SHOWN, ("scores",)),
             Count("raes", bin_, f"{SHOWN} AND EXISTS (SELECT 1 {mine})", ("scores", "attribute_values")),
             Count("mine", f"(SELECT r.value {mine})", SHOWN, ("attribute_values",)))
 

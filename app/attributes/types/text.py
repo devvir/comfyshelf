@@ -8,4 +8,9 @@ def by_name(items: list[dict]) -> list[dict]:
     return sorted(items, key=lambda o: (o["value"] != "(none)", natural(str(o.get("label") or o["value"]))))
 
 
-TYPE = Type("text", "Text", "text", sort=by_name)
+def one_line(a, v):
+    """A value as given, on one line, at most 120 characters (nothing: no value)."""
+    return " ".join(str(v).split())[:120] or None
+
+
+TYPE = Type("text", "Text", "text", sort=by_name, clean=one_line, definable=True)

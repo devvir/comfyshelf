@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
+import re
+import threading
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -65,6 +67,7 @@ class Hooks:
     set: Callable | None = None     # set(attr, c, to, value, inherit): to = {prompts, images, jobs}; inherit: back to the prompt's
     params: tuple[Param, ...] = ()
     stored: bool = False         # kept in attribute_values (storage.py): the cards' query reads it there
+    clean: Callable | None = None   # clean(value) -> the values to keep (a ValueError says why one cannot be)
     picks: bool = True           # its filter's values are picked: a list in the address, under its key (else only params)
     counts: tuple = ()
     tables: dict = field(default_factory=dict)
@@ -106,6 +109,11 @@ class Type:
     ranged: bool = False         # its filter takes ranges (from, to), besides values
     needs: tuple[str, ...] = ()  # options an attribute of this type must have
     sort: Callable | None = field(default=None, compare=False, repr=False)  # values as read, for attributes without their own
+    # for attributes people give (storage.py): how a given value is cleaned, and how a filter matches values
+    clean: Callable | None = field(default=None, compare=False, repr=False)  # clean(attr, value) -> one value; ValueError: says why not
+    match: str = "exact"         # exact (case aside) | number | prefix (a folder: what is below it too)
+    definable: bool = False      # root may define attributes of it (Settings)
+    settings: tuple[str, ...] = ()  # the options root sets for one: choices, min, max
 
 
 @dataclass(frozen=True)
@@ -134,6 +142,31 @@ class DefinitionError(ValueError):
     pass
 
 
+ID = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
+# words the gallery's address uses besides attributes' keys: an attribute named like one would be read as it
+RESERVED = {"limit", "offset", "sort", "q", "focus", "missing", "axis", "unnamed", "request", "front", "after", "ids", "id", "key", "values", "show"}
+
+
+def reserved() -> set[str]:
+    """Every word an attribute's id or key may not be: the address's own, and every attribute's extra values."""
+    return RESERVED | {p.name for a in (_attrs or {}).values() for p in a.hooks.params}
+
+
+def clean_value(a: "Attribute", value) -> list:
+    """The values to keep for what was given to an attribute (its type's cleaning, each once, case aside); a
+    ValueError says, in a sentence, why a value cannot be."""
+    t = all_types().get(a.type)
+    items = value if isinstance(value, list) else [] if value in (None, "") else [value]
+    out, seen = [], set()
+    for x in items:
+        x = t.clean(a, x) if t and t.clean else (str(x).strip() or None)
+        if x is None or str(x).lower() in seen:
+            continue
+        seen.add(str(x).lower())
+        out.append(x)
+    return out if a.many else out[:1]
+
+
 def _check(a: Attribute, types: dict[str, Type]) -> None:
     t = types.get(a.type)
     if not t:
@@ -160,14 +193,15 @@ def _from_db() -> tuple[list[Module], set[str]]:
 _installed: dict[str, dict] = {}  # installed modules' manifests (installed.py), by id
 
 
-def _from_folder() -> tuple[list[Module], list[Type]]:
-    """The modules root installed (the data folder's modules/), once the database is open."""
+def _from_folder(off: set[str]) -> tuple[list[Module], list[Type]]:
+    """The modules root installed (the data folder's modules/), once the database is open; those switched off
+    without running their code."""
     global _installed
     from .. import db
     if db._path is None:
         return [], []
     from . import installed
-    mods, types, _installed = installed.load()
+    mods, types, _installed = installed.load(off)
     return mods, types
 
 
@@ -182,7 +216,7 @@ def load() -> None:
     global _types, _modules, _attrs, _off, _every
     types = {t.id: t for t in _load(f"{__name__}.types", "TYPE")}
     extra, off = _from_db()
-    theirs, their_types = _from_folder()
+    theirs, their_types = _from_folder(off)
     for t in their_types:
         if isinstance(t, Type) and t.id not in types:  # a type of the app's stays the app's
             types[t.id] = t
@@ -198,6 +232,10 @@ def load() -> None:
             if t and t.sort and not a.hooks.sort:  # the type's way of ordering values, unless the attribute has its own
                 a = Attribute(**{**a.__dict__, "hooks": Hooks(**{**a.hooks.__dict__, "sort": t.sort})})
             try:
+                if not ID.match(a.id) or not ID.match(a.key):
+                    raise DefinitionError(f"{m.id}.{a.id}: an id is lowercase letters, digits and _")
+                if not m.builtin and (a.id in RESERVED or a.key in RESERVED):
+                    raise DefinitionError(f"{m.id}.{a.id}: the address uses that word")
                 if a.id in attrs or a.key in {x.key for x in attrs.values()}:
                     raise DefinitionError(f"{m.id}.{a.id}: {attrs.get(a.id, a).module} defines it already")
                 _check(a, types)
@@ -213,11 +251,15 @@ def load() -> None:
     _types, _modules, _attrs, _every = types, modules, attrs, every_
 
 
+_reloading = threading.RLock()  # re-entered when opening the app reads the attributes again
+
+
 def reload() -> None:
-    """Again, after a module or a definition changed (Settings), or once the database is open."""
+    """Again, after a module or a definition changed (Settings), or once the database is open (one at a time)."""
     global _attrs
-    _attrs = None
-    load()
+    with _reloading:
+        _attrs = None
+        load()
 
 
 def every_module() -> list[Module]:

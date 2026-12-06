@@ -33,12 +33,17 @@ def _setter(field: str):
     return run
 
 
-def _tags_hooks() -> Hooks:
+def labels_clean(v):
+    from ... import labels
+    return labels.clean_collection(v if isinstance(v, str) else None)
+
+
+def _tags(a: Attribute) -> Attribute:
     """Kept like any attribute people give (storage.py); set through labels.py (the prompt's, an image's own)."""
     from ... import labels
     from ..storage import stored
-    h = stored("tags", on_prompt=True, many=True, clean=labels.clean_tags, all_param="tagmode")
-    return Hooks(**{**h.__dict__, "sort": _as_given, "set": _setter("tags")})
+    h = stored(a, clean=labels.clean_tags, all_param="tagmode")
+    return Attribute(**{**a.__dict__, "hooks": Hooks(**{**h.__dict__, "sort": _as_given, "set": _setter("tags")})})
 
 
 def _as_given(items: list[dict]) -> list[dict]:
@@ -47,7 +52,8 @@ def _as_given(items: list[dict]) -> list[dict]:
 
 MODULE = Module("core_labels", "Collection and tags", builtin=True, required=True, attributes=(
     Attribute("collection", "Collection", "path", "user", on_prompt=True, role="folder", param="coll", options={"default": "default", "open": True},
-              show=Show(sidebar=10, menu=10, panel=True, create=True), hooks=Hooks(where=_coll_where, facet=listed(), values=searched(_collections), read=_read_coll, set=_setter("collection"))),
-    Attribute("tags", "Tags", "labels", "user", many=True, on_prompt=True, param="tag", options={"open": True},
-              show=Show(sidebar=20, menu=20, panel=True, create=True), hooks=_tags_hooks()),
+              show=Show(sidebar=10, menu=10, panel=True, create=True), hooks=Hooks(where=_coll_where, facet=listed(), values=searched(_collections), read=_read_coll, set=_setter("collection"),
+                          clean=lambda v: [x for x in [labels_clean(v)] if x])),
+    _tags(Attribute("tags", "Tags", "labels", "user", many=True, on_prompt=True, param="tag", options={"open": True},
+                    show=Show(sidebar=20, menu=20, panel=True, create=True))),
 ))

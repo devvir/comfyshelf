@@ -302,7 +302,11 @@ export interface paths {
         delete: operations["forget_api_attributes__id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change
+         * @description An attribute of one's own, changed (root): its name, on the prompt or not, its choices, its bounds.
+         */
+        patch: operations["change_api_attributes__id__patch"];
         trace?: never;
     };
     "/api/attributes/{id}/show": {
@@ -2628,6 +2632,19 @@ export interface components {
             aliases: number;
             /** Category */
             category: string | null;
+        };
+        /** ChangeIn */
+        ChangeIn: {
+            /** Choices */
+            choices?: string[] | null;
+            /** Label */
+            label?: string | null;
+            /** Max */
+            max?: number | null;
+            /** Min */
+            min?: number | null;
+            /** On Prompt */
+            on_prompt?: boolean | null;
         };
         /** Cleared */
         Cleared: {
@@ -5409,6 +5426,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_attributes__id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
