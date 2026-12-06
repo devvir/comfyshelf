@@ -748,6 +748,15 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             # a job laid out (an image without its canvas, a queued task): the filing ComfyShelf put in it is not shown
             laid = c.post("/api/canvas/open", json={"data": sent}).json()
             assert next(n for n in laid["nodes"] if n["type"] == "SaveImage")["widgets_values"] == ["ComfyShelf"]
+            # a node wired to nothing (a spare prompt): no error; the job runs without it, and says so
+            spare = json.loads(json.dumps(wf))
+            enc = next(n for n in spare["nodes"] if n["type"].startswith("CLIPTextEncode"))
+            spare["nodes"].append({**json.loads(json.dumps(enc)), "id": 900, "title": "Spare prompt", "inputs": [{**i, "link": None} for i in enc["inputs"]],
+                                   "outputs": [{**o, "links": []} for o in enc["outputs"]]})
+            r = c.post("/api/canvas/run", json={"workflow": spare})
+            assert r.status_code == 200 and r.json()["unused"] == ["Spare prompt"], r.json()
+            assert "900" not in json.loads(db.connect().execute("SELECT graph FROM queue WHERE id = ?", (r.json()["prompt_id"],)).fetchone()[0])
+            c.post("/api/queue/cancel", json={"ids": [r.json()["prompt_id"]]})
             bad = json.loads(json.dumps(wf))
             bad["nodes"][0]["type"] = "NoSuchNode"
             r = c.post("/api/canvas/run", json={"workflow": bad})

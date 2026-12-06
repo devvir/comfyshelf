@@ -145,6 +145,23 @@ def _title(nid: str, n: dict) -> str:
 UPLOADS = ("image_upload", "video_upload", "audio_upload", "animated_image_upload")  # inputs naming a file in the input folder
 
 
+def used(graph: dict, defs: Defs) -> dict:
+    """The part of a job that makes something: its output nodes and everything they depend on, as ComfyUI runs
+    it. A node wired to no output is left out (it would never run). No output node at all: the job as it is."""
+    get = lambda n: defs(n.get("class_type", "")) or {}  # noqa: E731
+    todo = [k for k, n in graph.items() if isinstance(n, dict) and get(n).get("output_node")]
+    if not todo:
+        return graph
+    keep = set()
+    while todo:
+        k = todo.pop()
+        if k in keep or k not in graph:
+            continue
+        keep.add(k)
+        todo += [str(v[0]) for v in (graph[k].get("inputs") or {}).values() if is_link(v)]
+    return {k: n for k, n in graph.items() if k in keep}
+
+
 def check(graph: dict, defs: Defs) -> list[str]:
     """What ComfyUI would refuse in this graph, in a few words each (none: fine)."""
     out, seen = [], {}

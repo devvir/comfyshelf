@@ -124,12 +124,14 @@ def run(body: RunIn):
         job = canvas.to_api(body.workflow, defs.get)
     except canvas.CanvasError as e:
         raise HTTPException(422, str(e)) from None
+    whole, job = job, graph_mod.used(job, defs.get)  # what no output depends on never runs: not sent, and no error
+    unused = [(n.get("_meta") or {}).get("title") or n.get("class_type", "") for k, n in whole.items() if k not in job]
     problems = graph_mod.check(job, defs.get)
     if problems:
         raise HTTPException(422, "; ".join(problems[:5]))
     pid = jobqueue.add(db.connect(), job, workflow=body.workflow, front=body.front, labels=canvas.output_labels(body.workflow))
     jobqueue.tick(db.connect(), context.comfy_client)  # at once, when the engine is free
-    return {"prompt_id": pid}
+    return {"prompt_id": pid, "unused": unused}
 
 
 @router.get("/api/canvas/run/{prompt_id}", response_model=S.CanvasRun)

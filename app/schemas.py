@@ -784,6 +784,7 @@ class CanvasNodes(Out):
 
 class CanvasStarted(Out):
     prompt_id: str
+    unused: list[str] = []   # nodes wired to no output: left out of the job (their titles)
 
 
 class CanvasError(Out):

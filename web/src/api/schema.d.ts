@@ -2079,6 +2079,11 @@ export interface components {
         CanvasStarted: {
             /** Prompt Id */
             prompt_id: string;
+            /**
+             * Unused
+             * @default []
+             */
+            unused?: string[];
         };
         /** CanvasUploaded */
         CanvasUploaded: {

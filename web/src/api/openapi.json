@@ -425,6 +425,14 @@
      "prompt_id": {
       "title": "Prompt Id",
       "type": "string"
+     },
+     "unused": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Unused",
+      "type": "array"
      }
     },
     "required": [
