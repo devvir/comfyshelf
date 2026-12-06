@@ -273,3 +273,34 @@ test('a number field of a node is an input like any other: what is typed stays a
   await page.keyboard.type('12345678901234');
   await expect(seed).toHaveValue('12345678901234');
 });
+
+test('a node resizes from any side or corner, selected or not', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+    let node = nodes(page).filter({ hasText: 'Save Image' }).first();  // the last one: room to its right and below
+  await expect(node).not.toHaveClass(/selected/);
+  const drag = async (from: (b: { x: number; y: number; width: number; height: number }) => [number, number], dx: number, dy: number) => {
+    const b = (await node.boundingBox())!, [x, y] = from(b);
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2); await page.mouse.move(x + dx, y + dy); await page.mouse.up();
+    return [b, (await node.boundingBox())!] as const;
+  };
+  let [was, now] = await drag(b => [b.x + b.width - 1, b.y + b.height - 1], 40, 40);   // a corner: both ways
+  expect(now.width).toBeGreaterThan(was.width + 20);
+  expect(now.height).toBeGreaterThan(was.height + 20);
+  [was, now] = await drag(b => [b.x + b.width, b.y + b.height * 0.8], 40, 0);          // the right side, low down
+  expect(now.width).toBeGreaterThan(was.width + 20);
+  expect(Math.abs(now.height - was.height)).toBeLessThan(2);
+  [was, now] = await drag(b => [b.x + b.width / 2, b.y + b.height], 0, 30);            // the bottom: taller
+  expect(now.height).toBeGreaterThan(was.height + 15);
+  node = nodes(page).filter({ hasText: 'Empty Latent Image' }).first();                // one with room to its left and above
+  [was, now] = await drag(b => [b.x + 1, b.y + 1], -16, -16);                          // the opposite corner: its far corner in place
+  expect(now.width).toBeGreaterThan(was.width + 8);
+  expect(now.height).toBeGreaterThan(was.height + 8);
+  expect(Math.abs(now.x + now.width - was.x - was.width)).toBeLessThan(3);
+  [was, now] = await drag(b => [b.x, b.y + b.height * 0.8], -16, 0);                   // the left side
+  expect(now.width).toBeGreaterThan(was.width + 8);
+  [was, now] = await drag(b => [b.x + b.width / 2, b.y], 0, -16);                      // the top
+  expect(now.height).toBeGreaterThan(was.height + 8);
+  [was, now] = await drag(b => [b.x + b.width, b.y + b.height / 2], -30, 0);           // and smaller again
+  expect(now.width).toBeLessThan(was.width - 15);
+});

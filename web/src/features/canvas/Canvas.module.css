@@ -57,7 +57,17 @@
 .foundRow[aria-selected="true"] { background: rgba(255,178,36,.14); }
 .node { background: var(--node-bg, #1b2029); }
 .head { background: var(--node-head, transparent) linear-gradient(180deg, rgba(255,255,255,.04), transparent); }
-.widen { width: 8px !important; height: 100% !important; top: 0 !important; right: -4px !important; cursor: ew-resize; }
+/* a node's grips: unseen, on every side (a strip) and corner (a square), under the sockets */
+.grip { background: transparent !important; border: none !important; z-index: 1; }
+.grip:global(.line.left), .grip:global(.line.right) { width: 10px !important; }
+.grip:global(.line.top), .grip:global(.line.bottom) { height: 10px !important; }
+.grip:global(.handle) { width: 16px !important; height: 16px !important; z-index: 2; }
+.socket { z-index: 3; }
+/* a node made taller than its content: its long text takes the room */
+.tall { display: flex; flex-direction: column; }
+.tall > .widget:has(textarea) { flex: 1; display: flex; flex-direction: column; align-items: stretch; }
+.tall > .widget:has(textarea) > :global(.mantine-Textarea-root), .tall > .widget:has(textarea) :global(.mantine-Textarea-wrapper) { flex: 1; display: flex; flex-direction: column; }
+.tall > .widget:has(textarea) textarea { flex: 1; max-height: none !important; }
 .groupTitle { display: flex; align-items: center; gap: 6px; }
 .groupTitle > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .groupLine { border-color: var(--cs-acc) !important; }

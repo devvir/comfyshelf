@@ -121,6 +121,8 @@ itself, on its own test workflows and every node's widgets.
 filename prefix. ComfyShelf names and files the images itself. Leave both empty and the images follow their prompt's
 collection and tags. A workflow opened from an image starts with that image's collection and tags.
 
+**Resizing.** Drag any side or corner of a node, selected or not. A node is never shorter than what it shows.
+
 **Seeds.** The button beside a seed sets what the seed does after each run: fixed, increment, decrement or randomize.
 
 ### Comparing two images

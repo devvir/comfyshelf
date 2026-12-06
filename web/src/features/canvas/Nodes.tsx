@@ -2,7 +2,7 @@
 // images it made), a note, a reroute, a group's frame. Each widget that sets an input has its own socket, so
 // a link can feed it instead.
 import { memo, useEffect, useState, type ReactNode } from 'react';
-import { Handle, NodeResizeControl, NodeResizer, Position, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
 import { Button, IconButton, showMenuAt, TextArea, toastError } from '../../ui';
 import { BYPASSED, DYNAMIC_COMBO, inputSpecs, layoutOf, linkOf, MUTED, setNode, setValue, setWidget, specOpts, specType, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type SubIO, type WfNode, type Workflow } from './doc';
@@ -77,16 +77,29 @@ function Head({ n, title, missing }: { n: WfNode; title: string; missing?: boole
   </header>;
 }
 
-/** A node's box: its state (muted, bypassed, running...), its width and colours, a handle to widen it when selected. */
-function Frame({ n, selected, extra, onFile, children }: { n: WfNode; selected?: boolean; extra?: string; onFile?: (f: File) => void; children: React.ReactNode }) {
+const TALL = 'comfyshelf_height';  // a height set here (a node is as tall as its content, or this when taller)
+const GRIPS = ['top', 'right', 'bottom', 'left', 'top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
+
+/** A node's box: its state (muted, bypassed, running...), its size and colours, and a grip on every side and
+ * corner to resize it, selected or not. */
+function Frame({ n, extra, onFile, children }: { n: WfNode; selected?: boolean; extra?: string; onFile?: (f: File) => void; children: React.ReactNode }) {
   const st = useCanvas(status(n.id));
-  const cls = [s.node, extra, n.mode === MUTED && s.muted, n.mode === BYPASSED && s.bypassed, st && s[st]].filter(Boolean).join(' ');
-  const style = { width: nodeWidth(n), '--node-bg': n.bgcolor, '--node-head': n.color } as React.CSSProperties;
+  const tall = Number(n.properties?.[TALL]) || 0;
+  const cls = [s.node, extra, tall > 0 && s.tall, n.mode === MUTED && s.muted, n.mode === BYPASSED && s.bypassed, st && s[st]].filter(Boolean).join(' ');
+  const style = { width: nodeWidth(n), minHeight: tall || undefined, '--node-bg': n.bgcolor, '--node-head': n.color } as React.CSSProperties;
+  const resize = (at: typeof GRIPS[number]) => (_: unknown, p: { x: number; y: number; width: number; height: number }) => edit(w => {
+    const wide = at !== 'top' && at !== 'bottom', high = at !== 'left' && at !== 'right', [w0, h0] = wh(n.size);
+    return setNode(w, n.id, {
+      size: [wide ? Math.round(p.width) : w0, high ? Math.round(p.height) : h0],
+      ...(at.includes('left') || at.includes('top') ? { pos: [Math.round(p.x), Math.round(p.y)] } : {}),
+      ...(high ? { properties: { ...n.properties, [TALL]: Math.round(p.height) } } : {}),
+    });
+  }, `size:${n.id}`);
   return <div className={cls} style={style}
     onDragOver={onFile ? e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } } : undefined}
     onDrop={onFile ? e => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); onFile(f); } } : undefined}>
-    {selected && <NodeResizeControl position="right" minWidth={160} className={s.widen} style={{ background: 'transparent', border: 'none' }}
-      shouldResize={() => true} onResize={(_, p) => edit(w => setNode(w, n.id, { size: [Math.round(p.width), wh(n.size)[1]] }), `size:${n.id}`)} />}
+    {GRIPS.map(at => <NodeResizeControl key={at} position={at} variant={at.includes('-') ? ResizeControlVariant.Handle : ResizeControlVariant.Line} minWidth={160} minHeight={40}
+      className={s.grip} shouldResize={() => true} onResize={resize(at)} />)}
     {children}
   </div>;
 }
