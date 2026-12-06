@@ -1034,6 +1034,11 @@
    "ComfyStatus": {
     "additionalProperties": false,
     "properties": {
+     "elsewhere": {
+      "default": false,
+      "title": "Elsewhere",
+      "type": "boolean"
+     },
      "error": {
       "anyOf": [
        {
@@ -8302,7 +8307,7 @@
   },
   "/api/comfy/preview": {
    "get": {
-    "description": "The latest sampler preview, from the engine's websocket (app/live.py).",
+    "description": "The latest sampler preview, from the engine's websocket (app/live.py). Of a job of the request's space only.",
     "operationId": "comfy_preview_api_comfy_preview_get",
     "responses": {
      "200": {

@@ -39,6 +39,8 @@ async def signed_in(request, call_next):
     w = access.resolve(request.cookies.get(access.COOKIE))
     if not w and not access.open_path(request.url.path):
         return JSONResponse({"detail": "sign in"}, status_code=401)
+    if w and not w.root and request.url.path.startswith("/api/manager") and (request.method != "GET" or request.url.path.endswith("/engine-log")):
+        return JSONResponse({"detail": "The engine and its tools are root's."}, status_code=403)
     token = users.who.set(w)
     try:
         return await call_next(request)

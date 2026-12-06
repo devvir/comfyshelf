@@ -485,7 +485,7 @@ export interface paths {
         };
         /**
          * Comfy Preview
-         * @description The latest sampler preview, from the engine's websocket (app/live.py).
+         * @description The latest sampler preview, from the engine's websocket (app/live.py). Of a job of the request's space only.
          */
         get: operations["comfy_preview_api_comfy_preview_get"];
         put?: never;
@@ -2144,6 +2144,11 @@ export interface components {
         };
         /** ComfyStatus */
         ComfyStatus: {
+            /**
+             * Elsewhere
+             * @default false
+             */
+            elsewhere?: boolean;
             /** Error */
             error: string | null;
             /** Failed 24H */

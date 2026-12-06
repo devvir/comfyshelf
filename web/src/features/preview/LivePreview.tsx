@@ -72,6 +72,7 @@ export function LivePreview() {
   let line = '';
   if (t?.running && pr) line = [pr.node_title, steps, speed(pr.sec_per_step ?? undefined), pr.left != null ? `${clockDur(pr.left)} left` : ''].filter(Boolean).join(' · ');
   else if (t?.running) line = `Running ${clockDur(t.elapsed)}${t.ours ? '' : ' · queued in ComfyUI'}`;
+  else if (st?.ok && st.elsewhere) line = 'Another space is working';
   else if (t) line = 'Last task';
   const [maxH, setMaxH] = useState<number>();
   const box = useRef<HTMLDivElement>(null);

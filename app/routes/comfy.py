@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, shelf
+from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, shelf, users
 
 from .. import schemas as S
 
@@ -213,17 +213,25 @@ def comfy_status():
                 "finished_now": 0, "failed_24h": 0, "task": None, "live": None}
     if r["finished_now"] and not jobs.state["running"]:
         jobs.start(jobs.after_scan(), context.settings, auto=True)
+    shown = (task.get("task") or {}).get("prompt_id") or r["running_id"]
+    if shown and not users.sees_job(c, shown):  # another space's job: that it runs, and nothing of it
+        return {"ok": True, "error": None, "url": client.url, **r, "running_id": None, "task": None, "live": None, "elsewhere": bool(r["running"])}
     return {"ok": True, "error": None, "url": client.url, **r, **task}
 
 
 @router.post("/api/comfy/interrupt", response_model=S.Ok)
 def comfy_interrupt(body: TaskIn):
+    if not users.sees_job(db.connect(), body.prompt_id):
+        raise HTTPException(403, "That job belongs to another space.")
     return _errors(lambda: (context.comfy_client.interrupt(body.prompt_id), {"ok": True})[1])
 
 
 @router.get("/api/comfy/preview")
 def comfy_preview(request: Request):
-    """The latest sampler preview, from the engine's websocket (app/live.py)."""
+    """The latest sampler preview, from the engine's websocket (app/live.py). Of a job of the request's space only."""
+    now = (context.monitor.snapshot().get("task") or {}).get("prompt_id") or (jobqueue.running(db.connect()) or {}).get("id")
+    if now and not users.sees_job(db.connect(), now):
+        return Response(status_code=204, headers={"x-refresh-ms": "2000", "Cache-Control": "no-store"})
     code, body, mime, etag, refresh = _errors(lambda: live.preview(context.comfy_client, context.monitor))
     h = {"x-refresh-ms": str(refresh), "Cache-Control": "no-store"}
     if code == 204:

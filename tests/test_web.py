@@ -1013,6 +1013,9 @@ def test_users_and_spaces(monkeypatch):
             assert all(n["inputs"]["filename_prefix"].startswith("family/") for n in json.loads(row["graph"]).values() if n["class_type"] == "SaveImage")
             assert [j["id"] for j in c.get("/api/queue").json()["pending"]] == [pid]
             assert [j["id"] for j in c.get("/api/queue").json()["pending"]] == [pid]
+            assert c.get(f"/api/canvas/run/{pid}").status_code == 200  # her job: hers to follow
+            assert c.get("/api/manager/engine-log").status_code == 403 and c.post("/api/manager/engine/stop").status_code == 403  # root's
+            assert c.get("/api/jobs").json()["log"] == []  # the log names every space's files: root's
             # the guest: only when the page is open to everywhere and root said so
             assert c.post("/api/access/sign-in/guest").status_code == 403
             c.cookies.set(access.COOKIE, root_cookie)
@@ -1028,6 +1031,8 @@ def test_users_and_spaces(monkeypatch):
             g = c.get("/api/access").json()
             assert g["user"]["role"] == "guest" and [p["name"] for p in g["profiles"]] == ["guest"]
             assert c.get("/api/queue").json()["pending"] == []  # Alice's job: not the guest's to see
+            assert c.get(f"/api/canvas/run/{pid}").status_code == 404  # nor to follow, stop or preview
+            assert c.post("/api/comfy/interrupt", json={"prompt_id": pid}).status_code == 403
             queue_as(c, graph(seed=6))
             with pytest.raises(PermissionError):  # one waiting at once
                 queue_as(c, graph(seed=7))

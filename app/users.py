@@ -70,6 +70,23 @@ def profile_id() -> int:
     return w.profile["id"] if w else ROOT_PROFILE
 
 
+def is_root() -> bool:
+    """root, or no request at all (jobs, the command line)."""
+    w = who.get()
+    return w is None or w.root
+
+
+def sees_job(c: sqlite3.Connection, prompt_id: str | None) -> bool:
+    """May the request know about this job (its preview, its prompt, its progress)? root: any job. Others: a job
+    of the space they are in. A job that is not ComfyShelf's (queued on the engine by something else): root only."""
+    if is_root():
+        return True
+    if not prompt_id:
+        return False
+    r = c.execute("SELECT profile FROM queue WHERE id = ?", (prompt_id,)).fetchone()
+    return bool(r) and r["profile"] == profile_id()
+
+
 # ---------------------------------------------------------------- passwords and sessions
 def _hash(pw: str, salt: bytes) -> str:
     return hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1).hex()

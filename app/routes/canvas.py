@@ -132,6 +132,8 @@ def run(body: RunIn):
 @router.get("/api/canvas/run/{prompt_id}", response_model=S.CanvasRun)
 def run_state(prompt_id: str):
     """What each node of a job did so far: done, running (with its steps), its outputs, an error."""
+    if not users.sees_job(db.connect(), prompt_id):
+        raise HTTPException(404, "no such job")
     r = context.monitor.run(prompt_id) or {"done": [], "outputs": {}, "node": None, "error": None, "finished": False}
     live = context.monitor.snapshot().get("task") or {}
     progress = {"value": live["value"], "max": live["max"]} if live.get("prompt_id") == prompt_id and live.get("max") else None

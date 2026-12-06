@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from .. import jobs, workers
+from .. import jobs, workers, users
 from ..context import rel, settings
 
 from .. import schemas as S
@@ -26,6 +26,8 @@ def job_state():
     if isinstance(s.get("result"), dict) and "plan" in s["result"]:
         s["result"] = {k: v for k, v in s["result"].items() if k != "plan"} | {"plan_preview": [
             {"src": rel(m["src"]), "dst": rel(m["dst"])} for m in s["result"]["plan"][:300]]}
+    if not users.is_root():  # the log and the plan name files of every space: root's
+        return s | {"log": [], "result": {k: v for k, v in s["result"].items() if k != "plan_preview"} if isinstance(s.get("result"), dict) else s.get("result")}
     return s | {"log": list(jobs.log_lines)[-120:]}
 
 

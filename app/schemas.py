@@ -369,6 +369,7 @@ class ComfyStatus(Out):
     failed_24h: int
     task: LiveTask | None
     live: Live | None
+    elsewhere: bool = False  # the engine is working for another space: nothing of it shows here
 
 
 class ComfyOptions(Out):
