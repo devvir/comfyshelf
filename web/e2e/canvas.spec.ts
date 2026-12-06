@@ -415,10 +415,10 @@ test("a group is held by its title: its body is the canvas's", async ({ page }) 
   const moved = (await size.boundingBox())!, g2 = (await group.boundingBox())!;
   expect(moved.x - at.x).toBeGreaterThan(30);                       // the canvas moved: the group and its nodes alike
   expect(Math.abs((g2.x - g.x) - (moved.x - at.x))).toBeLessThan(2);
-  await page.mouse.click(g2.x + 60, g2.y + 6);                      // its title selects it...
+  await page.mouse.click(g2.x + g2.width - 90, g2.y + 6);            // its title selects it (clear of the notice over the canvas)...
   await expect(group).toHaveClass(/selected/);
   const t = (await group.boundingBox())!;
-  await page.mouse.move(t.x + 60, t.y + 6); await page.mouse.down(); await page.mouse.move(t.x + 80, t.y + 30, { steps: 4 }); await page.mouse.up();
+  await page.mouse.move(t.x + t.width - 90, t.y + 6); await page.mouse.down(); await page.mouse.move(t.x + t.width - 70, t.y + 30, { steps: 4 }); await page.mouse.up();
   const g3 = (await group.boundingBox())!, size3 = (await size.boundingBox())!;
   expect(g3.x - t.x).toBeGreaterThan(10);                           // ...and moves it, its nodes with it
   expect(Math.abs((size3.x - moved.x) - (g3.x - t.x))).toBeLessThan(3);
