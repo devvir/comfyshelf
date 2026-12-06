@@ -50,7 +50,14 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   expect(await shown()).toBe(first);
   await drag(300, 200, 80, 210);
   await expect.poll(shown).not.toBe(first);
+  const second = await shown();
   await drag(80, 200, 300, 210);
+  await expect.poll(shown).toBe(first);
+  // two swipes with no pause between them: both count, and the one swept away never shows again on the way
+  await drag(300, 200, 80, 210); await drag(300, 200, 80, 210);
+  await expect.poll(shown).not.toBe(first);
+  await expect.poll(shown).not.toBe(second);
+  await drag(80, 200, 300, 210); await drag(80, 200, 300, 210);
   await expect.poll(shown).toBe(first);
   // the bar between the picture and its details, dragged: the picture takes less of the screen
   const grip = panel.getByRole('separator', { name: 'Resize details' });

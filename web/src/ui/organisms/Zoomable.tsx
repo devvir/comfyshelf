@@ -34,7 +34,20 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
   const [zoomed, setZoomed] = useState(false);
   const [panning, setPanning] = useState(false);
   const [slide, setSlide] = useState<Slide | null>(null);  // the image following a finger, or sliding home after it
-  const slideT = useRef<ReturnType<typeof setTimeout>>(undefined), owed = useRef<'left' | 'right' | null>(null);  // a swipe taken, not yet reported
+  const slideT = useRef<ReturnType<typeof setTimeout>>(undefined), owed = useRef<{ to: 'left' | 'right'; nb: Beside } | null>(null);  // a swipe taken, not yet reported
+  // a swipe taken: the neighbour is the picture here from that moment, whatever src still says (the one swept away
+  // must not come back into view while its owner catches up); src moving on ends it
+  const [over, setOver] = useState<Beside | null>(null), overT = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => { setOver(null); clearTimeout(overT.current); }, [src]);
+  useEffect(() => () => clearTimeout(overT.current), []);
+  const show = over?.src ?? src, holder = over ? over.thumb : placeholder;
+  const report = () => {
+    const o = owed.current; owed.current = null;
+    if (!o) return;
+    setOver(o.nb);
+    clearTimeout(overT.current); overT.current = setTimeout(() => setOver(null), 1500);  // a swipe that led nowhere
+    onSwipe?.(o.to);
+  };
   useEffect(() => () => clearTimeout(slideT.current), []);
   // taken: the neighbour's layer stays in the middle, over the image, until the image itself has become it and is
   // ready to paint; then the layer fades off it (the same picture under it: nothing flashes)
@@ -47,7 +60,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
     };
     if (i?.decode) i.decode().then(fade, fade); else fade();
   };
-  useEffect(() => { if (slide?.taken && !slide.fade && slide.from !== src && img.current?.complete) landed(); }, [src, slide]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (slide?.taken && !slide.fade && slide.from !== show && img.current?.complete) landed(); }, [show, slide]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // the image's layout box on screen, without the transform (transform-origin is its top left corner)
   const base = (i: HTMLImageElement) => {
@@ -117,9 +130,9 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
     const take = e.type === 'pointerup' && !!incoming(dx) && (Math.abs(dx) > width * TAKE || (Math.abs(dx) > FLICK_MIN && speed > FLICK));
     clearTimeout(slideT.current);
     if (take) {
-      setSlide({ dx: to === 'left' ? -width : width, settle: true, taken: to, from: src });
-      owed.current = to;
-      slideT.current = setTimeout(() => { owed.current = null; onSwipe(to); slideT.current = setTimeout(() => setSlide(null), 2000); }, SLIDE_MS);  // (at the latest: an image that never loads)
+      setSlide({ dx: to === 'left' ? -width : width, settle: true, taken: to, from: show });
+      owed.current = { to, nb: incoming(dx)! };
+      slideT.current = setTimeout(() => { report(); slideT.current = setTimeout(() => setSlide(null), 2000); }, SLIDE_MS);  // (at the latest: an image that never loads)
     } else {
       setSlide({ dx: 0, settle: true });
       slideT.current = setTimeout(() => setSlide(null), SLIDE_MS);
@@ -129,8 +142,8 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
 
   return (
     <div ref={box} className={`${s.box} ${className || ''}`} data-zoomed={zoomed || undefined} data-panning={panning || undefined} {...rest}
-      data-slide={slide ? (slide.fade ? 'fade' : slide.settle ? 'settle' : 'drag') : undefined} data-holder={placeholder && !slide ? '' : undefined}
-      style={{ ...rest.style, '--dx': (slide?.dx ?? 0) + 'px', ...(placeholder && !slide ? { backgroundImage: `url("${placeholder}")` } : {}) } as React.CSSProperties}
+      data-slide={slide ? (slide.fade ? 'fade' : slide.settle ? 'settle' : 'drag') : undefined} data-holder={holder && !slide ? '' : undefined}
+      style={{ ...rest.style, '--dx': (slide?.dx ?? 0) + 'px', ...(holder && !slide ? { backgroundImage: `url("${holder}")` } : {}) } as React.CSSProperties}
       onPointerDown={e => {
         down.current = { x: e.clientX, y: e.clientY };
         if (!img.current || (e.target as Element).closest('[data-ztools], [data-nozoom]') || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -139,8 +152,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         // a swipe: one finger, at the natural size; a second finger or a zoom calls it off
         if (slide) {  // touched again while it settles: that one is done now (reported, if it was taken), and this is a new start
           clearTimeout(slideT.current);
-          const to = owed.current; owed.current = null;
-          if (to) onSwipe?.(to);
+          report();
           setSlide(null);
         }
         sweep.current = !pts.current.size && z.current.s === 1 && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
@@ -171,8 +183,8 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         clearTimeout(single.current);
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
-      {src && <img ref={img} src={src} alt={alt} draggable={false} style={imgStyle} data-main key={placeholder ? src : undefined}
-        onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== src) landed(); }} />}
+      {show && <img ref={img} src={show} alt={alt} draggable={false} style={imgStyle} data-main key={holder ? show : undefined}
+        onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
         const b = incoming(slide.dx);
         return b && <div className={s.beside} data-side={slide.dx < 0 ? 'right' : 'left'} style={b.thumb ? { backgroundImage: `url("${b.thumb}")` } : undefined}>
