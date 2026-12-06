@@ -35,11 +35,11 @@ def template_row(c, image_id: int | None = None, prompt: str | None = None):
         r = c.execute(f"SELECT * FROM images WHERE id=? AND graph_json IS NOT NULL AND profile = {users.profile_id()}", (image_id,)).fetchone()
     elif prompt:
         if prompt.startswith("alias:"):
-            r = c.execute("""SELECT * FROM images WHERE missing=0 AND has_meta=1 AND graph_json IS NOT NULL AND prompt_hash IN
-                             (SELECT hash FROM prompts WHERE alias=?) ORDER BY made_at DESC LIMIT 1""", (prompt[6:],)).fetchone()
+            r = c.execute("""SELECT * FROM images WHERE missing=0 AND has_meta=1 AND graph_json IS NOT NULL AND profile=? AND prompt_hash IN
+                             (SELECT hash FROM prompts WHERE alias=?) ORDER BY made_at DESC LIMIT 1""", (users.profile_id(), prompt[6:])).fetchone()
         else:
-            r = c.execute("""SELECT * FROM images WHERE missing=0 AND has_meta=1 AND graph_json IS NOT NULL AND prompt_hash=?
-                             ORDER BY made_at DESC LIMIT 1""", (prompt,)).fetchone()
+            r = c.execute("""SELECT * FROM images WHERE missing=0 AND has_meta=1 AND graph_json IS NOT NULL AND profile=? AND prompt_hash=?
+                             ORDER BY made_at DESC LIMIT 1""", (users.profile_id(), prompt)).fetchone()
     else:
         r = None
     if not r:
@@ -212,7 +212,7 @@ def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
     for i in range(0, len(sigs), 500):
         chunk = sigs[i:i + 500]
         q = ",".join("?" * len(chunk))
-        have |= {r[0] for r in c.execute(f"SELECT gen_sig FROM images WHERE missing=0 AND gen_sig IN ({q})", chunk)}
+        have |= {r[0] for r in c.execute(f"SELECT gen_sig FROM images WHERE missing=0 AND profile=? AND gen_sig IN ({q})", [users.profile_id(), *chunk])}  # made in this space
         queued |= {r[0] for r in c.execute(f"""SELECT gen_sig FROM submissions WHERE gen_sig IN ({q})
                    AND (status='queued' OR (status='done' AND created > ?))""", chunk + [time.time() - DONE_GRACE])}
     return have, queued

@@ -48,9 +48,22 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   await touch('touchMove', 290); await touch('touchEnd');
   await expect(panel.locator('[data-side]')).toHaveCount(0);
   expect(await shown()).toBe(first);
+  // once let go, the layer over the picture holds the incoming image and nothing else, until it is gone
+  await page.evaluate(() => {
+    const seen = ((window as unknown as { seen: string[] }).seen = []);
+    const look = () => {
+      const img = document.querySelector('[data-slide="settle"] [data-side] img, [data-slide="fade"] [data-side] img');
+      const src = img?.getAttribute('src');
+      if (src && !seen.includes(src)) seen.push(src);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await drag(300, 200, 80, 210);
   await expect.poll(shown).not.toBe(first);
   const second = await shown();
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([second]);
   await drag(80, 200, 300, 210);
   await expect.poll(shown).toBe(first);
   // two swipes with no pause between them: both count, and the one swept away never shows again on the way

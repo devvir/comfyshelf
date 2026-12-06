@@ -24,7 +24,8 @@ const SWIPE = 60;  // px across for a swipe, and twice as far across as down (wi
 const TAKE = 1 / 3, FLICK = 0.5, FLICK_MIN = 24, SLIDE_MS = 200;  // share of the width to let go at; px/ms and px of a flick; the slide home
 export interface Beside { src: string; thumb?: string }
 const FADE_MS = 160;  // the neighbour's layer fading off the image that has become it
-interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean }
+interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean;
+  nb?: Beside }  // taken: the neighbour that came in, kept as it was then (beside moves on to the new image's neighbours)
 
 export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, beside, placeholder, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -130,8 +131,9 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
     const take = e.type === 'pointerup' && !!incoming(dx) && (Math.abs(dx) > width * TAKE || (Math.abs(dx) > FLICK_MIN && speed > FLICK));
     clearTimeout(slideT.current);
     if (take) {
-      setSlide({ dx: to === 'left' ? -width : width, settle: true, taken: to, from: show });
-      owed.current = { to, nb: incoming(dx)! };
+      const nb = incoming(dx)!;
+      setSlide({ dx: to === 'left' ? -width : width, settle: true, taken: to, from: show, nb });
+      owed.current = { to, nb };
       slideT.current = setTimeout(() => { report(); slideT.current = setTimeout(() => setSlide(null), 2000); }, SLIDE_MS);  // (at the latest: an image that never loads)
     } else {
       setSlide({ dx: 0, settle: true });
@@ -186,7 +188,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
       {show && <img ref={img} src={show} alt={alt} draggable={false} style={imgStyle} data-main key={holder ? show : undefined}
         onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
-        const b = incoming(slide.dx);
+        const b = slide.taken ? slide.nb : incoming(slide.dx);
         return b && <div className={s.beside} data-side={slide.dx < 0 ? 'right' : 'left'} style={b.thumb ? { backgroundImage: `url("${b.thumb}")` } : undefined}>
           <img src={b.src} alt="" draggable={false} style={imgStyle} />
         </div>;

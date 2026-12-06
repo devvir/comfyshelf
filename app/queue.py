@@ -10,7 +10,7 @@ import json
 import statistics
 import time
 
-from . import comfy, comfymeta, db, families, jobqueue, live, naming, workflow
+from . import comfy, comfymeta, db, families, jobqueue, live, naming, workflow, users
 from .anatomy import Anatomy
 
 _info: dict[str, dict] = {}  # prompt_id -> what a job is (parsing graphs on every poll is wasteful)
@@ -134,7 +134,7 @@ def _made(c, sigs: list[str]) -> dict[str, int]:
     for i in range(0, len(sigs), 500):
         chunk = sigs[i:i + 500]
         q = ",".join("?" * len(chunk))
-        out |= {r[0]: r[1] for r in c.execute(f"SELECT gen_sig, MAX(id) FROM images WHERE missing=0 AND gen_sig IN ({q}) GROUP BY gen_sig", chunk)}
+        out |= {r[0]: r[1] for r in c.execute(f"SELECT gen_sig, MAX(id) FROM images WHERE missing=0 AND profile=? AND gen_sig IN ({q}) GROUP BY gen_sig", [users.profile_id(), *chunk])}
     return out
 
 

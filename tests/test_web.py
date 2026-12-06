@@ -1000,6 +1000,7 @@ def test_users_and_spaces(monkeypatch):
             assert c.put("/api/access/password", json={"password": "alice-own"}).json() == {"ok": True}  # no current needed yet
             assert c.get("/api/access").json()["user"]["must_set"] is False
             assert seen() == ["a.png"]
+            assert sum(x["n"] for x in c.get("/api/labels").json()["collections"]) == 1  # her space's collections, no one else's
             assert c.put("/api/access/profile", json={"id": names["root"]["id"]}).status_code == 404  # not hers
             assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}
             assert seen() == ["f.png"]
