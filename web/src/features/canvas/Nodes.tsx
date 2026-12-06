@@ -2,12 +2,12 @@
 // images it made), a note, a reroute, a group's frame. Each widget that sets an input has its own socket, so
 // a link can feed it instead.
 import { memo, useEffect, useState, type ReactNode } from 'react';
-import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
 import { Button, IconButton, showMenuAt, TextArea, toastError } from '../../ui';
 import { BYPASSED, DYNAMIC_COMBO, inputSpecs, layoutOf, linkOf, MUTED, setNode, setValue, setWidget, specOpts, specType, wh, type CanvasWidget, type NodeDef, type Slot, type Spec, type SubIO, type WfNode, type Workflow } from './doc';
 import { edit, useCanvas, type CanvasState } from './store';
-import { enter, groupMenu, ioMenu, nodeMenu } from './menus';
+import { enter, groupMenu, ioMenu, nodeMenu, toggleFlag } from './menus';
 import { definitions, ioSpec, promoted, type Promoted } from './subgraph';
 import { pickUpload, uploadFile } from './actions';
 import { CONTROL, Controlled, PlainField, SpecField } from './Widget';
@@ -68,7 +68,10 @@ function Progress({ id }: { id: number }) {
 }
 
 function Head({ n, title, missing }: { n: WfNode; title: string; missing?: boolean }) {
-  return <header className={s.head}>
+  const shut = !!n.flags?.collapsed;
+  return <header className={s.head} onDoubleClick={e => { if (!(e.target as Element).closest('button')) toggleFlag([n.id], 'collapsed'); }}>
+    <button type="button" className={`nodrag ${s.fold}`} data-shut={shut || undefined} aria-label={shut ? 'Expand' : 'Collapse'} title={shut ? 'Expand' : 'Collapse'}
+      onClick={() => toggleFlag([n.id], 'collapsed')} />
     <span className={s.title} title={n.type}>{title}</span>
     {missing && <span className="warn" title="This node is not installed">⚠</span>}
     {n.mode === MUTED && <span className={s.badge}>muted</span>}
@@ -97,6 +100,15 @@ function Frame({ n, extra, onFile, children }: { n: WfNode; selected?: boolean; 
       ...(high ? { properties: { ...n.properties, [TALL]: Math.round(p.height) } } : {}),
     });
   }, `size:${n.id}`);
+  const update = useUpdateNodeInternals();
+  useEffect(() => { update(String(n.id)); }, [shut, n.id, update]);  // its links' ends move with it
+  if (shut) return <div className={cls} style={{ ...style, width: undefined }}>
+    {Array.isArray(children) ? children.find(c => (c as { type?: unknown })?.type === Head) : children}
+    {(n.inputs ?? []).map(x => <Handle key={'i' + x.name} type="target" position={Position.Left} id={`in:${x.name}`} className={`${s.socket} ${s.shutSocket}`}
+      style={{ background: typeColor(x.type) }} isConnectable={false} />)}
+    {(n.outputs ?? []).map((x, i) => <Handle key={'o' + i} type="source" position={Position.Right} id={`out:${i}`} className={`${s.socket} ${s.shutSocket}`}
+      style={{ background: typeColor(x.type) }} isConnectable={false} />)}
+  </div>;
   return <div className={cls} style={style}
     onDragOver={onFile ? e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } } : undefined}
     onDrop={onFile ? e => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); onFile(f); } } : undefined}>

@@ -340,6 +340,21 @@ test("ComfyUI's canvas keys and gestures: collapse, pin, Alt+drag copies, a prom
   await page.getByRole('menu').getByText('Collapse', { exact: true }).click();
   await expect.poll(async () => (await save.boundingBox())!.height).toBeLessThan(tall / 2);
   await expect(save.getByLabel('collection')).toBeHidden();
+  // every link meets the collapsed node at its title's ends, on the node itself
+  const box = (await save.boundingBox())!;
+  for (const h of await save.locator('.react-flow__handle').all()) {
+    const hb = (await h.boundingBox())!;
+    expect(hb.y + hb.height / 2).toBeGreaterThan(box.y); expect(hb.y + hb.height / 2).toBeLessThan(box.y + box.height);
+    expect(Math.min(Math.abs(hb.x + hb.width / 2 - box.x), Math.abs(hb.x + hb.width / 2 - box.x - box.width))).toBeLessThan(8);
+  }
+  await save.getByRole('button', { name: 'Expand' }).click();   // the dot in its title, as in ComfyUI
+  await expect(save.getByLabel('collection')).toBeVisible();
+  await save.getByRole('button', { name: 'Collapse' }).click();
+  await expect(save.getByLabel('collection')).toBeHidden();
+  await save.locator('header span').first().dblclick();   // a double click on its title, too
+  await expect(save.getByLabel('collection')).toBeVisible();
+  await save.locator('header span').first().dblclick();
+  await expect(save.getByLabel('collection')).toBeHidden();
   const edges = await page.locator('.react-flow__edge').count();
   await save.click({ position: { x: 30, y: 10 } });
   await page.keyboard.press('Alt+c');

@@ -105,9 +105,12 @@
 .gate h2 { margin: 0; font-size: 20px; }
 .gate p { margin: 0; color: var(--cs-muted); line-height: 1.5; }
 
-/* a collapsed node: its title only. Its rows stay (unseen, without height), so its links keep their ends */
-.collapsed { padding-bottom: 0; }
+/* a collapsed node: its title only, as wide as its title; every link meets it at its left or right end */
+.collapsed { padding-bottom: 0; min-width: 120px; max-width: 320px; }
 .collapsed > .head { border-bottom: none; }
-.collapsed > :not(.head) { height: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; overflow: visible; }
-.collapsed > :not(.head) > :not(.socket), .collapsed > .row > span { visibility: hidden; height: 0; overflow: hidden; }
-.collapsed .socket { visibility: visible; top: -15px !important; }
+.shutSocket { top: 15px !important; }
+/* the dot at a title's start: collapse, expand */
+.fold { flex: none; width: 10px; height: 10px; padding: 0; border-radius: 50%; border: 1.5px solid #8d96a3; background: #8d96a3; cursor: pointer; }
+.fold[data-shut] { background: transparent; }
+.fold:hover { border-color: var(--cs-acc); background: var(--cs-acc); }
+
