@@ -157,12 +157,36 @@ def _from_db() -> tuple[list[Module], set[str]]:
     return [defined.module(c)], defined.disabled(c)
 
 
+_installed: dict[str, dict] = {}  # installed modules' manifests (installed.py), by id
+
+
+def _from_folder() -> tuple[list[Module], list[Type]]:
+    """The modules root installed (the data folder's modules/), once the database is open."""
+    global _installed
+    from .. import db
+    if db._path is None:
+        return [], []
+    from . import installed
+    mods, types, _installed = installed.load()
+    return mods, types
+
+
+def installed_modules() -> dict[str, dict]:
+    if _attrs is None:
+        load()
+    return dict(_installed)
+
+
 def load() -> None:
     """Every type and module there is (those switched off left out), each attribute checked against its type."""
     global _types, _modules, _attrs, _off, _every
     types = {t.id: t for t in _load(f"{__name__}.types", "TYPE")}
     extra, off = _from_db()
-    modules = sorted([*_load(f"{__name__}.modules", "MODULE"), *extra], key=lambda m: (not m.builtin, m.id))
+    theirs, their_types = _from_folder()
+    for t in their_types:
+        if isinstance(t, Type) and t.id not in types:  # a type of the app's stays the app's
+            types[t.id] = t
+    modules = sorted([*_load(f"{__name__}.modules", "MODULE"), *extra, *theirs], key=lambda m: (not m.builtin, m.id))
     _off = {m.id for m in modules if m.id in off and not m.required}
     every_ = modules
     modules = [m for m in modules if m.id not in _off]

@@ -5,12 +5,19 @@ import { client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import type { UiState } from '../../store/ui';
+import { loadPages } from './plugins';
 
 export type Attribute = components['schemas']['Attribute'];
 export type AttributeType = components['schemas']['AttributeType'];
 
 const KEY = ['attributes'];
-const load = () => ok(client.GET('/api/attributes'));
+/** The attributes, once the installed modules' page code has added their look. */
+const load = async () => {
+  const got = await ok(client.GET('/api/attributes'));
+  await loadPages(got.modules.filter(m => m.enabled && m.page).map(m => m.page!));
+  return got;
+};
+export const loadAll = load;
 export const useAttributes = () => useQuery({ queryKey: KEY, queryFn: load, staleTime: Infinity }).data?.attributes;
 /** As far as they are known (loaded once the page has asked). */
 export const known = () => queryClient.getQueryData<Awaited<ReturnType<typeof load>>>(KEY)?.attributes ?? [];

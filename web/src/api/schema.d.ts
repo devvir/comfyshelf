@@ -201,6 +201,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attributes/modules/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch
+         * @description A module's .zip fetched from a link root gives (https only), then installed.
+         */
+        post: operations["fetch_api_attributes_modules_fetch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attributes/modules/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install
+         * @description A module from its .zip (the request's body), root's to install: its code runs in the app.
+         */
+        post: operations["install_api_attributes_modules_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attributes/modules/{id}": {
         parameters: {
             query?: never;
@@ -214,6 +254,30 @@ export interface paths {
          * @description A module on or off (root); its attributes go with it, their values stay.
          */
         put: operations["switch_api_attributes_modules__id__put"];
+        post?: never;
+        /**
+         * Uninstall
+         * @description An installed module, removed (the values given to its attributes stay).
+         */
+        delete: operations["uninstall_api_attributes_modules__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attributes/modules/{id}/page.js": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page
+         * @description An installed module's page code.
+         */
+        get: operations["page_api_attributes_modules__id__page_js_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2217,10 +2281,22 @@ export interface components {
             enabled: boolean;
             /** Id */
             id: string;
+            /**
+             * Installed
+             * @default false
+             */
+            installed?: boolean;
             /** Label */
             label: string;
+            /** Page */
+            page?: string | null;
             /** Required */
             required: boolean;
+            /**
+             * Version
+             * @default
+             */
+            version?: string;
         };
         /** AttributeParam */
         AttributeParam: {
@@ -3133,6 +3209,11 @@ export interface components {
             recipes?: string[] | null;
             /** Workflows */
             workflows?: components["schemas"]["ShelfWorkflow"][] | null;
+        };
+        /** FetchIn */
+        FetchIn: {
+            /** Url */
+            url: string;
         };
         /** FileIn */
         FileIn: {
@@ -5168,6 +5249,59 @@ export interface operations {
             };
         };
     };
+    fetch_api_attributes_modules_fetch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FetchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Defined"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_api_attributes_modules_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Defined"];
+                };
+            };
+        };
+    };
     switch_api_attributes_modules__id__put: {
         parameters: {
             query?: never;
@@ -5190,6 +5324,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    uninstall_api_attributes_modules__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_api_attributes_modules__id__page_js_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from .. import attributes, db, users
 from .. import schemas as S
-from ..attributes import DefinitionError, defined
+from ..attributes import DefinitionError, defined, installed
 
 router = APIRouter()
 
@@ -34,12 +35,18 @@ def overview():
         d["show"] = {**d["show"], **mine.get(a.id, {})}
         d["custom"] = a.module == defined.CUSTOM
         out.append(d)
-    off = attributes.switched_off()
+    off, theirs = attributes.switched_off(), attributes.installed_modules()
     return {"attributes": out,
             "types": [{"id": t.id, "label": t.label, "value": t.value, "ranged": t.ranged, "needs": list(t.needs)} for t in attributes.all_types().values()],
             "definable": list(defined.TYPES),
-            "modules": [{"id": m.id, "label": m.label, "builtin": m.builtin, "required": m.required, "enabled": m.id not in off,
-                         "attributes": [a.id for a in m.attributes]} for m in attributes.every_module()]}
+            "modules": [_module(m, off, theirs) for m in attributes.every_module()]}
+
+
+def _module(m, off: set, theirs: dict) -> dict:
+    got = theirs.get(m.id)
+    return {"id": m.id, "label": m.label, "builtin": m.builtin, "required": m.required, "enabled": m.id not in off,
+            "attributes": [a.id for a in m.attributes], "installed": got is not None, "version": str((got or {}).get("version") or ""),
+            "page": f"/api/attributes/modules/{m.id}/page.js" if got and got.get("page") else None}
 
 
 class ValuesIn(BaseModel):
@@ -144,3 +151,60 @@ def switch(id: str, body: ModuleIn):
     attributes.reload()
     return {"ok": True}
 
+
+
+def _installed(data: bytes) -> dict:
+    try:
+        id = installed.install(data)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    attributes.reload()
+    if id not in attributes.installed_modules():
+        raise HTTPException(400, "The module was put in place, but its code failed to load: see the log.")
+    return {"id": id}
+
+
+@router.post("/api/attributes/modules/install", response_model=S.Defined)
+async def install(request: Request):
+    """A module from its .zip (the request's body), root's to install: its code runs in the app."""
+    _root()
+    return _installed(await request.body())
+
+
+class FetchIn(BaseModel):
+    url: str
+
+
+@router.post("/api/attributes/modules/fetch", response_model=S.Defined)
+def fetch(body: FetchIn):
+    """A module's .zip fetched from a link root gives (https only), then installed."""
+    import urllib.error
+    import urllib.request
+    _root()
+    if not body.url.startswith("https://"):
+        raise HTTPException(400, "A link starting with https://")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(body.url, headers={"User-Agent": "ComfyShelf"}), timeout=30) as r:
+            data = r.read(installed.MAX + 1)
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise HTTPException(502, f"The link did not answer: {getattr(e, 'reason', e)}") from None
+    return _installed(data)
+
+
+@router.delete("/api/attributes/modules/{id}", response_model=S.Ok)
+def uninstall(id: str):
+    """An installed module, removed (the values given to its attributes stay)."""
+    _root()
+    if not installed.remove(id):
+        raise HTTPException(404, "no such installed module")
+    attributes.reload()
+    return {"ok": True}
+
+
+@router.get("/api/attributes/modules/{id}/page.js")
+def page(id: str):
+    """An installed module's page code."""
+    p = installed.page(id)
+    if not p:
+        raise HTTPException(404, "no page code")
+    return FileResponse(p, media_type="text/javascript", headers={"Cache-Control": "no-cache"})

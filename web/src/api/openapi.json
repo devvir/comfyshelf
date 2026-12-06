@@ -259,13 +259,34 @@
       "title": "Id",
       "type": "string"
      },
+     "installed": {
+      "default": false,
+      "title": "Installed",
+      "type": "boolean"
+     },
      "label": {
       "title": "Label",
       "type": "string"
      },
+     "page": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
      "required": {
       "title": "Required",
       "type": "boolean"
+     },
+     "version": {
+      "default": "",
+      "title": "Version",
+      "type": "string"
      }
     },
     "required": [
@@ -3188,6 +3209,19 @@
      "models"
     ],
     "title": "FamilyWorkflows",
+    "type": "object"
+   },
+   "FetchIn": {
+    "properties": {
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "FetchIn",
     "type": "object"
    },
    "FileIn": {
@@ -9196,7 +9230,103 @@
     "summary": "Define"
    }
   },
+  "/api/attributes/modules/fetch": {
+   "post": {
+    "description": "A module's .zip fetched from a link root gives (https only), then installed.",
+    "operationId": "fetch_api_attributes_modules_fetch_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FetchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Defined"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Fetch"
+   }
+  },
+  "/api/attributes/modules/install": {
+   "post": {
+    "description": "A module from its .zip (the request's body), root's to install: its code runs in the app.",
+    "operationId": "install_api_attributes_modules_install_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Defined"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Install"
+   }
+  },
   "/api/attributes/modules/{id}": {
+   "delete": {
+    "description": "An installed module, removed (the values given to its attributes stay).",
+    "operationId": "uninstall_api_attributes_modules__id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Uninstall"
+   },
    "put": {
     "description": "A module on or off (root); its attributes go with it, their values stay.",
     "operationId": "switch_api_attributes_modules__id__put",
@@ -9244,6 +9374,44 @@
      }
     },
     "summary": "Switch"
+   }
+  },
+  "/api/attributes/modules/{id}/page.js": {
+   "get": {
+    "description": "An installed module's page code.",
+    "operationId": "page_api_attributes_modules__id__page_js_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Page"
    }
   },
   "/api/attributes/{id}": {

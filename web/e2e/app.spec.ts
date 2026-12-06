@@ -293,3 +293,35 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await page.getByRole('dialog', { name: 'Delete Style?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(settings.getByRole('cell', { name: 'Style', exact: true })).toHaveCount(0);
 });
+
+test('a module installed from a file: a new type with its own look, then removed', async ({ page }) => {
+  const { execSync } = await import('child_process');
+  const zip = execSync('cd ../examples/modules/palette && python3 -c "import io,zipfile,os,sys;b=io.BytesIO();z=zipfile.ZipFile(b,\'w\');[z.write(f) for f in os.listdir(\'.\')];z.close();sys.stdout.buffer.write(b.getvalue())"');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await settings.getByRole('button', { name: 'Install from a file...' }).click();
+  await (await chooser).setFiles({ name: 'palette.zip', mimeType: 'application/zip', buffer: zip });
+  await page.getByRole('dialog', { name: 'Install a module?' }).getByRole('button', { name: 'Install' }).click();
+  await expect(settings.getByRole('cell', { name: /^Palette/ }).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Main colour...').click();
+  const win = page.getByRole('dialog', { name: 'Main colour' });
+  await win.getByLabel('Main colour').fill('#aa3300');  // the module's editor: the browser's colour picker
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win).toHaveCount(0);
+  const swatch = page.getByRole('complementary').first().getByRole('button', { name: 'Main colour #aa3300' });  // the module's filter
+  await swatch.click();
+  await expect(cards(page)).toHaveCount(1);
+  await swatch.click();
+  await expect(page.getByText('28 images')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await settings.getByRole('row', { name: /Palette/ }).getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('dialog', { name: 'Remove Palette?' }).getByRole('button', { name: 'Remove' }).click();
+  await expect(settings.getByRole('cell', { name: /^Palette/ })).toHaveCount(0);
+});

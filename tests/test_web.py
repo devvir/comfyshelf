@@ -1475,3 +1475,46 @@ def test_attributes_of_ones_own():
         assert c.delete("/api/attributes/tags").status_code == 404  # a module's, not one's own
         assert db.connect().execute("SELECT COUNT(*) FROM attribute_values WHERE attr IN ('style', 'age')").fetchone()[0] == 0
         assert "style" not in c.get("/api/facets").json()["values"]
+
+
+def _module_zip(name: str, inside: bool = False) -> bytes:
+    """An example module (examples/modules/<name>) as a .zip, at the top or in one folder."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for f in (Path(__file__).parent.parent / "examples" / "modules" / name).iterdir():
+            z.write(f, f"{name}/{f.name}" if inside else f.name)
+    return buf.getvalue()
+
+
+def test_modules_installed_by_root():
+    """A module from a .zip: its attributes filter and are given like the app's own; a new type with its page code;
+    a bad .zip says why; removed, its attributes leave (their values stay)."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        c.post("/api/jobs/scan"); _wait(c)
+        post = lambda data: c.post("/api/attributes/modules/install", content=data, headers={"content-type": "application/zip"})
+        assert post(_module_zip("portrait")).json() == {"id": "portrait"}
+        assert post(_module_zip("palette", inside=True)).json() == {"id": "palette"}
+        assert post(b"nope").status_code == 400 and "zip" in post(b"nope").json()["detail"]
+        o = c.get("/api/attributes").json()
+        mods = {m["id"]: m for m in o["modules"]}
+        assert mods["portrait"]["installed"] and mods["portrait"]["version"] == "1.0" and mods["portrait"]["page"] is None
+        assert mods["palette"]["page"] == "/api/attributes/modules/palette/page.js" and "colour" in {t["id"] for t in o["types"]}
+        assert "export const ui" in c.get(mods["palette"]["page"]).text
+        one = c.get("/api/images", params={"limit": 1}).json()["items"][0]
+        assert c.put("/api/attributes/age/values", json={"images": [one["id"]], "value": "old"}).status_code == 200
+        assert c.put("/api/attributes/colour/values", json={"images": [one["id"]], "value": "red"}).status_code == 400  # its module's own check
+        assert c.put("/api/attributes/colour/values", json={"images": [one["id"]], "value": "#AA3300"}).status_code == 200
+        got = c.get("/api/images", params={"age": ["old"], "colour": ["#aa3300"]}).json()
+        assert got["total"] == 1 and got["items"][0]["attrs"]["colour"]["value"] == "#aa3300"
+        assert c.put("/api/attributes/modules/portrait", json={"enabled": False}).status_code == 200  # off: gone from the app, values kept
+        assert "age" not in c.get("/api/facets").json()["values"] and c.get("/api/attributes").json()["modules"][-1]
+        assert c.put("/api/attributes/modules/portrait", json={"enabled": True}).status_code == 200
+        assert c.get("/api/images", params={"age": ["old"]}).json()["total"] == 1
+        for m in ("portrait", "palette"):
+            assert c.delete(f"/api/attributes/modules/{m}").status_code == 200
+        assert c.delete("/api/attributes/modules/core_stars").status_code == 404  # the app's own: off at most
+        assert {"age", "colour"}.isdisjoint(a["id"] for a in c.get("/api/attributes").json()["attributes"])
+        db.connect().execute("DELETE FROM attribute_values WHERE attr IN ('age', 'sex', 'colour')"); db.connect().commit()

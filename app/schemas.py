@@ -1148,6 +1148,9 @@ class AttributeModule(Out):
     required: bool           # cannot be switched off
     enabled: bool
     attributes: list[str]
+    installed: bool = False  # root installed it (a .zip): it can be removed
+    version: str = ""
+    page: str | None = None  # its page code (types' and attributes' look), loaded by the page
 
 
 class Attributes(Out):

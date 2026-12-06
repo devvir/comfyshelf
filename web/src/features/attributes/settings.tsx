@@ -9,10 +9,9 @@ import { queryClient } from '../../api/queries';
 import type { SettingsPageDef } from '../../app/settingsPages';
 import { ask, Button, Check, Dropdown, FormRow, FormSection, Hint, IconButton, NumberField, Table, Tag, TagsField, TextField, toast, Toggle } from '../../ui';
 import { useAccess } from '../access/AccessGate';
-import type { Attribute } from './api';
+import { loadAll, type Attribute } from './api';
 
-const load = () => ok(client.GET('/api/attributes'));
-const useAll = () => useQuery({ queryKey: ['attributes'], queryFn: load, staleTime: Infinity }).data;
+const useAll = () => useQuery({ queryKey: ['attributes'], queryFn: loadAll, staleTime: Infinity }).data;
 const changed = () => { for (const k of ['attributes', 'facets', 'images', 'facet']) queryClient.invalidateQueries({ queryKey: [k] }); };
 const fail = (e: unknown) => toast(errorText(e));
 
@@ -25,14 +24,53 @@ function Modules() {
   const turn = async (id: string, enabled: boolean) => {
     try { await ok(client.PUT('/api/attributes/modules/{id}', { params: { path: { id } }, body: { enabled } })); changed(); } catch (e) { fail(e); }
   };
-  return <FormSection title="Modules"><FormRow full><Table>
-    <thead><tr><th>Module</th><th>Attributes</th><th>On</th></tr></thead>
+  const remove = async (id: string, label: string) => {
+    if (!await ask({ title: `Remove ${label}?`, message: `${label} and its attributes leave the app. Values already given to them stay, and come back if it is installed again.`, action: 'Remove', danger: true })) return;
+    try { await ok(client.DELETE('/api/attributes/modules/{id}', { params: { path: { id } } })); changed(); } catch (e) { fail(e); }
+  };
+  return <FormSection title="Modules"><FormRow full><Stack gap="sm"><Table>
+    <thead><tr><th>Module</th><th>Attributes</th><th>On</th><th></th></tr></thead>
     <tbody>{all.modules.map(m => <tr key={m.id}>
-      <td>{m.label}{m.builtin && <Tag>built in</Tag>}</td>
+      <td>{m.label}{m.builtin && <Tag>built in</Tag>}{m.installed && <Tag title="Installed: its code runs in the app">{m.version ? `v${m.version}` : 'installed'}</Tag>}</td>
       <td><Text size="sm" c="dimmed">{m.attributes.map(id => names.get(id) ?? id).join(', ') || 'none'}</Text></td>
       <td>{m.required ? <Text size="sm" c="dimmed" title="The app needs it">always</Text> : <Toggle label={`Use ${m.label}`} checked={m.enabled} onChange={v => turn(m.id, v)} />}</td>
+      <td>{m.installed && <Button size="compact-xs" tone="danger" onClick={() => remove(m.id, m.label)}>Remove</Button>}</td>
     </tr>)}</tbody>
-  </Table></FormRow></FormSection>;
+  </Table><Install /></Stack></FormRow></FormSection>;
+}
+
+/** A module from its .zip: a file, or a link. Its code runs in the app, so root is asked first. */
+function Install() {
+  const [url, setUrl] = useState(''), [busy, setBusy] = useState(false);
+  const sure = () => ask({ title: 'Install a module?', action: 'Install',
+    message: 'A module runs its own code in ComfyShelf, on the server and in the page. Install only modules from people you trust.' });
+  const done = (id: string) => { changed(); toast(`${id} installed`); };
+  const file = () => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = '.zip,application/zip';
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f || !await sure()) return;
+      setBusy(true);
+      try {
+        const r = await fetch('/api/attributes/modules/install', { method: 'POST', body: f, headers: { 'content-type': 'application/zip' } });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.detail ?? `${r.status}`);
+        done(j.id);
+      } catch (e) { fail(e); } finally { setBusy(false); }
+    };
+    input.click();
+  };
+  const link = async () => {
+    if (!await sure()) return;
+    setBusy(true);
+    try { done((await ok(client.POST('/api/attributes/modules/fetch', { body: { url: url.trim() } }))).id); setUrl(''); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  return <Group gap="sm" align="flex-start">
+    <Button onClick={file} loading={busy}>Install from a file...</Button>
+    <TextField w={320} placeholder="https://.../module.zip" value={url} onChange={setUrl} aria-label="Module link" />
+    <Button disabled={!url.trim().startsWith('https://')} loading={busy} onClick={link}>Install from the link</Button>
+  </Group>;
 }
 
 function Define({ types }: { types: string[] }) {
