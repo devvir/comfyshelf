@@ -76,8 +76,10 @@ def card_cols() -> str:
 
 
 def card(r, aliases: dict, prompt_aliases: dict) -> dict:
+    from . import attributes
     loras = json.loads(r["loras_json"] or "[]")
-    return {
+    attrs = {a.id: v for a in attributes.all() if a.hooks.read for v in [a.hooks.read(a, r)] if v is not None}
+    return {"attrs": attrs,
         "id": r["id"], "v": r["sha256"][:12], "thumb": db.media_url("thumb", r["id"], r["sha256"]), "file": db.media_url("file", r["id"], r["sha256"]),
         "path": rel(r["path"]), "width": r["width"], "height": r["height"],
         "model": r["model"], "model_alias": aliases.get(("model", r["model"])) if r["model"] else None,

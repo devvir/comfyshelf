@@ -105,6 +105,24 @@
     "title": "AliasRow",
     "type": "object"
    },
+   "AttrValue": {
+    "additionalProperties": false,
+    "properties": {
+     "own": {
+      "default": false,
+      "title": "Own",
+      "type": "boolean"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "title": "AttrValue",
+    "type": "object"
+   },
    "Attribute": {
     "additionalProperties": false,
     "properties": {
@@ -176,6 +194,10 @@
       ],
       "title": "Role"
      },
+     "settable": {
+      "title": "Settable",
+      "type": "boolean"
+     },
      "show": {
       "$ref": "#/components/schemas/AttributeShow"
      },
@@ -204,6 +226,7 @@
      "filter",
      "picks",
      "values",
+     "settable",
      "params"
     ],
     "title": "Attribute",
@@ -815,7 +838,16 @@
    },
    "Card": {
     "additionalProperties": false,
+    "description": "An image as the gallery lists it.",
     "properties": {
+     "attrs": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/AttrValue"
+      },
+      "default": {},
+      "title": "Attrs",
+      "type": "object"
+     },
      "auto": {
       "anyOf": [
        {
@@ -3925,6 +3957,14 @@
        }
       ],
       "title": "Aesthetic"
+     },
+     "attrs": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/AttrValue"
+      },
+      "default": {},
+      "title": "Attrs",
+      "type": "object"
      },
      "auto": {
       "anyOf": [
@@ -8185,6 +8225,44 @@
     "title": "ValidationError",
     "type": "object"
    },
+   "ValuesIn": {
+    "properties": {
+     "images": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Images",
+      "type": "array"
+     },
+     "inherit": {
+      "default": false,
+      "title": "Inherit",
+      "type": "boolean"
+     },
+     "jobs": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Jobs",
+      "type": "array"
+     },
+     "prompts": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Prompts",
+      "type": "array"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "title": "ValuesIn",
+    "type": "object"
+   },
    "VersionIn": {
     "properties": {
      "version": {
@@ -8916,6 +8994,56 @@
      }
     },
     "summary": "Overview"
+   }
+  },
+  "/api/attributes/{id}/values": {
+   "put": {
+    "description": "An attribute given to prompts, jobs' prompts or images (by its module's code).",
+    "operationId": "set_values_api_attributes__id__values_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ValuesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Values"
    }
   },
   "/api/auto/preview": {

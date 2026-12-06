@@ -170,12 +170,17 @@ test('two images compared: side by side, slider, difference; the other picked fr
 
 test('collection and tags: set on a prompt, filtered by collection and by tags (all or any)', async ({ page, request }) => {
   await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Collection & tags...').click();
-  const win = page.getByRole('dialog', { name: 'Collection & tags' });
+  await menu(page).getByText('Collection...').click();  // each attribute its own entry and window
+  let win = page.getByRole('dialog', { name: 'Collection' });
   await win.getByLabel('Collection').fill('outdoors/park');
-  for (const t of ['sunny', 'family']) { await win.getByLabel('Tags').pressSequentially(t); await page.keyboard.press('Enter'); }
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved')).toBeVisible();
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Tags...').click();
+  win = page.getByRole('dialog', { name: 'Tags' });
+  for (const t of ['sunny', 'family']) { await win.getByLabel('Tags').pressSequentially(t); await page.keyboard.press('Enter'); }
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win).toHaveCount(0);
   const side = page.getByRole('complementary').first();
   await side.getByLabel('Search collection').fill('park');
   await side.getByRole('option', { name: /^outdoors\/park/ }).click();

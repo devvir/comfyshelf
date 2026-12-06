@@ -4,7 +4,8 @@ import { setParam, useParam } from '../../../store/ui';
 import { Chip } from '../../gallery/FilterItems';
 import { clearSel } from '../../gallery/selection';
 import s from '../../gallery/Sidebar.module.css';
-import type { FilterProps, TypeUI } from '../ui';
+import { Dropdown } from '../../../ui';
+import type { EditorProps, FilterProps, TypeUI } from '../ui';
 
 export function Chips({ a, facet, head }: FilterProps & { head?: React.ReactNode }) {
   return <section>
@@ -30,4 +31,9 @@ function Choice(p: FilterProps) {
   return p.facet.items.length ? <Chips {...p} /> : null;  // until something has one of its values
 }
 
-export const ui: TypeUI = { type: 'choice', Filter: Choice };
+function Pick({ a, value, onChange }: EditorProps) {
+  const choices = Object.entries((a.options.choices ?? {}) as Record<string, string>);
+  return <Dropdown aria-label={a.label} value={value == null ? null : String(value)} onChange={onChange} data={choices.map(([v, l]) => ({ value: v, label: l }))} />;
+}
+
+export const ui: TypeUI = { type: 'choice', Filter: Choice, Editor: Pick, text: (v, a) => ((a.options.choices ?? {}) as Record<string, string>)[String(v)] ?? String(v ?? 'none') };

@@ -61,6 +61,8 @@ class Hooks:
     sort: Callable | None = None
     axis: Callable | None = None
     order: Callable | None = None   # order(attr, f) -> sql: the gallery sorted by it
+    read: Callable | None = None    # read(attr, row) -> {value, own} | None: an image's value, from its card's row
+    set: Callable | None = None     # set(attr, c, to, value, inherit): to = {prompts, images, jobs}; inherit: back to the prompt's
     params: tuple[Param, ...] = ()
     picks: bool = True           # its filter's values are picked: a list in the address, under its key (else only params)
     counts: tuple = ()
@@ -91,6 +93,7 @@ class Attribute:
         d = asdict(self)
         d.pop("hooks")
         return {**d, "key": self.key, "filter": self.hooks.where is not None, "picks": self.hooks.picks, "values": self.hooks.facet is not None,
+                "settable": self.hooks.set is not None,
                 "params": [{"name": p.name, "default": p.default, "narrows": p.narrows} for p in self.hooks.params]}
 
 

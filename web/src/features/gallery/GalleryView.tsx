@@ -1,6 +1,6 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
 import { compareWith } from '../compare/CompareWindow';
-import { editLabels } from '../labels/LabelsDialog';
+import { imageEntries } from '../attributes/Edit';
 import { useEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { narrowing } from '../attributes/api';
@@ -130,7 +130,7 @@ export function GalleryView() {
       {g.total > g.size && <div className={s.pager}><Pager total={g.total} size={g.size} /></div>}
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.length === 2 ? [{ label: 'Compare', run: () => compareWith(sel[0], sel[1]) }] : []),
-        { label: 'Collection & tags...', run: () => editLabels(sel) },
+        ...imageEntries(sel),
         ...(trash ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete permanently...', danger: true, run: () => destroyImages(sel) }]
           : [{ label: 'Delete...', danger: true, run: () => deleteImages(sel) }]),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),

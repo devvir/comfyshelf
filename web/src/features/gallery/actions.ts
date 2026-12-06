@@ -1,13 +1,13 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
 import { compareWith } from '../compare/CompareWindow';
-import { editLabels } from '../labels/LabelsDialog';
 import { client, ok } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { num, shortHash, stars } from '../../lib/format';
 import { known } from '../attributes/api';
+import { imageEntries } from '../attributes/Edit';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
 import { galleryItems } from './useGallery';
@@ -178,7 +178,7 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
   const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
   E.push(other ? { label: 'Compare these 2', title: 'Side by side, slider, difference', run: () => compareWith(it, other) }
     : { label: 'Compare with...', title: 'Pick the other: the same prompt first', run: () => compareWith(it) }, '-');
-  E.push({ label: 'Collection & tags...', run: () => editLabels(many ? sel : [it]) }, '-');
+  E.push(...imageEntries(many ? sel : [it]), '-');
   E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
     ...(it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },

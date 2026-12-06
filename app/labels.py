@@ -142,3 +142,31 @@ def overview(c: sqlite3.Connection, limit: int | None = 400) -> dict:
                          WHERE images.missing = 0 AND images.profile = ? GROUP BY lower(j.value) ORDER BY last DESC LIMIT ?""", (P, -1 if limit is None else limit)).fetchall()
     colls = c.execute(f"""SELECT {EFF_COLL} AS name, COUNT(*) AS n FROM images WHERE missing = 0 AND profile = ? GROUP BY name ORDER BY name""", (P,)).fetchall()
     return {"tags": [dict(r) for r in tags], "collections": [dict(r) for r in colls]}
+
+
+def apply(c: sqlite3.Connection, prompts: list[str], images: list[int], jobs: list[str], collection=..., tags=..., inherit=()) -> None:
+    """Collection and/or tags (... leaves one as it is) of prompts, of queued jobs' prompts (recorded now if not seen
+    yet), or of images (their own, over their prompt's; inherit: "collection", "tags" back to the prompt's). Images
+    whose collection changes are moved to it now."""
+    from . import users
+    if jobs:
+        from . import queue
+        prompts = sorted({*prompts, *queue.prompts_of(c, jobs)})
+    moved: list[int] = []
+    if prompts:
+        set_prompts(c, prompts, collection, tags)
+        if collection is not ...:
+            moved += [r[0] for r in c.execute(f"""SELECT id FROM images WHERE profile = ? AND prompt_hash IN ({','.join('?' * len(prompts))})
+                                                 AND {OWN_COLL} IS NULL""", [users.profile_id(), *prompts])]
+    if images:
+        inherit = tuple(x for x in inherit if x in ("collection", "tags"))
+        if collection is not ... and not clean_collection(collection):  # its own collection cleared: its prompt's again
+            collection, inherit = ..., (*inherit, "collection")
+        shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE profile = ? AND id IN ({','.join('?' * len(images))})", [users.profile_id(), *images])]
+        set_images(c, shas, collection, tags, inherit)
+        if collection is not ... or "collection" in inherit:
+            moved += images
+    c.commit()
+    if moved:
+        from . import context, mover, prefs
+        mover.move(prefs.sorted_dir(context.settings), context.settings.move_dirs, 0, log=lambda *_: None, ids=moved)

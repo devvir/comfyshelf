@@ -4,7 +4,7 @@ import { refresh } from '../../api/queries';
 import { ask, showMenu, toast, toastError } from '../../ui';
 import { session } from '../../store/session';
 import { openJob } from '../canvas/actions';
-import { editJobLabels } from '../labels/LabelsDialog';
+import { jobEntries } from '../attributes/Edit';
 
 export async function cancelTask(id: string | null | undefined) {
   if (!id) return toast('Nothing running');
@@ -14,10 +14,10 @@ export async function cancelTask(id: string | null | undefined) {
 
 /** The running task's menu; it acts on this task even if another starts meanwhile. */
 /** The running task's menu (inPanel: it's the side panel's already): what any job gets. */
-export function taskMenu(id: string | null, x: number, y: number, inPanel = false, alias: string | null = null) {
+export function taskMenu(id: string | null, x: number, y: number, inPanel = false) {
   if (!id) return showMenu(x, y, [{ h: 'Nothing running' }]);
   showMenu(x, y, [{ label: 'New task...', run: () => session().set({ gen: { task: id } }) },
-    { label: 'Collection & tags...', run: () => editJobLabels([id], alias) },
+    ...jobEntries([id]),
     { label: 'Open in canvas', run: () => openJob(id) },
     ...(inPanel ? [] : [{ label: 'Show in side panel', run: () => session().set({ detail: { kind: 'task', id } }) }]), '-',
     { label: 'Cancel this task', danger: true, run: () => cancelTask(id) }]);

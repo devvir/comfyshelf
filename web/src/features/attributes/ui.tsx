@@ -12,9 +12,23 @@ export interface FilterProps {
   F: Facets;
 }
 
+export interface EditorProps {
+  a: Attribute;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  /** The values it has now, for suggestions. */
+  known: string[];
+}
+
 export interface TypeUI {
   type: string;
   Filter?: ComponentType<FilterProps>;
+  /** Giving it a value: the field in its window. */
+  Editor?: ComponentType<EditorProps>;
+  /** A line under the field. */
+  hint?: string;
+  /** A value as text (side panel). */
+  text?: (v: unknown, a: Attribute) => string;
 }
 
 export interface ModuleUI {
@@ -32,4 +46,20 @@ const NONE = { items: [], total: 0 };
 export function FilterOf({ a, F }: { a: Attribute; F: Facets }) {
   const C = modules[a.module]?.filters?.[a.id] ?? types[a.type]?.Filter;
   return C ? <C a={a} facet={F.values[a.key] ?? NONE} F={F} /> : null;
+}
+
+/** The field that gives an attribute a value (its type's). */
+export function EditorOf(p: EditorProps) {
+  const C = types[p.a.type]?.Editor;
+  return C ? <C {...p} /> : null;
+}
+
+export const hintOf = (a: Attribute) => types[a.type]?.hint;
+
+/** A value as text: its type's way, else plain (a list joined; nothing: none). */
+export function textOf(a: Attribute, v: unknown): string {
+  const t = types[a.type]?.text;
+  if (t) return t(v, a);
+  if (Array.isArray(v)) return v.join(', ') || 'none';
+  return v == null || v === '' ? 'none' : String(v);
 }

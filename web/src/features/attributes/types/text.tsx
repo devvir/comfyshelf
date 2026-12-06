@@ -4,13 +4,14 @@
 import { useEffect, useState } from 'react';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useFacetValues } from '../../../api/queries';
+import { Suggest } from '../../../ui';
 import type { FacetItem } from '../../../api/types';
 import { num } from '../../../lib/format';
 import { seedsOk, tidySeeds } from '../../../lib/seeds';
 import { setParam, useParam, useUi } from '../../../store/ui';
 import { PickFilter, TextField, type PickOption } from '../../../ui';
 import { setSel } from '../../gallery/selection';
-import type { FilterProps, TypeUI } from '../ui';
+import type { EditorProps, FilterProps, TypeUI } from '../ui';
 
 const NONE: string[] = [];
 
@@ -36,4 +37,8 @@ export function Searched({ a, facet }: FilterProps) {
   </PickFilter>;
 }
 
-export const ui: TypeUI = { type: 'text', Filter: Searched };
+export function OneText({ a, value, onChange, known }: EditorProps) {
+  return <Suggest placeholder={String(a.options.default ?? '')} value={String(value ?? '')} onChange={onChange} data={known.filter(v => v !== a.options.default)} aria-label={a.label} />;
+}
+
+export const ui: TypeUI = { type: 'text', Filter: Searched, Editor: OneText };

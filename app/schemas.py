@@ -29,9 +29,15 @@ class Lora(Out):
     strength: float | None = None
 
 
+class AttrValue(Out):
+    value: Any
+    own: bool = False             # its own, over its prompt's (an attribute set on the prompt)
+
+
 class Card(Out):
-    trashed: float | None = None  # when it was deleted (in the trash)
     """An image as the gallery lists it."""
+    trashed: float | None = None  # when it was deleted (in the trash)
+    attrs: dict[str, AttrValue] = {}  # the values of attributes people give (app/attributes), by attribute id
     id: int
     v: str
     thumb: str
@@ -1122,6 +1128,7 @@ class Attribute(Out):
     filter: bool             # it narrows the gallery
     picks: bool              # its filter's picked values are a list under key in the address
     values: bool             # its values are listed (/api/facets), with their counts
+    settable: bool           # people can give it (PUT /api/attributes/{id}/values)
     params: list[AttributeParam]  # the other values its filter reads from the address
 
 

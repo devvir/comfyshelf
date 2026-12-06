@@ -10,7 +10,7 @@ import type { QueueData, QueueJob } from '../../api/types';
 import { at, dur } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { openJob } from '../canvas/actions';
-import { editJobLabels } from '../labels/LabelsDialog';
+import { JobButtons, jobEntries } from '../attributes/Edit';
 import { taskMenu } from '../preview/comfy';
 import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
@@ -43,7 +43,7 @@ function Details({ j }: { j: QueueJob }) {
     <div className="muted">{[j.family_label, j.denoise != null && j.denoise !== 1 && `denoise ${j.denoise}`, j.guidance != null && `guidance ${j.guidance}`,
       j.shift != null && `shift ${j.shift}`, j.source, j.id].filter(Boolean).join(' · ')}</div>
     <Group gap={6} mt={4}><Button size="compact-sm" onClick={() => session().set({ gen: { task: j.id } })}>New task...</Button>
-      <Button size="compact-sm" onClick={() => editJobLabels([j.id], j.prompt_alias)}>Collection & tags...</Button>
+      <JobButtons id={j.id} />
       <Button size="compact-sm" onClick={() => openJob(j.id)}>Open in canvas</Button></Group>
   </div>;
 }
@@ -51,7 +51,7 @@ function Details({ j }: { j: QueueJob }) {
 function Running({ j }: { j: QueueJob }) {
   const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && j.elapsed ? Math.min(99, 100 * j.elapsed / j.estimate) : 0;
   return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
-    onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false, j.prompt_alias); }}>
+    onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false); }}>
     <div className={s.runRow}>
       <b className="acc">Running</b><span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
       <span className={`muted ${s.ellipsis} ${s.runWhat}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
@@ -180,7 +180,7 @@ export function QueueView() {
       { label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-',
       { label: 'New task...', run: () => session().set({ gen: { task: j.id } }) },
       ...(n > 1 ? [{ label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }] : []),
-      { label: 'Collection & tags...', run: () => editJobLabels(selected(), j.prompt_alias) },
+      ...jobEntries(selected()),
       { label: 'Open in canvas', run: () => openJob(j.id) },
       { label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }]);
   };
@@ -265,7 +265,7 @@ export function QueueView() {
         { label: 'Top', title: 'Run first', run: () => move(selected(), 'top') }, { label: 'Up', run: () => move(selected(), 'up') },
         { label: 'Down', run: () => move(selected(), 'down') }, { label: 'Bottom', title: 'Run last', run: () => move(selected(), 'bottom') },
         ...(st.sel.size > 1 ? [{ label: 'New task...', run: () => session().set({ gen: { task: selected()[0], tasks: selected() } }) }] : []),
-        { label: 'Collection & tags...', run: () => editJobLabels(selected()) }, { label: 'Cancel', danger: true, run: () => cancel(selected()) },
+        ...jobEntries(selected()), { label: 'Cancel', danger: true, run: () => cancel(selected()) },
         { label: 'Clear selection', run: () => useSel.setState({ sel: new Set() }) }]} />}
     </TabView>
   );

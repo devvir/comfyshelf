@@ -1,5 +1,5 @@
 // The side panel: one image (its prompts and graph load only here), or the task running in ComfyUI.
-import { editLabels } from '../labels/LabelsDialog';
+import { AttributeRows } from '../attributes/Rows';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { client, ok } from '../../api/client';
@@ -101,9 +101,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     </Group>
     <Part id="prompt" title="Prompt" aside={d.prompt_alias || (d.prompt_hash ? '#' + d.prompt_hash.slice(0, 8) : '')}>
       {d.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={d.prompt_hash} />]]} />}
-      <KeyValues rows={[
-        ['collection', <Clickable key="c" link onClick={() => editLabels([d])} title={d.own_collection ? 'Its own' : "Its prompt's"}>{d.collection}{d.own_collection ? ' *' : ''}</Clickable>],
-        ['tags', <Clickable key="t" link onClick={() => editLabels([d])} title={d.own_tags ? 'Its own' : "Its prompt's"}>{d.tags?.join(', ') || 'none'}{d.own_tags ? ' *' : ''}</Clickable>]]} />
+      <AttributeRows d={d} onPrompt />
       <Prompts positive={d.positive || d.parse_error || '—'} negative={d.negative || '—'} />
       {d.prompt_hash && <Group gap={6} mt="sm">
         <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: [d.prompt_hash!] })}>Filter by this prompt</Button>

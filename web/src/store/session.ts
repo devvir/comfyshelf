@@ -21,7 +21,7 @@ interface Session {
   gen: GenSource | null;
   enhance: EnhanceRequest | null;
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)
-  labels: Card[] | { jobs: string[]; collection?: string | null; tags?: string[] } | null;  // images, or queued jobs, their collection and tags being set (features/labels)
+  edit: { attr: string; images?: Card[]; jobs?: string[] } | null;  // an attribute being given to images, or to queued jobs' prompts (features/attributes/Edit)
   settings: boolean;
   alias: AliasRequest | null;
   log: boolean;
@@ -33,7 +33,7 @@ interface Session {
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), anchor: null, current: null, detail: null, stack: null, stackZoom: null,
-  gen: null, enhance: null, compare: null, labels: null, settings: false, filters: false, selecting: false, alias: null, log: false,
+  gen: null, enhance: null, compare: null, edit: null, settings: false, filters: false, selecting: false, alias: null, log: false,
   preview: { open: false, closedByUser: false },
   set: p => set(p),
 }));

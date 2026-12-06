@@ -197,6 +197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attributes/{id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Values
+         * @description An attribute given to prompts, jobs' prompts or images (by its module's code).
+         */
+        put: operations["set_values_api_attributes__id__values_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auto/preview": {
         parameters: {
             query?: never;
@@ -2062,6 +2082,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** AttrValue */
+        AttrValue: {
+            /**
+             * Own
+             * @default false
+             */
+            own?: boolean;
+            /** Value */
+            value: unknown;
+        };
         /** Attribute */
         Attribute: {
             /** Filter */
@@ -2095,6 +2125,8 @@ export interface components {
             picks: boolean;
             /** Role */
             role: string | null;
+            /** Settable */
+            settable: boolean;
             show: components["schemas"]["AttributeShow"];
             /** Type */
             type: string;
@@ -2294,8 +2326,18 @@ export interface components {
             /** Prompt */
             prompt: boolean;
         };
-        /** Card */
+        /**
+         * Card
+         * @description An image as the gallery lists it.
+         */
         Card: {
+            /**
+             * Attrs
+             * @default {}
+             */
+            attrs?: {
+                [key: string]: components["schemas"]["AttrValue"];
+            };
             /** Auto */
             auto: number | null;
             /** Auto State */
@@ -3247,6 +3289,13 @@ export interface components {
         ImageDetail: {
             /** Aesthetic */
             aesthetic: number | null;
+            /**
+             * Attrs
+             * @default {}
+             */
+            attrs?: {
+                [key: string]: components["schemas"]["AttrValue"];
+            };
             /** Auto */
             auto: number | null;
             /** Auto Reason */
@@ -4491,6 +4540,31 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** ValuesIn */
+        ValuesIn: {
+            /**
+             * Images
+             * @default []
+             */
+            images?: number[];
+            /**
+             * Inherit
+             * @default false
+             */
+            inherit?: boolean;
+            /**
+             * Jobs
+             * @default []
+             */
+            jobs?: string[];
+            /**
+             * Prompts
+             * @default []
+             */
+            prompts?: string[];
+            /** Value */
+            value?: unknown;
+        };
         /** VersionIn */
         VersionIn: {
             /** Version */
@@ -4915,6 +4989,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Attributes"];
+                };
+            };
+        };
+    };
+    set_values_api_attributes__id__values_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValuesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

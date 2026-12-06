@@ -1253,6 +1253,14 @@ def test_collections_and_tags_on_prompts_and_images():
         assert c.put("/api/labels", json={"images": [a[0]["id"]], "collection": None}).status_code == 200  # cleared: its prompt's again
         assert (one()["collection"], one()["own_collection"]) == ("outdoors/old town", False)
         assert c.put("/api/labels", json={"tags": ["x"]}).status_code == 400
+        # the same through any attribute's route (app/attributes): its module gives it; a card carries the values
+        put = lambda attr, **body: c.put(f"/api/attributes/{attr}/values", json=body)
+        assert put("tags", images=[a[0]["id"]], value=["mine"]).status_code == 200
+        assert one()["attrs"]["tags"] == {"value": ["mine"], "own": True} and one()["attrs"]["collection"] == {"value": "outdoors/old town", "own": False}
+        assert put("tags", images=[a[0]["id"]], inherit=True).status_code == 200 and one()["attrs"]["tags"]["own"] is False
+        assert put("collection", prompts=[h1], value="outdoors/old town").status_code == 200
+        assert put("stars", images=[a[0]["id"]], value=3).status_code == 404  # not one given this way (yet)
+        assert put("tags", value=["x"]).status_code == 400  # to nothing
         c.put("/api/labels", json={"prompts": [h1, h2], "collection": None, "tags": []})
 
 
