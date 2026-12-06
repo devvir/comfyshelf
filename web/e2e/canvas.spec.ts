@@ -1,4 +1,5 @@
 // The canvas: workflows opened (from an image, from a file), edited, saved, run on the stand-in engine.
+import { readFileSync } from 'fs';
 import { expect, test, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -375,4 +376,29 @@ test("ComfyUI's canvas keys and gestures: collapse, pin, Alt+drag copies, a prom
   await page.keyboard.press('Control+ArrowDown');
   await page.keyboard.press('Control+ArrowDown');
   await expect(area).toHaveValue('a red car');
+});
+
+test("a group is held by its title: its body is the canvas's", async ({ page }) => {
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menu').getByText('From file...').click();
+  await (await chooser).setFiles({ name: 'two.json', mimeType: 'application/json', buffer: readFileSync('../templates/Basics/two_passes.json') });
+  const group = page.locator('.react-flow__node-group').first(), size = nodes(page).filter({ hasText: 'Size' }).first();
+  await expect(size).toBeVisible();
+  const g = (await group.boundingBox())!, at = (await size.boundingBox())!;
+  const spot: [number, number] = [g.x + 40, g.y + g.height - 30];   // inside the group, on no node
+  await page.mouse.click(...spot);
+  await expect(group).not.toHaveClass(/selected/);
+  await page.mouse.move(...spot); await page.mouse.down(); await page.mouse.move(spot[0] + 40, spot[1] - 30, { steps: 4 }); await page.mouse.up();
+  const moved = (await size.boundingBox())!, g2 = (await group.boundingBox())!;
+  expect(moved.x - at.x).toBeGreaterThan(30);                       // the canvas moved: the group and its nodes alike
+  expect(Math.abs((g2.x - g.x) - (moved.x - at.x))).toBeLessThan(2);
+  await page.mouse.click(g2.x + 60, g2.y + 6);                      // its title selects it...
+  await expect(group).toHaveClass(/selected/);
+  const t = (await group.boundingBox())!;
+  await page.mouse.move(t.x + 60, t.y + 6); await page.mouse.down(); await page.mouse.move(t.x + 80, t.y + 30, { steps: 4 }); await page.mouse.up();
+  const g3 = (await group.boundingBox())!, size3 = (await size.boundingBox())!;
+  expect(g3.x - t.x).toBeGreaterThan(10);                           // ...and moves it, its nodes with it
+  expect(Math.abs((size3.x - moved.x) - (g3.x - t.x))).toBeLessThan(3);
 });

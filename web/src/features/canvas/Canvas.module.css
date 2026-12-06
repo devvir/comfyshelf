@@ -51,6 +51,14 @@
 .group { border: 1px solid; border-radius: 6px; }
 .groupTitle { padding: 4px 10px; font-size: 18px; font-weight: 600; color: #e8ecf2; border-radius: 6px 6px 0 0; cursor: grab; }
 :global(.react-flow__node-group) { background: none !important; border: none !important; padding: 0 !important; box-shadow: none !important; }
+/* a group is held by its title (select, move, its menu) and its edges (resize), as in ComfyUI: its body is the
+   canvas's (drag there moves the canvas, a box selects, a double click adds a node) */
+:global(.react-flow__node-group) { pointer-events: none !important; }
+:global(.react-flow__node-group) .groupTitle, :global(.react-flow__node-group) :global(.react-flow__resize-control) { pointer-events: all; }
+.groupGrip { background: transparent !important; border-color: transparent !important; }
+.groupGrip:global(.line.left), .groupGrip:global(.line.right) { width: 10px !important; }
+.groupGrip:global(.line.top), .groupGrip:global(.line.bottom) { height: 10px !important; }
+.groupGrip:global(.handle) { width: 16px !important; height: 16px !important; }
 
 .found { margin-top: 10px; max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; }
 .foundRow { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 6px; }
@@ -70,7 +78,7 @@
 .tall > .widget:has(textarea) textarea { flex: 1; max-height: none !important; }
 .groupTitle { display: flex; align-items: center; gap: 6px; }
 .groupTitle > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.groupLine { border-color: var(--cs-acc) !important; }
+:global(.react-flow__node-group.selected) .group { outline: 2px solid var(--cs-acc); }
 .subgraphNode { border-style: double; border-width: 3px; }
 .ioNode { min-width: 150px; background: #161b23; border-style: dashed; }
 .crumbs { display: inline-flex; align-items: center; gap: 4px; color: var(--mantine-color-text); white-space: nowrap; }
