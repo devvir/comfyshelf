@@ -6,7 +6,7 @@ import { client, ok } from '../../api/client';
 import { refresh, useLabels } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { useSession } from '../../store/session';
-import { Button, Dialog, FormRow, Hint, Segmented, Suggest, TagsField, toast, toastError } from '../../ui';
+import { Button, Dialog, FormGrid, FormRow, Hint, Segmented, Suggest, TagsField, toast, toastError } from '../../ui';
 
 type Scope = 'prompt' | 'images';
 const close = () => useSession.getState().set({ labels: null });
@@ -37,6 +37,7 @@ export function LabelsDialog() {
   };
   const n = jobs ? jobs.jobs.length : its.length;
   return <Dialog opened onClose={close} title="Collection & tags" subtitle={jobs ? `${n} job${n === 1 ? '' : 's'}: their prompts` : `${n} image${n === 1 ? '' : 's'}`} size={560}>
+    <FormGrid>
     {!jobs && <FormRow label="For">
       <Segmented<Scope> data={[{ value: 'prompt', label: prompts.length > 1 ? `Their ${prompts.length} prompts` : 'Its prompt', disabled: !prompts.length },
         ['images', n === 1 ? 'This image' : 'These images']]} value={scope} onChange={setScope} />
@@ -47,6 +48,7 @@ export function LabelsDialog() {
     <FormRow label="Tags">
       <TagsField value={tags} onChange={setTags} data={data?.tags.map(t => t.name) ?? []} aria-label="Tags" />
     </FormRow>
+    </FormGrid>
     {scope === 'images' && own && <Hint mt="xs">Some have their own</Hint>}
     <Group justify="space-between" mt="md">
       {scope === 'images' && own ? <Button onClick={() => save({ inherit: ['collection', 'tags'] })}>Use the prompt's</Button> : <span />}
