@@ -150,6 +150,8 @@ def explorer_world() -> None:
             return real_pictures({"items": [pic(7), pic(8)]})
         if "/enums" in url:
             return {"ActiveBaseModel": ["SD 1.5", "SDXL 1.0", "Flux.1 D"]}
+        if "/model-versions/by-hash/" in url:  # every file here is Cafe Style's older version
+            return real_pictures({**cafe["modelVersions"][1], "modelId": 11, "model": {"name": "Cafe Style", "type": "LORA", "nsfw": False}})
         if "/api/v1/models/" in url:
             return real_pictures(models.get(url.rsplit("/", 1)[-1].split("?")[0], {}))
         found = [m for m in models.values() if "query=street" not in url or m is real]

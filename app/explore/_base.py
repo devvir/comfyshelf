@@ -19,6 +19,8 @@ class Site:
     bases: Callable[[], list[str]] | None = None                 # the base models to filter by, asked of the site
     hosts: Callable[[bool], tuple[str, ...]] = lambda adult: ()  # where its downloads come from
     rank: int = 50
+    identify: Callable[[], dict] | None = None                    # it knows the models here by asking a site: starts that (root's to start)
+    progress: Callable[[], dict] | None = None                    # and how far that is
 
 
 # ---------------------------------------------------------------- what is in the models folder already

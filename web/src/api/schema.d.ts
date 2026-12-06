@@ -629,6 +629,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/identify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Identifying */
+        get: operations["identifying_api_explore_identify_get"];
+        put?: never;
+        /**
+         * Identify
+         * @description Read every model file here and ask the site which model each is. Root starts it; it runs once at a time.
+         */
+        post: operations["identify_api_explore_identify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/explore/model": {
         parameters: {
             query?: never;
@@ -2492,12 +2513,16 @@ export interface components {
             creator: string;
             /** Downloads */
             downloads: number;
+            /** File */
+            file?: string | null;
             /** Id */
             id: string;
             /** Likes */
             likes: number;
             /** Name */
             name: string;
+            /** Note */
+            note?: string | null;
             /** Page */
             page: string;
             /** Preview */
@@ -2506,6 +2531,8 @@ export interface components {
             source: string;
             /** Type */
             type: string;
+            /** Version */
+            version?: string | null;
         };
         /** ExploreChoice */
         ExploreChoice: {
@@ -2568,6 +2595,8 @@ export interface components {
             description: string;
             /** Downloads */
             downloads: number;
+            /** File */
+            file?: string | null;
             /** Gated */
             gated: boolean;
             /** Id */
@@ -2576,6 +2605,8 @@ export interface components {
             likes: number;
             /** Name */
             name: string;
+            /** Note */
+            note?: string | null;
             /** Page */
             page: string;
             /** Preview */
@@ -2586,6 +2617,8 @@ export interface components {
             tags: string[];
             /** Type */
             type: string;
+            /** Version */
+            version?: string | null;
             /** Versions */
             versions: components["schemas"]["ExploreVersion"][];
         };
@@ -2595,6 +2628,11 @@ export interface components {
             adult: boolean;
             /** Can Download */
             can_download: boolean;
+            /**
+             * Can Identify
+             * @default false
+             */
+            can_identify?: boolean;
             /** Sites */
             sites: components["schemas"]["ExploreSite"][];
         };
@@ -2619,6 +2657,24 @@ export interface components {
             /** Width */
             width: number | null;
         };
+        /**
+         * ExploreProgress
+         * @description Identifying the models here: reading each file, asking the site.
+         */
+        ExploreProgress: {
+            /** Current */
+            current: string;
+            /** Done */
+            done: number;
+            /** Error */
+            error: string | null;
+            /** Found */
+            found: number;
+            /** Running */
+            running: boolean;
+            /** Total */
+            total: number;
+        };
         /** ExploreSite */
         ExploreSite: {
             /** Bases */
@@ -2627,6 +2683,11 @@ export interface components {
             examples: boolean;
             /** Id */
             id: string;
+            /**
+             * Identify
+             * @default false
+             */
+            identify?: boolean;
             /** Label */
             label: string;
             /** Periods */
@@ -3388,6 +3449,8 @@ export interface components {
             source?: string | null;
             /** Used By */
             used_by?: string[] | null;
+            /** Words */
+            words?: string[] | null;
         };
         /** ModelFileChoice */
         ModelFileChoice: {
@@ -5344,6 +5407,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExplorePicture"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    identifying_api_explore_identify_get: {
+        parameters: {
+            query: {
+                source: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreProgress"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    identify_api_explore_identify_post: {
+        parameters: {
+            query: {
+                source: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreProgress"];
                 };
             };
             /** @description Validation Error */

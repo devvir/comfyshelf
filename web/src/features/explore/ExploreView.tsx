@@ -1,25 +1,43 @@
 // The Explore tab: models at Civitai and Hugging Face, browsed like the gallery. A site, a search and its filters
 // in the toolbar; cards with a picture (or the name, where the site has none); a card opens the model (ModelDialog).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { errorText } from '../../api/client';
-import { Button, Dropdown, Notice, Segmented, TextField, usePhone } from '../../ui';
+import { ask as confirm, Button, Dropdown, Notice, Segmented, Tag, TextField, toast, usePhone } from '../../ui';
 import { TabView } from '../../ui/templates';
-import { count, useDownloads, useModels, useOptions, type Ask, type Card } from './api';
+import { queryClient } from '../../api/queries';
+import { count, identify, useDownloads, useIdentify, useModels, useOptions, type Ask, type Card } from './api';
 import { Downloads } from './Downloads';
 import { ModelDialog } from './ModelDialog';
 import s from './Explore.module.css';
 
+/** The models here, identified at a site: root starts it, and sees how far it is. */
+function Identify({ source }: { source: string }) {
+  const { data: st } = useIdentify(source, true);
+  const was = useRef(false);
+  useEffect(() => {  // it finished: the cards say what was found
+    if (was.current && st && !st.running) { queryClient.invalidateQueries({ queryKey: ['explore-models'] }); toast(st.error || `${st.found} of ${st.total} identified`); }
+    was.current = !!st?.running;
+  }, [st]);
+  const start = async () => {
+    if (!await confirm({ title: 'Identify your models?', action: 'Identify',
+      message: 'ComfyShelf reads every file in the models folder and asks Civitai which model each file is. Only a fingerprint of each file is sent. Reading large files takes a few minutes.' })) return;
+    identify(source).catch(e => toast(errorText(e)));
+  };
+  return <Button size="compact-sm" onClick={start} loading={st?.running} title={st?.running ? `${st.done} of ${st.total}` : 'Ask Civitai'}>Identify</Button>;
+}
+
 function ModelCard({ m, onOpen }: { m: Card; onOpen: () => void }) {
   const [gone, setGone] = useState(false);  // the site's picture did not load: the name instead
   const pic = m.preview && !gone;
-  return <button type="button" className={s.card} onClick={onOpen} title={m.name}>
+  return <button type="button" className={s.card} onClick={onOpen} title={m.file ?? m.name} disabled={!m.id}>
     <span className={s.pic} data-empty={!pic || undefined}>
       {pic ? <img src={m.preview!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setGone(true)} /> : <span className={s.noPic}>{m.name}</span>}
       {m.type && <span className={s.kind}>{m.type}</span>}
+      {m.note && <span className={s.note}><Tag tone={m.note === 'Update' ? 'warn' : undefined}>{m.note}</Tag></span>}
     </span>
     <span className={s.name}>{m.name}</span>
-    <span className={s.sub}>{[m.base, m.creator].filter(Boolean).join(' · ')}<span className={s.gap} />{m.downloads ? `↓ ${count(m.downloads)}` : ''}</span>
+    <span className={s.sub}>{[m.base, m.version ?? m.creator].filter(Boolean).join(' · ')}<span className={s.gap} />{m.downloads ? `↓ ${count(m.downloads)}` : ''}</span>
   </button>;
 }
 
@@ -50,13 +68,14 @@ export function ExploreView() {
     {site && pick(site.sorts, ask.sort, v => set({ sort: v }), 'Sort')}
     {site && !ask.q && pick(site.periods, ask.period || 'Month', v => set({ period: v }), 'Period', 120)}
     <span className={s.gap} />
+    {site?.identify && opt?.can_identify && <Identify source={site.id} />}
     {opt?.can_download && <Downloads list={downloads.data ?? []} />}
   </>}>
     {models.error ? <Notice>{errorText(models.error)}</Notice>
       : models.isLoading ? <Text c="dimmed">Loading…</Text>
         : items.length === 0 ? <Text c="dimmed">No models match.</Text>
           : <>
-            <div className={s.grid}>{items.map(m => <ModelCard key={`${m.source}:${m.id}`} m={m} onOpen={() => setOpen(m)} />)}</div>
+            <div className={s.grid}>{items.map(m => <ModelCard key={`${m.source}:${m.id}:${m.file ?? ""}`} m={m} onOpen={() => setOpen(m)} />)}</div>
             <Group justify="center" my="lg">
               {models.hasNextPage ? <Button onClick={() => models.fetchNextPage()} loading={models.isFetchingNextPage}>More</Button> : <Text size="sm" c="dimmed">That is all.</Text>}
             </Group>

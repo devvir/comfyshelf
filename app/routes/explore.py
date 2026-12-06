@@ -46,8 +46,8 @@ def options():
     """The sites, what each can be filtered by, and what this user may do."""
     pair = lambda xs: [{"value": v, "label": l} for v, l in xs]
     return {"sites": [{"id": s.id, "label": s.label, "types": pair(s.types), "sorts": pair(s.sorts), "periods": pair(s.periods),
-                       "bases": _bases(s), "examples": s.examples is not None} for s in explore.ALL],
-            "adult": _adult(), "can_download": users.may_download()}
+                       "bases": _bases(s), "examples": s.examples is not None, "identify": s.identify is not None} for s in explore.ALL],
+            "adult": _adult(), "can_download": users.may_download(), "can_identify": users.is_root()}
 
 
 def _bases(s: explore.Site) -> list[str]:
@@ -75,6 +75,26 @@ def examples(source: str, version: str):
     if not s.examples:
         return []
     return _ask(lambda: s.examples(version, adult=_adult()))
+
+
+def _identifier(source: str):
+    s = _site(source)
+    if not s.identify:
+        raise HTTPException(404, "nothing to identify there")
+    if not users.is_root():
+        raise HTTPException(403, "Identifying the models is root's.")
+    return s
+
+
+@router.post("/api/explore/identify", response_model=S.ExploreProgress)
+def identify(source: str):
+    """Read every model file here and ask the site which model each is. Root starts it; it runs once at a time."""
+    return _identifier(source).identify()
+
+
+@router.get("/api/explore/identify", response_model=S.ExploreProgress)
+def identifying(source: str):
+    return _identifier(source).progress()
 
 
 class DownloadIn(BaseModel):

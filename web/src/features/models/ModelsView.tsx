@@ -6,7 +6,7 @@ import { refresh, useModels } from '../../api/queries';
 import type { ModelFile } from '../../api/types';
 import { baseName } from '../../lib/format';
 import { useUi } from '../../store/ui';
-import { Accordion, Dropdown, InlineEdit, Notice, Segmented, TabView, Table, tableText, toast, toastError } from '../../ui';
+import { Accordion, CopyWords, Dropdown, InlineEdit, Notice, Segmented, TabView, Table, tableText, toast, toastError } from '../../ui';
 import { NoteInput } from '../names/NoteInput';
 
 function Alias({ kind, r }: { kind: string; r: ModelFile }) {
@@ -20,7 +20,7 @@ function FamilyPick({ r, fams }: { r: ModelFile; fams: Record<string, string> })
     onChange={async v => { try { await ok(client.PUT('/api/models/family', { body: { file: r.file, family: v || null } })); toast('Family set'); refresh.models(); } catch (e) { toastError(e); } }} />;
 }
 
-const COLS: Record<string, string[]> = { denoisers: ['', '140px', '230px', '80px', '220px', '25%'], loras: ['', '230px', '80px', '220px', '30%'], others: ['', '30%', '220px', '30%'] };
+const COLS: Record<string, string[]> = { denoisers: ['', '140px', '230px', '80px', '220px', '25%'], loras: ['', '200px', '70px', '20%', '180px', '16%'], others: ['', '30%', '220px', '30%'] };
 
 export function ModelsView() {
   const sub = useUi(u => u.modelsTab), open = useUi(u => u.openGroups), set = useUi(u => u.set);
@@ -30,7 +30,7 @@ export function ModelsView() {
   const groups = !m ? [] : sub === 'others'
     ? m.others.map(g => ({ key: g.kind, label: g.label, files: g.files, kind: g.kind }))
     : (den ? m.denoisers : m.loras).map(g => ({ key: g.key || '?', label: g.label, files: g.files, kind: den ? 'model' : 'lora' }));
-  const head = sub === 'others' ? ['File', 'Used by', 'Short name', 'Note'] : ['File', ...(den ? ['Kind'] : []), 'Family', 'Images', 'Short name', 'Note'];
+  const head = sub === 'others' ? ['File', 'Used by', 'Short name', 'Note'] : ['File', ...(den ? ['Kind'] : []), 'Family', 'Images', ...(den ? [] : ['Trigger words']), 'Short name', 'Note'];
   return <TabView tools={<>
     <Segmented size="sm" value={sub} onChange={v => set({ modelsTab: v })} data={[['denoisers', 'Denoisers'], ['loras', 'LoRAs'], ['others', 'Others']]} />
     <Text size="sm">Short name: used in folder names</Text></>}>
@@ -46,7 +46,8 @@ export function ModelsView() {
             <tbody>{g.files.map(r => <tr key={r.file}>
               <td className="mono" title={r.file}>{sub === 'others' ? r.file : baseName(r.file)}{sub !== 'others' && r.file !== baseName(r.file) && <div className={tableText.folder}>{r.file.slice(0, -baseName(r.file).length)}</div>}</td>
               {sub === 'others' ? <td className={tableText.prompt}>{r.used_by?.join(', ') || <span className="muted">—</span>}</td> : <>
-                {den && <td className="mono">{r.kind}</td>}<td><FamilyPick r={r} fams={fams} /></td><td className="mono">{r.images}</td></>}
+                {den && <td className="mono">{r.kind}</td>}<td><FamilyPick r={r} fams={fams} /></td><td className="mono">{r.images}</td>
+                {!den && <td>{r.words?.length ? <CopyWords words={r.words} what="Trigger word" /> : <span className="muted">—</span>}</td>}</>}
               <td><Alias kind={g.kind} r={r} /></td><td><NoteInput kind={g.kind} name={r.short} note={r.note} /></td>
             </tr>)}</tbody></Table>
         </Accordion.Panel>

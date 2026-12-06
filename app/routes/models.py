@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 
 from .. import comfy, context, db, families, shelf, users
+from ..explore import mine
 from ..comfymeta import strip_ext
 
 from .. import schemas as S
@@ -48,11 +49,12 @@ def models():
         fam, src = shelf.family_source(f, over, known)
         den.append({"file": f, "kind": shelf.KIND_LABEL[kind], "loader": cls, "family": fam, "source": src, "images": used.get(f, 0),
                     "short": strip_ext(f), "alias": al.get(("model", strip_ext(f)), ""), "note": notes.get(("model", strip_ext(f)), "")})
-    lo = []
+    lo, words = [], mine.words()
     for f in loras:
         fam, src = shelf.family_source(f, over, {})
         lo.append({"file": f, "family": fam, "source": src, "images": lora_used.get(strip_ext(f), 0),
-                   "short": strip_ext(f), "alias": al.get(("lora", strip_ext(f)), ""), "note": notes.get(("lora", strip_ext(f)), "")})
+                   "short": strip_ext(f), "alias": al.get(("lora", strip_ext(f)), ""), "note": notes.get(("lora", strip_ext(f)), ""),
+                   "words": words.get(f.replace("\\", "/").rsplit("/", 1)[-1])})
     # which shelf workflows use each VAE / text encoder
     by: dict[str, list[str]] = {}
     for fam in families.FAMILIES:

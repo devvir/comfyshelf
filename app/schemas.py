@@ -643,6 +643,7 @@ class ModelFile(Out):
     source: str | None = None
     images: int | None = None
     used_by: list[str] | None = None
+    words: list[str] | None = None  # a LoRA's trigger words, once its file was identified (Explore > Installed)
 
 
 class FamilyFiles(Out):
@@ -998,12 +999,14 @@ class ExploreSite(Out):
     periods: list[ExploreChoice]
     bases: list[str]
     examples: bool           # it has pictures people made with a version
+    identify: bool = False   # it knows the models here by asking a site (root starts that)
 
 
 class ExploreOptions(Out):
     sites: list[ExploreSite]
     adult: bool              # adult content is shown (a setting, root's)
     can_download: bool       # this user may download models
+    can_identify: bool = False  # this user may have the models here identified (root)
 
 
 class ExploreCard(Out):
@@ -1018,6 +1021,19 @@ class ExploreCard(Out):
     preview: str | None      # a picture's address at the site, or none (the card shows the name)
     adult: bool
     page: str                # the model's page at the site
+    version: str | None = None  # a model that is here: the version it is
+    note: str | None = None     # and what to know about it: "Update", "Not at Civitai"
+    file: str | None = None     # and its file in the models folder
+
+
+class ExploreProgress(Out):
+    """Identifying the models here: reading each file, asking the site."""
+    running: bool
+    done: int
+    total: int
+    current: str
+    error: str | None
+    found: int
 
 
 class ExplorePage(Out):

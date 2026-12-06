@@ -58,6 +58,20 @@ test("a picture's making, into a new task", async ({ page }) => {
   await expect(page.getByText('a quiet cafe, morning light').first()).toBeVisible();
 });
 
+test('the models here, identified', async ({ page }) => {
+  await page.getByText('Installed', { exact: true }).click();
+  const file = page.getByTitle('loras/cafe_style_v1.safetensors');
+  await expect(file).toBeDisabled();  // not known yet: a name, nothing to open
+  await page.getByRole('button', { name: 'Identify' }).click();
+  const sure = page.getByRole('dialog', { name: 'Identify your models?' });
+  await expect(sure).toContainText('Only a fingerprint of each file is sent.');
+  await sure.getByRole('button', { name: 'Identify' }).click();
+  await expect(file).toContainText('Cafe Style', { timeout: 10_000 });
+  await expect(file).toContainText('Update');  // the site has a newer version
+  await file.click();
+  await expect(page.getByRole('dialog', { name: 'Cafe Style' }).getByText('cafestyle')).toBeVisible();
+});
+
 test('the other site', async ({ page }) => {
   await page.getByText('Hugging Face', { exact: true }).click();
   await page.getByTitle('flux-dev').click();

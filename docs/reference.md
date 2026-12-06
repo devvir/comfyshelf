@@ -191,6 +191,12 @@ folder is marked Installed. The Downloads button in the toolbar lists what is on
 | A user | When root turned on Downloads for them (Settings > Users) |
 | The guest | Never |
 
+**Installed** lists the models in your models folder. Root can press Identify: ComfyShelf reads each file and asks
+Civitai which model has that fingerprint. Only the fingerprint is sent. An identified model shows its picture, its
+version and an Update mark when Civitai has a newer version. Its card opens the model, where the newer file can be
+downloaded. A file Civitai does not know stays listed by its name. Identified LoRAs also show their trigger words
+in Tools > Models.
+
 Some files need an account at the site. Put the site's token in Settings > ComfyUI; both sites give one for free.
 
 Adult content is hidden. Root can show it (Settings > ComfyUI > Explore), and Civitai's adult models then come from

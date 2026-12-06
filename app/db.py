@@ -179,6 +179,17 @@ CREATE TABLE IF NOT EXISTS user_profiles (   -- shared spaces a user may use (ro
   profile_id  INTEGER NOT NULL,
   PRIMARY KEY (user_id, profile_id)
 );
+CREATE TABLE IF NOT EXISTS model_files (   -- the models folder's files, by content (explore/mine.py)
+  path    TEXT PRIMARY KEY,   -- in the models folder
+  size    INTEGER NOT NULL,
+  mtime   REAL NOT NULL,
+  sha256  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS model_info (   -- what a model site said about a file's content
+  sha256   TEXT PRIMARY KEY,
+  info     TEXT,              -- JSON: the model, its version, trigger words, pictures; NULL: the site does not know it
+  checked  REAL NOT NULL
+);
 """
 
 DEFAULT_ALIASES = [
@@ -313,7 +324,7 @@ def _m6_profiles(c: sqlite3.Connection) -> None:
     if "user" not in {r[1] for r in c.execute("PRAGMA table_info(queue)")}:
         c.execute("ALTER TABLE queue ADD COLUMN user INTEGER")
     c.executescript(SCHEMA[SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_images_profile"):SCHEMA.index("-- the gallery's pages")])
-    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS users ("):])
+    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS users ("):SCHEMA.index("CREATE TABLE IF NOT EXISTS model_files (")])
 
 
 def _m7_labels_per_space(c: sqlite3.Connection) -> None:
@@ -342,7 +353,12 @@ def _m8_downloads(c: sqlite3.Connection) -> None:
         c.execute("ALTER TABLE users ADD COLUMN can_download INTEGER NOT NULL DEFAULT 0")
 
 
-MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads]
+def _m9_model_info(c: sqlite3.Connection) -> None:
+    """The models folder's files by content, and what a model site said about them."""
+    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS model_files ("):])
+
+
+MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

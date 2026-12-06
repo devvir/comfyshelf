@@ -39,6 +39,15 @@ export const useDownloads = (on: boolean) => useQuery({
   refetchInterval: q => (q.state.data || []).some(d => d.state === 'queued' || d.state === 'downloading') ? 1000 : false,
 });
 
+/** Identifying the models here (root): how far it is, asked every second while it runs. */
+export const useIdentify = (source: string, on: boolean) => useQuery({
+  queryKey: ['explore-identify', source], enabled: on, queryFn: () => ok(client.GET('/api/explore/identify', { params: { query: { source } } })),
+  refetchInterval: q => q.state.data?.running ? 1000 : false,
+});
+export async function identify(source: string) {
+  queryClient.setQueryData(['explore-identify', source], await ok(client.POST('/api/explore/identify', { params: { query: { source } } })));
+}
+
 export async function download(f: ModelFile, folder: string) {
   await ok(client.POST('/api/explore/downloads', { body: { url: f.url, folder, filename: f.name } }));
   await queryClient.invalidateQueries({ queryKey: ['explore-downloads'] });

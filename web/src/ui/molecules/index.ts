@@ -9,3 +9,4 @@ export { ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, StarRatin
 export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, DownloadLink, MissingNotice, KeyValues,
   type Needed, type KeyValue } from './Actions';
 export { PopoverButton } from './PopoverButton';
+export { CopyWords } from './CopyWords';

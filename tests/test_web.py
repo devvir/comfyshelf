@@ -1190,6 +1190,9 @@ def test_explorer(monkeypatch):
         asked.append(url)
         if "/api/v1/images" in url:
             return {"items": CIVITAI_MODELS["items"][0]["modelVersions"][0]["images"]}
+        if "/model-versions/by-hash/" in url:  # the file here is the model's older version
+            return {"id": 110, "modelId": 11, "name": "v1", "baseModel": "SD 1.5", "trainedWords": ["cafe"], "model": {"name": "Cafe Style", "type": "LORA", "nsfw": False},
+                    "images": CIVITAI_MODELS["items"][0]["modelVersions"][0]["images"]}
         if "/api/v1/models/11" in url:
             return CIVITAI_MODELS["items"][0]
         if "/enums" in url:
@@ -1218,7 +1221,7 @@ def test_explorer(monkeypatch):
     try:
         with TestClient(web.app) as c:
             o = c.get("/api/explore/options").json()
-            assert [s["id"] for s in o["sites"]] == ["civitai", "huggingface"] and o["can_download"] and not o["adult"]
+            assert [s["id"] for s in o["sites"]] == ["civitai", "huggingface", "mine"] and o["can_download"] and not o["adult"]
             assert o["sites"][0]["bases"] == ["SDXL 1.0", "Flux.1 D"] and o["sites"][0]["examples"] and not o["sites"][1]["examples"]
             page = c.get("/api/explore/models", params={"source": "civitai", "q": "cafe", "type": "LORA", "base": "SDXL 1.0"}).json()
             assert "civitai.com/api/v1/models?" in asked[-1] and "nsfw=false" in asked[-1] and "query=cafe" in asked[-1] and "baseModels=SDXL+1.0" in asked[-1]
@@ -1238,6 +1241,30 @@ def test_explorer(monkeypatch):
             hm = c.get("/api/explore/model", params={"source": "huggingface", "id": "black/flux-dev"}).json()
             assert hm["gated"] and hm["versions"][0]["words"] == ["TOK"]
             assert [(f["name"], f["folder"], f["size"]) for f in hm["versions"][0]["files"]] == [("flux1-dev.safetensors", "diffusion_models", 100), ("ae.safetensors", "vae", 50)]
+            # Installed: the models here, identified at Civitai by their content (root starts it), with a newer version marked
+            mine = c.get("/api/explore/models", params={"source": "mine"}).json()["items"]
+            assert [(m["source"], m["name"], m["type"]) for m in mine] == [("mine", "Cafe_Style_v2.safetensors", "loras")]
+            from app.explore import mine as mine_mod
+            assert c.post("/api/explore/identify", params={"source": "civitai"}).status_code == 404
+            assert c.post("/api/explore/identify", params={"source": "mine"}).json()["running"] is True
+            for _ in range(100):
+                st = c.get("/api/explore/identify", params={"source": "mine"}).json()
+                if not st["running"]:
+                    break
+                time.sleep(0.05)
+            assert (st["done"], st["total"], st["found"], st["error"]) == (1, 1, 1, None)
+            sha = "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"  # of b"x"
+            assert any(f"/model-versions/by-hash/{sha.upper()}" in u for u in asked)
+            card = c.get("/api/explore/models", params={"source": "mine"}).json()["items"][0]
+            assert (card["source"], card["id"], card["name"], card["version"], card["note"], card["file"]) == ("civitai", "11", "Cafe Style", "v1", "Update", "loras/Cafe_Style_v2.safetensors")
+            assert mine_mod.words() == {"Cafe_Style_v2.safetensors": ["cafe"]}
+            n = len(asked)
+            c.post("/api/explore/identify", params={"source": "mine"})  # again: nothing read or asked twice within a day
+            for _ in range(100):
+                if not c.get("/api/explore/identify", params={"source": "mine"}).json()["running"]:
+                    break
+                time.sleep(0.05)
+            assert len(asked) == n
             # adult content: root's setting; civitai.red is asked then
             assert c.put("/api/prefs", json={"key": "comfy.explore.adult", "value": True}).status_code == 200
             page = c.get("/api/explore/models", params={"source": "civitai"}).json()

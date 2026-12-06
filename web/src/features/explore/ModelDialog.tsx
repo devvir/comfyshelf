@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { errorText } from '../../api/client';
-import { Button, Dialog, Dropdown, Hint, Link, Notice, ProgressBar, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
+import { Button, CopyWords, Dialog, Dropdown, Hint, Link, Notice, ProgressBar, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
 import { count, download, fillFrom, size, useExamples, useModel, type Card, type Download, type ModelFile, type Picture } from './api';
 import { active } from './Downloads';
 import { session } from '../../store/session';
@@ -59,7 +59,7 @@ export function ModelDialog({ card, site, canDownload, downloads, examples, onCl
 
       {v.words.length > 0 && <>
         <SectionTitle>Trigger words</SectionTitle>
-        <Group gap={6} wrap="wrap">{v.words.map(w => <button key={w} type="button" className={s.word} title="Copy" onClick={() => copy(w, 'Trigger word')}>{w}</button>)}</Group>
+        <CopyWords words={v.words} what="Trigger word" />
       </>}
 
       <SectionTitle>Files</SectionTitle>

@@ -1757,6 +1757,17 @@
       "title": "Downloads",
       "type": "integer"
      },
+     "file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -1768,6 +1779,17 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
      },
      "page": {
       "title": "Page",
@@ -1791,6 +1813,17 @@
      "type": {
       "title": "Type",
       "type": "string"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
      }
     },
     "required": [
@@ -2027,6 +2060,17 @@
       "title": "Downloads",
       "type": "integer"
      },
+     "file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File"
+     },
      "gated": {
       "title": "Gated",
       "type": "boolean"
@@ -2042,6 +2086,17 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
      },
      "page": {
       "title": "Page",
@@ -2072,6 +2127,17 @@
      "type": {
       "title": "Type",
       "type": "string"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
      },
      "versions": {
       "items": {
@@ -2110,6 +2176,11 @@
      },
      "can_download": {
       "title": "Can Download",
+      "type": "boolean"
+     },
+     "can_identify": {
+      "default": false,
+      "title": "Can Identify",
       "type": "boolean"
      },
      "sites": {
@@ -2223,6 +2294,53 @@
     "title": "ExplorePicture",
     "type": "object"
    },
+   "ExploreProgress": {
+    "additionalProperties": false,
+    "description": "Identifying the models here: reading each file, asking the site.",
+    "properties": {
+     "current": {
+      "title": "Current",
+      "type": "string"
+     },
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "found": {
+      "title": "Found",
+      "type": "integer"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "running",
+     "done",
+     "total",
+     "current",
+     "error",
+     "found"
+    ],
+    "title": "ExploreProgress",
+    "type": "object"
+   },
    "ExploreSite": {
     "additionalProperties": false,
     "properties": {
@@ -2240,6 +2358,11 @@
      "id": {
       "title": "Id",
       "type": "string"
+     },
+     "identify": {
+      "default": false,
+      "title": "Identify",
+      "type": "boolean"
      },
      "label": {
       "title": "Label",
@@ -4957,6 +5080,20 @@
        }
       ],
       "title": "Used By"
+     },
+     "words": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Words"
      }
     },
     "required": [
@@ -9242,6 +9379,83 @@
      }
     },
     "summary": "Examples"
+   }
+  },
+  "/api/explore/identify": {
+   "get": {
+    "operationId": "identifying_api_explore_identify_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "source",
+      "required": true,
+      "schema": {
+       "title": "Source",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExploreProgress"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Identifying"
+   },
+   "post": {
+    "description": "Read every model file here and ask the site which model each is. Root starts it; it runs once at a time.",
+    "operationId": "identify_api_explore_identify_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "source",
+      "required": true,
+      "schema": {
+       "title": "Source",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExploreProgress"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Identify"
    }
   },
   "/api/explore/model": {
