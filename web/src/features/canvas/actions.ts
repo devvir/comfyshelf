@@ -6,7 +6,7 @@ import { ask, askText, toast, toastError } from '../../ui';
 import { ui } from '../../store/ui';
 import { afterRun, empty, type NodeDef, type Workflow } from './doc';
 import { readWorkflowFile } from './png';
-import { canvas, closeTab, openInTab, useCanvas } from './store';
+import { canvas, closeTab, commit, openInTab, useCanvas } from './store';
 
 export const nodeDefs = () => queryClient.fetchQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
 
@@ -93,6 +93,41 @@ export async function saveAs() {
 }
 
 export const save = () => { const n = canvas().name; return n ? saveTo(n) : saveAs(); };
+
+const bare = (n: string) => n.replace(/\.json$/i, '');
+
+/** The shown workflow renamed where it is saved (a "/" puts it in a folder); one never saved is saved instead. */
+export async function rename() {
+  const from = canvas().name;
+  if (!from) return saveAs();
+  const typed = await askText({ title: 'Rename workflow', action: 'Rename', input: { label: 'Name', value: bare(from) } });
+  if (!typed || bare(typed.trim()) === bare(from)) return;
+  try {
+    await ok(client.POST('/api/canvas/workflow/move', { body: { path: from, to: typed.trim() } }));
+    canvas().set({ name: bare(typed.trim()) + '.json' });
+    queryClient.invalidateQueries({ queryKey: ['canvas-workflows'] });
+  } catch (e) { toastError(e); }
+}
+
+/** The shown workflow's saved file deleted; the tab keeps the workflow, unsaved. */
+export async function deleteSaved() {
+  const name = canvas().name;
+  if (!name || !await ask({ title: 'Delete the workflow?', message: `Deleting removes the saved workflow ${bare(name)}. The open tab keeps a copy until it is closed.`, action: 'Delete', danger: true })) return;
+  try {
+    await ok(client.DELETE('/api/canvas/workflow', { params: { query: { path: name } } }));
+    canvas().set({ name: null, dirty: true });
+    queryClient.invalidateQueries({ queryKey: ['canvas-workflows'] });
+  } catch (e) { toastError(e); }
+}
+
+/** The shown workflow in a new tab, unsaved. */
+export const duplicateTab = () => openInTab(JSON.parse(JSON.stringify(canvas().wf)), null);
+
+/** Every node and group taken off the shown workflow (undo brings them back). */
+export const clearWorkflow = () => commit({ ...canvas().wf, nodes: [], links: [], groups: [] } as Workflow);
+
+/** Several tabs closed, one after the other (each with unsaved changes asks). */
+export async function closeTabs(ids: number[]) { for (const id of ids) await close(id); }
 
 export function download() {
   const { wf, name } = canvas();

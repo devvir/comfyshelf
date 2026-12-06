@@ -71,8 +71,10 @@ test('an image opens in the canvas; a node is added and the workflow saved', asy
   await ask.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved e2e/from-image', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Open', exact: true }).click();
-  await expect(page.getByRole('menu').getByText('e2e/from-image')).toBeVisible();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();   // saved workflows as folders: e2e > from-image
+  await page.getByRole('menu').getByText('e2e', { exact: true }).hover();
+  await expect(page.getByRole('menu').getByText('from-image', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 });
 
@@ -491,4 +493,27 @@ test("a widget's socket shows on hover, while a link is drawn, or when linked, a
   await expect.poll(() => dot.evaluate(e => getComputedStyle(e).opacity)).toBe('0');
   await row.hover();
   await expect.poll(() => dot.evaluate(e => getComputedStyle(e).opacity)).toBe('1');
+});
+
+test("a tab's menu, as ComfyUI's: rename, duplicate, close the others", async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  await page.getByRole('button', { name: 'Save as...' }).click();
+  await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('Untitled');
+  await page.getByRole('dialog').getByRole('textbox').fill('e2e/tabbed');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  const tabs = page.getByRole('tablist', { name: 'Open workflows' }).getByRole('tab');
+  await tabs.filter({ hasText: 'e2e/tabbed' }).click({ button: 'right' });
+  await page.getByRole('menu').getByText('Rename...').click();
+  await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('e2e/tabbed');
+  await page.getByRole('dialog').getByRole('textbox').fill('e2e/renamed');
+  await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click();
+  await expect(tabs.filter({ hasText: 'e2e/renamed' })).toBeVisible();
+  await tabs.filter({ hasText: 'e2e/renamed' }).click({ button: 'right' });
+  await page.getByRole('menu').getByText('Duplicate', { exact: true }).click();
+  await expect(tabs).toHaveCount(2);
+  await tabs.first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Close other tabs').click();
+  await expect(tabs).toHaveCount(1);
+  await expect(tabs.first()).toContainText('e2e/renamed');
 });

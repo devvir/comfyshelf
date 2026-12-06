@@ -67,6 +67,34 @@ def workflow_save(body: SaveIn):
     return {"ok": True}
 
 
+def _name(path: str) -> str:
+    path = path.strip().strip("/")
+    if not path or ".." in path.split("/"):
+        raise HTTPException(400, "a name, like portraits/mine")
+    return path if path.endswith(".json") else path + ".json"
+
+
+class MoveIn(BaseModel):
+    path: str
+    to: str
+
+
+@router.post("/api/canvas/workflow/move", response_model=S.Ok)
+def workflow_move(body: MoveIn):
+    """A saved workflow renamed (or moved into a folder: "portraits/mine"); never over another."""
+    src, dest = _name(body.path), _name(body.to)
+    if dest in workflow_list():
+        raise HTTPException(409, f"A workflow named {dest.removesuffix('.json')} exists.")
+    _comfy(lambda: context.comfy_client.move_user_file(f"{FOLDER}/{src}", f"{FOLDER}/{dest}"))
+    return {"ok": True}
+
+
+@router.delete("/api/canvas/workflow", response_model=S.Ok)
+def workflow_delete(path: str):
+    _comfy(lambda: context.comfy_client.delete_user_file(f"{FOLDER}/{_name(path)}"))
+    return {"ok": True}
+
+
 def _as_workflow(data: dict, labels: dict | None = None) -> dict:
     """A workflow file as it is, or one laid out for a job (the API format) given instead. Its output nodes say
     nothing of where ComfyShelf filed things; given labels (an image's), they have its collection and tags."""

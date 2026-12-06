@@ -677,6 +677,12 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     "default": "randomize", "page": None} in nodes["widgets"]["KSampler"]
             assert c.put("/api/canvas/workflow", json={"path": "tests/mine", "workflow": wf}).json() == {"ok": True}
             assert c.get("/api/canvas/workflows").json() == ["tests/mine.json"]
+            assert c.post("/api/canvas/workflow/move", json={"path": "tests/mine.json", "to": "tests/renamed"}).json() == {"ok": True}
+            assert c.get("/api/canvas/workflows").json() == ["tests/renamed.json"]
+            c.put("/api/canvas/workflow", json={"path": "tests/other", "workflow": wf})
+            assert c.post("/api/canvas/workflow/move", json={"path": "tests/renamed", "to": "tests/other"}).status_code == 409   # never over another
+            assert c.delete("/api/canvas/workflow", params={"path": "tests/other"}).json() == {"ok": True}
+            assert c.post("/api/canvas/workflow/move", json={"path": "tests/renamed", "to": "tests/mine"}).json() == {"ok": True}
             assert c.get("/api/canvas/workflow", params={"path": "tests/mine.json"}).json() == wf
             r = c.post("/api/canvas/run", json={"workflow": wf})
             assert r.status_code == 200, r.json()

@@ -10,9 +10,9 @@ import {
 import '@xyflow/react/dist/style.css';
 import { client, ok } from '../../api/client';
 import { queryClient, useCanvasNodes } from '../../api/queries';
-import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, TabView, Tip, showMenuAt, toast, toastError } from '../../ui';
+import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, TabView, Tip, showMenu, showMenuAt, toast, toastError, type MenuEntry } from '../../ui';
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, xy, type NodeDef, type Workflow } from './doc';
-import { close, download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, saveAsTemplate, stop } from './actions';
+import { clearWorkflow, close, closeTabs, deleteSaved, download, duplicateTab, openFile, openImage, openNew, openSaved, pickFile, rename, run, save, saveAs, saveAsTemplate, stop } from './actions';
 import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleFlag, toggleMode } from './menus';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
@@ -241,13 +241,49 @@ const center = (el: HTMLElement | null) => { const r = el?.getBoundingClientRect
 const addNodeAt = (p: { x: number; y: number }) => canvas().set({ search: { x: p.x, y: p.y } });
 
 // ---------------------------------------------------------------- the toolbar
+/** Saved workflows as a menu: a "/" in a name is a folder, opening as a submenu, at any depth. */
+function savedMenu(paths: string[], under = ''): MenuEntry[] {
+  const folders = new Map<string, string[]>(), files: string[] = [];
+  for (const p of paths) {
+    const rest = p.slice(under.length), cut = rest.indexOf('/');
+    if (cut < 0) files.push(p); else { const f = rest.slice(0, cut); folders.set(f, [...folders.get(f) ?? [], p]); }
+  }
+  const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  return [
+    ...[...folders.keys()].sort(byName).map(f => ({ label: f, sub: savedMenu(folders.get(f)!, `${under}${f}/`) })),
+    ...files.sort(byName).map(p => ({ label: p.slice(under.length).replace(/\.json$/, ''), run: () => openSaved(p) })),
+  ];
+}
+
 async function openMenu(el: Element) {
   const saved = await queryClient.fetchQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')), staleTime: 0 }).catch(() => [] as string[]);
   showMenuAt(el, [
     { label: 'New', run: openNew },
     { label: 'From file...', title: 'JSON, or a PNG with a workflow', run: pickFile },
     { label: 'Templates...', run: () => canvas().set({ templates: true }) },
-    ...(saved.length ? ['-' as const, { h: 'Saved' }, ...saved.map(p => ({ label: p.replace(/\.json$/, ''), run: () => openSaved(p) }))] : []),
+    ...(saved.length ? ['-' as const, { h: 'Saved' }, ...savedMenu(saved)] : []),
+  ]);
+}
+
+/** A tab's menu, as ComfyUI's: what can be done to its workflow, then closing it and the tabs around it. */
+function tabMenu(id: number, x: number, y: number) {
+  const order = canvas().order, at = order.indexOf(id), saved = id === canvas().id ? !!canvas().name : !!canvas().others.find(t => t.id === id)?.name;
+  const on = (fn: () => unknown) => () => { switchTab(id); void fn(); };
+  showMenu(x, y, [
+    { label: saved ? 'Rename...' : 'Save as...', run: on(saved ? rename : saveAs) },
+    { label: 'Duplicate', run: on(duplicateTab) },
+    '-',
+    { label: 'Save', title: 'Ctrl+S', run: on(save) },
+    { label: 'Save as...', run: on(saveAs) },
+    { label: 'Export', run: on(download) },
+    '-',
+    { label: 'Clear workflow', run: on(clearWorkflow) },
+    ...(saved ? [{ label: 'Delete...', danger: true, run: on(deleteSaved) }] : []),
+    '-',
+    { label: 'Close tab', run: () => void close(id) },
+    { label: 'Close tabs to the left', disabled: at <= 0, run: () => void closeTabs(order.slice(0, at)) },
+    { label: 'Close tabs to the right', disabled: at >= order.length - 1, run: () => void closeTabs(order.slice(at + 1)) },
+    { label: 'Close other tabs', disabled: order.length < 2, run: () => void closeTabs(order.filter(x => x !== id)) },
   ]);
 }
 
@@ -383,7 +419,7 @@ function TemplatesHost() {
 /** The open workflows, one tab each. */
 function Strip() {
   const tabs = useTabs(), active = useCanvas(c => c.id);
-  return <TabStrip active={active} onPick={switchTab} onClose={id => void close(id)} onNew={() => void openNew()}
+  return <TabStrip active={active} onPick={switchTab} onClose={id => void close(id)} onNew={() => void openNew()} onMenu={tabMenu}
     tabs={tabs.map(t => ({ id: t.id, label: t.name?.replace(/\.json$/, '') ?? 'Untitled', dirty: t.dirty }))} />;
 }
 

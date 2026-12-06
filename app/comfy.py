@@ -117,6 +117,24 @@ class Client:
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
             raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
 
+    def _user_call(self, method: str, path: str, what: str) -> None:
+        req = urllib.request.Request(self.url + path, data=b"" if method == "POST" else None, method=method)
+        try:
+            urllib.request.urlopen(req, timeout=self.timeout).read()
+        except urllib.error.HTTPError as e:
+            raise ComfyError(f"ComfyUI didn't {what} ({e.code})") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
+
+    def move_user_file(self, src: str, dest: str) -> None:
+        """Rename a file in ComfyUI's user data (never over another)."""
+        q = lambda x: urllib.parse.quote(x, safe="")  # noqa: E731
+        self._user_call("POST", f"/userdata/{q(src)}/move/{q(dest)}?overwrite=false", f"rename {src}")
+
+    def delete_user_file(self, path: str) -> None:
+        """Delete a file from ComfyUI's user data."""
+        self._user_call("DELETE", "/userdata/" + urllib.parse.quote(path, safe=""), f"delete {path}")
+
     def object_info(self, cache_s: float = 60) -> dict:
         """Every node's definition."""
         return self.get("/object_info", cache_s=cache_s) or {}

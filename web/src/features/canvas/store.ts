@@ -104,7 +104,12 @@ const blank = (id: number): TabState => ({ id, wf: empty(), name: null, dirty: f
 const nextId = (s: CanvasState) => Math.max(0, ...s.order) + 1;
 
 /** Every tab in strip order: the active one and the others. */
-export const useTabs = (): TabState[] => useCanvas(s => s.order).map(id => id === canvas().id ? fields(canvas()) : canvas().others.find(t => t.id === id)!).filter(Boolean);
+/** The tabs, in order; redrawn when one's name or unsaved state changes (a save renames the shown tab at once). */
+export const useTabs = (): TabState[] => {
+  useCanvas(s => JSON.stringify([s.order, s.id, s.name, s.dirty, s.others.map(t => [t.id, t.name, t.dirty])]));
+  const s = canvas();
+  return s.order.map(id => id === s.id ? fields(s) : s.others.find(t => t.id === id)!).filter(Boolean);
+};
 
 /** Another tab shown (its fields swapped in; the active one kept in others). */
 export function switchTab(id: number) {

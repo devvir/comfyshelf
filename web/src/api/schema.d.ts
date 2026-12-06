@@ -413,6 +413,27 @@ export interface paths {
         /** Workflow Save */
         put: operations["workflow_save_api_canvas_workflow_put"];
         post?: never;
+        /** Workflow Delete */
+        delete: operations["workflow_delete_api_canvas_workflow_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas/workflow/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Workflow Move
+         * @description A saved workflow renamed (or moved into a folder: "portraits/mine"); never over another.
+         */
+        post: operations["workflow_move_api_canvas_workflow_move_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3507,15 +3528,6 @@ export interface components {
             /** Others */
             others: components["schemas"]["KindFiles"][];
         };
-        /** MoveIn */
-        MoveIn: {
-            /** Ids */
-            ids: string[];
-            /** Ref */
-            ref?: string | null;
-            /** To */
-            to: string;
-        };
         /** MoveResult */
         MoveResult: {
             /** Batch */
@@ -4358,10 +4370,26 @@ export interface components {
             /** Image Ids */
             image_ids: number[];
         };
+        /** MoveIn */
+        app__routes__canvas__MoveIn: {
+            /** Path */
+            path: string;
+            /** To */
+            to: string;
+        };
         /** IdsIn */
         app__routes__queue__IdsIn: {
             /** Ids */
             ids: string[];
+        };
+        /** MoveIn */
+        app__routes__queue__MoveIn: {
+            /** Ids */
+            ids: string[];
+            /** Ref */
+            ref?: string | null;
+            /** To */
+            to: string;
         };
         /** NameIn */
         app__routes__queue__NameIn: {
@@ -5083,6 +5111,70 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workflow_delete_api_canvas_workflow_delete: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workflow_move_api_canvas_workflow_move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__canvas__MoveIn"];
             };
         };
         responses: {
@@ -7342,7 +7434,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MoveIn"];
+                "application/json": components["schemas"]["app__routes__queue__MoveIn"];
             };
         };
         responses: {

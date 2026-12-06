@@ -5253,38 +5253,6 @@
     "title": "Models",
     "type": "object"
    },
-   "MoveIn": {
-    "properties": {
-     "ids": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Ids",
-      "type": "array"
-     },
-     "ref": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Ref"
-     },
-     "to": {
-      "title": "To",
-      "type": "string"
-     }
-    },
-    "required": [
-     "ids",
-     "to"
-    ],
-    "title": "MoveIn",
-    "type": "object"
-   },
    "MoveResult": {
     "additionalProperties": false,
     "properties": {
@@ -8117,6 +8085,24 @@
     "title": "IdsIn",
     "type": "object"
    },
+   "app__routes__canvas__MoveIn": {
+    "properties": {
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "to": {
+      "title": "To",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "to"
+    ],
+    "title": "MoveIn",
+    "type": "object"
+   },
    "app__routes__queue__IdsIn": {
     "properties": {
      "ids": {
@@ -8131,6 +8117,38 @@
      "ids"
     ],
     "title": "IdsIn",
+    "type": "object"
+   },
+   "app__routes__queue__MoveIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
+     "ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ref"
+     },
+     "to": {
+      "title": "To",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ids",
+     "to"
+    ],
+    "title": "MoveIn",
     "type": "object"
    },
    "app__routes__queue__NameIn": {
@@ -8936,6 +8954,43 @@
    }
   },
   "/api/canvas/workflow": {
+   "delete": {
+    "operationId": "workflow_delete_api_canvas_workflow_delete",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Workflow Delete"
+   },
    "get": {
     "operationId": "workflow_read_api_canvas_workflow_get",
     "parameters": [
@@ -9010,6 +9065,45 @@
      }
     },
     "summary": "Workflow Save"
+   }
+  },
+  "/api/canvas/workflow/move": {
+   "post": {
+    "description": "A saved workflow renamed (or moved into a folder: \"portraits/mine\"); never over another.",
+    "operationId": "workflow_move_api_canvas_workflow_move_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__canvas__MoveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Workflow Move"
    }
   },
   "/api/canvas/workflows": {
@@ -12742,7 +12836,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/MoveIn"
+        "$ref": "#/components/schemas/app__routes__queue__MoveIn"
        }
       }
      },

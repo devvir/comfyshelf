@@ -253,6 +253,15 @@ class FakeComfy:
                     return
                 self._json(404, {"error": "not found"})
 
+            def do_DELETE(self):  # as ComfyUI: a user file deleted
+                from urllib.parse import unquote
+                k = unquote(self.path.split("?")[0][len("/userdata/"):]) if self.path.startswith("/userdata/") else None
+                if k is None or k not in fake.user:
+                    return self._json(404, {})
+                del fake.user[k]
+                self.send_response(204)
+                self.end_headers()
+
             def do_POST(self):
                 raw = self.rfile.read(int(self.headers.get("content-length") or 0))
                 if self.path == "/upload/image":  # multipart: the file into the input folder
@@ -266,6 +275,15 @@ class FakeComfy:
                         name, n = f"{stem[0]} ({n}).{stem[1]}" if len(stem) > 1 else f"{stem[0]} ({n})", n + 1
                     fake.uploads[name] = f.get_content()
                     return self._json(200, {"name": name, "subfolder": "", "type": "input"})
+                if self.path.startswith("/userdata/") and "/move/" in self.path:  # as ComfyUI: /userdata/{file}/move/{dest}
+                    from urllib.parse import unquote
+                    src, dest = (unquote(x) for x in self.path.split("?")[0][len("/userdata/"):].split("/move/"))
+                    if src not in fake.user:
+                        return self._json(404, {})
+                    if dest in fake.user and "overwrite=true" not in self.path:
+                        return self._json(409, {})
+                    fake.user[dest] = fake.user.pop(src)
+                    return self._json(200, {})
                 if self.path.startswith("/userdata/"):
                     from urllib.parse import unquote
                     fake.user[unquote(self.path.split("?")[0][len("/userdata/"):])] = json.loads(raw)
