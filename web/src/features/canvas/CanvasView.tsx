@@ -4,7 +4,7 @@
 // workflow) and gallery images dropped on it open.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow,
+  Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow,
   type Connection, type Edge, type EdgeChange, type FinalConnectionState, type Node, type NodeChange, type OnConnectEnd,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -197,7 +197,7 @@ function Flow() {
       edgesReconnectable onReconnectStart={() => { reconnected.current = false; }} onReconnect={onReconnect}
       onReconnectEnd={(_, edge) => { if (!reconnected.current) edit(w => disconnect(w, +edge.id)); reconnected.current = true; }}
       deleteKeyCode={['Delete', 'Backspace']} multiSelectionKeyCode={typing ? ['Control', 'Meta'] : ['Control', 'Meta', 'Shift']}
-      selectionKeyCode={typing ? null : 'Shift'}>
+      selectionKeyCode={typing ? null : ['Control', 'Meta', 'Shift']} selectionMode={SelectionMode.Partial}>
       <Background gap={20} size={1} color="#2a303a" />
       <Controls showInteractive={false} />
       <MiniMap position="top-right" pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />

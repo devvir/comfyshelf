@@ -304,3 +304,23 @@ test('a node resizes from any side or corner, selected or not', async ({ page })
   [was, now] = await drag(b => [b.x + b.width, b.y + b.height / 2], -30, 0);           // and smaller again
   expect(now.width).toBeLessThan(was.width - 15);
 });
+
+test('Ctrl and a drag over the canvas selects the nodes the box touches', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const a = (await nodes(page).filter({ hasText: 'VAE Decode' }).first().boundingBox())!, b = (await nodes(page).filter({ hasText: 'Save Image' }).first().boundingBox())!;
+  await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+  for (const key of ['Control', 'Shift'] as const) {
+    await page.keyboard.down(key);
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height + 60);   // from empty canvas below the first...
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y + b.height / 2, { steps: 4 });
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 });   // ...up into both
+    await page.mouse.up();
+    await page.keyboard.up(key);
+    await expect(nodes(page).filter({ hasText: 'Save Image' }).first()).toHaveClass(/selected/);
+    await expect(nodes(page).filter({ hasText: 'VAE Decode' }).first()).toHaveClass(/selected/);
+    await page.mouse.click(a.x + a.width / 2, a.y + a.height + 120);   // empty canvas: nothing selected
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+  }
+});
