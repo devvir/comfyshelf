@@ -66,9 +66,10 @@ test('an image opens in the canvas; a node is added and the workflow saved', asy
 
   await page.getByRole('button', { name: 'Save as...' }).click();
   const ask = page.getByRole('dialog');
+  await expect(ask.getByRole('textbox')).toHaveValue('Untitled');   // a name, not a file name
   await ask.getByRole('textbox').fill('e2e/from-image');
   await ask.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved e2e/from-image.json')).toBeVisible();
+  await expect(page.getByText('Saved e2e/from-image', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByRole('menu').getByText('e2e/from-image')).toBeVisible();

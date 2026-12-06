@@ -76,16 +76,19 @@ async function saveTo(path: string) {
     const name = path.endsWith('.json') ? path : path + '.json';
     canvas().set({ name, dirty: false });
     queryClient.invalidateQueries({ queryKey: ['canvas-workflows'] });
-    toast(`Saved ${name}`);
+    toast(`Saved ${name.replace(/\.json$/, '')}`);
   } catch (e) { toastError(e); }
 }
 
 export async function saveAs() {
-  const path = await askText({ title: 'Save workflow as', action: 'Save', input: { label: 'Name', value: canvas().name || 'untitled.json' } });
-  if (!path) return;
+  // a workflow has a name; that it is kept as a .json file is not the user's concern
+  const bare = (n: string) => n.replace(/\.json$/i, '');
+  const typed = await askText({ title: 'Save workflow as', action: 'Save', input: { label: 'Name', value: bare(canvas().name || 'Untitled') } });
+  if (!typed) return;
+  const path = bare(typed.trim()) + '.json';
   const exists = (await queryClient.fetchQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')) }).catch((): string[] => []))
-    .includes(path.endsWith('.json') ? path : path + '.json');
-  if (exists && path !== canvas().name && !await ask({ title: 'Replace it?', message: path, action: 'Replace', danger: true })) return;
+    .includes(path);
+  if (exists && path !== canvas().name && !await ask({ title: 'Replace the workflow?', message: `A workflow named ${bare(path)} exists. Saving replaces that workflow.`, action: 'Replace', danger: true })) return;
   await saveTo(path);
 }
 
