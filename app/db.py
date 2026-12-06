@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS aliases (   -- short names for models, LoRAs, VAEs, t
   PRIMARY KEY (kind, name)
 );
 
-CREATE TABLE IF NOT EXISTS ratings (   -- your stars for an image, by content: they survive moves and rescans
+CREATE TABLE IF NOT EXISTS ratings (   -- unused since migration 11: stars are per space, in attribute_values
   sha256 TEXT PRIMARY KEY,
   stars  INTEGER NOT NULL,             -- 1..5
   at     REAL
@@ -380,8 +380,17 @@ def _m10_attribute_values(c: sqlite3.Connection) -> None:
     c.execute("DELETE FROM image_labels WHERE collection IS NULL")
 
 
+def _m11_stars_per_space(c: sqlite3.Connection) -> None:
+    """Your stars belong to a space, like the rest of what people give: each rating goes to every space that has an
+    image with that content (root's when none has). The ratings table stays, unused, for one release."""
+    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
+                 SELECT s.profile, 'stars', 'image', r.sha256, r.stars, r.at FROM ratings r
+                 JOIN (SELECT DISTINCT profile, sha256 FROM images UNION SELECT 0, sha256 FROM ratings
+                       WHERE sha256 NOT IN (SELECT sha256 FROM images)) s ON s.sha256 = r.sha256""")
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
-              _m10_attribute_values]
+              _m10_attribute_values, _m11_stars_per_space]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

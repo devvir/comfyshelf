@@ -1101,11 +1101,13 @@ def test_users_and_spaces(monkeypatch):
             got = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             assert (got["collection"], got["tags"], got["prompt_alias"]) == ("alice/cafe", ["hers"], "alice/cafe")
             assert Path(got["path"]).parent == Path(":alice:/images/alice/cafe")  # filed in her space
+            assert c.post("/api/images/rate", json={"ids": [mine["id"]], "stars": 5}).json()["rated"] == 1  # her stars: her space's too
             assert c.put("/api/access/profile", json={"id": names["root"]["id"]}).status_code == 404  # not hers
             assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}
             assert seen() == ["f.png"]
             there = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             assert there["prompt_hash"] == mine["prompt_hash"] and (there["collection"], there["tags"], there["prompt_alias"]) == ("default", [], None)
+            assert [tuple(r) for r in db.connect().execute("SELECT profile, value FROM attribute_values WHERE attr = 'stars' AND target LIKE ?", (mine["v"] + "%",))] == [(names["Alice"]["id"], 5)]
             assert "alice/cafe" not in str(c.get("/api/labels").json()) and "alice/cafe" not in str(c.get("/api/facets").json())
             assert c.get("/api/users").status_code == 403 and c.put("/api/prefs", json={"key": "library.scan.min_age", "value": 5}).status_code == 403
             assert c.put("/api/access/reach", json={"level": "everywhere"}).status_code == 403

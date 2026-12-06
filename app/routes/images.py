@@ -117,11 +117,10 @@ def rate_images(body: RateIn):
     c = db.connect()
     ids = own_ids(c, body.ids)
     shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE id IN ({','.join('?' * len(ids))})", ids)] if ids else []
-    if body.stars:
-        c.executemany("INSERT INTO ratings(sha256, stars, at) VALUES (?,?,?) ON CONFLICT(sha256) DO UPDATE SET stars=excluded.stars, at=excluded.at",
-                      [(h, body.stars, time.time()) for h in shas])
+    if body.stars:  # yours, in this space
+        storage.put(c, "stars", users.profile_id(), "image", shas, [body.stars])
     else:
-        c.executemany("DELETE FROM ratings WHERE sha256=?", [(h,) for h in shas])
+        storage.drop_own(c, "stars", users.profile_id(), shas)
     c.commit()
     auto.rated(c, body.ids, body.stars, context.comfy_client)
     return {"rated": len(shas), "stars": body.stars}

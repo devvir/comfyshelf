@@ -1,5 +1,5 @@
 """What the sidebar counts, kept as data: images per value of each filter, kept up to date by triggers as
-images, scores, ratings and automatic decisions come, change and go. A new image adds one to its own model,
+images, scores, stars and automatic decisions come, change and go. A new image adds one to its own model,
 prompt, seed... and nothing else is counted again, so the sidebar reads a few rows whatever the size of the
 library.
 

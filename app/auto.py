@@ -65,10 +65,10 @@ def judge(r) -> tuple[str, str | None, str | None]:
 
 
 # what's known of each image: its score, your stars, the job that made it
-_ROW = f"""SELECT i.id, i.made_at, s.aesthetic, s.match, s.sha256 IS NOT NULL AS scored, r.stars AS mine, sub.kind, sub.batch
+_ROW = f"""SELECT i.id, i.made_at, s.aesthetic, s.match, s.sha256 IS NOT NULL AS scored, r.value AS mine, sub.kind, sub.batch
            FROM images i
            LEFT JOIN scores s ON s.sha256 = i.sha256 AND s.model = '{scores.MODEL}'
-           LEFT JOIN ratings r ON r.sha256 = i.sha256
+           LEFT JOIN attribute_values r ON r.profile = i.profile AND r.attr = 'stars' AND r.kind = 'image' AND r.target = i.sha256
            LEFT JOIN submissions sub ON sub.id = (SELECT id FROM submissions WHERE gen_sig = i.gen_sig ORDER BY id DESC LIMIT 1)"""
 
 

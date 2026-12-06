@@ -14,7 +14,7 @@ from .context import rel
 # stars: yours, else the ones predicted from the automatic aesthetic score (fixed cut points, a setting, so an
 # image's predicted stars never depend on the rest of the library); 0: neither
 SCORE = lambda col: f"(SELECT {col} FROM scores WHERE scores.sha256 = images.sha256 AND scores.model = '{scores.MODEL}')"
-MINE = "(SELECT stars FROM ratings WHERE ratings.sha256 = images.sha256)"
+MINE = "(SELECT value FROM attribute_values WHERE profile = images.profile AND attr = 'stars' AND kind = 'image' AND target = images.sha256)"  # yours, in this space
 
 
 def predicted(aesthetic: str) -> str:

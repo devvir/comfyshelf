@@ -1,5 +1,6 @@
 """Stars: yours, else the ones predicted from the automatic aesthetic score (the star cuts, a setting). A filter
-counts yours and the predicted ones, or only one of them (starsby: "" both, "me" yours, "auto" predicted)."""
+counts yours and the predicted ones, or only one of them (starsby: "" both, "me" yours, "auto" predicted). Yours
+are kept per space, by content (attribute_values: an image's value of "stars")."""
 from __future__ import annotations
 
 from collections import Counter
@@ -18,15 +19,17 @@ def _where(attr, f):
     vals = [int(v) for v in f.picked.get(attr.key) or []]
     if not vals:
         return None
-    by = f.extra.get("starsby", "")
+    from ... import users
+    by, P = f.extra.get("starsby", ""), users.profile_id()
+    yours = f"SELECT target FROM attribute_values WHERE profile = {int(P)} AND attr = 'stars' AND kind = 'image'"
     cuts = [float(x) for x in prefs.now().gallery.scores.star_cuts]
     bounds = lambda k: (cuts[k - 2] if k >= 2 else None, cuts[k - 1] if k <= len(cuts) else None)  # predicted k: aesthetic in [lo, hi)
-    rated = "sha256 IN (SELECT sha256 FROM ratings)"
+    rated = f"sha256 IN ({yours})"
     scored = f"sha256 IN (SELECT sha256 FROM scores WHERE model = '{scores.MODEL}' AND aesthetic IS NOT NULL)"
     mine = [k for k in vals if k] if by != "auto" else []
     parts, a = [], []
     if mine:  # as sets of hashes (each subquery read once) rather than looked up row by row
-        parts.append(f"sha256 IN (SELECT sha256 FROM ratings WHERE stars IN ({','.join('?' * len(mine))}))")
+        parts.append(f"sha256 IN ({yours} AND value IN ({','.join('?' * len(mine))}))")
         a += mine
     if by != "me":
         ranges = []
@@ -73,11 +76,12 @@ def _counts():
     from ... import scores
     from ...counts import SHOWN, Count
     score = f"scores.sha256 = I.sha256 AND scores.model = '{scores.MODEL}'"
+    mine = "FROM attribute_values r WHERE r.profile = I.profile AND r.attr = 'stars' AND r.kind = 'image' AND r.target = I.sha256"
     bin_ = f"(SELECT CAST(aesthetic * 100 AS INTEGER) FROM scores WHERE {score} AND aesthetic IS NOT NULL)"
     return (Count("scored", "'done'", f"I.missing = 0 AND EXISTS (SELECT 1 FROM scores WHERE {score})", ("scores",)),
             Count("aes", bin_, SHOWN, ("scores",)),
-            Count("raes", bin_, f"{SHOWN} AND EXISTS (SELECT 1 FROM ratings WHERE ratings.sha256 = I.sha256)", ("scores", "ratings")),
-            Count("mine", "(SELECT stars FROM ratings WHERE ratings.sha256 = I.sha256)", SHOWN, ("ratings",)))
+            Count("raes", bin_, f"{SHOWN} AND EXISTS (SELECT 1 {mine})", ("scores", "attribute_values")),
+            Count("mine", f"(SELECT r.value {mine})", SHOWN, ("attribute_values",)))
 
 
 MODULE = Module("core_stars", "Stars", builtin=True, attributes=(
@@ -85,5 +89,6 @@ MODULE = Module("core_stars", "Stars", builtin=True, attributes=(
               hooks=Hooks(where=_where, facet=listed(), values=searched(_values), axis=lambda a: _sql().stars_sql(),
                           order=lambda a, f: f"{_sql().stars_sql(f.extra.get('starsby', ''))} DESC, made_at DESC, id DESC",
                           params=(Param("starsby"),), counts=_counts(),
-                          tables={"scores": ("I.sha256 = {r}.sha256", ("sha256", "model", "aesthetic")), "ratings": ("I.sha256 = {r}.sha256", ("sha256", "stars"))})),
+                          tables={"scores": ("I.sha256 = {r}.sha256", ("sha256", "model", "aesthetic")), "attribute_values": ("I.sha256 = {r}.target AND I.profile = {r}.profile AND {r}.attr = 'stars' AND {r}.kind = 'image'",
+                                                                                                              ("profile", "attr", "kind", "target", "value"))})),
 ))

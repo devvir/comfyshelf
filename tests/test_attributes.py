@@ -59,3 +59,22 @@ def test_tags_move_to_attribute_values(tmp_path):
     assert storage.image_values(c, "tags", 0, "s1") == ["mine"] and storage.image_values(c, "tags", 0, "s2") == [] and storage.image_values(c, "tags", 0, "s3") is None
     assert [tuple(r) for r in c.execute("SELECT sha256, collection FROM image_labels ORDER BY sha256")] == [("s2", "here")]  # the collection stays where it was
     assert c.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
+
+
+def test_stars_move_to_each_space_with_the_image(tmp_path):
+    """Migration 11: a rating goes to every space that has an image with that content (root's when none has)."""
+    import sqlite3
+
+    from app import db
+    from app.attributes import storage
+    c = sqlite3.connect(tmp_path / "old.sqlite")
+    c.row_factory = sqlite3.Row
+    c.executescript(db.SCHEMA)
+    for i, (sha, profile) in enumerate((("a", 0), ("a", 3), ("b", 3))):
+        c.execute("INSERT INTO images (sha256, size, mtime_ns, path, profile) VALUES (?, 0, 0, ?, ?)", (sha, f"/{i}.png", profile))
+    c.execute("INSERT INTO ratings (sha256, stars, at) VALUES ('a', 4, 1), ('b', 2, 1), ('gone', 5, 1)")
+    c.execute("PRAGMA user_version = 10")
+    c.commit()
+    db.migrate(c)
+    stars = lambda p, s: storage.image_values(c, "stars", p, s)
+    assert (stars(0, "a"), stars(3, "a"), stars(3, "b"), stars(0, "b"), stars(0, "gone")) == ([4], [4], [2], None, [5])

@@ -41,10 +41,12 @@ def test_counts_follow_every_change(tmp_path):
         elif what < 0.75:
             c.execute("DELETE FROM images WHERE id = ?", (rnd.choice(ids),))
         elif what < 0.8:
-            c.execute("""INSERT INTO ratings (sha256, stars) VALUES (?, ?) ON CONFLICT (sha256) DO UPDATE SET stars = excluded.stars""",
-                      (pick(*shas), rnd.randint(1, 5)))
+            sha = pick(*shas)  # your stars (in the space of these images), and now and then another attribute's value beside them
+            c.execute("DELETE FROM attribute_values WHERE profile = 0 AND attr = 'stars' AND kind = 'image' AND target = ?", (sha,))
+            c.execute("INSERT INTO attribute_values (profile, attr, kind, target, value) VALUES (0, 'stars', 'image', ?, ?)", (sha, rnd.randint(1, 5)))
+            c.execute("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value) VALUES (0, 'tags', 'image', ?, 'x')", (pick(*shas),))
         elif what < 0.83:
-            c.execute("DELETE FROM ratings WHERE sha256 = ?", (pick(*shas),))
+            c.execute("DELETE FROM attribute_values WHERE profile = 0 AND attr = ? AND kind = 'image' AND target = ?", (pick("stars", "tags"), pick(*shas)))
         elif what < 0.88:
             c.execute("""INSERT INTO auto (image_id, state) VALUES (?, ?) ON CONFLICT (image_id) DO UPDATE SET state = excluded.state""",
                       (rnd.choice(ids), pick("waiting", "passed", "queued")))
