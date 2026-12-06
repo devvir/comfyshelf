@@ -146,7 +146,6 @@ Differences from the proposal, and what is left:
 - The collection stays in its own tables (`prompts.alias`, `image_labels.collection`). It is also the prompt's name,
   read by the prompt navigator, the queue and the folder names. It behaves like any other attribute everywhere else.
   Moving its storage is a separate change.
-- Attributes of one's own are not compare axes or groups yet: the page's axes are still a fixed list
-  (`web/src/lib/compare.ts`). Their server side is ready (each stored attribute has an axis hook).
+- Attributes people give are compare axes, groups and stacks (3162f60), each user choosing which in Settings.
 - Cards show stars only. The `card` place in Show is kept, not yet read.
 - Old columns (`prompts.tags`, `image_labels.tags`) and the `ratings` table are kept, unused, for one release.
