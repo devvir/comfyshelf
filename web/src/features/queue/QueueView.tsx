@@ -15,8 +15,7 @@ import { taskMenu } from '../preview/comfy';
 import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
-  AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField,
-} from '../../ui';
+  AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField, usePhone } from '../../ui';
 import s from './QueueView.module.css';
 
 const PAGE = 100;
@@ -30,7 +29,7 @@ const nameOf = (d: QueueData, id: string) => [d.running, ...d.pending, ...d.fini
 
 function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
   return <>
-    <td className={`${tableText.prompt} ${s.t}`} title={j.positive || ''}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || <span className="muted">?</span>}{tags}</td>
+    <td className={`${tableText.prompt} ${s.t}`} title={j.positive || ''}><span className={s.clamp}>{j.prompt_alias ? <AliasText alias={j.prompt_alias} /> : j.positive || <span className="muted">?</span>}{tags}</span></td>
     <td className="mono" title={j.prompt_hash || undefined}>{j.prompt_hash ? `#${j.prompt_hash.slice(0, 8)}` : ''}</td>
     <td className="mono">{j.model || '?'}</td><td>{lorasOf(j)}</td><td className="mono">{j.size || ''}</td><td className="mono">{j.steps ?? ''}</td><td className="mono">{j.cfg ?? ''}</td><td>{j.sampler || ''}</td><td>{j.scheduler || ''}</td><td className="mono">{j.seed ?? ''}</td>
   </>;
@@ -39,6 +38,8 @@ function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
 function Details({ j }: { j: QueueJob }) {
   return <div className={s.details}>
     <div>{j.positive}</div>
+    <div className={`muted ${s.narrow}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`, j.prompt_hash && `#${j.prompt_hash.slice(0, 8)}`,
+      j.estimate != null && `takes ${dur(j.estimate)}`].filter(Boolean).join(' · ')}</div>
     <div className="muted">{[j.family_label, j.denoise != null && j.denoise !== 1 && `denoise ${j.denoise}`, j.guidance != null && `guidance ${j.guidance}`,
       j.shift != null && `shift ${j.shift}`, j.source, j.id].filter(Boolean).join(' · ')}</div>
     <Group gap={6} mt={4}><Button size="compact-sm" onClick={() => session().set({ gen: { task: j.id } })}>New task...</Button>
@@ -51,13 +52,12 @@ function Running({ j }: { j: QueueJob }) {
   const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && j.elapsed ? Math.min(99, 100 * j.elapsed / j.estimate) : 0;
   return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
     onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false, j.prompt_alias); }}>
-    <Group gap="sm" wrap="nowrap">
-      <b className="acc">Running</b><span className={s.ellipsis}>{promptOf(j)}</span>
-      <span className={`muted ${s.ellipsis}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
-      <span style={{ flex: 1 }} />
-      <span className="mono">{p ? `step ${p.value}/${p.max} · ` : ''}{dur(j.elapsed)}{j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
-      <Button size="compact-sm" tone="danger" onClick={() => cancel([j.id])}>Cancel</Button>
-    </Group>
+    <div className={s.runRow}>
+      <b className="acc">Running</b><span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
+      <span className={`muted ${s.ellipsis} ${s.runWhat}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
+      <span className={`mono ${s.runTime}`}>{p ? `step ${p.value}/${p.max} · ` : ''}{dur(j.elapsed)}{j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
+      <span className={s.runStop}><Button size="compact-sm" tone="danger" onClick={() => cancel([j.id])}>Cancel</Button></span>
+    </div>
     <ProgressBar value={pct} mt={8} />
   </div>;
 }
@@ -117,7 +117,7 @@ function pick(id: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boo
 }
 
 export function QueueView() {
-  const u = useUi(), st = useSel();
+  const u = useUi(), st = useSel(), phone = usePhone();
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const params = useMemo(() => ({ q: u.qq, group: u.qgroup, offset, limit: PAGE, sort: u.qsort, desc: u.qdesc }), [u.qq, u.qgroup, offset, u.qsort, u.qdesc]);
@@ -198,16 +198,16 @@ export function QueueView() {
         <span style={{ flex: 1 }} />
         {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
           onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />}
-        <TextField w={200} type="search" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
+        <TextField w={phone ? '100%' : 200} type="search" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
         <ToolbarField label="Order" title="The list's order, not the queue's">
-          <Dropdown size="xs" w={100} value={u.qsort} data={SORTS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qsort: v, qdesc: false }); setOffset(0); }} />
+          <Dropdown size="xs" w={phone ? 88 : 100} value={u.qsort} data={SORTS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qsort: v, qdesc: false }); setOffset(0); }} />
           <IconButton icon={u.qdesc ? '▾' : '▴'} label="Direction" disabled={!u.qsort} onClick={() => { u.set({ qdesc: !u.qdesc }); setOffset(0); }} /></ToolbarField>
         <ToolbarField label="Group by">
-          <Dropdown size="xs" w={100} value={u.qgroup} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v }); setOffset(0); }} /></ToolbarField>
+          <Dropdown size="xs" w={phone ? 88 : 100} value={u.qgroup} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v }); setOffset(0); }} /></ToolbarField>
       </>}>
       <div ref={table}>
         {d.running ? <Running j={d.running} /> : <p className="muted">Nothing running</p>}
-        {d.pending.length ? <Table className={s.list} data-sorted={u.qsort || undefined}
+        {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}
           onDragOver={e => { if (!dragging) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
           onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>
           <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('prompt', 'Prompt')}{th('hash', 'Hash')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('steps', 'Steps')}{th('cfg', 'CFG')}{th('sampler', 'Sampler')}{th('scheduler', 'Scheduler')}
@@ -219,7 +219,7 @@ export function QueueView() {
             return <Fragment key={j.id}>
               {head && <tr className={s.group} onClick={e => {  // a group header selects its jobs, on every page (Ctrl: adds them)
                 const sel = e.ctrlKey || e.metaKey ? new Set(st.sel) : new Set<string>(); head.ids.forEach(i => sel.add(i)); useSel.setState({ sel });
-              }}><td colSpan={14}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
+              }}><td colSpan={phone ? 4 : 14}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
               <tr data-job data-id={j.id} className={s.job} data-sel={st.sel.has(j.id) || undefined} data-moving={(dragging && st.sel.has(j.id)) || undefined}
                 data-drop={drop?.id === j.id ? drop.to : undefined} draggable
                 onClick={e => pick(j.id, e)} onDoubleClick={() => session().set({ gen: { task: j.id } })}
@@ -240,7 +240,7 @@ export function QueueView() {
                 <Cells j={j} tags={<>{j.dup_of && <Tag title="Same job as one ahead">repeat</Tag>}{j.made && <Tag title="This image already exists in the gallery">made</Tag>}</>} />
                 <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused ? '' : j.starts ? at(j.starts) : '?'}</td>
               </tr>
-              {open && <tr className={s.det}><td /><td /><td colSpan={12}><Details j={j} /></td></tr>}
+              {open && <tr className={s.det}><td /><td /><td colSpan={phone ? 2 : 12}><Details j={j} /></td></tr>}
             </Fragment>;
           })}</tbody>
         </Table> : <p className="muted">{d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>}
@@ -256,7 +256,7 @@ export function QueueView() {
                 <td>{j.status === 'done' ? <span className="ok">✓</span> : <span className="warn">✗</span>}</td>
                 <Cells j={j} /><td className="mono">{dur(j.seconds)}</td><td className="mono">{j.finished ? at(j.finished) : ''}</td>
               </tr>
-              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={12} className="warn">{j.error}</td></tr>}
+              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={phone ? 2 : 12} className="warn">{j.error}</td></tr>}
             </Fragment>)}</tbody>
           </Table>
         </>}

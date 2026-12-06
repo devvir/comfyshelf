@@ -88,3 +88,22 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   await expect(win).toBeVisible();
   expect((await win.boundingBox())!.width).toBe(390);
 });
+
+test('the queue on a phone: the running job and the list fit the screen; the rest is in a job\'s details', async ({ page }) => {
+  const its = (await (await page.request.get('/api/images?meta=with&limit=1')).json()).items;
+  await page.request.post('/api/gen/submit', { data: { image_id: its[0].id, seed_mode: 'list', seed_spec: '701-704' } });
+  await page.goto('/');
+  await page.getByRole('tablist', { name: 'Tabs' }).getByRole('tab', { name: /Queue/ }).click();
+  const rows = page.locator('tr[data-job]');
+  await expect(rows.first()).toBeVisible();
+  const width = page.viewportSize()!.width;
+  expect(await page.evaluate(() => Math.max(...[...document.querySelectorAll('table, [draggable]')].map(e => e.getBoundingClientRect().right)))).toBeLessThanOrEqual(width);
+  await expect(page.getByRole('columnheader', { name: 'Hash' })).toBeHidden();
+  await expect(page.getByRole('columnheader', { name: 'Starts' })).toBeVisible();
+  const cancel = await page.getByRole('button', { name: 'Cancel', exact: true }).first().boundingBox();  // the running job's: whole, not cut
+  expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(width);
+  expect(cancel!.width).toBeGreaterThan(50);
+  if (await page.getByRole('button', { name: 'Minimise preview' }).isVisible()) await page.getByRole('button', { name: 'Minimise preview' }).click();
+  await page.getByRole('button', { name: 'Details' }).first().click();
+  await expect(page.getByText(/steps · .*seed \d+/).first()).toBeVisible();
+});

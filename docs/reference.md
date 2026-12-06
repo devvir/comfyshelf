@@ -32,6 +32,9 @@ output/:root:/images/<collection>/<hash>.png      (videos/ and 3d/ the same way;
 
 The page lays itself out for a narrow screen. The tabs sit along the bottom. In the gallery, **Filters** opens the filters as a sheet, and **Select** turns a tap into picking (in place of Ctrl+click); a long press on an image opens its menu (in place of a right click). Images show two across. The side panel and every window fill the screen; in the side panel, swipe left or right across the picture for the next or previous image, and drag the bar under it to give the picture or its details more room. A stack unfolds on a long press and pins on a tap. The canvas needs a large screen: the tab says so and offers to open it anyway.
 
+The queue shows each job's place, prompt and start time. Open a job's details for its model, settings and seed.
+Use Order to sort the list, and tap a job to move or cancel it.
+
 ## New jobs in ComfyUI
 
 From any image (double-click, right-click, or the side panel), any prompt (right-click in the filters: it uses its newest image) or the running task (live preview), **New task** queues new images in ComfyUI:
