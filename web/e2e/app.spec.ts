@@ -239,3 +239,18 @@ test('variations stack into one card: stacked by CFG, a preview on a hold, pinne
   await page.getByRole('button', { name: /^Layer .*: show all$/ }).click();
   await expect(stacks.first()).toBeVisible();
 });
+
+test('in Compare, a field put on the grid (X or Y) leaves Stack by', async ({ page }) => {
+  await page.locator('label', { hasText: /^Compare$/ }).click();
+  await page.getByRole('button', { name: 'none ▾' }).last().click();  // Stack by
+  await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'CFG ▾' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'seed ▾' }).click();  // across (Y)
+  await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'seed + CFG ▾' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'CFG ▾', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'none ▾' })).toHaveCount(1);  // Stack by, empty again
+});

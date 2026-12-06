@@ -65,9 +65,13 @@ export const focusOf = (s: Pick<UiState, 'focus' | 'mode'>) => s.focus[s.mode];
 /** Compare: each prompt keeps its own axes; All, and a prompt never set, use the general ones. */
 export function axesFor(s: Pick<UiState, 'axes' | 'x' | 'y' | 'z'>, mode: Mode, focus: string | null): Axes {
   const a = s.axes[(mode === 'compare' && focus) || ''] || s.axes[''] || { x: s.x, y: s.y, z: s.z };
-  const x = axList(a.x), z = axList(a.z ?? s.z);
-  return x.length ? { x, y: axList(a.y).filter(v => !x.includes(v)), z } : { x: s.x, y: s.y, z };
+  const x0 = axList(a.x), all = axList(a.z ?? s.z);
+  const [x, y] = x0.length ? [x0, axList(a.y).filter(v => !x0.includes(v))] : [s.x, s.y];
+  return { x, y, z: mode === 'compare' ? unstacked(all, x, y) : all };
 }
+
+/** In Compare, a field on the grid (X or Y) cannot also stack: its images already sit in different cells. */
+const unstacked = (z: string[], x: string[], y: string[]) => z.filter(f => !x.includes(f) && !y.includes(f));
 
 /** Switch mode or focused prompt, taking that prompt's own compare axes. */
 export function focusOn(p: { mode?: Mode; focus?: string | null }) {
@@ -79,6 +83,7 @@ export function focusOn(p: { mode?: Mode; focus?: string | null }) {
 /** Change the compare axes, and Z (kept for the prompt in focus, or for All). */
 export function setAxes(x: string[], y: string[], z = ui().z) {
   const s = ui(), key = (s.mode === 'compare' && s.focus.compare) || '';
+  if (s.mode === 'compare') z = unstacked(z, x, y);
   s.set({ x, y, z, layer: null, axes: { ...s.axes, [key]: { x, y, z } } });
 }
 
