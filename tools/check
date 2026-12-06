@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Before a push: the checks the changed files call for, on this machine. CI repeats only the quick ones on a push
+# (.github/workflows/ci.yml) and runs everything nightly.
+#   tools/check            what changed since origin/main: server tests, page checks, the browser tests
+#   tools/check SPEC...    the same, with only these browser tests (canvas, phone, ...)
+#   tools/check --all      everything, whatever changed
+set -euo pipefail
+cd "$(dirname "$0")/.."
+all=0; specs=()
+for a in "$@"; do if [ "$a" = --all ]; then all=1; else specs+=("e2e/${a%.spec.ts}.spec.ts"); fi; done
+files=$( { git diff --name-only origin/main...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u)
+has() { [ $all = 1 ] || echo "$files" | grep -qE "$1"; }
+if has '^(app|tests|tools|templates)/|^requirements'; then echo "== server tests"; python -m pytest tests -q -x; fi
+if has '^web/'; then
+  echo "== page: types, lint, unit tests"
+  (cd web && npx tsc --noEmit -p . && npm run -s lint && npm test --silent)
+fi
+if has '^(web|app|tests)/'; then
+  echo "== browser tests ${specs[*]:-(all)}"
+  (cd web && npx playwright test "${specs[@]}")
+fi
+echo "== ok"

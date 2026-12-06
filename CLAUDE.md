@@ -58,7 +58,9 @@ feature being built, rewrite it.
 - Docker images are self-contained. What runs is what was built and tested.
 - One-off migrations or data fixes go on a throwaway branch, not on main.
 - After an API or schema change: `npm run api` in `web/`, then `tsc`.
-- Commit and push after each change; keep CI green.
+- Before a push, run `tools/check` (the tests the changed files call for; name browser specs to run only those).
+  Commit and push after each change. A push runs only the quick checks in CI; the browser tests and the Docker
+  images run nightly, or with `gh workflow run CI`. Keep both green.
 
 ## Working with the owner
 

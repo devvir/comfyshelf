@@ -1,18 +1,51 @@
-# Every push and pull request: the Python tests (with every route's answer checked against what it declares,
-# and the generated frontend types current), the page's type-check, lint, unit tests and build, and the
-# browser tests against a demo library and a stand-in ComfyUI.
+# A push runs only what the changed files call for, and only the quick checks: the Python tests when the server
+# changed, the page's type-check, lint, unit tests and build when the page changed. Nothing for docs alone.
+# The slow ones (the browser tests, ~4 min; the Docker images built and used, ~6 min) run before a push on the
+# developer's machine (tools/check) and here every night, on a pull request, when started by hand
+# (gh workflow run CI), and on a push that touches what the images are built from.
 name: CI
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    # what this run covers: everything (not a push, or nothing to compare with), else by the files the push changed
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.what.outputs.server }}
+      page: ${{ steps.what.outputs.page }}
+      browser: ${{ steps.what.outputs.browser }}
+      images: ${{ steps.what.outputs.images }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: what
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          all() { for j in server page browser images; do echo "$j=true" >> "$GITHUB_OUTPUT"; done; }
+          if [ "$EVENT" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then all; exit 0; fi
+          files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          echo "$files"
+          has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
+          echo "server=$(has '^(app|tests|tools|templates)/|^requirements|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "page=$(has '^web/|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "browser=$(has '^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "images=$(has '(^|/)Dockerfile|^docker-compose|^compose\.|^shelf$|^engine/|^builder/|^web/docker/|^requirements|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
+
   server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +65,8 @@ jobs:
           PY
 
   page:
+    needs: changes
+    if: needs.changes.outputs.page == 'true'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
@@ -45,8 +80,9 @@ jobs:
       - run: npx vite build
 
   browser:
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
-    needs: [server, page]
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@v4
@@ -64,6 +100,8 @@ jobs:
 
   images:
     # the stack as it runs on your machine: all three images built, started with docker compose, and used
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
