@@ -55,6 +55,25 @@ def task_row(c, prompt_id: str) -> dict:
     return {"id": None, "prompt_id": prompt_id, "graph_json": json.dumps(graph)}
 
 
+def blank_row(client: comfy.Client) -> dict:
+    """A task from nothing (a prompt brought from elsewhere): a plain text-to-image workflow with the first
+    checkpoint the engine has. "model" is what to start with when the engine has no checkpoint, only other models."""
+    try:
+        files = shelf_mod.model_files(client)
+    except comfy.ComfyError:
+        files = {}
+    ckpt = next((f for f, (cls, _, _) in files.items() if cls == "CheckpointLoaderSimple"), "")
+    graph = {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+             "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["1", 1]}},
+             "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "", "clip": ["1", 1]}},
+             "4": {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+             "5": {"class_type": "KSampler", "inputs": {"seed": 1, "steps": 25, "cfg": 6.0, "sampler_name": "euler", "scheduler": "normal", "denoise": 1.0,
+                                                        "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0]}},
+             "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+             "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "ComfyShelf"}}}
+    return {"id": None, "prompt_id": None, "graph_json": json.dumps(graph), "model": None if ckpt else next(iter(files), None)}
+
+
 # ---------------------------------------------------------------- the task's workflow
 OWN = "own"  # the workflow name for "this image's workflow"
 SETTINGS = [("sampler", "Sampler", "select"), ("scheduler", "Scheduler", "select"), ("cfg", "CFG", "float"),

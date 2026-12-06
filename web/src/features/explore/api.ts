@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
+import type { GenFill } from '../../store/session';
 
 export type Card = components['schemas']['ExploreCard'];
 export type Model = components['schemas']['ExploreModel'];
@@ -49,3 +50,24 @@ export async function cancelDownload(id: string) {
 
 export const size = (n: number) => !n ? '' : n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n >= 2 ** 20 ? `${Math.round(n / 2 ** 20)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 export const count = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : String(n);
+
+// the samplers as the sites' pictures name them (the A1111 names), in ComfyUI's words: [sampler, scheduler]
+const SAMPLERS: Record<string, [string, string?]> = {
+  'euler a': ['euler_ancestral'], 'euler': ['euler'], 'heun': ['heun'], 'lms': ['lms'], 'ddim': ['ddim'], 'uni_pc': ['uni_pc'], 'unipc': ['uni_pc'], 'lcm': ['lcm'],
+  'dpm++ 2m': ['dpmpp_2m'], 'dpm++ 2m karras': ['dpmpp_2m', 'karras'], 'dpm++ 2m sde': ['dpmpp_2m_sde'], 'dpm++ 2m sde karras': ['dpmpp_2m_sde', 'karras'],
+  'dpm++ sde': ['dpmpp_sde'], 'dpm++ sde karras': ['dpmpp_sde', 'karras'], 'dpm++ 2s a': ['dpmpp_2s_ancestral'], 'dpm++ 2s a karras': ['dpmpp_2s_ancestral', 'karras'],
+  'dpm++ 3m sde': ['dpmpp_3m_sde'], 'dpm++ 3m sde karras': ['dpmpp_3m_sde', 'karras'], 'dpm2': ['dpm_2'], 'dpm2 a': ['dpm_2_ancestral'],
+};
+
+/** A picture's making, as a new task takes it. */
+export function fillFrom(meta: NonNullable<Picture['meta']>): GenFill {
+  const settings: Record<string, string | number> = {};
+  const name = String(meta.sampler || '').trim().toLowerCase(), known = SAMPLERS[name];
+  if (known) { settings.sampler = known[0]; if (known[1]) settings.scheduler = known[1]; }
+  else if (name) settings.sampler = name.replace(/ /g, '_');  // ComfyUI's own name, as some pictures have it
+  if (typeof meta.steps === 'number') settings.steps = meta.steps;
+  if (typeof meta.cfg === 'number') settings.cfg = meta.cfg;
+  const wh = /^(\d+)\s*x\s*(\d+)$/.exec(String(meta.size || ''));
+  return { positive: meta.prompt || '', negative: meta.negative || undefined, settings, size: wh ? [Number(wh[1]), Number(wh[2])] : undefined,
+    seed: typeof meta.seed === 'number' ? meta.seed : undefined };
+}

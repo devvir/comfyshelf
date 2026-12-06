@@ -2721,6 +2721,11 @@
    },
    "GenIn": {
     "properties": {
+     "blank": {
+      "default": false,
+      "title": "Blank",
+      "type": "boolean"
+     },
      "collection": {
       "anyOf": [
        {
@@ -9896,6 +9901,16 @@
       "schema": {
        "default": false,
        "title": "Shelf First",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "blank",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Blank",
        "type": "boolean"
       }
      }

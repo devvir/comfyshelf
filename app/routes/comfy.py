@@ -19,6 +19,7 @@ class GenIn(BaseModel):
     image_ids: list[int] | None = None  # a batch: each image keeps its own prompt and size (and what isn't set for all)
     task_ids: list[str] | None = None   # a batch of ComfyUI jobs (the Queue tab's selection), the same way
     task_id: str | None = None  # a ComfyUI task (e.g. the running one) instead of an image
+    blank: bool = False         # from nothing: a plain workflow (a prompt brought from elsewhere)
     model: str | None = None
     workflow: str | None = None  # "own" (the image's) or a shelf workflow of the model's family
     prompt: dict[str, str] | None = None  # positive | g, l; negative
@@ -37,9 +38,11 @@ class TaskIn(BaseModel):
     prompt_id: str
 
 
-def _template(c, image=None, prompt=None, task=None):
+def _template(c, image=None, prompt=None, task=None, blank=False):
     if task:
         return generate.task_row(c, task)
+    if blank and image is None and not prompt:
+        return generate.blank_row(context.comfy_client)
     return generate.template_row(c, image, prompt)
 
 
@@ -135,12 +138,14 @@ def comfy_task(prompt_id: str):
 
 @router.get("/api/gen/template", response_model=S.GenTemplate)
 def gen_template(image: int | None = None, prompt: str | None = None, task: str | None = None, model: str = "", workflow: str = "",
-                 shelf_first: bool = False):
+                 shelf_first: bool = False, blank: bool = False):
     """What a new task starts from: an image, the newest image of a prompt / alias group, or a ComfyUI task;
     with model (and workflow), another model and the workflow it uses."""
     def run():
         c = db.connect()
-        return generate.template_info(c, _template(c, image, prompt, task), context.comfy_client, context.shelf, model or None, workflow or None, shelf_first)
+        row = _template(c, image, prompt, task, blank)
+        first = row.get("model") if isinstance(row, dict) else None  # a blank task where the engine has no checkpoint
+        return generate.template_info(c, row, context.comfy_client, context.shelf, model or first or None, workflow or None, shelf_first)
     return _errors(run)
 
 
@@ -152,7 +157,7 @@ def gen_plan(body: GenIn):
             p = generate.plan_many(c, body.model_dump(), context.comfy_client, context.shelf)
             return {"send": p["send"], "seeds": [], "exist": p["exist"], "exist_seeds": [], "queued": p["queued"], "edits": [],
                     "images": len(p["plans"]), "failed": p["failed"], "reasons": p["reasons"]}
-        p = generate.plan(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client, context.shelf)
+        p = generate.plan(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
         return {"send": len(p["send"]), "seeds": [j["seed"] for j in p["send"][:30]], "exist": len(p["exist"]),
                 "exist_seeds": p["exist"][:30], "queued": len(p["queued"]), "edits": p["edits"]}
     return _errors(run)
@@ -165,7 +170,7 @@ def gen_submit(body: GenIn):
         if body.image_ids or body.task_ids:
             r = generate.submit_many(c, body.model_dump(), context.comfy_client, context.shelf)
         else:
-            r = generate.submit(c, _template(c, image=body.image_id, task=body.task_id), body.model_dump(), context.comfy_client, context.shelf)
+            r = generate.submit(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
         if body.collection is not None or body.tags is not None:  # applied as its images arrive (scanner: labels.arrived)
             got = json.dumps({"collection": body.collection, "tags": body.tags})
             c.executemany("UPDATE submissions SET labels = ? WHERE prompt_id = ?", [(got, pid) for pid in r["prompt_ids"]])

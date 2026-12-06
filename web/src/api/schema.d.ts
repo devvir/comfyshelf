@@ -2758,6 +2758,11 @@ export interface components {
         };
         /** GenIn */
         GenIn: {
+            /**
+             * Blank
+             * @default false
+             */
+            blank?: boolean;
             /** Collection */
             collection?: string | null;
             /**
@@ -5602,6 +5607,7 @@ export interface operations {
                 model?: string;
                 workflow?: string;
                 shelf_first?: boolean;
+                blank?: boolean;
             };
             header?: never;
             path?: never;

@@ -39,6 +39,25 @@ test('models browsed, one opened, its file downloaded', async ({ page }) => {
   await expect(page.getByTitle('loras/cafe_style_v2.safetensors')).toBeVisible();
 });
 
+test("a picture's making, into a new task", async ({ page }) => {
+  await page.getByTitle('Cafe Style').click();
+  const model = page.getByRole('dialog', { name: 'Cafe Style' });
+  await model.getByTitle('How it was made').first().click();
+  await model.getByRole('button', { name: 'New task...' }).click();
+  const task = page.getByRole('dialog').filter({ hasText: 'New task' });
+  await expect(task.getByRole('textbox').first()).toHaveValue('a quiet cafe, morning light');
+  await expect(task.getByRole('textbox').nth(1)).toHaveValue('blurry');
+  const row = (label: string) => task.locator('label', { hasText: label }).locator('xpath=following::input[1]');
+  await expect(row('Steps')).toHaveValue('28');
+  await expect(row('Sampler')).toHaveValue('euler_ancestral');
+  await expect(task.getByPlaceholder('1-100, 250')).toHaveValue('7');
+  await task.getByRole('button', { name: 'Queue 1 job' }).click();
+  await expect(task.getByText('1 already queued')).toBeVisible();
+  await task.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('tab', { name: /Queue/ }).click();
+  await expect(page.getByText('a quiet cafe, morning light').first()).toBeVisible();
+});
+
 test('the other site', async ({ page }) => {
   await page.getByText('Hugging Face', { exact: true }).click();
   await page.getByTitle('flux-dev').click();

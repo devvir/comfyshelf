@@ -45,12 +45,12 @@ export function LoraToggles({ loras, value, batch, onSet }: {
 }
 
 export type Seeds = { mode: 'same' | 'random' | 'list'; count: number; spec: string };
-/** This same seed, N random ones, or a range. onPick: you chose (the window stops choosing for you). */
+/** This same seed (when there is one: `same` names it), N random ones, or a range. onPick: you chose (the window stops choosing for you). */
 export function SeedsPicker({ value, onChange, onPick, same, each }: { value: Seeds; onChange: (v: Seeds) => void; onPick: () => void; same: string; each?: boolean }) {
   const to = (mode: Seeds['mode']) => { onPick(); onChange({ ...value, mode }); };
   return <RadioGroup className={s.seeds} value={value.mode} aria-label="Seeds" onChange={v => to(v as Seeds['mode'])}>
     <Stack gap={8}>
-      <Radio value="same" label={same} />
+      {same && <Radio value="same" label={same} />}
       <Group gap={8}><Radio value="random" aria-label="Random seeds" />
         <NumberField kind="count" w={110} value={value.count} onFocus={() => to('random')} onChange={v => onChange({ ...value, count: Number(v) || 1 })} />
         <Text size="sm">random seeds{each ? ' each' : ''}</Text></Group>

@@ -179,7 +179,8 @@ base model, order and period. Browsing needs no account at either site.
 
 A card opens the model. Its window shows the versions, the trigger words (click one to copy it), the files, the
 pictures the author published and, at Civitai, pictures other people made with it. A picture with a dot knows how
-it was made: click it to see the prompt and the settings, each with a copy button.
+it was made: click it to see the prompt and the settings. Copy them, or press New task to start a job with that
+prompt, sampler, steps and seed already filled in. You choose the model.
 
 Each file has a folder, already chosen from the kind of model, and a Download button. A file that is in your models
 folder is marked Installed. The Downloads button in the toolbar lists what is on its way and what arrived.

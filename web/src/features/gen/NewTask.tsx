@@ -7,7 +7,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { client, errorText, ok } from '../../api/client';
 import { refresh, useGenTemplate, useLabels, usePref, useWorkflowFiles } from '../../api/queries';
 import type { GenPlan, GenTemplate } from '../../api/types';
-import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
+import { autoOpenPreview, useSession, type GenFill, type GenSource } from '../../store/session';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
@@ -50,6 +50,20 @@ function carry(t: GenTemplate, was: Form, wasFamily: string, byModel: boolean, t
   return f;
 }
 
+/** The form with what came along (GenFill): only what this workflow has a place for, and only values it knows. */
+function filled(t: GenTemplate, f: Form, fill: GenFill, touched: Set<string>): Form {
+  const out = { ...f, settings: { ...f.settings } };
+  if (t.prompt.editable) out.prompt = { positive: fill.positive, g: fill.positive, l: fill.positive, negative: fill.negative ?? f.prompt.negative };
+  for (const x of t.settings) {
+    const v = fill.settings?.[x.key];
+    if (v == null || v === '' || (x.type === 'select' && !(x.options || []).includes(String(v)))) continue;
+    out.settings[x.key] = v; touched.add('set:' + x.key);
+  }
+  if (fill.size && t.resizable) { out.size = fill.size; touched.add('size'); }
+  if (fill.seed != null && t.seedable) out.seeds = { mode: 'list', count: 1, spec: String(fill.seed) };
+  return out;
+}
+
 function PlanLine({ plan, error, checking }: { plan: GenPlan | null; error: string | null; checking: boolean }) {
   if (error) return <div className="bad" title={error}>{error}</div>;
   if (checking || !plan) return <div>{checking ? 'checking…' : ''}</div>;
@@ -80,7 +94,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const batch = scope !== 'one' || !!jobs;
 
   const [pick, setPick] = useState({ model: '', workflow: '', shelfFirst: false, by: null as null | 'model' | 'workflow' });
-  const params = useMemo(() => ({ image: src.image, prompt: src.prompt, task: src.task, model: pick.model, workflow: pick.workflow, shelf_first: pick.shelfFirst }), [src, pick]);
+  const params = useMemo(() => ({ image: src.image, prompt: src.prompt, task: src.task, blank, model: pick.model, workflow: pick.workflow, shelf_first: pick.shelfFirst }), [src, pick, blank]);
   const tq = useGenTemplate(params);
   const t = tq.data && !tq.isPlaceholderData ? tq.data : null;  // the template for the current pick
   const shown = tq.data;                                         // what the window shows (the previous one while the next loads)
@@ -95,7 +109,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     if (!t) return;
     if (!base.current) {
       const f = formFrom(t, { mode: 'random', count: randomDefault, spec: rangeDefault });
-      base.current = f; baseT.current = t; setForm(f);
+      base.current = f; baseT.current = t;
+      if (blank) seedPicked.current = true;  // no seed to keep: random ones, or the one that came along
+      setForm(src.fill ? filled(t, f, src.fill, touched.current) : f);
     } else setForm(f => f && carry(t, f, family.current, pick.by === 'model', touched.current));
     family.current = t.family;
   }, [t]);  // eslint-disable-line react-hooks/exhaustive-deps
@@ -112,12 +128,12 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
     };
     return {
-      image_id: t.image_id, task_id: t.task_id, model: t.model, workflow: t.workflow,
+      image_id: t.image_id, task_id: t.task_id, blank, model: t.model, workflow: t.workflow,
       prompt: p.editable ? (p.kind === 'gl' ? { g: form.prompt.g, l: form.prompt.l, negative: form.prompt.negative } as Record<string, string> : { positive: form.prompt.positive, negative: form.prompt.negative }) : null,
       size: t.resizable ? form.size : null, settings: form.settings, loras: form.loras,
       seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
     };
-  }, [t, form, batch, batchModel]);
+  }, [t, form, batch, batchModel, blank]);
 
   // anything changed from the image: "this same seed" is for comparing. Unchanged, it would be the image itself: other seeds then.
   const changed = useMemo(() => {
@@ -197,7 +213,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
 
   const tt = shown, p = tt.prompt;
   const n = batch ? ids?.length ?? 0 : 1;
-  const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : batch ? `${n} images` : `from image #${tt.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
+  const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? 'a new image' : batch ? `${n} images` : `from image #${tt.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   const prompt = (k: 'positive' | 'g' | 'l' | 'negative', label: string, rows: [number, number], gl = false) => <>
     <SectionTitle as="h4">{label}</SectionTitle>
     <TextArea minRows={rows[0]} maxRows={rows[1]} value={form.prompt[k]} onChange={v => {
@@ -206,7 +222,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     }} />
   </>;
   const aside = <Stack gap={6}>
-    <Group align="flex-start" gap="sm" wrap="nowrap">
+    <Group align="flex-start" gap="sm" wrap="nowrap" display={blank ? 'none' : undefined}>
       <ThumbOrPreview src={tt.thumb} />
       <Stack gap={8}>
         {!batch && <Text size="sm">seed {tt.seed ?? '—'}</Text>}
@@ -239,11 +255,11 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           {tt.missing.length > 0 && <FormRow full><Notice>Missing: {tt.missing.map(m => m.file).join(', ')} · <Clickable link
             onClick={() => { set({ gen: null }); goTool('workflows'); }}>Workflows</Clickable></Notice></FormRow>}
           <FormRow label="Collection">
-            <Suggest size="xs" placeholder="its prompt's" value={coll} onChange={setColl} aria-label="Collection"
+            <Suggest size="xs" placeholder={blank ? 'none' : "its prompt's"} value={coll} onChange={setColl} aria-label="Collection"
               data={known?.collections.map(c => c.name).filter(c => c !== 'default') ?? []} />
           </FormRow>
           <FormRow label="Tags">
-            <TagsField size="xs" placeholder={tags.length ? '' : "its prompt's"} value={tags} onChange={setTags} data={known?.tags.map(t => t.name) ?? []} aria-label="Tags" />
+            <TagsField size="xs" placeholder={tags.length ? '' : blank ? 'none' : "its prompt's"} value={tags} onChange={setTags} data={known?.tags.map(t => t.name) ?? []} aria-label="Tags" />
           </FormRow>
           <FormRow label="Model">
             <ComfySelect value={own ? '' : tt.model} auto={batch ? OWN : undefined}
@@ -258,7 +274,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           <FormRow label="Workflow">
             <Group gap={4} wrap="nowrap">
               <Dropdown style={{ flex: 1 }} disabled={own || tt.workflows.length < 2} value={own ? 'own' : tt.workflow}
-                data={tt.workflows.map(w => ({ value: w.name, label: own && w.name === 'own' ? OWN : wfLabel(w), disabled: !!w.error && w.name !== tt.workflow }))}
+                data={tt.workflows.map(w => ({ value: w.name, label: own && w.name === 'own' ? OWN : blank && w.name === 'own' ? 'Plain' : wfLabel(w), disabled: !!w.error && w.name !== tt.workflow }))}
                 onChange={v => reload({ model: pick.model || tt.model, workflow: v, shelfFirst: false, by: 'workflow' })} />
               {!batch && <OpenWorkflow onPick={path => reload({ model: pick.model || tt.model, workflow: 'file:' + path, by: 'workflow' })} />}
               {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton title="Copy this workflow into ComfyShelf"
@@ -272,7 +288,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           {tt.settings.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)}
             onChange={v => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: v } })); }} />)}
           <FormRow full>{tt.seedable
-            ? <SeedsPicker value={form.seeds} each={batch} same={batch ? 'Each image\'s own seed' : `This same seed (${tt.seed})`}
+            ? <SeedsPicker value={form.seeds} each={batch} same={batch ? 'Each image\'s own seed' : blank ? '' : `This same seed (${tt.seed})`}
                 onPick={() => { seedPicked.current = true; }} onChange={v => setF(f => ({ ...f, seeds: v }))} />
             : <Text size="sm" c="dimmed">No seed in this workflow: one task</Text>}</FormRow>
         </FormGrid>

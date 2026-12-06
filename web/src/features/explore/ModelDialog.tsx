@@ -5,8 +5,9 @@ import { useEffect, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { errorText } from '../../api/client';
 import { Button, Dialog, Dropdown, Hint, Link, Notice, ProgressBar, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
-import { count, download, size, useExamples, useModel, type Card, type Download, type ModelFile, type Picture } from './api';
+import { count, download, fillFrom, size, useExamples, useModel, type Card, type Download, type ModelFile, type Picture } from './api';
 import { active } from './Downloads';
+import { session } from '../../store/session';
 import s from './Explore.module.css';
 
 function FileRow({ f, canDownload, downloads }: { f: ModelFile; canDownload: boolean; downloads: Download[] }) {
@@ -75,7 +76,8 @@ export function ModelDialog({ card, site, canDownload, downloads, examples, onCl
             <Text size="xs" c="dimmed">Prompt</Text><TextBlock maxHeight={160}>{meta.prompt}</TextBlock>
             {meta.negative && <><Text size="xs" c="dimmed">Negative</Text><TextBlock maxHeight={90}>{meta.negative}</TextBlock></>}
             {settings && <Text size="sm">{settings}</Text>}
-            <Group gap="sm"><Button size="compact-sm" onClick={() => copy(meta.prompt || '', 'Prompt')}>Copy prompt</Button>
+            <Group gap="sm"><Button size="compact-sm" tone="primary" onClick={() => { session().set({ gen: { fill: fillFrom(meta) } }); onClose(); }}>New task...</Button>
+              <Button size="compact-sm" onClick={() => copy(meta.prompt || '', 'Prompt')}>Copy prompt</Button>
               {meta.negative && <Button size="compact-sm" onClick={() => copy(meta.negative || '', 'Negative')}>Copy negative</Button>}</Group>
           </> : <Text size="sm" c="dimmed">Its maker did not share how it was made.</Text>}
         </div>

@@ -194,6 +194,13 @@ def test_generate_and_preview_endpoints():
             r = c.post("/api/gen/submit", json=body).json()
             assert r["sent"] == 2
             assert c.post("/api/gen/plan", json=body).json()["queued"] == 2
+            # from nothing (a prompt brought from elsewhere): a plain workflow with a model the engine has
+            assert c.get("/api/gen/template").status_code == 400
+            b = c.get("/api/gen/template", params={"blank": True}).json()
+            assert b["image_id"] is None and b["task_id"] is None and b["model"] and b["prompt"]["editable"] and b["resizable"] and b["seedable"]
+            blank = {"blank": True, "model": b["model"], "workflow": b["workflow"], "prompt": {"positive": "a quiet cafe", "negative": ""}, "size": [832, 1216],
+                     "settings": {"steps": 28}, "seed_mode": "list", "seed_spec": "7"}
+            assert c.post("/api/gen/plan", json=blank).json()["send"] == 1  # queued for real in the browser tests (explore.spec.ts)
             for _ in range(100):
                 s = c.get("/api/comfy/status").json()
                 if s["ours"] == 0:
