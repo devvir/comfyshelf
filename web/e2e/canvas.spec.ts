@@ -481,3 +481,14 @@ test('Ctrl+Z in a field of a node undoes the typing, as in any field; on the can
   await page.keyboard.press('ControlOrMeta+z');
   await expect(steps).toHaveValue(was);
 });
+
+test("a widget's socket shows on hover, while a link is drawn, or when linked, as in ComfyUI", async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const ks = nodes(page).filter({ hasText: 'KSampler' }).first(), row = ks.locator('[class*="widget"]').filter({ has: page.getByRole('textbox', { name: 'steps' }) });
+  const dot = row.locator('.react-flow__handle');
+  await page.mouse.move(5, 300);
+  await expect.poll(() => dot.evaluate(e => getComputedStyle(e).opacity)).toBe('0');
+  await row.hover();
+  await expect.poll(() => dot.evaluate(e => getComputedStyle(e).opacity)).toBe('1');
+});

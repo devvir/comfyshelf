@@ -4,7 +4,7 @@
 // workflow) and gallery images dropped on it open.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow,
+  Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow, useStore,
   type Connection, type Edge, type EdgeChange, type FinalConnectionState, type Node, type NodeChange, type OnConnectEnd,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -92,6 +92,7 @@ function Flow() {
   const { data: info } = useCanvasNodes();
   const defs = info?.nodes as unknown as Defs | undefined;
   const rf = useReactFlow();
+  const linking = useStore(x => x.connection.inProgress);  // a link being drawn: every socket shows
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edgeSel, setEdgeSel] = useState<string[]>([]);
   // while a field of a node has the cursor, Shift is the field's (Shift+click selects text up to there), not the canvas's
@@ -203,7 +204,7 @@ function Flow() {
     if (f) void openFile(f); else if (img) void openImage(+img[1]);
   };
 
-  return <div ref={wrap} className={s.flow} onDragOver={e => e.preventDefault()} onDrop={onDrop}
+  return <div ref={wrap} className={`${s.flow} ${linking ? s.linking : ''}`} onDragOver={e => e.preventDefault()} onDrop={onDrop}
     onFocus={e => setTyping(inField(e.target))} onBlur={e => setTyping(inField(e.relatedTarget))}
     onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); pointer = [p.x, p.y]; }}
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>

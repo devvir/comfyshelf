@@ -34,7 +34,10 @@
 .widget { position: relative; display: grid; grid-template-columns: minmax(60px, 34%) 1fr; align-items: center; gap: 6px; padding: 2px 10px; }
 .widget > * { min-width: 0; }
 .widget > label { color: #8d96a3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.widget > .socket { left: -5px !important; opacity: .55; }
+/* a widget's socket, as in ComfyUI: shown on the row's hover, while a link is drawn, or when linked (the row then
+   shows its name only, as an input) */
+.widget > .socket { left: -5px !important; opacity: 0; transition: opacity .15s; }
+.widget:hover > .socket, .widget[data-linked] > .socket, .linking .widget > .socket { opacity: 1; }
 .widget:has(textarea) { grid-template-columns: 1fr; }
 .widget:has(textarea) > label { display: none; }
 .controlled { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }

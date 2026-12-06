@@ -178,10 +178,10 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
       const control = !!w.input && next?.name === 'control_after_generate' && next.control_of === w.input && !linked.has(w.input);
       const field = (el: ReactNode) => control ? <Controlled value={values[i + 1]} onChange={set(n.id, i + 1)}>{el}</Controlled> : el;
       if (w.page && !spec) return <div key={i} className={s.widget}><label>{w.name}</label><span className="muted">{w.page}: not shown here</span></div>;
-      return <div key={i} className={s.widget}>
+      return <div key={i} className={s.widget} data-linked={(w.input && linked.has(w.input)) || undefined}>
         {w.input && <Socket kind="in" id={`in:${w.input}`} type={spec ? specType(spec) : '*'} />}
         <label title={String((spec && specOpts(spec).tooltip) || w.name)}>{w.name.includes('.') ? w.name.split('.').pop() : w.name}</label>
-        {w.input && linked.has(w.input) ? <span className="muted">linked</span> : field(spec && specType(spec) !== DYNAMIC_COMBO
+        {w.input && linked.has(w.input) ? null : field(spec && specType(spec) !== DYNAMIC_COMBO
           ? <SpecField name={w.name} spec={spec} value={values[i]} onChange={set(n.id, i)} />
           : spec ? <SpecField name={w.name} spec={[(specOpts(spec).options ?? []).map((o: { key: string }) => o.key)]} value={values[i]} onChange={set(n.id, i)} />
           : <PlainField name={w.name} value={values[i]} onChange={set(n.id, i)} />)}
@@ -254,10 +254,10 @@ function SubgraphNode({ n, sub, selected }: { n: WfNode; sub: Workflow; selected
     {kept.map(p => {
       if (p.name === FILE_PREFIX && !(p.input && linked.has(p.input))) return null;  // set inside, on the node that saves (Filing)
       const io = specOf(p), type = (sub.inputs ?? []).find(y => y.name === p.input)?.type ?? (io ? specType(io.spec) : '*');
-      return <div key={p.index} className={s.widget}>
+      return <div key={p.index} className={s.widget} data-linked={(p.input && linked.has(p.input)) || undefined}>
         {p.input && <Socket kind="in" id={`in:${p.input}`} type={type} />}
         <label title={p.name}>{p.name}</label>
-        {p.input && linked.has(p.input) ? <span className="muted">linked</span>
+        {p.input && linked.has(p.input) ? null
           : io ? <SpecField name={p.name} spec={io.spec} value={values[p.index] ?? io.value} onChange={set(n.id, p.index)} />
           : <PlainField name={p.name} value={values[p.index]} onChange={set(n.id, p.index)} />}
       </div>;
