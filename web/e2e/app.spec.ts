@@ -286,6 +286,11 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await chip.click();
   await expect(cards(page)).toHaveCount(1);
   await side.locator('[data-list="style"]').locator('..').getByRole('button', { name: 'clear' }).click();
+  await page.getByLabel('Group by').first().click();  // an axis too: the gallery grouped by it
+  await page.getByRole('option', { name: 'Style', exact: true }).click();
+  await expect(page.getByText(/^Style photo/)).toBeVisible();
+  await page.getByLabel('Group by').first().click();
+  await page.getByRole('option', { name: 'none', exact: true }).click();
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await settings.getByRole('tab', { name: 'Image attributes' }).click();

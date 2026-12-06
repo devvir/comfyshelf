@@ -1460,6 +1460,8 @@ def test_attributes_of_ones_own():
         vals = {o["value"]: o["count"] for o in c.get("/api/facets").json()["values"]["style"]["items"]}
         assert vals == {"anime": same, "photo": 1}
         assert c.get("/api/facets/style", params={"q": "pho"}).json()["total"] == 1
+        nav = {p["hash"]: p["span"] for p in c.get("/api/prompt-nav", params={"axis": "style"}).json()}  # an axis to compare by
+        assert nav[one["prompt_hash"]] == 1 and nav[other["prompt_hash"]] == 2  # its own value beside its prompt's none
         # where this user shows it: theirs, over the definition's
         assert c.put("/api/attributes/style/show", json={"sidebar": None, "menu": 5, "panel": True, "create": True}).status_code == 200
         shown = next(a for a in c.get("/api/attributes").json()["attributes"] if a["id"] == "style")["show"]

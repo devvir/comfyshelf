@@ -3,7 +3,7 @@ import { ActiveLabels } from '../labels/ActiveLabels';
 import { useMemo, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import type { NavPrompt } from '../../api/types';
-import { AXES, MAX_AXES, axisLabel } from '../../lib/compare';
+import { MAX_AXES, axes as fields, axisLabel } from '../../lib/compare';
 import { shortHash } from '../../lib/format';
 import { narrowing } from '../attributes/api';
 import { layersOf } from '../../lib/stack';
@@ -19,7 +19,7 @@ export const SORTS = [['new', 'newest'], ['stars', 'stars'], ['old', 'oldest'], 
 /** Up to MAX_AXES fields, in order (the first sorts first). */
 function AxisPicker({ isX }: { isX: boolean }) {
   const x = useUi(u => u.x), y = useUi(u => u.y);
-  const cur = isX ? x : y, options = isX ? AXES : AXES.filter(([v]) => !x.includes(v));
+  const cur = isX ? x : y, options = isX ? fields() : fields().filter(([v]) => !x.includes(v));
   const toggle = (v: string) => {
     const k = cur.indexOf(v);
     let next = cur;
@@ -42,7 +42,7 @@ function ZPicker() {
     const next = z.includes(v) ? z.filter(a => a !== v) : z.length < MAX_Z ? [...z, v] : z;
     setAxes(x, y, next);  // kept with the prompt's axes in Compare
   };
-  return <OrderedPicker options={AXES.filter(([v]) => !taken.includes(v))} value={z} onToggle={toggle} label={z.length ? axisLabel(z) : phone ? 'Stack by' : 'none'}
+  return <OrderedPicker options={fields().filter(([v]) => !taken.includes(v))} value={z} onToggle={toggle} label={z.length ? axisLabel(z) : phone ? 'Stack by' : 'none'}
     tip="Variations of one picture stack into one card" note={`Up to ${MAX_Z}: the first across, the second down`} />;
 }
 
@@ -116,8 +116,8 @@ export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: 
   const mode = useUi(u => u.mode), group = useUi(u => u.group), sort = useUi(u => u.sort), thumb = useUi(u => u.thumb), set = useUi(u => u.set);
   const [t, setT] = useState(thumb);
   const phone = usePhone();
-  const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} value={group} onChange={v => set({ group: v })}
-    data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...AXES.map(([value, label]) => ({ value, label }))]} />;
+  const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} aria-label="Group by" value={group} onChange={v => set({ group: v })}
+    data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
   const sortBy = <Dropdown size="xs" w={phone ? 92 : 100} value={sort} onChange={v => set({ sort: v || 'new' })} data={SORTS.map(([value, label]) => ({ value, label }))} />;
   const modeSeg = <Segmented size={phone ? 'xs' : 'sm'} value={mode} onChange={v => focusOn({ mode: v })} data={[['gallery', 'Gallery'], ['compare', 'Compare']]} />;
   const axes = mode === 'compare'

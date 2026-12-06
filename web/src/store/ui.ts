@@ -37,8 +37,10 @@ export interface UiState {
 
 const LEGACY = ['meta', 'starsby', 'seeds', 'made', 'tagmode'];
 
+// a field: one of AXES, or an attribute's id (kept even before the attributes are loaded; one gone shows as none)
+const FIELD = /^[a-z][a-z0-9_]*$/;
 const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? [v] : [])]
-  .filter(a => AXES.some(([x]) => x === a)).slice(0, MAX_AXES) as string[];
+  .filter(a => typeof a === 'string' && (AXES.some(([x]) => x === a) || FIELD.test(a))).slice(0, MAX_AXES) as string[];
 
 export const useUi = create<UiState>()(persist(set => ({
   tab: 'start',

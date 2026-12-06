@@ -72,7 +72,7 @@ def cleaner(a: Attribute):
 
 def _attribute(id: str, d: dict) -> Attribute:
     a = Attribute(id, d["label"], d["type"], "user", many=d["type"] == "labels", on_prompt=bool(d.get("on_prompt")), options=d.get("options") or {},
-                  show=Show(**{"sidebar": 1000, "menu": 1000, "panel": True, **(d.get("show") or {})}))
+                  show=Show(**{"sidebar": 1000, "menu": 1000, "panel": True, "axis": True, **(d.get("show") or {})}))
     return Attribute(**{**a.__dict__, "hooks": _hooks(a)})
 
 
