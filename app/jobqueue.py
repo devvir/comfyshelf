@@ -58,6 +58,15 @@ def in_space(graph: dict, slug: str) -> dict:
     return out
 
 
+def own_labels(row) -> dict | None:
+    """The collection and tags a job was queued with (its first output node's that has any), from its queue row."""
+    try:
+        by_node = ((json.loads(row["extra"] or "{}").get("extra_pnginfo") or {}).get("comfyshelf") or {}).get("labels") or {}
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return next((v for v in by_node.values() if isinstance(v, dict) and (v.get("collection") or v.get("tags"))), None)
+
+
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
         labels: dict[str, dict] | None = None) -> str:
     """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one). Its id.
@@ -88,6 +97,9 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
         c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user) VALUES (?,?,?,?,?,?,?,?,?)",
                   (pid, _top(c) if front else _bottom(c), "waiting", json.dumps(graph), json.dumps(ex), time.time(), source, profile, user))
         c.commit()
+    if labels:
+        from . import labels as labels_mod
+        labels_mod.queued(c, graph, next(iter(labels.values())), profile)
     return pid
 
 

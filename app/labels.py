@@ -78,6 +78,27 @@ def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=...,
     c.execute("DELETE FROM image_labels WHERE collection IS NULL AND tags IS NULL")
 
 
+def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) -> None:
+    """A job queued with a collection or tags (the canvas's output node): its prompt gets them now when it has none
+    yet, so the queue names the job at once. A prompt that has its own keeps them: the job's go to its images, as
+    they arrive (arrived), and the queue shows the job's own (jobqueue.own_labels)."""
+    from . import comfymeta, db
+    if not want or not (want.get("collection") or want.get("tags")):
+        return
+    try:
+        meta = comfymeta.parse_graph(graph)
+    except Exception:  # noqa: BLE001 - not a workflow we understand: its images get them on arrival
+        return
+    h = meta.get("prompt_hash")
+    if not h:
+        return
+    db.remember_prompt(c, meta, profile)
+    p = c.execute("SELECT alias, tags FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).fetchone()
+    if p is not None and not p[0] and not json.loads(p[1] or "[]"):
+        set_prompts(c, [h], want["collection"] if want.get("collection") is not None else ..., want["tags"] if want.get("tags") is not None else ..., profile=profile)
+    c.commit()
+
+
 def sent_with(path) -> dict | None:
     """The collection and tags an image file was made to have: those of the canvas's output node that saved it
     (jobqueue.add puts them in the file; its name says which node). None when it carries none."""

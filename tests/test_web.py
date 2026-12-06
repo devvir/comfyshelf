@@ -712,6 +712,30 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 if c.get(f"/api/canvas/run/{pid2}").json()["finished"]:
                     break
                 time.sleep(0.05)
+            # in the queue the job has its collection at once: its own here, since its prompt has one already
+            assert next(j for j in c.get("/api/queue").json()["finished"] if j["id"] == pid2)["prompt_alias"] == "canvas/tests"
+            from app import canvas as canvas_mod
+            fresh = json.loads(json.dumps(mine))  # a prompt not seen before: the collection and tags are the prompt's, from the moment it is queued
+            for n in fresh["nodes"]:
+                if n["type"] == "SaveImage":
+                    n["properties"]["comfyshelf"] = {"collection": "canvas/new", "tags": ["fresh"]}
+            job = canvas_mod.to_api(fresh, lambda t: c.get("/api/canvas/nodes").json()["nodes"].get(t))
+            texts = [k for k, n in job.items() if isinstance(n["inputs"].get("text"), str) or isinstance(n["inputs"].get("text_g"), str)]
+            assert texts
+            from app import comfymeta, labels as labels_mod, users as users_mod
+            for k in texts:
+                for key in ("text", "text_g", "text_l", "string_a"):
+                    if isinstance(job[k]["inputs"].get(key), str):
+                        job[k]["inputs"][key] = "a prompt nobody has seen, " + job[k]["inputs"][key]
+            for n in job.values():
+                if isinstance(n["inputs"].get("string_a"), str):
+                    n["inputs"]["string_a"] = "a prompt nobody has seen, " + n["inputs"]["string_a"]
+            h = comfymeta.parse_graph(job)["prompt_hash"]
+            labels_mod.queued(db.connect(), job, {"collection": "canvas/new", "tags": ["fresh"]}, users_mod.ROOT_PROFILE)
+            assert tuple(db.connect().execute("SELECT alias, tags FROM prompts WHERE profile = ? AND hash = ?", (users_mod.ROOT_PROFILE, h)).fetchone()) == ("canvas/new", '["fresh"]')
+            labels_mod.queued(db.connect(), job, {"collection": "elsewhere", "tags": None}, users_mod.ROOT_PROFILE)  # it has its own now: kept
+            assert db.connect().execute("SELECT alias FROM prompts WHERE profile = ? AND hash = ?", (users_mod.ROOT_PROFILE, h)).fetchone()[0] == "canvas/new"
+            db.connect().execute("DELETE FROM prompts WHERE hash = ?", (h,)); db.connect().commit()
             jobs_mod.run_now("watch", context.settings)
             made2 = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             assert made2["seed"] == 424242 and made2["collection"] == "canvas/tests" and sorted(made2["tags"]) == ["canvas", "made here"], made2

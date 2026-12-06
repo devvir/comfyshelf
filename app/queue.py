@@ -45,7 +45,7 @@ def finished(c, limit: int = 100, mine: int | None = None) -> list[dict]:
         s = _what(c, r["id"], json.loads(r["graph"]))
         secs = r["finished_at"] - r["started_at"] if r["started_at"] and r["finished_at"] and r["state"] == "done" else None
         out.append({"id": r["id"], "status": "done" if r["state"] == "done" else "error", "error": r["error"], "seconds": secs,
-                    "finished": r["finished_at"], **{k: v for k, v in s.items() if k not in ("key", "sig")}})
+                    "finished": r["finished_at"], **{k: v for k, v in s.items() if k not in ("key", "sig")}, "_own": _own(r)})
     return out
 
 
@@ -87,6 +87,12 @@ class Estimator:
 
 
 # ---------------------------------------------------------------- the queue
+def _own(r) -> dict:
+    """A job queued with its own collection (the canvas's output node): that names it, over its prompt's."""
+    own = jobqueue.own_labels(r)
+    return {"prompt_alias": own["collection"]} if own and own.get("collection") else {}
+
+
 def _public(s: dict, names: tuple[dict, dict]) -> dict:
     return live.named({k: v for k, v in s.items() if k not in ("key", "sig")}, *names) | {"steps": s.get("steps")}
 
@@ -160,7 +166,9 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
         s = _what(c, r["id"], json.loads(r["graph"]))
         base = {"id": r["id"], "number": r["position"], "state": state, "ours": True, "source": r["source"] or "ComfyShelf",
                 "estimate": est.seconds(s["key"]), "space": spaces.get(r["profile"])}
-        return base | (_public(s, nm) if mine(r) else {"other": True})
+        if not mine(r):
+            return base | {"other": True}
+        return base | _public(s, nm) | _own(r)
 
     run = None
     if run_row:
@@ -214,7 +222,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     return {"running": run, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
             "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
             "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
-            "finished": [_public(f, nm) for f in finished(c, mine=None if root else P)], "done_at": clock if (run or jobs) else None,
+            "finished": [_public({k: v for k, v in f.items() if k != "_own"}, nm) | f["_own"] for f in finished(c, mine=None if root else P)], "done_at": clock if (run or jobs) else None,
             "unknown": unknown + bool(run and run["left"] is None), "now": now, "paused": jobqueue.paused(c)}
 
 
