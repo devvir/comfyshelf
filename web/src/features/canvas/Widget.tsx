@@ -1,7 +1,7 @@
 // One widget on a node: the field its input's type makes (number, text, list, switch), or a plain value
 // (a node the engine doesn't know, a page-only node).
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Dropdown, IconButton, showMenuAt, TextArea, TextField, Toggle } from '../../ui';
+import { Dropdown, IconButton, ScrubNumber, showMenuAt, TextArea, TextField, Toggle } from '../../ui';
 import s from './Canvas.module.css';
 import { comboOptions, specOpts, specType, type Spec } from './doc';
 import { weigh } from './attention';
@@ -9,39 +9,11 @@ import { weigh } from './attention';
 export const CONTROL = ['fixed', 'increment', 'decrement', 'randomize'];
 const FIELD = 'nodrag';  // a long text also keeps the wheel (it scrolls)
 
-const decimals = (x: unknown) => { const s = String(x ?? ''); return s.includes('.') ? s.split('.')[1].length : 0; };
 
-/** A field owns its text while the cursor is in it: what you type stays exactly as typed ("0." is not "0"), and
- * nothing the canvas does in between rewrites it. The node gets each value as it changes (push); on leaving, the
- * field shows the node's value again. */
-function useOwnText(value: unknown, push: (text: string) => void) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const inside = useRef(false);
-  return {
-    text: draft ?? String(value ?? ''),
-    onFocus: () => { inside.current = true; setDraft(String(value ?? '')); },
-    onBlur: () => { inside.current = false; setDraft(null); },
-    onText: (t: string) => { if (inside.current) setDraft(t); push(t); },
-  };
-}
-
-const isNumber = (t: string) => t.trim() !== '' && Number.isFinite(Number(t));
-const clamp = (v: number, min?: number, max?: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
-
-/** A number, typed as text in a plain text field: nothing reformats it while you type. The node gets every whole
- * number typed (a half-typed one, "", "-", "0.", leaves the node its last); leaving the field keeps it within the
- * input's range (and whole, for an integer). Arrow up and down step it. */
+/** A number on a node, as ComfyUI's: − value +, dragged or typed (ScrubNumber). */
 function NumberOf({ name, value, int, min, max, step = 1, onChange }: { name: string; value: unknown; int?: boolean; min?: number; max?: number; step?: number;
   onChange: (v: number) => void }) {
-  const fits = (v: number) => clamp(int ? Math.round(v) : v, min, max);
-  const own = useOwnText(value, t => { if (isNumber(t) && fits(Number(t)) === Number(t)) onChange(Number(t)); });
-  const settle = () => { if (isNumber(own.text) && fits(Number(own.text)) !== value) onChange(fits(Number(own.text))); own.onBlur(); };
-  const nudge = (by: number) => {
-    const from = isNumber(own.text) ? Number(own.text) : Number(value) || 0;
-    own.onText(String(fits(Number((from + by * step).toFixed(Math.max(decimals(step), decimals(from)))))));
-  };
-  return <TextField className={FIELD} size="xs" inputMode={int ? 'numeric' : 'decimal'} aria-label={name} value={own.text} onFocus={own.onFocus} onBlur={settle} onChange={own.onText}
-    onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(e.key === 'ArrowUp' ? 1 : -1); } }} />;
+  return <ScrubNumber className={FIELD} label={name} value={Number(value) || 0} int={int} min={min} max={max} step={step} onChange={onChange} />;
 }
 
 /** A field for an input of the engine's (its spec says which). */

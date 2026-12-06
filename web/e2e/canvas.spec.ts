@@ -1,6 +1,12 @@
 // The canvas: workflows opened (from an image, from a file), edited, saved, run on the stand-in engine.
 import { readFileSync } from 'fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+/** A click on a number on a node, where it shows: the layer over it (for dragging) takes the click, as in ComfyUI. */
+async function tap(field: Locator) {
+  const b = (await field.boundingBox())!;
+  await field.page().mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+}
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });
@@ -88,7 +94,9 @@ test('a job file opens laid out, a widget is edited, and it runs on the engine',
 
   const sampler = nodes(page).filter({ hasText: 'KSampler' });
   const steps = sampler.getByRole('textbox', { name: 'steps' });
-  await steps.fill('6');
+  await tap(steps);
+  await steps.page().keyboard.type('6');
+  await steps.page().keyboard.press('Enter');
   await expect(steps).toHaveValue('6');
 
   // the seed and what it does after a run are one field: a button beside it, its menu the four ways
@@ -248,49 +256,50 @@ test('in a text field of a node, Shift+click selects text up to there (it is not
   await expect(node).toHaveClass(/selected/);  // and its node stays selected
 });
 
-test('a number field of a node is an input like any other: what is typed stays as typed', async ({ page }) => {
+test('a number on a node, as ComfyUI\'s: drag it, − and +, click to type (a sum is worked out), what is typed stays as typed', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
   await page.getByRole('menu').getByText('Open in canvas').click();
-  const field = nodes(page).filter({ hasText: 'Load LoRA' }).first().getByRole('textbox', { name: 'strength_model' });
-  await field.click();
+  const lora = nodes(page).filter({ hasText: 'Load LoRA' }).first();
+  const field = lora.getByRole('textbox', { name: 'strength_model' });
+  await expect(field).toHaveValue('1');
+  await lora.getByRole('button', { name: 'More strength_model' }).click();
+  await expect(field).toHaveValue('1.01');
+  await lora.getByRole('button', { name: 'Less strength_model' }).click();
+  await expect(field).toHaveValue('1');
+  const fb = (await field.boundingBox())!;   // dragged right: a step per 10 pixels
+  await page.mouse.move(fb.x + 10, fb.y + fb.height / 2); await page.mouse.down();
+  await page.mouse.move(fb.x + 25, fb.y + fb.height / 2, { steps: 3 }); await page.mouse.move(fb.x + 41, fb.y + fb.height / 2, { steps: 3 }); await page.mouse.up();
+  await expect(field).toHaveValue('1.03');
+  await tap(field);                           // a click: typing, the number selected
   await expect(field).toBeFocused();
-  expect(await field.evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBe(0);  // the cursor where it was put, nothing selected
-  await page.keyboard.press('ControlOrMeta+a');
+  expect(await field.evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBe(4);
   await page.keyboard.type('0.2');
   await expect(field).toHaveValue('0.2');
   await page.keyboard.press('Backspace');
-  await expect(field).toHaveValue('0.');   // not "0"
+  await expect(field).toHaveValue('0.');      // as typed: not "0"
   await page.keyboard.type('3');
   await expect(field).toHaveValue('0.3');
-  await page.keyboard.press('Backspace');
-  await page.keyboard.press('Backspace');
-  await page.keyboard.press('Backspace');
-  await expect(field).toHaveValue('');     // emptied: stays empty while typing
-  await page.keyboard.type('-0.75');
-  await expect(field).toHaveValue('-0.75');
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.type('1');           // in the middle
-  await expect(field).toHaveValue('-0.175');
-  await nodes(page).filter({ hasText: 'KSampler' }).first().getByRole('textbox', { name: 'steps' }).click();  // leaving it: the node has the number
-  await expect(field).toHaveValue('-0.175');
-  await field.click();
-  await page.keyboard.press('ArrowUp');     // a step up
-  await expect(field).toHaveValue('-0.165');
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.type('abc');          // not a number: on leaving, the node's last number is back
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveValue('0.3');
+  await tap(field);
+  await page.keyboard.type('1/4+0.5');         // a sum
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveValue('0.75');
+  await tap(field);
+  await page.keyboard.press('ArrowUp');
+  await expect(field).toHaveValue('0.76');
+  await page.keyboard.type('abc');            // not a number: the last one is back
   await page.keyboard.press('Tab');
-  await expect(field).toHaveValue('-0.165');
+  await expect(field).toHaveValue('0.76');
   const steps = nodes(page).filter({ hasText: 'KSampler' }).first().getByRole('textbox', { name: 'steps' });
-  await steps.click();
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.type('0');            // below the input's range: put within it on leaving
-  await page.keyboard.press('Tab');
+  await tap(steps);
+  await page.keyboard.type('0');              // below the input's range: put within it
+  await page.keyboard.press('Enter');
   await expect(steps).toHaveValue('1');
   const seed = nodes(page).filter({ hasText: 'KSampler' }).first().getByRole('textbox', { name: 'seed' });
-  await seed.click();
-  await page.keyboard.press('ControlOrMeta+a');
+  await tap(seed);
   await page.keyboard.type('12345678901234');
+  await page.keyboard.press('Enter');
   await expect(seed).toHaveValue('12345678901234');
 });
 
@@ -493,7 +502,7 @@ test('Ctrl+Z in a field of a node undoes the typing, as in any field; on the can
   await expect(area).toHaveValue(before);
   const steps = nodes(page).filter({ hasText: 'KSampler' }).first().getByRole('textbox', { name: 'steps' });
   const was = await steps.inputValue();
-  await steps.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('9');
+  await tap(steps); await page.keyboard.type('9');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(steps).toHaveValue(was);
   await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('9');
