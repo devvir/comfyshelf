@@ -12,8 +12,8 @@ on:
   schedule:
     - cron: "17 3 * * *"
 
-concurrency:
-  group: ci-${{ github.ref }}
+concurrency:  # a push replaces the push before it; it never cancels a full run (nightly or started by hand)
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && 'quick' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
