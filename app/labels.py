@@ -16,10 +16,10 @@ DEFAULT = "default"
 _BAD = re.compile(r'[\\:*?"<>|\x00-\x1f]')
 
 # an image's effective collection and tags, for SQL over the images table
-OWN_COLL = "(SELECT l.collection FROM image_labels l WHERE l.sha256 = images.sha256)"
-OWN_TAGS = "(SELECT l.tags FROM image_labels l WHERE l.sha256 = images.sha256)"
-EFF_COLL = f"COALESCE({OWN_COLL}, (SELECT p.alias FROM prompts p WHERE p.hash = images.prompt_hash), '{DEFAULT}')"
-EFF_TAGS = f"COALESCE({OWN_TAGS}, (SELECT p.tags FROM prompts p WHERE p.hash = images.prompt_hash), '[]')"
+OWN_COLL = "(SELECT l.collection FROM image_labels l WHERE l.profile = images.profile AND l.sha256 = images.sha256)"
+OWN_TAGS = "(SELECT l.tags FROM image_labels l WHERE l.profile = images.profile AND l.sha256 = images.sha256)"
+EFF_COLL = f"COALESCE({OWN_COLL}, (SELECT p.alias FROM prompts p WHERE p.profile = images.profile AND p.hash = images.prompt_hash), '{DEFAULT}')"
+EFF_TAGS = f"COALESCE({OWN_TAGS}, (SELECT p.tags FROM prompts p WHERE p.profile = images.profile AND p.hash = images.prompt_hash), '[]')"
 
 
 def clean_collection(s: str | None) -> str | None:
@@ -45,46 +45,54 @@ def from_alias(alias: str | None) -> list[str]:
     return clean_tags((alias or "").split("/"))
 
 
-def set_prompts(c: sqlite3.Connection, hashes: list[str], collection=..., tags=...) -> int:
-    """Collection and/or tags of these prompts (... leaves one as it is)."""
-    n = 0
+def _space(profile: int | None) -> int:
+    from . import users
+    return users.profile_id() if profile is None else profile
+
+
+def set_prompts(c: sqlite3.Connection, hashes: list[str], collection=..., tags=..., profile: int | None = None) -> int:
+    """Collection and/or tags of these prompts in a space (the request's when not given; ... leaves one as it is)."""
+    n, P = 0, _space(profile)
+    from . import db
+    db.know_prompts(c, P, hashes)
     for h in hashes:
         if collection is not ...:
-            n += c.execute("UPDATE prompts SET alias = ? WHERE hash = ?", (clean_collection(collection), h)).rowcount
+            n += c.execute("UPDATE prompts SET alias = ? WHERE profile = ? AND hash = ?", (clean_collection(collection), P, h)).rowcount
         if tags is not ...:
-            n += c.execute("UPDATE prompts SET tags = ? WHERE hash = ?", (json.dumps(clean_tags(tags)), h)).rowcount
+            n += c.execute("UPDATE prompts SET tags = ? WHERE profile = ? AND hash = ?", (json.dumps(clean_tags(tags)), P, h)).rowcount
     return n
 
 
-def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=..., inherit: tuple[str, ...] = ()) -> None:
+def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=..., inherit: tuple[str, ...] = (), profile: int | None = None) -> None:
     """These images' own collection and/or tags (... leaves one as it is); inherit: 'collection', 'tags': back to
     the prompt's."""
+    P = _space(profile)
     for s in shas:
-        c.execute("INSERT OR IGNORE INTO image_labels (sha256, at) VALUES (?, ?)", (s, time.time()))
+        c.execute("INSERT OR IGNORE INTO image_labels (profile, sha256, at) VALUES (?, ?, ?)", (P, s, time.time()))
         if collection is not ...:
-            c.execute("UPDATE image_labels SET collection = ? WHERE sha256 = ?", (clean_collection(collection) or DEFAULT, s))
+            c.execute("UPDATE image_labels SET collection = ? WHERE profile = ? AND sha256 = ?", (clean_collection(collection) or DEFAULT, P, s))
         if tags is not ...:
-            c.execute("UPDATE image_labels SET tags = ? WHERE sha256 = ?", (json.dumps(clean_tags(tags)), s))
+            c.execute("UPDATE image_labels SET tags = ? WHERE profile = ? AND sha256 = ?", (json.dumps(clean_tags(tags)), P, s))
         for f in inherit:
-            c.execute(f"UPDATE image_labels SET {'collection' if f == 'collection' else 'tags'} = NULL WHERE sha256 = ?", (s,))
+            c.execute(f"UPDATE image_labels SET {'collection' if f == 'collection' else 'tags'} = NULL WHERE profile = ? AND sha256 = ?", (P, s))
     c.execute("DELETE FROM image_labels WHERE collection IS NULL AND tags IS NULL")
 
 
-def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None) -> None:
+def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0) -> None:
     """A new image of a job sent with a collection or tags (the New task's): its prompt gets them when it has none
     yet; else the image keeps them as its own, where they differ."""
     row = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig,)).fetchone() if sig else None
     if not row:
         return
     want = json.loads(row[0])
-    p = c.execute("SELECT alias, tags FROM prompts WHERE hash = ?", (prompt_hash,)).fetchone() if prompt_hash else None
+    p = c.execute("SELECT alias, tags FROM prompts WHERE profile = ? AND hash = ?", (profile, prompt_hash)).fetchone() if prompt_hash else None
     coll, tags = want.get("collection"), want.get("tags")
     if p is not None and not p[0] and not json.loads(p[1] or "[]"):
-        set_prompts(c, [prompt_hash], coll if coll is not None else ..., tags if tags is not None else ...)
+        set_prompts(c, [prompt_hash], coll if coll is not None else ..., tags if tags is not None else ..., profile=profile)
         return
     have_coll, have_tags = (p[0] if p else None) or DEFAULT, json.loads((p[1] if p else None) or "[]")
     set_images(c, [sha], coll if coll is not None and (clean_collection(coll) or DEFAULT) != have_coll else ...,
-               tags if tags is not None and [t.lower() for t in clean_tags(tags)] != [t.lower() for t in have_tags] else ...)
+               tags if tags is not None and [t.lower() for t in clean_tags(tags)] != [t.lower() for t in have_tags] else ..., profile=profile)
 
 
 def overview(c: sqlite3.Connection, limit: int = 400) -> dict:

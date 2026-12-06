@@ -15,10 +15,10 @@ PARSE_VERSION = "3"  # 2: any sampler layout, model family, zeroed-out negatives
 
 def reparse_all(log: Callable[[str], None] = print) -> dict:
     c = db.connect()
-    old_alias = db.prompt_aliases(c)
-    carried: dict[str, str] = {}
+    old_alias = {(r["profile"], r["hash"]): r["alias"] for r in c.execute("SELECT profile, hash, alias FROM prompts WHERE alias IS NOT NULL AND alias != ''")}
+    carried: dict[tuple[int, str], str] = {}  # a prompt whose hash changed keeps its name, in its space
     stats = dict(images=0, reparsed=0, errors=0, hash_changed=0)
-    rows = c.execute("SELECT id, prompt_hash, graph_json FROM images WHERE graph_json IS NOT NULL").fetchall()
+    rows = c.execute("SELECT id, profile, prompt_hash, graph_json FROM images WHERE graph_json IS NOT NULL").fetchall()
     for r in rows:
         stats["images"] += 1
         graph = json.loads(r["graph_json"])
@@ -32,17 +32,18 @@ def reparse_all(log: Callable[[str], None] = print) -> dict:
         vals = db.meta_values(meta)
         vals["parse_error"] = err
         c.execute(f"UPDATE images SET {', '.join(k + '=?' for k in vals)} WHERE id=?", (*vals.values(), r["id"]))
-        db.remember_prompt(c, meta)
+        db.remember_prompt(c, meta, r["profile"])
         stats["reparsed"] += 1
         new = meta["prompt_hash"] if meta else None
         if new and new != r["prompt_hash"]:
             stats["hash_changed"] += 1
-            if r["prompt_hash"] in old_alias and new not in old_alias:
-                carried.setdefault(new, old_alias[r["prompt_hash"]])
-    for h, alias in carried.items():
-        c.execute("UPDATE prompts SET alias=? WHERE hash=? AND (alias IS NULL OR alias='')", (alias, h))
-    # prompts no image refers to any more
-    c.execute("DELETE FROM prompts WHERE hash NOT IN (SELECT DISTINCT prompt_hash FROM images WHERE prompt_hash IS NOT NULL)")
+            if (r["profile"], r["prompt_hash"]) in old_alias and (r["profile"], new) not in old_alias:
+                carried.setdefault((r["profile"], new), old_alias[(r["profile"], r["prompt_hash"])])
+    for (P, h), alias in carried.items():
+        c.execute("UPDATE prompts SET alias=? WHERE profile=? AND hash=? AND (alias IS NULL OR alias='')", (alias, P, h))
+    # prompts no image of their space refers to any more
+    c.execute("""DELETE FROM prompts WHERE NOT EXISTS
+                 (SELECT 1 FROM images i WHERE i.profile = prompts.profile AND i.prompt_hash = prompts.hash)""")
     db.set_setting(c, "hash_version", comfymeta.HASH_VERSION)
     db.set_setting(c, "sig_version", SIG_VERSION)
     db.set_setting(c, "parse_version", PARSE_VERSION)

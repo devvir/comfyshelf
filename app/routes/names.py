@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import db, naming
+from .. import db, naming, users
 
 from .. import schemas as S
 
@@ -43,8 +43,8 @@ def _clean(alias: str) -> str | None:
 def prompts():
     c = db.connect()
     rows = c.execute("""SELECT p.*, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
-                        LEFT JOIN images i ON i.prompt_hash = p.hash AND i.missing = 0
-                        GROUP BY p.hash ORDER BY last DESC""").fetchall()
+                        LEFT JOIN images i ON i.profile = p.profile AND i.prompt_hash = p.hash AND i.missing = 0
+                        WHERE p.profile = ? GROUP BY p.hash ORDER BY last DESC""", (users.profile_id(),)).fetchall()
     rows = sorted(rows, key=lambda r: (bool(r["alias"]), (r["alias"] or "").lower(), -(r["last"] or 0)))  # unnamed first
     notes = db.notes(c)
     return [{"hash": r["hash"], "short": r["hash"][:8], "alias": r["alias"], "text": r["text"], "negative": r["negative"], "count": r["n"],
@@ -55,7 +55,8 @@ def prompts():
 def set_prompt_alias(h: str, body: AliasIn):
     c = db.connect()
     alias = _clean(body.alias)
-    if c.execute("UPDATE prompts SET alias=? WHERE hash=?", (alias, h)).rowcount == 0:
+    db.know_prompts(c, users.profile_id(), [h])
+    if c.execute("UPDATE prompts SET alias=? WHERE profile=? AND hash=?", (alias, users.profile_id(), h)).rowcount == 0:
         raise HTTPException(404)
     c.commit()
     return {"hash": h, "alias": alias}
@@ -66,7 +67,8 @@ def set_prompt_alias_bulk(body: BulkAliasIn):
     """Give several prompts one alias, so they share a folder (their file names keep their own hashes)."""
     c = db.connect()
     alias = _clean(body.alias)
-    n = sum(c.execute("UPDATE prompts SET alias=? WHERE hash=?", (alias, h)).rowcount for h in body.hashes)
+    db.know_prompts(c, users.profile_id(), body.hashes)
+    n = sum(c.execute("UPDATE prompts SET alias=? WHERE profile=? AND hash=?", (alias, users.profile_id(), h)).rowcount for h in body.hashes)
     c.commit()
     return {"updated": n, "alias": alias}
 
@@ -81,10 +83,11 @@ def rename_category(body: CategoryIn):
     """Every alias in a category at once: "old/name" -> "new/name", "old" -> "new"."""
     c = db.connect()
     new = naming.safe(body.new.replace("/", "-")) if body.new.strip() else None
-    rows = c.execute("SELECT DISTINCT alias FROM prompts WHERE alias = ? OR (alias >= ? || '/' AND alias < ? || '0')", (body.old,) * 3).fetchall()
+    P = users.profile_id()
+    rows = c.execute("SELECT DISTINCT alias FROM prompts WHERE profile = ? AND (alias = ? OR (alias >= ? || '/' AND alias < ? || '0'))", (P, *(body.old,) * 3)).fetchall()
     for (a,) in rows:
         rest = a[len(body.old) + 1:]  # "" for the main name
-        c.execute("UPDATE prompts SET alias=? WHERE alias=?", (f"{new}/{rest}".rstrip("/") if new else (rest or None), a))
+        c.execute("UPDATE prompts SET alias=? WHERE profile=? AND alias=?", (f"{new}/{rest}".rstrip("/") if new else (rest or None), P, a))
     c.commit()
     return {"aliases": len(rows), "category": new}
 

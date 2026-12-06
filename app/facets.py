@@ -65,8 +65,8 @@ def _groups(c, aliases: list[str]) -> dict[str, dict]:
     for i in range(0, len(aliases), 500):  # SQLite's limit on parameters
         part = aliases[i:i + 500]
         for r in c.execute(f"""SELECT p.alias, p.hash, p.text, p.negative, k.n FROM prompts p
-                               JOIN counts k ON k.profile = ? AND k.key = 'prompt' AND k.value = p.hash
-                               WHERE p.alias IN ({','.join('?' * len(part))}) ORDER BY k.last DESC""", [users.profile_id(), *part]):
+                               JOIN counts k ON k.profile = p.profile AND k.key = 'prompt' AND k.value = p.hash
+                               WHERE p.profile = ? AND p.alias IN ({','.join('?' * len(part))}) ORDER BY k.last DESC""", [users.profile_id(), *part]):
             g = out.get(r["alias"])
             if g is None:
                 g = out[r["alias"]] = {"value": "alias:" + r["alias"], "alias": r["alias"], "label": r["alias"], "count": 0, "members": 0,
@@ -128,7 +128,7 @@ def all_values(c, key: str, q: str = "", unnamed: bool = False, starsby: str = "
         if unnamed:
             w += " AND (p.alias IS NULL OR p.alias = '')"
         rows = c.execute(f"""SELECT p.hash, p.alias, p.text, p.negative, k.n, k.last FROM counts k
-                             JOIN prompts p ON p.hash = k.value WHERE k.profile = ? AND k.key = 'prompt' {w} ORDER BY k.last DESC""", [users.profile_id(), *a]).fetchall()
+                             JOIN prompts p ON p.profile = k.profile AND p.hash = k.value WHERE k.profile = ? AND k.key = 'prompt' {w} ORDER BY k.last DESC""", [users.profile_id(), *a]).fetchall()
         groups: dict[str, dict] = {}
         out = []
         for r in rows:  # prompts sharing an alias are one entry
@@ -197,7 +197,7 @@ def sidebar(c, selected: dict[str, list[str]], starsby: str = "") -> dict:
                 if v.startswith("alias:"):
                     continue
                 r = c.execute("""SELECT p.hash, p.alias, p.text, p.negative, k.n FROM prompts p
-                                 JOIN counts k ON k.profile = ? AND k.key = 'prompt' AND k.value = p.hash WHERE p.hash = ?""", (users.profile_id(), v)).fetchone()
+                                 JOIN counts k ON k.profile = p.profile AND k.key = 'prompt' AND k.value = p.hash WHERE p.profile = ? AND p.hash = ?""", (users.profile_id(), v)).fetchone()
                 if r:
                     items.append(_prompt_item(r, alias=r["alias"], exact=True))
         out[key] = {"items": alphabetical(items, key), "total": len(everything)}  # the recent few, shown A-Z
@@ -212,9 +212,9 @@ def totals(c) -> dict:
     n = dict(c.execute("SELECT value, n FROM counts WHERE profile = ? AND key = 'image'", (P,)).fetchall())
     present = n.get("all", 0) - n.get("missing", 0)
     return {
-        "unnamed": c.execute("""SELECT COUNT(*) FROM counts k JOIN prompts p ON p.hash = k.value
+        "unnamed": c.execute("""SELECT COUNT(*) FROM counts k JOIN prompts p ON p.profile = k.profile AND p.hash = k.value
                                 WHERE k.profile = ? AND k.key = 'prompt' AND (p.alias IS NULL OR p.alias = '')""", (P,)).fetchone()[0],
-        "aliases": [r[0] for r in c.execute("SELECT DISTINCT alias FROM prompts WHERE alias IS NOT NULL AND alias != '' ORDER BY lower(alias)")],
+        "aliases": [r[0] for r in c.execute("SELECT DISTINCT alias FROM prompts WHERE profile = ? AND alias IS NOT NULL AND alias != '' ORDER BY lower(alias)", (P,))],
         "counts": {"total": n.get("all", 0), "with_meta": n.get("meta", 0), "missing": n.get("missing", 0), "trash": n.get("trash", 0)},
         "scores": {"done": counts.of(c, "scored", "done", P), "of": present},
     }

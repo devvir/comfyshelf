@@ -36,7 +36,7 @@ def template_row(c, image_id: int | None = None, prompt: str | None = None):
     elif prompt:
         if prompt.startswith("alias:"):
             r = c.execute("""SELECT * FROM images WHERE missing=0 AND has_meta=1 AND graph_json IS NOT NULL AND profile=? AND prompt_hash IN
-                             (SELECT hash FROM prompts WHERE alias=?) ORDER BY made_at DESC LIMIT 1""", (users.profile_id(), prompt[6:])).fetchone()
+                             (SELECT hash FROM prompts WHERE profile=? AND alias=?) ORDER BY made_at DESC LIMIT 1""", (users.profile_id(), users.profile_id(), prompt[6:])).fetchone()
         else:
             r = c.execute("""SELECT * FROM images WHERE missing=0 AND has_meta=1 AND graph_json IS NOT NULL AND profile=? AND prompt_hash=?
                              ORDER BY made_at DESC LIMIT 1""", (users.profile_id(), prompt)).fetchone()

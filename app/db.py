@@ -50,22 +50,26 @@ CREATE INDEX IF NOT EXISTS ix_images_loras ON images(lora_names, missing, has_me
 CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig);
 
 
-CREATE TABLE IF NOT EXISTS prompts (
-  hash       TEXT PRIMARY KEY,    -- full sha256; names use the first 8 characters
+CREATE TABLE IF NOT EXISTS prompts (   -- a prompt as a space knows it: each space names and files its own (users.py)
+  profile    INTEGER NOT NULL DEFAULT 0,
+  hash       TEXT NOT NULL,       -- full sha256; names use the first 8 characters
   text       TEXT,
   negative   TEXT,
   alias      TEXT,                -- its collection (labels.py): where its images live; several prompts may share one
   first_seen REAL,
-  tags       TEXT                 -- its tags, a JSON list (labels.py)
+  tags       TEXT,                -- its tags, a JSON list (labels.py)
+  PRIMARY KEY (profile, hash)
 );
 
-CREATE TABLE IF NOT EXISTS image_labels (   -- an image's own collection and/or tags, over its prompt's (labels.py)
-  sha256     TEXT PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS image_labels (   -- an image's own collection and/or tags in a space, over its prompt's (labels.py)
+  profile    INTEGER NOT NULL DEFAULT 0,
+  sha256     TEXT NOT NULL,
   collection TEXT,                -- NULL: its prompt's
   tags       TEXT,                -- a JSON list; NULL: its prompt's
-  at         REAL
+  at         REAL,
+  PRIMARY KEY (profile, sha256)
 );
-CREATE INDEX IF NOT EXISTS ix_prompts_alias ON prompts(alias);
+CREATE INDEX IF NOT EXISTS ix_prompts_alias ON prompts(profile, alias);
 
 CREATE TABLE IF NOT EXISTS aliases (   -- short names for models, LoRAs, VAEs, text encoders
   kind  TEXT NOT NULL,                 -- model | lora | vae | text_encoder
@@ -311,7 +315,27 @@ def _m6_profiles(c: sqlite3.Connection) -> None:
     c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS users ("):])
 
 
-MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles]
+def _m7_labels_per_space(c: sqlite3.Connection) -> None:
+    """Names, collections and tags belong to a space: a prompt and an image's own labels are kept per space.
+    What there was goes to every space that has that prompt's (that file's) images, and to root's."""
+    if "profile" in {r[1] for r in c.execute("PRAGMA table_info(prompts)")}:
+        return
+    c.execute("DROP INDEX IF EXISTS ix_prompts_alias")
+    c.execute("ALTER TABLE prompts RENAME TO prompts_old")
+    c.execute("ALTER TABLE image_labels RENAME TO image_labels_old")
+    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS prompts ("):SCHEMA.index("CREATE TABLE IF NOT EXISTS aliases (")])
+    c.execute("""INSERT OR IGNORE INTO prompts (profile, hash, text, negative, alias, first_seen, tags)
+                 SELECT s.profile, o.hash, o.text, o.negative, o.alias, o.first_seen, o.tags FROM prompts_old o
+                 JOIN (SELECT DISTINCT profile, prompt_hash FROM images WHERE prompt_hash IS NOT NULL
+                       UNION SELECT 0, hash FROM prompts_old) s ON s.prompt_hash = o.hash""")
+    c.execute("""INSERT OR IGNORE INTO image_labels (profile, sha256, collection, tags, at)
+                 SELECT s.profile, o.sha256, o.collection, o.tags, o.at FROM image_labels_old o
+                 JOIN (SELECT DISTINCT profile, sha256 FROM images UNION SELECT 0, sha256 FROM image_labels_old) s ON s.sha256 = o.sha256""")
+    c.execute("DROP TABLE prompts_old")
+    c.execute("DROP TABLE image_labels_old")
+
+
+MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:
@@ -379,10 +403,12 @@ def meta_values(meta: dict | None) -> dict:
     return v
 
 
-def remember_prompt(c: sqlite3.Connection, meta: dict | None) -> None:
+def remember_prompt(c: sqlite3.Connection, meta: dict | None, profile: int | None = None) -> None:
+    """The prompt, known to the space its image is in (the request's when not given)."""
     if meta and meta.get("prompt_hash"):
-        c.execute("INSERT OR IGNORE INTO prompts(hash,text,negative,first_seen) VALUES (?,?,?,?)",
-                  (meta["prompt_hash"], meta["positive"], meta.get("negative"), time.time()))
+        from . import users
+        c.execute("INSERT OR IGNORE INTO prompts(profile,hash,text,negative,first_seen) VALUES (?,?,?,?,?)",
+                  (users.profile_id() if profile is None else profile, meta["prompt_hash"], meta["positive"], meta.get("negative"), time.time()))
 
 
 def aliases(c: sqlite3.Connection) -> dict[tuple[str, str], str]:
@@ -401,5 +427,16 @@ def set_note(c: sqlite3.Connection, kind: str, name: str, note: str) -> None:
     c.commit()
 
 
-def prompt_aliases(c: sqlite3.Connection) -> dict[str, str]:
-    return {r["hash"]: r["alias"] for r in c.execute("SELECT hash,alias FROM prompts WHERE alias IS NOT NULL AND alias != ''")}
+def know_prompts(c: sqlite3.Connection, profile: int, hashes: list[str]) -> None:
+    """These prompts, known to a space that has not seen them itself (an image moved in from another space):
+    their text, with no name or tags of the other space's."""
+    for h in hashes:
+        c.execute("""INSERT OR IGNORE INTO prompts (profile, hash, text, negative, first_seen)
+                     SELECT ?, hash, text, negative, ? FROM prompts WHERE hash = ? LIMIT 1""", (profile, time.time(), h))
+
+
+def prompt_aliases(c: sqlite3.Connection, profile: int | None = None) -> dict[str, str]:
+    """The names a space gave its prompts (the request's space when not given)."""
+    from . import users
+    P = users.profile_id() if profile is None else profile
+    return {r["hash"]: r["alias"] for r in c.execute("SELECT hash,alias FROM prompts WHERE profile = ? AND alias IS NOT NULL AND alias != ''", (P,))}

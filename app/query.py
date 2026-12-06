@@ -133,15 +133,15 @@ class ImageFilter:
             cats = [v[4:] for v in pv if v.startswith("cat:")]
             parts = []
             for cat in cats:  # its main name and "cat/...": ranges on the alias index ("0" sorts right after "/")
-                parts.append("prompt_hash IN (SELECT hash FROM prompts WHERE alias = ? OR (alias >= ? || '/' AND alias < ? || '0'))")
-                a += [cat, cat, cat]
+                parts.append("prompt_hash IN (SELECT hash FROM prompts WHERE profile = ? AND (alias = ? OR (alias >= ? || '/' AND alias < ? || '0')))")
+                a += [users.profile_id(), cat, cat, cat]
             if hashes:
                 hw, ha = hash_match("prompt_hash", hashes)
                 parts.append(hw)
                 a += ha
             if names:
-                parts.append(f"prompt_hash IN (SELECT hash FROM prompts WHERE alias IN ({','.join('?' * len(names))}))")
-                a += names
+                parts.append(f"prompt_hash IN (SELECT hash FROM prompts WHERE profile = ? AND alias IN ({','.join('?' * len(names))}))")
+                a += [users.profile_id(), *names]
             w.append("(" + " OR ".join(parts) + ")")
         for l in self.values.get("lora") or []:
             if l == "(none)":

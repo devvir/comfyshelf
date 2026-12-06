@@ -34,6 +34,11 @@ This is not privacy from the owner. Root has the server and the files; the app s
 - **Queue list.** A user sees the jobs of the space they are in. Jobs of other spaces are hidden but still count
   in the estimated start times. Root sees all jobs, with the space named. Moving, cancelling and naming act on
   one's own jobs only; pause, stop and clear are root's.
+- **Names, collections and tags.** Each space names and files its own prompts and images. The same prompt in two
+  spaces has two independent names, collections and sets of tags.
+- **Live preview and status.** A running job shows only to its own space; others see that the engine is working
+  for another space. Stopping a job and following a canvas run check the job's space.
+- **The log and the engine's tools** (packs, builds, imports, start and stop) are root's.
 - **Settings.** The machine's settings are root's. A user may change only their New task and Enhance defaults.
 - **Reach.** This machine, the local network, or everywhere. A tunnel's visitors count as outside.
 - **Guest limits.** Jobs waiting at once, jobs per day.
@@ -42,16 +47,6 @@ This is not privacy from the owner. Root has the server and the files; the app s
 
 These are real leaks or shared state. Each must be closed before sharing the app.
 
-1. **Prompt names, collections and tags are global.** They are stored per prompt text (`prompts`) and per file
-   content (`image_labels`), not per space. Two users with the same prompt share its name, collection and tags:
-   labelling it in one space labels it in the other, and can move the other's files.
-   *Fix:* key both tables by space. Name suggestions, the prompt list and the labels overview then read one
-   space only. Migration: copy each row to every space that has an image of that prompt.
-2. **The live preview is not scoped.** `/api/comfy/preview` and the status endpoint show the running job's
-   picture and prompt to whoever asks. A user must only see the preview of a job in a space they have access to;
-   root sees all.
-   *Fix:* the preview and the status carry the job's space; the endpoint answers "another space is working"
-   with no picture otherwise.
 3. **Model and LoRA usage counts** (Tools, name lists) are counted over every space. The names are the
    machine's and may be shared, but the counts say what others use.
 4. **Settings that are personal are stored once.** New task and Enhance defaults are one value for the machine;
@@ -60,9 +55,8 @@ These are real leaks or shared state. Each must be closed before sharing the app
    Two people on one browser share them. Probably acceptable; decide.
 6. **Workflows and templates** (`user/`) are shared by everyone. Decide whether that is wanted (a shared
    library) or whether each user needs their own, with shared ones read-only.
-7. **The canvas** runs jobs and reads run results by job id without checking the job's space.
+7. **The canvas** shows a node's output files from the engine by file name, without checking whose job made them.
 8. **Auto-enhance** runs as the machine, over every space's new images, with root's settings.
-9. **The log** (header, root's tools) shows file names and prompts of every space. It should be root's only.
 10. **Duplicates.** A second copy of a file goes to the shared trash even when the first copy is in another
     space. Two users generating the same image would lose one. Duplicates must be judged per space.
 
@@ -119,8 +113,8 @@ These are real leaks or shared state. Each must be closed before sharing the app
 
 ## Order of work, when the time comes
 
-1. Per-space prompt names, collections and tags (gap 1). Everything else builds on it.
-2. Preview and status scoped (gap 2), then the canvas and auto-enhance (gaps 7, 8).
+1. The canvas's output files and auto-enhance (gaps 7, 8).
+2. Per-user settings (gap 4).
 3. The isolation test over every route, kept in CI.
 4. Queue fairness and what a waiting user sees.
 5. Per-user settings, authorship in shared spaces, quotas.

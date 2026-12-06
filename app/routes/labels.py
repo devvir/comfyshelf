@@ -41,8 +41,8 @@ def set_labels(body: LabelsIn):
     if body.prompts:
         labels.set_prompts(c, body.prompts, coll, tags)
         if coll is not ...:
-            moved += [r[0] for r in c.execute(f"""SELECT id FROM images WHERE prompt_hash IN ({','.join('?' * len(body.prompts))})
-                                                 AND {labels.OWN_COLL} IS NULL""", body.prompts)]
+            moved += [r[0] for r in c.execute(f"""SELECT id FROM images WHERE profile = ? AND prompt_hash IN ({','.join('?' * len(body.prompts))})
+                                                 AND {labels.OWN_COLL} IS NULL""", [users.profile_id(), *body.prompts])]
     if body.images:
         inherit = tuple(x for x in body.inherit if x in ("collection", "tags"))
         if coll is not ... and not labels.clean_collection(coll):  # its own collection cleared: its prompt's again

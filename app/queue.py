@@ -261,6 +261,6 @@ def name_prompts(c, ids: list[str], alias: str) -> dict:
     """Name the prompts of some jobs before their images exist (the name is the collection)."""
     hashes = prompts_of(c, ids)
     name = naming.clean_alias(alias)
-    c.executemany("UPDATE prompts SET alias=? WHERE hash=?", [(name, h) for h in hashes])
+    c.executemany("UPDATE prompts SET alias=? WHERE profile=? AND hash=?", [(name, users.profile_id(), h) for h in hashes])
     c.commit()
     return {"prompts": len(hashes), "alias": name}

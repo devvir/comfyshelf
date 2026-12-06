@@ -303,7 +303,7 @@ def _auto(c, fc, it):
     assert r["sent"] == 3
     _idle(c)
     new = con.execute("SELECT id, sha256 FROM images WHERE made_at >= ? ORDER BY id", (float(db.get_setting(con, auto.SINCE)),)).fetchall()
-    assert len(new) == 3
+    assert len(new) == 3, [dict(r) for r in con.execute("SELECT id, path, seed, denoise, made_at - ? AS after FROM images WHERE made_at >= ?", (float(db.get_setting(con, auto.SINCE)),) * 2)]
     auto.tick(con, context.comfy_client)
     assert {s for (s,) in con.execute(f"SELECT state FROM auto WHERE image_id IN ({','.join(str(r['id']) for r in new)})")} == {"waiting"}  # no scores yet
     for r, aes in zip(new, (5.0, 6.5, 5.5)):
@@ -1001,9 +1001,18 @@ def test_users_and_spaces(monkeypatch):
             assert c.get("/api/access").json()["user"]["must_set"] is False
             assert seen() == ["a.png"]
             assert sum(x["n"] for x in c.get("/api/labels").json()["collections"]) == 1  # her space's collections, no one else's
+            # the same prompt is in three spaces: the name and tags she gives it are her space's alone
+            mine = c.get("/api/images", params={"limit": 1}).json()["items"][0]
+            assert c.put("/api/labels", json={"prompts": [mine["prompt_hash"]], "collection": "alice/cafe", "tags": ["hers"]}).json() == {"ok": True}
+            got = c.get("/api/images", params={"limit": 1}).json()["items"][0]
+            assert (got["collection"], got["tags"], got["prompt_alias"]) == ("alice/cafe", ["hers"], "alice/cafe")
+            assert Path(got["path"]).parent == Path(":alice:/images/alice/cafe")  # filed in her space
             assert c.put("/api/access/profile", json={"id": names["root"]["id"]}).status_code == 404  # not hers
             assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}
             assert seen() == ["f.png"]
+            there = c.get("/api/images", params={"limit": 1}).json()["items"][0]
+            assert there["prompt_hash"] == mine["prompt_hash"] and (there["collection"], there["tags"], there["prompt_alias"]) == ("default", [], None)
+            assert "alice/cafe" not in str(c.get("/api/labels").json()) and "alice/cafe" not in str(c.get("/api/facets").json())
             assert c.get("/api/users").status_code == 403 and c.put("/api/prefs", json={"key": "library.scan.min_age", "value": 5}).status_code == 403
             assert c.put("/api/access/reach", json={"level": "everywhere"}).status_code == 403
             # her job goes to the space she is in: saved under its folder of the staging folder

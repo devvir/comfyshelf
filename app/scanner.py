@@ -118,8 +118,8 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
                         made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=space(p))
             cols = ",".join(vals)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
-            db.remember_prompt(c, meta)
-            labels.arrived(c, sha, vals.get("prompt_hash"), sig)
+            db.remember_prompt(c, meta, vals["profile"])
+            labels.arrived(c, sha, vals.get("prompt_hash"), sig, vals["profile"])
             if thumb_dir:
                 try:
                     thumbs.make(thumb_dir, p, sha)
@@ -173,7 +173,7 @@ def adopt_trash(c, trash: Path) -> int:
                         made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig)
             cols = ",".join(vals)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
-            db.remember_prompt(c, meta)
+            db.remember_prompt(c, meta, 0)
             n += 1
     c.commit()
     return n
