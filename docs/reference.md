@@ -121,6 +121,31 @@ itself, on its own test workflows and every node's widgets.
 filename prefix. ComfyShelf names and files the images itself. Leave both empty and the images follow their prompt's
 collection and tags. A workflow opened from an image starts with that image's collection and tags.
 
+**Keys and gestures.** The canvas follows ComfyUI's. Each key also has a control: the toolbar, the Edit menu or a node's menu.
+
+| Key or gesture | What it does |
+| --- | --- |
+| Ctrl + drag, Shift + drag | Select every node the box touches |
+| Ctrl + click, Shift + click | Add a node to the selection |
+| Alt + drag | Leave a copy where the nodes are dropped |
+| Space + drag | Move the canvas |
+| Double click on the canvas | Search for a node to add |
+| Ctrl + Enter, Ctrl + Shift + Enter | Run, run first |
+| Ctrl + Alt + Enter | Stop |
+| Ctrl + Z, Ctrl + Y | Undo, redo |
+| Ctrl + S, Ctrl + O | Save, open |
+| Ctrl + C, Ctrl + V, Ctrl + Shift + V | Copy, paste, paste with inputs |
+| Ctrl + A | Select all |
+| Ctrl + M, Ctrl + B | Mute, bypass |
+| Alt + C | Collapse a node to its title |
+| P | Pin a node in place |
+| Ctrl + G | Group |
+| Alt + =, Alt + - | Zoom in, zoom out |
+| . | Fit the view to the selection |
+| R | Reload the node definitions |
+| Ctrl + Up, Ctrl + Down in a prompt | Give the selected words more or less weight |
+| Delete | Delete |
+
 **Resizing.** Drag any side or corner of a node, selected or not. A node is never shorter than what it shows.
 
 **Seeds.** The button beside a seed sets what the seed does after each run: fixed, increment, decrement or randomize.

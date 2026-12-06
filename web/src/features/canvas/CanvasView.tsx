@@ -10,16 +10,16 @@ import {
 import '@xyflow/react/dist/style.css';
 import { client, ok } from '../../api/client';
 import { queryClient, useCanvasNodes } from '../../api/queries';
-import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, TabView, Tip, showMenuAt } from '../../ui';
-import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, disconnect, fits, inputSpecs, linkOf, move, MUTED, specType, xy, type NodeDef, type Workflow } from './doc';
+import { asking, Button, IconButton, NumberField, ProgressBar, QueueButton, TabStrip, TabView, Tip, showMenuAt, toast, toastError } from '../../ui';
+import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, xy, type NodeDef, type Workflow } from './doc';
 import { close, download, openFile, openImage, openNew, openSaved, pickFile, run, save, saveAs, saveAsTemplate, stop } from './actions';
-import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleMode } from './menus';
+import { canPaste, convertToSubgraph, copyNodes, deleteNodes, duplicate, groupNodes, leave, pasteNodes, targets, toggleFlag, toggleMode } from './menus';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
 import { PhoneGate } from './PhoneGate';
 import { MissingBar } from './Missing';
 import { Templates } from './Templates';
-import { canvas, commit, edit, graph, prepared, redo, undo, switchTab, useCanvas, useGraph, useTabs } from './store';
+import { canvas, commit, commitGraph, edit, graph, prepared, redo, undo, switchTab, useCanvas, useGraph, useTabs } from './store';
 import { addIO, definitions, graphAt, withGraph } from './subgraph';
 import s from './Canvas.module.css';
 
@@ -39,7 +39,7 @@ function build(wf: Workflow, picked: number[], prev: Node[]): Node[] {
   const nodes = wf.nodes.map(n => {
     const id = String(n.id), p = before.get(id), sel = picked.includes(n.id), [x, y] = xy(n.pos);
     if (p && (p.data as NodeData).n === n && !!p.selected === sel) return p;
-    return { ...p, id, type: n.type === 'Reroute' ? 'reroute' : 'comfy', position: { x, y: y - TITLE }, data: { n }, selected: sel };
+    return { ...p, id, type: n.type === 'Reroute' ? 'reroute' : 'comfy', position: { x, y: y - TITLE }, data: { n }, selected: sel, draggable: !n.flags?.pinned, className: n.flags?.pinned ? 'nopan' : undefined };
   });
   const io: Node[] = [];
   for (const [kind, box, id] of [['inputs', wf.inputNode, String(SUB_IN)], ['outputs', wf.outputNode, String(SUB_OUT)]] as const) {
@@ -101,6 +101,11 @@ function Flow() {
 
   useEffect(() => { setNodes(prev => build(wf, picked, prev)); }, [wf, picked]);
   useEffect(() => { const t = setTimeout(() => rf.fitView({ padding: 0.1 }), 60); return () => clearTimeout(t); }, [opened, rf]);
+  useEffect(() => {
+    view = { zoom: by => void (by > 0 ? rf.zoomIn({ duration: 120 }) : rf.zoomOut({ duration: 120 })),
+      fit: () => { const picked = canvas().picked.map(id => ({ id: String(id) })); void rf.fitView({ padding: 0.15, duration: 150, ...(picked.length ? { nodes: picked } : {}) }); } };
+    return () => { view = null; };
+  }, [rf]);
 
   const edges: Edge[] = useMemo(() => wf.links.map(linkOf).map(l => {
     const to = wf.nodes.find(n => n.id === l[3]), name = l[3] === SUB_OUT ? String(l[4]) : to?.inputs?.[l[4]]?.name ?? '';
@@ -125,7 +130,9 @@ function Flow() {
   }, []);
 
   const inGroup = useRef<{ group: number; start: [number, number]; nodes: [number, [number, number]][] } | null>(null);
-  const onNodeDragStart = useCallback((_: unknown, node: Node) => {
+  const cloning = useRef(false);  // Alt held as the drag began: copies go where the nodes are dropped, the nodes stay
+  const onNodeDragStart = useCallback((e: { altKey?: boolean }, node: Node) => {
+    cloning.current = !!e.altKey && !node.id.startsWith('g:');
     if (!node.id.startsWith('g:')) { inGroup.current = null; return; }
     const i = +node.id.slice(2), g = graph().groups![i], [gx, gy, gw, gh] = g.bounding;
     const inside = graph().nodes.filter(n => { const [x, y] = xy(n.pos); return x >= gx && y >= gy && x < gx + gw && y < gy + gh; });
@@ -138,6 +145,15 @@ function Flow() {
     setNodes(ns => ns.map(n => at.has(+n.id) ? { ...n, position: { x: at.get(+n.id)![0] + dx, y: at.get(+n.id)![1] + dy - TITLE } } : n));
   }, []);
   const onNodeDragStop = useCallback((_: unknown, _node: Node, dragged: Node[]) => {
+    if (cloning.current) {
+      cloning.current = false;
+      const ids = dragged.filter(d => !d.id.startsWith('g:')).map(d => +d.id), wf = prepared(), clip = copyOf(wf, ids);
+      const [next, made] = paste(wf, clip, [Math.min(...dragged.map(d => d.position.x)), Math.min(...dragged.map(d => d.position.y + TITLE))]);
+      const home = new Map(wf.nodes.map(n => [String(n.id), xy(n.pos)]));
+      setNodes(ns => ns.map(n => home.has(n.id) && ids.includes(+n.id) ? { ...n, position: { x: home.get(n.id)![0], y: home.get(n.id)![1] - TITLE } } : n));
+      commitGraph(next, '', { picked: made });
+      return;
+    }
     const g = inGroup.current;
     edit(w => {
       let out = w;
@@ -213,6 +229,8 @@ const boxOf = (rf: ReturnType<typeof useReactFlow>) => (id: number): [number, nu
   const n = rf.getNode(String(id));
   return n ? [n.position.x, n.position.y, n.measured?.width ?? 300, n.measured?.height ?? 100] : null;
 };
+let view: { zoom: (by: 1 | -1) => void; fit: () => void } | null = null;  // Alt+=, Alt+-, "." (set by the canvas, which has the view)
+const reloadNodes = () => { void queryClient.fetchQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })) }).then(() => toast('Nodes reloaded'), toastError); };
 let groupKey: (() => void) | null = null;  // Ctrl+G, set by the toolbar (which knows the boxes)
 
 let pointer: [number, number] | null = null;  // where pasting puts nodes: the last place the mouse was on the canvas
@@ -278,7 +296,11 @@ function editMenu(el: Element, at: () => [number, number], box: (id: number) => 
     { label: 'Convert to subgraph', title: 'Ctrl+Shift+E', disabled: !n, run: () => convertToSubgraph(targets()) },
     '-',
     { label: 'Select all', title: 'Ctrl+A', run: () => canvas().set({ picked: graph().nodes.map(x => x.id) }) },
+    { label: 'Fit view', title: '.', run: () => view?.fit() },
+    { label: 'Reload nodes', title: 'R', run: reloadNodes },
     { label: 'Mute', title: 'Ctrl+M', disabled: !n, run: () => toggleMode(targets(), MUTED) },
+    { label: 'Collapse', title: 'Alt+C', disabled: !n, run: () => toggleFlag(targets(), 'collapsed') },
+    { label: 'Pin', title: 'P', disabled: !n, run: () => toggleFlag(targets(), 'pinned') },
     { label: 'Bypass', title: 'Ctrl+B', disabled: !n, run: () => toggleMode(targets(), BYPASSED) },
     { label: n > 1 ? `Delete ${n} nodes` : 'Delete', title: 'Delete', danger: true, disabled: !n, run: () => deleteNodes(targets()) },
   ]);
@@ -292,7 +314,7 @@ function Tools() {
   const box = boxOf(rf);
   useEffect(() => { groupKey = () => groupNodes(targets(), box); return () => { groupKey = null; }; });
   return <>
-    <Button onClick={e => openMenu(e.currentTarget)}>Open</Button>
+    <Button data-canvas-open onClick={e => openMenu(e.currentTarget)}>Open</Button>
     <Button onClick={save} disabled={!dirty && !!name}>Save</Button>
     <Button onClick={saveAs}>Save as...</Button>
     <Button onClick={e => showMenuAt(e.currentTarget, [{ label: 'Download', title: 'The workflow file', run: download },
@@ -318,8 +340,16 @@ function useKeys() {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       const typing = (e.target as Element).closest?.('input, textarea, [contenteditable]');
       if (mod && k === 's') { e.preventDefault(); void (e.shiftKey ? saveAs() : save()); }
-      else if (mod && e.key === 'Enter' || e.shiftKey && e.key === 'Enter' && !typing) { e.preventDefault(); void run(e.shiftKey); }
+      else if (mod && !e.altKey && e.key === 'Enter' || e.shiftKey && e.key === 'Enter' && !typing) { e.preventDefault(); void run(e.shiftKey); }
+      else if (mod && e.altKey && e.key === 'Enter') { e.preventDefault(); void stop(); }
+      else if (mod && k === 'o') { e.preventDefault(); document.querySelector<HTMLElement>('[data-canvas-open]')?.click(); }
       else if (typing) return;
+      else if (e.altKey && k === 'c') { e.preventDefault(); toggleFlag(targets(), 'collapsed'); }
+      else if (e.altKey && (e.key === '=' || e.key === '+')) { e.preventDefault(); view?.zoom(1); }
+      else if (e.altKey && e.key === '-') { e.preventDefault(); view?.zoom(-1); }
+      else if (!mod && !e.altKey && k === 'p') { e.preventDefault(); toggleFlag(targets(), 'pinned'); }
+      else if (!mod && !e.altKey && e.key === '.') { e.preventDefault(); view?.fit(); }
+      else if (!mod && !e.altKey && k === 'r') { e.preventDefault(); reloadNodes(); }
       else if (mod && k === 'm') { e.preventDefault(); toggleMode(targets(), MUTED); }
       else if (mod && k === 'b') { e.preventDefault(); toggleMode(targets(), BYPASSED); }
       else if (mod && e.shiftKey && k === 'e') { e.preventDefault(); convertToSubgraph(targets()); }

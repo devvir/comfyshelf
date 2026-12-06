@@ -96,3 +96,10 @@
 .gate { flex: 1; padding: 32px 24px; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .gate h2 { margin: 0; font-size: 20px; }
 .gate p { margin: 0; color: var(--cs-muted); line-height: 1.5; }
+
+/* a collapsed node: its title only. Its rows stay (unseen, without height), so its links keep their ends */
+.collapsed { padding-bottom: 0; }
+.collapsed > .head { border-bottom: none; }
+.collapsed > :not(.head) { height: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; overflow: visible; }
+.collapsed > :not(.head) > :not(.socket), .collapsed > .row > span { visibility: hidden; height: 0; overflow: hidden; }
+.collapsed .socket { visibility: visible; top: -15px !important; }

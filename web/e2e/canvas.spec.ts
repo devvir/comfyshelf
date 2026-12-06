@@ -324,3 +324,55 @@ test('Ctrl and a drag over the canvas selects the nodes the box touches', async 
     await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
   }
 });
+
+test("ComfyUI's canvas keys and gestures: collapse, pin, Alt+drag copies, a prompt's weights", async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const save = nodes(page).filter({ hasText: 'Save Image' }).first();
+  await expect(save).toBeVisible();
+  const count = await nodes(page).count();
+
+  // collapse: its title only, its link still there; from its menu, and Alt+C
+  const tall = (await save.boundingBox())!.height;
+  await save.getByRole('button', { name: 'Node menu' }).click();
+  await page.getByRole('menu').getByText('Collapse', { exact: true }).click();
+  await expect.poll(async () => (await save.boundingBox())!.height).toBeLessThan(tall / 2);
+  await expect(save.getByLabel('collection')).toBeHidden();
+  const edges = await page.locator('.react-flow__edge').count();
+  await save.click({ position: { x: 30, y: 10 } });
+  await page.keyboard.press('Alt+c');
+  await expect.poll(async () => (await save.boundingBox())!.height).toBeGreaterThan(tall - 2);
+  expect(await page.locator('.react-flow__edge').count()).toBe(edges);
+
+  // pin: it stays where it is
+  await page.keyboard.press('p');
+  await expect(save.getByText('pinned')).toBeVisible();
+  let b = (await save.boundingBox())!;
+  await page.mouse.move(b.x + 30, b.y + 10); await page.mouse.down(); await page.mouse.move(b.x + 60, b.y + 60, { steps: 4 }); await page.mouse.up();
+  expect(Math.abs((await save.boundingBox())!.x - b.x)).toBeLessThan(2);
+  await save.click({ position: { x: 30, y: 10 } });
+  await page.keyboard.press('p');
+  await expect(save.getByText('pinned')).toHaveCount(0);
+
+  // Alt and a drag: a copy where it is dropped, the node where it was
+  b = (await save.boundingBox())!;
+  await page.keyboard.down('Alt');
+  await page.mouse.move(b.x + 30, b.y + 10); await page.mouse.down(); await page.mouse.move(b.x + 40, b.y + 60, { steps: 4 }); await page.mouse.move(b.x + 30, b.y + b.height + 60, { steps: 4 }); await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await expect(nodes(page)).toHaveCount(count + 1);
+  await expect(nodes(page).filter({ hasText: 'Save Image' })).toHaveCount(2);
+  expect(Math.abs((await save.boundingBox())!.y - b.y)).toBeLessThan(2);
+
+  // Ctrl+Up on a prompt's selected words: they weigh more
+  const area = nodes(page).filter({ hasText: 'Concatenate' }).first().locator('textarea').first();
+  await area.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('a red car');
+  await page.keyboard.press('Shift+ArrowLeft'); await page.keyboard.press('Shift+ArrowLeft'); await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Control+ArrowUp');
+  await page.keyboard.press('Control+ArrowUp');
+  await expect(area).toHaveValue('a red (car:1.1)');
+  await page.keyboard.press('Control+ArrowDown');
+  await page.keyboard.press('Control+ArrowDown');
+  await expect(area).toHaveValue('a red car');
+});

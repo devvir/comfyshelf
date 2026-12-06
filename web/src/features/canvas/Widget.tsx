@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Dropdown, IconButton, showMenuAt, TextArea, TextField, Toggle } from '../../ui';
 import s from './Canvas.module.css';
 import { comboOptions, specOpts, specType, type Spec } from './doc';
+import { weigh } from './attention';
 
 export const CONTROL = ['fixed', 'increment', 'decrement', 'randomize'];
 const FIELD = 'nodrag';  // a long text also keeps the wheel (it scrolls)
@@ -63,7 +64,14 @@ export function TextOf({ name, value, multiline, placeholder, onChange }: { name
   const own = useOwnText(value, onChange);
   return multiline
     ? <TextArea className={`${FIELD} nowheel`} size="xs" aria-label={name} autosize minRows={3} maxRows={14} placeholder={placeholder} value={own.text}
-        onFocus={own.onFocus} onBlur={own.onBlur} onChange={own.onText} />
+        onFocus={own.onFocus} onBlur={own.onBlur} onChange={own.onText}
+        onKeyDown={e => {  // Ctrl+Up / Ctrl+Down: the selection (or the word at the cursor) weighs more or less
+          if (!(e.ctrlKey || e.metaKey) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+          e.preventDefault();
+          const el = e.currentTarget, w = weigh(el.value, el.selectionStart, el.selectionEnd, e.key === 'ArrowUp');
+          own.onText(w.text);
+          requestAnimationFrame(() => el.setSelectionRange(w.start, w.end));
+        }} />
     : <TextField className={FIELD} size="xs" aria-label={name} placeholder={placeholder} value={own.text} onFocus={own.onFocus} onBlur={own.onBlur} onChange={own.onText} />;
 }
 

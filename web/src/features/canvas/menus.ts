@@ -20,6 +20,13 @@ export function toggleMode(ids: number[], mode: number) {
   edit(w => ids.reduce((x, id) => setNode(x, id, { mode: all ? 0 : mode }), w));
 }
 
+/** Collapse (a node as its title only) or pin (it stays where it is): on for all, or off when all have it. */
+export function toggleFlag(ids: number[], flag: 'collapsed' | 'pinned') {
+  if (!ids.length) return;
+  const g = graph(), all = ids.every(id => g.nodes.find(n => n.id === id)?.flags?.[flag]);
+  edit(w => ids.reduce((x, id) => { const n = x.nodes.find(y => y.id === id); return n ? setNode(x, id, { flags: { ...n.flags, [flag]: !all } }) : x; }, w));
+}
+
 export function deleteNodes(ids: number[]) {
   if (!ids.length) return;
   edit(w => remove(w, ids));
@@ -124,6 +131,8 @@ export function nodeMenu(id: number): MenuEntry[] {
     ...(n === 1 ? [{ label: 'Rename...', run: () => rename(id) }] : []),
     { label: `Mute${many}`, title: 'Ctrl+M', on: node?.mode === MUTED, run: () => toggleMode(ids, MUTED) },
     { label: `Bypass${many}`, title: 'Ctrl+B', on: node?.mode === BYPASSED, run: () => toggleMode(ids, BYPASSED) },
+    { label: `Collapse${many}`, title: 'Alt+C', on: !!node?.flags?.collapsed, run: () => toggleFlag(ids, 'collapsed') },
+    { label: `Pin${many}`, title: 'P', on: !!node?.flags?.pinned, run: () => toggleFlag(ids, 'pinned') },
     { label: `Copy${many}`, title: 'Ctrl+C', run: () => copyNodes(ids) },
     { label: `Duplicate${many}`, title: 'Ctrl+D', run: () => duplicate(ids) },
     { label: `Convert${many || ''} to subgraph`, title: 'Ctrl+Shift+E', run: () => convertToSubgraph(ids) },

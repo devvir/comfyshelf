@@ -73,6 +73,7 @@ function Head({ n, title, missing }: { n: WfNode; title: string; missing?: boole
     {missing && <span className="warn" title="This node is not installed">⚠</span>}
     {n.mode === MUTED && <span className={s.badge}>muted</span>}
     {n.mode === BYPASSED && <span className={s.badge}>bypass</span>}
+    {!!n.flags?.pinned && <span className={s.badge}>pinned</span>}
     <IconButton className="nodrag" icon="⋯" label="Node menu" size="sm" onClick={e => showMenuAt(e.currentTarget, nodeMenu(n.id))} />
   </header>;
 }
@@ -85,8 +86,9 @@ const GRIPS = ['top', 'right', 'bottom', 'left', 'top-left', 'top-right', 'botto
 function Frame({ n, extra, onFile, children }: { n: WfNode; selected?: boolean; extra?: string; onFile?: (f: File) => void; children: React.ReactNode }) {
   const st = useCanvas(status(n.id));
   const tall = Number(n.properties?.[TALL]) || 0;
-  const cls = [s.node, extra, tall > 0 && s.tall, n.mode === MUTED && s.muted, n.mode === BYPASSED && s.bypassed, st && s[st]].filter(Boolean).join(' ');
-  const style = { width: nodeWidth(n), minHeight: tall || undefined, '--node-bg': n.bgcolor, '--node-head': n.color } as React.CSSProperties;
+  const shut = !!n.flags?.collapsed, pinned = !!n.flags?.pinned;
+  const cls = [s.node, extra, shut ? s.collapsed : tall > 0 && s.tall, n.mode === MUTED && s.muted, n.mode === BYPASSED && s.bypassed, st && s[st]].filter(Boolean).join(' ');
+  const style = { width: nodeWidth(n), minHeight: shut ? undefined : tall || undefined, '--node-bg': n.bgcolor, '--node-head': n.color } as React.CSSProperties;
   const resize = (at: typeof GRIPS[number]) => (_: unknown, p: { x: number; y: number; width: number; height: number }) => edit(w => {
     const wide = at !== 'top' && at !== 'bottom', high = at !== 'left' && at !== 'right', [w0, h0] = wh(n.size);
     return setNode(w, n.id, {
@@ -98,8 +100,8 @@ function Frame({ n, extra, onFile, children }: { n: WfNode; selected?: boolean; 
   return <div className={cls} style={style}
     onDragOver={onFile ? e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } } : undefined}
     onDrop={onFile ? e => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); onFile(f); } } : undefined}>
-    {GRIPS.map(at => <NodeResizeControl key={at} position={at} variant={at.includes('-') ? ResizeControlVariant.Handle : ResizeControlVariant.Line} minWidth={160} minHeight={40}
-      className={s.grip} shouldResize={() => true} onResize={resize(at)} />)}
+    {!pinned && !shut && GRIPS.map(at => <NodeResizeControl key={at} position={at} variant={at.includes('-') ? ResizeControlVariant.Handle : ResizeControlVariant.Line} minWidth={160} minHeight={40}
+      autoScale={false} className={s.grip} shouldResize={() => true} onResize={resize(at)} />)}
     {children}
   </div>;
 }
