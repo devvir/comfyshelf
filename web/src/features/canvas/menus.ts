@@ -7,6 +7,7 @@ import { definitions, graphAt, removeIO, renameIO, toSubgraph, unpack } from './
 import type { Group } from './doc';
 import { add, BYPASSED, connect, copyOf, disconnect, linkOf, MUTED, paste, removeBridging, setNode, xy, type Clip, type NodeDef } from './doc';
 import { canvas, commit, commitGraph, edit, graph, prepared } from './store';
+import { pictureMenu } from './media';
 
 /** The nodes an action is for: the selection if it holds this one (or none is named), else just it. */
 export function targets(id?: number): number[] {
@@ -144,6 +145,7 @@ export function nodeMenu(id: number): MenuEntry[] {
     '-',
     { label: 'Color', sub: colorMenu(ids) },
     '-',
+    ...(n === 1 ? pictureMenu(id) : []),
     { label: `Delete${many}`, title: 'Delete', danger: true, run: () => deleteNodes(ids) },
   ];
 }

@@ -57,6 +57,13 @@ test('an image opens in the canvas; a node is added and the workflow saved', asy
   await (await chooser).setFiles({ name: 'mine.png', mimeType: 'image/png', buffer: PNG });
   await expect(load.locator('input[aria-label="image"]')).toHaveValue('mine.png');
   await expect(load.locator('img[alt="mine.png"]')).toBeVisible();
+  await load.locator('[data-title]').click({ button: 'right' });  // its menu, as ComfyUI's: the picture opened, copied, saved
+  const menu = page.getByRole('menu');
+  await expect(menu.getByText('Open image')).toBeVisible();
+  await expect(menu.getByText('Copy image')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await menu.getByText('Save image').click();
+  expect((await download).suggestedFilename()).toBe('mine.png');
   await load.getByRole('button', { name: 'Mask...' }).click();  // a mask painted: a copy of the image, transparent there
   const mask = page.getByRole('dialog');
   const box = (await mask.locator('canvas').boundingBox())!;

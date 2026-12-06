@@ -13,6 +13,7 @@ import { pickUpload, uploadFile } from './actions';
 import { CONTROL, Controlled, PlainField, SpecField } from './Widget';
 import { Filing, FILE_PREFIX } from './Filing';
 import { MaskEditor } from './MaskEditor';
+import { exec, view, type Media } from './media';
 import s from './Canvas.module.css';
 
 const COLORS: Record<string, string> = {
@@ -29,8 +30,6 @@ function Socket({ kind, id, type }: { kind: 'in' | 'out'; id: string; type: unkn
     className={s.socket} style={{ background: typeColor(type) }} />;
 }
 
-/** A node's id in the job: the ids of the subgraph instances it is in, then its own ("10:3"). */
-const exec = (st: CanvasState, id: number) => [...st.path, id].join(':');
 
 const status = (id: number) => (st: CanvasState) => {
   const r = st.run?.state, k = exec(st, id), inner = (x: string | null | undefined) => !!x && (x === k || x.startsWith(k + ':'));
@@ -40,10 +39,7 @@ const status = (id: number) => (st: CanvasState) => {
   return r.done.includes(k) ? 'done' : '';
 };
 
-type Media = { filename: string; subfolder?: string; type?: string };
 type Ui = { images?: Media[]; gifs?: Media[]; video?: Media[]; audio?: Media[]; text?: unknown[] };
-const view = (i: Media) =>
-  `/api/canvas/view?${new URLSearchParams({ filename: i.filename, subfolder: i.subfolder ?? '', type: i.type ?? 'output' })}`;
 const VIDEO = /\.(mp4|webm|mov|mkv)$/i, AUDIO = /\.(flac|mp3|wav|ogg|opus|m4a)$/i;
 
 /** What a node showed after running: images, videos, sounds, texts. */
