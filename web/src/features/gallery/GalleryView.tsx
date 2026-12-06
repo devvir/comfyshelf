@@ -3,6 +3,7 @@ import { compareWith } from '../compare/CompareWindow';
 import { editLabels } from '../labels/LabelsDialog';
 import { useEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
+import { narrowing } from '../attributes/api';
 import { useUi } from '../../store/ui';
 import { useSession } from '../../store/session';
 import { dragToComfy, imageUrl } from '../../lib/comfy';
@@ -89,8 +90,8 @@ function useSlow(on: boolean, ms = 120) {
 
 export function GalleryView() {
   const g = useGallery();
-  const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => u.meta === 'trash');
-  const filtered = useUi(u => Object.keys(u.f).length > 0 || !!u.q || !!u.made);
+  const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => u.p.meta === 'trash');
+  const filtered = useUi(u => narrowing(u) > 0);
   const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);
   const slow = useSlow(g.loading);
   const tools = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null);

@@ -154,6 +154,17 @@
       "title": "Param",
       "type": "string"
      },
+     "params": {
+      "items": {
+       "$ref": "#/components/schemas/AttributeParam"
+      },
+      "title": "Params",
+      "type": "array"
+     },
+     "picks": {
+      "title": "Picks",
+      "type": "boolean"
+     },
      "role": {
       "anyOf": [
        {
@@ -171,6 +182,10 @@
      "type": {
       "title": "Type",
       "type": "string"
+     },
+     "values": {
+      "title": "Values",
+      "type": "boolean"
      }
     },
     "required": [
@@ -186,7 +201,10 @@
      "options",
      "param",
      "show",
-     "filter"
+     "filter",
+     "picks",
+     "values",
+     "params"
     ],
     "title": "Attribute",
     "type": "object"
@@ -221,6 +239,29 @@
      "attributes"
     ],
     "title": "AttributeModule",
+    "type": "object"
+   },
+   "AttributeParam": {
+    "additionalProperties": false,
+    "properties": {
+     "default": {
+      "title": "Default"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "narrows": {
+      "title": "Narrows",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "default",
+     "narrows"
+    ],
+    "title": "AttributeParam",
     "type": "object"
    },
    "AttributeShow": {
@@ -2734,28 +2775,6 @@
     "title": "ExploreVersion",
     "type": "object"
    },
-   "Facet": {
-    "additionalProperties": false,
-    "properties": {
-     "items": {
-      "items": {
-       "$ref": "#/components/schemas/FacetItem"
-      },
-      "title": "Items",
-      "type": "array"
-     },
-     "total": {
-      "title": "Total",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "items",
-     "total"
-    ],
-    "title": "Facet",
-    "type": "object"
-   },
    "FacetItem": {
     "additionalProperties": false,
     "properties": {
@@ -2806,58 +2825,26 @@
       "title": "Aliases",
       "type": "array"
      },
-     "auto": {
-      "$ref": "#/components/schemas/Facet"
-     },
-     "cfg": {
-      "$ref": "#/components/schemas/Facet"
-     },
      "counts": {
       "$ref": "#/components/schemas/Counts"
-     },
-     "lora": {
-      "$ref": "#/components/schemas/Facet"
-     },
-     "model": {
-      "$ref": "#/components/schemas/Facet"
-     },
-     "prompt": {
-      "$ref": "#/components/schemas/PromptFacet"
-     },
-     "sampler": {
-      "$ref": "#/components/schemas/Facet"
-     },
-     "scheduler": {
-      "$ref": "#/components/schemas/Facet"
      },
      "scores": {
       "$ref": "#/components/schemas/ScoreCounts"
      },
-     "seed": {
-      "$ref": "#/components/schemas/Facet"
-     },
-     "stars": {
-      "$ref": "#/components/schemas/Facet"
-     },
-     "steps": {
-      "$ref": "#/components/schemas/Facet"
-     },
      "unnamed": {
       "title": "Unnamed",
       "type": "integer"
+     },
+     "values": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/SearchFacet"
+      },
+      "title": "Values",
+      "type": "object"
      }
     },
     "required": [
-     "prompt",
-     "model",
-     "lora",
-     "steps",
-     "cfg",
-     "seed",
-     "sampler",
-     "scheduler",
-     "stars",
-     "auto",
+     "values",
      "unnamed",
      "aliases",
      "counts",
@@ -6373,28 +6360,6 @@
      "alias"
     ],
     "title": "PromptAlias",
-    "type": "object"
-   },
-   "PromptFacet": {
-    "additionalProperties": false,
-    "properties": {
-     "items": {
-      "items": {
-       "$ref": "#/components/schemas/PromptItem"
-      },
-      "title": "Items",
-      "type": "array"
-     },
-     "total": {
-      "title": "Total",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "items",
-     "total"
-    ],
-    "title": "PromptFacet",
     "type": "object"
    },
    "PromptItem": {

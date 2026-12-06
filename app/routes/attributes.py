@@ -13,5 +13,5 @@ router = APIRouter()
 def overview():
     """Every attribute (in module order), every type, and the modules that define them."""
     return {"attributes": [a.to_json() for a in attributes.all()],
-            "types": [vars(t) | {"needs": list(t.needs)} for t in attributes.all_types().values()],
+            "types": [{"id": t.id, "label": t.label, "value": t.value, "ranged": t.ranged, "needs": list(t.needs)} for t in attributes.all_types().values()],
             "modules": [{"id": m.id, "label": m.label, "builtin": m.builtin, "attributes": [a.id for a in m.attributes]} for m in attributes.all_modules()]}

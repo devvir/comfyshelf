@@ -19,7 +19,7 @@ def test_the_sidebar_is_described_as_it_is():
     keys = [a.key for a in A.in_sidebar()]
     assert keys == ["coll", "tag", "stars", "auto", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "made", "meta"]
     # the values the sidebar lists, as before the registry
-    assert facets.keys() == ["prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "stars", "auto"]
+    assert facets.keys() == ["prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "coll", "tag", "stars", "auto"]
     # the address: every filter's list and extra value, as before
     import inspect
     assert set(inspect.signature(query.image_filter).parameters) == {"prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "coll", "tag",

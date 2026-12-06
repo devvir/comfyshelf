@@ -29,7 +29,7 @@ def alphabetical(items: list[dict], key: str) -> list[dict]:
 
 def sidebar(c, f) -> dict:
     """Per attribute with values: the most recent few plus the picked ones, and totals."""
-    out = {a.key: a.hooks.facet(a, c, set(f.picked.get(a.key, [])), f) for a in _faceted()}
+    out = {"values": {a.key: a.hooks.facet(a, c, set(f.picked.get(a.key, [])), f) for a in _faceted()}}
     out |= totals(c)
     out["scores"] = {**out["scores"], "status": db.get_setting(c, "scores_status") or ""}
     return out

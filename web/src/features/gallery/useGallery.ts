@@ -19,7 +19,7 @@ export function useGallery() {
   const u = useUi();
   const page = useGalleryPage(p => p.page);
   const cmp = u.mode === 'compare';
-  const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.meta, u.starsby, u.seeds, u.tagmode, u.made]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.p]);  // eslint-disable-line react-hooks/exhaustive-deps
   const nav = usePromptNav(filters, cmp ? u.x.join(',') : '');
   const navList = useMemo(() => (nav.data || []).filter(p => !cmp || p.span >= 2), [nav.data, cmp]);
   const focus = u.focus[u.mode];

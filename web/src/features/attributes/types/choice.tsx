@@ -1,0 +1,33 @@
+// A choice: a short list of chips. Picked values (click, Ctrl, Shift, as files), each with its image count; or,
+// for an attribute whose filter reads one value instead (picks: false), one of its choices.
+import { setParam, useParam } from '../../../store/ui';
+import { Chip } from '../../gallery/FilterItems';
+import { clearSel } from '../../gallery/selection';
+import s from '../../gallery/Sidebar.module.css';
+import type { FilterProps, TypeUI } from '../ui';
+
+export function Chips({ a, facet, head }: FilterProps & { head?: React.ReactNode }) {
+  return <section>
+    <h3 className={s.h}>{a.label}{head}<span className={s.sp} /><button className={s.clear} onClick={() => clearSel(a.key)}>clear</button></h3>
+    <div className={s.chips} data-list={a.key}>
+      {facet.items.length ? facet.items.map(o => <Chip key={String(o.value)} k={a.key} o={o} />) : <small className="muted">nothing yet</small>}
+    </div>
+  </section>;
+}
+
+function OneOf({ a }: FilterProps) {
+  const name = a.params[0]?.name ?? a.key, choices = (a.options.choices ?? {}) as Record<string, string>;
+  const now = useParam(name, String(a.options.default ?? ''));
+  return <section>
+    <h3 className={s.h}>{a.label}</h3>
+    <div className={s.chips}>{Object.entries(choices).map(([v, l]) =>
+      <button key={v} className={s.metaChip} data-on={now === v || undefined} onClick={() => setParam(name, v)}>{l}</button>)}</div>
+  </section>;
+}
+
+function Choice(p: FilterProps) {
+  if (!p.a.picks) return <OneOf {...p} />;
+  return p.facet.items.length ? <Chips {...p} /> : null;  // until something has one of its values
+}
+
+export const ui: TypeUI = { type: 'choice', Filter: Choice };

@@ -176,16 +176,7 @@ class ScoreCounts(Out):
 
 
 class Facets(Out):
-    prompt: PromptFacet
-    model: Facet
-    lora: Facet
-    steps: Facet
-    cfg: Facet
-    seed: Facet
-    sampler: Facet
-    scheduler: Facet
-    stars: Facet
-    auto: Facet
+    values: dict[str, SearchFacet]  # per attribute with values (its key): the few the sidebar shows, and the picked ones
     unnamed: int
     aliases: list[str]
     counts: Counts
@@ -1109,6 +1100,12 @@ class AttributeShow(Out):
     axis: bool
 
 
+class AttributeParam(Out):
+    name: str
+    default: Any
+    narrows: bool
+
+
 class Attribute(Out):
     id: str
     key: str                 # its key in a filter's address
@@ -1122,7 +1119,10 @@ class Attribute(Out):
     options: dict[str, Any]
     param: str
     show: AttributeShow
-    filter: bool             # it narrows the gallery (its filter's values are under key in the address)
+    filter: bool             # it narrows the gallery
+    picks: bool              # its filter's picked values are a list under key in the address
+    values: bool             # its values are listed (/api/facets), with their counts
+    params: list[AttributeParam]  # the other values its filter reads from the address
 
 
 class AttributeType(Out):

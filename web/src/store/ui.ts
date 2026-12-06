@@ -8,13 +8,14 @@ import { AXES, MAX_AXES } from '../lib/compare';
 export type Tab = string;
 export type Mode = 'gallery' | 'compare';
 export type Filters = Record<string, string[]>;
+export type Params = Record<string, string>;
 export interface Axes { x: string[]; y: string[]; z?: string[] }
 
 export interface UiState {
   tab: Tab;
-  // the gallery's filters (sidebar)
-  f: Filters; q: string; meta: 'with' | 'without' | '' | 'trash'; starsby: '' | 'me' | 'auto'; seeds: string;
-  made: string;             // made between two days: 'YYYY-MM-DD..YYYY-MM-DD', or ''
+  // the gallery's filters (sidebar): the values picked per attribute (f, by its key), the other values attributes'
+  // filters read (p: seed ranges, all or any tags, whose stars, which images, made between two days...), the search
+  f: Filters; p: Params; q: string;
   // the gallery's view
   mode: Mode; x: string[]; y: string[];
   z: string[];              // the fields that vary a picture (CFG, steps...): their images stack into one card
@@ -30,29 +31,32 @@ export interface UiState {
   shutDetail: string[];                           // side panel groups closed
   modelsTab: 'denoisers' | 'loras' | 'others';
   tool: string;                                   // the Tools tab's tool
-  tagmode: 'all' | 'any';                         // the gallery's tags filter: images with all of them, or any
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   set: (p: Partial<UiState>) => void;
 }
+
+const LEGACY = ['meta', 'starsby', 'seeds', 'made', 'tagmode'];
 
 const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? [v] : [])]
   .filter(a => AXES.some(([x]) => x === a)).slice(0, MAX_AXES) as string[];
 
 export const useUi = create<UiState>()(persist(set => ({
   tab: 'start',
-  f: {}, q: '', meta: 'with', starsby: '', seeds: '', made: '',
+  f: {}, p: { meta: 'with', tagmode: 'all' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'new', thumb: 200,
   side: 300, dw: 980, mw: 340, pvw: 300, dh: 50,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
-  modelsTab: 'denoisers', tool: '', tagmode: 'all',
+  modelsTab: 'denoisers', tool: '',
   qq: '', qgroup: '', qsort: '', qdesc: false,
   set: p => set(p),
 }), {
   name: 'comfyshelf',
   partialize: ({ set: _, ...s }) => s,
   merge: (saved, cur) => {
-    const s = { ...cur, ...(saved as Partial<UiState>) };
+    const old = (saved ?? {}) as Partial<UiState> & Record<string, unknown>;
+    const s = { ...cur, ...old };
+    for (const k of LEGACY) if (typeof old[k] === 'string') { s.p = { ...s.p, [k]: old[k] as string }; delete (s as Record<string, unknown>)[k]; }  // kept by an earlier version, beside f
     s.x = axList(s.x); if (!s.x.length) s.x = ['model'];
     s.y = axList(s.y).filter(a => !s.x.includes(a));
     return s;
@@ -88,6 +92,10 @@ export function setAxes(x: string[], y: string[], z = ui().z) {
 }
 
 /** The sidebar's filters as query parameters (not the focused prompt). */
-export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'meta' | 'starsby' | 'seeds' | 'tagmode' | 'made'>) {
-  return { ...s.f, q: s.q, meta: s.meta, starsby: s.starsby, seeds: s.seeds, tagmode: s.tagmode, made: s.made };
+export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'p'>) {
+  return { ...s.f, ...s.p, q: s.q };
 }
+
+/** One of the values attributes' filters read (p): a seed range, all or any... */
+export const useParam = (name: string, dflt = '') => useUi(u => u.p[name] ?? dflt);
+export const setParam = (name: string, v: string) => { const s = ui(); s.set({ p: { ...s.p, [name]: v } }); };

@@ -5,6 +5,7 @@ import { Group, Text } from '@mantine/core';
 import type { NavPrompt } from '../../api/types';
 import { AXES, MAX_AXES, axisLabel } from '../../lib/compare';
 import { shortHash } from '../../lib/format';
+import { narrowing } from '../attributes/api';
 import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
 import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, Tip, ToolbarField, copy, showMenuAt, usePhone } from '../../ui';
@@ -103,7 +104,7 @@ export function Pager({ total, size }: { total: number; size: number }) {
 
 /** A phone: the filters (a sheet) and Select mode (a tap picks), in place of the sidebar and Ctrl+click. */
 function PhoneTools() {
-  const n = useUi(u => Object.keys(u.f).length + (u.q ? 1 : 0) + (u.made ? 1 : 0)), selecting = useSession(x => x.selecting);
+  const n = useUi(u => narrowing(u)), selecting = useSession(x => x.selecting);
   return <>
     <Button size="compact-sm" leftSection={<Icon name="filter" size={14} />} onClick={() => useSession.getState().set({ filters: true })}>Filters{n ? ` (${n})` : ''}</Button>
     <Button size="compact-sm" tone={selecting ? 'primary' : undefined} leftSection={<Icon name="select" size={14} />} title="A tap picks a card"

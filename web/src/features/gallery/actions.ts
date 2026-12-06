@@ -7,6 +7,7 @@ import { queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { num, shortHash, stars } from '../../lib/format';
+import { known } from '../attributes/api';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
 import { galleryItems } from './useGallery';
@@ -100,7 +101,7 @@ export const rate = (n: number) => rateItems(targets(), n);
 // ------------------------------------------------ delete
 /** Delete, as the view means it: to the trash, or for good when the images are already there. */
 export async function deleteImages(its: Card[]) {
-  if (ui().meta === 'trash') return destroyImages(its);
+  if (ui().p.meta === 'trash') return destroyImages(its);
   const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
   if (!its.length || !await ask({ title: `Delete ${n}?`, message: 'They go to the trash folder (.trash in your images folder).', action: 'Delete', danger: true })) return;
   try {
@@ -135,7 +136,12 @@ export async function destroyImages(its: Card[], all = false) {
 }
 
 // ------------------------------------------------ filters from an image
-export function setFilters(f: Filters, q = ui().q) { ui().set({ f, q, ...(Object.keys(f).length || q ? {} : { made: '' }) }); }  // clearing all clears the dates too
+/** The picked values and the search; clearing them all also clears the values that narrow by themselves (days, seed ranges). */
+export function setFilters(f: Filters, q = ui().q) {
+  const all = !Object.keys(f).length && !q, p = { ...ui().p };
+  if (all) for (const x of known().flatMap(a => a.params)) if (x.narrows) delete p[x.name];
+  ui().set({ f, q, p });
+}
 const only = (f: Filters) => () => setFilters({ ...ui().f, ...f });
 
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
@@ -178,7 +184,7 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',
-    ...(ui().meta === 'trash'
+    ...(ui().p.meta === 'trash'
       ? [{ label: n > 1 ? `Restore ${n} images` : 'Restore image', run: () => restoreImages(sel) },
          { label: n > 1 ? `Delete ${n} images permanently...` : 'Delete image permanently...', danger: true, run: () => destroyImages(sel) }]
       : [{ label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => deleteImages(sel) }]));

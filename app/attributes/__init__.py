@@ -40,6 +40,7 @@ class Param:
     default: Any = ""
     kind: type = str
     check: Callable | None = field(default=None, compare=False)  # check(value): raises an HTTPException (400) when it is wrong
+    narrows: bool = False        # a value given narrows the gallery by itself (seed ranges, days), not only how it is read (all or any)
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,8 @@ class Attribute:
     def to_json(self) -> dict:
         d = asdict(self)
         d.pop("hooks")
-        return {**d, "key": self.key, "filter": self.hooks.where is not None}
+        return {**d, "key": self.key, "filter": self.hooks.where is not None, "picks": self.hooks.picks, "values": self.hooks.facet is not None,
+                "params": [{"name": p.name, "default": p.default, "narrows": p.narrows} for p in self.hooks.params]}
 
 
 @dataclass(frozen=True)

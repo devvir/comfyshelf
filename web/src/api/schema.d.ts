@@ -2089,11 +2089,17 @@ export interface components {
             origin: "generation" | "system" | "user";
             /** Param */
             param: string;
+            /** Params */
+            params: components["schemas"]["AttributeParam"][];
+            /** Picks */
+            picks: boolean;
             /** Role */
             role: string | null;
             show: components["schemas"]["AttributeShow"];
             /** Type */
             type: string;
+            /** Values */
+            values: boolean;
         };
         /** AttributeModule */
         AttributeModule: {
@@ -2105,6 +2111,15 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+        };
+        /** AttributeParam */
+        AttributeParam: {
+            /** Default */
+            default: unknown;
+            /** Name */
+            name: string;
+            /** Narrows */
+            narrows: boolean;
         };
         /** AttributeShow */
         AttributeShow: {
@@ -2894,13 +2909,6 @@ export interface components {
             /** Words */
             words: string[];
         };
-        /** Facet */
-        Facet: {
-            /** Items */
-            items: components["schemas"]["FacetItem"][];
-            /** Total */
-            total: number;
-        };
         /** FacetItem */
         FacetItem: {
             /** Count */
@@ -2914,20 +2922,14 @@ export interface components {
         Facets: {
             /** Aliases */
             aliases: string[];
-            auto: components["schemas"]["Facet"];
-            cfg: components["schemas"]["Facet"];
             counts: components["schemas"]["Counts"];
-            lora: components["schemas"]["Facet"];
-            model: components["schemas"]["Facet"];
-            prompt: components["schemas"]["PromptFacet"];
-            sampler: components["schemas"]["Facet"];
-            scheduler: components["schemas"]["Facet"];
             scores: components["schemas"]["ScoreCounts"];
-            seed: components["schemas"]["Facet"];
-            stars: components["schemas"]["Facet"];
-            steps: components["schemas"]["Facet"];
             /** Unnamed */
             unnamed: number;
+            /** Values */
+            values: {
+                [key: string]: components["schemas"]["SearchFacet"];
+            };
         };
         /** FamilyFiles */
         FamilyFiles: {
@@ -3968,13 +3970,6 @@ export interface components {
             alias: string | null;
             /** Hash */
             hash: string;
-        };
-        /** PromptFacet */
-        PromptFacet: {
-            /** Items */
-            items: components["schemas"]["PromptItem"][];
-            /** Total */
-            total: number;
         };
         /** PromptItem */
         PromptItem: {

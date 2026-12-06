@@ -43,7 +43,7 @@ def test_api_end_to_end():
         assert c.put("/api/notes", json={"kind": "prompt", "name": hashes[0], "note": "x" * 121}).status_code == 422
         c.put("/api/notes", json={"kind": "prompt", "name": hashes[0], "note": ""})
         assert all(p["note"] == "" for p in c.get("/api/prompts").json())
-        f = c.get("/api/facets").json()["prompt"]["items"]
+        f = c.get("/api/facets").json()["values"]["prompt"]["items"]
         assert f == [f[0]] and f[0]["value"] == "alias:group" and f[0]["members"] == 2 and f[0]["count"] == 28
         assert c.get("/api/images", params={"prompt": ["alias:group"]}).json()["total"] == 28
         assert c.get("/api/images", params={"prompt": [hashes[0]]}).json()["total"] < 28
@@ -53,7 +53,7 @@ def test_api_end_to_end():
         assert [x["stars"] for x in c.get("/api/images", params={"sort": "stars"}).json()["items"][:4]] == [4, 4, 2, 0]
         assert c.get("/api/images", params={"stars": ["4"]}).json()["total"] == 2
         assert c.get("/api/images", params={"stars": ["0"]}).json()["total"] == 26
-        st = c.get("/api/facets").json()["stars"]["items"]
+        st = c.get("/api/facets").json()["values"]["stars"]["items"]
         assert [(o["label"], o["count"]) for o in st] == [("★★★★", 2), ("★★", 1), ("none", 25)]  # with metadata, like every filter
         assert c.post("/api/images/rate", json={"ids": ids[:1], "stars": 6}).status_code == 422
         c.post("/api/images/rate", json={"ids": ids, "stars": 0})
@@ -82,11 +82,11 @@ def test_facets_are_short_and_searchable():
             write_png(TMP / "images" / "many" / f"s{i}.png", graph(seed=1000 + i, negative=f"neg {i}"))
         c.post("/api/jobs/scan"); _wait(c)
         f = c.get("/api/facets").json()
-        assert f["seed"]["total"] > 6 and len(f["seed"]["items"]) == 6
+        assert f["values"]["seed"]["total"] > 6 and len(f["values"]["seed"]["items"]) == 6
         assert f["unnamed"] >= 20 and isinstance(f["aliases"], list)
         # a selected value outside the short list is still sent
         f2 = c.get("/api/facets", params={"seed": ["1000"]}).json()
-        assert any(o["value"] == 1000 for o in f2["seed"]["items"])
+        assert any(o["value"] == 1000 for o in f2["values"]["seed"]["items"])
         # server-side search for the "show all" modal
         assert c.get("/api/facets/seed", params={"q": "1019"}).json()["total"] == 1
         assert c.get("/api/facets/prompt", params={"q": "neg 7"}).json()["total"] == 1
@@ -322,7 +322,7 @@ def _auto(c, fc, it):
     assert got[new[1]["id"]][0] == "queued" and got[new[0]["id"]] == got[new[2]["id"]] == ("failed", "not in the best 1 of its batch")
     assert con.execute("SELECT COUNT(*) FROM queue").fetchone()[0] == n + 1 and any(x["class_type"] == "FaceDetailer" for x in _queued(1)[0].values())
     assert c.get(f"/api/images/{new[0]['id']}").json()["auto_reason"] == "not in the best 1 of its batch"
-    f = {o["value"]: o["count"] for o in c.get("/api/facets").json()["auto"]["items"]}
+    f = {o["value"]: o["count"] for o in c.get("/api/facets").json()["values"]["auto"]["items"]}
     assert f["failed"] == 2 and f["queued"] == 1
     assert c.get("/api/images", params={"auto": ["failed"]}).json()["total"] == 2
     _idle(c)
@@ -350,7 +350,7 @@ def test_exact_prompt_inside_a_group_stays_selectable():
     with TestClient(web.app) as c:
         hashes = [p["hash"] for p in c.get("/api/prompts").json()]
         c.put("/api/prompts", json={"hashes": hashes, "alias": "grp"})
-        f = c.get("/api/facets", params={"prompt": [hashes[0]]}).json()["prompt"]["items"]
+        f = c.get("/api/facets", params={"prompt": [hashes[0]]}).json()["values"]["prompt"]["items"]
         exact = [o for o in f if o.get("exact")]
         assert len(exact) == 1 and exact[0]["value"] == hashes[0] and exact[0]["alias"] == "grp"
         assert c.get("/api/images", params={"prompt": [hashes[0]]}).json()["total"] == exact[0]["count"]
@@ -449,8 +449,8 @@ def _scores(c, ids):
     assert c.get("/api/images", params={"stars": ["0"], "starsby": "auto"}).json()["total"] == 0  # all scored
     assert c.get("/api/images", params={"stars": ["5"], "starsby": "auto"}).json()["total"] >= 1  # 9.0 above
     assert ids[0] not in [x["id"] for x in c.get("/api/images", params={"stars": ["5"]}).json()["items"]]  # yours: 1
-    both = sum(o["count"] for o in c.get("/api/facets").json()["stars"]["items"])
-    assert both == 28 and all(o["value"] for o in c.get("/api/facets", params={"starsby": "auto"}).json()["stars"]["items"])
+    both = sum(o["count"] for o in c.get("/api/facets").json()["values"]["stars"]["items"])
+    assert both == 28 and all(o["value"] for o in c.get("/api/facets", params={"starsby": "auto"}).json()["values"]["stars"]["items"])
     c.post("/api/images/rate", json={"ids": [ids[0]], "stars": 0})
     # the background process: here without the scorer installed, so it says so
     con.execute("DELETE FROM scores WHERE sha256=?", (sha,)); con.commit()
@@ -512,7 +512,7 @@ def _seeds(c):
     # typed and picked seeds: any of them
     picked = seeds[-1]
     assert c.get("/api/images", params={"seeds": f"{lo}-{hi}", "seed": [str(picked)]}).json()["total"] == n + seeds.count(picked) * (picked > hi)
-    top = c.get("/api/facets").json()["seed"]
+    top = c.get("/api/facets").json()["values"]["seed"]
     assert len(top["items"]) <= 6 and top["total"] == len(set(seeds))
 
 
@@ -523,7 +523,7 @@ def _categories(c):
     ps = [p for p in c.get("/api/prompts").json() if p["count"]][:2]  # the demo has two prompts
     c.put("/api/prompts", json={"hashes": [ps[0]["hash"]], "alias": "portrait"})  # the category's main name
     c.put("/api/prompts", json={"hashes": [ps[1]["hash"]], "alias": "portrait/two"})
-    items = c.get("/api/facets", params={"prompt": ["alias:portrait/two"]}).json()["prompt"]["items"]
+    items = c.get("/api/facets", params={"prompt": ["alias:portrait/two"]}).json()["values"]["prompt"]["items"]
     cat = next(o for o in items if o["value"] == "cat:portrait")
     assert [ch["value"] for ch in cat["children"]] == ["alias:portrait", "alias:portrait/two"]  # one category, main name first
     assert "alias:portrait" not in [o["value"] for o in items]
@@ -541,7 +541,7 @@ def _categories(c):
     assert [naming.prompt_folder({"prompt_hash": p["hash"]}, pa) for p in ps] == ["people", "people/two"]
     # a category of just its main name is a plain alias
     c.put("/api/prompts", json={"hashes": [ps[1]["hash"]], "alias": "other"})
-    vals = [o["value"] for o in c.get("/api/facets").json()["prompt"]["items"]]
+    vals = [o["value"] for o in c.get("/api/facets").json()["values"]["prompt"]["items"]]
     assert "alias:people" in vals and "cat:people" not in vals
     c.put("/api/prompts", json={"hashes": [p["hash"] for p in ps], "alias": "group"})  # as the tests after this expect
 
@@ -632,7 +632,7 @@ def test_every_route_answers_as_declared():
             h = ok(c.get("/api/prompts"))[0]["hash"]
             ok(c.put(f"/api/prompts/{h}", json={"alias": "solo"}))
             ok(c.post("/api/comfy/interrupt", json={"prompt_id": "none"}))
-            for path in ("/api/facets", "/api/facets/model", "/api/images", "/api/images/ids", "/api/prompt-nav", "/api/prefs",
+            for path in ("/api/attributes", "/api/facets", "/api/facets/model", "/api/images", "/api/images/ids", "/api/prompt-nav", "/api/prefs",
                          "/api/jobs", "/api/workers", "/api/auto/preview"):
                 ok(c.get(path))
     finally:

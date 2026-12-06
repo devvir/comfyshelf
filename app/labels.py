@@ -133,12 +133,12 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
                tags if tags is not None and [t.lower() for t in clean_tags(tags)] != [t.lower() for t in have_tags] else ..., profile=profile)
 
 
-def overview(c: sqlite3.Connection, limit: int = 400) -> dict:
+def overview(c: sqlite3.Connection, limit: int | None = 400) -> dict:
     """Every tag (with how many images have it, and when one was last made) and every collection, as the images have
     them now (their own, else their prompt's)."""
     from . import users
     P = users.profile_id()  # the request's space: another's collections and tags are not shown, not even by name
     tags = c.execute(f"""SELECT j.value AS name, COUNT(*) AS n, MAX(images.made_at) AS last FROM images, json_each({EFF_TAGS}) j
-                         WHERE images.missing = 0 AND images.profile = ? GROUP BY lower(j.value) ORDER BY last DESC LIMIT ?""", (P, limit)).fetchall()
+                         WHERE images.missing = 0 AND images.profile = ? GROUP BY lower(j.value) ORDER BY last DESC LIMIT ?""", (P, -1 if limit is None else limit)).fetchall()
     colls = c.execute(f"""SELECT {EFF_COLL} AS name, COUNT(*) AS n FROM images WHERE missing = 0 AND profile = ? GROUP BY name ORDER BY name""", (P,)).fetchall()
     return {"tags": [dict(r) for r in tags], "collections": [dict(r) for r in colls]}
