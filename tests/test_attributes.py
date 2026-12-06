@@ -57,7 +57,8 @@ def test_tags_move_to_attribute_values(tmp_path):
     db.migrate(c)
     assert storage.prompt_values(c, "tags", 0, "p1") == ["sunny", "Park"] and storage.prompt_values(c, "tags", 2, "p2") == []
     assert storage.image_values(c, "tags", 0, "s1") == ["mine"] and storage.image_values(c, "tags", 0, "s2") == [] and storage.image_values(c, "tags", 0, "s3") is None
-    assert [tuple(r) for r in c.execute("SELECT sha256, collection FROM image_labels ORDER BY sha256")] == [("s2", "here")]  # the collection stays where it was
+    assert [tuple(r) for r in c.execute("SELECT sha256, collection FROM image_labels ORDER BY sha256")] == [("s1", None), ("s2", "here"), ("s3", None)]  # as they were
+    assert c.execute("SELECT tags FROM prompts WHERE hash = 'p1'").fetchone()[0] == '["sunny", "Park"]'  # kept for an earlier version
     assert c.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
 
 

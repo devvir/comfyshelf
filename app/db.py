@@ -364,7 +364,8 @@ def _m9_model_info(c: sqlite3.Connection) -> None:
 
 def _m10_attribute_values(c: sqlite3.Connection) -> None:
     """Attributes people give are kept in one table (app/attributes/storage.py). Tags move there: a prompt's, and an
-    image's own (an own empty list: its "none"). The old columns stay, unused, for one release."""
+    image's own (an own empty list: its "none"). The old columns stay as they were, unused, for one release: an
+    earlier version still finds its tags there."""
     c.executescript(storage.TABLE)
     now = time.time()
     c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
@@ -376,9 +377,6 @@ def _m10_attribute_values(c: sqlite3.Connection) -> None:
     c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
                  SELECT l.profile, 'tags', 'image', l.sha256, NULL, coalesce(l.at, ?) FROM image_labels l
                  WHERE l.tags IS NOT NULL AND json_valid(l.tags) AND json_array_length(l.tags) = 0""", (now,))
-    c.execute("UPDATE prompts SET tags = NULL")
-    c.execute("UPDATE image_labels SET tags = NULL")
-    c.execute("DELETE FROM image_labels WHERE collection IS NULL")
 
 
 def _m11_stars_per_space(c: sqlite3.Connection) -> None:

@@ -125,6 +125,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
             db.remember_prompt(c, meta, vals["profile"])
             creation.arrived(c, sha, vals.get("prompt_hash"), sig, vals["profile"], labels.sent_with(p))
+            creation.computed(c, sha, vals.get("prompt_hash"), vals["profile"], {**vals, "meta": meta})
             if thumb_dir:
                 try:
                     thumbs.make(thumb_dir, p, sha)

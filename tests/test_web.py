@@ -1537,6 +1537,15 @@ def test_modules_installed_by_root():
         assert "export const ui" in c.get(mods["palette"]["page"]).text
         one = c.get("/api/images", params={"limit": 1}).json()["items"][0]
         assert c.put("/api/attributes/age/values", json={"images": [one["id"]], "value": "old"}).status_code == 200
+        # a value the module works out for a new image (its compute hook): from the prompt, when it says
+        from app import users as users_mod
+        from app.attributes import creation, storage
+        sha = db.connect().execute("SELECT sha256 FROM images WHERE id = ?", (one["id"],)).fetchone()[0]
+        creation.computed(db.connect(), sha, None, users_mod.ROOT_PROFILE, {"positive": "portrait of an old woman, rim light"})
+        assert storage.image_values(db.connect(), "sex", users_mod.ROOT_PROFILE, sha) == ["female"]
+        creation.computed(db.connect(), sha, None, users_mod.ROOT_PROFILE, {"positive": "a man"})  # it has one now: kept
+        db.connect().commit()  # as the scanner does after each image
+        assert storage.image_values(db.connect(), "sex", users_mod.ROOT_PROFILE, sha) == ["female"]
         assert c.put("/api/attributes/colour/values", json={"images": [one["id"]], "value": "red"}).status_code == 400  # its module's own check
         assert c.put("/api/attributes/colour/values", json={"images": [one["id"]], "value": "#AA3300"}).status_code == 200
         got = c.get("/api/images", params={"age": ["old"], "colour": ["#aa3300"]}).json()

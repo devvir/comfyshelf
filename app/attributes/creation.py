@@ -109,3 +109,21 @@ def of_image(c: sqlite3.Connection, iid: int, profile: int) -> dict:
         if v not in (None, "", []) and v != a.options.get("default"):
             out[a.id] = v
     return out
+
+
+def computed(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: int, image: dict) -> None:
+    """A new image's values that modules work out (their compute hook: from its prompt, its size...), for each
+    attribute it has no value of yet (its own, or its prompt's). A module's mistake leaves its value out."""
+    import logging
+    for a in attributes.all():
+        if not (a.hooks.compute and a.hooks.stored):
+            continue
+        if storage.image_values(c, a.id, profile, sha) is not None or (a.on_prompt and prompt_hash and storage.prompt_values(c, a.id, profile, prompt_hash)):
+            continue
+        try:
+            vals = a.hooks.clean(a.hooks.compute(a, image)) if a.hooks.clean else []
+        except Exception:  # noqa: BLE001 - a module's mistake: logged, the image comes in without it
+            logging.getLogger("comfyshelf.attributes").exception("%s: no value worked out", a.id)
+            continue
+        if vals:
+            storage.put(c, a.id, profile, "image", [sha], vals)
