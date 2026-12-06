@@ -145,11 +145,14 @@ def _title(nid: str, n: dict) -> str:
 UPLOADS = ("image_upload", "video_upload", "audio_upload", "animated_image_upload")  # inputs naming a file in the input folder
 
 
-def used(graph: dict, defs: Defs) -> dict:
+def used(graph: dict, defs: Defs, only: list[str] | None = None) -> dict:
     """The part of a job that makes something: its output nodes and everything they depend on, as ComfyUI runs
-    it. A node wired to no output is left out (it would never run). No output node at all: the job as it is."""
+    it. A node wired to no output is left out (it would never run). No output node at all: the job as it is.
+    only: these output nodes alone (ComfyUI's "run the selected outputs"); their ids, or the ids inside them."""
     get = lambda n: defs(n.get("class_type", "")) or {}  # noqa: E731
     todo = [k for k, n in graph.items() if isinstance(n, dict) and get(n).get("output_node")]
+    if only:
+        todo = [k for k in todo if k in only or any(k.startswith(o + ":") for o in only)]
     if not todo:
         return graph
     keep = set()

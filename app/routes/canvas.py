@@ -142,6 +142,7 @@ class RunIn(BaseModel):
     workflow: dict[str, Any]
     front: bool = False
     after: str | None = None  # the job before this one in a batch: this one goes right behind it
+    outputs: list[str] = []   # run only these output nodes (and what they need): the selected ones
 
 
 @router.post("/api/canvas/run", response_model=S.CanvasStarted)
@@ -153,8 +154,8 @@ def run(body: RunIn):
         job = canvas.to_api(body.workflow, defs.get)
     except canvas.CanvasError as e:
         raise HTTPException(422, str(e)) from None
-    whole, job = job, graph_mod.used(job, defs.get)  # what no output depends on never runs: not sent, and no error
-    unused = [(n.get("_meta") or {}).get("title") or n.get("class_type", "") for k, n in whole.items() if k not in job]
+    whole, job = job, graph_mod.used(job, defs.get, body.outputs or None)  # what no output depends on never runs: not sent, and no error
+    unused = [(n.get("_meta") or {}).get("title") or n.get("class_type", "") for k, n in whole.items() if k not in job] if not body.outputs else []
     problems = graph_mod.check(job, defs.get)
     if problems:
         raise HTTPException(422, "; ".join(problems[:5]))

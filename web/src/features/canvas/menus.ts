@@ -142,11 +142,17 @@ export function nodeMenu(id: number): MenuEntry[] {
     ...(n > 1 ? [{ label: 'Align', sub: (['top', 'bottom', 'left', 'right'] as const).map(side => ({ label: side[0].toUpperCase() + side.slice(1), run: () => alignNodes(ids, side) })) }] : []),
     { label: node?.flags?.collapsed ? `Expand${many}` : `Collapse${many}`, title: 'Alt+C', run: () => toggleFlag(ids, 'collapsed') },
     '-',
-    { label: 'Color', sub: [{ label: 'None', on: !node?.bgcolor, run: () => colorNodes(ids, null) },
-      ...Object.keys(COLORS).map(k => ({ label: colorName(k), on: node?.bgcolor === COLORS[k].bgcolor, run: () => colorNodes(ids, k) }))] },
+    { label: 'Color', sub: colorMenu(ids) },
     '-',
     { label: `Delete${many}`, title: 'Delete', danger: true, run: () => deleteNodes(ids) },
   ];
+}
+
+/** The colours a node can have, as a menu (applied to all of these nodes). */
+export function colorMenu(ids: number[]): MenuEntry[] {
+  const node = graph().nodes.find(x => x.id === ids[0]);
+  return [{ label: 'None', on: !node?.bgcolor, run: () => colorNodes(ids, null) },
+    ...Object.keys(COLORS).map(k => ({ label: colorName(k), on: node?.bgcolor === COLORS[k].bgcolor, run: () => colorNodes(ids, k) }))];
 }
 
 /** Where each node is drawn (x, y, width, height), set by the canvas, which knows its sizes. */

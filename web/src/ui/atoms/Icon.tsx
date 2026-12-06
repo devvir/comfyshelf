@@ -1,6 +1,6 @@
 // The app's icons (Tabler), by name, so every place uses the same one for the same thing.
 import {
-  IconAdjustmentsHorizontal, IconArrowsShuffle, IconArrowBackUp, IconArrowForwardUp, IconChevronLeft, IconChevronRight, IconCopy, IconFolderOpen, IconFolderShare,
+  IconAdjustmentsHorizontal, IconArrowsShuffle, IconDots, IconFrame, IconLayoutAlignTop, IconPalette, IconPlayerSkipForward, IconSitemap, IconTrash, IconArrowBackUp, IconArrowForwardUp, IconChevronLeft, IconChevronRight, IconCopy, IconFolderOpen, IconFolderShare,
   IconCompass, IconDownload, IconFilter, IconFolders, IconHome, IconListDetails, IconLock, IconMinus, IconPhoto, IconPin, IconPinnedFilled, IconSquareCheck, IconTool, IconUsers, IconVectorBezier2, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconPlugConnected, IconPlus, IconRefresh, IconTerminal2, IconWand, IconSparkles, IconX, type IconProps,
 } from '@tabler/icons-react';
 
@@ -10,6 +10,7 @@ const ICONS = {
   plus: IconPlus, minus: IconMinus, pause: IconPlayerPause, play: IconPlayerPlay, stop: IconPlayerStop, comfy: IconPlugConnected, library: IconFolders, gallery: IconPhoto,
   enhance: IconWand, auto: IconSparkles, undo: IconArrowBackUp, redo: IconArrowForwardUp, lock: IconLock, pin: IconPin, pinned: IconPinnedFilled,
   home: IconHome, canvas: IconVectorBezier2, queue: IconListDetails, tools: IconTool, filter: IconFilter, select: IconSquareCheck, users: IconUsers, explore: IconCompass, download: IconDownload, shuffle: IconArrowsShuffle,
+  trash: IconTrash, palette: IconPalette, frame: IconFrame, align: IconLayoutAlignTop, bypass: IconPlayerSkipForward, subgraph: IconSitemap, more: IconDots,
 };
 export type IconName = keyof typeof ICONS;
 export function Icon({ name, ...p }: { name: IconName } & IconProps) {

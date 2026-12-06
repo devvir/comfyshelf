@@ -617,3 +617,35 @@ test('links as in ComfyUI: the dot in the middle, letting go on a node or on emp
   await expect(page.locator(`.react-flow__edge[aria-label="Edge from ${await latent.getAttribute('data-id')} to ${await decode.getAttribute('data-id')}"]`)).toHaveCount(1);
   await expect(edges).toHaveCount(e0 + 1);   // it took the place of the link that was there
 });
+
+test('a bar over the selected nodes, as ComfyUI\'s: delete, color, group, convert, bypass, run the selected outputs, more', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const bar = page.getByRole('toolbar', { name: 'Selected nodes' });
+  await expect(bar).toHaveCount(0);
+  const ks = nodes(page).filter({ hasText: 'KSampler' }).first();
+  await ks.locator('header').click({ position: { x: 60, y: 8 } });
+  await expect(bar).toBeVisible();
+  const kb = (await ks.boundingBox())!, bb = (await bar.boundingBox())!;
+  expect(bb.y + bb.height).toBeLessThanOrEqual(kb.y);               // above the node
+  await expect(bar.getByRole('button', { name: 'Run the selected outputs' })).toHaveCount(0);   // a sampler is no output
+  await bar.getByRole('button', { name: 'Bypass' }).click();
+  await expect(ks.getByText('bypass')).toBeVisible();
+  await bar.getByRole('button', { name: 'Color' }).click();
+  await page.getByRole('menu').getByText('Red', { exact: true }).click();
+  const save = nodes(page).filter({ hasText: 'Save Image' }).first();
+  await save.locator('header').click({ position: { x: 60, y: 8 } });
+  await page.keyboard.down('Shift'); await ks.locator('header').click({ position: { x: 60, y: 8 } }); await page.keyboard.up('Shift');
+  await expect(bar.getByRole('button', { name: 'Delete 2 nodes' })).toBeVisible();
+  await bar.getByRole('button', { name: 'Group' }).click();
+  await expect(page.locator('.react-flow__node-group')).toHaveCount(1);
+  await save.locator('header').click({ position: { x: 60, y: 8 } });
+  const started = page.waitForResponse(r => r.url().endsWith('/api/canvas/run'));
+  await bar.getByRole('button', { name: 'Run the selected outputs' }).click();
+  const answer = await started, body = await answer.json();
+  expect(answer.status(), JSON.stringify(body)).toBe(200);
+  const { prompt_id } = body;
+  await page.request.post('/api/queue/cancel', { data: { ids: [prompt_id] } });
+  await page.mouse.click(5, 300);
+  await expect(bar).toHaveCount(0);
+});

@@ -18,6 +18,7 @@ import { addMenu, addNode, VIRTUAL } from './adding';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
 import { NodeSearch } from './NodeSearch';
 import { LinkEdge } from './Link';
+import { Toolbox } from './Toolbox';
 import { PhoneGate } from './PhoneGate';
 import { MissingBar } from './Missing';
 import { Templates } from './Templates';
@@ -243,6 +244,10 @@ function Flow() {
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} colorMode="dark" minZoom={0.05} maxZoom={3} zoomOnDoubleClick={false}
       onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop}
+      onNodeClick={(e, node) => {  // a click without Ctrl or Shift: that node alone, as in ComfyUI
+        if (e.ctrlKey || e.metaKey || e.shiftKey || node.id.startsWith('g:') || node.type === 'sgio') return;
+        if (canvas().picked.length > 1 || !canvas().picked.includes(+node.id)) canvas().set({ picked: [+node.id] });
+      }}
       onNodeContextMenu={(e, node) => {  // a right click, as in ComfyUI: a node's menu, a group's
         e.preventDefault();
         if (node.id.startsWith('g:')) { showMenu(e.clientX, e.clientY, groupMenu(+node.id.slice(2))); return; }
@@ -259,8 +264,9 @@ function Flow() {
       deleteKeyCode={['Delete', 'Backspace']} multiSelectionKeyCode={typing ? ['Control', 'Meta'] : ['Control', 'Meta', 'Shift']}
       selectionKeyCode={typing ? null : ['Control', 'Meta', 'Shift']} selectionMode={SelectionMode.Partial}>
       <Background gap={20} size={1} color="#2a303a" />
+      <Toolbox />
       <Controls showInteractive={false} />
-      <MiniMap position="top-right" pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />
+      <MiniMap position="bottom-right" style={{ marginBottom: 56 }} pannable zoomable nodeColor="#3a4250" maskColor="rgba(10,12,16,.7)" />  {/* as ComfyUI's, clear of the Preview button */}
     </ReactFlow>
     <MissingBar />
     {!wf.nodes.length && <div className={s.empty}><span className="muted">Empty workflow</span>

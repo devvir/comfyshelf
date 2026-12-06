@@ -4053,6 +4053,11 @@ export interface components {
              * @default false
              */
             front?: boolean;
+            /**
+             * Outputs
+             * @default []
+             */
+            outputs?: string[];
             /** Workflow */
             workflow: {
                 [key: string]: unknown;

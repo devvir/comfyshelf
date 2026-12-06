@@ -7036,6 +7036,14 @@
       "title": "Front",
       "type": "boolean"
      },
+     "outputs": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Outputs",
+      "type": "array"
+     },
      "workflow": {
       "additionalProperties": true,
       "title": "Workflow",

@@ -176,14 +176,14 @@ async function follow(pids: string[]) {
 
 /** The workflow queued count times (canvas().count), "control after generate" moving values on after each, as
  * the page does (a new seed each time); each run followed node by node as its turn comes. */
-export async function run(front = false) {
+export async function run(front = false, outputs?: string[]) {
   let last: string | null = null;  // a batch keeps its order, wherever it goes in the queue
   const pids: string[] = [];
   try {
     const { nodes, widgets } = await nodeDefs();
     for (let i = 0; i < Math.max(1, canvas().count); i++) {
       const sent = canvas().wf;
-      const started: { prompt_id: string; unused?: string[] } = await ok(client.POST('/api/canvas/run', { body: { workflow: sent as unknown as Record<string, unknown>, front, after: last } }));
+      const started: { prompt_id: string; unused?: string[] } = await ok(client.POST('/api/canvas/run', { body: { workflow: sent as unknown as Record<string, unknown>, front, after: last, outputs } }));
       const { prompt_id, unused } = started;
       if (i === 0 && unused?.length) toast(unused.length === 1 ? `${unused[0]} is not connected to an output. The job runs without this node.`
         : `${unused.length} nodes are not connected to an output. The job runs without these nodes.`);
