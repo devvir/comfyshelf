@@ -332,7 +332,7 @@ def _auto(c, fc, it):
     assert pv["of"] > 3 and pv["passed"] + pv["unscored"] + sum(pv["failed"].values()) == pv["of"]
     # enhance anyway, held in the queue; then 1 star (below the minimum) takes it back
     prefs.put("auto.quality.min_stars", 3)
-    fc.paused = True
+    c.put("/api/queue/paused", json={"paused": True})  # held in ComfyShelf's queue (not handed to the engine)
     try:
         assert c.post("/api/auto/run", json={"image_ids": [new[0]["id"]]}).json()["sent"] == 1
         assert con.execute("SELECT state, reason FROM auto WHERE image_id=?", (new[0]["id"],)).fetchone()[:] == ("queued", "by hand")
@@ -340,7 +340,7 @@ def _auto(c, fc, it):
         assert con.execute("SELECT state, reason FROM auto WHERE image_id=?", (new[0]["id"],)).fetchone()[:] == ("failed", "your 1★ < 3★")
         assert not fc.pending
     finally:
-        fc.paused = False
+        c.put("/api/queue/paused", json={"paused": False})
     prefs.put("auto.when.mode", None)
 
 
@@ -697,6 +697,10 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             v = c.get("/api/canvas/view", params={"filename": out["filename"], "type": "output"})
             assert v.status_code == 200 and v.content[:4] == b"\x89PNG"
             jobs_mod.run_now("watch", context.settings)  # as the app does every second: the staging folder
+            time.sleep(1.1); jobs_mod.run_now("watch", context.settings)  # old enough: filed away from the staging folder
+            view = {"filename": out["filename"], "subfolder": out.get("subfolder", ""), "type": "output"}
+            assert not (context.settings.staging_dir / view["subfolder"] / view["filename"]).exists()
+            assert c.get("/api/canvas/view", params=view).content == v.content  # the node still shows it, from where it went
             made = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             back = c.get(f"/api/canvas/image/{made['id']}").json()
             save = next(n for n in back["nodes"] if n["type"] == "SaveImage")
@@ -1216,10 +1220,18 @@ def test_collections_and_tags_on_prompts_and_images():
     import app.web as web
     with TestClient(web.app) as c:
         c.post("/api/jobs/scan"); _wait(c)
+        c.post("/api/jobs/watch"); _wait(c)  # what earlier tests' jobs left in the staging folder, in now (not halfway)
         items = c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"]
         counts = {h: sum(i["prompt_hash"] == h for i in items) for h in {i["prompt_hash"] for i in items}}
         h1, h2 = sorted(counts, key=lambda h: -counts[h])[:2]
         a = [i for i in items if i["prompt_hash"] == h1]
+        # left aside: images earlier tests made with labels of their own, and copies (filing a collection trashes those)
+        sha = {r[0]: r[1] for r in db.connect().execute("SELECT id, sha256 FROM images")}
+        firsts = {}
+        for i in sorted(a, key=lambda i: i["id"]):
+            firsts.setdefault(sha[i["id"]], i["id"])
+        mine = {i["id"] for i in a if i["own_tags"] or i["own_collection"] or firsts[sha[i["id"]]] != i["id"]}
+        a = [i for i in a if i["id"] not in mine]
         assert c.put("/api/labels", json={"prompts": [h1], "collection": "outdoors/old town", "tags": ["outdoors", "Town", "town "]}).json() == {"ok": True}
         assert c.put("/api/labels", json={"prompts": [h2], "tags": ["outdoors"]}).status_code == 200
         assert c.put("/api/labels", json={"images": [a[0]["id"]], "tags": ["favourite"]}).status_code == 200  # its own, in full
@@ -1229,7 +1241,7 @@ def test_collections_and_tags_on_prompts_and_images():
         ids = lambda **q: {i["id"] for i in c.get("/api/images", params={"limit": 1000, **q}).json()["items"]}
         both, any_ = ids(tag=["outdoors", "town"]), ids(tag=["outdoors", "favourite"], tagmode="any")
         assert both == {i["id"] for i in a[1:]} and a[0]["id"] in any_ and both <= any_
-        assert ids(coll=["outdoors"]) == {i["id"] for i in a} and ids(coll=["outdoors/old"]) == set()
+        assert ids(coll=["outdoors"]) - mine == {i["id"] for i in a} and ids(coll=["outdoors/old"]) == set()
         ov = c.get("/api/labels").json()
         assert {t["name"].lower() for t in ov["tags"]} >= {"outdoors", "town", "favourite"}
         assert {x["name"] for x in ov["collections"]} >= {"outdoors/old town", "default"}

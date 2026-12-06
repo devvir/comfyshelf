@@ -183,9 +183,22 @@ def view(filename: str, type: str = "output", subfolder: str = ""):
     """An image a node made (outputs, temporary previews), from the engine."""
     q = urllib.parse.urlencode({"filename": filename, "type": type, "subfolder": subfolder})
     code, body, headers = _comfy(lambda: context.comfy_client.get_raw("/view?" + q))
+    if code == 404 and type == "output":
+        return _filed(subfolder, filename)
     if code != 200:
         raise HTTPException(code, "not found")
     return Response(body, media_type=headers.get("Content-Type", "image/png"), headers={"Cache-Control": "max-age=3600"})
+
+
+def _filed(subfolder: str, filename: str) -> FileResponse:
+    """An output already filed away from the staging folder (the watch files new images within seconds): the
+    image it became, wherever it is now, if the user may see it."""
+    from .images import _file
+    staged = str(context.settings.staging_dir / subfolder / filename)
+    r = db.connect().execute("SELECT image_id FROM moves WHERE src=? ORDER BY at DESC LIMIT 1", (staged,)).fetchone()
+    if not r:
+        raise HTTPException(404, "not found")
+    return FileResponse(_file(r["image_id"])[0], headers={"Cache-Control": "max-age=3600"})
 
 
 @router.post("/api/canvas/upload", response_model=S.CanvasUploaded)

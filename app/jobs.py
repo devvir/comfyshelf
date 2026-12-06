@@ -54,7 +54,15 @@ def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
     return True
 
 
+_work = threading.Lock()  # one job at a time, however it was started: two scans at once would index a file twice
+
+
 def run_now(name: str, settings: Settings, **kw):
+    with _work:
+        return _run(name, settings, **kw)
+
+
+def _run(name: str, settings: Settings, **kw):
     quiet = lambda *_: None
     scan = lambda: scanner.scan(settings.scan_dirs, prefs.now().library.scan.skip, log=_log, progress=_progress, thumb_dir=settings.thumb_dir)
     move = lambda dry=False: mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age,
