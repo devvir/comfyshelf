@@ -357,6 +357,11 @@
    "CanvasRun": {
     "additionalProperties": false,
     "properties": {
+     "cancelled": {
+      "default": false,
+      "title": "Cancelled",
+      "type": "boolean"
+     },
      "done": {
       "items": {
        "type": "string"

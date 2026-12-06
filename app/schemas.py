@@ -804,6 +804,7 @@ class CanvasRun(Out):
     error: CanvasError | None
     finished: bool
     progress: Progress | None
+    cancelled: bool = False  # taken out of the queue before it ran
 
 
 # ---------------------------------------------------------------- the Manager

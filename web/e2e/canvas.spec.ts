@@ -116,10 +116,15 @@ test('a job file opens laid out, a widget is edited, and it runs on the engine',
   await page.getByRole('button', { name: 'Untitled', exact: true }).first().click();  // the crumb: the way back out
   await expect(nodes(page)).toHaveCount(6);
 
+  await request.put('/api/queue/paused', { data: { paused: true } });   // the queue held: the run waits in it
   const started = page.waitForResponse(r => r.url().endsWith('/api/canvas/run') && r.status() === 200);
   await page.getByRole('button', { name: 'Run' }).click();
   const { prompt_id } = await (await started).json();
-  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancel run' })).toBeVisible();
+  await expect(page.getByText('Waiting in the queue')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel run' }).click();
+  await expect(page.getByRole('button', { name: 'Cancel run' })).toBeHidden();
+  await request.put('/api/queue/paused', { data: { paused: false } });
   const wf = await (await request.get(`/api/queue/${prompt_id}/workflow/job.json`)).json();  // the canvas went with the job
   expect(wf.definitions.subgraphs[0].nodes.find((n: { type: string }) => n.type === 'KSampler').widgets_values).toContain(6);
   expect(wf.definitions.subgraphs[0].nodes.find((n: { type: string }) => n.type === 'KSampler').widgets_values).toContain('increment');

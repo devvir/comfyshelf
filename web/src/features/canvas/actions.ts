@@ -112,13 +112,13 @@ async function follow(pids: string[]) {
   const me = ++polling;
   for (let i = 0; i < pids.length; i++) {
     const pid = pids[i];
-    if (i > 0) { if (me !== polling) return; canvas().set({ run: { pid, state: null } }); }
+    if (i > 0) { if (me !== polling) return; canvas().set({ run: { pid, state: null, at: i + 1, of: pids.length } }); }
     for (;;) {
       if (me !== polling || canvas().run?.pid !== pid) return;
       try {
         const state = await ok(client.GET('/api/canvas/run/{prompt_id}', { params: { path: { prompt_id: pid } } }));
         if (canvas().run?.pid !== pid) return;
-        canvas().set({ run: { pid, state } });
+        canvas().set({ run: { ...canvas().run!, pid, state, at: i + 1, of: Math.max(pids.length, canvas().count) } });
         if (state.finished) {
           if (state.error) { toastError(new Error(state.error.message || 'The run failed')); return; }
           break;
@@ -150,9 +150,10 @@ export async function run(front = false) {
   } catch (e) { toastError(e); }
 }
 
+/** The run followed here, cancelled: taken out of the queue while it waits, stopped while it runs. */
 export async function stop() {
   const pid = canvas().run?.pid;
-  if (pid) try { await ok(client.POST('/api/comfy/interrupt', { body: { prompt_id: pid } })); } catch (e) { toastError(e); }
+  if (pid) try { await ok(client.POST('/api/queue/cancel', { body: { ids: [pid] } })); } catch (e) { toastError(e); }
 }
 
 export const running = () => { const r = useCanvas.getState().run; return !!r && !r.state?.finished; };

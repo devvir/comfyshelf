@@ -271,15 +271,17 @@ function Crumbs() {
   </span>;
 }
 
+/** The run started from this tab: waiting in the queue, or the node at work and its steps; Cancel takes it off. */
 function RunState() {
   const r = useCanvas(c => c.run), wf = useCanvas(c => c.wf);
   const { data } = useCanvasNodes();
   if (!r || r.state?.finished) return r?.state?.error ? <span className="bad">Failed: {r.state.error.message}</span> : null;
   const st = r.state, n = st?.node ? nodeOf(wf, st.node) : null;
-  const name = n ? n.title || (data?.nodes[n.type] as { display_name?: string } | undefined)?.display_name || n.type : st ? 'Starting' : 'Queued';
-  return <span className={s.state}>{name}{st?.progress && ` ${st.progress.value}/${st.progress.max}`}
-    <ProgressBar w={100} value={st?.progress ? 100 * st.progress.value / st.progress.max : 0} />
-    <Button tone="quiet" size="xs" onClick={stop}>Stop</Button></span>;
+  const which = r.of && r.of > 1 ? `Run ${r.at ?? 1} of ${r.of}: ` : '';
+  const doing = n ? n.title || (data?.nodes[n.type] as { display_name?: string } | undefined)?.display_name || n.type : 'Waiting in the queue';
+  return <span className={s.state}>{which}{doing}{st?.progress && ` ${st.progress.value}/${st.progress.max}`}
+    {n && <ProgressBar w={100} value={st?.progress ? 100 * st.progress.value / st.progress.max : 0} />}
+    <Button tone="quiet" size="xs" onClick={stop}>Cancel run</Button></span>;
 }
 
 function editMenu(el: Element, at: () => [number, number], box: (id: number) => [number, number, number, number] | null) {

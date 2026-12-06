@@ -2060,6 +2060,11 @@ export interface components {
         };
         /** CanvasRun */
         CanvasRun: {
+            /**
+             * Cancelled
+             * @default false
+             */
+            cancelled?: boolean;
             /** Done */
             done: string[];
             error: components["schemas"]["CanvasError"] | null;
