@@ -653,3 +653,21 @@ test('a bar over the selected nodes, as ComfyUI\'s: delete, color, group, conver
   await page.mouse.click(5, 300);
   await expect(bar).toHaveCount(0);
 });
+
+test('Tab moves through a node\'s fields in order before leaving the node', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const ks = nodes(page).filter({ hasText: 'KSampler' }).first();
+  const seed = ks.getByRole('textbox', { name: 'seed' });
+  const b = (await seed.boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await expect(seed).toBeFocused();
+  const order = [];
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); order.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))); }
+  expect(order.filter(x => ['steps', 'cfg', 'sampler_name', 'scheduler', 'denoise'].includes(x ?? ''))).toEqual(['steps', 'cfg', 'sampler_name', 'scheduler', 'denoise']);
+  await expect(ks.getByRole('textbox', { name: 'denoise' })).toBeFocused();   // still in the sampler
+  // a narrow node: the field's + stays inside it
+  const lora = nodes(page).filter({ hasText: 'Load LoRA' }).first(), lb = (await lora.boundingBox())!;
+  const plus = (await lora.getByRole('button', { name: 'More strength_model' }).boundingBox())!;
+  expect(plus.x + plus.width).toBeLessThanOrEqual(lb.x + lb.width);
+});

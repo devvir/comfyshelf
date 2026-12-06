@@ -1,5 +1,5 @@
 // A number as ComfyUI draws it on a node: − value +. Drag across the value to change it (a step per 10 pixels);
-// click it to type, which selects the number. A typed sum is worked out ("512*2"). Enter or leaving the field
+// click it, or Tab into it, to type, which selects the number. A typed sum is worked out ("512*2"). Enter or leaving the field
 // keeps it, Esc goes back; ↑ ↓ step it, Page Up and Page Down by ten steps. The field is the browser's own while
 // typing: React never rewrites its text, so its undo is a field's undo.
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -42,7 +42,7 @@ export function ScrubNumber({ label, value, onChange, min = -Infinity, max = Inf
     <button type="button" tabIndex={-1} className={s.step} aria-label={`Less ${label}`} disabled={value <= min} onClick={() => by(-1)}>−</button>
     <div className={s.value}>
       <input ref={field} className={s.input} aria-label={label} inputMode={int ? 'numeric' : 'decimal'} autoComplete="off" spellCheck={false}
-        readOnly={!typing} tabIndex={typing ? 0 : -1}
+        onFocus={e => { if (!typing) { setTyping(true); e.currentTarget.select(); } }}  /* Tab into it: typing, the number selected */
         onBlur={keep}
         onKeyDown={e => {
           if (e.key === 'Enter') { e.preventDefault(); keep(); field.current?.blur(); }
@@ -68,7 +68,7 @@ export function ScrubNumber({ label, value, onChange, min = -Infinity, max = Inf
         onPointerUp={() => {
           const d = drag.current;
           drag.current = null;
-          if (d && !d.moved) { setTyping(true); requestAnimationFrame(() => { field.current?.focus(); field.current?.select(); }); }
+          if (d && !d.moved) field.current?.focus();  // typing, the number selected (onFocus)
         }} />}
     </div>
     <button type="button" tabIndex={-1} className={s.step} aria-label={`More ${label}`} disabled={value >= max} onClick={() => by(1)}>+</button>

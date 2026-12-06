@@ -1,8 +1,8 @@
-.box { display: flex; align-items: stretch; height: 30px; border-radius: 6px; background: var(--mantine-color-dark-7, #10141a); border: 1px solid #343b47; overflow: hidden; }
+.box { min-width: 0; display: flex; align-items: stretch; height: 30px; border-radius: 6px; background: var(--mantine-color-dark-7, #10141a); border: 1px solid #343b47; overflow: hidden; }
 .box:focus-within { border-color: var(--cs-acc); }
 .step { flex: none; width: 22px; padding: 0; border: 0; background: transparent; color: #8d96a3; cursor: pointer; font-size: 14px; line-height: 1; }
 .step:hover:not(:disabled) { background: #242a33; color: var(--cs-ink, #d6dbe3); }
 .step:disabled { opacity: .3; cursor: default; }
-.value { position: relative; flex: 1; min-width: 4ch; }
+.value { position: relative; flex: 1; min-width: 2ch; }
 .input { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; color: inherit; font: 12px var(--cs-mono, monospace); text-align: center; padding: 0 2px; outline: none; }
 .scrub { position: absolute; inset: 0; cursor: ew-resize; touch-action: pan-y; }
