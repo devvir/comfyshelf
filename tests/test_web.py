@@ -1336,7 +1336,7 @@ def test_explorer(monkeypatch):
             assert [(f["name"], f["folder"], f["size"]) for f in hm["versions"][0]["files"]] == [("flux1-dev.safetensors", "diffusion_models", 100), ("ae.safetensors", "vae", 50)]
             # Installed: the models here, identified at Civitai by their content (root starts it), with a newer version marked
             mine = c.get("/api/explore/models", params={"source": "mine"}).json()["items"]
-            assert [(m["source"], m["name"], m["type"]) for m in mine] == [("mine", "Cafe_Style_v2.safetensors", "loras")]
+            assert [(m["source"], m["name"], m["type"]) for m in mine] == [("mine", "Cafe_Style_v2.safetensors", "LoRA")]  # its kind, named as the sites name it
             from app.explore import mine as mine_mod
             assert c.post("/api/explore/identify", params={"source": "civitai"}).status_code == 404
             assert c.post("/api/explore/identify", params={"source": "mine"}).json()["running"] is True
