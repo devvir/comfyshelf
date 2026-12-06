@@ -154,6 +154,10 @@ def explorer_world() -> None:
             return real_pictures({**cafe["modelVersions"][1], "modelId": 11, "model": {"name": "Cafe Style", "type": "LORA", "nsfw": False}})
         if "/api/v1/models/" in url:
             return real_pictures(models.get(url.rsplit("/", 1)[-1].split("?")[0], {}))
+        if "query=many" in url:  # pages of two, four of them: a screen takes more than one
+            n = int(url.split("cs_page=")[1]) if "cs_page=" in url else 1
+            items = [{**cafe, "id": 100 + 2 * n + k, "name": f"Many {2 * n + k - 1}"} for k in (0, 1)]
+            return real_pictures({"items": items, "metadata": {"nextPage": f"https://civitai.com/api/v1/models?query=many&cs_page={n + 1}" if n < 4 else None}})
         found = [m for m in models.values() if "query=street" not in url or m is real]
         return real_pictures({"items": found, "metadata": {}})
 

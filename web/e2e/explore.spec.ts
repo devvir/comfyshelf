@@ -74,6 +74,14 @@ test('the models here, identified', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Cafe Style' }).getByText('cafestyle')).toBeVisible();
 });
 
+test('pages load on their own until the screen is full; no line says the list ended', async ({ page }) => {
+  await page.getByLabel('Search models').fill('many');
+  await page.getByLabel('Search models').press('Enter');
+  await expect(page.getByTitle('Many 8')).toBeVisible();  // all four pages: two cards each do not fill a screen
+  await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0);
+  await expect(page.getByText('That is all.')).toHaveCount(0);
+});
+
 test('the other site', async ({ page }) => {
   await page.getByText('Hugging Face', { exact: true }).click();
   await page.getByTitle('flux-dev').click();

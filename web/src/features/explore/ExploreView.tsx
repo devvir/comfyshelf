@@ -41,6 +41,19 @@ function ModelCard({ m, onOpen }: { m: Card; onOpen: () => void }) {
   </button>;
 }
 
+/** More models: a click; and, while the button shows without scrolling, on its own, until the models fill the screen. */
+function MoreButton({ more, busy }: { more: () => void; busy: boolean }) {
+  const el = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (busy || !el.current) return;
+    let list: Element | null = el.current.parentElement;  // what scrolls the models
+    while (list && !/(auto|scroll)/.test(getComputedStyle(list).overflowY)) list = list.parentElement;
+    const bottom = list ? list.getBoundingClientRect().bottom : window.innerHeight;
+    if ((list ?? document.scrollingElement)!.scrollTop === 0 && el.current.getBoundingClientRect().top < bottom) more();
+  });
+  return <Button ref={el} onClick={more} loading={busy}>More</Button>;
+}
+
 export function ExploreView() {
   const { data: opt, error: optError } = useOptions();
   const phone = usePhone();
@@ -76,9 +89,7 @@ export function ExploreView() {
         : items.length === 0 ? <Text c="dimmed">No models match.</Text>
           : <>
             <div className={s.grid}>{items.map(m => <ModelCard key={`${m.source}:${m.id}:${m.file ?? ""}`} m={m} onOpen={() => setOpen(m)} />)}</div>
-            <Group justify="center" my="lg">
-              {models.hasNextPage ? <Button onClick={() => models.fetchNextPage()} loading={models.isFetchingNextPage}>More</Button> : <Text size="sm" c="dimmed">That is all.</Text>}
-            </Group>
+            {models.hasNextPage && <Group justify="center" my="lg"><MoreButton more={() => models.fetchNextPage()} busy={models.isFetchingNextPage} /></Group>}
           </>}
     {open && <ModelDialog card={open} site={opt?.sites.find(x => x.id === open.source)?.label ?? ''} canDownload={!!opt?.can_download} downloads={downloads.data ?? []} examples={!!opt?.sites.find(x => x.id === open.source)?.examples} onClose={() => setOpen(null)} />}
   </TabView>;
