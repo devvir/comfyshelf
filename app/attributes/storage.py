@@ -32,20 +32,24 @@ def own(attr: str, img: str = "images") -> str:
 
 
 def effective(attr: str, on_prompt: bool, img: str = "images") -> str:
-    """SQL: the rows (v) of the attribute's values an image has: its own, else its prompt's."""
-    mine = f"(v.kind = 'image' AND v.target = {img}.sha256)"
-    theirs = f" OR (v.kind = 'prompt' AND v.target = {img}.prompt_hash AND NOT {own(attr, img)})" if on_prompt else ""
-    return f"FROM attribute_values v WHERE v.profile = {img}.profile AND v.attr = '{attr}' AND ({mine}{theirs})"
+    """SQL, a FROM clause: the rows (v: value, rowid) of the attribute's values an image has: its own, else its
+    prompt's. Each part is one lookup on the unique index (profile, attr, kind, target): no scan, whatever the size."""
+    mine = f"SELECT o.value, o.rowid AS r FROM attribute_values o WHERE o.profile = {img}.profile AND o.attr = '{attr}' AND o.kind = 'image' AND o.target = {img}.sha256"
+    if not on_prompt:
+        return f"FROM ({mine}) v"
+    theirs = (f"SELECT p.value, p.rowid FROM attribute_values p WHERE p.profile = {img}.profile AND p.attr = '{attr}' AND p.kind = 'prompt'"
+              f" AND p.target = {img}.prompt_hash AND NOT {own(attr, img)}")
+    return f"FROM ({mine} UNION ALL {theirs}) v"
 
 
 def as_json(attr: str, on_prompt: bool, img: str = "images") -> str:
     """SQL: an image's values as a JSON list, in the order given (its "none" left out)."""
-    return f"(SELECT coalesce(json_group_array(value), '[]') FROM (SELECT v.value {effective(attr, on_prompt, img)} AND v.value IS NOT NULL ORDER BY v.rowid))"
+    return f"(SELECT coalesce(json_group_array(value), '[]') FROM (SELECT v.value {effective(attr, on_prompt, img)} WHERE v.value IS NOT NULL ORDER BY v.r))"
 
 
 def first(attr: str, on_prompt: bool, img: str = "images") -> str:
     """SQL: an image's value (one value)."""
-    return f"(SELECT v.value {effective(attr, on_prompt, img)} AND v.value IS NOT NULL LIMIT 1)"
+    return f"(SELECT v.value {effective(attr, on_prompt, img)} WHERE v.value IS NOT NULL LIMIT 1)"
 
 
 def prompt_values(c: sqlite3.Connection, attr: str, profile: int, h: str) -> list:
@@ -74,27 +78,35 @@ def drop_own(c: sqlite3.Connection, attr: str, profile: int, shas: list[str]) ->
     c.executemany("DELETE FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'image' AND target = ?", [(profile, attr, s) for s in shas])
 
 
-def listing(c: sqlite3.Connection, attr: str, on_prompt: bool, profile: int) -> list[dict]:
+def listing(c: sqlite3.Connection, attr: str, on_prompt: bool, profile: int, limit: int | None = None) -> list[dict]:
     """Every value the images of a space have (their own, else their prompt's), with how many have it and when the
-    newest was made, the most recent first; values that differ only in case are one."""
-    return [dict(r) for r in c.execute(f"""SELECT v.value AS name, COUNT(DISTINCT images.id) AS n, MAX(images.made_at) AS last FROM images JOIN attribute_values v
-                                           ON v.profile = images.profile AND v.attr = '{attr}' AND ((v.kind = 'image' AND v.target = images.sha256)
-                                           {f"OR (v.kind = 'prompt' AND v.target = images.prompt_hash AND NOT {own(attr)})" if on_prompt else ""})
-                                           WHERE images.missing = 0 AND images.profile = ? AND v.value IS NOT NULL
-                                           GROUP BY lower(v.value) ORDER BY last DESC""", (profile,))]
+    newest was made, the most recent first; values that differ only in case are one. Read from the values' side:
+    each value row finds its images by index."""
+    theirs = (f"""UNION ALL SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile
+                 WHERE v.profile = :p AND v.attr = :a AND v.kind = 'prompt' AND v.value IS NOT NULL AND i.missing = 0 AND NOT {own(attr, "i")}"""
+              if on_prompt else "")
+    return [dict(r) for r in c.execute(f"""SELECT value AS name, COUNT(DISTINCT id) AS n, MAX(made_at) AS last FROM (
+                                             SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.sha256 = v.target AND i.profile = v.profile
+                                             WHERE v.profile = :p AND v.attr = :a AND v.kind = 'image' AND v.value IS NOT NULL AND i.missing = 0
+                                             {theirs})
+                                           GROUP BY lower(value) ORDER BY last DESC LIMIT :n""", {"p": profile, "a": attr, "n": -1 if limit is None else limit})]
 
 
-def where_any(attr: str, on_prompt: bool, values: list, all_of: bool = False) -> tuple[str, list]:
-    """SQL: images with any of these values (case aside), or with all of them."""
-    have = f"(SELECT COUNT(DISTINCT lower(v.value)) {effective(attr, on_prompt)} AND lower(v.value) IN ({','.join('?' * len(values))}))"
-    a = [str(x).lower() for x in values]
+def where_any(attr: str, on_prompt: bool, values: list, all_of: bool = False, numeric: bool = False) -> tuple[str, list]:
+    """SQL: images with any of these values (case aside; numbers as numbers), or with all of them."""
+    if numeric:
+        a = [float(x) for x in values]
+        have = f"(SELECT COUNT(DISTINCT v.value) {effective(attr, on_prompt)} WHERE v.value IN ({','.join('?' * len(a))}))"
+    else:
+        a = [str(x).lower() for x in values]
+        have = f"(SELECT COUNT(DISTINCT lower(v.value)) {effective(attr, on_prompt)} WHERE lower(v.value) IN ({','.join('?' * len(a))}))"
     return (f"{have} >= ?", a + [len(set(a))]) if all_of else (f"{have} >= 1", a)
 
 
 def where_path(attr: str, on_prompt: bool, values: list) -> tuple[str, list]:
     """SQL: images whose value is one of these folders, or below one."""
     parts = " OR ".join("(v.value = ? OR v.value LIKE ? || '/%')" for _ in values)
-    return f"EXISTS (SELECT 1 {effective(attr, on_prompt)} AND ({parts}))", [x for p in values for x in (p, p)]
+    return f"EXISTS (SELECT 1 {effective(attr, on_prompt)} WHERE {parts})", [x for p in values for x in (p, p)]
 
 
 def stored(attr_id: str, on_prompt: bool, many: bool, clean: Callable[[object], list] | None = None, all_param: str = "", prefix: bool = False) -> Hooks:

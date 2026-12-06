@@ -17,7 +17,7 @@ def _coll_where(attr, f):
 
 def _collections(attr, c, extra):
     from ... import labels
-    return [{"value": r["name"], "count": r["n"], "label": None} for r in labels.overview(c, limit=None)["collections"]]
+    return [{"value": r["name"], "count": r["n"], "label": None} for r in labels.collections(c)]
 
 
 def _read_coll(attr, r):

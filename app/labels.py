@@ -140,14 +140,19 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
                tags if tags is not None and [t.lower() for t in clean_tags(tags)] != [t.lower() for t in have_tags] else ..., profile=profile)
 
 
+def collections(c: sqlite3.Connection) -> list[dict]:
+    """Every collection, as the images of the request's space have them now (their own, else their prompt's), with counts."""
+    from . import users
+    return [dict(r) for r in c.execute(f"""SELECT {EFF_COLL} AS name, COUNT(*) AS n FROM images WHERE missing = 0 AND profile = ?
+                                           GROUP BY name ORDER BY name""", (users.profile_id(),))]
+
+
 def overview(c: sqlite3.Connection, limit: int | None = 400) -> dict:
     """Every tag (with how many images have it, and when one was last made) and every collection, as the images have
     them now (their own, else their prompt's)."""
     from . import users
     P = users.profile_id()  # the request's space: another's collections and tags are not shown, not even by name
-    tags = storage.listing(c, "tags", True, P)[:limit]
-    colls = c.execute(f"""SELECT {EFF_COLL} AS name, COUNT(*) AS n FROM images WHERE missing = 0 AND profile = ? GROUP BY name ORDER BY name""", (P,)).fetchall()
-    return {"tags": tags, "collections": [dict(r) for r in colls]}
+    return {"tags": storage.listing(c, "tags", True, P, limit), "collections": collections(c)}
 
 
 def apply(c: sqlite3.Connection, prompts: list[str], images: list[int], jobs: list[str], collection=..., tags=..., inherit=()) -> None:
