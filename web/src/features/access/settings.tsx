@@ -48,7 +48,7 @@ function Reach({ has }: { has: boolean }) {
   const set = async (level: string) => {
     if (level !== 'local' && !has) { toast('Set a password for root first.'); throw new Error('no password'); }
     if (level === 'everywhere' && !await ask({ title: 'Open ComfyShelf to everywhere?', action: 'Open',
-      message: 'Anyone who reaches this address can try to sign in. Only the people you made users, and the guest if you allow it, get in.' })) throw new Error('not confirmed');
+      message: 'Anyone who can reach this address can try to sign in.' })) throw new Error('not confirmed');
     try { await ok(client.PUT('/api/access/reach', { body: { level } })); } catch (e) { toast(errorText(e)); throw e; }
     await Promise.all(['reach', 'build'].map(k => queryClient.refetchQueries({ queryKey: [k] })));
   };
@@ -127,7 +127,7 @@ const useProfiles = () => useQuery({ queryKey: ['profiles'], queryFn: () => ok(c
 
 /** A one-time password, shown once: root passes it on. */
 function shown(name: string, password: string) {
-  void ask({ title: `${name}'s password`, action: 'Done', message: `Give ${name} this password. It works once: they choose their own when they sign in.\n\n${password}` });
+  void ask({ title: `${name}'s password`, action: 'Done', message: `Give ${name} this password. It works only once. ${name} chooses a new password at the first sign-in.\n\n${password}` });
 }
 
 function Users() {
@@ -139,7 +139,7 @@ function Users() {
     catch (e) { setErr(errorText(e)); }
   };
   const reset = async (id: number, who: string) => {
-    if (!await ask({ title: `A new password for ${who}?`, action: 'Reset', message: `${who}'s password stops working. They get a new one-time password and choose their own.` })) return;
+    if (!await ask({ title: `A new password for ${who}?`, action: 'Reset', message: `${who}'s current password will stop working. ${who} gets a one-time password and chooses a new one at the next sign-in.` })) return;
     try { const r = await ok(client.POST('/api/users/{uid}/reset', { params: { path: { uid: id } } })); shown(who, r.password); refresh(); } catch (e) { toast(errorText(e)); }
   };
   const change = async (id: number, body: { disabled?: boolean; can_download?: boolean }) => {

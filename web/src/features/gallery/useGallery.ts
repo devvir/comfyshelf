@@ -2,7 +2,7 @@
 // when it's no longer there), and the page of images.
 import { useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
-import { useImages, usePromptNav } from '../../api/queries';
+import { useImages, usePromptNav, useStatus } from '../../api/queries';
 import type { Card, NavPrompt } from '../../api/types';
 import { filterQuery, focusOn, useUi } from '../../store/ui';
 import { session, useSession } from '../../store/session';
@@ -37,7 +37,9 @@ export function useGallery() {
   }, [nav.data, nav.isPlaceholderData, valid, cmp, navList, u.mode]);
 
   const size = pageSize(u.mode);
-  const params = useMemo(() => ({ ...filters, focus: focus || '', sort: u.sort, limit: size, offset: page * size }), [filters, focus, u.sort, size, page]);
+  // the image being made (the running job's, or the last one's until it arrives): listed where it will be
+  const st = useStatus().data, making = st?.task?.ours ? st.task.prompt_id : '';
+  const params = useMemo(() => ({ ...filters, focus: focus || '', sort: u.sort, limit: size, offset: page * size, making }), [filters, focus, u.sort, size, page, making]);
   const images = useImages(params, valid);
 
   // new filters, focus, order: the first page, nothing selected

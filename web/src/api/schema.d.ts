@@ -1177,7 +1177,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Images */
+        /**
+         * Images
+         * @description A page of the gallery. making: the job whose image is being made: listed too, where it will be once it arrives
+         *     (app/making.py), marked with the job's id.
+         */
         get: operations["images_api_images_get"];
         put?: never;
         post?: never;
@@ -2795,6 +2799,8 @@ export interface components {
             id: number;
             /** Loras */
             loras: components["schemas"]["Lora"][];
+            /** Making */
+            making?: string | null;
             /** Model */
             model: string | null;
             /** Model Alias */
@@ -3875,6 +3881,8 @@ export interface components {
             loras: components["schemas"]["Lora"][];
             /** Made At */
             made_at: number | null;
+            /** Making */
+            making?: string | null;
             /** Match */
             match: number | null;
             /** Model */
@@ -7502,6 +7510,7 @@ export interface operations {
                 sort?: string;
                 limit?: number;
                 offset?: number;
+                making?: string;
                 prompt?: string[];
                 model?: string[];
                 lora?: string[];

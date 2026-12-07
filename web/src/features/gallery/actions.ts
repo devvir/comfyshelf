@@ -13,6 +13,7 @@ import { ui, type Filters } from '../../store/ui';
 import { galleryItems } from './useGallery';
 import { settle } from './settle';
 import { openImage } from '../canvas/actions';
+import { taskMenu } from '../preview/comfy';
 import { neighbour, range, scrollToCard } from './nav';
 
 const indexOf = (id: number | null) => galleryItems().findIndex(x => x.id === id);
@@ -34,7 +35,7 @@ export function setCurrent(i: number) {
 
 export function openDetail(i: number) {
   const it = galleryItems()[i]; if (!it) return;
-  session().set({ current: it.id, detail: { kind: 'image', id: it.id } });
+  session().set({ current: it.id, detail: it.making ? { kind: 'task', id: it.making } : { kind: 'image', id: it.id } });  // being made: its job
   requestAnimationFrame(() => scrollToCard(i));
 }
 export const detailOpen = () => session().detail !== null;
@@ -48,7 +49,7 @@ export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
     const anchor = s.anchor != null && items[s.anchor] ? s.anchor : i < 0 ? j : i;
     s.set({ anchor, picked: new Set(range(anchor, j).map(k => items[k].id)) });
   } else s.set({ anchor: j, picked: new Set() });
-  if (s.detail?.kind === 'image') openDetail(j); else setCurrent(j);
+  if (s.detail) openDetail(j); else setCurrent(j);
 }
 
 let openT: ReturnType<typeof setTimeout> | undefined;
@@ -78,7 +79,8 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
 export function doubleClickCard(i: number) {
   clearTimeout(openT);
   const it = galleryItems()[i];
-  if (it?.has_meta) session().set({ gen: { image: it.id } });
+  if (it?.making) session().set({ gen: { task: it.making } });
+  else if (it?.has_meta) session().set({ gen: { image: it.id } });
 }
 
 // ------------------------------------------------ stars
@@ -89,10 +91,15 @@ function patchCards(ids: number[], patch: Partial<Card>) {
 }
 
 /** Stars for some images; the same stars again take them off. */
-export async function rateItems(its: Card[], n: number) {
+export async function rateItems(all: Card[], n: number) {
+  if (!all.length) return;
+  const to = all.every(x => x.stars === n) ? 0 : n;
+  const jobs = all.flatMap(x => x.making ? [x.making] : []), its = all.filter(x => !x.making);  // being made: kept with its job
+  try {
+    if (its.length) await ok(client.POST('/api/images/rate', { body: { ids: its.map(x => x.id), stars: to } }));
+    if (jobs.length) { await ok(client.POST('/api/queue/rate', { body: { ids: jobs, stars: to } })); patchCards(all.filter(x => x.making).map(x => x.id), { stars: to }); }
+  } catch (e) { return toastError(e); }
   if (!its.length) return;
-  const to = its.every(x => x.stars === n) ? 0 : n;
-  try { await ok(client.POST('/api/images/rate', { body: { ids: its.map(x => x.id), stars: to } })); } catch (e) { return toastError(e); }
   patchCards(its.map(x => x.id), { stars: to });
   if (its.length > 1) toast(to ? `${stars(to)} · ${its.length} images` : `Stars off · ${its.length} images`);
   await settle(its.map(x => x.id));
@@ -104,7 +111,7 @@ export const rate = (n: number) => rateItems(targets(), n);
 export async function deleteImages(its: Card[]) {
   if (ui().p.meta === 'trash') return destroyImages(its);
   const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
-  if (!its.length || !await ask({ title: `Delete ${n}?`, message: 'They go to the trash folder (.trash in your images folder).', action: 'Delete', danger: true })) return;
+  if (!its.length || !await ask({ title: `Delete ${n}?`, message: its.length > 1 ? `The ${its.length} images will be sent to the trash.` : 'The image will be sent to the trash.', action: 'Delete', danger: true })) return;
   try {
     // the server checks each file is still the version shown here
     const r = await ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } }));
@@ -127,7 +134,7 @@ export async function restoreImages(its: Card[]) {
 /** Trashed images deleted for good. all: the whole trash. */
 export async function destroyImages(its: Card[], all = false) {
   const n = all ? 'everything in the trash' : `${its.length} image${its.length > 1 ? 's' : ''}`;
-  if (!await ask({ title: `Delete ${n} permanently?`, message: 'The files are removed. This cannot be undone.', action: 'Delete permanently', danger: true })) return;
+  if (!await ask({ title: `Delete ${n} permanently?`, message: `${all ? 'Everything in the trash' : its.length > 1 ? `The ${its.length} images` : 'The image'} will be deleted permanently. This cannot be undone.`, action: 'Delete permanently', danger: true })) return;
   try {
     const r = await ok(client.POST('/api/images/destroy', { body: all ? { all: true } : { ids: its.map(x => x.id) } }));
     toast(`${r.destroyed} deleted permanently`);
@@ -195,6 +202,7 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
 export function cardMenu(i: number, x: number, y: number) {
   const s = session(), items = galleryItems(), it = items[i];
   if (!it) return;
+  if (it.making) return taskMenu(it.making, x, y);  // being made: its job's menu
   if (!s.picked.has(it.id)) s.set({ picked: new Set([it.id]), anchor: i });
   const picked = session().picked;
   imageMenu(it, items.filter(c => picked.has(c.id)), x, y);

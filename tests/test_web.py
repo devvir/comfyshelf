@@ -806,6 +806,14 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 time.sleep(0.05)
             assert c.post("/api/queue/rate", json={"ids": [pid2], "stars": 4}).status_code == 200  # rated before its image is here
             assert c.get(f"/api/comfy/task/{pid2}").json()["stars"] == 4
+            # its image, before it arrives: in the gallery where it will be (the newest first), with what it will have
+            c.get("/api/queue")  # the queue settles the job: done
+            plain = c.get("/api/images", params={"limit": 5}).json()
+            soon = c.get("/api/images", params={"limit": 5, "making": pid2}).json()
+            assert soon["total"] == plain["total"] + 1 and soon["items"][0]["making"] == pid2, soon["items"][0]
+            assert soon["items"][0]["stars"] == 4 and soon["items"][0]["collection"] == "canvas/tests" and soon["items"][0]["seed"] == 424242
+            assert c.get("/api/images", params={"limit": 5}).json() == plain  # nothing of it kept
+            assert c.get("/api/images", params={"limit": 5, "making": pid2, "coll": "elsewhere"}).json()["total"] == 0  # not in these filters
             # in the queue the job has its collection at once: its own here, since its prompt has one already
             assert next(j for j in c.get("/api/queue").json()["finished"] if j["id"] == pid2)["prompt_alias"] == "canvas/tests"
             from app import canvas as canvas_mod
@@ -837,6 +845,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             made2 = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             assert made2["seed"] == 424242 and made2["collection"] == "canvas/tests" and sorted(made2["tags"]) == ["canvas", "made here"], made2
             assert made2["stars"] == 4 and c.get(f"/api/comfy/task/{pid2}").json()["image_id"] == made2["id"]  # the side panel follows it there
+            assert all(not x.get("making") for x in c.get("/api/images", params={"making": pid2}).json()["items"])  # here: itself
             c.post("/api/queue/rate", json={"ids": [pid2], "stars": 5})  # its image is here: rated itself
             assert c.get(f"/api/images/{made2['id']}").json()["stars"] == 5
             c.post("/api/images/rate", json={"ids": [made2["id"]], "stars": 0})

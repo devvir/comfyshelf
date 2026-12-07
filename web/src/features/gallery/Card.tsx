@@ -5,6 +5,7 @@ import { num, stars } from '../../lib/format';
 import { onCards, shownIn } from '../attributes/api';
 import { textOf } from '../attributes/ui';
 import { useSession } from '../../store/session';
+import { useJobFrame } from '../preview/LivePreview';
 import { AliasText } from '../../ui';
 import s from './Card.module.css';
 
@@ -13,6 +14,12 @@ export const PromptTag = ({ it }: { it: CardT }) => it.own_collection && it.coll
   ? <span className="alias" title="Override: this image's own collection, not its prompt's"><AliasText alias={it.collection} /> *</span>
   : it.prompt_alias ? <AliasText alias={it.prompt_alias} className="alias" /> : <span className="hash">#{(it.prompt_hash || '').slice(0, 8)}</span>;
 
+/** The image being made: its job's latest frame, marked In progress. */
+function Making({ id }: { id: string }) {
+  const frame = useJobFrame(id);
+  return <>{frame ? <img src={frame} alt="" draggable={false} data-ok /> : <div className={s.blank} />}<span className={s.making}>In progress</span></>;
+}
+
 /** tag: what sets this card apart in its stack (its Z value), shown on the picture. */
 export const Card = memo(function Card({ it, i, current, picked, tag }: { it: CardT; i: number; current: boolean; picked: boolean; tag?: string }) {
   const [loaded, setLoaded] = useState(false);
@@ -20,9 +27,9 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
   const loras = it.loras.map(l => l.alias || l.name).join('+');
   const extra = onCards().filter(a => it.attrs?.[a.id]).map(a => `${a.label}: ${textOf(a, it.attrs![a.id].value)}`).join(' · ');
   return (
-    <div className={s.card} data-i={i} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
+    <div className={s.card} data-i={i} data-making={it.making || undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
       style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
-      <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
+      {it.making ? <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {shownIn('stars', 'card') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
       {tag && <span className={s.tag}>{tag}</span>}
       {gone && <span className={s.gone}>Not in this view</span>}

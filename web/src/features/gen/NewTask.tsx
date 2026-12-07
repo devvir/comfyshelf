@@ -252,7 +252,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     const add = adds[k] ?? {};
     const addText = async (where: 'before' | 'after') => {
       const text = await askText({ title: `${where === 'before' ? 'Prepend to' : 'Append to'} ${label.toLowerCase()}`, action: where === 'before' ? 'Prepend' : 'Append',
-        message: `Added ${where === 'before' ? 'before' : 'after'} each image's own ${label.toLowerCase()}.`,
+        message: `The text is added ${where === 'before' ? 'before' : 'after'} each image's own ${label.toLowerCase()}.`,
         input: { label: 'Text', value: add[where] ?? '', multiline: true } });
       if (text == null) return;
       setAdds(a => ({ ...a, [k]: { ...a[k], [where]: text } }));

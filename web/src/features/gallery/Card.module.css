@@ -29,3 +29,9 @@
 .card[data-gone] > img, .card[data-gone] > .cap { opacity: .35; }
 .gone { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 999px;
   background: rgba(14, 16, 20, .85); border: 1px solid #46505e; font-size: 12px; white-space: nowrap; pointer-events: none; }
+
+/* the image being made: its job's latest frame, marked as such */
+.card[data-making] { border-style: dashed; border-color: var(--cs-acc2); }
+.blank { width: 100%; aspect-ratio: var(--ar, 3/4); background: linear-gradient(100deg, #10131a 30%, #1a1f28 50%, #10131a 70%) 0 0/300% 100%; animation: sk 1.4s linear infinite; }
+.making { position: absolute; top: 6px; right: 6px; padding: 1px 8px; border-radius: 999px; font: 600 11px system-ui, sans-serif;
+  background: rgba(14, 16, 20, .85); color: var(--cs-acc2); border: 1px solid var(--cs-acc2); pointer-events: none; }

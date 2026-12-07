@@ -12,9 +12,32 @@ import { IconButton, KeyValues, Resizer, Zoomable, clamp, dragGhost, toast } fro
 import { taskMenu } from './comfy';
 import s from './LivePreview.module.css';
 
-const usePreview = create<{ url: string | null }>(() => ({ url: null }));
+const usePreview = create<{ url: string | null; watchers: number }>(() => ({ url: null, watchers: 0 }));
 /** The latest frame (an object URL), for the side panel showing the running task. */
 export const usePreviewUrl = () => usePreview(p => p.url) || '/api/comfy/preview';
+
+/** The frame of the image being made: the live preview's while this job runs; its last one after (a copy, as the
+ *  live preview moves on to the next job), until its image arrives. */
+export function useJobFrame(id: string | null): string | null {
+  const { data: st } = useStatus();
+  useEffect(() => {  // frames are fetched while something shows them (the box may be minimised)
+    if (id == null) return;
+    usePreview.setState(p => ({ watchers: p.watchers + 1 }));
+    return () => usePreview.setState(p => ({ watchers: p.watchers - 1 }));
+  }, [id]);
+  const live = usePreviewUrl(), running = id != null && st?.running_id === id;
+  const last = useRef<string | null>(null), [kept, setKept] = useState<string | null>(null);
+  useEffect(() => { if (running) last.current = live; }, [running, live]);
+  useEffect(() => {
+    if (running || !last.current?.startsWith('blob:')) return;
+    let alive = true, mineUrl: string | null = null;
+    fetch(last.current).then(r => r.blob()).then(b => { if (alive) { mineUrl = URL.createObjectURL(b); setKept(mineUrl); } }).catch(() => {});
+    return () => { alive = false; if (mineUrl) URL.revokeObjectURL(mineUrl); setKept(null); };
+  }, [running]);
+  useEffect(() => { last.current = null; }, [id]);
+  return id == null ? null : running ? live : kept;
+}
+
 
 /** Polls the frame at the server's pace (each new step's frame right away). */
 function useFrames(open: boolean, st: ComfyStatus | undefined) {
@@ -65,7 +88,8 @@ export function LivePreview() {
   const open = useSession(x => x.preview.open);
   const pvw = useUi(u => u.pvw), set = useUi(u => u.set);
   const url = usePreview(p => p.url);
-  const msg = useFrames(open, st);
+  const watched = usePreview(p => p.watchers > 0);
+  const msg = useFrames(open || watched, st);
   const q = st?.ok ? st.running + st.pending : 0, t = st?.ok ? st.task : null, pr = st?.live?.progress;
   useEffect(() => { if (q && st?.ours) autoOpenPreview(); }, [q, st?.ours]);
   const steps = pr && pr.max ? `${pr.value}/${pr.max}` : '';

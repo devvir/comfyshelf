@@ -119,7 +119,7 @@ export function ioMenu(kind: 'inputs' | 'outputs'): MenuEntry[] {
       if (t) commit(renameIO(canvas().wf, id, kind, k, t));
     } },
     { label: 'Remove...', danger: true, run: async () => {
-      if (await ask({ title: `Remove ${x.name}?`, message: 'Its links go too, here and on every instance.', action: 'Remove', danger: true })) commit(removeIO(canvas().wf, id, kind, k));
+      if (await ask({ title: `Remove ${x.name}?`, message: `Every link to ${x.name} will be removed too.`, action: 'Remove', danger: true })) commit(removeIO(canvas().wf, id, kind, k));
     } },
   ]);
 }

@@ -4,7 +4,7 @@ import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { client, ok } from '../../api/client';
-import { refresh, useImage, useStatus, useTask } from '../../api/queries';
+import { refresh, useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
 import { num, dateTime, shortHash } from '../../lib/format';
 import { session, useSession } from '../../store/session';
@@ -18,7 +18,7 @@ import { closeDetail, imageMenu, rateItems, setFilters, walk } from '../gallery/
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { neighbour } from '../gallery/nav';
 import { cancelTask, taskMenu } from '../preview/comfy';
-import { usePreviewUrl } from '../preview/LivePreview';
+import { useJobFrame } from '../preview/LivePreview';
 import { setDetailZoom } from './zoomRef';
 
 import s from './DetailPanel.module.css';
@@ -129,7 +129,7 @@ function TaskMeta({ id }: { id: string }) {
   const set = useSession(x => x.set);
   const [mine, setMine] = useState<number | null>(null);  // stars just given, until the job says so too
   useEffect(() => {  // its image arrived: the panel follows it
-    if (t?.image_id != null && session().detail?.kind === 'task' && session().detail?.id === id) set({ detail: { kind: 'image', id: t.image_id } });
+    if (t?.image_id != null && session().detail?.kind === 'task' && session().detail?.id === id) set({ detail: { kind: 'image', id: t.image_id }, current: t.image_id });
   }, [t?.image_id, id, set]);
   if (error) return <Text c="red">{String((error as Error).message)}</Text>;
   if (!t) return <Text c="dimmed">Loading…</Text>;
@@ -153,23 +153,6 @@ function TaskMeta({ id }: { id: string }) {
     <Part id="model" title="Model"><KeyValues rows={modelKv(t)} /></Part>
     <Part id="sampling" title="Sampling"><KeyValues rows={[...samplingKv(t), ['size', t.size || '—']]} /></Part>
   </>;
-}
-
-/** The frame of the image being made: the live preview's while this job runs; its last one after (a copy, as the
- *  live preview moves on to the next job), until its image arrives. */
-function useJobFrame(id: string | null): string | null {
-  const { data: st } = useStatus();
-  const live = usePreviewUrl(), running = id != null && st?.running_id === id;
-  const last = useRef<string | null>(null), [kept, setKept] = useState<string | null>(null);
-  useEffect(() => { if (running) last.current = live; }, [running, live]);
-  useEffect(() => {
-    if (running || !last.current?.startsWith('blob:')) return;
-    let alive = true, mineUrl: string | null = null;
-    fetch(last.current).then(r => r.blob()).then(b => { if (alive) { mineUrl = URL.createObjectURL(b); setKept(mineUrl); } }).catch(() => {});
-    return () => { alive = false; if (mineUrl) URL.revokeObjectURL(mineUrl); setKept(null); };
-  }, [running]);
-  useEffect(() => { last.current = null; }, [id]);
-  return id == null ? null : running ? live : kept;
 }
 
 /** The images on either side of this one, fetched ahead, so a swipe to them has no wait. */

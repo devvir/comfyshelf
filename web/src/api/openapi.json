@@ -987,6 +987,17 @@
       "title": "Loras",
       "type": "array"
      },
+     "making": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Making"
+     },
      "model": {
       "anyOf": [
        {
@@ -4473,6 +4484,17 @@
        }
       ],
       "title": "Made At"
+     },
+     "making": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Making"
      },
      "match": {
       "anyOf": [
@@ -12403,6 +12425,7 @@
   },
   "/api/images": {
    "get": {
+    "description": "A page of the gallery. making: the job whose image is being made: listed too, where it will be once it arrives\n(app/making.py), marked with the job's id.",
     "operationId": "images_api_images_get",
     "parameters": [
      {
@@ -12433,6 +12456,16 @@
        "default": 0,
        "title": "Offset",
        "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "making",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Making",
+       "type": "string"
       }
      },
      {

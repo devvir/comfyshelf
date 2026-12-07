@@ -61,6 +61,13 @@ def _node_title(graph: dict, node: str | None) -> str | None:
     return ((n.get("_meta") or {}).get("title") or n.get("class_type")) if isinstance(n, dict) else None
 
 
+def running_now() -> str | None:
+    """The job the engine is working on now (its live side says so: started, not only handed to it)."""
+    from . import context
+    t = context.monitor.snapshot()["task"] if getattr(context, "monitor", None) else None
+    return t["prompt_id"] if t else None
+
+
 def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None) -> dict:
     """The task for the preview box: settings, whether it runs, elapsed time and, for ours, step progress."""
     global _last

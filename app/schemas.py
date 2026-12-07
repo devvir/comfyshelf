@@ -66,6 +66,7 @@ class Card(Out):
     tags: list[str] = []         # its own, else its prompt's
     own_collection: bool = False
     own_tags: bool = False
+    making: str | None = None    # being made: its job's id (no file yet)
 
 
 class LabelCount(Out):

@@ -24,7 +24,7 @@ export async function addPackByUrl() {
 }
 
 export async function removePack(url: string) {
-  if (await ask({ title: `Remove ${short(url)}?`, message: 'Its nodes will be removed from the engine when you apply the changes.', action: 'Remove', danger: true }))
+  if (await ask({ title: `Remove ${short(url)}?`, message: `The nodes of ${short(url)} will be removed from the engine when you apply the changes.`, action: 'Remove', danger: true }))
     await tryIt(() => ok(client.DELETE('/api/manager/packs', { params: { query: { url } } })));
 }
 

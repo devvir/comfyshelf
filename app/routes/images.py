@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from .. import attributes, auto, comfymeta, context, db, facets, labels, naming, prefs, thumbs, users
+from .. import making as making_mod
 from ..attributes import storage
 from ..scanner import sha256_file
 from ..context import rel, settings
@@ -35,15 +36,18 @@ def own_ids(c, ids: list[int]) -> list[int]:
 
 
 @router.get("/api/images", response_model=S.ImagesPage)
-def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int = 200, offset: int = 0):
-    c = db.connect()
-    w, a = f.where()
-    total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
-    # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
-    rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?)
-                         ORDER BY {f.order(sort)}""", a + [min(limit, 1000), offset]).fetchall()
-    al, pal = db.aliases(c), db.prompt_aliases(c)
-    return {"total": total, "items": [card(r, al, pal) for r in rows]}
+def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int = 200, offset: int = 0, making: str = ""):
+    """A page of the gallery. making: the job whose image is being made: listed too, where it will be once it arrives
+    (app/making.py), marked with the job's id."""
+    with making_mod.as_if_made(making or None, users.profile_id()) as (c, fake):
+        w, a = f.where()
+        total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
+        # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
+        rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?)
+                             ORDER BY {f.order(sort)}""", a + [min(limit, 1000), offset]).fetchall()
+        al, pal = db.aliases(c), db.prompt_aliases(c)
+        items = [card(r, al, pal) | ({"making": making} if r["id"] == fake else {}) for r in rows]
+    return {"total": total, "items": items}
 
 
 class StillIn(BaseModel):

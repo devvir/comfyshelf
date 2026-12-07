@@ -8,7 +8,7 @@ import { jobEntries } from '../attributes/Edit';
 
 export async function cancelTask(id: string | null | undefined) {
   if (!id) return toast('Nothing running');
-  if (!await ask({ title: 'Cancel the running task?', message: 'It stops now; its image is lost.', action: 'Cancel task', danger: true, cancel: 'Keep' })) return;
+  if (!await ask({ title: 'Cancel the running task?', message: 'The task will be cancelled.', action: 'Cancel task', danger: true, cancel: 'Keep' })) return;
   try { await ok(client.POST('/api/comfy/interrupt', { body: { prompt_id: id } })); toast('Task cancelled'); refresh.queue(); } catch (e) { toastError(e); }
 }
 

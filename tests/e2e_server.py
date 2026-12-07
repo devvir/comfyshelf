@@ -249,6 +249,7 @@ def main(port: int) -> None:
         for r in made:
             Path(r["path"]).unlink(missing_ok=True)
         c.executemany("DELETE FROM images WHERE id = ?", [(r["id"],) for r in made])
+        c.execute("UPDATE queue SET finished_at = 0 WHERE state = 'done'")  # their images are not on their way any more
         c.commit()
         return {"gone": len(made)}
     web_app.app.add_api_route("/api/test/unmake", unmake, methods=["POST"])
