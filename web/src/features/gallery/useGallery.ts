@@ -47,9 +47,15 @@ export function useGallery() {
     if (lastKey.current === key) return;
     lastKey.current = key;
     useGalleryPage.setState({ page: 0 });
-    session().set({ picked: new Set(), anchor: null, stack: null });
+    session().set({ picked: new Set(), anchor: null, stack: null, stale: new Set() });
   }, [key]);
-  useEffect(() => { session().set({ picked: new Set(), stack: null }); }, [page]);
+  useEffect(() => { session().set({ picked: new Set(), stack: null, stale: new Set() }); }, [page]);
+  // the gallery fetched again (Refresh, new images): cards that left the filters are gone, nothing is dimmed
+  const fetching = images.isFetching, wasFetching = useRef(false);
+  useEffect(() => {
+    if (wasFetching.current && !fetching && session().stale.size) session().set({ stale: new Set() });
+    wasFetching.current = fetching;
+  }, [fetching]);
 
   // past the last page (images deleted): the last one there is
   const total = images.data?.total ?? 0;

@@ -417,3 +417,28 @@ test('a module installed from a file: a new type with its own look, then removed
   await page.getByRole('dialog', { name: 'Remove Palette?' }).getByRole('button', { name: 'Remove' }).click();
   await expect(settings.getByRole('cell', { name: /^Palette/ })).toHaveCount(0);
 });
+
+test('a card changed out of the filters stays where it is, dimmed, until the gallery is refreshed', async ({ page, request }) => {
+  const ids = (await (await request.get('/api/images', { params: { sort: 'old', limit: 2 } })).json()).items.map((x: { id: number }) => x.id);
+  await request.post('/api/images/rate', { data: { ids, stars: 4 } });
+  try {
+    await page.reload();
+    const four = page.getByRole('button', { name: /^★★★★ \d+$/ });  // the sidebar's 4-star filter
+    await four.click();  // only the 4-star ones
+    await expect(cards(page)).toHaveCount(2);
+    await cards(page).first().click();
+    await page.keyboard.press('1');  // one star now: out of this view
+    await expect(cards(page).first().getByText('Not in this view')).toBeVisible();
+    await expect(cards(page)).toHaveCount(2);  // still there: nothing moved
+    await page.keyboard.press('4');  // back: in the view again
+    await expect(page.getByText('Not in this view')).toHaveCount(0);
+    await page.keyboard.press('2');
+    await expect(cards(page).first().getByText('Not in this view')).toBeVisible();
+    await four.click();  // the filters change: the gallery as it is now
+    await four.click();
+    await expect(cards(page)).toHaveCount(1);
+    await expect(page.getByText('Not in this view')).toHaveCount(0);
+  } finally {
+    await request.post('/api/images/rate', { data: { ids, stars: 0 } });
+  }
+});

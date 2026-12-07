@@ -104,6 +104,11 @@ class ImagesPage(Out):
     items: list[Card]
 
 
+class ImagesStill(Out):
+    items: list[Card]        # the cards asked for, as they are now
+    out: list[int]           # those no longer matching the filters
+
+
 class ImageIds(Out):
     ids: list[int]
     usable: int

@@ -4789,6 +4789,31 @@
     "title": "ImagesPage",
     "type": "object"
    },
+   "ImagesStill": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Card"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "out": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Out",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items",
+     "out"
+    ],
+    "title": "ImagesStill",
+    "type": "object"
+   },
    "ImportCheck": {
     "additionalProperties": false,
     "properties": {
@@ -12891,6 +12916,274 @@
      }
     },
     "summary": "Restore Images"
+   }
+  },
+  "/api/images/still": {
+   "get": {
+    "description": "Cards just changed (stars, a collection, any attribute), as they are now, and which of them no longer match\nthe filters: the gallery keeps those in place, dimmed, until it is next refreshed.",
+    "operationId": "images_still_api_images_still_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": false,
+      "schema": {
+       "default": [],
+       "items": {
+        "type": "integer"
+       },
+       "title": "Ids",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "prompt",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Prompt",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Model",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lora",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "sampler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Sampler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "scheduler",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Scheduler",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "steps",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Steps",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "cfg",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Cfg",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seed",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Seed",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "coll",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Coll",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tag",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Tag",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "stars",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Stars",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "auto",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Auto",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "seeds",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tagmode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "starsby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "made",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Made",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "meta",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "missing",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Missing",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "focus",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Focus",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImagesStill"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Images Still"
    }
   },
   "/api/images/{iid}": {

@@ -24,3 +24,8 @@
 .card, .card img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }  /* a long press is the menu, not the browser's */
 
 .attrs { color: var(--cs-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* changed out of the filters: kept in place until the next refresh, so nothing moves under the pointer */
+.card[data-gone] > img, .card[data-gone] > .cap { opacity: .35; }
+.gone { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 999px;
+  background: rgba(14, 16, 20, .85); border: 1px solid #46505e; font-size: 12px; white-space: nowrap; pointer-events: none; }

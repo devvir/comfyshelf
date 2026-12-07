@@ -4,6 +4,7 @@ import type { Card as CardT } from '../../api/types';
 import { num, stars } from '../../lib/format';
 import { onCards, shownIn } from '../attributes/api';
 import { textOf } from '../attributes/ui';
+import { useSession } from '../../store/session';
 import { AliasText } from '../../ui';
 import s from './Card.module.css';
 
@@ -15,14 +16,16 @@ export const PromptTag = ({ it }: { it: CardT }) => it.own_collection && it.coll
 /** tag: what sets this card apart in its stack (its Z value), shown on the picture. */
 export const Card = memo(function Card({ it, i, current, picked, tag }: { it: CardT; i: number; current: boolean; picked: boolean; tag?: string }) {
   const [loaded, setLoaded] = useState(false);
+  const gone = useSession(x => x.stale.has(it.id));  // changed out of the filters: stays, dimmed, until the next refresh
   const loras = it.loras.map(l => l.alias || l.name).join('+');
   const extra = onCards().filter(a => it.attrs?.[a.id]).map(a => `${a.label}: ${textOf(a, it.attrs![a.id].value)}`).join(' · ');
   return (
-    <div className={s.card} data-i={i} data-current={current || undefined} data-picked={picked || undefined} draggable
+    <div className={s.card} data-i={i} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
       style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
       <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
       {shownIn('stars', 'card') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
       {tag && <span className={s.tag}>{tag}</span>}
+      {gone && <span className={s.gone}>Not in this view</span>}
       {(it.auto_state === 'queued' || it.auto_state === 'passed') && <span className={s.autoTag} title="Auto enhance">{it.auto_state === 'queued' ? 'enhanced' : 'would pass'}</span>}
       <div className={s.cap}>
         {it.has_meta ? <>

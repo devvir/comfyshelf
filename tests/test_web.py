@@ -55,6 +55,11 @@ def test_api_end_to_end():
         assert c.get("/api/images", params={"stars": ["0"]}).json()["total"] == 26
         st = c.get("/api/facets").json()["values"]["stars"]["items"]
         assert [(o["label"], o["count"]) for o in st] == [("★★★★", 2), ("★★", 1), ("none", 25)]  # with metadata, like every filter
+        # cards just changed, as they are now, and which no longer match the filters (the gallery dims those)
+        c.post("/api/images/rate", json={"ids": ids[:1], "stars": 1})
+        st = c.get("/api/images/still", params={"ids": ids, "stars": ["4", "2"]}).json()
+        assert {x["id"]: x["stars"] for x in st["items"]} == {ids[0]: 1, ids[1]: 4, ids[2]: 2} and st["out"] == [ids[0]]
+        assert c.get("/api/images/still").json() == {"items": [], "out": []}
         assert c.post("/api/images/rate", json={"ids": ids[:1], "stars": 6}).status_code == 422
         c.post("/api/images/rate", json={"ids": ids, "stars": 0})
         assert c.get(f"/api/images/{ids[0]}").json()["stars"] == 0

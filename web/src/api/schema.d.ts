@@ -1242,6 +1242,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/images/still": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Images Still
+         * @description Cards just changed (stars, a collection, any attribute), as they are now, and which of them no longer match
+         *     the filters: the gallery keeps those in place, dimmed, until it is next refreshed.
+         */
+        get: operations["images_still_api_images_still_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/{iid}": {
         parameters: {
             query?: never;
@@ -3852,6 +3873,13 @@ export interface components {
             items: components["schemas"]["Card"][];
             /** Total */
             total: number;
+        };
+        /** ImagesStill */
+        ImagesStill: {
+            /** Items */
+            items: components["schemas"]["Card"][];
+            /** Out */
+            out: number[];
         };
         /** ImportCheck */
         ImportCheck: {
@@ -7507,6 +7535,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Restored"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    images_still_api_images_still_get: {
+        parameters: {
+            query?: {
+                ids?: number[];
+                prompt?: string[];
+                model?: string[];
+                lora?: string[];
+                sampler?: string[];
+                scheduler?: string[];
+                steps?: string[];
+                cfg?: string[];
+                seed?: string[];
+                coll?: string[];
+                tag?: string[];
+                stars?: string[];
+                auto?: string[];
+                seeds?: string;
+                tagmode?: string;
+                starsby?: string;
+                made?: string;
+                meta?: string;
+                q?: string;
+                missing?: boolean;
+                focus?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagesStill"];
                 };
             };
             /** @description Validation Error */

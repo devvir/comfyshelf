@@ -11,6 +11,7 @@ import { imageEntries } from '../attributes/Edit';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
 import { galleryItems } from './useGallery';
+import { settle } from './settle';
 import { openImage } from '../canvas/actions';
 import { neighbour, range, scrollToCard } from './nav';
 
@@ -94,7 +95,7 @@ export async function rateItems(its: Card[], n: number) {
   try { await ok(client.POST('/api/images/rate', { body: { ids: its.map(x => x.id), stars: to } })); } catch (e) { return toastError(e); }
   patchCards(its.map(x => x.id), { stars: to });
   if (its.length > 1) toast(to ? `${stars(to)} · ${its.length} images` : `Stars off · ${its.length} images`);
-  refresh.stars();
+  await settle(its.map(x => x.id));
 }
 export const rate = (n: number) => rateItems(targets(), n);
 

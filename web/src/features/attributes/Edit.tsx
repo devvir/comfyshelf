@@ -8,6 +8,7 @@ import { client, ok } from '../../api/client';
 import { refresh, useFacetValues } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { session, useSession } from '../../store/session';
+import { settle } from '../gallery/settle';
 import { Button, Dialog, FormGrid, FormRow, Segmented, toast, toastError } from '../../ui';
 import { known, useAttributes, type Attribute } from './api';
 import { EditorOf, hintOf } from './ui';
@@ -93,7 +94,9 @@ export function EditAttribute() {
         const body = 'inherit' in ch ? { inherit: true } : { value: !a.many && isEmpty(ch.value) ? null : typeof ch.value === 'string' ? ch.value.trim() : ch.value };
         await ok(client.PUT('/api/attributes/{id}/values', { params: { path: { id: a.id } }, body: { ...to, ...body } }));
       }
-      refresh.images(); refresh.queue(); close(); toast('Saved');
+      refresh.queue();
+      if (!jobs) await settle(images.map(i => i.id));  // a card changed out of the filters stays, dimmed
+      close(); toast('Saved');
     } catch (e) { toastError(e); }
   };
   const n = jobs ? jobs.length : images.length;

@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
@@ -44,6 +44,23 @@ def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int
                          ORDER BY {f.order(sort)}""", a + [min(limit, 1000), offset]).fetchall()
     al, pal = db.aliases(c), db.prompt_aliases(c)
     return {"total": total, "items": [card(r, al, pal) for r in rows]}
+
+
+@router.get("/api/images/still", response_model=S.ImagesStill)
+def images_still(f: ImageFilter = Depends(image_filter), ids: list[int] = Query(default=[])):
+    """Cards just changed (stars, a collection, any attribute), as they are now, and which of them no longer match
+    the filters: the gallery keeps those in place, dimmed, until it is next refreshed."""
+    c = db.connect()
+    ids = ids[:1000]
+    if not ids:
+        return {"items": [], "out": []}
+    marks = ",".join("?" * len(ids))
+    w, a = f.where()
+    inside = {r[0] for r in c.execute(f"SELECT id FROM images WHERE id IN ({marks}) AND {w}", ids + a)}
+    rows = c.execute(f"SELECT {card_cols()} FROM images WHERE id IN ({marks}) AND {in_space()}", ids).fetchall()
+    al, pal = db.aliases(c), db.prompt_aliases(c)
+    items = [card(r, al, pal) for r in rows]
+    return {"items": items, "out": [x["id"] for x in items if x["id"] not in inside]}
 
 
 @router.get("/api/images/ids", response_model=S.ImageIds)

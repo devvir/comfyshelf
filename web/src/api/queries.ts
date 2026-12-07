@@ -93,8 +93,9 @@ export const refresh = {
   names: () => inv('facets', 'facet', 'nav', 'images', 'image', 'prompts', 'queue', 'models'),
   /** new or moved images (a scan, a move, a delete) */
   images: () => inv('facets', 'facet', 'nav', 'images', 'image', 'prompts', 'labels'),
-  /** stars changed: counts only, the gallery stays as it is (even sorted or filtered by stars) */
+  /** stars or other attributes changed: the counts and lists, not the gallery's pages (gallery/actions.ts's settle) */
   stars: () => inv('facets'),
+  labels: () => inv('facets', 'facet', 'nav', 'prompts', 'labels'),
   queue: () => inv('queue', 'status'),
   prefs: () => inv('prefs'),
   workflows: () => inv('workflows', 'gen-template'),
