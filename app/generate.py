@@ -88,11 +88,19 @@ def _words(a: Anatomy, role: str) -> dict:
     return a.g.text_for(link, role) or {}
 
 
+def _gl(a: Anatomy, role: str = "positive") -> bool:
+    """Two prompts to type (SDXL's G and L), each in its own place. G and L taken from the same text are one prompt."""
+    slots = a.text.get(role) or {}
+    return "g" in slots and slots["g"] != slots["l"]
+
+
 def _typed(a: Anatomy, role: str) -> dict:
     """The words typed where this workflow takes them (Anatomy.text), without a fixed part joined before them:
-    what editing the prompt replaces. {} when it has no place for them."""
+    what editing the prompt replaces: {"text"}, or {"g", "l"} when they are typed apart. {} when it has no place."""
     slots = a.text.get(role) or {}
     val = lambda s: str(a.nodes[s.node]["inputs"][s.key] or "")  # noqa: E731
+    if "g" in slots and not _gl(a, role):
+        return {"text": val(slots["g"])}
     return {k: val(s) for k, s in slots.items()}
 
 
@@ -202,7 +210,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "source_family": sa.family, "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
         "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "warning": ch.get("warning"),
-        "prompt": {"kind": "gl" if a.text["positive"] and "g" in a.text["positive"] else "text",
+        "prompt": {"kind": "gl" if _gl(a) else "text",
                    "editable": bool(a.text["positive"]), "negative_used": bool(a.text["negative"]),
                    "positive": pos["text"] if "text" in pos else sm["positive"], "g": pos.get("g", pos.get("text", "")), "l": pos.get("l", pos.get("text", "")),
                    "negative": neg_typed.get("text", neg_typed.get("g")) if neg_typed else (sm["negative"] or ""), "hash": sm["prompt_hash"]},
@@ -294,9 +302,9 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
         edits["model_loader"] = ch.get("loader")
     p = req.get("prompt")
     if p and a.text["positive"]:  # only what differs from the workflow, so an untouched prompt changes nothing
-        pos = {"g": p.get("g", ""), "l": p.get("l", "")} if "g" in a.text["positive"] else {"text": p.get("positive", "")}
+        pos = {"g": p.get("g", ""), "l": p.get("l", "")} if _gl(a) else {"text": p.get("positive", p.get("g", ""))}
         typed_neg = _typed(a, "negative")
-        cur_neg = typed_neg.get("text", typed_neg.get("g", "")) if typed_neg else ""
+        cur_neg = typed_neg.get("text", typed_neg.get("g", ""))
         neg = p.get("negative", "") if a.text["negative"] else None
         if pos != _typed(a, "positive") or (neg is not None and neg != cur_neg):
             edits["prompt"] = {"positive": pos}

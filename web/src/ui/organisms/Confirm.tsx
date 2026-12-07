@@ -3,7 +3,7 @@
 // (Save, or Close anyway). One host (ConfirmHost, mounted once) shows them, one at a time.
 import { useState, useSyncExternalStore } from 'react';
 import { Group, Text } from '@mantine/core';
-import { Button, TextField } from '../atoms';
+import { Button, TextArea, TextField } from '../atoms';
 import { Dialog } from './Dialog';
 
 export interface Ask {
@@ -12,7 +12,7 @@ export interface Ask {
   action: string;       // the button that goes ahead ("Delete", "Cancel jobs")
   danger?: boolean;     // it removes or throws something away
   cancel?: string;      // the other button: "Cancel" unless the action is a cancelling ("Keep")
-  input?: { label: string; value: string };  // a text to give (askText)
+  input?: { label: string; value: string; multiline?: boolean };  // a text to give (askText); multiline: a text area
   other?: string;       // a second way ahead, beside Cancel (choose)
 }
 
@@ -42,7 +42,7 @@ function answer(q: Ask): Promise<Answer> {
 }
 
 /** A text to give (a name...): resolves with it, or null when cancelled or left empty. */
-export async function askText(q: Ask & { input: { label: string; value: string } }): Promise<string | null> {
+export async function askText(q: Ask & { input: { label: string; value: string; multiline?: boolean } }): Promise<string | null> {
   text = q.input.value;
   const ok = await ask(q);
   return ok && text.trim() ? text.trim() : null;
@@ -56,7 +56,7 @@ export function ConfirmHost() {
   return <Dialog opened={!!q} onClose={() => q?.done(false)} size={420} title={q?.title ?? ''} onTop>
     {q && <form onSubmit={e => { e.preventDefault(); q.done(true); }} data-confirm>
       {q.message && <Text component="div" size="sm" c="dimmed" mb="lg">{q.message}</Text>}
-      {q.input && <AskInput label={q.input.label} />}
+      {q.input && <AskInput label={q.input.label} multiline={q.input.multiline} />}
       <Group justify="flex-end" gap="sm">
         <Button onClick={() => q.done(false)}>{q.cancel ?? 'Cancel'}</Button>
         {q.other && <Button tone="danger" onClick={() => q.done('other')}>{q.other}</Button>}
@@ -66,7 +66,9 @@ export function ConfirmHost() {
   </Dialog>;
 }
 
-function AskInput({ label }: { label: string }) {
+function AskInput({ label, multiline }: { label: string; multiline?: boolean }) {
   const [v, setV] = useState(text);
-  return <TextField label={label} value={v} mb="lg" data-autofocus onChange={x => { text = x; setV(x); }} />;
+  const change = (x: string) => { text = x; setV(x); };
+  return multiline ? <TextArea label={label} value={v} mb="lg" minRows={3} maxRows={8} data-autofocus onChange={change} />
+    : <TextField label={label} value={v} mb="lg" data-autofocus onChange={change} />;
 }

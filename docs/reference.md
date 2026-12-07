@@ -94,7 +94,20 @@ From any image (double-click, right-click, or the side panel), any prompt (right
 - **LoRAs**: the family's optional speed/quality LoRAs, on or off (SDXL: DMD2; Chroma: Hyper low-step and rescaled CFG; Flux: Turbo Alpha; Flux.2: Turbo; Qwen-Image: Lightning v1 and 2512; Anima: Turbo).
 - **Seeds**: the same seed, N random, or a range like `1-100, 250`.
 
-**Several images at once**: right-click a selection > New task for N images, or pick Images: Selected / All shown in the window (a whole category: filter by it); in the Queue tab, the same for selected jobs (right-click, or the selection bar). Each image keeps its own prompt and size (at a new family's native area when the model's family differs); model, settings and LoRAs are each image's own unless set for all (a LoRA: own / on / off); the seed options apply to each image ("same" keeps each one's seed: the same images with another model). Up to 1000 jobs at once; images that can't be done are counted, with why.
+**Several images at once.** Select images, then choose New task from the right-click menu, the selection bar, or
+the Space key. You can also pick Images: Selected or All shown inside the window. In the Queue tab, the same works
+for selected jobs. The result is the same as opening each image alone and making the same changes.
+
+- A field shows the value all the images share. Where they differ, it shows Varies.
+- Only the fields you change apply to every image. Everything else stays as each image has it: its prompt, size,
+  model, settings and LoRAs. A LoRA offers own, on or off.
+- A prompt field that varies has Prepend and Append. The text goes before or after each image's own prompt.
+- The seed options work per image. This same seed keeps each image's own seed. A range like 1-10 gives every image
+  those seeds. Seeds already made or queued are skipped, as for one image.
+- Jobs that several images would make are counted once.
+- With another model for all, a different family's images get that family's native size.
+
+Up to 1000 jobs go at once. Images that can't be made again are counted, with the reason.
 
 ### Enhance
 

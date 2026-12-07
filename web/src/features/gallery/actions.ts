@@ -154,8 +154,7 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
       label, title: (title ? title + ' · ' : '') + 'Ctrl+click: queue now · Shift+click: at the top',
       run: (ev: MenuEvent) => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
     });
-    E.push({ label: 'New task...', run: () => session().set({ gen: { image: it.id } }) },
-      ...(many ? [{ label: `New task for ${n} images...`, run: () => session().set({ gen: { image: it.id, images: ids } }) }] : []),
+    E.push({ label: many ? `New task for ${n} images...` : 'New task...', run: () => session().set({ gen: many ? { image: it.id, images: ids } : { image: it.id } }) },
       { label: many ? `Enhance ${n} images` : 'Enhance', sub: [
         enhance('all', 'All...', 'Face, then textures'), '-', enhance('face', 'Face...'), enhance('textures', 'Textures...')] },
       '-',

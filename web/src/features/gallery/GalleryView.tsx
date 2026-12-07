@@ -129,6 +129,8 @@ export function GalleryView() {
       {pinned && <Pinned view={view} />}
       {g.total > g.size && <div className={s.pager}><Pager total={g.total} size={g.size} /></div>}
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
+        ...(sel.some(x => x.has_meta) ? [{ label: 'New task...', run: () => { const made = sel.filter(x => x.has_meta);
+          useSession.getState().set({ gen: { image: made[0].id, images: made.map(x => x.id) } }); } }] : []),
         ...(sel.length === 2 ? [{ label: 'Compare', run: () => compareWith(sel[0], sel[1]) }] : []),
         ...imageEntries(sel),
         ...(trash ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete permanently...', danger: true, run: () => destroyImages(sel) }]

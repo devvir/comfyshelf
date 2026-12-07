@@ -136,6 +136,41 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
   await request.post('/api/queue/cancel', { data: { ids: q.ids } });  // empty again
 });
 
+test('a new task for many images: what they share or Varies; a change goes to all, as if each were opened alone', async ({ page, request }) => {
+  await request.put('/api/queue/paused', { data: { paused: true } });  // the jobs wait, to be looked at
+  try {
+    await cards(page).first().click({ button: 'right' });
+    await menu(page).getByText('Select all').click();
+    await cards(page).first().click({ button: 'right' });
+    await menu(page).getByText(/^New task for \d+ images\.\.\.$/).click();
+    const dialog = page.getByRole('dialog', { name: 'New task' });
+    await expect(dialog.getByText(/^\d+ images$/)).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: /^Prompt( G)?$/ }).first()).toHaveAttribute('placeholder', 'Varies');  // two prompts among them
+    await dialog.getByRole('button', { name: 'Append...' }).first().click();
+    const add = page.getByRole('dialog', { name: /^Append to prompt( g)?$/ });
+    await add.getByLabel('Text').fill('golden hour');
+    await add.getByRole('button', { name: 'Append' }).click();
+    await expect(dialog.getByText('golden hour')).toBeVisible();
+    await dialog.getByLabel('Steps').fill('12');
+    await expect(dialog.getByRole('radio', { name: /This same seed/ })).toBeChecked();  // changed: each one's own seed
+    const ids = (await (await request.get('/api/images/ids', { params: { meta: 'with' } })).json()).ids;
+    const want = await (await request.post('/api/gen/plan', { data: { image_ids: ids, seed_mode: 'same', settings: { steps: 12 },
+      prompt_add: { positive: { after: 'golden hour' } } } })).json();
+    expect(want.send).toBeGreaterThan(1);
+    const go = dialog.getByRole('button', { name: `Queue ${want.send} jobs` });
+    await expect(go).toBeVisible();
+    await go.click();
+    await expect(page.getByText(`Queued ${want.send} jobs`)).toBeVisible();
+    const q = await (await request.get('/api/queue', { params: { limit: 500 } })).json();
+    const mine = q.pending.slice(-want.send);
+    expect(mine.every((j: { steps: number; positive: string }) => j.steps === 12 && j.positive.includes('golden hour'))).toBe(true);
+    expect(new Set(mine.map((j: { positive: string }) => j.positive)).size).toBeGreaterThan(1);  // each kept its own prompt
+    await request.post('/api/queue/cancel', { data: { ids: mine.map((j: { id: string }) => j.id) } });
+  } finally {
+    await request.put('/api/queue/paused', { data: { paused: false } });
+  }
+});
+
 test('two images compared: side by side, slider, difference; the other picked from the same prompt', async ({ page }) => {
   await cards(page).nth(0).click({ modifiers: ['Control'] });
   await cards(page).nth(1).click({ modifiers: ['Control'] });

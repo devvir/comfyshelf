@@ -52,7 +52,12 @@ function onKey(e: KeyboardEvent) {
   if (e.target instanceof Element && e.target.closest('button, a, summary, [role=button]')) return;  // Enter and Space press a focused control
   const items = galleryItems(), i = items.findIndex(x => x.id === s.current), it = items[i];
   if (e.key === 'Enter' && it && !s.detail) { e.preventDefault(); return openDetail(i); }
-  if (e.key === ' ' && it) { e.preventDefault(); if (it.has_meta) s.set({ gen: { image: it.id } }); return; }
+  if (e.key === ' ' && it) {  // New task: for the selection when this image is in it
+    e.preventDefault();
+    const sel = s.picked.has(it.id) && s.picked.size > 1 ? [...s.picked] : null;
+    if (it.has_meta) s.set({ gen: sel ? { image: it.id, images: sel } : { image: it.id } });
+    return;
+  }
   if (e.key === 'Delete' && targets().length) { e.preventDefault(); return deleteImages(targets()); }
   if (/^[1-5]$/.test(e.key) && !e.shiftKey && known().some(a => a.id === 'stars')) { e.preventDefault(); return rate(+e.key); }
 }

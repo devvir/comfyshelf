@@ -1,9 +1,13 @@
 // The New task window: from an image (or several), a prompt's newest image, or a ComfyUI task. Model,
 // workflow, prompt, size, settings, LoRAs and seeds; the plan (what is new) as you go; Queue sends it.
 // Ctrl+Enter queues at the end, Shift+Enter (or Shift+click) at the top; the window stays open for the next.
+// Several images (a batch) work as if each were opened alone and given the same changes: a field shows what they
+// have in common, or "Varies"; only what you change goes to all, the rest stays each one's own. A prompt field that
+// varies takes text before or after each one's own (Prepend, Append). Jobs several images would make count once.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
+import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import { refresh, useGenTemplate, usePref, useWorkflowFiles } from '../../api/queries';
 import type { GenPlan, GenTemplate } from '../../api/types';
@@ -14,7 +18,7 @@ import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, Clickable, ComfySelect, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
+  ask, askText, Button, Clickable, ComfySelect, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { usePreviewUrl } from '../preview/LivePreview';
@@ -78,6 +82,9 @@ function PlanLine({ plan, error, checking }: { plan: GenPlan | null; error: stri
 }
 
 const OWN = "Each image's own";
+const VARIES = 'Varies', VARIES_TIP = 'The images have different values here';
+type Field = 'positive' | 'g' | 'l' | 'negative';
+type Adds = Partial<Record<Field, { before?: string; after?: string }>>;
 
 function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObject<() => void> }) {
   const set = useSession(x => x.set);
@@ -104,6 +111,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const base = useRef<Form | null>(null), baseT = useRef<GenTemplate | null>(null), family = useRef('');
   const touched = useRef(new Set<string>()), seedPicked = useRef(false);
   const [batchModel, setBatchModel] = useState(false);  // batch: one model for all (else each image's own)
+  const [adds, setAdds] = useState<Adds>({});           // batch: text before and after each image's own prompt
 
   // a template arrived: the first one fills the window; the next ones (another model or workflow) keep what you set
   useEffect(() => {
@@ -122,24 +130,31 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     if (!t || !form) return null;
     const seeds = t.seedable ? form.seeds : { mode: 'same' as const, count: 1, spec: '' };
     const p = t.prompt;
-    if (batch) return {
-      model: batchModel ? t.model : null, workflow: batchModel ? t.workflow : null,
-      settings: Object.fromEntries(Object.entries(form.settings).filter(([k, v]) => touched.current.has('set:' + k) && v !== '' && v != null)),
-      loras: Object.fromEntries(Object.entries(form.loras).filter(([k]) => touched.current.has('lora:' + k))),
-      seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
-    };
+    if (batch) {
+      const set = (['positive', 'g', 'l', 'negative'] as Field[]).filter(k => touched.current.has('prompt:' + k));
+      return {
+        model: batchModel ? t.model : null, workflow: batchModel ? t.workflow : null,
+        prompt: set.length ? Object.fromEntries(set.map(k => [k, form.prompt[k]])) : null,
+        prompt_add: Object.keys(adds).length ? adds as Record<string, Record<string, string>> : null,
+        size: touched.current.has('size') && form.size.every(x => x > 0) ? form.size : null,
+        settings: Object.fromEntries(Object.entries(form.settings).filter(([k, v]) => touched.current.has('set:' + k) && v !== '' && v != null)),
+        loras: Object.fromEntries(Object.entries(form.loras).filter(([k]) => touched.current.has('lora:' + k))),
+        seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
+      };
+    }
     return {
       image_id: t.image_id, task_id: t.task_id, blank, model: t.model, workflow: t.workflow,
       prompt: p.editable ? (p.kind === 'gl' ? { g: form.prompt.g, l: form.prompt.l, negative: form.prompt.negative } as Record<string, string> : { positive: form.prompt.positive, negative: form.prompt.negative }) : null,
       size: t.resizable ? form.size : null, settings: form.settings, loras: form.loras,
       seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
     };
-  }, [t, form, batch, batchModel, blank]);
+  }, [t, form, batch, batchModel, blank, adds]);
 
   // anything changed from the image: "this same seed" is for comparing. Unchanged, it would be the image itself: other seeds then.
   const changed = useMemo(() => {
     if (!t || !form || !base.current || !baseT.current) return false;
-    if (batch) return batchModel || Object.keys((req as any)?.settings || {}).length > 0 || Object.keys((req as any)?.loras || {}).length > 0;
+    if (batch) return batchModel || Object.keys((req as any)?.settings || {}).length > 0 || Object.keys((req as any)?.loras || {}).length > 0
+      || !!(req as any)?.prompt || !!(req as any)?.prompt_add || !!(req as any)?.size;
     const b = base.current, bt = baseT.current, p = bt.prompt;
     const promptChanged = t.prompt.editable && (t.prompt.kind === 'gl' ? form.prompt.g !== p.g || form.prompt.l !== p.l : form.prompt.positive !== p.positive)
       || (t.prompt.editable && p.negative_used && form.prompt.negative !== p.negative);
@@ -161,6 +176,11 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     return () => { alive = false; };
   }, [scope]);  // eslint-disable-line react-hooks/exhaustive-deps
   const body = useMemo(() => req && (jobs ? { ...req, task_ids: jobs } : batch ? ids && { ...req, image_ids: ids } : req), [req, batch, ids, jobs]);
+  // a batch: what its images have in common, with the model and workflow for all when one is chosen
+  const commonBody = useMemo(() => !batch || !t ? null : jobs ? { task_ids: jobs, model: batchModel ? t.model : null, workflow: batchModel ? t.workflow : null }
+    : ids && { image_ids: ids, model: batchModel ? t.model : null, workflow: batchModel ? t.workflow : null }, [batch, jobs, ids, batchModel, t]);
+  const common = useQuery({ queryKey: ['gen-common', commonBody], enabled: !!commonBody, staleTime: 30_000,
+    queryFn: ({ signal }) => ok(client.POST('/api/gen/common', { body: commonBody!, signal })) }).data;
   const labels = Object.keys(given).length ? { attributes: given } : {};
   const [debounced] = useDebouncedValue(body, 300);
   const [plan, setPlan] = useState<GenPlan | null>(null), [planError, setPlanError] = useState<string | null>(null), [nonce, setNonce] = useState(0);
@@ -222,6 +242,41 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       setF(f => ({ ...f, prompt: k === 'positive' ? { ...f.prompt, positive: v, g: v, l: v } : { ...f.prompt, [k]: v } }));
     }} />
   </>;
+  // a batch's prompt field: what all have, editable for all; or "Varies", with text to add before or after each one's own
+  const batchPrompt = (k: Field, label: string, rows: [number, number]) => {
+    const mine = touched.current.has('prompt:' + k), cv = common?.prompt[k];
+    const add = adds[k] ?? {};
+    const addText = async (where: 'before' | 'after') => {
+      const text = await askText({ title: `${where === 'before' ? 'Prepend to' : 'Append to'} ${label.toLowerCase()}`, action: where === 'before' ? 'Prepend' : 'Append',
+        message: `Added ${where === 'before' ? 'before' : 'after'} each image's own ${label.toLowerCase()}.`,
+        input: { label: 'Text', value: add[where] ?? '', multiline: true } });
+      if (text == null) return;
+      setAdds(a => ({ ...a, [k]: { ...a[k], [where]: text } }));
+    };
+    const drop = (where: 'before' | 'after') => setAdds(a => {
+      const rest = { ...a[k] }; delete rest[where];
+      const out = { ...a }; if (Object.keys(rest).length) out[k] = rest; else delete out[k];
+      return out;
+    });
+    return <>
+      <SectionTitle as="h4">{label}</SectionTitle>
+      {mine || cv != null
+        ? <TextArea minRows={rows[0]} maxRows={rows[1]} value={mine ? form.prompt[k] : cv!} aria-label={label}
+            onChange={v => { touch('prompt:' + k); setF(f => ({ ...f, prompt: { ...f.prompt, [k]: v } })); }} />
+        : <>
+          <div title={VARIES_TIP}><TextArea minRows={1} maxRows={1} value="" placeholder={VARIES} disabled aria-label={label} onChange={() => {}} /></div>
+          <Group gap={6} mt={4}>
+            <Button size="compact-xs" onClick={() => addText('before')}>Prepend...</Button>
+            <Button size="compact-xs" onClick={() => addText('after')}>Append...</Button>
+          </Group>
+          {(['before', 'after'] as const).filter(w => add[w]).map(w => <Group key={w} gap={6} mt={4} wrap="nowrap">
+            <Text size="xs" c="dimmed" style={{ whiteSpace: 'nowrap' }}>{w === 'before' ? 'Before:' : 'After:'}</Text>
+            <Text size="xs" truncate="end" title={add[w]}>{add[w]}</Text>
+            <IconButton icon="close" size="sm" label={`Remove the text ${w} the ${label.toLowerCase()}`} tip="Remove" onClick={() => drop(w)} />
+          </Group>)}
+        </>}
+    </>;
+  };
   const aside = <Stack gap={6}>
     <Group align="flex-start" gap="sm" wrap="nowrap" display={blank ? 'none' : undefined}>
       <ThumbOrPreview src={tt.thumb} />
@@ -230,7 +285,10 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         <ScopePicker value={scope} onChange={setScope} options={options} />
       </Stack>
     </Group>
-    {batch ? <Text size="sm" c="dimmed" mt="sm">Each {jobs ? 'job' : 'image'} keeps its own prompt and size.</Text> : !p.editable
+    {batch ? (p.editable ? <>
+        {p.kind === 'gl' ? <>{batchPrompt('g', 'Prompt G', [3, 8])}{batchPrompt('l', 'Prompt L', [2, 6])}</> : batchPrompt('positive', 'Prompt', [4, 10])}
+        {p.negative_used ? batchPrompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`not used by ${tt.family_label}`}>Negative</SectionTitle>}
+      </> : <Text size="sm" c="dimmed" mt="sm">Each {jobs ? 'job' : 'image'} keeps its own prompt: this workflow's can't be set.</Text>) : !p.editable
       ? <><SectionTitle as="h4" aside="built from several nodes">Prompt</SectionTitle><TextBlock>{p.positive}</TextBlock></>
       : <>
         {p.kind === 'gl' ? <>{prompt('g', 'Prompt G', [3, 8], true)}{prompt('l', 'Prompt L', [2, 6], true)}</> : prompt('positive', 'Prompt', [4, 10])}
@@ -238,7 +296,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       </>}
     {tt.loras.length > 0 && <><SectionTitle as="h4">LoRAs</SectionTitle>
       <LoraToggles loras={tt.loras.map(l => ({ key: l.key, label: l.label, file: !!l.file }))} batch={batch}
-        value={k => batch && !touched.current.has('lora:' + k) ? null : !!form.loras[k]}
+        value={k => batch && !touched.current.has('lora:' + k) ? common?.loras[k] ?? null : !!form.loras[k]}
         onSet={(k, on) => {
           if (on == null) touched.current.delete('lora:' + k); else touch('lora:' + k);
           setF(f => ({ ...f, loras: { ...f.loras, [k]: !!on } }));
@@ -257,7 +315,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
             onClick={() => { set({ gen: null }); goTool('workflows'); }}>Workflows</Clickable></Notice></FormRow>}
           <CreateRows values={given} onChange={setGiven} inherit={blank ? 'none' : "its prompt's"} />
           <FormRow label="Model">
-            <ComfySelect value={own ? '' : tt.model} auto={batch ? OWN : undefined}
+            <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch ? OWN : undefined}
               data={tt.models.map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))}
               onChange={v => {
                 if (!v) { setBatchModel(false); reload({ model: '', workflow: '', by: 'model' }); return; }
@@ -277,13 +335,21 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
                 Add to shelf</GhostButton>}
             </Group>
           </FormRow>
-          {!batch && tt.resizable && <FormRow label="Size"><Group gap={6} wrap="nowrap">
-            <NumberField kind="size" w={110} value={form.size[0]} onChange={v => { touch('size'); setF(f => ({ ...f, size: [Number(v) || 0, f.size[1]] })); }} /> ×
-            <NumberField kind="size" w={110} value={form.size[1]} onChange={v => { touch('size'); setF(f => ({ ...f, size: [f.size[0], Number(v) || 0] })); }} /></Group></FormRow>}
-          {tt.settings.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)}
+          {tt.resizable && (() => {
+            // a batch: what all have, or Varies; a change sets it for all (its other side from what all have, if they do)
+            const mine = !batch || touched.current.has('size'), shownSize = mine ? form.size : common?.size ?? null;
+            const put = (i: 0 | 1, v: unknown) => {
+              const start = mine ? form.size : (common?.size as [number, number] | null) ?? [0, 0];
+              touch('size'); setF(f => { const s: [number, number] = [start[0], start[1]]; s[i] = Number(v) || 0; return { ...f, size: s }; });
+            };
+            return <FormRow label="Size"><Group gap={6} wrap="nowrap" title={shownSize ? undefined : VARIES_TIP}>
+              <NumberField kind="size" w={110} value={shownSize?.[0] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Width" onChange={v => put(0, v)} /> ×
+              <NumberField kind="size" w={110} value={shownSize?.[1] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Height" onChange={v => put(1, v)} /></Group></FormRow>;
+          })()}
+          {tt.settings.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)} all={common?.settings[x.key]}
             onChange={v => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: v } })); }} />)}
           <FormRow full>{tt.seedable
-            ? <SeedsPicker value={form.seeds} each={batch} same={batch ? 'Each image\'s own seed' : blank ? '' : `This same seed (${tt.seed})`}
+            ? <SeedsPicker value={form.seeds} each={batch} same={batch ? `This same seed (${common?.seed ?? 'various'})` : blank ? '' : `This same seed (${tt.seed})`}
                 onPick={() => { seedPicked.current = true; }} onChange={v => setF(f => ({ ...f, seeds: v }))} />
             : <Text size="sm" c="dimmed">No seed in this workflow: one task</Text>}</FormRow>
         </FormGrid>
@@ -301,14 +367,15 @@ function ThumbOrPreview({ src }: { src: string | null }) {
   return <Thumb src={src || preview} />;
 }
 
-function SettingField({ x, value, batch, set, onChange }: { x: GenTemplate['settings'][0]; value: any; batch: boolean; set: boolean; onChange: (v: any) => void }) {
-  const shown = batch && !set ? null : value;
-  return <FormRow label={x.label}>
+/** A setting. A batch: what all have (all), or Varies; a change sets it for all. */
+function SettingField({ x, value, batch, set, all, onChange }: { x: GenTemplate['settings'][0]; value: any; batch: boolean; set: boolean; all?: any; onChange: (v: any) => void }) {
+  const shown = batch && !set ? all ?? null : value, varies = batch && !set && all == null;
+  return <FormRow label={x.label}><div title={varies ? VARIES_TIP : undefined}>
     {x.type === 'select'
-      ? <Dropdown searchable value={shown ?? null} placeholder={batch ? 'each image\'s own' : undefined} data={x.options || []} onChange={onChange} />
-      : <NumberField kind={x.type === 'int' ? 'int' : 'float'} value={shown ?? ''} placeholder={batch ? 'each image\'s own' : undefined} min={0}
+      ? <Dropdown searchable value={shown ?? null} placeholder={varies ? VARIES : undefined} data={x.options || []} onChange={onChange} aria-label={x.label} />
+      : <NumberField kind={x.type === 'int' ? 'int' : 'float'} value={shown ?? ''} placeholder={varies ? VARIES : undefined} min={0} aria-label={x.label}
           onChange={v => onChange(v === '' ? '' : Number(v))} />}
-  </FormRow>;
+  </div></FormRow>;
 }
 
 /** A workflow of yours from ComfyUI's workflows folder (it must be for the model's family). */
