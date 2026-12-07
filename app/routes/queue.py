@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import comfy, context, db, jobqueue, queue, users
 
@@ -101,6 +101,30 @@ def workflow(pid: str, name: str):
     if not wf:
         raise HTTPException(404, "no such job")
     return wf
+
+
+class RateJobsIn(BaseModel):
+    ids: list[str]
+    stars: int = Field(ge=0, le=5)  # 0: none
+
+
+@router.post("/api/queue/rate", response_model=S.Ok)
+def rate_jobs(body: RateJobsIn):
+    """Your stars for the images jobs will make, given as each arrives (an image being made can be rated already)."""
+    from ..attributes import storage
+    c, ids = db.connect(), _own(body.ids)
+    for pid in ids:
+        row = c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone()
+        iid = jobqueue.image_of(c, row) if row else None
+        if iid is not None:  # its image is here already: its stars
+            sha = c.execute("SELECT sha256 FROM images WHERE id = ?", (iid,)).fetchone()[0]
+            if body.stars:
+                storage.put(c, "stars", row["profile"], "image", [sha], [body.stars])
+            else:
+                storage.drop_own(c, "stars", row["profile"], [sha])
+        jobqueue.give(c, [pid], "stars", body.stars or None, done=True)
+    c.commit()
+    return {"ok": True}
 
 
 @router.post("/api/queue/name", response_model=S.Named)

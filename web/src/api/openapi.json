@@ -7947,6 +7947,29 @@
     "title": "RateIn",
     "type": "object"
    },
+   "RateJobsIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
+     "stars": {
+      "maximum": 5.0,
+      "minimum": 0.0,
+      "title": "Stars",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ids",
+     "stars"
+    ],
+    "title": "RateJobsIn",
+    "type": "object"
+   },
    "Rated": {
     "additionalProperties": false,
     "properties": {
@@ -8630,6 +8653,17 @@
       ],
       "title": "Guidance"
      },
+     "image_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Id"
+     },
      "loras": {
       "anyOf": [
        {
@@ -8764,6 +8798,28 @@
        }
       ],
       "title": "Size"
+     },
+     "stars": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stars"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State"
      },
      "steps": {
       "anyOf": [
@@ -15445,6 +15501,45 @@
      }
     },
     "summary": "Paused"
+   }
+  },
+  "/api/queue/rate": {
+   "post": {
+    "description": "Your stars for the images jobs will make, given as each arrives (an image being made can be rated already).",
+    "operationId": "rate_jobs_api_queue_rate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RateJobsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rate Jobs"
    }
   },
   "/api/queue/stop": {

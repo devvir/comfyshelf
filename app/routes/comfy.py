@@ -136,8 +136,10 @@ def comfy_task(prompt_id: str):
         if not g:
             raise generate.GenError("That job is no longer in the queue.")
         m = comfymeta.parse_graph(g)
+        row = c.execute("SELECT * FROM queue WHERE id = ?", (prompt_id,)).fetchone()
         return {**live.summary(c, g), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"],
-                "family_label": shelf.families.label(m["family"])}
+                "family_label": shelf.families.label(m["family"]), "state": row["state"] if row else None,
+                "stars": jobqueue.given(c, row).get("stars") if row else None, "image_id": jobqueue.image_of(c, row, g) if row else None}
     return _errors(run)
 
 

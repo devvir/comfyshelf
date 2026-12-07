@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Group, Loader } from '@mantine/core';
 import { client, errorText, ok } from '../../api/client';
-import { refresh, useFacetValues } from '../../api/queries';
+import { queryClient, refresh, useFacetValues } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { session, useSession } from '../../store/session';
 import { settle } from '../gallery/settle';
@@ -131,6 +131,7 @@ export function EditAttribute() {
         await put({ ...(jobs ? { jobs } : a.on_prompt && !isOverride(a) ? { prompts } : { images: images.map(i => i.id) }), value });
       }
       refresh.queue();
+      void queryClient.invalidateQueries({ queryKey: ['shared-attrs'] });
       if (!jobs) await settle(images.map(i => i.id));  // a card changed out of the filters stays, dimmed
       close(); toast('Saved');
     } catch (e) { toastError(e); }

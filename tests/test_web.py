@@ -804,6 +804,8 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 if c.get(f"/api/canvas/run/{pid2}").json()["finished"]:
                     break
                 time.sleep(0.05)
+            assert c.post("/api/queue/rate", json={"ids": [pid2], "stars": 4}).status_code == 200  # rated before its image is here
+            assert c.get(f"/api/comfy/task/{pid2}").json()["stars"] == 4
             # in the queue the job has its collection at once: its own here, since its prompt has one already
             assert next(j for j in c.get("/api/queue").json()["finished"] if j["id"] == pid2)["prompt_alias"] == "canvas/tests"
             from app import canvas as canvas_mod
@@ -834,6 +836,10 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             jobs_mod.run_now("watch", context.settings)
             made2 = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             assert made2["seed"] == 424242 and made2["collection"] == "canvas/tests" and sorted(made2["tags"]) == ["canvas", "made here"], made2
+            assert made2["stars"] == 4 and c.get(f"/api/comfy/task/{pid2}").json()["image_id"] == made2["id"]  # the side panel follows it there
+            c.post("/api/queue/rate", json={"ids": [pid2], "stars": 5})  # its image is here: rated itself
+            assert c.get(f"/api/images/{made2['id']}").json()["stars"] == 5
+            c.post("/api/images/rate", json={"ids": [made2["id"]], "stars": 0})
             again = c.get(f"/api/canvas/image/{made2['id']}").json()  # opened from the image: filled in from it
             assert next(n for n in again["nodes"] if n["type"] == "SaveImage")["properties"]["comfyshelf"] == {"collection": "canvas/tests", "tags": ["made here", "canvas"]}
             c.put("/api/labels", json={"images": [made2["id"]], "collection": "moved"})  # and from how it is filed now

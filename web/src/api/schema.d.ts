@@ -2160,6 +2160,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rate Jobs
+         * @description Your stars for the images jobs will make, given as each arrives (an image being made can be rated already).
+         */
+        post: operations["rate_jobs_api_queue_rate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/stop": {
         parameters: {
             query?: never;
@@ -4849,6 +4869,13 @@ export interface components {
             /** Stars */
             stars: number;
         };
+        /** RateJobsIn */
+        RateJobsIn: {
+            /** Ids */
+            ids: string[];
+            /** Stars */
+            stars: number;
+        };
         /** Rated */
         Rated: {
             /** Rated */
@@ -5100,6 +5127,8 @@ export interface components {
             family_label?: string | null;
             /** Guidance */
             guidance?: number | null;
+            /** Image Id */
+            image_id?: number | null;
             /** Loras */
             loras?: components["schemas"]["Lora"][] | null;
             /** Model */
@@ -5124,6 +5153,10 @@ export interface components {
             shift?: number | null;
             /** Size */
             size?: string | null;
+            /** Stars */
+            stars?: number | null;
+            /** State */
+            state?: string | null;
             /** Steps */
             steps?: number | null;
         };
@@ -9303,6 +9336,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Paused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rate_jobs_api_queue_rate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateJobsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

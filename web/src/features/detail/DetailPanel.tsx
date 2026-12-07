@@ -1,13 +1,13 @@
 // The side panel: one image (its prompts and graph load only here), or the task running in ComfyUI.
-import { AttributeRows } from '../attributes/Rows';
+import { AttributeRows, JobAttributeRows } from '../attributes/Rows';
 import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { client, ok } from '../../api/client';
-import { refresh, useImage, useTask } from '../../api/queries';
+import { refresh, useImage, useStatus, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
 import { num, dateTime, shortHash } from '../../lib/format';
-import { useSession } from '../../store/session';
+import { session, useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
   AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Tag, TextBlock, Zoomable, clamp, copy, isPhone, toast, usePhone,
@@ -21,7 +21,6 @@ import { cancelTask, taskMenu } from '../preview/comfy';
 import { usePreviewUrl } from '../preview/LivePreview';
 import { setDetailZoom } from './zoomRef';
 
-const ROOM = 720;  // px the tab beside the panel keeps, at least (its sidebar and some of its content)
 import s from './DetailPanel.module.css';
 
 type KV = KeyValue[];
@@ -120,15 +119,33 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
   </>;
 }
 
+const TASK_STATE: Record<string, string> = {
+  waiting: 'Waiting in the queue', running: 'Being made', done: 'Done. The image is on its way.', failed: 'Failed', cancelled: 'Cancelled' };
+
+/** An image being made (a queued job): its settings, and what its image will get (stars, attributes) as it arrives.
+ *  Once its image is here, the panel shows that image. */
 function TaskMeta({ id }: { id: string }) {
-  const { data: t, error } = useTask(id);
+  const { data: t, error, refetch } = useTask(id);
   const set = useSession(x => x.set);
+  const [mine, setMine] = useState<number | null>(null);  // stars just given, until the job says so too
+  useEffect(() => {  // its image arrived: the panel follows it
+    if (t?.image_id != null && session().detail?.kind === 'task' && session().detail?.id === id) set({ detail: { kind: 'image', id: t.image_id } });
+  }, [t?.image_id, id, set]);
   if (error) return <Text c="red">{String((error as Error).message)}</Text>;
   if (!t) return <Text c="dimmed">Loading…</Text>;
+  const stars = mine ?? t.stars ?? 0;
+  const rate = async (k: number) => {
+    const next = k === stars ? 0 : k;
+    setMine(next);
+    try { await ok(client.POST('/api/queue/rate', { body: { ids: [id], stars: next } })); await refetch(); } catch (e) { toastError(e); }
+    setMine(null);
+  };
   return <>
-    <Text size="sm" mb="xs">Running in ComfyUI <Text span size="xs" c="dimmed">· task {id.slice(0, 8)}</Text></Text>
-    <Group gap={6} mb="xs"><Button tone="primary" onClick={() => set({ gen: { task: id } })}>New task...</Button>
-      <Button tone="danger" onClick={() => cancelTask(id)}>Cancel task</Button></Group>
+    {shownIn('stars', 'panel') && <StarRating value={stars} predicted={0} onRate={k => void rate(k)} />}
+    <Text size="sm" mb="xs">{TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
+    <JobAttributeRows id={id} />
+    <Group gap={6} mb="xs" mt="xs"><Button tone="primary" onClick={() => set({ gen: { task: id } })}>New task...</Button>
+      {(t.state === 'running' || t.state === 'waiting') && <Button tone="danger" onClick={() => cancelTask(id)}>Cancel task</Button>}</Group>
     <Part id="prompt" title="Prompt">
       {t.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={t.prompt_hash} alias={t.prompt_alias ?? null} />]]} />}
       <Prompts positive={t.positive ?? ''} negative={t.negative || '—'} />
@@ -136,6 +153,23 @@ function TaskMeta({ id }: { id: string }) {
     <Part id="model" title="Model"><KeyValues rows={modelKv(t)} /></Part>
     <Part id="sampling" title="Sampling"><KeyValues rows={[...samplingKv(t), ['size', t.size || '—']]} /></Part>
   </>;
+}
+
+/** The frame of the image being made: the live preview's while this job runs; its last one after (a copy, as the
+ *  live preview moves on to the next job), until its image arrives. */
+function useJobFrame(id: string | null): string | null {
+  const { data: st } = useStatus();
+  const live = usePreviewUrl(), running = id != null && st?.running_id === id;
+  const last = useRef<string | null>(null), [kept, setKept] = useState<string | null>(null);
+  useEffect(() => { if (running) last.current = live; }, [running, live]);
+  useEffect(() => {
+    if (running || !last.current?.startsWith('blob:')) return;
+    let alive = true, mineUrl: string | null = null;
+    fetch(last.current).then(r => r.blob()).then(b => { if (alive) { mineUrl = URL.createObjectURL(b); setKept(mineUrl); } }).catch(() => {});
+    return () => { alive = false; if (mineUrl) URL.revokeObjectURL(mineUrl); setKept(null); };
+  }, [running]);
+  useEffect(() => { last.current = null; }, [id]);
+  return id == null ? null : running ? live : kept;
 }
 
 /** The images on either side of this one, fetched ahead, so a swipe to them has no wait. */
@@ -153,7 +187,7 @@ export function DetailPanel() {
   const imageId = target?.kind === 'image' ? target.id : null;
   const { data: d } = useImage(imageId);
   const items = useGalleryPage(p => p.items);
-  const preview = usePreviewUrl();
+  const frame = useJobFrame(target?.kind === 'task' ? target.id : null);
   const panel = useRef<HTMLDivElement>(null);
   const zoom = useRef<import('./zoomRef').ZoomApi>(null);
   useEffect(() => { setDetailZoom(target ? zoom.current : null); return () => setDetailZoom(null); }, [target, d]);
@@ -169,15 +203,15 @@ export function DetailPanel() {
   useNeighboursLoaded(phone ? imageId : null);
   if (!target) return null;
   const card = d && (items.find(x => x.id === d.id) || d);
-  const width = Math.min(dw, Math.max(560, innerWidth - ROOM)), metaW = clamp(mw, 240, width - 240);  // the tab beside it keeps some room
+  const width = Math.min(dw, innerWidth), metaW = clamp(mw, 240, width - 240);
   // the picture is the card's, at once (its details may still be on their way); its neighbours, for a swipe (a phone)
   const shown = imageId != null ? galleryItems() : [], at = shown.findIndex(x => x.id === imageId), here = shown[at];
-  const src = target.kind === 'task' ? preview : here ? here.file : d ? d.file : null;
+  const src = target.kind === 'task' ? frame : here ? here.file : d ? d.file : null;
   const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: it.file, thumb: it.thumb } : null; };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
   return (
     <aside ref={panel} className={s.panel} aria-label="Image details" style={phone ? { gridTemplateRows: `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
-      <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, Math.max(560, innerWidth - ROOM)) })} reset={980} sign={-1} />
+      <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
       <Zoomable ref={zoom} src={src} className={s.img} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         beside={beside} placeholder={phone && here ? here.thumb : undefined}

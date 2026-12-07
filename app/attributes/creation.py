@@ -76,11 +76,16 @@ def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) 
 def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0, want: dict | None = None) -> None:
     """A new image of a job sent with values (the New task's, by its job; the canvas's, given as want)."""
     from .. import labels
+    sub = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig,)).fetchone() if sig else None
+    try:
+        sent = json.loads(sub[0]) if sub else {}
+    except ValueError:
+        sent = {}
+    _rated(c, sha, profile, (want or {}).get("stars") or sent.get("stars"))
     if want is None:
-        row = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig,)).fetchone() if sig else None
-        if not row:
+        if not sent:
             return
-        want = json.loads(row[0])
+        want = sent
     want = clean(want)
     if not want:
         return
@@ -96,6 +101,12 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
             have = storage.prompt_values(c, a.id, profile, prompt_hash)
         if [str(x).lower() for x in have or []] != [str(x).lower() for x in vals]:
             storage.put(c, a.id, profile, "image", [sha], vals)
+
+
+def _rated(c: sqlite3.Connection, sha: str, profile: int, stars) -> None:
+    """Stars given to a job while its image was being made: the image's, as it arrives."""
+    if isinstance(stars, int) and 1 <= stars <= 5:
+        storage.put(c, "stars", profile, "image", [sha], [stars])
 
 
 def of_image(c: sqlite3.Connection, iid: int, profile: int) -> dict:

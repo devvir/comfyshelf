@@ -91,14 +91,24 @@ def given(c, row) -> dict:
     return got if isinstance(got, dict) else {}
 
 
-def give(c, ids: list[str], attr: str, value) -> int:
+def image_of(c, row, graph: dict | None = None) -> int | None:
+    """A finished job's image, once it has arrived (the first, when it made several)."""
+    from . import workflow
+    if row["state"] != "done":
+        return None
+    sig = workflow.signature(graph if graph is not None else json.loads(row["graph"]))
+    r = c.execute("SELECT id FROM images WHERE gen_sig = ? AND profile = ? AND missing = 0 ORDER BY id LIMIT 1", (sig, row["profile"])).fetchone()
+    return r[0] if r else None
+
+
+def give(c, ids: list[str], attr: str, value, done: bool = False) -> int:
     """Queued jobs give their images this value of an attribute; None: none of their own (their prompt's). Kept in
     the job for a canvas's output node (a waiting job's files carry it), and in its submission, which the images find
     by the job's workflow when they arrive. How many jobs."""
     from . import workflow
     n = 0
     for pid in ids:
-        row = c.execute("SELECT * FROM queue WHERE id = ? AND state IN ('waiting', 'running')", (pid,)).fetchone()
+        row = c.execute(f"SELECT * FROM queue WHERE id = ? AND state IN ('waiting', 'running'{", 'done'" if done else ''})", (pid,)).fetchone()
         if row is None:
             continue
         want = given(c, row)

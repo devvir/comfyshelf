@@ -274,6 +274,31 @@ test('an override: only from an image, marked as one, and removed with "Use the 
   await win.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test('an image being made: stars given in the side panel, which then shows the image itself with them', async ({ page, request }) => {
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...(q.running ? [q.running.id] : []), ...q.ids]; };
+  await request.post('/api/queue/cancel', { data: { ids: await all() } });  // only this test's job runs
+  const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
+  const it = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
+  await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '777001' } });
+  await request.post('/api/test/engine?paused=false&seconds=6');
+  try {
+    const live = page.getByLabel('Live preview');
+    await expect(live).toBeVisible({ timeout: 15_000 });
+    await expect.poll(async () => (await (await request.get('/api/comfy/status')).json()).running_id, { timeout: 15_000 }).toBeTruthy();
+    await live.locator('img').first().click();  // its frame: the side panel shows the image being made
+    const panel = page.getByRole('complementary', { name: 'Image details' });
+    await expect(panel.getByText('Being made')).toBeVisible();
+    await panel.getByRole('group', { name: 'Stars' }).getByTitle(/\(3\)/).click();
+    await expect(panel.getByText('Full size')).toBeVisible({ timeout: 20_000 });  // done: the image itself
+    await expect(panel.getByText('Being made')).toHaveCount(0);
+    await expect(panel.getByRole('group', { name: 'Stars' }).locator('[data-on]')).toHaveCount(3);
+  } finally {
+    await request.post('/api/test/engine?paused=true');
+    await request.post('/api/queue/cancel', { data: { ids: await all() } });
+    await expect.poll(async () => { await request.post('/api/test/unmake'); return total(); }, { timeout: 15_000 }).toBe(before);
+  }
+});
+
 test('a stack: every image seen, those with the same values side by side, and reached with the arrows', async ({ page }) => {
   await page.addLocatorHandler(page.getByLabel('Live preview'), () => page.getByRole('button', { name: 'Minimise preview' }).click());  // a job left running
   await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by CFG
@@ -342,9 +367,9 @@ test('variations stack into one card: stacked by CFG, a preview on a hold, pinne
   const tops = panel.locator('[class*="cell"] > :last-child [data-i]');  // the last card in each cell
   await tops.first().click();  // the panel is the gallery: a card's details, a range, all
   await expect(page.getByRole('button', { name: 'New task...' })).toBeVisible();
+  await page.keyboard.press('Escape');  // the details (they float over the stack's right side)
   await tops.last().click({ modifiers: ['Shift'] });
   expect(await panel.locator('[data-picked]').count()).toBeGreaterThanOrEqual(2);
-  await page.keyboard.press('Escape');  // the details
   await page.keyboard.press('Control+a');
   await expect(panel.locator('[data-picked]')).toHaveCount(n);
   await page.keyboard.press('Escape');  // the stack
