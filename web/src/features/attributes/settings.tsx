@@ -167,12 +167,12 @@ function Shown() {
   return <FormSection title="Where each shows"><FormRow full><Stack gap="sm">
     <Hint>For you only</Hint>
     <Table>
-      <thead><tr><th>Attribute</th><th>Sidebar</th><th>Image menu</th><th>Side panel</th><th>New task, canvas</th><th>Compare, group</th><th>Cards</th></tr></thead>
+      <thead><tr><th>Attribute</th><th>Sidebar</th><th>Menu shortcut</th><th>Side panel, Attributes...</th><th>New task, canvas</th><th>Compare, group</th><th>Cards</th></tr></thead>
       <tbody>{rows.map(a => <tr key={a.id}>
         <td>{a.label}{a.origin === 'generation' && <Tag title="Read from the image's file">from the file</Tag>}</td>
         <td>{a.filter ? <Ordered a={a} list={side} where="sidebar" label="in the sidebar" /> : null}</td>
-        <td>{a.settable ? <Ordered a={a} list={menu} where="menu" label="in the image menu" /> : null}</td>
-        <td>{a.settable || a.id === 'stars' ? <Check aria-label={`${a.label} in the side panel`} checked={a.show.panel} onChange={v => save(a, { ...a.show, panel: v })} /> : null}</td>
+        <td>{a.settable ? <Ordered a={a} list={menu} where="menu" label="as a menu shortcut" /> : null}</td>
+        <td>{a.settable || a.id === 'stars' ? <Check aria-label={`${a.label} in the side panel and Attributes`} checked={a.show.panel} onChange={v => save(a, { ...a.show, panel: v })} /> : null}</td>
         <td>{a.settable ? <Check aria-label={`${a.label} at creation`} checked={a.show.create} onChange={v => save(a, { ...a.show, create: v })} /> : null}</td>
         <td>{a.settable || AXES.some(([v]) => v === a.id) ? <Check aria-label={`${a.label} to compare and group by`} checked={a.show.axis} onChange={v => save(a, { ...a.show, axis: v })} /> : null}</td>
         <td>{a.settable || a.id === 'stars' ? <Check aria-label={`${a.label} on cards`} checked={a.show.card} onChange={v => save(a, { ...a.show, card: v })} /> : null}</td>

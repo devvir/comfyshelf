@@ -14,7 +14,7 @@ Everything the app does, in detail. For an overview, see the [README](../README.
   Each mode remembers its own prompt, and in Compare each prompt its own axes (All uses the general ones, also the start for a prompt not set yet). Next to the navigator: back to All, copy the hash, "Filter by this prompt". The side panel opens beside the gallery, which narrows to make room. It shows the image's prompt hash: click it to show that prompt, or type a hash (6+ characters, `#` optional) in the search box. Its image and the live preview zoom and pan: wheel or pinch to zoom, drag to pan, −/+/Reset in the corner on hover (keys `+`, `-`, `0` in the side panel).
   Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a list searched on the server. Seeds show the six most used, and a box takes any others as seeds and ranges (`2-8,100,2300-2400`), together with the picked ones. Double-click a prompt (or press F2 on it) to name it. Prompts without an alias are marked "unnamed" and counted at the top of the Prompt filter. The sidebar is resizable.
   The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu, its groups in submenus beside it like a file manager's: New task, Enhance (All, Face, Textures), Show only (this prompt, model, LoRA, seed…), Prompt (name the selected images' prompts, copy), then open, copy the path, delete. Delete moves files to `.trash/` in the images folder (only files that are still the version shown on the page); the image keeps everything it had in ComfyShelf. The sidebar's Images filter has a **trash** view: there, right-click an image to **Restore** it (the file goes back where it was, the image back in the gallery with its settings, labels and stars) or **Delete permanently**; "empty trash" under the count deletes them all. **Made** filters by the day the images were made: today, the last 7 or 30 days, or any two days. Image ids are never reused and image URLs carry the file's hash, so a cached thumbnail can't show a different image.
-  **Collections and tags**: a prompt has a collection (`default` unless given; slashes make folders: `outdoors/park`) and tags, and every image of it has them too. An image can have its own instead, over its prompt's in full; "Back to the prompt's" removes them. Set them from the side panel, the right-click menu or the selection bar (Collection..., Tags...). The sidebar lists the collections (picking one shows it and everything under it) and the most recent tags, with a search for the rest; picked tags show in the top bar (× on hover takes one off) with All / Any once there are two. New task, opened while a collection or tags are picked, starts with them.
+  **Collections and tags**: a prompt has a collection (`default` unless given; slashes make folders: `outdoors/park`) and tags, and every image of it has them too. An image can have its own instead, over its prompt's in full; "Back to the prompt's" removes them. Set them from the side panel, or with Attributes... in the right-click menu or the selection bar. The sidebar lists the collections (picking one shows it and everything under it) and the most recent tags, with a search for the rest; picked tags show in the top bar (× on hover takes one off) with All / Any once there are two. New task, opened while a collection or tags are picked, starts with them.
   **New task keys**: Ctrl+Enter queues at the end, Shift+Enter at the top (like ComfyUI), focus staying where it is: pick the next model, queue again.
   **Naming prompts ahead**: in the Queue, name a waiting job's prompt (right-click, the selection bar or the job's details): that's its collection, and its images arrive in it.
   **To ComfyUI**: drag an image, a queue row (waiting, running or finished) or the live preview onto ComfyUI's canvas to open its workflow there, in a new tab named after it (the layout too when ComfyUI's editor queued it; ComfyUI lays out the rest). Hold Alt while dropping an image for a Load Image node instead (ComfyUI's own rule).
@@ -44,8 +44,9 @@ The app also keeps a few of its own, such as when an image was made.
   it a name and a type, and say whether it is set on the prompt, so that every image of the prompt has it unless the
   image has its own. A number or a rating takes a lowest and a highest value. Its name, its choices and whether it is
   set on the prompt can be changed later; its values stay. Deleting an attribute deletes every value given to it.
-- **Where each shows** (each user, for themselves). For each attribute: the sidebar, the image menu (both in an
-  order you choose), the side panel, New task and the canvas's output node, compare and group, and cards.
+- **Where each shows** (each user, for themselves). For each attribute: the sidebar, a shortcut in the image menu
+  (both in an order you choose), the side panel and the Attributes window, New task and the canvas's output node,
+  compare and group, and cards.
 
 Types to define an attribute with:
 
@@ -59,8 +60,13 @@ Types to define an attribute with:
 | Rating | A chip for each value | Stars |
 | Yes or no | Two chips | A checkbox |
 
-An attribute is given from the image menu or the selection bar (one entry each), from the side panel, or at creation
-in New task and on the canvas. Values belong to a space, like the images.
+**Giving attributes.** Attributes... in the image menu or the selection bar opens one window with a field for each
+attribute. Choose at the top whether the values go to the prompt, so every image of it has them, or to the selected
+images only. When the selected images have different values, the field says Mixed. Only the fields you change are
+saved.
+
+A value in the side panel opens the same window for that attribute alone, and so does a menu shortcut. Attributes
+are also given at creation, in New task and on the canvas. Values belong to a space, like the images.
 
 **Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Image attributes. A
 module runs its own code in ComfyShelf, on the server and in the page, so install only modules from people you trust.

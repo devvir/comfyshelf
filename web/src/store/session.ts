@@ -21,7 +21,7 @@ interface Session {
   gen: GenSource | null;
   enhance: EnhanceRequest | null;
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)
-  edit: { attr: string; images?: Card[]; jobs?: string[] } | null;  // an attribute being given to images, or to queued jobs' prompts (features/attributes/Edit)
+  edit: { attr?: string; images?: Card[]; jobs?: string[] } | null;  // attributes being given to images, or to queued jobs' prompts (features/attributes/Edit); attr: that one alone
   settings: boolean;
   alias: AliasRequest | null;
   log: boolean;

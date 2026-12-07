@@ -30,7 +30,7 @@ from app.attributes.kit import attribute
 
 MODULE = Module("portrait", "Portraits", attributes=(
     attribute("age", "Age", "choice", options={"choices": {"child": "child", "adult": "adult", "old": "old"}},
-              show=Show(sidebar=150, menu=150, panel=True, create=True)),
+              show=Show(sidebar=150, panel=True, create=True)),
 ))
 ```
 
@@ -41,8 +41,11 @@ MODULE = Module("portrait", "Portraits", attributes=(
 - `many`: an image can have several values. A `labels` attribute always can.
 - `on_prompt`: set on the prompt, so every image of it has the value unless the image has its own.
 - `options`: what the type needs. A `choice` needs `choices`, a `rating` needs `min` and `max`.
-- `show`: where it shows by default. Each user can change this. `sidebar` and `menu` are positions, lower first, or
-  `None`. `panel`, `create` (New task and the canvas) and `axis` are true or false.
+- `show`: where it shows by default. Each user can change this.
+  - `sidebar` is a position, lower first, or `None`.
+  - `menu` is a position for a shortcut in the image menu, or `None` (the default). Every attribute with `panel` is
+    in the image menu's Attributes window anyway.
+  - `panel` (the side panel and the Attributes window), `create` (New task and the canvas) and `axis` are true or false.
 - `clean(value)`: the values to keep for what was given, as a list. Raise `ValueError("...")` for a value that cannot
   be, with a sentence a user can read. Without it, the type's own cleaning applies.
 - `compute(attr, image)`: a value worked out for a new image, or `None`. It runs when an image arrives that has no

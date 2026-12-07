@@ -6,7 +6,7 @@ from . import Attribute, Show
 
 
 def attribute(id: str, label: str, type: str, many: bool = False, on_prompt: bool = False, options: dict | None = None,
-              show: Show = Show(sidebar=1000, menu=1000, panel=True), clean=None, compute=None) -> Attribute:
+              show: Show = Show(sidebar=1000, panel=True), clean=None, compute=None) -> Attribute:
     """An attribute people give, kept in attribute_values: filtered, listed, read and set like the app's own.
     clean(value) -> the values to keep, in place of its type's cleaning (a ValueError says why one cannot be).
     compute(attr, image) -> a value worked out for a new image that has none (image: its row's values, and "meta",

@@ -1,78 +1,123 @@
-// Giving an attribute to images (their own, or their prompt's for one set on the prompt) or to queued jobs' prompts:
-// one window for any attribute, its field its type's (ui.tsx). The menus' entries for it come from here too.
-import { useEffect, useState } from 'react';
+// Giving attributes to images (their own, or their prompt's for those set on the prompt) or to queued jobs' prompts.
+// One window, Attributes: a field for each attribute the user shows in the side panel, each its type's (ui.tsx).
+// Only the fields changed are saved, so a field where the images differ ("Mixed") stays as each image has it.
+// A shortcut (Settings: the menu) or a value in the side panel opens the same window with that attribute alone.
+import { useEffect, useMemo, useState } from 'react';
 import { Group } from '@mantine/core';
 import { client, ok } from '../../api/client';
 import { refresh, useFacetValues } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { session, useSession } from '../../store/session';
-import { Button, Dialog, FormGrid, FormRow, Hint, Segmented, toast, toastError } from '../../ui';
+import { Button, Dialog, FormGrid, FormRow, Segmented, toast, toastError } from '../../ui';
 import { known, useAttributes, type Attribute } from './api';
 import { EditorOf, hintOf } from './ui';
 
 type Scope = 'prompt' | 'images';
 type Entry = { label: string; run: () => void };  // a menu's entry, or a selection bar's
+type Change = { value: unknown } | { inherit: true };
 const close = () => session().set({ edit: null });
+const open = (edit: { attr?: string; images?: Card[]; jobs?: string[] }) => session().set({ edit });
 
-/** The attributes people give from a menu, in the order Settings gives them; for jobs, those set on the prompt. */
+/** The attributes in the Attributes window: those people give that the user shows in the side panel; for jobs, those
+ *  set on the prompt. */
+export const inWindow = (all: Attribute[], jobs = false) => all.filter(a => a.settable && a.show.panel && (!jobs || a.on_prompt));
+
+/** Shortcuts: the attributes the user put in the menu (Settings), in that order; for jobs, those set on the prompt. */
 export const inMenu = (all: Attribute[], jobs = false) => all.filter(a => a.settable && a.show.menu != null && (!jobs || a.on_prompt))
   .sort((a, b) => a.show.menu! - b.show.menu!);
 
-/** A menu's entries for images: one per attribute, each opening its window. */
-export const imageEntries = (images: Card[]): Entry[] => inMenu(known()).map(a => ({ label: `${a.label}...`, run: () => session().set({ edit: { attr: a.id, images } }) }));
-/** A menu's entries for queued jobs: their prompts'. */
-export const jobEntries = (jobs: string[]): Entry[] => inMenu(known(), true).map(a => ({ label: `${a.label}...`, run: () => session().set({ edit: { attr: a.id, jobs } }) }));
+const entries = (all: Attribute[], jobs: boolean, go: (attr?: string) => void): Entry[] => [
+  ...(inWindow(all, jobs).length ? [{ label: 'Attributes...', run: () => go() }] : []),
+  ...inMenu(all, jobs).map(a => ({ label: `${a.label}...`, run: () => go(a.id) })),
+];
 
-/** A queued job's buttons, one per attribute set on the prompt. */
+/** A menu's entries for images: Attributes, then the shortcuts. */
+export const imageEntries = (images: Card[]): Entry[] => entries(known(), false, attr => open({ attr, images }));
+/** A menu's entries for queued jobs: their prompts'. */
+export const jobEntries = (jobs: string[]): Entry[] => entries(known(), true, attr => open({ attr, jobs }));
+
+/** A queued job's buttons: Attributes, then the shortcuts. */
 export function JobButtons({ id }: { id: string }) {
-  const all = useAttributes();
-  return <>{inMenu(all ?? [], true).map(a => <Button key={a.id} size="compact-sm" onClick={() => session().set({ edit: { attr: a.id, jobs: [id] } })}>{a.label}...</Button>)}</>;
+  const all = useAttributes() ?? [];
+  return <>{entries(all, true, attr => open({ attr, jobs: [id] })).map(e => <Button key={e.label} size="compact-sm" onClick={e.run}>{e.label}</Button>)}</>;
 }
 
-/** The value to start from: the first image's (its default shown as empty). */
-function startValue(a: Attribute, images: Card[]): unknown {
-  const v = images[0]?.attrs?.[a.id]?.value;
-  return v === a.options.default ? '' : v ?? (a.many ? [] : '');
+const NOTHING = (a: Attribute) => (a.many ? [] : '');
+const isEmpty = (v: unknown) => v === '' || v == null || (Array.isArray(v) && !v.length);
+
+/** The images' value: the same for all (their default shown as empty), or mixed. */
+export function startOf(a: Attribute, images: Card[]): { value: unknown; mixed: boolean } {
+  const vals = images.map(i => i.attrs?.[a.id]?.value ?? null);
+  if (new Set(vals.map(v => JSON.stringify(v))).size > 1) return { value: NOTHING(a), mixed: true };
+  const v = vals[0];
+  return { value: v === a.options.default || v == null ? NOTHING(a) : v, mixed: false };
+}
+
+function Field({ a, value, placeholder, onChange }: { a: Attribute; value: unknown; placeholder?: string; onChange: (v: unknown) => void }) {
+  const { data } = useFacetValues(a.key, '', false);
+  return <EditorOf a={a} value={value} onChange={onChange} placeholder={placeholder} known={(data?.items ?? []).map(o => String(o.value))} />;
 }
 
 export function EditAttribute() {
   const target = useSession(x => x.edit), all = useAttributes();
-  const a = all?.find(x => x.id === target?.attr);
-  const { data } = useFacetValues(a?.key ?? '', '', false);
-  const [scope, setScope] = useState<Scope>('prompt'), [value, setValue] = useState<unknown>('');
-  const images = target?.images ?? [], jobs = target?.jobs ?? null;
+  const images = useMemo(() => target?.images ?? [], [target]), jobs = target?.jobs ?? null;
+  const attrs = useMemo(() => (all ?? []).filter(a => target?.attr ? a.id === target.attr && a.settable : inWindow([a], !!jobs).length),
+    [all, target, jobs]);
   const prompts = [...new Set(images.map(i => i.prompt_hash).filter((h): h is string => !!h))];
-  const own = !!a && images.some(i => i.attrs?.[a.id]?.own);
+  const ownOf = (a: Attribute) => a.on_prompt && images.some(i => i.attrs?.[a.id]?.own);
+  const anyOwn = attrs.some(ownOf);
+  const [scope, setScope] = useState<Scope>('prompt'), [changes, setChanges] = useState<Record<string, Change>>({});
   useEffect(() => {
-    if (!target || !a) return;
-    setScope(jobs || (a.on_prompt && !own && prompts.length) ? 'prompt' : 'images');
-    setValue(jobs ? (a.many ? [] : '') : startValue(a, images));
-  }, [target, a?.id]);  // eslint-disable-line react-hooks/exhaustive-deps
-  if (!target || !a || (!jobs && !images.length)) return null;
-  const to = jobs ? { jobs } : scope === 'prompt' ? { prompts } : { images: images.map(i => i.id) };
-  const save = async (body: { value?: unknown; inherit?: boolean }) => {
+    if (!target) return;
+    setScope(jobs || (!anyOwn && prompts.length) ? 'prompt' : 'images');
+    setChanges({});
+  }, [target]);  // eslint-disable-line react-hooks/exhaustive-deps
+  if (!target || !all || !attrs.length || (!jobs && !images.length)) return null;
+
+  const onPrompt = attrs.some(a => a.on_prompt);
+  const toPrompt = (a: Attribute) => !!jobs || (a.on_prompt && scope === 'prompt');
+  const shown = (a: Attribute) => {
+    const ch = changes[a.id];
+    if (ch && 'value' in ch) return { value: ch.value, placeholder: undefined };
+    if (ch) return { value: NOTHING(a), placeholder: "The prompt's" };
+    if (jobs) return { value: NOTHING(a), placeholder: undefined };
+    const s = startOf(a, images);
+    return { value: s.value, placeholder: s.mixed ? 'Mixed' : undefined };
+  };
+  const save = async () => {
     try {
-      await ok(client.PUT('/api/attributes/{id}/values', { params: { path: { id: a.id } }, body: { ...to, ...body } }));
+      for (const a of attrs) {
+        const ch = changes[a.id];
+        if (!ch) continue;
+        const to = jobs ? { jobs } : toPrompt(a) ? { prompts } : { images: images.map(i => i.id) };
+        const body = 'inherit' in ch ? { inherit: true } : { value: !a.many && isEmpty(ch.value) ? null : typeof ch.value === 'string' ? ch.value.trim() : ch.value };
+        await ok(client.PUT('/api/attributes/{id}/values', { params: { path: { id: a.id } }, body: { ...to, ...body } }));
+      }
       refresh.images(); refresh.queue(); close(); toast('Saved');
     } catch (e) { toastError(e); }
   };
   const n = jobs ? jobs.length : images.length;
-  const empty = value === '' || (Array.isArray(value) && !value.length);
-  return <Dialog opened onClose={close} title={a.label} subtitle={jobs ? `${n} job${n === 1 ? '' : 's'}: their prompts` : `${n} image${n === 1 ? '' : 's'}`} size={560}>
+  const title = target.attr ? attrs[0].label : 'Attributes';
+  return <Dialog opened onClose={close} title={title} subtitle={jobs ? `${n} job${n === 1 ? '' : 's'}: their prompts` : `${n} image${n === 1 ? '' : 's'}`} size={560}>
     <FormGrid>
-      {!jobs && a.on_prompt && <FormRow label="For">
+      {!jobs && onPrompt && <FormRow label="For">
         <Segmented<Scope> data={[{ value: 'prompt', label: prompts.length > 1 ? `Their ${prompts.length} prompts` : 'Its prompt', disabled: !prompts.length },
           ['images', n === 1 ? 'This image' : 'These images']]} value={scope} onChange={setScope} />
       </FormRow>}
-      <FormRow label={a.label} hint={hintOf(a)}>
-        <EditorOf a={a} value={value} onChange={setValue} known={(data?.items ?? []).map(o => String(o.value))} />
-      </FormRow>
+      {attrs.map(a => {
+        const { value, placeholder } = shown(a);
+        const back = !jobs && scope === 'images' && ownOf(a) && !(changes[a.id] && 'inherit' in changes[a.id]);
+        return <FormRow key={a.id} label={a.label} hint={!toPrompt(a) && scope === 'prompt' && !jobs ? 'Each image' : hintOf(a)}>
+          <Group gap="xs" wrap="nowrap" align="flex-start">
+            <Field a={a} value={value} placeholder={placeholder} onChange={v => setChanges(c => ({ ...c, [a.id]: { value: v } }))} />
+            {back && <Button size="compact-sm" onClick={() => setChanges(c => ({ ...c, [a.id]: { inherit: true } }))}>Use the prompt's</Button>}
+          </Group>
+        </FormRow>;
+      })}
     </FormGrid>
-    {scope === 'images' && own && <Hint mt="xs">Some have their own</Hint>}
-    <Group justify="space-between" mt="md">
-      {scope === 'images' && own ? <Button onClick={() => save({ inherit: true })}>Use the prompt's</Button> : <span />}
-      <Group gap="sm"><Button onClick={close}>Cancel</Button>
-        <Button tone="primary" onClick={() => save({ value: !a.many && empty ? null : typeof value === 'string' ? value.trim() : value })}>Save</Button></Group>
+    <Group justify="flex-end" gap="sm" mt="md">
+      <Button onClick={close}>Cancel</Button>
+      <Button tone="primary" disabled={!Object.keys(changes).length} onClick={save}>Save</Button>
     </Group>
   </Dialog>;
 }

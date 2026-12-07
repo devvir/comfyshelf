@@ -28,8 +28,8 @@ ORIGINS = ("generation", "system", "user")  # read from the file (fixed) | worke
 class Show:
     """Where an attribute shows, by default. A number is a position (lower first); None: not there."""
     sidebar: int | None = None   # a filter in the gallery's sidebar
-    menu: int | None = None      # an entry in the image menu, to set it
-    panel: bool = False          # the side panel's details
+    menu: int | None = None      # a shortcut in the image menu, to set it alone (the Attributes window sets every one)
+    panel: bool = False          # the side panel's details, and the Attributes window
     card: bool = False           # on the gallery's cards
     create: bool = False         # given when an image is made: New task, the canvas's output node
     axis: bool = False           # a compare axis, a group, a stack

@@ -5,7 +5,7 @@ import re
 from app.attributes import Module, Show
 from app.attributes.kit import attribute
 
-SHOWN = Show(sidebar=150, menu=150, panel=True, create=True)
+SHOWN = Show(sidebar=150, panel=True, create=True)
 WORDS = {"female": re.compile(r"\b(woman|women|girl|female|lady)\b", re.I), "male": re.compile(r"\b(man|men|boy|male|gentleman)\b", re.I)}
 
 

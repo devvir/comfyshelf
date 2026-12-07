@@ -20,5 +20,5 @@ def clean(value):
 
 TYPES = [Type("colour", "Colour", "text", sort=by_name)]
 MODULE = Module("palette", "Palette", attributes=(
-    attribute("colour", "Main colour", "colour", clean=clean, show=Show(sidebar=160, menu=160, panel=True)),
+    attribute("colour", "Main colour", "colour", clean=clean, show=Show(sidebar=160, panel=True)),
 ))

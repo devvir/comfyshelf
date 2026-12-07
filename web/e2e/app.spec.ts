@@ -170,16 +170,12 @@ test('two images compared: side by side, slider, difference; the other picked fr
 
 test('collection and tags: set on a prompt, filtered by collection and by tags (all or any)', async ({ page, request }) => {
   await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Collection...').click();  // each attribute its own entry and window
-  let win = page.getByRole('dialog', { name: 'Collection' });
+  await menu(page).getByText('Attributes...').click();  // one window, a field for each attribute
+  const win = page.getByRole('dialog', { name: 'Attributes' });
   await win.getByLabel('Collection').fill('outdoors/park');
-  await win.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved')).toBeVisible();
-  await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Tags...').click();
-  win = page.getByRole('dialog', { name: 'Tags' });
   for (const t of ['sunny', 'family']) { await win.getByLabel('Tags').pressSequentially(t); await page.keyboard.press('Enter'); }
   await win.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved')).toBeVisible();
   await expect(win).toHaveCount(0);
   const side = page.getByRole('complementary').first();
   await side.getByLabel('Search collection').fill('park');
@@ -274,8 +270,8 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await page.keyboard.press('Escape');
 
   await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Style...').click();
-  const win = page.getByRole('dialog', { name: 'Style' });
+  await menu(page).getByText('Attributes...').click();
+  const win = page.getByRole('dialog', { name: 'Attributes' });
   await win.getByLabel('Style').click();
   await page.getByRole('option', { name: 'photo' }).click();
   await win.getByRole('button', { name: 'Save' }).click();
@@ -300,9 +296,10 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await page.keyboard.press('Escape');
   await expect(side.locator('[data-list="style"]')).toHaveCount(0);
   await cards(page).first().click({ button: 'right' });
-  await expect(menu(page).getByText('Tags...')).toBeVisible();
-  await expect(menu(page).getByText('Style...')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await menu(page).getByText('Attributes...').click();
+  await expect(win.getByLabel('Tags')).toBeVisible();
+  await expect(win.getByLabel('Style')).toHaveCount(0);
+  await win.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('button', { name: 'Settings' }).click();
   await settings.getByRole('tab', { name: 'Image attributes' }).click();
@@ -327,8 +324,8 @@ test('a module installed from a file: a new type with its own look, then removed
   await page.keyboard.press('Escape');
 
   await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Main colour...').click();
-  const win = page.getByRole('dialog', { name: 'Main colour' });
+  await menu(page).getByText('Attributes...').click();
+  const win = page.getByRole('dialog', { name: 'Attributes' });
   await win.getByLabel('Main colour').fill('#aa3300');  // the module's editor: the browser's colour picker
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(win).toHaveCount(0);
