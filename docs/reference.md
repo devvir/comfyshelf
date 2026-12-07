@@ -44,9 +44,9 @@ The app also keeps a few of its own, such as when an image was made.
   it a name and a type, and say whether it is set on the prompt, so that every image of the prompt has it unless the
   image has its own. A number or a rating takes a lowest and a highest value. Its name, its choices and whether it is
   set on the prompt can be changed later; its values stay. Deleting an attribute deletes every value given to it.
-- **Where each shows** (each user, for themselves). For each attribute: the sidebar, a shortcut in the image menu
-  (both in an order you choose), the side panel and the Attributes window, New task and the canvas's output node,
-  compare and group, and cards.
+- **Where each shows** (each user, for themselves). For each attribute: the sidebar, an entry of its own in the
+  image menu (both in an order you choose), the side panel and the Attributes window, New task and the canvas's
+  output node, compare and group, and cards. An attribute with its own menu entry is not in the Attributes window.
 
 Types to define an attribute with:
 
@@ -65,7 +65,7 @@ attribute. Choose at the top whether the values go to the prompt, so every image
 images only. When the selected images have different values, the field says Mixed. Only the fields you change are
 saved.
 
-A value in the side panel opens the same window for that attribute alone, and so does a menu shortcut. Attributes
+A value in the side panel opens the same window for that attribute alone, and so does its own menu entry. Attributes
 are also given at creation, in New task and on the canvas. Values belong to a space, like the images.
 
 **Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Image attributes. A

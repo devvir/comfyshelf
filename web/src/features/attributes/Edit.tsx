@@ -1,6 +1,7 @@
 // Giving attributes to images (their own, or their prompt's for those set on the prompt) or to queued jobs (theirs:
 // the images each makes get them, over their prompt's; jobqueue.give).
-// One window, Attributes: a field for each attribute the user shows in the side panel, each its type's (ui.tsx).
+// One window, Attributes: a field for each attribute the user shows in the side panel, each its type's (ui.tsx); one
+// the user put in the menu is there instead, an entry of its own.
 // Only the fields changed are saved, so a field where the images differ ("Mixed") stays as each image has it.
 // A shortcut (Settings: the menu) or a value in the side panel opens the same window with that attribute alone.
 import { useEffect, useMemo, useState } from 'react';
@@ -21,8 +22,9 @@ type Change = { value: unknown } | { inherit: true };
 const close = () => session().set({ edit: null });
 const open = (edit: { attr?: string; images?: Card[]; jobs?: string[] }) => session().set({ edit });
 
-/** The attributes in the Attributes window: those people give that the user shows in the side panel. */
-export const inWindow = (all: Attribute[], _jobs = false) => all.filter(a => a.settable && a.show.panel);
+/** The attributes in the Attributes window: those people give that the user shows in the side panel, except those
+ *  the user put in the menu (one place or the other). */
+export const inWindow = (all: Attribute[], _jobs = false) => all.filter(a => a.settable && a.show.panel && a.show.menu == null);
 
 /** Shortcuts: the attributes the user put in the menu (Settings), in that order. */
 export const inMenu = (all: Attribute[], _jobs = false) => all.filter(a => a.settable && a.show.menu != null)

@@ -43,8 +43,8 @@ MODULE = Module("portrait", "Portraits", attributes=(
 - `options`: what the type needs. A `choice` needs `choices`, a `rating` needs `min` and `max`.
 - `show`: where it shows by default. Each user can change this.
   - `sidebar` is a position, lower first, or `None`.
-  - `menu` is a position for a shortcut in the image menu, or `None` (the default). Every attribute with `panel` is
-    in the image menu's Attributes window anyway.
+  - `menu` is a position for an entry of its own in the image menu, or `None` (the default). An attribute with
+    `panel` and no `menu` is set in the image menu's Attributes window instead.
   - `panel` (the side panel and the Attributes window), `create` (New task and the canvas) and `axis` are true or false.
 - `clean(value)`: the values to keep for what was given, as a list. Raise `ValueError("...")` for a value that cannot
   be, with a sentence a user can read. Without it, the type's own cleaning applies.
