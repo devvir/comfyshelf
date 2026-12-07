@@ -98,7 +98,12 @@ function Tailscale({ has }: { has: boolean }) {
     {data.state === 'no-https' && <FormRow label="HTTPS"><Hint>
       Turn on HTTPS Certificates on the DNS page of Tailscale's admin console (login.tailscale.com/admin/dns).
     </Hint></FormRow>}
-    {data.state === 'running' && data.address && <FormRow label="Address"><Code>{data.address}</Code></FormRow>}
+    {data.state === 'running' && data.address && <>
+      <FormRow label="Address"><Code>{data.address}</Code></FormRow>
+      <FormRow label="Your devices" hint="The same Tailscale account, signed in">
+        <Button size="compact-sm" onClick={() => window.open('https://tailscale.com/download', '_blank', 'noopener')}>Get the Tailscale app</Button>
+      </FormRow>
+    </>}
   </FormSection>;
 }
 
