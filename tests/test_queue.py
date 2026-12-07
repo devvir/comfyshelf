@@ -283,6 +283,36 @@ def test_the_queue_survives_an_engine_restart(env):
     assert jobqueue.running(c) and jobqueue.running(c)["id"] == a and order(c, client) == [2]  # a again, first; b after it
 
 
+def test_a_job_finishing_while_the_queue_looks_is_done_not_sent_again(env):
+    """The engine finishes the running job between the queue's two questions (is it in your history? is it still
+    queued?): it is done. It was taken for lost and sent again, and ComfyUI made the same image twice."""
+    c, fc, client = env
+    a = jobqueue.add(c, graph(1))
+    c.execute("UPDATE queue SET state = 'running', started_at = ? WHERE id = ?", (time.time(), a))
+    c.commit()
+
+    class Racing:  # the job ends right after the first question, whichever it is
+        def __init__(self):
+            self.over = False
+
+        def _then(self):
+            was, self.over = self.over, True
+            return was
+
+        def history(self, pid):
+            return {"status": {"status_str": "success"}} if self._then() else None
+
+        def queue(self):
+            return ([], []) if self._then() else ([a], [])
+
+        def queue_prompt(self, *a, **k):
+            raise AssertionError("the job was sent to the engine again")
+
+    tick(c, Racing())
+    tick(c, Racing())  # the next look, the job long over
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (a,)).fetchone()[0] == "done"
+
+
 def test_a_job_the_engine_refuses_fails_and_the_next_runs(env):
     c, fc, client = env
     a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))

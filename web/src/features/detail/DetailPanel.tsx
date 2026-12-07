@@ -113,7 +113,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     <Part id="model" title="Model" aside={d.model_alias || d.model}><KeyValues rows={modelKv(d)} /></Part>
     <Part id="sampling" title="Sampling" aside={`${num(d.steps)} steps · cfg ${num(d.cfg)}`}><KeyValues rows={samplingKv(d)} /></Part>
     <Part id="file" title="File" aside={`${d.width}×${d.height}`}>
-      <KeyValues rows={[['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['goes to', d.target || '—'],
+      <KeyValues rows={[['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path],
         ['sha256', d.sha256.slice(0, 16) + '…', d.sha256]]} />
       <Graph id={d.id} nodes={d.graph_nodes} />
     </Part>

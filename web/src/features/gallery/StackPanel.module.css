@@ -23,6 +23,5 @@
 .across { position: sticky; top: 0; z-index: 2; text-align: center; padding: 2px 4px; font: 600 11px var(--cs-mono); color: var(--cs-acc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(14, 16, 20, .7); border-radius: 6px; }
 .down { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; justify-content: center; width: 18px; min-height: 0; }
 .down span { writing-mode: vertical-rl; transform: rotate(180deg); font: 600 11px var(--cs-mono); color: var(--cs-acc); white-space: nowrap; background: rgba(14, 16, 20, .7); border-radius: 6px; padding: 4px 2px; }
-.cell { position: relative; width: var(--pz); }
-.one { cursor: default; }
-.one[data-k] { position: absolute; left: 0; top: 0; width: 100%; transform: translate(calc(var(--k) * 8px), calc(var(--k) * 8px)); }  /* the same values twice: a small pile */
+.cell { display: flex; gap: 6px; min-width: var(--pz); }  /* the same values twice: side by side, each seen */
+.one { cursor: default; flex: none; width: var(--pz); }

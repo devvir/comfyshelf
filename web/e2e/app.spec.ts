@@ -233,6 +233,46 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
   await request.put('/api/labels', { data: { prompts: [it.prompt_hash], collection: null, tags: [] } });
 });
 
+test('a stack: every image seen, those with the same values side by side, and reached with the arrows', async ({ page }) => {
+  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by CFG
+  await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();
+  await page.mouse.move(2, 2);
+  const stacks = page.locator('button[title*=" variations: "]'), panel = page.locator('[data-stack-panel]');
+  await expect(stacks.first()).toBeVisible();
+  let crowdedStack = -1;
+  for (let s = 0; s < await stacks.count(); s++) {  // each one's preview: no card over another
+    const card = stacks.nth(s).locator('..').locator('[data-i]').first();
+    await card.scrollIntoViewIfNeeded();
+    const b = (await card.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await expect(panel).toBeVisible({ timeout: 4000 });
+    const boxes = await panel.locator('[data-i]').evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom]));
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const [a, c] = [boxes[i], boxes[j]];
+      expect(a[2] <= c[0] + 1 || c[2] <= a[0] + 1 || a[3] <= c[1] + 1 || c[3] <= a[1] + 1).toBe(true);
+    }
+    if (await panel.locator('[class*="cell"]').evaluateAll(cs => cs.some(x => x.querySelectorAll('[data-i]').length > 1))) crowdedStack = s;
+    await page.mouse.move(2, 2);
+    await expect(panel).toHaveCount(0);
+  }
+  expect(crowdedStack).toBeGreaterThanOrEqual(0);  // the demo has one: two images made the same way
+  const pile = stacks.nth(crowdedStack).locator('..').locator('[data-i]').first();
+  await pile.scrollIntoViewIfNeeded();
+  const b = (await pile.boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);  // pinned: the arrows go from one to the other
+  await expect(panel).toHaveAttribute('data-pinned', /./);
+  const at = await panel.locator('[class*="cell"]').evaluateAll(cs => cs.findIndex(x => x.querySelectorAll('[data-i]').length > 1));
+  const two = panel.locator('[class*="cell"]').nth(at).locator('[data-i]');
+  await two.nth(0).click();
+  await expect(two.nth(0)).toHaveAttribute('data-current');
+  await expect(page.getByRole('button', { name: 'New task...' })).toBeVisible();  // its details open
+  await page.keyboard.press('ArrowRight');
+  await expect(two.nth(1)).toHaveAttribute('data-current');
+  await expect(two.nth(0)).not.toHaveAttribute('data-current');
+});
+
 test('variations stack into one card: stacked by CFG, a preview on a hold, pinned by a click (the gallery for a while), one layer at a time', async ({ page }) => {
   await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
@@ -257,7 +297,7 @@ test('variations stack into one card: stacked by CFG, a preview on a hold, pinne
   await expect(page.getByRole('button', { name: 'New task...' })).toHaveCount(0);
   await page.mouse.move(2, 2);
   await expect(panel).toBeVisible();  // stays
-  const tops = panel.locator('[class*="cell"] > :last-child [data-i]');  // the card on top in each cell (the same values twice pile up)
+  const tops = panel.locator('[class*="cell"] > :last-child [data-i]');  // the last card in each cell
   await tops.first().click();  // the panel is the gallery: a card's details, a range, all
   await expect(page.getByRole('button', { name: 'New task...' })).toBeVisible();
   await tops.last().click({ modifiers: ['Shift'] });

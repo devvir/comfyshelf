@@ -1,4 +1,5 @@
-// A stack unfolded: its cards on a grid by their Z values, the first field across and the second down, in a
+// A stack unfolded: its cards on a grid by their Z values, the first field across and the second down (images with
+// the same values side by side in their cell), in a
 // light translucent panel with a header row (the axes, the count, zoom, the pin). Two uses (Stack.tsx,
 // GalleryView.tsx): a preview over the page while the pointer holds the stack, and pinned over the gallery,
 // where it is the gallery for a while: the same clicks, keys and side panel, on this stack's images only.
@@ -40,13 +41,13 @@ export function StackPanel({ st, z, zoom, pinned, draw, onPin, style, ...rest }:
       }}
       onPointerMove={e => { const d = drag.current; if (d) { body.current!.scrollLeft = d.l - (e.clientX - d.x); body.current!.scrollTop = d.t - (e.clientY - d.y); } }}
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
-      <div className={s.grid} style={{ gridTemplateColumns: `${z[1] ? 'auto' : '0'} repeat(${cols.length}, var(--pz))` }}>
+      <div className={s.grid} style={{ gridTemplateColumns: `${z[1] ? 'auto' : '0'} repeat(${cols.length}, auto)` }}>
         <div className={s.corner} />
         {cols.map(c => <div key={c} className={s.across} title={`${axisLabel(z[0])} ${c}`}>{c}</div>)}
         {rows.map(r => <div key={r} className={s.row}>
           <div className={s.down} title={r ? `${axisLabel(z[1])} ${r}` : undefined}><span>{r}</span></div>
           {cols.map(c => <div key={c} className={s.cell}>
-            {(cells.get(`${c}\u0000${r}`) || []).map((it, k) => <div key={it.id} className={s.one} data-k={k || undefined} style={{ '--k': k } as React.CSSProperties}>{draw(it, tagOf(it))}</div>)}
+            {(cells.get(`${c}\u0000${r}`) || []).map(it => <div key={it.id} className={s.one}>{draw(it, tagOf(it))}</div>)}
           </div>)}
         </div>)}
       </div>

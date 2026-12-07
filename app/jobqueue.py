@@ -177,19 +177,22 @@ def tick(c, client: comfy.Client) -> None:
         run = running(c)
         if run:
             try:
+                # The engine's queue first, then its history: ComfyUI writes a job's history before taking it off its
+                # queue, so a job on neither, after these two questions in this order, was lost (a restart). Asked
+                # the other way round, a job finishing between the two looked lost, and ran a second time.
+                engine_running, engine_pending = client.queue()
+                queued = run["id"] in engine_running or run["id"] in engine_pending
                 ended = _ended(client, run["id"])
                 if ended:
                     _finish(c, run["id"], *ended)
                     c.commit()
                     run = None
+                elif not queued:  # the engine forgot it: restarted. Back first in line
+                    c.execute("UPDATE queue SET state='waiting', position=? WHERE id=?", (_top(c), run["id"]))
+                    c.commit()
+                    run = None
                 else:
-                    engine_running, engine_pending = client.queue()
-                    if run["id"] not in engine_running and run["id"] not in engine_pending:  # the engine forgot it: restarted
-                        c.execute("UPDATE queue SET state='waiting', position=? WHERE id=?", (_top(c), run["id"]))
-                        c.commit()
-                        run = None
-                    else:
-                        return
+                    return
             except comfy.ComfyError:
                 return  # the engine isn't answering: nothing to settle, nothing to hand it
         if paused(c):
