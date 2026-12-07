@@ -210,7 +210,9 @@ def test_names_given_later_show_at_once(env):
     snap = queue.snapshot(c, client)
     job, done = snap["pending"][0], snap["finished"][0]
     assert job["prompt_alias"] is None and job["model"] == "juggernautXL" and done["prompt_alias"] is None
-    c.execute("INSERT INTO prompts (hash, text, alias) VALUES (?, '', 'portraits')", (job["prompt_hash"],))
+    c.execute("INSERT INTO prompts (hash, text) VALUES (?, '')", (job["prompt_hash"],))
+    from app import labels
+    labels.name_prompts(c, 0, [job["prompt_hash"]], "portraits")
     c.execute("INSERT INTO aliases (kind, name, alias) VALUES ('model', 'juggernautXL', 'Jugger')")
     c.commit()
     snap = queue.snapshot(c, client)  # the jobs' summaries are cached; the names are not
@@ -238,7 +240,9 @@ def test_naming_a_prompt_before_its_images(env):
     a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
     assert queue.name_prompts(c, [a, b], "first look") == {"prompts": 1, "alias": "first look"}
     h = queue.snapshot(c, client)["pending"][0]["prompt_hash"]
-    assert tuple(c.execute("SELECT alias, text IS NOT NULL FROM prompts WHERE hash=?", (h,)).fetchone()) == ("first look", 1)
+    from app import labels
+    assert c.execute("SELECT text IS NOT NULL FROM prompts WHERE hash=?", (h,)).fetchone()[0] == 1
+    assert labels.prompt_collection(c, 0, h) == "first look"
     assert [j["prompt_alias"] for j in queue.snapshot(c, client)["pending"]] == ["first look", "first look"]
     assert queue.name_prompts(c, [a], "")["alias"] is None
     assert queue.name_prompts(c, ["nope"], "x")["prompts"] == 0

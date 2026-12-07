@@ -57,16 +57,16 @@ CREATE TABLE IF NOT EXISTS prompts (   -- a prompt as a space knows it: each spa
   hash       TEXT NOT NULL,       -- full sha256; names use the first 8 characters
   text       TEXT,
   negative   TEXT,
-  alias      TEXT,                -- its collection (labels.py): where its images live; several prompts may share one
+  alias      TEXT,                -- unused since migration 13: a prompt's collection (its name) is in attribute_values
   first_seen REAL,
   tags       TEXT,                -- unused since migration 10: tags are in attribute_values
   PRIMARY KEY (profile, hash)
 );
 
-CREATE TABLE IF NOT EXISTS image_labels (   -- an image's own collection and/or tags in a space, over its prompt's (labels.py)
+CREATE TABLE IF NOT EXISTS image_labels (   -- unused since migration 13: an image's own collection and tags are in attribute_values
   profile    INTEGER NOT NULL DEFAULT 0,
   sha256     TEXT NOT NULL,
-  collection TEXT,                -- NULL: its prompt's
+  collection TEXT,                -- unused since migration 13
   tags       TEXT,                -- unused since migration 10: tags are in attribute_values
   at         REAL,
   PRIMARY KEY (profile, sha256)
@@ -393,8 +393,21 @@ def _m12_attribute_defs(c: sqlite3.Connection) -> None:
     c.executescript(defined.TABLE)
 
 
+def _m13_collections(c: sqlite3.Connection) -> None:
+    """Collections move to attribute_values, like tags: a prompt's (its name, the alias column) and an image's own.
+    The old columns stay as they were, unused, for one release: an earlier version still finds its collections there."""
+    now = time.time()
+    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
+                 SELECT profile, 'collection', 'prompt', hash, alias, coalesce(first_seen, ?) FROM prompts
+                 WHERE alias IS NOT NULL AND alias != ''""", (now,))
+    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
+                 SELECT profile, 'collection', 'image', sha256, collection, coalesce(at, ?) FROM image_labels
+                 WHERE collection IS NOT NULL AND collection != ''""", (now,))
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
-              _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs]
+              _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
+              _m13_collections]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:
@@ -498,4 +511,5 @@ def prompt_aliases(c: sqlite3.Connection, profile: int | None = None) -> dict[st
     """The names a space gave its prompts (the request's space when not given)."""
     from . import users
     P = users.profile_id() if profile is None else profile
-    return {r["hash"]: r["alias"] for r in c.execute("SELECT hash,alias FROM prompts WHERE profile = ? AND alias IS NOT NULL AND alias != ''", (P,))}
+    from . import labels
+    return labels.prompt_names(c, P)

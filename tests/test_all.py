@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app import comfymeta, db, mover, naming, scanner
+from app import comfymeta, db, labels, mover, naming, scanner
 from tests.samples import CHAR, graph, make_demo, write_png
 
 FIX = Path(__file__).parent / "fixtures"
@@ -301,7 +301,7 @@ def test_several_prompts_share_an_alias_folder(lib):
     c = db.connect()
     hashes = [r[0] for r in c.execute("SELECT hash FROM prompts")]
     assert len(hashes) == 2
-    c.executemany("UPDATE prompts SET alias='man-variants' WHERE hash=?", [(h,) for h in hashes])
+    labels.name_prompts(c, c.execute("SELECT profile FROM prompts").fetchone()[0], hashes, "man-variants")
     c.commit()
     mover.move(lib, [lib], 0, log=lambda *_: None)
     folder = lib / ":root:" / "images" / "man-variants"
@@ -316,12 +316,15 @@ def test_migration_from_positive_only_hash(lib):
     real = c.execute("SELECT prompt_hash FROM images WHERE positive LIKE '%old town%' LIMIT 1").fetchone()[0]
     # pretend this database was written by version 1, with an alias on the old hash
     c.execute("UPDATE images SET prompt_hash='old' || substr(prompt_hash, 4) WHERE prompt_hash=?", (real,))
-    c.execute("UPDATE prompts SET hash='old' || substr(hash, 4), alias='walk' WHERE hash=?", (real,))
+    c.execute("UPDATE prompts SET hash='old' || substr(hash, 4) WHERE hash=?", (real,))
+    P = c.execute("SELECT profile FROM images LIMIT 1").fetchone()[0]
+    labels.name_prompts(c, P, ["old" + real[3:]], "walk")
     db.set_setting(c, "hash_version", 1)
     c.commit()
     reindex.migrate(log=lambda *_: None)
     assert c.execute("SELECT COUNT(*) FROM images WHERE prompt_hash LIKE 'old%'").fetchone()[0] == 0
-    assert c.execute("SELECT alias FROM prompts WHERE hash=?", (real,)).fetchone()[0] == "walk"
+    assert labels.prompt_collection(c, P, real) == "walk"
+    assert labels.prompt_collection(c, P, "old" + real[3:]) is None  # what the old hash was given went with it
     assert c.execute("SELECT COUNT(*) FROM prompts WHERE hash LIKE 'old%'").fetchone()[0] == 0
     assert db.get_setting(c, "hash_version") == str(comfymeta.HASH_VERSION)
 

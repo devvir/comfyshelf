@@ -1,7 +1,7 @@
 """Re-parse every indexed image from the graph stored in the database (no file reading).
 
-Used when the parser or the prompt hash changes. Prompt aliases follow their images: a new
-hash inherits the alias of the old hash its images had."""
+Used when the parser or the prompt hash changes. What people gave a prompt follows its images: a new hash
+inherits the collection (its name), tags and any other attribute set on the old hash its images had."""
 from __future__ import annotations
 
 import json
@@ -15,8 +15,8 @@ PARSE_VERSION = "3"  # 2: any sampler layout, model family, zeroed-out negatives
 
 def reparse_all(log: Callable[[str], None] = print) -> dict:
     c = db.connect()
-    old_alias = {(r["profile"], r["hash"]): r["alias"] for r in c.execute("SELECT profile, hash, alias FROM prompts WHERE alias IS NOT NULL AND alias != ''")}
-    carried: dict[tuple[int, str], str] = {}  # a prompt whose hash changed keeps its name, in its space
+    given = {(r[0], r[1]) for r in c.execute("SELECT DISTINCT profile, target FROM attribute_values WHERE kind = 'prompt'")}
+    carried: dict[tuple[int, str], str] = {}  # (space, new hash) -> old hash: a prompt whose hash changed keeps what it was given
     stats = dict(images=0, reparsed=0, errors=0, hash_changed=0)
     rows = c.execute("SELECT id, profile, prompt_hash, graph_json FROM images WHERE graph_json IS NOT NULL").fetchall()
     for r in rows:
@@ -37,18 +37,24 @@ def reparse_all(log: Callable[[str], None] = print) -> dict:
         new = meta["prompt_hash"] if meta else None
         if new and new != r["prompt_hash"]:
             stats["hash_changed"] += 1
-            if (r["profile"], r["prompt_hash"]) in old_alias and (r["profile"], new) not in old_alias:
-                carried.setdefault((r["profile"], new), old_alias[(r["profile"], r["prompt_hash"])])
-    for (P, h), alias in carried.items():
-        c.execute("UPDATE prompts SET alias=? WHERE profile=? AND hash=? AND (alias IS NULL OR alias='')", (alias, P, h))
-    # prompts no image of their space refers to any more
+            if (r["profile"], r["prompt_hash"]) in given:
+                carried.setdefault((r["profile"], new), r["prompt_hash"])
+    for (P, h), old in carried.items():  # each attribute the new hash has none of yet
+        c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
+                     SELECT o.profile, o.attr, 'prompt', ?, o.value, o.at FROM attribute_values o
+                     WHERE o.profile = ? AND o.kind = 'prompt' AND o.target = ? AND NOT EXISTS
+                       (SELECT 1 FROM attribute_values n WHERE n.profile = o.profile AND n.attr = o.attr AND n.kind = 'prompt' AND n.target = ?)
+                     ORDER BY o.rowid""", (h, P, old, h))
+    # prompts no image of their space refers to any more, and what was given to them
     c.execute("""DELETE FROM prompts WHERE NOT EXISTS
                  (SELECT 1 FROM images i WHERE i.profile = prompts.profile AND i.prompt_hash = prompts.hash)""")
+    c.execute("""DELETE FROM attribute_values WHERE kind = 'prompt' AND NOT EXISTS
+                 (SELECT 1 FROM prompts p WHERE p.profile = attribute_values.profile AND p.hash = attribute_values.target)""")
     db.set_setting(c, "hash_version", comfymeta.HASH_VERSION)
     db.set_setting(c, "sig_version", SIG_VERSION)
     db.set_setting(c, "parse_version", PARSE_VERSION)
     c.commit()
-    log("reparse done: " + ", ".join(f"{k}={v}" for k, v in stats.items()) + f", aliases carried={len(carried)}")
+    log("reparse done: " + ", ".join(f"{k}={v}" for k, v in stats.items()) + f", prompts carried={len(carried)}")
     return stats
 
 

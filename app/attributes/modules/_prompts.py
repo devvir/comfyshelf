@@ -2,7 +2,7 @@
 (cat:<category>). Part of core_generation (a helper, not a module: its name starts with _)."""
 from __future__ import annotations
 
-from ... import naming, users
+from ... import labels, naming, users
 from ...comfymeta import natural
 from ..filtering import hash_match
 
@@ -18,14 +18,14 @@ def where(attr, f):
     cats = [v[4:] for v in pv if v.startswith("cat:")]
     parts, a = [], []
     for cat in cats:  # its main name and "cat/...": ranges on the alias index ("0" sorts right after "/")
-        parts.append("prompt_hash IN (SELECT hash FROM prompts WHERE profile = ? AND (alias = ? OR (alias >= ? || '/' AND alias < ? || '0')))")
+        parts.append(f"prompt_hash IN ({labels.named()} AND (v.value = ? OR (v.value >= ? || '/' AND v.value < ? || '0')))")
         a += [users.profile_id(), cat, cat, cat]
     if hashes:
         hw, ha = hash_match("prompt_hash", hashes)
         parts.append(hw)
         a += ha
     if names:
-        parts.append(f"prompt_hash IN (SELECT hash FROM prompts WHERE profile = ? AND alias IN ({','.join('?' * len(names))}))")
+        parts.append(f"prompt_hash IN ({labels.named()} AND v.value IN ({','.join('?' * len(names))}))")
         a += [users.profile_id(), *names]
     return "(" + " OR ".join(parts) + ")", a
 
@@ -48,9 +48,11 @@ def groups(c, aliases: list[str]) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for i in range(0, len(aliases), 500):  # SQLite's limit on parameters
         part = aliases[i:i + 500]
-        for r in c.execute(f"""SELECT p.alias, p.hash, p.text, p.negative, k.n FROM prompts p
+        for r in c.execute(f"""SELECT v.value AS alias, p.hash, p.text, p.negative, k.n FROM attribute_values v
+                               JOIN prompts p ON p.profile = v.profile AND p.hash = v.target
                                JOIN counts k ON k.profile = p.profile AND k.key = 'prompt' AND k.value = p.hash
-                               WHERE p.profile = ? AND p.alias IN ({','.join('?' * len(part))}) ORDER BY k.last DESC""", [users.profile_id(), *part]):
+                               WHERE v.profile = ? AND v.attr = 'collection' AND v.kind = 'prompt' AND v.value IN ({','.join('?' * len(part))})
+                               ORDER BY k.last DESC""", [users.profile_id(), *part]):
             g = out.get(r["alias"])
             if g is None:
                 g = out[r["alias"]] = _group(r)
@@ -89,21 +91,21 @@ def values(attr, c, q: str = "", unnamed: bool = False, extra: dict | None = Non
     ql = q.strip().lower()
     w, a = "", []
     if ql:
-        w = "AND (lower(p.hash) LIKE ? OR lower(coalesce(p.alias,'')) LIKE ? OR lower(coalesce(p.text,'')) LIKE ? OR lower(coalesce(p.negative,'')) LIKE ?)"
+        w = "AND (lower(p.hash) LIKE ? OR lower(coalesce(name,'')) LIKE ? OR lower(coalesce(p.text,'')) LIKE ? OR lower(coalesce(p.negative,'')) LIKE ?)"
         a = [f"%{ql.lstrip('#')}%"] + [f"%{ql}%"] * 3
     if unnamed:
-        w += " AND (p.alias IS NULL OR p.alias = '')"
-    rows = c.execute(f"""SELECT p.hash, p.alias, p.text, p.negative, k.n, k.last FROM counts k
+        w += " AND name IS NULL"
+    rows = c.execute(f"""SELECT p.hash, {labels.PROMPT_NAME} AS name, p.text, p.negative, k.n, k.last FROM counts k
                          JOIN prompts p ON p.profile = k.profile AND p.hash = k.value WHERE k.profile = ? AND k.key = 'prompt' {w} ORDER BY k.last DESC""", [users.profile_id(), *a]).fetchall()
     found: dict[str, dict] = {}
     out = []
     for r in rows:  # prompts sharing an alias are one entry
-        if not r["alias"]:
+        if not r["name"]:
             out.append(item(r))
             continue
-        g = found.get(r["alias"])
+        g = found.get(r["name"])
         if g is None:
-            g = found[r["alias"]] = _group(r)
+            g = found[r["name"]] = _group({**dict(r), "alias": r["name"]})
             out.append(g)
         g["count"] += r["n"]
         g["members"] += 1
@@ -123,7 +125,7 @@ def facet(attr, c, picked: set[str], f) -> dict:
     for v in picked - have:
         if v.startswith("alias:"):
             continue
-        r = c.execute("""SELECT p.hash, p.alias, p.text, p.negative, k.n FROM prompts p
+        r = c.execute(f"""SELECT p.hash, {labels.PROMPT_NAME} AS alias, p.text, p.negative, k.n FROM prompts p
                          JOIN counts k ON k.profile = p.profile AND k.key = 'prompt' AND k.value = p.hash WHERE p.profile = ? AND p.hash = ?""", (users.profile_id(), v)).fetchone()
         if r:
             items.append(item(r, alias=r["alias"], exact=True))

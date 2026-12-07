@@ -3,24 +3,33 @@ for subfolders; "default" when none) and tags (any number, for finding them: the
 inherits its prompt's, unless it has its own: an override of the collection, of the tags, or both, each in full
 (an image's tags replace its prompt's, not add to them); removing the override, it inherits again.
 
-The prompt's collection is the alias column of older versions (aliases became collections); an image's own is in
-image_labels, by content (sha256), so it survives moves and rescans. Tags are kept like any attribute people give
-(app/attributes/storage.py)."""
+Both are kept like any attribute people give (app/attributes/storage.py): a prompt's under its hash, an image's own
+by its content (sha256), so it survives moves and rescans. A prompt's collection is also its name (the prompt
+navigator's "alias:<name>" and "cat:<category>"); the helpers below are the one place that reads and writes it."""
 from __future__ import annotations
 
 import json
 import re
 import sqlite3
-import time
 
 from .attributes import storage
 
 DEFAULT = "default"
 _BAD = re.compile(r'[\\:*?"<>|\x00-\x1f]')
 
+
+
+def prompt_coll(profile: str, h: str) -> str:
+    """SQL: a prompt's collection (its name), given SQL for its space and its hash; NULL when it has none."""
+    return (f"(SELECT pc.value FROM attribute_values pc WHERE pc.profile = {profile} AND pc.attr = 'collection' AND pc.kind = 'prompt'"
+            f" AND pc.target = {h})")
+
+
 # an image's effective collection and tags, for SQL over the images table
-OWN_COLL = "(SELECT l.collection FROM image_labels l WHERE l.profile = images.profile AND l.sha256 = images.sha256)"
-EFF_COLL = f"COALESCE({OWN_COLL}, (SELECT p.alias FROM prompts p WHERE p.profile = images.profile AND p.hash = images.prompt_hash), '{DEFAULT}')"
+OWN_COLL = ("(SELECT oc.value FROM attribute_values oc WHERE oc.profile = images.profile AND oc.attr = 'collection' AND oc.kind = 'image'"
+            " AND oc.target = images.sha256)")
+EFF_COLL = f"COALESCE({OWN_COLL}, {prompt_coll('images.profile', 'images.prompt_hash')}, '{DEFAULT}')"
+PROMPT_NAME = prompt_coll("p.profile", "p.hash")  # over the prompts table as p
 EFF_TAGS = storage.as_json("tags", True)    # a JSON list
 OWN_TAGS = storage.own("tags")              # true when the image has tags of its own
 
@@ -48,6 +57,41 @@ def from_alias(alias: str | None) -> list[str]:
     return clean_tags((alias or "").split("/"))
 
 
+def named(profile: str = "?") -> str:
+    """SQL: the hashes of a space's prompts by their collection; add the condition on value (v.value = ?, ...)."""
+    return f"SELECT v.target FROM attribute_values v WHERE v.profile = {profile} AND v.attr = 'collection' AND v.kind = 'prompt'"
+
+
+def prompt_collection(c: sqlite3.Connection, profile: int, h: str | None) -> str | None:
+    """A prompt's collection (its name); None when it has none."""
+    if not h:
+        return None
+    r = c.execute("SELECT value FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND target = ?", (profile, h)).fetchone()
+    return r[0] if r else None
+
+
+def prompt_names(c: sqlite3.Connection, profile: int) -> dict[str, str]:
+    """Every named prompt of a space: hash -> its collection."""
+    return dict(c.execute("SELECT target, value FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value IS NOT NULL",
+                          (profile,)).fetchall())
+
+
+def name_prompts(c: sqlite3.Connection, profile: int, hashes: list[str], name: str | None) -> int:
+    """These prompts' collection (None: none); returns how many of them the space knows. The name is cleaned by
+    the caller (a collection, or a prompt's name)."""
+    known = [h for h in hashes if c.execute("SELECT 1 FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).fetchone()]
+    storage.put(c, "collection", profile, "prompt", known, [name] if name else [])
+    return len(known)
+
+
+def rename_prompts(c: sqlite3.Connection, profile: int, old: str, new: str | None) -> None:
+    """Every prompt of a space named old is named new (None: no name)."""
+    if new:
+        c.execute("UPDATE attribute_values SET value = ? WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value = ?", (new, profile, old))
+    else:
+        c.execute("DELETE FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value = ?", (profile, old))
+
+
 def _space(profile: int | None) -> int:
     from . import users
     return users.profile_id() if profile is None else profile
@@ -60,7 +104,7 @@ def set_prompts(c: sqlite3.Connection, hashes: list[str], collection=..., tags=.
     db.know_prompts(c, P, hashes)
     for h in hashes:
         if collection is not ...:
-            n += c.execute("UPDATE prompts SET alias = ? WHERE profile = ? AND hash = ?", (clean_collection(collection), P, h)).rowcount
+            n += name_prompts(c, P, [h], clean_collection(collection))
         if tags is not ...:
             storage.put(c, "tags", P, "prompt", [h], clean_tags(tags))
             n += 1
@@ -71,17 +115,14 @@ def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=...,
     """These images' own collection and/or tags (... leaves one as it is); inherit: 'collection', 'tags': back to
     the prompt's."""
     P = _space(profile)
-    for s in shas:
-        if collection is not ...:
-            c.execute("INSERT OR IGNORE INTO image_labels (profile, sha256, at) VALUES (?, ?, ?)", (P, s, time.time()))
-            c.execute("UPDATE image_labels SET collection = ? WHERE profile = ? AND sha256 = ?", (clean_collection(collection) or DEFAULT, P, s))
-        if "collection" in inherit:
-            c.execute("UPDATE image_labels SET collection = NULL WHERE profile = ? AND sha256 = ?", (P, s))
+    if collection is not ...:
+        storage.put(c, "collection", P, "image", shas, [clean_collection(collection) or DEFAULT])
+    if "collection" in inherit:
+        storage.drop_own(c, "collection", P, shas)
     if tags is not ...:
         storage.put(c, "tags", P, "image", shas, clean_tags(tags))
     if "tags" in inherit:
         storage.drop_own(c, "tags", P, shas)
-    c.execute("DELETE FROM image_labels WHERE collection IS NULL")
 
 
 def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) -> None:
@@ -99,8 +140,8 @@ def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) 
     if not h:
         return
     db.remember_prompt(c, meta, profile)
-    p = c.execute("SELECT alias FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).fetchone()
-    if p is not None and not p[0] and not storage.prompt_values(c, "tags", profile, h):
+    p = c.execute("SELECT 1 FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).fetchone()
+    if p is not None and not prompt_collection(c, profile, h) and not storage.prompt_values(c, "tags", profile, h):
         set_prompts(c, [h], want["collection"] if want.get("collection") is not None else ..., want["tags"] if want.get("tags") is not None else ..., profile=profile)
     c.commit()
 
@@ -129,13 +170,14 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
         if not row:
             return
         want = json.loads(row[0])
-    p = c.execute("SELECT alias FROM prompts WHERE profile = ? AND hash = ?", (profile, prompt_hash)).fetchone() if prompt_hash else None
+    p = c.execute("SELECT 1 FROM prompts WHERE profile = ? AND hash = ?", (profile, prompt_hash)).fetchone() if prompt_hash else None
     coll, tags = want.get("collection"), want.get("tags")
     prompt_tags = storage.prompt_values(c, "tags", profile, prompt_hash) if p is not None else []
-    if p is not None and not p[0] and not prompt_tags:
+    named_as = prompt_collection(c, profile, prompt_hash) if p is not None else None
+    if p is not None and not named_as and not prompt_tags:
         set_prompts(c, [prompt_hash], coll if coll is not None else ..., tags if tags is not None else ..., profile=profile)
         return
-    have_coll, have_tags = (p[0] if p else None) or DEFAULT, prompt_tags
+    have_coll, have_tags = named_as or DEFAULT, prompt_tags
     set_images(c, [sha], coll if coll is not None and (clean_collection(coll) or DEFAULT) != have_coll else ...,
                tags if tags is not None and [t.lower() for t in clean_tags(tags)] != [t.lower() for t in have_tags] else ..., profile=profile)
 

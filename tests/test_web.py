@@ -744,11 +744,12 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             h = comfymeta.parse_graph(job)["prompt_hash"]
             labels_mod.queued(db.connect(), job, {"collection": "canvas/new", "tags": ["fresh"]}, users_mod.ROOT_PROFILE)
             from app.attributes import storage
-            assert db.connect().execute("SELECT alias FROM prompts WHERE profile = ? AND hash = ?", (users_mod.ROOT_PROFILE, h)).fetchone()[0] == "canvas/new"
+            assert labels_mod.prompt_collection(db.connect(), users_mod.ROOT_PROFILE, h) == "canvas/new"
             assert storage.prompt_values(db.connect(), "tags", users_mod.ROOT_PROFILE, h) == ["fresh"]
             labels_mod.queued(db.connect(), job, {"collection": "elsewhere", "tags": None}, users_mod.ROOT_PROFILE)  # it has its own now: kept
-            assert db.connect().execute("SELECT alias FROM prompts WHERE profile = ? AND hash = ?", (users_mod.ROOT_PROFILE, h)).fetchone()[0] == "canvas/new"
-            db.connect().execute("DELETE FROM prompts WHERE hash = ?", (h,)); db.connect().commit()
+            assert labels_mod.prompt_collection(db.connect(), users_mod.ROOT_PROFILE, h) == "canvas/new"
+            db.connect().execute("DELETE FROM prompts WHERE hash = ?", (h,))
+            db.connect().execute("DELETE FROM attribute_values WHERE kind = 'prompt' AND target = ?", (h,)); db.connect().commit()
             jobs_mod.run_now("watch", context.settings)
             made2 = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             assert made2["seed"] == 424242 and made2["collection"] == "canvas/tests" and sorted(made2["tags"]) == ["canvas", "made here"], made2

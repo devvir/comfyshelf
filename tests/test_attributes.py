@@ -81,6 +81,35 @@ def test_stars_move_to_each_space_with_the_image(tmp_path):
     assert (stars(0, "a"), stars(3, "a"), stars(3, "b"), stars(0, "b"), stars(0, "gone")) == ([4], [4], [2], None, [5])
 
 
+def test_collections_move_to_attribute_values(tmp_path):
+    """Migration 13: a prompt's collection (its name) and an image's own become attribute values, in each space;
+    every image keeps the collection it had, and the old columns stay as they were."""
+    import sqlite3
+
+    from app import db, labels
+    c = sqlite3.connect(tmp_path / "old.sqlite")
+    c.row_factory = sqlite3.Row
+    c.executescript(db.SCHEMA)
+    c.execute("INSERT INTO prompts (profile, hash, alias) VALUES (0, 'p1', 'outdoors/park'), (3, 'p1', 'mine'), (0, 'p2', ''), (0, 'p3', NULL)")
+    c.execute("INSERT INTO image_labels (profile, sha256, collection) VALUES (0, 'a', 'kept apart'), (0, 'b', NULL), (3, 'c', 'default')")
+    shots = [("a", 0, "p1"), ("b", 0, "p1"), ("c", 3, "p1"), ("d", 3, "p1"), ("e", 0, "p2"), ("f", 0, "p3"), ("g", 0, None)]
+    for i, (sha, profile, h) in enumerate(shots):
+        c.execute("INSERT INTO images (sha256, size, mtime_ns, path, profile, prompt_hash) VALUES (?, 0, 0, ?, ?, ?)", (sha, f"/{i}.png", profile, h))
+    before = {r[0]: r[1] for r in c.execute("""SELECT i.sha256, COALESCE(l.collection, p.alias, 'default') FROM images i
+                                                LEFT JOIN image_labels l ON l.profile = i.profile AND l.sha256 = i.sha256
+                                                LEFT JOIN prompts p ON p.profile = i.profile AND p.hash = i.prompt_hash""")}
+    before = {k: (v or "default") for k, v in before.items()}  # an empty name was no name
+    c.execute("PRAGMA user_version = 12")
+    c.commit()
+    db.migrate(c)
+    after = {r[0]: r[1] for r in c.execute(f"SELECT sha256, {labels.EFF_COLL} FROM images")}
+    assert after == before == {"a": "kept apart", "b": "outdoors/park", "c": "default", "d": "mine", "e": "default", "f": "default", "g": "default"}
+    assert labels.prompt_names(c, 0) == {"p1": "outdoors/park"} and labels.prompt_names(c, 3) == {"p1": "mine"}
+    assert c.execute("SELECT alias FROM prompts WHERE profile = 0 AND hash = 'p1'").fetchone()[0] == "outdoors/park"  # kept for an earlier version
+    assert c.execute("SELECT collection FROM image_labels WHERE sha256 = 'a'").fetchone()[0] == "kept apart"
+    assert c.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
+
+
 def test_a_page_of_another_site_cannot_make_changes():
     """While root has no password every request is root's: a page of another site must not be able to act here."""
     from app.access import from_elsewhere

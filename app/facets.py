@@ -2,7 +2,7 @@
 navigator."""
 from __future__ import annotations
 
-from . import attributes, counts, db, users
+from . import attributes, counts, db, labels, users
 from .query import ImageFilter, axis_sql
 
 def _faceted() -> list:
@@ -41,9 +41,9 @@ def totals(c) -> dict:
     n = dict(c.execute("SELECT value, n FROM counts WHERE profile = ? AND key = 'image'", (P,)).fetchall())
     present = n.get("all", 0) - n.get("missing", 0)
     return {
-        "unnamed": c.execute("""SELECT COUNT(*) FROM counts k JOIN prompts p ON p.profile = k.profile AND p.hash = k.value
-                                WHERE k.profile = ? AND k.key = 'prompt' AND (p.alias IS NULL OR p.alias = '')""", (P,)).fetchone()[0],
-        "aliases": [r[0] for r in c.execute("SELECT DISTINCT alias FROM prompts WHERE profile = ? AND alias IS NOT NULL AND alias != '' ORDER BY lower(alias)", (P,))],
+        "unnamed": c.execute(f"""SELECT COUNT(*) FROM counts k JOIN prompts p ON p.profile = k.profile AND p.hash = k.value
+                                 WHERE k.profile = ? AND k.key = 'prompt' AND {labels.PROMPT_NAME} IS NULL""", (P,)).fetchone()[0],
+        "aliases": sorted(set(labels.prompt_names(c, P).values()), key=str.lower),
         "counts": {"total": n.get("all", 0), "with_meta": n.get("meta", 0), "missing": n.get("missing", 0), "trash": n.get("trash", 0)},
         "scores": {"done": counts.of(c, "scored", "done", P), "of": present},
     }

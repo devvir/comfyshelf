@@ -143,12 +143,12 @@ Each step ships alone, with the app behaving as before, and its tests passing.
 
 Differences from the proposal, and what is left:
 
-- The collection stays in its own tables (`prompts.alias`, `image_labels.collection`). It is also the prompt's name,
-  read by the prompt navigator, the queue and the folder names. It behaves like any other attribute everywhere else.
-  Moving its storage is a separate change.
+- The collection moved to `attribute_values` in a later step (migration 13). It is also the prompt's name: the
+  prompt navigator, the queue and the folder names read it through `labels.py`, the one place that knows where it
+  is kept. A prompt whose hash changes on a re-parse keeps every attribute given to it, not only its name.
 - Attributes people give are compare axes, groups and stacks (3162f60), each user choosing which in Settings.
 - Cards show the attributes each user puts there (cd62c75); stars keep their own place.
-- Old columns (`prompts.tags`, `image_labels.tags`) and the `ratings` table are kept as they were, unused, for one
+- Old columns (`prompts.tags`, `prompts.alias`, `image_labels`) and the `ratings` table are kept as they were, unused, for one
   release (migration 10 no longer empties them; a database migrated before 3f61032 had them emptied).
 
 ## 7. Review (Fable, cold) and what changed
@@ -165,6 +165,5 @@ Differences from the proposal, and what is left:
 | Stars off left stars on cards, sort, keys | cd62c75 |
 | Text register | Plainer sentences in Settings and the server's errors |
 
-Still open: the collection's storage (section 6); enabling or disabling a single attribute install-wide (each user
-can hide any, and a module can be switched off).
+Planned next: root switching a single attribute off for everyone, without switching off its module.
 
