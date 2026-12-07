@@ -3525,6 +3525,13 @@ export interface components {
          * @description A batch's images: each field's value when they all have the same, None where they differ.
          */
         GenCommon: {
+            /**
+             * Attributes
+             * @default {}
+             */
+            attributes?: {
+                [key: string]: unknown;
+            };
             /** Images */
             images: number;
             /** Loras */
@@ -3711,6 +3718,13 @@ export interface components {
         };
         /** GenTemplate */
         GenTemplate: {
+            /**
+             * Attributes
+             * @default {}
+             */
+            attributes?: {
+                [key: string]: unknown;
+            };
             comfy: components["schemas"]["ComfyConn"];
             /** Family */
             family: string;

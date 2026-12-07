@@ -13,7 +13,7 @@ import { refresh, useGenTemplate, usePref, useWorkflowFiles } from '../../api/qu
 import type { GenPlan, GenTemplate } from '../../api/types';
 import { autoOpenPreview, useSession, type GenFill, type GenSource } from '../../store/session';
 import { known } from '../attributes/api';
-import { CreateRows, fromFilters, type Values } from '../attributes/Create';
+import { CreateRows, fromFilters, VARIES, VARIES_TIP, type Values } from '../attributes/Create';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
@@ -82,7 +82,6 @@ function PlanLine({ plan, error, checking }: { plan: GenPlan | null; error: stri
 }
 
 const OWN = "Each image's own";
-const VARIES = 'Varies', VARIES_TIP = 'The images have different values here';
 type Field = 'positive' | 'g' | 'l' | 'negative';
 type Adds = Partial<Record<Field, { before?: string; after?: string }>>;
 
@@ -93,9 +92,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const sel = src.images || [];
   const options = src.image != null && !src.task ? scopes(sel.length, total, inGallery) : [];
   const [scope, setScope] = useState<Scope>(sel.length > 1 ? 'sel' : 'one');
-  // what its images get (the attributes given at creation: collection, tags...). From an image, a prompt or a job:
-  // its prompt's, unless given here (a filter that happens to be on must not send a prompt's images elsewhere). From
-  // nothing: the gallery's, when its filters pick some (one collection, some tags...)
+  // what its images get (the attributes given at creation: collection, tags...): each takes its source's (an image's,
+  // a job's); only what is changed here goes to all. From nothing: the gallery's, when its filters pick some
   const blank = src.image == null && !src.prompt && !src.task && !src.tasks?.length;
   const [given, setGiven] = useState<Values>(() => (blank ? fromFilters(known(), ui().f) : {}));
   const jobs = (src.tasks?.length || 0) > 1 ? src.tasks! : null;  // jobs selected in the Queue tab
@@ -182,6 +180,12 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const common = useQuery({ queryKey: ['gen-common', commonBody], enabled: !!commonBody, staleTime: 30_000,
     queryFn: ({ signal }) => ok(client.POST('/api/gen/common', { body: commonBody!, signal })) }).data;
   const labels = Object.keys(given).length ? { attributes: given } : {};
+  // what the new images take from their source (a batch: what all have; null where they differ)
+  const fromSource = (batch ? common?.attributes : shown?.attributes) as Record<string, unknown> | undefined;
+  const [sourceValues, varies] = useMemo(() => {
+    const all = Object.entries(fromSource ?? {});
+    return [Object.fromEntries(all.filter(([, v]) => v != null)), all.filter(([, v]) => v == null).map(([k]) => k)] as const;
+  }, [fromSource]);
   const [debounced] = useDebouncedValue(body, 300);
   const [plan, setPlan] = useState<GenPlan | null>(null), [planError, setPlanError] = useState<string | null>(null), [nonce, setNonce] = useState(0);
   const blocked = !t || !!t.problem || t.missing.length > 0 || !t.comfy.ok;
@@ -313,7 +317,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           {tt.warning && <FormRow full><Notice tone="warn">{tt.warning}</Notice></FormRow>}
           {tt.missing.length > 0 && <FormRow full><Notice>Missing: {tt.missing.map(m => m.file).join(', ')} · <Clickable link
             onClick={() => { set({ gen: null }); goTool('workflows'); }}>Workflows</Clickable></Notice></FormRow>}
-          <CreateRows values={given} onChange={setGiven} inherit={blank ? 'none' : "its prompt's"} />
+          <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} />
           <FormRow label="Model">
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch ? OWN : undefined}
               data={tt.models.map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))}

@@ -3480,6 +3480,12 @@
     "additionalProperties": false,
     "description": "A batch's images: each field's value when they all have the same, None where they differ.",
     "properties": {
+     "attributes": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Attributes",
+      "type": "object"
+     },
      "images": {
       "title": "Images",
       "type": "integer"
@@ -4084,6 +4090,12 @@
    "GenTemplate": {
     "additionalProperties": false,
     "properties": {
+     "attributes": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Attributes",
+      "type": "object"
+     },
      "comfy": {
       "$ref": "#/components/schemas/ComfyConn"
      },

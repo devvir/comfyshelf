@@ -267,6 +267,7 @@ def _batch(c, fc):
         words = c.get("/api/gen/template", params={"image": iid}).json()["prompt"]["positive"]  # as typed (a fixed part before it stays)
         assert made["positive"].endswith(f"masterpiece, {words}, golden hour") and made["positive"].count(words) == 1 and made["negative"] == "blurry", made
         assert any(n["inputs"].get("width") == 640 and n["inputs"].get("height") == 512 for n in g.values())
+    _inherit(c, two)
     # one image, its prompt edited: the words typed are replaced, a fixed part joined before them stays once
     r3 = c.post("/api/gen/submit", json={"image_id": ids[2], "seed_mode": "same", "prompt": {"positive": typed + ", rain", "negative": ""}}).json()
     made = comfymeta.parse_graph(json.loads(db.connect().execute("SELECT graph FROM queue WHERE id = ?", (r3["prompt_ids"][0],)).fetchone()[0]))
@@ -280,6 +281,27 @@ def _batch(c, fc):
         assert q["send"] == 2 and q["failed"] == 1 and q["reasons"] == ["That job is no longer in the queue."]
     finally:
         fc.paused = False
+
+
+def _inherit(c, two):
+    """A New task's jobs carry their source image's values (each its own in a batch), prompt edited or not; a value
+    changed applies to all; one set to none is not carried."""
+    a, b = two
+    assert c.put("/api/labels", json={"images": [a], "collection": "inherit/one", "tags": ["red"]}).status_code < 300
+    assert c.put("/api/labels", json={"images": [b], "collection": "inherit/two"}).status_code < 300
+    assert c.get("/api/gen/template", params={"image": a}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}
+    assert c.post("/api/gen/common", json={"image_ids": two}).json()["attributes"] == {"collection": None, "tags": None}  # they differ
+    assert c.post("/api/gen/common", json={"image_ids": [a, a]}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}
+    labels = lambda pids: [json.loads(db.connect().execute("SELECT labels FROM submissions WHERE prompt_id = ?", (p,)).fetchone()[0] or "null") for p in pids]  # noqa: E731
+    edit = lambda w: {"seed_mode": "same", "prompt_add": {"positive": {"after": w}}}  # noqa: E731 - each its own seed: two jobs
+    r = c.post("/api/gen/submit", json={"image_ids": two, **edit("inherited")}).json()
+    got = labels(r["prompt_ids"])
+    assert got[0]["collection"] == "inherit/one" and got[0]["tags"] == ["red"] and got[1]["collection"] == "inherit/two" and "tags" not in got[1], got
+    r = c.post("/api/gen/submit", json={"image_ids": two, **edit("changed"), "attributes": {"tags": ["blue"], "collection": ""}}).json()
+    assert labels(r["prompt_ids"]) == [{"tags": ["blue"]}, {"tags": ["blue"]}]
+    r = c.post("/api/gen/submit", json={"image_id": a, "seed_mode": "list", "seed_spec": "4244"}).json()
+    assert labels(r["prompt_ids"])[0]["collection"] == "inherit/one"
+    assert c.put("/api/labels", json={"images": two, "collection": None, "inherit": ["collection", "tags"]}).status_code < 300
 
 
 def _enhance(c, fc, it):

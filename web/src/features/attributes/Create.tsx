@@ -8,6 +8,8 @@ import { EditorOf } from './ui';
 
 export type Values = Record<string, unknown>;
 
+export const VARIES = 'Varies', VARIES_TIP = 'The images have different values here';
+
 export const useCreatable = () => (useAttributes() ?? []).filter(a => a.settable && a.show.create);
 
 /** What the gallery's filters pick, as values to start from (one collection, some tags...): only attributes New task
@@ -30,11 +32,23 @@ function Field({ a, values, onChange, placeholder, size, className }: { a: Attri
     placeholder={placeholder} known={(data?.items ?? []).map(o => String(o.value))} />;
 }
 
-/** New task: a row each. placeholder: what an attribute set on the prompt has when left empty. */
-export function CreateRows({ values, onChange, inherit }: { values: Values; onChange: (v: Values) => void; inherit: string }) {
-  return <>{useCreatable().map(a => <FormRow key={a.id} label={a.label}>
-    <Field a={a} values={values} onChange={onChange} size="xs" placeholder={a.on_prompt ? inherit : 'none'} />
-  </FormRow>)}</>;
+const empty = (v: unknown) => v == null || v === '' || (Array.isArray(v) && !v.length);
+
+/** New task: a row each. shown: what the new images take from their source (a batch: what all have); varies: the
+ *  ones where a batch's sources differ (each keeps its own, unless one is given for all). changed: what is given. */
+export function CreateRows({ shown, varies, changed, onChange }: { shown: Values; varies: string[]; changed: Values;
+  onChange: (v: Values) => void }) {
+  return <>{useCreatable().map(a => {
+    const mixed = varies.includes(a.id) && !(a.id in changed);
+    const values = { [a.id]: a.id in changed ? changed[a.id] : mixed ? NO_VALUES(a) : shown[a.id] };
+    return <FormRow key={a.id} label={a.label}><div title={mixed ? VARIES_TIP : undefined}>
+      <Field a={a} values={values} size="xs" placeholder={mixed ? VARIES : 'none'} onChange={v => {
+        const next = { ...changed, [a.id]: v[a.id] };
+        if (varies.includes(a.id) && empty(v[a.id])) delete next[a.id];  // emptied: each keeps its own again
+        onChange(next);
+      }} />
+    </div></FormRow>;
+  })}</>;
 }
 
 /** The canvas's output node: a field each, named as the node's widgets are. */

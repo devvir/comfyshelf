@@ -111,6 +111,36 @@ def of_image(c: sqlite3.Connection, iid: int, profile: int) -> dict:
     return out
 
 
+def of_job(c: sqlite3.Connection, prompt_id: str, profile: int) -> dict:
+    """A queued job's values of the attributes given at creation: its prompt's, under what the job gives its images
+    (jobqueue.given); a default left out."""
+    from .. import comfymeta, jobqueue
+    row = c.execute("SELECT * FROM queue WHERE id = ? AND profile = ?", (prompt_id, profile)).fetchone()
+    if row is None:
+        return {}
+    try:
+        h = comfymeta.parse_graph(jobqueue.graph_of(c, prompt_id) or {}).get("prompt_hash")
+    except Exception:  # noqa: BLE001 - not a workflow we understand: only what the job gives
+        h = None
+    out = {}
+    for a in creatable():
+        vals = storage.prompt_values(c, a.id, profile, h) if h and a.on_prompt and a.hooks.stored else []
+        v = vals if a.many else (vals[0] if vals else None)
+        if v not in (None, "", []) and v != a.options.get("default"):
+            out[a.id] = v
+    return clean({**out, **jobqueue.given(c, row)})
+
+
+def inherited(c: sqlite3.Connection, row: dict, profile: int) -> dict:
+    """What a new job made from a template row takes from it: an image's values, or a queued job's."""
+    keys = row.keys()
+    if "id" in keys and row["id"] is not None:
+        return clean(of_image(c, row["id"], profile))
+    if "prompt_id" in keys and row["prompt_id"]:
+        return of_job(c, row["prompt_id"], profile)
+    return {}
+
+
 def computed(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: int, image: dict) -> None:
     """A new image's values that modules work out (their compute hook: from its prompt, its size...), for each
     attribute it has no value of yet (its own, or its prompt's). A module's mistake leaves its value out."""

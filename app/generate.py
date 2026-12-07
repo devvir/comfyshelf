@@ -17,6 +17,7 @@ from . import comfy, comfymeta, db, families, jobqueue, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy
+from .attributes import creation
 from .shelf import Shelf
 
 MAX_JOBS = 1000
@@ -207,6 +208,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     return {
         "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
         "task_id": row["prompt_id"] if isinstance(row, dict) else None,
+        "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
         "source_family": sa.family, "family": ch["family"], "family_label": families.label(ch["family"]),
         "model": ch["model"], "models": groups,
         "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "warning": ch.get("warning"),
@@ -398,8 +400,9 @@ def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -
     sent, ids, batch = 0, [], uuid.uuid4().hex
     for row, job in (reversed(jobs) if front else jobs):
         pid = jobqueue.add(c, job["graph"], front=front)
-        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch) VALUES (?,?,?,?,?,'task',?)",
-                  (pid, job["sig"], row["id"], job["seed"], time.time(), batch))
+        takes = creation.inherited(c, row, users.profile_id())  # its source's values; what New task changed goes over them
+        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels) VALUES (?,?,?,?,?,'task',?,?)",
+                  (pid, job["sig"], row["id"], job["seed"], time.time(), batch, json.dumps(takes) if takes else None))
         c.commit()
         sent += 1
         ids.append(pid)
@@ -510,6 +513,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
         raise GenError("no images")
     vals: dict[str, list] = {}
     keys: dict[str, set] = {"settings": set(), "loras": set()}
+    creatable_ids = [a.id for a in creation.creatable()]
     for r in rows[:MAX_JOBS]:
         try:
             t = template_info(c, r, client, shelf, req.get("model") or None, req.get("workflow") or None,
@@ -523,6 +527,8 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
                "negative": p["negative"] if p["editable"] else None}
         for k, v in one.items():
             vals.setdefault(k, []).append(v)
+        for a in creatable_ids:
+            vals.setdefault("attr:" + a, []).append(t["attributes"].get(a))
         for s in t["settings"]:
             vals.setdefault("set:" + s["key"], []).append(s["value"])
             keys["settings"].add(s["key"])
@@ -539,7 +545,9 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     return {"images": n, "model": same("model"), "seed": same("seed"), "size": same("size"),
             "prompt": {k: same(k) for k in PROMPT_FIELDS},
             "settings": {k: same("set:" + k) for k in sorted(keys["settings"])},
-            "loras": {k: same("lora:" + k) for k in sorted(keys["loras"])}}
+            "loras": {k: same("lora:" + k) for k in sorted(keys["loras"])},
+            # the values each new image takes from its own: what all have (left out where none has one), None where they differ
+            "attributes": {a: same("attr:" + a) for a in creatable_ids if any(v is not None for v in vals.get("attr:" + a, []))}}
 
 
 def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:

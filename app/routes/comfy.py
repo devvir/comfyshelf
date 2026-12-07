@@ -184,9 +184,12 @@ def gen_submit(body: GenIn):
         else:
             r = generate.submit(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
         given = creation.clean({**{k: v for k, v in (("collection", body.collection), ("tags", body.tags)) if v is not None}, **(body.attributes or {})})
-        if given:  # applied as its images arrive (scanner: creation.arrived)
-            got = json.dumps(given)
-            c.executemany("UPDATE submissions SET labels = ? WHERE prompt_id = ?", [(got, pid) for pid in r["prompt_ids"]])
+        cleared = [k for k, v in (body.attributes or {}).items() if v in (None, "", [])]  # set to none: not carried from the source
+        if given or cleared:  # over what each job took from its source; applied as its images arrive (scanner: creation.arrived)
+            for pid in r["prompt_ids"]:
+                had = c.execute("SELECT labels FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()
+                got = {k: v for k, v in {**json.loads(had[0] if had and had[0] else "{}"), **given}.items() if k not in cleared}
+                c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(got) if got else None, pid))
             c.commit()
         return r
     return _errors(run)

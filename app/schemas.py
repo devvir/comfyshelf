@@ -525,6 +525,7 @@ class GenTemplate(Out):
     seed: int | None
     seedable: bool
     comfy: ComfyConn
+    attributes: dict[str, Any] = {}  # what its new images take from it, by attribute id (unless changed)
 
 
 class GenPlan(Out):
@@ -1217,6 +1218,7 @@ class GenCommon(Out):
     prompt: dict[str, str | None]       # positive, g, l, negative
     settings: dict[str, Any]            # by key: the value, or None
     loras: dict[str, bool | None]
+    attributes: dict[str, Any] = {}     # by id: what all take from their own (None: it varies); left out when none has one
 
 
 class JobAttrs(Out):
