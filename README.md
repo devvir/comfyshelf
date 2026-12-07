@@ -16,6 +16,8 @@ The ComfyUI canvas stays one click away for when you want it.
   seed, or anything else. Organize with collections and tags, rate with stars, compare images side by side.
 - **Queue control.** See every job waiting in ComfyUI, reorder them by dragging, pause, stop, or cancel.
 - **The full canvas when you want it.** Open any image's workflow in the ComfyUI editor, built into the app.
+- **An app on your phone and desktop.** Install it from the browser, and get notified when the queue is done, a job
+  fails or a download finishes.
 - **Bring your existing ComfyUI with you.** Models, images, workflows, and queued jobs are imported without
   duplicating files on disk.
 
@@ -43,7 +45,8 @@ Everything lives in this folder, laid out like ComfyUI: `models/`, `custom_nodes
 ```
 
 The page is private to your machine by default. To use it from other devices on your network, turn on remote access
-in Settings > Access (or `./shelf remote on`) and set a password.
+in Settings > Access (or `./shelf remote on`) and set a password. To install it as an app on your phone and get
+notifications there, turn on Tailscale in the same place: see [Install and notifications](docs/reference.md#install-and-notifications).
 
 ## Learn more
 

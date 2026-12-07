@@ -10,6 +10,7 @@ import { queryClient } from './api/queries';
 import { cssVariables, theme } from './theme';
 import { App } from './App';
 import { AccessGate } from './features/access/AccessGate';
+import './features/notify/device';  // the service worker, installing, a notification's place
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

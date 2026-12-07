@@ -246,6 +246,50 @@ takes a port forwarded to this machine, or a tunnel. With [ngrok](https://ngrok.
 on this machine is enough: ComfyShelf sees the tunnel and shows its address under From outside. Visitors a tunnel
 brings are treated as coming from outside, so they get in only when the reach is Everywhere.
 
+### Install and notifications
+
+ComfyShelf can be installed as an app, with its own window and icon, and it can send notifications to your
+devices, even while it is closed. Browsers allow both only on a secure address (HTTPS), or on the machine
+ComfyShelf runs on. From another device, the address on your network (`http://...:8865`) is not secure, so use
+Tailscale.
+
+**Tailscale** gives ComfyShelf a secure address that only your own devices can reach, at home or away. Turn it on in
+Settings > Access, Tailscale (root, with a password set), or with `./shelf tailscale on`.
+
+1. The first time, sign this machine in to Tailscale with the button (or the link `./shelf tailscale on` prints).
+2. If Tailscale says HTTPS certificates are off, turn on HTTPS Certificates on the DNS page of Tailscale's admin
+   console, at login.tailscale.com/admin/dns.
+3. Install Tailscale on your phone or laptop and sign in to the same account.
+4. Open the address shown, like `https://comfyshelf.your-tailnet.ts.net`.
+
+Devices on your tailnet count as your local network. `./shelf tailscale status` says how it is, and
+`./shelf tailscale off` stops it; its sign-in is kept for next time. It runs as a container of its own, beside
+any Tailscale this machine already runs.
+
+**Installing.** Settings > App and notifications, This device, Install. On an iPhone or iPad, use Safari's
+Share button, then Add to Home Screen.
+
+**Notifications.** In the same place, turn on Notifications on this device. The browser asks for permission first.
+Send a test checks that one arrives. On an iPhone or iPad, install the app first: Apple allows notifications only
+in installed apps. While ComfyShelf is open on screen, a notification shows inside the page instead.
+
+Choose what you are told about. Each user chooses for themselves:
+
+| Event | Off unless chosen |
+| --- | --- |
+| Each job done | yes |
+| The queue is done | no |
+| A job failed | no |
+| A download finished | no |
+| The engine stopped | no |
+
+You hear about jobs in your own space and in the shared spaces you are given; root also hears about shared spaces.
+Downloads are told to whoever started them. Your devices are listed, and any of them can be removed.
+
+Notifications travel through the push service of each device's browser: Google's for Chrome, Apple's for Safari,
+Mozilla's for Firefox. They are encrypted for that device, so the push service cannot read them. Root can turn
+this off for everyone: For everyone, Push services.
+
 ### Users and spaces
 
 Isolation between spaces is not complete yet: what is done, the known gaps and the open questions are in
@@ -340,7 +384,8 @@ copied (it checks there's room). Its workflows and input images come along, and 
 added to the engine's list for the Manager to apply (ComfyUI-Manager excepted). Nothing in the ComfyUI folder changes.
 
 `./shelf help` lists the rest: `update` (pull the latest and start it), `stop`, `restart`, `status`, `logs`,
-`password` (remove a forgotten password), `remote on|off` (other devices),
+`password` (remove a forgotten password), `remote on|off` (other devices), `tailscale on|off|status` (a secure
+address for your devices),
 `hardware`, and the command-line tools (`scan`, `move --dry-run`, `move`, `undo BATCH`, `reparse`, `canvas-check`).
 
 Four containers, each built with everything it needs (what runs is what was built and tested):

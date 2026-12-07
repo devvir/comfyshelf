@@ -48,6 +48,7 @@ def manager_world(on_built=lambda packs: None) -> None:
         {"name": "4x UltraSharp", "type": "upscale", "base": "upscale", "save_path": "default", "filename": "4x-UltraSharp.pth",
          "url": "https://example.com/4x.pth", "size": "67MB", "description": "An upscaler"}]}))
     remote = {"on": False}
+    ts = {"state": "off"}  # the page's Tailscale node: asks to be signed in, then runs
     state = {"running": False, "ok": None, "started": None, "finished": None, "step": None, "task": None, "log": []}
 
     class Builder(BaseHTTPRequestHandler):
@@ -55,6 +56,15 @@ def manager_world(on_built=lambda packs: None) -> None:
             if self.path == "/remote":
                 remote["on"] = json.loads(self.rfile.read(int(self.headers["content-length"])))["on"]
                 state.update(running=False, ok=True, step=None, task="remote", log=[])
+                self.send_response(202)
+                self.end_headers()
+                self.wfile.write(b"{}")
+                return
+            if self.path == "/tailscale":
+                on = json.loads(self.rfile.read(int(self.headers["content-length"])))["on"]
+                ts.clear()
+                ts.update({"state": "login", "login": "https://login.tailscale.com/a/e2e"} if on else {"state": "off"})
+                state.update(running=False, ok=True, step=None, task="tailscale", log=[])
                 self.send_response(202)
                 self.end_headers()
                 self.wfile.write(b"{}")
@@ -88,6 +98,14 @@ def manager_world(on_built=lambda packs: None) -> None:
             self.end_headers()
             if self.path.startswith("/remote"):
                 self.wfile.write(json.dumps({"on": remote["on"], "address": "http://shelfbox:8865" if remote["on"] else None}).encode())
+                return
+            if self.path.startswith("/tailscale"):
+                self.wfile.write(json.dumps(ts).encode())
+                if ts["state"] == "login":  # signed in once the page has shown the link a few times
+                    ts["seen"] = ts.get("seen", 0) + 1
+                    if ts["seen"] >= 2:
+                        ts.clear()
+                        ts.update(state="running", address="https://comfyshelf.tail-e2e.ts.net")
                 return
             if self.path.startswith("/import/find"):
                 self.wfile.write(json.dumps({"folders": ["/srv/ComfyUI", "/home/me/ComfyUI"]}).encode())

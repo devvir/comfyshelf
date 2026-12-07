@@ -4,6 +4,11 @@ import { devices, expect, test } from '@playwright/test';
 
 test.use({ ...devices['iPhone 13'], defaultBrowserType: 'chromium' });
 
+// a job left running by an earlier test opens the live preview, which covers most of a phone's screen: put away
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByLabel('Live preview'), () => page.getByRole('button', { name: 'Minimise preview' }).click());
+});
+
 test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press, the side panel', async ({ page }) => {
   await page.goto('/');
   const bar = page.getByRole('tablist', { name: 'Tabs' });

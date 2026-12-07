@@ -115,6 +115,7 @@ test('the other site', async ({ page }) => {
 });
 
 test('on a phone', async ({ page }) => {
+  await page.addLocatorHandler(page.getByLabel('Live preview'), () => page.getByRole('button', { name: 'Minimise preview' }).click());  // a job left running
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTitle('Cafe Style').click();
   const box = await page.getByRole('dialog', { name: 'Cafe Style' }).boundingBox();

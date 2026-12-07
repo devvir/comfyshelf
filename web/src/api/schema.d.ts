@@ -159,6 +159,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/access/tailscale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tailscale
+         * @description The page's Tailscale node: off, starting, login (the link to sign this machine in), no-https (certificates off
+         *     for the tailnet), running (its https address), or unavailable (no builder: development).
+         */
+        get: operations["tailscale_api_access_tailscale_get"];
+        /**
+         * Set Tailscale
+         * @description Tailscale on or off (the builder runs ./shelf tailscale). Your tailnet's devices reach the page: root needs a
+         *     password first.
+         */
+        put: operations["set_tailscale_api_access_tailscale_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/aliases": {
         parameters: {
             query?: never;
@@ -1708,6 +1734,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State
+         * @description The key a device needs to turn them on, whether root allows them, this user's events and devices.
+         */
+        get: operations["state_api_notify_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notify/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add
+         * @description This device: notifications on (what its browser's PushManager gave).
+         */
+        post: operations["add_api_notify_devices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notify/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove */
+        delete: operations["remove_api_notify_devices__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notify/events/{event}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose */
+        put: operations["choose_api_notify_events__event__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notify/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test
+         * @description A notification to each of your devices.
+         */
+        post: operations["test_api_notify_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prefs": {
         parameters: {
             query?: never;
@@ -2819,6 +2939,17 @@ export interface components {
             /** Destroyed */
             destroyed: number;
         };
+        /** DeviceIn */
+        DeviceIn: {
+            /** Endpoint */
+            endpoint: string;
+            keys: components["schemas"]["Keys"];
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+        };
         /** DownloadIn */
         DownloadIn: {
             /** Filename */
@@ -2979,6 +3110,11 @@ export interface components {
             step: "face" | "textures" | "upscale";
             /** Upscalers */
             upscalers?: string[] | null;
+        };
+        /** EventIn */
+        EventIn: {
+            /** On */
+            on: boolean;
         };
         /** ExploreCard */
         ExploreCard: {
@@ -3740,6 +3876,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Keys */
+        Keys: {
+            /** Auth */
+            auth: string;
+            /** P256Dh */
+            p256dh: string;
+        };
         /** KindFiles */
         KindFiles: {
             /** Files */
@@ -4101,6 +4244,44 @@ export interface components {
              * @default
              */
             note?: string;
+        };
+        /** NotifyDevice */
+        NotifyDevice: {
+            /** At */
+            at: number | null;
+            /** Endpoint */
+            endpoint: string;
+            /** Id */
+            id: number;
+            /** Last Ok */
+            last_ok: number | null;
+            /** Name */
+            name: string;
+        };
+        /** NotifyEvent */
+        NotifyEvent: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** On */
+            on: boolean;
+        };
+        /** NotifyState */
+        NotifyState: {
+            /** Allowed */
+            allowed: boolean;
+            /** Devices */
+            devices: components["schemas"]["NotifyDevice"][];
+            /** Events */
+            events: components["schemas"]["NotifyEvent"][];
+            /** Key */
+            key: string;
+        };
+        /** NotifyTest */
+        NotifyTest: {
+            /** Devices */
+            devices: number;
         };
         /** OfferIn */
         OfferIn: {
@@ -4728,6 +4909,23 @@ export interface components {
             /** Stopped */
             stopped: string | null;
         };
+        /** Tailscale */
+        Tailscale: {
+            /** Address */
+            address?: string | null;
+            /** Login */
+            login?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "off" | "starting" | "login" | "no-https" | "running" | "unavailable";
+        };
+        /** TailscaleIn */
+        TailscaleIn: {
+            /** On */
+            on: boolean;
+        };
         /**
          * TaskDetail
          * @description The side panel's view of a ComfyUI job.
@@ -5219,6 +5417,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    tailscale_api_access_tailscale_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tailscale"];
+                };
+            };
+        };
+    };
+    set_tailscale_api_access_tailscale_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TailscaleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8101,6 +8352,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    state_api_notify_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyState"];
+                };
+            };
+        };
+    };
+    add_api_notify_devices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_notify_devices__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_api_notify_events__event__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_api_notify_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyTest"];
                 };
             };
         };

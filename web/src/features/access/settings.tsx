@@ -9,7 +9,7 @@ import type { SettingsPageDef } from '../../app/settingsPages';
 import { ask, Button, Code, Dropdown, FormRow, FormSection, Hint, NumberField, Table, Tag, TextField, toast, Toggle } from '../../ui';
 import { useAccess } from './AccessGate';
 
-const refresh = () => { for (const k of ['access', 'reach', 'build', 'users', 'profiles', 'prefs']) queryClient.invalidateQueries({ queryKey: [k] }); };
+const refresh = () => { for (const k of ['access', 'reach', 'tailscale', 'build', 'users', 'profiles', 'prefs']) queryClient.invalidateQueries({ queryKey: [k] }); };
 const LEVELS = [{ value: 'local', label: 'This machine only' }, { value: 'lan', label: 'The local network' }, { value: 'everywhere', label: 'Everywhere' }];
 
 function Password({ has, root }: { has: boolean; root: boolean }) {
@@ -74,6 +74,32 @@ function Reach({ has }: { has: boolean }) {
   </>;
 }
 
+/** The page on your Tailscale network, over HTTPS (root): installing the app and notifications need it. */
+function Tailscale({ has }: { has: boolean }) {
+  const { data } = useQuery({ queryKey: ['tailscale'], queryFn: () => ok(client.GET('/api/access/tailscale')), refetchInterval: 4000 });
+  const { data: build } = useBuild();
+  const busy = !!build?.running && build.task === 'tailscale';
+  if (!data || data.state === 'unavailable') return null;
+  const turn = async (on: boolean) => {
+    try { await ok(client.PUT('/api/access/tailscale', { body: { on } })); } catch (e) { toast(errorText(e)); }
+    setTimeout(() => queryClient.invalidateQueries({ queryKey: ['tailscale'] }), 3000);
+  };
+  const on = data.state !== 'off';
+  return <FormSection title="Tailscale" labelWidth={200}>
+    <FormRow label="On your tailnet" hint={busy ? 'Applying...' : 'HTTPS for your devices on Tailscale: needed to install the app and for notifications'}>
+      <Toggle label="Tailscale" checked={on} disabled={busy || (!on && !has)} onChange={turn} /></FormRow>
+    {!has && !on && <FormRow label=""><Hint>Other devices need root to have a password.</Hint></FormRow>}
+    {data.state === 'starting' && <FormRow label="State"><Hint>Starting...</Hint></FormRow>}
+    {data.state === 'login' && data.login && <FormRow label="Sign in"><Group gap="sm">
+      <Button tone="primary" onClick={() => window.open(data.login!, '_blank', 'noopener')}>Sign this machine in to Tailscale</Button>
+    </Group></FormRow>}
+    {data.state === 'no-https' && <FormRow label="HTTPS"><Hint>
+      Turn on HTTPS Certificates on the DNS page of Tailscale's admin console (login.tailscale.com/admin/dns).
+    </Hint></FormRow>}
+    {data.state === 'running' && data.address && <FormRow label="Address"><Code>{data.address}</Code></FormRow>}
+  </FormSection>;
+}
+
 function AccessPage() {
   const { data } = useAccess();
   if (!data || !data.user) return null;
@@ -81,6 +107,7 @@ function AccessPage() {
   return <>
     {data.user.role !== 'guest' && <Password has={root ? data.protected : true} root={root} />}
     {root && <Reach has={data.protected} />}
+    {root && <Tailscale has={data.protected} />}
     {(data.protected || !root) && <FormSection title="This browser" labelWidth={200}><FormRow label={`Signed in as ${data.user.name}`}>
       <Button onClick={async () => { await ok(client.POST('/api/access/sign-out')); await queryClient.invalidateQueries(); }}>Sign out</Button>
     </FormRow></FormSection>}

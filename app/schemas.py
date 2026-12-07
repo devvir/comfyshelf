@@ -1170,3 +1170,34 @@ class Attributes(Out):
 
 class Defined(Out):
     id: str
+
+
+class NotifyEvent(Out):
+    id: str
+    label: str
+    on: bool
+
+
+class NotifyDevice(Out):
+    id: int
+    name: str
+    endpoint: str            # its address at its push service: the page tells which one is this device
+    at: float | None
+    last_ok: float | None    # the last notification delivered
+
+
+class NotifyState(Out):
+    key: str                 # the install's public key (PushManager.subscribe's applicationServerKey)
+    allowed: bool            # root allows notifications through push services
+    events: list[NotifyEvent]
+    devices: list[NotifyDevice]
+
+
+class NotifyTest(Out):
+    devices: int
+
+
+class Tailscale(Out):
+    state: Literal["off", "starting", "login", "no-https", "running", "unavailable"]
+    login: str | None = None     # the link that signs this machine in to Tailscale
+    address: str | None = None   # the page's https address on the tailnet

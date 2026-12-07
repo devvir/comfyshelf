@@ -303,9 +303,19 @@ class Access(Page):  # drawn by its own page (web/src/features/access), not the 
     guest: Guest = section(Guest, "Guest")
 
 
+class Push(Section):
+    on: Bool = S(True, "Push services", "bool", "notifications reach devices through their browser's push service")
+
+
+class Notify(Page):  # drawn by its own page (web/src/features/notify), not the generic one
+    model_config = page("Notifications", "bell", "none")
+    push: Push = section(Push, "Push")
+
+
 class Prefs(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     access: Access = Field(default_factory=Access)
+    notify: Notify = Field(default_factory=Notify)
     comfy: Comfy = Field(default_factory=Comfy)
     library: Library = Field(default_factory=Library)
     gallery: Gallery = Field(default_factory=Gallery)

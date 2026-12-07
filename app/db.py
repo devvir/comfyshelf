@@ -194,6 +194,8 @@ CREATE TABLE IF NOT EXISTS model_info (   -- what a model site said about a file
 );
 """
 SCHEMA += storage.TABLE + defined.TABLE  # attributes people give, and those root defines (app/attributes)
+from . import notify as _notify  # noqa: E402 - its tables (it reads the database only when it runs)
+SCHEMA += _notify.TABLE  # devices with notifications on, and each user's events
 
 DEFAULT_ALIASES = [
     ("lora", "dmd2_sdxl_4step_lora", "dmd2"),
@@ -410,9 +412,15 @@ def _m14_attribute_off(c: sqlite3.Connection) -> None:
     c.executescript(defined.TABLE)
 
 
+def _m15_notifications(c: sqlite3.Connection) -> None:
+    """Devices that turned notifications on, and the events each user changed (notify.py)."""
+    from . import notify
+    c.executescript(notify.TABLE)
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
-              _m13_collections, _m14_attribute_off]
+              _m13_collections, _m14_attribute_off, _m15_notifications]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

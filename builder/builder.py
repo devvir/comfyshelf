@@ -3,7 +3,8 @@ comfyui.txt, packs.txt) and restarts it; GET /status says how that went, with it
 What a successful build used is copied to DATA_DIR/engine/built/: what the engine runs now.
 
 POST /engine/start|stop|restart does that to the engine. GET /remote says whether other devices can reach the page;
-POST /remote {on} changes it (./shelf remote on|off: WEB_HOST, and the page restarted).
+POST /remote {on} changes it (./shelf remote on|off: WEB_HOST, and the page restarted). GET /tailscale says how
+the page's Tailscale node is (off, signing in, running at an address); POST /tailscale {on} starts or stops it.
 
 It also brings in a ComfyUI install (the Manager's Import): GET /import?folder= says what that would do, POST /import
 does it. Both run ./shelf import on this machine itself (in a container that sees its whole disk, as you), so paths
@@ -127,6 +128,38 @@ def set_remote(on: bool) -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
+def tailscale_state() -> dict:
+    """Tailscale's node for the page (./shelf tailscale): off, starting, login (with the link to sign in), no-https
+    (HTTPS certificates off for the tailnet), or running (with the page's address)."""
+    p = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "comfyshelf-tailscale"], capture_output=True, text=True, env=ENV)
+    if p.stdout.strip() != "true":
+        return {"state": "off"}
+    p = subprocess.run(["docker", "exec", "comfyshelf-tailscale", "tailscale", "--socket=/tmp/tailscaled.sock", "status", "--json"],
+                       capture_output=True, text=True, timeout=20, env=ENV)
+    try:
+        j = json.loads(p.stdout)
+    except ValueError:
+        return {"state": "starting"}
+    st = j.get("BackendState")
+    if st == "NeedsLogin" and j.get("AuthURL"):
+        return {"state": "login", "login": j["AuthURL"]}
+    if st == "Running":
+        names = j.get("CertDomains") or []
+        return {"state": "running", "address": f"https://{names[0]}"} if names else {"state": "no-https"}
+    return {"state": "starting"}
+
+
+def set_tailscale(on: bool) -> None:
+    try:
+        state["step"] = "starting Tailscale" if on else "stopping Tailscale"
+        state["ok"] = stream(on_host("tailscale", "on" if on else "off"))
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 def folder_ok(f: str) -> bool:
     return f.startswith("/") and "\0" not in f and "\n" not in f and not re.search(r"(^|/)\.\.(/|$)", f)
 
@@ -171,6 +204,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, check(folder))
         if url.path == "/remote":
             return self._json(200, remote_state())
+        if url.path == "/tailscale":
+            return self._json(200, tailscale_state())
         if url.path != "/status":
             return self._json(404, {"error": "not found"})
         with lock:
@@ -200,6 +235,13 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self._json(400, {"error": "{on: true|false}"})
             return self._start("remote", set_remote, on)
+        if self.path == "/tailscale":
+            n = int(self.headers.get("content-length") or 0)
+            try:
+                on = bool(json.loads(self.rfile.read(n) or b"{}").get("on"))
+            except ValueError:
+                return self._json(400, {"error": "{on: true|false}"})
+            return self._start("tailscale", set_tailscale, on)
         if self.path == "/import":
             n = int(self.headers.get("content-length") or 0)
             try:

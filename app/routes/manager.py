@@ -215,12 +215,12 @@ def _token(url: str) -> str | None:
 @router.post("/api/manager/downloads", response_model=S.ModelDownload)
 def download(body: DownloadIn):
     d = _m(lambda: manager.start_download(body.url, body.folder, body.filename, _token(body.url)))
-    return vars(d)
+    return manager.shown(d)
 
 
 @router.get("/api/manager/downloads", response_model=list[S.ModelDownload])
 def downloads():
-    return [vars(d) for d in sorted(manager.downloads.values(), key=lambda d: -d.started)]
+    return [manager.shown(d) for d in sorted(manager.downloads.values(), key=lambda d: -d.started)]
 
 
 @router.delete("/api/manager/downloads/{did}", response_model=S.Ok)

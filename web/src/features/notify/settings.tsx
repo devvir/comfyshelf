@@ -1,0 +1,114 @@
+// Settings > App and notifications: installing the app on this device, notifications on this device, what each
+// user is told about, their devices, and root's switch for push services (app/notify.py).
+import { useEffect, useState } from 'react';
+import { Group, Text } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
+import { client, errorText, ok } from '../../api/client';
+import { queryClient, usePrefs } from '../../api/queries';
+import type { SettingsPageDef } from '../../app/settingsPages';
+import { Button, FormRow, FormSection, Hint, Table, Tag, toast, Toggle } from '../../ui';
+import { useAccess } from '../access/AccessGate';
+import { canInstall, canPush, install, installed, ios, myEndpoint, onOffer, secure, turnOff, turnOn } from './device';
+
+const KEY = ['notify'];
+const useNotify = () => useQuery({ queryKey: KEY, queryFn: () => ok(client.GET('/api/notify')) });
+const again = () => queryClient.invalidateQueries({ queryKey: KEY });
+const when = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : 'not yet');
+const NEEDS_HTTPS = 'Needs HTTPS. Use the address Tailscale gives (Settings > Access).';
+
+function InstallRow() {
+  const [, redraw] = useState(0);
+  useEffect(() => onOffer(() => redraw(n => n + 1)), []);
+  const go = async () => { if (await install()) toast('ComfyShelf installed'); };
+  return <FormRow label="App">
+    {installed() ? <Text size="sm">Installed</Text>
+      : canInstall() ? <Button tone="primary" onClick={go}>Install</Button>
+        : !secure() ? <Hint>{NEEDS_HTTPS}</Hint>
+          : ios() ? <Hint>In Safari: Share, then Add to Home Screen</Hint>
+            : <Hint>From the browser's menu: Install ComfyShelf</Hint>}
+  </FormRow>;
+}
+
+function ThisDevice() {
+  const { data } = useNotify();
+  const [mine, setMine] = useState<string | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  useEffect(() => { void myEndpoint().then(setMine); }, [data]);
+  const here = data?.devices.find(d => d.endpoint === mine);
+  const flip = async (on: boolean) => {
+    setBusy(true); setErr('');
+    try {
+      if (on) { const why = await turnOn(data!.key); if (why) setErr(why); } else await turnOff(here?.id);
+      setMine(await myEndpoint()); await again();
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
+  const blocked = !canPush() ? (secure() ? 'This browser cannot show notifications from ComfyShelf.' : NEEDS_HTTPS)
+    : ios() && !installed() ? 'On an iPhone or iPad, install the app first.'
+      : data && !data.allowed ? 'Root has turned notifications off.' : null;
+  return <FormSection title="This device" labelWidth={200}>
+    <InstallRow />
+    <FormRow label="Notifications" hint={err || undefined}>
+      {blocked ? <Hint>{blocked}</Hint> : <Group gap="sm">
+        <Toggle label="Notifications on this device" checked={!!here} disabled={!data || busy} onChange={flip} />
+        {!!data?.devices.length && <Button size="compact-sm" onClick={async () => {
+          try { const r = await ok(client.POST('/api/notify/test')); toast(`Sent to ${r.devices} device${r.devices === 1 ? '' : 's'}`); } catch (e) { toast(errorText(e)); }
+        }}>Send a test</Button>}
+      </Group>}
+    </FormRow>
+  </FormSection>;
+}
+
+function Events() {
+  const { data } = useNotify();
+  if (!data) return null;
+  const set = async (event: string, on: boolean) => {
+    try { await ok(client.PUT('/api/notify/events/{event}', { params: { path: { event } }, body: { on } })); await again(); } catch (e) { toast(errorText(e)); }
+  };
+  return <FormSection title="Notify me about" labelWidth={200}>
+    {data.events.map(e => <FormRow key={e.id} label={e.label}>
+      <Toggle label={e.label} checked={e.on} onChange={v => set(e.id, v)} /></FormRow>)}
+  </FormSection>;
+}
+
+function Devices() {
+  const { data } = useNotify();
+  const [mine, setMine] = useState<string | null>(null);
+  useEffect(() => { void myEndpoint().then(setMine); }, [data]);
+  if (!data?.devices.length) return null;
+  const remove = async (id: number, endpoint: string) => {
+    try { if (endpoint === mine) await turnOff(id); else await ok(client.DELETE('/api/notify/devices/{id}', { params: { path: { id } } })); await again(); }
+    catch (e) { toast(errorText(e)); }
+  };
+  return <FormSection title="Your devices"><FormRow full><Table>
+    <thead><tr><th>Device</th><th>Last notified</th><th></th></tr></thead>
+    <tbody>{data.devices.map(d => <tr key={d.id}>
+      <td>{d.name}{d.endpoint === mine && <Tag>this one</Tag>}</td>
+      <td><Text size="sm" c="dimmed">{when(d.last_ok)}</Text></td>
+      <td><Button size="compact-xs" tone="danger" onClick={() => remove(d.id, d.endpoint)}>Remove</Button></td>
+    </tr>)}</tbody>
+  </Table></FormRow></FormSection>;
+}
+
+/** root: notifications through the browsers' push services, for everyone. */
+function Push() {
+  const prefs = usePrefs();
+  const on = prefs.data?.find(p => p.key === 'notify.push.on')?.value !== false;
+  const put = async (value: boolean) => {
+    try { await ok(client.PUT('/api/prefs', { body: { key: 'notify.push.on', value } })); queryClient.invalidateQueries({ queryKey: ['prefs'] }); await again(); }
+    catch (e) { toast(errorText(e)); }
+  };
+  return <FormSection title="For everyone" labelWidth={200}>
+    <FormRow label="Push services" hint="Google, Apple or Mozilla deliver them, encrypted">
+      <Toggle label="Notifications through push services" checked={on} onChange={put} /></FormRow>
+  </FormSection>;
+}
+
+function NotifyPage() {
+  const { data } = useAccess();
+  if (!data?.user) return null;
+  if (data.user.role === 'guest') return <FormSection title="This device" labelWidth={200}><InstallRow /></FormSection>;
+  return <><ThisDevice /><Events /><Devices />{data.user.role === 'root' && <Push />}</>;
+}
+
+export const settingsPages: SettingsPageDef[] = [
+  { key: 'notify', label: 'App and notifications', icon: 'bell', order: 3, View: NotifyPage },
+];

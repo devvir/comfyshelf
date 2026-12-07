@@ -1015,6 +1015,8 @@ def test_reach_through_a_tunnel(monkeypatch):
     ip = access.client_ip
     assert ip({"x-real-ip": "127.0.0.1", "x-forwarded-for": "10.0.0.5, 8.8.4.4"}, "127.0.0.1") == "8.8.4.4"  # the tunnel's word, not the visitor's
     assert ip({"x-real-ip": "192.168.0.7"}, "127.0.0.1") == "192.168.0.7" and ip({}, "testclient") == "testclient"
+    assert ip({"x-real-ip": "203.0.113.9", "x-forwarded-for": "192.168.0.7"}, "127.0.0.1") == "203.0.113.9"  # no tunnel: a visitor's own claim is not believed
+    assert access.from_here("100.101.102.103") and access.from_here("fd7a:115c:a1e0::1") and not access.from_here("100.128.0.1")  # a tailnet: your devices
     for lv, public, lan, name in (("local", False, True, True), ("lan", False, True, False), ("everywhere", True, True, True)):
         monkeypatch.setattr(access, "level", lambda lv=lv: lv)
         assert (access.reachable("8.8.4.4"), access.reachable("192.168.0.7"), access.reachable("testclient")) == (public, lan, name)
@@ -1581,3 +1583,147 @@ def test_modules_installed_by_root():
         assert c.delete("/api/attributes/modules/core_stars").status_code == 404  # the app's own: off at most
         assert {"age", "colour"}.isdisjoint(a["id"] for a in c.get("/api/attributes").json()["attributes"])
         db.connect().execute("DELETE FROM attribute_values WHERE attr IN ('age', 'sex', 'colour')"); db.connect().commit()
+
+
+def test_notifications(monkeypatch):
+    """Devices turn notifications on; a job, the queue running empty and a download tell those who want to know,
+    in the job's space only; a device the push service forgot is dropped; root can turn them all off."""
+    import base64
+    import app.web as web
+    import pywebpush
+    from app import jobqueue, notify, users as U
+
+    got: list = []
+
+    class Gone:
+        status_code = 410
+
+    def fake(info, data, **kw):
+        got.append((info["endpoint"].rsplit("/", 1)[-1], json.loads(data)))
+        if info["endpoint"].endswith("/gone"):
+            raise pywebpush.WebPushException("gone", response=Gone())
+    monkeypatch.setattr(pywebpush, "webpush", fake)
+
+    def arrived(n):
+        for _ in range(200):
+            if len(got) >= n:
+                time.sleep(0.05)
+                return
+            time.sleep(0.02)
+
+    def queued(profile, state="waiting"):
+        pid = f"n-{time.time_ns()}"
+        con.execute("INSERT INTO queue (id, position, state, graph, created_at, profile) VALUES (?, 0, ?, '{}', ?, ?)", (pid, state, time.time(), profile))
+        return pid
+
+    def ends(pid, state="done"):
+        jobqueue._finish(con, pid, state, None if state == "done" else "Out of memory\nmore")
+        con.commit()
+
+    def job(profile, state="done"):
+        ends(queued(profile, "running"), state)
+
+    with TestClient(web.app) as c:
+        con = db.connect()
+        con.execute("UPDATE queue SET state = 'cancelled' WHERE state IN ('waiting', 'running')"); con.commit()
+        s = c.get("/api/notify").json()
+        assert len(base64.urlsafe_b64decode(s["key"] + "==")) == 65 and s["allowed"]
+        assert {e["id"]: e["on"] for e in s["events"]} == {"job_done": False, "queue_done": True, "job_failed": True, "download_done": True, "engine_stopped": True}
+        keys = {"p256dh": "k", "auth": "a"}
+        assert c.post("/api/notify/devices", json={"endpoint": "http://push.example/x", "keys": keys}).status_code == 400
+        assert c.post("/api/notify/devices", json={"endpoint": "https://push.example/root", "keys": keys, "name": "Chrome on Linux"}).status_code == 200
+        assert c.put("/api/notify/events/job_done", json={"on": True}).status_code == 200
+        assert c.put("/api/notify/events/nope", json={"on": True}).status_code == 404
+        alice, _ = U.create_user(con, "notify-alice")
+        notify.add_device(con, alice["id"], "https://push.example/alice", "k", "a", "phone")
+        notify.add_device(con, alice["id"], "https://push.example/gone", "k", "a", "old phone")
+        notify.choose(con, alice["id"], "job_done", True)
+
+        job(U.ROOT_PROFILE)  # root's space: root hears, alice does not
+        arrived(1)
+        assert [(d, m["event"], m["title"]) for d, m in got] == [("root", "job_done", "Job done")]
+        got.clear()
+        job(U.own_profile(con, alice)["id"], "failed")  # alice's: alice's two devices; the gone one is dropped
+        arrived(2)
+        assert sorted(d for d, _ in got) == ["alice", "gone"] and all(m["event"] == "job_failed" and "Out of memory" in m["body"] and "more" not in m["body"] for _, m in got)
+        assert [d["name"] for d in notify.devices(con, alice["id"])] == ["phone"]
+        got.clear()
+        assert c.put("/api/notify/events/job_done", json={"on": False}).status_code == 200
+        one, two = queued(U.ROOT_PROFILE, "running"), queued(U.ROOT_PROFILE)
+        ends(one)
+        time.sleep(0.1)
+        assert got == []  # one still waits
+        ends(two)  # two in one run: the queue ran empty
+        arrived(1)
+        assert [(d, m["event"], m["body"]) for d, m in got] == [("root", "queue_done", "2 jobs done.")]
+        got.clear()
+        notify.download_ended(alice["id"], "model.safetensors", "done", None)
+        arrived(1)
+        assert [(d, m["body"]) for d, m in got] == [("alice", "model.safetensors")]
+        got.clear()
+        assert c.post("/api/notify/test").json() == {"devices": 1}
+        arrived(1)
+        assert got[0][1]["event"] == "test"
+        got.clear()
+        prefs.put("notify.push.on", False)  # root's switch: nothing goes out
+        job(U.ROOT_PROFILE)
+        assert notify.test(con, alice["id"]) == 0 and c.post("/api/notify/devices", json={"endpoint": "https://push.example/b", "keys": keys}).status_code == 403
+        time.sleep(0.2)
+        assert got == []
+        prefs.put("notify.push.on", True)
+        root_dev = c.get("/api/notify").json()["devices"][0]
+        assert root_dev["name"] == "Chrome on Linux" and root_dev["last_ok"]
+        assert c.delete(f"/api/notify/devices/{root_dev['id']}").status_code == 200 and c.get("/api/notify").json()["devices"] == []
+
+
+def test_engine_stopping_is_told_once():
+    from app.notify import EngineWatch
+    w = EngineWatch()
+    assert not w.check(False, False)  # never answered (starting): nothing
+    assert [w.check(a, p) for a, p in ((True, False), (False, False), (False, False), (False, False), (False, False))] == [False, False, False, True, False]
+    assert [w.check(a, p) for a, p in ((True, False), (False, True), (False, True), (False, True), (False, False))] == [False] * 5  # a planned stop
+
+
+def test_a_push_is_encrypted_for_the_device_and_signed_by_this_install():
+    """What a push service receives: the message encrypted for that device alone (it decrypts with its own key) and
+    a signature it checks against this install's public key."""
+    import base64
+    import http.server
+    import threading
+    import http_ece
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from app import notify
+
+    b64 = lambda b: base64.urlsafe_b64encode(b).decode().rstrip("=")  # noqa: E731
+    unb64 = lambda s: base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))  # noqa: E731
+    browser, secret = ec.generate_private_key(ec.SECP256R1()), os.urandom(16)
+    pub = browser.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    got = {}
+
+    class PushService(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            got["headers"], got["body"] = {k.lower(): v for k, v in self.headers.items()}, self.rfile.read(int(self.headers["content-length"]))
+            self.send_response(201); self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), PushService)
+    threading.Thread(target=srv.handle_request, daemon=True).start()
+    with TestClient(__import__("app.web", fromlist=["app"]).app):
+        notify._send({"id": 0, "endpoint": f"http://127.0.0.1:{srv.server_port}/push/abc", "p256dh": b64(pub), "auth": b64(secret),
+                      "site": "comfyshelf.tail1a2b.ts.net"},
+                     {"title": "Job done", "body": "a red fox"})
+    plain = http_ece.decrypt(got["body"], private_key=browser, auth_secret=secret, version="aes128gcm")
+    assert json.loads(plain) == {"title": "Job done", "body": "a red fox"}
+    auth = got["headers"]["authorization"]  # vapid t=<JWT>, k=<this install's public key>
+    token, key = auth.split("t=")[1].split(",")[0], auth.split("k=")[1]
+    assert key == notify.public_key()
+    head, claims, sig = token.split(".")
+    assert json.loads(unb64(claims))["aud"] == f"http://127.0.0.1:{srv.server_port}" and json.loads(unb64(claims))["sub"] == "https://comfyshelf.tail1a2b.ts.net"
+    assert notify.sender("localhost:8865") == "https://localhost" and notify.sender("192.168.1.5:8865") == "https://192.168.1.5" and notify.sender("") == "https://localhost"
+    signer = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), unb64(key))
+    raw = unb64(sig)
+    from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+    signer.verify(encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big")), f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256()))

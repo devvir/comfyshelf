@@ -152,6 +152,8 @@ def _finish(c, pid: str, state: str, error: str | None = None) -> None:
     c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, error, now, pid))
     c.execute("DELETE FROM queue WHERE state IN ('done','failed','cancelled') AND id NOT IN "
               "(SELECT id FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?)", (KEEP_FINISHED,))
+    from . import notify
+    notify.job_ended(c, pid, state, error)
 
 
 def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None] | None:

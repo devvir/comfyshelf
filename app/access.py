@@ -91,21 +91,33 @@ def level() -> str:
         return "local"
 
 
+def _loopback(ip: str | None) -> bool:
+    try:
+        return ipaddress.ip_address((ip or "").split("%")[0]).is_loopback
+    except ValueError:
+        return False
+
+
 def client_ip(headers, peer: str | None) -> str:
-    """The address a request came from. Through a tunnel on this machine (ngrok) nginx sees this machine itself;
-    the tunnel names the real visitor in X-Forwarded-For, the last entry being the one it added (earlier ones
-    are the visitor's own claim). Otherwise what nginx saw (X-Real-IP), else the peer's."""
+    """The address a request came from: what nginx saw (X-Real-IP), else the peer's. A tunnel on this machine
+    (ngrok, Tailscale) reaches nginx from this machine itself and names the real visitor in X-Forwarded-For, the
+    last entry being the one it added (earlier ones are the visitor's own claim). Only then is that entry believed:
+    from anywhere else, X-Forwarded-For is whatever the visitor wrote."""
+    seen = headers.get("x-real-ip") or peer or "127.0.0.1"
     forwarded = [a.strip() for a in (headers.get("x-forwarded-for") or "").split(",") if a.strip()]
-    return forwarded[-1] if forwarded else headers.get("x-real-ip") or peer or "127.0.0.1"
+    return forwarded[-1] if forwarded and _loopback(seen) else seen
+
+
+TAILNET = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))  # Tailscale's addresses
 
 
 def from_here(ip: str) -> bool:
-    """A local-network or loopback address."""
+    """A local-network or loopback address, or a device on your tailnet (Tailscale): your own devices."""
     try:
         a = ipaddress.ip_address(ip.split("%")[0])
     except ValueError:
         return False
-    return a.is_private or a.is_loopback or a.is_link_local
+    return a.is_private or a.is_loopback or a.is_link_local or any(a in n for n in TAILNET)
 
 
 def reachable(ip: str) -> bool:

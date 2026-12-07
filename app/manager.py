@@ -315,6 +315,22 @@ def set_remote(on: bool) -> None:
         raise ManagerError(body.get("error") or f"the builder answered {code}")
 
 
+def tailscale() -> dict:
+    """The page's Tailscale node (the builder asks it): off, starting, login (a link), no-https, running (an address)."""
+    code, body = _builder("GET", "/tailscale", timeout=25)
+    if code >= 300 or body.get("state") not in ("off", "starting", "login", "no-https", "running"):
+        raise ManagerError("the builder does not know Tailscale (an older builder: ./shelf rebuilds it)")
+    return body
+
+
+def set_tailscale(on: bool) -> None:
+    code, body = _builder("POST", "/tailscale", {"on": on})
+    if code == 409:
+        raise ManagerError("the builder is busy: try again when it's done")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"the builder answered {code}")
+
+
 def local_packs() -> list[str]:
     """Your own packs: the folders in custom_nodes/ (mounted at LOCAL_NODES), built into the engine as they are."""
     root = Path(os.environ.get("LOCAL_NODES") or "/custom_nodes")
@@ -398,9 +414,15 @@ class Download:
     state: str = "queued"  # queued, downloading, done, failed, cancelled
     error: str | None = None
     started: float = field(default_factory=time.time)
+    user: int | None = None  # who started it: told when it ends (notify.py)
 
 
 downloads: dict[str, Download] = {}
+
+
+def shown(d: Download) -> dict:
+    """A download as the page lists it (who started it stays here: notify.py tells them)."""
+    return {k: v for k, v in vars(d).items() if k != "user"}
 _dl_lock = threading.Lock()
 _SAFE = re.compile(r"^[\w .()+,@=-]+$")
 
@@ -421,7 +443,9 @@ def start_download(url: str, folder: str, filename: str | None = None, token: st
     dest = _models_root().joinpath(*parts, name)
     if dest.exists():
         raise ManagerError(f"{'/'.join(parts)}/{name} is there already")
-    d = Download(uuid.uuid4().hex[:12], url, "/".join(parts), name)
+    from . import users
+    w = users.current()
+    d = Download(uuid.uuid4().hex[:12], url, "/".join(parts), name, user=w.user["id"] if w else None)
     with _dl_lock:
         if any(x.state in ("queued", "downloading") and x.folder == d.folder and x.filename == name for x in downloads.values()):
             raise ManagerError("being downloaded already")
@@ -459,6 +483,8 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         part.unlink(missing_ok=True)
         d.state, d.error = "failed", str(getattr(e, "reason", e))
+    from . import notify
+    notify.download_ended(d.user, d.filename, d.state, d.error)
 
 
 def cancel_download(did: str) -> None:

@@ -8,6 +8,8 @@
 #   ./shelf stop       stop it
 #   ./shelf password   remove the page's password (forgotten): the page asks for a new one
 #   ./shelf remote on|off   let other devices reach the page, or this machine only (or the page's settings)
+#   ./shelf tailscale on|off|status   the page on your Tailscale network, over HTTPS (or Settings > Access):
+#                      installing the app and notifications need HTTPS
 #   ./shelf restart    stop and start it
 #   ./shelf status     what's running
 #   ./shelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
@@ -311,6 +313,52 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
 }
 
 
+# ---------------------------------------------------------------- Tailscale: the page over HTTPS on your tailnet
+TS="docker exec comfyshelf-tailscale tailscale --socket=/tmp/tailscaled.sock"
+
+ts_state() {  # off | starting | login URL | no-https | running ADDRESS
+  docker inspect -f '{{.State.Running}}' comfyshelf-tailscale 2>/dev/null | grep -q true || { echo off; return; }
+  j=$($TS status --json 2>/dev/null | tr -d '\n') || { echo starting; return; }
+  st=$(printf '%s' "$j" | sed -n 's/.*"BackendState": *"\([A-Za-z]*\)".*/\1/p')
+  url=$(printf '%s' "$j" | sed -n 's/.*"AuthURL": *"\([^"]*\)".*/\1/p')
+  case $st in
+    NeedsLogin) [ -n "$url" ] && echo "login $url" || echo starting ;;
+    Running)
+      name=$(printf '%s' "$j" | sed -n 's/.*"CertDomains": *\[ *"\([^"]*\)".*/\1/p')
+      [ -n "$name" ] && echo "running https://$name" || echo no-https ;;
+    *) echo starting ;;
+  esac
+}
+
+ts_say() {
+  case $1 in
+    off) say "Tailscale is off." ;;
+    starting) say "Tailscale is starting." ;;
+    login) say "Sign this machine in to Tailscale: $2" ;;
+    no-https) say "Tailscale runs, but HTTPS certificates are off for your tailnet. Turn them on at https://login.tailscale.com/admin/dns (HTTPS Certificates), then run ./shelf tailscale status." ;;
+    running) say "On your tailnet: $2" ;;
+  esac
+}
+
+tailscale_on() {
+  mkdir -p .shelf/tailscale/state .shelf/tailscale/config
+  printf '{"TCP":{"443":{"HTTPS":true}},"Web":{"${TS_CERT_DOMAIN}:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:%s"}}}}}\n' \
+    "$(port PORT)" > .shelf/tailscale/config/serve.json
+  setenv COMPOSE_PROFILES tailscale
+  dc up -d --no-deps tailscale
+  i=0
+  while [ $i -lt 30 ]; do  # until it is signed in, or asks to be
+    s=$(ts_state); case $s in starting) sleep 1; i=$((i + 1)) ;; *) break ;; esac
+  done
+  ts_say $s
+}
+
+tailscale_off() {
+  setenv COMPOSE_PROFILES ""
+  docker rm -f comfyshelf-tailscale > /dev/null 2>&1 || true
+  say "Tailscale is off. Its sign-in is kept for the next time."
+}
+
 cmd=${1:-up}
 if [ $# -gt 0 ]; then shift; fi   # what follows the command: its arguments
 case "$cmd" in
@@ -320,6 +368,7 @@ case "$cmd" in
   update) git pull --ff-only && up "$@" ;;
   remote) case $1 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
           dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")." ;;
+  tailscale) case ${1:-status} in on) setup; tailscale_on ;; off) tailscale_off ;; status) ts_say $(ts_state) ;; *) die "./shelf tailscale on|off|status" ;; esac ;;
   password) dc exec api python -m app password --clear && say "The page's password is removed: the page asks for a new one." ;;
   stop|down) dc down ;;
   restart) dc down && up ;;

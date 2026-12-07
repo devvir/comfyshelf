@@ -1737,6 +1737,28 @@
     "title": "Destroyed",
     "type": "object"
    },
+   "DeviceIn": {
+    "properties": {
+     "endpoint": {
+      "title": "Endpoint",
+      "type": "string"
+     },
+     "keys": {
+      "$ref": "#/components/schemas/Keys"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "endpoint",
+     "keys"
+    ],
+    "title": "DeviceIn",
+    "type": "object"
+   },
    "DownloadIn": {
     "properties": {
      "filename": {
@@ -2249,6 +2271,19 @@
      "add"
     ],
     "title": "EnhanceStep",
+    "type": "object"
+   },
+   "EventIn": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "EventIn",
     "type": "object"
    },
    "ExploreCard": {
@@ -4891,6 +4926,24 @@
     "title": "JobState",
     "type": "object"
    },
+   "Keys": {
+    "properties": {
+     "auth": {
+      "title": "Auth",
+      "type": "string"
+     },
+     "p256dh": {
+      "title": "P256Dh",
+      "type": "string"
+     }
+    },
+    "required": [
+     "p256dh",
+     "auth"
+    ],
+    "title": "Keys",
+    "type": "object"
+   },
    "KindFiles": {
     "additionalProperties": false,
     "properties": {
@@ -6110,6 +6163,127 @@
      "name"
     ],
     "title": "NoteIn",
+    "type": "object"
+   },
+   "NotifyDevice": {
+    "additionalProperties": false,
+    "properties": {
+     "at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "At"
+     },
+     "endpoint": {
+      "title": "Endpoint",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "last_ok": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Ok"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "endpoint",
+     "at",
+     "last_ok"
+    ],
+    "title": "NotifyDevice",
+    "type": "object"
+   },
+   "NotifyEvent": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "on"
+    ],
+    "title": "NotifyEvent",
+    "type": "object"
+   },
+   "NotifyState": {
+    "additionalProperties": false,
+    "properties": {
+     "allowed": {
+      "title": "Allowed",
+      "type": "boolean"
+     },
+     "devices": {
+      "items": {
+       "$ref": "#/components/schemas/NotifyDevice"
+      },
+      "title": "Devices",
+      "type": "array"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/NotifyEvent"
+      },
+      "title": "Events",
+      "type": "array"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "allowed",
+     "events",
+     "devices"
+    ],
+    "title": "NotifyState",
+    "type": "object"
+   },
+   "NotifyTest": {
+    "additionalProperties": false,
+    "properties": {
+     "devices": {
+      "title": "Devices",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "devices"
+    ],
+    "title": "NotifyTest",
     "type": "object"
    },
    "OfferIn": {
@@ -8152,6 +8326,63 @@
     "title": "Stopped",
     "type": "object"
    },
+   "Tailscale": {
+    "additionalProperties": false,
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "login": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Login"
+     },
+     "state": {
+      "enum": [
+       "off",
+       "starting",
+       "login",
+       "no-https",
+       "running",
+       "unavailable"
+      ],
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "state"
+    ],
+    "title": "Tailscale",
+    "type": "object"
+   },
+   "TailscaleIn": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "TailscaleIn",
+    "type": "object"
+   },
    "TaskDetail": {
     "additionalProperties": false,
     "description": "The side panel's view of a ComfyUI job.",
@@ -9233,6 +9464,62 @@
      }
     },
     "summary": "Sign Out"
+   }
+  },
+  "/api/access/tailscale": {
+   "get": {
+    "description": "The page's Tailscale node: off, starting, login (the link to sign this machine in), no-https (certificates off\nfor the tailnet), running (its https address), or unavailable (no builder: development).",
+    "operationId": "tailscale_api_access_tailscale_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Tailscale"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Tailscale"
+   },
+   "put": {
+    "description": "Tailscale on or off (the builder runs ./shelf tailscale). Your tailnet's devices reach the page: root needs a\npassword first.",
+    "operationId": "set_tailscale_api_access_tailscale_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TailscaleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Tailscale"
    }
   },
   "/api/aliases": {
@@ -13564,6 +13851,171 @@
      }
     },
     "summary": "Set Note"
+   }
+  },
+  "/api/notify": {
+   "get": {
+    "description": "The key a device needs to turn them on, whether root allows them, this user's events and devices.",
+    "operationId": "state_api_notify_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NotifyState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "State"
+   }
+  },
+  "/api/notify/devices": {
+   "post": {
+    "description": "This device: notifications on (what its browser's PushManager gave).",
+    "operationId": "add_api_notify_devices_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeviceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add"
+   }
+  },
+  "/api/notify/devices/{id}": {
+   "delete": {
+    "operationId": "remove_api_notify_devices__id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove"
+   }
+  },
+  "/api/notify/events/{event}": {
+   "put": {
+    "operationId": "choose_api_notify_events__event__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "event",
+      "required": true,
+      "schema": {
+       "title": "Event",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EventIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Choose"
+   }
+  },
+  "/api/notify/test": {
+   "post": {
+    "description": "A notification to each of your devices.",
+    "operationId": "test_api_notify_test_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NotifyTest"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Test"
    }
   },
   "/api/prefs": {

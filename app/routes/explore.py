@@ -235,13 +235,13 @@ def download(body: DownloadIn):
     except manager.ManagerError as e:
         raise HTTPException(400, str(e)) from None
     explore._base._have = (0.0, {})  # what is installed: looked at again
-    return vars(d)
+    return manager.shown(d)
 
 
 @router.get("/api/explore/downloads", response_model=list[S.ModelDownload])
 def downloads():
     _may()
-    return [vars(d) for d in sorted(manager.downloads.values(), key=lambda d: -d.started)]
+    return [manager.shown(d) for d in sorted(manager.downloads.values(), key=lambda d: -d.started)]
 
 
 @router.delete("/api/explore/downloads/{did}", response_model=S.Ok)

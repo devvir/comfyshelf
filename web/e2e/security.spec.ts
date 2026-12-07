@@ -12,6 +12,7 @@ test.afterAll(async ({ request }) => {  // whatever happened, the page open agai
 });
 
 test('root\'s password, other devices, a user with a space of their own, a shared space', async ({ page, browser }) => {
+  test.setTimeout(60_000);  // a long walk: password, reach, Tailscale, users, spaces
   const BEA = `Bea${Date.now() % 10000}`;  // a new user each run (the database stays)
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -22,6 +23,12 @@ test('root\'s password, other devices, a user with a space of their own, a share
   await settings.getByRole('button', { name: 'Set' }).click();
   await expect(page.getByText('Password saved')).toBeVisible();
   await expect(settings.getByLabel('Current password')).toBeVisible();  // still signed in here
+  const ts = settings.getByRole('switch', { name: 'Tailscale' });  // HTTPS on the tailnet: sign in once, then its address
+  await ts.click({ force: true });
+  await expect(settings.getByRole('button', { name: 'Sign this machine in to Tailscale' })).toBeVisible();
+  await expect(settings.getByText('https://comfyshelf.tail-e2e.ts.net')).toBeVisible({ timeout: 15_000 });
+  await ts.click({ force: true });
+  await expect(ts).not.toBeChecked({ timeout: 10_000 });
 
   const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const p2 = await other.newPage();
@@ -37,7 +44,7 @@ test('root\'s password, other devices, a user with a space of their own, a share
 
   await settings.getByLabel('Reach').click();  // other devices
   await page.getByRole('option', { name: 'The local network' }).click();
-  await expect(settings.getByText('http://shelfbox:8865')).toBeVisible({ timeout: 10_000 });
+  await expect(settings.getByText('http://shelfbox:8865')).toBeVisible({ timeout: 15_000 });
   await settings.getByLabel('Reach').click();
   await page.getByRole('option', { name: 'This machine only' }).click();
   await expect(settings.getByText('http://shelfbox:8865')).toBeHidden({ timeout: 10_000 });

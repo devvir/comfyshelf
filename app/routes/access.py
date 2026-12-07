@@ -108,7 +108,7 @@ def password(body: PasswordIn, response: Response):
     if u["pw_hash"] and not u["must_set"] and not (body.current is not None and users.check_hash(u["pw_hash"], body.current)):
         _slow()
         raise HTTPException(401, "the current password, first")
-    if body.password is None and access.level() != "local":
+    if body.password is None and (access.level() != "local" or _tailscale_on()):
         raise HTTPException(400, "The page is open to other devices: root needs a password.")
     try:
         users.set_password(c, u, body.password or None)
@@ -179,4 +179,43 @@ def set_reach(body: ReachIn):
         manager.set_remote(body.level != "local")
     except manager.ManagerError as e:
         raise HTTPException(400, str(e)) from None
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- Tailscale: the page over HTTPS on your tailnet
+def _tailscale() -> dict:
+    try:
+        return manager.tailscale()
+    except manager.ManagerError:
+        return {"state": "unavailable"}
+
+
+def _tailscale_on() -> bool:
+    return _tailscale().get("state") not in ("off", "unavailable")
+
+
+@router.get("/api/access/tailscale", response_model=S.Tailscale)
+def tailscale():
+    """The page's Tailscale node: off, starting, login (the link to sign this machine in), no-https (certificates off
+    for the tailnet), running (its https address), or unavailable (no builder: development)."""
+    root_only()
+    t = _tailscale()
+    return {"state": t.get("state", "unavailable"), "login": t.get("login"), "address": t.get("address")}
+
+
+class TailscaleIn(BaseModel):
+    on: bool
+
+
+@router.put("/api/access/tailscale", response_model=S.Ok)
+def set_tailscale(body: TailscaleIn):
+    """Tailscale on or off (the builder runs ./shelf tailscale). Your tailnet's devices reach the page: root needs a
+    password first."""
+    root_only()
+    if body.on and not access.protected():
+        raise HTTPException(400, "Set a password for root first. Other devices will reach the page.")
+    try:
+        manager.set_tailscale(body.on)
+    except manager.ManagerError as e:
+        raise HTTPException(409, str(e)) from None
     return {"ok": True}
