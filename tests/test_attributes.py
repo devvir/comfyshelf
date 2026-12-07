@@ -123,3 +123,33 @@ def test_a_page_of_another_site_cannot_make_changes():
     phone = {"origin": "http://192.168.0.108:8865", "host": "127.0.0.1:8864", "x-forwarded-host": "192.168.0.108:8865"}
     assert not from_elsewhere("PUT", phone)
     assert from_elsewhere("PUT", {**phone, "origin": "http://192.168.0.108:8188"})  # another port: another site (ComfyUI's page)
+
+
+def test_attributes_of_ones_own_already_there_when_the_app_starts(tmp_path):
+    """A fresh start with attributes root defined earlier (and a module switched off): they load, once."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    first = f"""
+from pathlib import Path
+from app import db
+from app.attributes import defined
+db.init(Path({str(tmp_path / 'shelf.sqlite')!r}))
+c = db.connect()
+defined.define(c, "Style", "choice", options={{"choices": ["photo", "painting"]}})
+c.execute("INSERT INTO attribute_modules (id, enabled) VALUES ('core_stars', 0)")
+c.commit()
+"""
+    then = f"""
+from pathlib import Path
+from app import attributes, db
+db.init(Path({str(tmp_path / 'shelf.sqlite')!r}))
+ids = {{a.id for a in attributes.all()}}
+assert "style" in ids and "stars" not in ids, ids
+print("ok")
+"""
+    for code in (first, then):
+        r = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, r.stderr[-2000:]
+    assert r.stdout.strip() == "ok"

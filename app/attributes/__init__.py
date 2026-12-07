@@ -184,15 +184,24 @@ def _check(a: Attribute, types: dict[str, Type]) -> None:
         raise DefinitionError(f"{a.module}.{a.id}: min is above max")
 
 
-def _from_db() -> tuple[list[Module], set[str], set[str]]:
-    """The attributes root defined (one more module), the modules switched off and the single attributes switched
-    off, once the database is open."""
+def _switches() -> tuple[set[str], set[str]]:
+    """The modules switched off and the single attributes switched off, once the database is open."""
     from .. import db
     if db._path is None:
-        return [], set(), set()
+        return set(), set()
     from . import defined
     c = db.connect()
-    return [defined.module(c)], defined.disabled(c), defined.switched_off(c)
+    return defined.disabled(c), defined.switched_off(c)
+
+
+def _defined() -> list[Module]:
+    """The attributes root defined (one more module), once the database is open. Each is checked against its type,
+    so every type (the app's and installed modules') must be known first."""
+    from .. import db
+    if db._path is None:
+        return []
+    from . import defined
+    return [defined.module(db.connect())]
 
 
 _installed: dict[str, dict] = {}  # installed modules' manifests (installed.py), by id
@@ -220,11 +229,13 @@ def load() -> None:
     """Every type and module there is (those switched off left out), each attribute checked against its type."""
     global _types, _modules, _attrs, _off, _every, _attrs_off
     types = {t.id: t for t in _load(f"{__name__}.types", "TYPE")}
-    extra, off, attrs_off = _from_db()
+    off, attrs_off = _switches()
     theirs, their_types = _from_folder(off)
     for t in their_types:
         if isinstance(t, Type) and t.id not in types:  # a type of the app's stays the app's
             types[t.id] = t
+    _types = types  # known before the attributes root defined are read: they are checked against them
+    extra = _defined()
     modules = sorted([*_load(f"{__name__}.modules", "MODULE"), *extra, *theirs], key=lambda m: (not m.builtin, m.id))
     _off = {m.id for m in modules if m.id in off and not m.required}
     every_ = modules
