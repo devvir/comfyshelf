@@ -82,9 +82,18 @@ SETTINGS = [("sampler", "Sampler", "select"), ("scheduler", "Scheduler", "select
 
 
 def _words(a: Anatomy, role: str) -> dict:
-    """A workflow's prompt as {"text"} or {"g", "l"} ({} when it has none)."""
+    """A workflow's prompt as {"text"} or {"g", "l"} ({} when it has none): all of it, a fixed part joined before
+    the typed words included (a character, a system prompt)."""
     link = a.positive_link if role == "positive" else a.negative_link
     return a.g.text_for(link, role) or {}
+
+
+def _typed(a: Anatomy, role: str) -> dict:
+    """The words typed where this workflow takes them (Anatomy.text), without a fixed part joined before them:
+    what editing the prompt replaces. {} when it has no place for them."""
+    slots = a.text.get(role) or {}
+    val = lambda s: str(a.nodes[s.node]["inputs"][s.key] or "")  # noqa: E731
+    return {k: val(s) for k, s in slots.items()}
 
 
 def _native_size(family: str, w: int, h: int) -> tuple[int, int]:
@@ -175,7 +184,10 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     g = ch["graph"] or src
     a = Anatomy(g)
     choices = {"sampler": (opts or {}).get("samplers", []), "scheduler": (opts or {}).get("schedulers", [])}
-    pos = _words(sa, "positive")
+    # the image's own workflow: the words as typed there (editing replaces those; a fixed part before them stays);
+    # another workflow: all of the image's prompt
+    pos = _typed(a, "positive") if ch["own"] else _words(sa, "positive")
+    neg_typed = _typed(a, "negative") if ch["own"] else {}
     w, h = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else (1024, 1024))
     size = (w, h) if ch["family"] == sa.family else _native_size(ch["family"], w, h)
     # models: families that have a workflow recipe or files, the image's family first; "" = can't tell
@@ -192,8 +204,8 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "warning": ch.get("warning"),
         "prompt": {"kind": "gl" if a.text["positive"] and "g" in a.text["positive"] else "text",
                    "editable": bool(a.text["positive"]), "negative_used": bool(a.text["negative"]),
-                   "positive": sm["positive"], "g": pos.get("g", pos.get("text", "")), "l": pos.get("l", pos.get("text", "")),
-                   "negative": sm["negative"] or "", "hash": sm["prompt_hash"]},
+                   "positive": pos["text"] if "text" in pos else sm["positive"], "g": pos.get("g", pos.get("text", "")), "l": pos.get("l", pos.get("text", "")),
+                   "negative": neg_typed.get("text", neg_typed.get("g")) if neg_typed else (sm["negative"] or ""), "hash": sm["prompt_hash"]},
         "size": list(size), "resizable": a.size is not None,
         "settings": [{"key": k, "label": lbl, "type": t, "value": a.value(k), **({"options": choices[k]} if t == "select" else {})}
                      for k, lbl, t in SETTINGS if k in a.free],
@@ -252,12 +264,14 @@ def _companions(graph: dict, a: Anatomy, model: str, client: comfy.Client) -> di
     return out or graph
 
 
-def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | None = None) -> dict:
+def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | None = None, seen: set | None = None) -> dict:
     """Work out the jobs for a request; nothing is sent.
 
     req: model, workflow ("own" or a shelf workflow's name), prompt {positive | g, l, negative}, size [w, h],
          settings {cfg, steps, ...}, loras {key: on}, seed_mode ('same' | 'list' | 'random'),
-         seed_spec (for 'list'), count (for 'random')."""
+         seed_spec (for 'list'), count (for 'random').
+    seen: the jobs (signatures) a batch's other images already counted: one that would make the same job is not
+    counted again, whether it would be new, made already or queued."""
     src = json.loads(row["graph_json"])
     meta = comfymeta.parse_graph(src)
     if client is None:  # tests and old callers: the image's own workflow
@@ -281,9 +295,10 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
     p = req.get("prompt")
     if p and a.text["positive"]:  # only what differs from the workflow, so an untouched prompt changes nothing
         pos = {"g": p.get("g", ""), "l": p.get("l", "")} if "g" in a.text["positive"] else {"text": p.get("positive", "")}
-        cur_neg = comfymeta.parse_graph(graph)["negative"] or ""
+        typed_neg = _typed(a, "negative")
+        cur_neg = typed_neg.get("text", typed_neg.get("g", "")) if typed_neg else ""
         neg = p.get("negative", "") if a.text["negative"] else None
-        if pos != _words(a, "positive") or (neg is not None and neg != cur_neg):
+        if pos != _typed(a, "positive") or (neg is not None and neg != cur_neg):
             edits["prompt"] = {"positive": pos}
             if neg is not None:
                 edits["prompt"]["negative"] = {"g": neg, "l": neg} if "g" in a.text["negative"] else {"text": neg}
@@ -318,6 +333,10 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
         have, q = _taken(c, sigs)
         batch_seen = {j["sig"] for j in send}
         for (s, g), sig in zip(jobs, sigs):
+            if seen is not None:
+                if sig in seen:
+                    continue
+                seen.add(sig)
             if sig in have:
                 exist.append(s)
             elif sig in q:
@@ -389,20 +408,53 @@ def submit(c, row, req: dict, client: comfy.Client, shelf: Shelf | None = None) 
 
 
 # ---------------------------------------------------------------- many images at once
+def joined(a: str, b: str) -> str:
+    """Two pieces of a prompt as one: a comma between them, unless one is already there."""
+    a, b = (a or "").strip(), (b or "").strip()
+    if not a or not b:
+        return a or b
+    return f"{a} {b}" if a.endswith(",") or b.startswith(",") else f"{a}, {b}"
+
+
+PROMPT_FIELDS = ("positive", "g", "l", "negative")
+
+
+def _batch_prompt(p: dict, given: dict | None, add: dict | None) -> dict:
+    """An image's own prompt with what a batch sets for all (given: a field's whole text) and adds to all (add: text
+    before and after a field's own). A field named for the other shape counts for this one: positive for G and L,
+    G for positive."""
+    own = {"g": p["g"], "l": p["l"]} if p["kind"] == "gl" else {"positive": p["positive"]}
+    own["negative"] = p["negative"]
+    alias = {"g": ("g", "positive"), "l": ("l", "positive"), "positive": ("positive", "g"), "negative": ("negative",)}
+    for field in own:
+        for name in alias[field]:
+            if given and given.get(name) is not None:
+                own[field] = given[name]
+                break
+        for name in alias[field]:
+            extra = (add or {}).get(name)
+            if extra:
+                own[field] = joined(joined(extra.get("before", ""), own[field]), extra.get("after", ""))
+                break
+    return own
+
+
 def batch_req(c, row, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
-    """One image's request in a batch. Each keeps its own prompt and size (at a new family's native area
-    when the model's family differs) and, unless set for all, its model, settings and LoRAs."""
+    """One image's request in a batch: the same as opening that image alone and changing what the batch changed.
+    Each keeps its own prompt and size (at a new family's native area when the model's family differs) and, unless
+    set for all, its model, settings and LoRAs. req's prompt sets a field for all; prompt_add adds text before or
+    after each one's own (prepend, append); size sets it for all."""
     t = template_info(c, row, client, shelf, req.get("model") or None, req.get("workflow") or None,
                       prefer_shelf=bool(req.get("model")) and req.get("workflow") != OWN)
     if t["comfy"]["error"]:
         raise comfy.ComfyError(t["comfy"]["error"])
     p = t["prompt"]
-    prompt = None
-    if p["editable"]:
-        prompt = {"g": p["g"], "l": p["l"]} if p["kind"] == "gl" else {"positive": p["positive"]}
-        prompt["negative"] = p["negative"]
+    prompt = _batch_prompt(p, req.get("prompt"), req.get("prompt_add")) if p["editable"] else None
+    if not p["editable"] and (any(v is not None for v in (req.get("prompt") or {}).values()) or req.get("prompt_add")):
+        raise GenError("this workflow's prompt can't be set")
+    size = (req.get("size") or t["size"]) if t["resizable"] else None
     has = {s["key"] for s in t["settings"]}
-    return {"model": t["model"], "workflow": t["workflow"], "prompt": prompt, "size": t["size"] if t["resizable"] else None,
+    return {"model": t["model"], "workflow": t["workflow"], "prompt": prompt, "size": size,
             "settings": {k: v for k, v in (req.get("settings") or {}).items() if k in has and v not in (None, "")},
             "loras": {k: v for k, v in (req.get("loras") or {}).items() if k in {l["key"] for l in t["loras"]}},
             "seed_mode": req.get("seed_mode", "same"), "seed_spec": req.get("seed_spec", ""), "count": req.get("count", 1)}
@@ -427,12 +479,12 @@ def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
         raise GenError("no images")
     if n > MAX_JOBS:
         raise GenError(f"{n} images: at most {MAX_JOBS} at once")
-    plans, reasons = [], {}
+    plans, reasons, seen = [], {}, set()  # seen: jobs counted once, however many images would make them
     for r in _batch_rows(c, req, client):
         try:
             if isinstance(r, GenError):
                 raise r
-            plans.append((r, plan(c, r, batch_req(c, r, req, client, shelf), client, shelf)))
+            plans.append((r, plan(c, r, batch_req(c, r, req, client, shelf), client, shelf, seen)))
         except (GenError, comfymeta.ParseError, ValueError) as e:
             reasons[str(e)] = reasons.get(str(e), 0) + 1
     send = sum(len(p["send"]) for _, p in plans)
@@ -440,6 +492,46 @@ def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
         raise GenError(f"{send} new jobs: at most {MAX_JOBS} at once")
     return {"plans": plans, "send": send, "exist": sum(len(p["exist"]) for _, p in plans), "queued": sum(len(p["queued"]) for _, p in plans),
             "failed": sum(reasons.values()), "reasons": [f"{n} × {why}" if n > 1 else why for why, n in sorted(reasons.items(), key=lambda x: -x[1])[:4]]}
+
+
+def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
+    """What a batch's images have in common, for its window: each field's value when every image has the same,
+    else None (it varies). With a model (and workflow) for all, as they would be with it."""
+    rows = [r for r in _batch_rows(c, req, client) if not isinstance(r, GenError)]
+    if not rows:
+        raise GenError("no images")
+    vals: dict[str, list] = {}
+    keys: dict[str, set] = {"settings": set(), "loras": set()}
+    for r in rows[:MAX_JOBS]:
+        try:
+            t = template_info(c, r, client, shelf, req.get("model") or None, req.get("workflow") or None,
+                              prefer_shelf=bool(req.get("model")) and req.get("workflow") != OWN)
+        except (GenError, comfymeta.ParseError, ValueError):
+            continue
+        p = t["prompt"]
+        one = {"model": t["model"], "seed": t.get("seed"), "size": list(t["size"]) if t["resizable"] else None,
+               "positive": p["positive"] if p["editable"] and p["kind"] != "gl" else (p["g"] if p["editable"] and p["g"] == p["l"] else None),
+               "g": p["g"] if p["editable"] else None, "l": p["l"] if p["editable"] else None,
+               "negative": p["negative"] if p["editable"] else None}
+        for k, v in one.items():
+            vals.setdefault(k, []).append(v)
+        for s in t["settings"]:
+            vals.setdefault("set:" + s["key"], []).append(s["value"])
+            keys["settings"].add(s["key"])
+        for lo in t["loras"]:
+            vals.setdefault("lora:" + lo["key"], []).append(lo["on"])
+            keys["loras"].add(lo["key"])
+    n = len(vals.get("model", []))
+    if not n:
+        raise GenError("none of these images can be made again")
+
+    def same(k: str):
+        v = vals.get(k, [])
+        return v[0] if len(v) == n and all(x == v[0] for x in v) else None
+    return {"images": n, "model": same("model"), "seed": same("seed"), "size": same("size"),
+            "prompt": {k: same(k) for k in PROMPT_FIELDS},
+            "settings": {k: same("set:" + k) for k in sorted(keys["settings"])},
+            "loras": {k: same("lora:" + k) for k in sorted(keys["loras"])}}
 
 
 def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:

@@ -3476,6 +3476,96 @@
     "title": "Fill",
     "type": "object"
    },
+   "GenCommon": {
+    "additionalProperties": false,
+    "description": "A batch's images: each field's value when they all have the same, None where they differ.",
+    "properties": {
+     "images": {
+      "title": "Images",
+      "type": "integer"
+     },
+     "loras": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "title": "Loras",
+      "type": "object"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "prompt": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "title": "Prompt",
+      "type": "object"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "settings": {
+      "additionalProperties": true,
+      "title": "Settings",
+      "type": "object"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
+     }
+    },
+    "required": [
+     "images",
+     "model",
+     "seed",
+     "size",
+     "prompt",
+     "settings",
+     "loras"
+    ],
+    "title": "GenCommon",
+    "type": "object"
+   },
    "GenIn": {
     "properties": {
      "attributes": {
@@ -3564,7 +3654,14 @@
       "anyOf": [
        {
         "additionalProperties": {
-         "type": "string"
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
         },
         "type": "object"
        },
@@ -3573,6 +3670,23 @@
        }
       ],
       "title": "Prompt"
+     },
+     "prompt_add": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Add"
      },
      "seed_mode": {
       "default": "list",
@@ -11829,6 +11943,45 @@
      }
     },
     "summary": "Search"
+   }
+  },
+  "/api/gen/common": {
+   "post": {
+    "description": "What a batch's images have in common (each field's value, or None where they differ), as they would be with\nthe model and workflow given for all.",
+    "operationId": "gen_common_api_gen_common_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GenCommon"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Gen Common"
    }
   },
   "/api/gen/plan": {

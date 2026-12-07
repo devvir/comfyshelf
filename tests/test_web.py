@@ -238,6 +238,36 @@ def _batch(c, fc):
     graphs = [json.loads(g[0]) for g in db.connect().execute("SELECT graph FROM queue WHERE id IN (%s)" % ",".join("?" * 6), r["prompt_ids"])]
     steps = {x["inputs"]["steps"] for g in graphs for x in g.values() if x["class_type"].startswith("KSampler") and "steps" in x["inputs"]}
     assert len(graphs) == 6 and steps == {5}, [{k: v["class_type"] for k, v in g.items()} for g in graphs][:1]  # set for all
+    # what they have in common: a field's value when all have the same, else None
+    com = c.post("/api/gen/common", json={"image_ids": ids}).json()
+    assert com["images"] == 3 and set(com["prompt"]) == {"positive", "g", "l", "negative"} and "steps" in com["settings"]
+    rows = {r["id"]: r for r in (c.get(f"/api/images/{i}").json() for i in ids)}
+    assert com["seed"] == (rows[ids[0]]["seed"] if len({r["seed"] for r in rows.values()}) == 1 else None)
+    one = c.post("/api/gen/common", json={"image_ids": ids[:1]}).json()
+    typed = c.get("/api/gen/template", params={"image": ids[0]}).json()["prompt"]["positive"]
+    assert one["seed"] == rows[ids[0]]["seed"] and one["prompt"]["positive"] == typed and rows[ids[0]]["positive"].endswith(typed)
+    # two images making the same jobs count them once (here: the same image twice, seeds 1-3)
+    twice = c.post("/api/gen/plan", json={"image_ids": [ids[0], ids[0]], "seed_mode": "list", "seed_spec": "1-3"}).json()
+    once = c.post("/api/gen/plan", json={"image_ids": [ids[0]], "seed_mode": "list", "seed_spec": "1-3"}).json()
+    assert (twice["send"], twice["exist"], twice["queued"]) == (once["send"], once["exist"], once["queued"]) and once["send"] + once["exist"] + once["queued"] == 3
+    # text added before and after each one's own prompt, a negative and a size set for all: as if each were opened alone
+    two = ids[:2]
+    r2 = c.post("/api/gen/submit", json={"image_ids": two, "seed_mode": "same", "prompt_add": {"positive": {"before": "masterpiece", "after": "golden hour"}},
+                                        "prompt": {"negative": "blurry"}, "size": [640, 512]}).json()
+    assert r2["sent"] == 2, r2
+    for pid, iid in zip(r2["prompt_ids"], two):
+        g = json.loads(db.connect().execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()[0])
+        from app import comfymeta
+        made = comfymeta.parse_graph(g)
+        words = c.get("/api/gen/template", params={"image": iid}).json()["prompt"]["positive"]  # as typed (a fixed part before it stays)
+        assert made["positive"].endswith(f"masterpiece, {words}, golden hour") and made["positive"].count(words) == 1 and made["negative"] == "blurry", made
+        assert any(n["inputs"].get("width") == 640 and n["inputs"].get("height") == 512 for n in g.values())
+    # one image, its prompt edited: the words typed are replaced, a fixed part joined before them stays once
+    r3 = c.post("/api/gen/submit", json={"image_id": ids[2], "seed_mode": "same", "prompt": {"positive": typed + ", rain", "negative": ""}}).json()
+    made = comfymeta.parse_graph(json.loads(db.connect().execute("SELECT graph FROM queue WHERE id = ?", (r3["prompt_ids"][0],)).fetchone()[0]))
+    assert made["positive"].endswith(typed + ", rain") and made["positive"].count(typed) == 1, made["positive"]
+    from app.generate import joined
+    assert joined("a,", "b") == "a, b" and joined("", "b") == "b" and joined("a", " ,b") == "a ,b"
     fc.paused = True  # jobs as templates, while they wait
     try:
         tasks = r["prompt_ids"][:2] + ["gone"]

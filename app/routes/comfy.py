@@ -25,7 +25,8 @@ class GenIn(BaseModel):
     blank: bool = False         # from nothing: a plain workflow (a prompt brought from elsewhere)
     model: str | None = None
     workflow: str | None = None  # "own" (the image's) or a shelf workflow of the model's family
-    prompt: dict[str, str] | None = None  # positive | g, l; negative
+    prompt: dict[str, str | None] | None = None  # positive | g, l; negative (a batch: the fields set for all)
+    prompt_add: dict[str, dict[str, str]] | None = None  # a batch: {field: {before, after}}, around each image's own
     size: list[int] | None = None
     settings: dict[str, float | int | str | None] = {}  # cfg, steps, sampler, scheduler, guidance, shift
     loras: dict[str, bool] = {}  # the family's optional LoRAs, on or off
@@ -165,6 +166,13 @@ def gen_plan(body: GenIn):
         return {"send": len(p["send"]), "seeds": [j["seed"] for j in p["send"][:30]], "exist": len(p["exist"]),
                 "exist_seeds": p["exist"][:30], "queued": len(p["queued"]), "edits": p["edits"]}
     return _errors(run)
+
+
+@router.post("/api/gen/common", response_model=S.GenCommon)
+def gen_common(body: GenIn):
+    """What a batch's images have in common (each field's value, or None where they differ), as they would be with
+    the model and workflow given for all."""
+    return _errors(lambda: generate.common(db.connect(), body.model_dump(), context.comfy_client, context.shelf))
 
 
 @router.post("/api/gen/submit", response_model=S.GenResult)

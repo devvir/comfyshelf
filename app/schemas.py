@@ -1201,3 +1201,14 @@ class Tailscale(Out):
     state: Literal["off", "starting", "login", "no-https", "running", "unavailable"]
     login: str | None = None     # the link that signs this machine in to Tailscale
     address: str | None = None   # the page's https address on the tailnet
+
+
+class GenCommon(Out):
+    """A batch's images: each field's value when they all have the same, None where they differ."""
+    images: int
+    model: str | None
+    seed: int | None
+    size: list[int] | None
+    prompt: dict[str, str | None]       # positive, g, l, negative
+    settings: dict[str, Any]            # by key: the value, or None
+    loras: dict[str, bool | None]

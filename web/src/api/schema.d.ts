@@ -1049,6 +1049,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/gen/common": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gen Common
+         * @description What a batch's images have in common (each field's value, or None where they differ), as they would be with
+         *     the model and workflow given for all.
+         */
+        post: operations["gen_common_api_gen_common_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/gen/plan": {
         parameters: {
             query?: never;
@@ -3457,6 +3478,32 @@ export interface components {
             /** Width */
             width?: number | null;
         };
+        /**
+         * GenCommon
+         * @description A batch's images: each field's value when they all have the same, None where they differ.
+         */
+        GenCommon: {
+            /** Images */
+            images: number;
+            /** Loras */
+            loras: {
+                [key: string]: boolean | null;
+            };
+            /** Model */
+            model: string | null;
+            /** Prompt */
+            prompt: {
+                [key: string]: string | null;
+            };
+            /** Seed */
+            seed: number | null;
+            /** Settings */
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Size */
+            size: number[] | null;
+        };
         /** GenIn */
         GenIn: {
             /** Attributes */
@@ -3495,7 +3542,13 @@ export interface components {
             model?: string | null;
             /** Prompt */
             prompt?: {
-                [key: string]: string;
+                [key: string]: string | null;
+            } | null;
+            /** Prompt Add */
+            prompt_add?: {
+                [key: string]: {
+                    [key: string]: string;
+                };
             } | null;
             /**
              * Seed Mode
@@ -7081,6 +7134,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchFacet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gen_common_api_gen_common_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenCommon"];
                 };
             };
             /** @description Validation Error */
