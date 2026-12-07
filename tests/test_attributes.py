@@ -119,3 +119,7 @@ def test_a_page_of_another_site_cannot_make_changes():
     assert not from_elsewhere("POST", {"origin": "http://localhost:8865", "host": "localhost:8865"})
     assert not from_elsewhere("DELETE", {})  # no browser: the command line, the tests
     assert from_elsewhere("PUT", {"origin": "null"})
+    # plain http to another device's address: no Sec-Fetch-Site; the page's own address and port, as the proxy passes it
+    phone = {"origin": "http://192.168.0.108:8865", "host": "127.0.0.1:8864", "x-forwarded-host": "192.168.0.108:8865"}
+    assert not from_elsewhere("PUT", phone)
+    assert from_elsewhere("PUT", {**phone, "origin": "http://192.168.0.108:8188"})  # another port: another site (ComfyUI's page)

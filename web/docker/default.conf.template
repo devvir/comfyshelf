@@ -6,7 +6,8 @@ server {
     location ~ ^/(api|file|thumb)/ {
         proxy_pass ${API_URL};
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;            # with its port: the address the page was opened at
+        proxy_set_header X-Forwarded-Host $http_host; # (the API refuses changes sent from another site's page)
         proxy_set_header X-Real-IP $remote_addr;   # the API checks where a request comes from (access level)
         proxy_buffering off;          # previews and job states as they come
         proxy_read_timeout 300s;      # a long scan or move
