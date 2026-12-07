@@ -42,3 +42,6 @@ body {
 
 /* messages sit above a selection's bar, never under it */
 body:has([role="toolbar"][aria-label="Selection"]) .mantine-Notifications-root[data-position="bottom-center"] { bottom: 78px !important; }
+
+/* keys and the mouse stay in ComfyShelf (features/shell/stay.ts): a sideways swipe does not go back a page */
+html.cs-stay, html.cs-stay body { overscroll-behavior-x: none; }

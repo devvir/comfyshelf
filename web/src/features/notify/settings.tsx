@@ -9,6 +9,7 @@ import type { SettingsPageDef } from '../../app/settingsPages';
 import { Button, FormRow, FormSection, Hint, Table, Tag, toast, Toggle } from '../../ui';
 import { useAccess } from '../access/AccessGate';
 import { canInstall, canPush, install, installed, ios, myEndpoint, onOffer, secure, turnOff, turnOn } from './device';
+import { useUi } from '../../store/ui';
 
 const KEY = ['notify'];
 const useNotify = () => useQuery({ queryKey: KEY, queryFn: () => ok(client.GET('/api/notify')) });
@@ -29,6 +30,13 @@ function InstallRow() {
   </FormRow>;
 }
 
+/** Keys and the mouse stay in ComfyShelf (features/shell/stay.ts): this browser's choice. */
+function StayRow() {
+  const stay = useUi(s => s.stay), set = useUi(s => s.set);
+  return <FormRow label="Keys stay in the app">
+    <Toggle label="Keys stay in the app" checked={stay !== false} onChange={v => set({ stay: v })} /></FormRow>;
+}
+
 function ThisDevice() {
   const { data } = useNotify();
   const [mine, setMine] = useState<string | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
@@ -46,6 +54,7 @@ function ThisDevice() {
       : data && !data.allowed ? 'Root has turned notifications off.' : null;
   return <FormSection title="This device" labelWidth={200}>
     <InstallRow />
+    <StayRow />
     <FormRow label="Notifications" hint={err || undefined}>
       {blocked ? <Hint>{blocked}</Hint> : <Group gap="sm">
         <Toggle label="Notifications on this device" checked={!!here} disabled={!data || busy} onChange={flip} />
@@ -105,7 +114,7 @@ function Push() {
 function NotifyPage() {
   const { data } = useAccess();
   if (!data?.user) return null;
-  if (data.user.role === 'guest') return <FormSection title="This device" labelWidth={200}><InstallRow /></FormSection>;
+  if (data.user.role === 'guest') return <FormSection title="This device" labelWidth={200}><InstallRow /><StayRow /></FormSection>;
   return <><ThisDevice /><Events /><Devices />{data.user.role === 'root' && <Push />}</>;
 }
 

@@ -87,6 +87,7 @@ export function open(url: string) {
 }
 
 if (/[?&](tab|tool)=/.test(location.search)) {
-  open(location.href);
-  history.replaceState(null, '', location.pathname);
+  const url = location.href;
+  history.replaceState(history.state, '', location.pathname);  // the address plain again, its history step kept
+  open(url);
 }

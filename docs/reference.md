@@ -303,6 +303,23 @@ Notifications travel through the push service of each device's browser: Google's
 Mozilla's for Firefox. They are encrypted for that device, so the push service cannot read them. Root can turn
 this off for everyone: For everyone, Push services.
 
+### Staying in the app
+
+While you work, the browser's own keys and gestures should not take you out of ComfyShelf. Settings > App and
+notifications, Keys stay in the app, is on unless you turn it off. It is kept per browser.
+
+- **Back and forward** move between ComfyShelf's tabs: the browser's buttons, the mouse's side buttons and
+  Alt+Left or Alt+Right. Back stops at the first tab you opened; only the browser's own Back button can still
+  leave from there.
+- **A sideways swipe** on a trackpad does not go back a page.
+- **Alt+1 to Alt+9** opens the first to ninth tab.
+- **On the canvas**, Alt+T opens a new workflow and Alt+W closes the current one. A workflow with unsaved changes
+  asks first.
+
+Some keys only reach the page in the installed app, in its own window. There, Ctrl+W and Ctrl+T do what Alt+W and
+Alt+T do, Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and Ctrl+N does nothing. In a browser tab these keys stay
+the browser's. Alt+Tab and your system's own keys are never the page's.
+
 ### Users and spaces
 
 Isolation between spaces is not complete yet: what is done, the known gaps and the open questions are in

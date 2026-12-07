@@ -1,0 +1,84 @@
+// Keeping you in ComfyShelf (a setting, on unless turned off: ui's stay). The browser's Back and Forward move
+// between ComfyShelf's tabs (each tab is a step in the browser's history), and never past the first one: the mouse's
+// side buttons and Alt+Left/Right go back and forward here, and a sideways swipe does not leave the page.
+// Keys: Alt+1...9 opens a tab; on the canvas, Alt+W closes its workflow and Alt+T opens a new one. In the installed
+// app (a window of its own, where the browser lets a page have them): Ctrl+W and Ctrl+T do the same, Ctrl+Tab and
+// Ctrl+Shift+Tab move between tabs, and Ctrl+N does nothing. Alt+Tab and the system's keys are never the page's.
+import { TABS } from '../../app/tabs';
+import { windowOpen, session } from '../../store/session';
+import { ui, useUi } from '../../store/ui';
+
+const on = () => ui().stay !== false;
+const installed = () => window.matchMedia('(display-mode: standalone)').matches;
+
+// ---------------------------------------------------------------- the tabs in the browser's history
+let step = 0, from = false;  // step: this page's place in its own history (0: the first); from: a move the history made
+const here = () => ({ cs: true, step, tab: ui().tab, tool: ui().tool });
+history.replaceState({ ...history.state, ...here() }, '');
+useUi.subscribe((s, was) => {
+  if (!on() || from || (s.tab === was.tab && (s.tab !== 'tools' || s.tool === was.tool))) return;
+  step += 1;
+  history.pushState(here(), '');
+});
+window.addEventListener('popstate', e => {
+  const st = e.state as { cs?: boolean; step?: number; tab?: string; tool?: string } | null;
+  if (!st?.cs) return;
+  step = st.step ?? 0;
+  from = true;
+  ui().set({ tab: st.tab ?? ui().tab, ...(st.tool != null ? { tool: st.tool } : {}) });
+  from = false;
+});
+
+/** Back or forward within ComfyShelf: never past its first step. */
+function go(dir: -1 | 1) {
+  if (dir < 0 && step <= 0) return;
+  history.go(dir);
+}
+
+// ---------------------------------------------------------------- the mouse's side buttons, swipes
+const SIDE: Record<number, -1 | 1> = { 3: -1, 4: 1 };
+for (const type of ['mousedown', 'mouseup', 'auxclick'] as const) {
+  window.addEventListener(type, e => {
+    const dir = SIDE[e.button];
+    if (!dir || !on()) return;
+    e.preventDefault();
+    if (type === 'mouseup') go(dir);
+  }, true);
+}
+const swipes = () => document.documentElement.classList.toggle('cs-stay', on());
+swipes();
+useUi.subscribe((s, was) => { if (s.stay !== was.stay) swipes(); });
+
+// ---------------------------------------------------------------- keys
+function tabAt(i: number) {
+  const t = TABS[i];
+  if (t) ui().set({ tab: t.id });
+}
+
+function nextTab(dir: 1 | -1) {
+  const i = TABS.findIndex(t => t.id === ui().tab);
+  tabAt((i + dir + TABS.length) % TABS.length);
+}
+
+async function canvasTab(what: 'close' | 'new') {
+  if (ui().tab !== 'canvas') return;
+  const { close, openNew } = await import('../canvas/actions');
+  const { canvas } = await import('../canvas/store');
+  if (what === 'close') await close(canvas().id); else await openNew();
+}
+
+function onKey(e: KeyboardEvent) {
+  if (!on()) return;
+  const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (e.altKey && !ctrl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return go(e.key === 'ArrowLeft' ? -1 : 1); }
+  if (windowOpen(session())) return;
+  const typing = e.target instanceof Element && !!e.target.closest('input, textarea, select, [contenteditable]');  // Option+key types a letter on a Mac
+  if (e.altKey && !ctrl && !typing && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); return tabAt(Number(e.code.slice(5)) - 1); }
+  if (e.altKey && !ctrl && !typing && (e.code === 'KeyW' || e.code === 'KeyT')) { e.preventDefault(); void canvasTab(e.code === 'KeyW' ? 'close' : 'new'); return; }
+  if (!installed() || !ctrl || e.altKey) return;
+  if (k === 'tab') { e.preventDefault(); return nextTab(e.shiftKey ? -1 : 1); }
+  if (k === 'w' && !e.shiftKey) { e.preventDefault(); void canvasTab('close'); return; }
+  if (k === 't' && !e.shiftKey) { e.preventDefault(); void canvasTab('new'); return; }
+  if (k === 'n' && !e.shiftKey) e.preventDefault();
+}
+window.addEventListener('keydown', onKey, true);

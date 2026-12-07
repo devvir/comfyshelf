@@ -52,3 +52,45 @@ test('a push arriving while ComfyShelf is on screen: the page shows it', async (
     data: JSON.stringify({ title: 'Job done', body: 'a red fox', url: '/?tab=queue', tag: 'job-1', event: 'job_done' }) });
   await expect(page.getByText('Job done: a red fox')).toBeVisible();
 });
+
+test('keys and the mouse stay in the app: Back goes to the tab before, never out; Alt+number opens a tab; a setting', async ({ page }) => {
+  await page.goto('/');
+  const tab = (name: RegExp) => page.locator('#root').getByRole('tab', { name });
+  await expect(tab(/Gallery/)).toHaveAttribute('aria-selected', 'true');
+  await tab(/Queue/).click();
+  await page.keyboard.press('Alt+3');  // the third tab
+  const third = page.locator('#root').getByRole('tab').nth(2);
+  await expect(third).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();  // the browser's Back: the tab before
+  await expect(tab(/Queue/)).toHaveAttribute('aria-selected', 'true');
+  await page.evaluate(() => document.body.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true })));  // the mouse's Back button
+  await expect(tab(/Gallery/)).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Alt+ArrowLeft');  // the first step: Back goes no further
+  await expect(page).toHaveURL(/127\.0\.0\.1/);
+  await expect(tab(/Gallery/)).toHaveAttribute('aria-selected', 'true');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorX)).toBe('none');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('tab', { name: 'App and notifications' }).click();
+  await settings.getByLabel('Keys stay in the app').click();  // off: the browser keeps its keys
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await page.keyboard.press('Alt+1');
+  await expect(tab(/Gallery/)).toHaveAttribute('aria-selected', 'true');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorX)).not.toBe('none');
+});
+
+test('on the canvas, Alt+T opens a new workflow and Alt+W closes it', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#root').getByRole('tab', { name: /Gallery/ }).click();
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();  // a workflow to keep
+  const tabs = page.getByRole('tablist', { name: 'Open workflows' }).getByRole('tab');
+  await expect(page.locator('.react-flow__node').first()).toBeVisible();
+  const n = await tabs.count();
+  await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Alt+t');
+  await expect(tabs).toHaveCount(n + 1);
+  await page.keyboard.press('Alt+w');  // the new one is empty: closed without asking
+  await expect(tabs).toHaveCount(n);
+});
