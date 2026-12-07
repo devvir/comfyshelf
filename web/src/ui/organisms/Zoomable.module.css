@@ -1,5 +1,5 @@
-.box { position: relative; overflow: hidden; touch-action: none; display: grid; place-items: center; }
-.box img { transform-origin: 0 0; -webkit-user-drag: none; user-select: none; max-width: 100%; object-fit: contain; }
+.box { position: relative; overflow: hidden; touch-action: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }  /* a definite cell: the image fits it */
+.box img { transform-origin: 0 0; -webkit-user-drag: none; user-select: none; max-width: 100%; max-height: 100%; object-fit: contain; }  /* fits the box, whole (1×) */
 .box[data-zoomed] { cursor: grab; }
 .box[data-panning] { cursor: grabbing; }
 .tools {

@@ -27,9 +27,15 @@ test('models browsed, one opened, its file downloaded', async ({ page }) => {
   const shown = page.getByRole('dialog', { name: 'By the author' });
   await expect(shown.getByText('a quiet cafe, morning light')).toBeVisible();
   await expect(shown.getByText('1 of 5')).toBeVisible();  // the author's three, then the community's two
+  await page.setViewportSize({ width: 1280, height: 420 });  // the picture fits its frame, whole, once loaded too
+  const pic = shown.locator('img[data-main]');
+  await expect(pic).toHaveJSProperty('complete', true);
+  await expect.poll(async () => { const [a, b] = [await pic.boundingBox(), await pic.locator('..').boundingBox()];
+    return !!a && !!b && a.height > 20 && a.y >= b.y - 1 && a.y + a.height <= b.y + b.height + 1; }).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await shown.getByRole('button', { name: 'Next' }).click();
   await expect(shown.getByText('2 of 5')).toBeVisible();
-  await expect(shown.getByText('The site does not say how this picture was made. Its file may.')).toBeVisible();
+  await expect(shown.getByText('The site has no details on how this picture was made.')).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('dialog', { name: 'By the community' }).getByText('5 of 5')).toBeVisible();  // round to the last

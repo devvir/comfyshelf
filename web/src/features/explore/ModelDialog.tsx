@@ -49,7 +49,7 @@ function HowMade({ p, version, onDone }: { p: Picture; version: Version; onDone:
       <Text size="xs" c="dimmed">Prompt</Text><TextBlock maxHeight={220}>{meta.prompt}</TextBlock>
       {meta.negative && <><Text size="xs" c="dimmed">Negative</Text><TextBlock maxHeight={120}>{meta.negative}</TextBlock></>}
       {settings && <Text size="sm">{settings}</Text>}
-    </> : <Text size="sm" c="dimmed">{meta?.workflow ? 'Its workflow was shared, without a prompt to show.' : 'The site does not say how this picture was made. Its file may.'}</Text>}
+    </> : <Text size="sm" c="dimmed">{meta?.workflow ? 'Its workflow was shared, without a prompt to show.' : 'The site has no details on how this picture was made.'}</Text>}
     <Group gap="sm">
       {meta?.prompt && <Button size="compact-sm" tone="primary" onClick={() => { session().set({ gen: { fill: fillFrom(meta) } }); onDone(); }}>New task...</Button>}
       <Button size="compact-sm" loading={busy} onClick={canvas}>Open in canvas</Button>
