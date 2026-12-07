@@ -1,10 +1,15 @@
 // On/off and one-of-a-few controls: Toggle (a setting), Check (an item in a list), Radio, Segmented
 // (a mode or a filter), Slider, and the chip toggle.
-import { Checkbox, Chip, Group, Radio as MRadio, SegmentedControl, Slider as MSlider, Switch,
+import { Checkbox, Chip, Group, Loader, Radio as MRadio, SegmentedControl, Slider as MSlider, Switch,
   type CheckboxProps, type RadioGroupProps, type RadioProps, type SegmentedControlProps, type SliderProps } from '@mantine/core';
+import { usePending } from './pending';
 
-export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return <Switch checked={checked} disabled={disabled} aria-label={label} onChange={e => onChange(e.currentTarget.checked)} />;
+/** A setting on or off. onChange may return a promise: it flips at once, a spinner in its knob until done. */
+export function Toggle({ checked: given, onChange, label, disabled, busy: applying }: {
+  checked: boolean; onChange: (v: boolean) => unknown; label: string; disabled?: boolean; busy?: boolean }) {
+  const { shown, busy, change } = usePending(given, onChange, applying);
+  return <Switch checked={shown} disabled={disabled || busy} aria-label={label} aria-busy={busy || undefined}
+    thumbIcon={busy ? <Loader size={10} color="dark" /> : undefined} onChange={e => change(e.currentTarget.checked)} />;
 }
 
 export function Check({ onChange, ...p }: Omit<CheckboxProps, 'onChange'> & { onChange: (v: boolean) => void }) {
@@ -16,10 +21,12 @@ export function RadioGroup({ onChange, ...p }: Omit<RadioGroupProps, 'onChange'>
   return <MRadio.Group {...p} onChange={onChange} />;
 }
 
-/** One of a few, side by side. data: [value, label] pairs, or Mantine's own items (to disable one). */
-export function Segmented<T extends string>({ data, value, onChange, ...p }: Omit<SegmentedControlProps, 'data' | 'onChange' | 'value'> & {
-  data: ([T, string] | { value: T; label: string; disabled?: boolean })[]; value: T; onChange: (v: T) => void }) {
-  return <SegmentedControl {...p} value={value} onChange={v => onChange(v as T)}
+/** One of a few, side by side. data: [value, label] pairs, or Mantine's own items (to disable one). onChange may
+ *  return a promise: the new one is chosen at once, the others unavailable until it is done. */
+export function Segmented<T extends string>({ data, value: given, onChange, ...p }: Omit<SegmentedControlProps, 'data' | 'onChange' | 'value'> & {
+  data: ([T, string] | { value: T; label: string; disabled?: boolean })[]; value: T; onChange: (v: T) => unknown }) {
+  const { shown: value, busy, change } = usePending(given, onChange);
+  return <SegmentedControl {...p} value={value} onChange={v => change(v as T)} disabled={p.disabled || busy} aria-busy={busy || undefined}
     data={data.map(d => Array.isArray(d) ? { value: d[0], label: d[1] } : d)} />;
 }
 

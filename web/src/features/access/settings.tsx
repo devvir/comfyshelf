@@ -43,12 +43,14 @@ function Reach({ has }: { has: boolean }) {
   const { data: build } = useBuild();
   const prefs = usePrefs();
   const busy = !!build?.running && build.task === 'remote';
+  // the menu shows the new choice at once, with a spinner until it is applied (the page's server restarts with it);
+  // not applied (no password, not confirmed, refused): back to what it was
   const set = async (level: string) => {
-    if (level !== 'local' && !has) { toast('Set a password for root first.'); return; }
+    if (level !== 'local' && !has) { toast('Set a password for root first.'); throw new Error('no password'); }
     if (level === 'everywhere' && !await ask({ title: 'Open ComfyShelf to everywhere?', action: 'Open',
-      message: 'Anyone who reaches this address can try to sign in. Only the people you made users, and the guest if you allow it, get in.' })) return;
-    try { await ok(client.PUT('/api/access/reach', { body: { level } })); } catch (e) { toast(errorText(e)); }
-    setTimeout(refresh, 4000);
+      message: 'Anyone who reaches this address can try to sign in. Only the people you made users, and the guest if you allow it, get in.' })) throw new Error('not confirmed');
+    try { await ok(client.PUT('/api/access/reach', { body: { level } })); } catch (e) { toast(errorText(e)); throw e; }
+    await Promise.all(['reach', 'build'].map(k => queryClient.refetchQueries({ queryKey: [k] })));
   };
   const pref = (key: string) => prefs.data?.find(p => p.key === key);
   const put = async (key: string, value: unknown) => { try { await ok(client.PUT('/api/prefs', { body: { key, value } })); refresh(); } catch (e) { toast(errorText(e)); } };
@@ -56,7 +58,7 @@ function Reach({ has }: { has: boolean }) {
   return <>
     <FormSection title="Where from" labelWidth={200}>
       <FormRow label="Reach" hint={busy ? 'Applying...' : error ? errorText(error) : undefined}>
-        <Dropdown w={220} value={data?.level || 'local'} onChange={v => v && set(v)} data={LEVELS} disabled={!data || busy} aria-label="Reach" /></FormRow>
+        <Dropdown w={220} value={data?.level || 'local'} onChange={set} data={LEVELS} disabled={!data} busy={busy} aria-label="Reach" /></FormRow>
       {data?.level !== 'local' && data?.address && <FormRow label="On your network"><Code>{data.address}</Code></FormRow>}
       {data?.level === 'everywhere' && <FormRow label="From outside">
         {data.public ? <Code>{data.public}</Code> : <Hint>No tunnel running. Start one with <Code>ngrok http {data.port}</Code>, or forward port {data.port} on your router.</Hint>}
@@ -81,13 +83,13 @@ function Tailscale({ has }: { has: boolean }) {
   const busy = !!build?.running && build.task === 'tailscale';
   if (!data || data.state === 'unavailable') return null;
   const turn = async (on: boolean) => {
-    try { await ok(client.PUT('/api/access/tailscale', { body: { on } })); } catch (e) { toast(errorText(e)); }
-    setTimeout(() => queryClient.invalidateQueries({ queryKey: ['tailscale'] }), 3000);
+    try { await ok(client.PUT('/api/access/tailscale', { body: { on } })); } catch (e) { toast(errorText(e)); throw e; }
+    await Promise.all(['tailscale', 'build'].map(k => queryClient.refetchQueries({ queryKey: [k] })));
   };
   const on = data.state !== 'off';
   return <FormSection title="Tailscale" labelWidth={200}>
     <FormRow label="On your tailnet" hint={busy ? 'Applying...' : 'HTTPS for your devices on Tailscale: needed to install the app and for notifications'}>
-      <Toggle label="Tailscale" checked={on} disabled={busy || (!on && !has)} onChange={turn} /></FormRow>
+      <Toggle label="Tailscale" checked={on} disabled={!on && !has} busy={busy} onChange={turn} /></FormRow>
     {!has && !on && <FormRow label=""><Hint>Other devices need root to have a password.</Hint></FormRow>}
     {data.state === 'starting' && <FormRow label="State"><Hint>Starting...</Hint></FormRow>}
     {data.state === 'login' && data.login && <FormRow label="Sign in"><Group gap="sm">

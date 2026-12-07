@@ -234,6 +234,7 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
 });
 
 test('a stack: every image seen, those with the same values side by side, and reached with the arrows', async ({ page }) => {
+  await page.addLocatorHandler(page.getByLabel('Live preview'), () => page.getByRole('button', { name: 'Minimise preview' }).click());  // a job left running
   await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by CFG
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
