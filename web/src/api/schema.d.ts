@@ -329,6 +329,26 @@ export interface paths {
         patch: operations["change_api_attributes__id__patch"];
         trace?: never;
     };
+    "/api/attributes/{id}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch Attribute
+         * @description A single attribute on or off for everyone (root), its module staying as it is; its values stay.
+         */
+        put: operations["switch_attribute_api_attributes__id__enabled_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attributes/{id}/show": {
         parameters: {
             query?: never;
@@ -2285,6 +2305,11 @@ export interface components {
             params: components["schemas"]["AttributeParam"][];
             /** Picks */
             picks: boolean;
+            /**
+             * Required
+             * @default false
+             */
+            required?: boolean;
             /** Role */
             role: string | null;
             /** Settable */
@@ -2298,7 +2323,7 @@ export interface components {
         /** AttributeModule */
         AttributeModule: {
             /** Attributes */
-            attributes: string[];
+            attributes: components["schemas"]["ModuleAttribute"][];
             /** Builtin */
             builtin: boolean;
             /** Enabled */
@@ -3987,6 +4012,17 @@ export interface components {
             /** Others */
             others: components["schemas"]["KindFiles"][];
         };
+        /** ModuleAttribute */
+        ModuleAttribute: {
+            /** Enabled */
+            enabled: boolean;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Required */
+            required: boolean;
+        };
         /** ModuleIn */
         ModuleIn: {
             /** Enabled */
@@ -5519,6 +5555,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_attribute_api_attributes__id__enabled_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleIn"];
             };
         };
         responses: {

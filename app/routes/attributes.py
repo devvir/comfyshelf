@@ -42,17 +42,17 @@ def overview():
         d["show"] = {**d["show"], **mine.get(a.id, {})}
         d["custom"] = a.module == defined.CUSTOM
         out.append(d)
-    off, theirs = attributes.switched_off(), attributes.installed_modules()
+    off, theirs, gone = attributes.switched_off(), attributes.installed_modules(), attributes.attributes_off()
     return {"attributes": out,
             "types": [{"id": t.id, "label": t.label, "value": t.value, "ranged": t.ranged, "needs": list(t.needs)} for t in attributes.all_types().values()],
             "definable": defined.definable(),
-            "modules": [_module(m, off, theirs) for m in attributes.every_module()]}
+            "modules": [_module(m, off, theirs, gone) for m in attributes.every_module()]}
 
 
-def _module(m, off: set, theirs: dict) -> dict:
+def _module(m, off: set, theirs: dict, gone: set) -> dict:
     got = theirs.get(m.id)
     return {"id": m.id, "label": m.label, "builtin": m.builtin, "required": m.required, "enabled": m.id not in off,
-            "attributes": [a.id for a in m.attributes], "installed": got is not None, "version": str((got or {}).get("version") or ""),
+            "attributes": [{"id": a.id, "label": a.label, "enabled": a.id not in gone, "required": a.required} for a in m.attributes], "installed": got is not None, "version": str((got or {}).get("version") or ""),
             "page": f"/api/attributes/modules/{m.id}/page.js" if got and got.get("page") else None}
 
 
@@ -198,6 +198,20 @@ def switch(id: str, body: ModuleIn):
     c = db.connect()
     c.execute("INSERT INTO attribute_modules (id, enabled) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled", (id, int(body.enabled)))
     c.commit()
+    _changed()
+    return {"ok": True}
+
+
+@router.put("/api/attributes/{id}/enabled", response_model=S.Ok)
+def switch_attribute(id: str, body: ModuleIn):
+    """A single attribute on or off for everyone (root), its module staying as it is; its values stay."""
+    _root()
+    a = next((a for m in attributes.every_module() for a in m.attributes if a.id == id), None)
+    if not a:
+        raise HTTPException(404, "no such attribute")
+    if a.required and not body.enabled:
+        raise HTTPException(400, f"{a.label} cannot be switched off. The app needs it.")
+    defined.switch(db.connect(), id, body.enabled)
     _changed()
     return {"ok": True}
 

@@ -165,5 +165,6 @@ Differences from the proposal, and what is left:
 | Stars off left stars on cards, sort, keys | cd62c75 |
 | Text register | Plainer sentences in Settings and the server's errors |
 
-Planned next: root switching a single attribute off for everyone, without switching off its module.
+Added after the review: root switches a single attribute off for everyone, its module staying on (migration 14).
+Attributes the app needs (prompt, collection, the Images filter) say so (`required`) and stay on.
 

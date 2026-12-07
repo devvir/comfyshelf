@@ -1,5 +1,5 @@
 // Settings > Image attributes. What there is (root): the modules, each on or off (those the app needs stay on),
-// and attributes of one's own on the built-in types. Where each shows (anyone, for themselves): the sidebar and the
+// and in each, single attributes on or off for everyone; attributes of one's own on the built-in types. Where each shows (anyone, for themselves): the sidebar and the
 // image menu (in an order), the side panel, New task and the canvas.
 import { useState } from 'react';
 import { Group, Stack, Text } from '@mantine/core';
@@ -23,7 +23,9 @@ const settingsOf = (all: All, id: string) => all.types.find(t => t.id === id)?.n
 function Modules() {
   const all = useAll();
   if (!all) return null;
-  const names = new Map(all.attributes.map(a => [a.id, a.label]));
+  const turnOne = async (id: string, enabled: boolean) => {
+    try { await ok(client.PUT('/api/attributes/{id}/enabled', { params: { path: { id } }, body: { enabled } })); changed(); } catch (e) { fail(e); }
+  };
   const turn = async (id: string, enabled: boolean) => {
     try { await ok(client.PUT('/api/attributes/modules/{id}', { params: { path: { id } }, body: { enabled } })); changed(); } catch (e) { fail(e); }
   };
@@ -36,7 +38,9 @@ function Modules() {
     <thead><tr><th>Module</th><th>Attributes</th><th>On</th><th></th></tr></thead>
     <tbody>{all.modules.map(m => <tr key={m.id}>
       <td>{m.label}{m.builtin && <Tag>built in</Tag>}{m.installed && <Tag title="Installed: its code runs in the app">{m.version ? `v${m.version}` : 'installed'}</Tag>}</td>
-      <td><Text size="sm" c="dimmed">{m.attributes.map(id => names.get(id) ?? id).join(', ') || 'none'}</Text></td>
+      <td>{m.attributes.length ? <Group gap="sm">{m.attributes.map(a => <Check key={a.id} size="xs" label={a.label} aria-label={`Use ${a.label}`}
+        title={a.required ? 'The app needs it' : undefined} checked={a.enabled} disabled={a.required || !m.enabled} onChange={v => turnOne(a.id, v)} />)}</Group>
+        : <Text size="sm" c="dimmed">none</Text>}</td>
       <td>{m.required ? <Text size="sm" c="dimmed" title="The app needs it">always</Text> : <Toggle label={`Use ${m.label}`} checked={m.enabled} onChange={v => turn(m.id, v)} />}</td>
       <td>{m.installed && <Button size="compact-xs" tone="danger" onClick={() => remove(m.id, m.label)}>Remove</Button>}</td>
     </tr>)}</tbody>

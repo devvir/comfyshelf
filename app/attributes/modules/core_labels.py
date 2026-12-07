@@ -51,7 +51,7 @@ def _as_given(items: list[dict]) -> list[dict]:
 
 
 MODULE = Module("core_labels", "Collection and tags", builtin=True, required=True, attributes=(
-    Attribute("collection", "Collection", "path", "user", on_prompt=True, role="folder", param="coll", options={"default": "default", "open": True},
+    Attribute("collection", "Collection", "path", "user", on_prompt=True, role="folder", required=True, param="coll", options={"default": "default", "open": True},
               show=Show(sidebar=10, menu=10, panel=True, create=True), hooks=Hooks(where=_coll_where, facet=listed(), values=searched(_collections), read=_read_coll, set=_setter("collection"),
                           clean=lambda v: [x for x in [labels_clean(v)] if x])),
     _tags(Attribute("tags", "Tags", "labels", "user", many=True, on_prompt=True, param="tag", options={"open": True},

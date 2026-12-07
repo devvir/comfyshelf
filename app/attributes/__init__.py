@@ -86,6 +86,7 @@ class Attribute:
     many: bool = False           # an image can have several values (tags), else one (collection)
     on_prompt: bool = False      # set on the prompt; an image has its prompt's unless it has its own
     role: str | None = None      # a job in the app: "folder" (where files are filed)
+    required: bool = False       # cannot be switched off on its own (the app needs it); its module's switch still counts
     options: dict = field(default_factory=dict)  # what its type needs: min, max, choices, open...
     param: str = ""              # its key in a filter's address (/api/images?<param>=...); the id when empty
     show: Show = Show()
@@ -135,6 +136,7 @@ def _load(package: str, name: str) -> list:
 
 _off: set[str] = set()   # modules switched off (Settings)
 _every: list[Module] = []  # every module, those switched off too
+_attrs_off: set[str] = set()  # single attributes switched off (Settings)
 _types: dict[str, Type] | None = None
 _modules: list[Module] | None = None
 _attrs: dict[str, Attribute] | None = None
@@ -182,14 +184,15 @@ def _check(a: Attribute, types: dict[str, Type]) -> None:
         raise DefinitionError(f"{a.module}.{a.id}: min is above max")
 
 
-def _from_db() -> tuple[list[Module], set[str]]:
-    """The attributes root defined (one more module) and the modules switched off, once the database is open."""
+def _from_db() -> tuple[list[Module], set[str], set[str]]:
+    """The attributes root defined (one more module), the modules switched off and the single attributes switched
+    off, once the database is open."""
     from .. import db
     if db._path is None:
-        return [], set()
+        return [], set(), set()
     from . import defined
     c = db.connect()
-    return [defined.module(c)], defined.disabled(c)
+    return [defined.module(c)], defined.disabled(c), defined.switched_off(c)
 
 
 _installed: dict[str, dict] = {}  # installed modules' manifests (installed.py), by id
@@ -215,9 +218,9 @@ def installed_modules() -> dict[str, dict]:
 
 def load() -> None:
     """Every type and module there is (those switched off left out), each attribute checked against its type."""
-    global _types, _modules, _attrs, _off, _every
+    global _types, _modules, _attrs, _off, _every, _attrs_off
     types = {t.id: t for t in _load(f"{__name__}.types", "TYPE")}
-    extra, off = _from_db()
+    extra, off, attrs_off = _from_db()
     theirs, their_types = _from_folder(off)
     for t in their_types:
         if isinstance(t, Type) and t.id not in types:  # a type of the app's stays the app's
@@ -229,6 +232,8 @@ def load() -> None:
     attrs: dict[str, Attribute] = {}
     for m in modules:
         for a in m.attributes:
+            if a.id in attrs_off and not a.required:
+                continue
             a = Attribute(**{**a.__dict__, "module": m.id})
             t = types.get(a.type)
             if t and t.sort and not a.hooks.sort:  # the type's way of ordering values, unless the attribute has its own
@@ -251,6 +256,7 @@ def load() -> None:
     if sum(a.role == "folder" for a in attrs.values()) > 1:
         raise DefinitionError("only one attribute may decide the folder")
     _types, _modules, _attrs, _every = types, modules, attrs, every_
+    _attrs_off = {a.id for m in every_ for a in m.attributes if a.id in attrs_off and not a.required}
 
 
 _reloading = threading.RLock()  # re-entered when opening the app reads the attributes again
@@ -272,9 +278,17 @@ def every_module() -> list[Module]:
 
 
 def switched_off() -> set[str]:
+    """Modules switched off."""
     if _attrs is None:
         load()
     return set(_off)
+
+
+def attributes_off() -> set[str]:
+    """Single attributes switched off (their modules on or off)."""
+    if _attrs is None:
+        load()
+    return set(_attrs_off)
 
 
 def all_types() -> dict[str, Type]:

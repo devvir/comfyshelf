@@ -188,6 +188,11 @@
       "title": "Picks",
       "type": "boolean"
      },
+     "required": {
+      "default": false,
+      "title": "Required",
+      "type": "boolean"
+     },
      "role": {
       "anyOf": [
        {
@@ -242,7 +247,7 @@
     "properties": {
      "attributes": {
       "items": {
-       "type": "string"
+       "$ref": "#/components/schemas/ModuleAttribute"
       },
       "title": "Attributes",
       "type": "array"
@@ -5854,6 +5859,35 @@
     "title": "Models",
     "type": "object"
    },
+   "ModuleAttribute": {
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "required": {
+      "title": "Required",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "enabled",
+     "required"
+    ],
+    "title": "ModuleAttribute",
+    "type": "object"
+   },
    "ModuleIn": {
     "properties": {
      "enabled": {
@@ -9624,6 +9658,56 @@
      }
     },
     "summary": "Change"
+   }
+  },
+  "/api/attributes/{id}/enabled": {
+   "put": {
+    "description": "A single attribute on or off for everyone (root), its module staying as it is; its values stay.",
+    "operationId": "switch_attribute_api_attributes__id__enabled_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "title": "Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModuleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Switch Attribute"
    }
   },
   "/api/attributes/{id}/show": {

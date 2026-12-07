@@ -1,5 +1,5 @@
 """Attributes root defines in Settings (Image attributes), on the built-in types, kept in the database and loaded
-as one more module (custom); modules switched on or off (those not required); and where each user shows each
+as one more module (custom); modules switched on or off (those not required), and single attributes switched off; and where each user shows each
 attribute (Show), over its definition's defaults."""
 from __future__ import annotations
 
@@ -18,6 +18,10 @@ TABLE = """CREATE TABLE IF NOT EXISTS attribute_defs (   -- attributes root defi
 CREATE TABLE IF NOT EXISTS attribute_modules (   -- modules switched off (a module not listed is on)
   id      TEXT PRIMARY KEY,
   enabled INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS attribute_off (   -- single attributes root switched off for everyone (their module stays on)
+  id TEXT PRIMARY KEY,
+  at REAL
 );
 CREATE TABLE IF NOT EXISTS attribute_show (   -- where a user shows an attribute, over its definition's defaults
   user INTEGER NOT NULL,
@@ -50,6 +54,19 @@ def module(c: sqlite3.Connection) -> Module:
 
 def disabled(c: sqlite3.Connection) -> set[str]:
     return {r[0] for r in c.execute("SELECT id FROM attribute_modules WHERE enabled = 0")}
+
+
+def switched_off(c: sqlite3.Connection) -> set[str]:
+    """Single attributes root switched off for everyone."""
+    return {r[0] for r in c.execute("SELECT id FROM attribute_off")}
+
+
+def switch(c: sqlite3.Connection, id: str, on: bool) -> None:
+    if on:
+        c.execute("DELETE FROM attribute_off WHERE id = ?", (id,))
+    else:
+        c.execute("INSERT OR IGNORE INTO attribute_off (id, at) VALUES (?, ?)", (id, time.time()))
+    c.commit()
 
 
 def _options(type: str, given: dict) -> dict:
@@ -130,6 +147,7 @@ def forget(c: sqlite3.Connection, id: str) -> None:
     c.execute("DELETE FROM attribute_defs WHERE id = ?", (id,))
     c.execute("DELETE FROM attribute_values WHERE attr = ?", (id,))
     c.execute("DELETE FROM attribute_show WHERE attr = ?", (id,))
+    c.execute("DELETE FROM attribute_off WHERE id = ?", (id,))
     c.commit()
 
 

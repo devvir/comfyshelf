@@ -292,8 +292,22 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await page.getByLabel('Group by').first().click();
   await page.getByRole('option', { name: 'none', exact: true }).click();
 
+  await page.getByRole('button', { name: 'Settings' }).click();  // switched off for everyone: gone from the menu and the sidebar
+  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await expect(settings.getByLabel('Use Collection')).toBeDisabled();  // the app needs it
+  await settings.getByLabel('Use Style').click();  // checked again once the server has it
+  await expect(settings.getByLabel('Use Style')).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(side.locator('[data-list="style"]')).toHaveCount(0);
+  await cards(page).first().click({ button: 'right' });
+  await expect(menu(page).getByText('Tags...')).toBeVisible();
+  await expect(menu(page).getByText('Style...')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
   await page.getByRole('button', { name: 'Settings' }).click();
   await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await settings.getByLabel('Use Style').click();
+  await expect(settings.getByLabel('Use Style')).toBeChecked();
   await settings.getByRole('row', { name: /Style/ }).getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('dialog', { name: 'Delete Style?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(settings.getByRole('cell', { name: 'Style', exact: true })).toHaveCount(0);

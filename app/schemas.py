@@ -1122,6 +1122,7 @@ class Attribute(Out):
     many: bool
     on_prompt: bool
     role: str | None
+    required: bool = False   # cannot be switched off on its own
     options: dict[str, Any]
     param: str
     show: AttributeShow
@@ -1141,13 +1142,20 @@ class AttributeType(Out):
     needs: list[str]
 
 
+class ModuleAttribute(Out):
+    id: str
+    label: str
+    enabled: bool            # root may switch a single attribute off for everyone
+    required: bool           # cannot be switched off on its own
+
+
 class AttributeModule(Out):
     id: str
     label: str
     builtin: bool
     required: bool           # cannot be switched off
     enabled: bool
-    attributes: list[str]
+    attributes: list[ModuleAttribute]
     installed: bool = False  # root installed it (a .zip): it can be removed
     version: str = ""
     page: str | None = None  # its page code (types' and attributes' look), loaded by the page

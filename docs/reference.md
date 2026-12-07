@@ -37,6 +37,8 @@ The app also keeps a few of its own, such as when an image was made.
 **Settings > Image attributes** has three parts:
 
 - **Modules** (root). Attributes come in modules. The built-in ones can be switched off, except those the app needs.
+  A single attribute can also be switched off for everyone, while the rest of its module stays on. Its values are
+  kept and come back when it is switched on again. The prompt, the collection and the Images filter always stay on.
   Root can install more modules, see below.
 - **Your attributes** (root). Define an attribute of your own, such as a Style with the choices anime and photo. Give
   it a name and a type, and say whether it is set on the prompt, so that every image of the prompt has it unless the

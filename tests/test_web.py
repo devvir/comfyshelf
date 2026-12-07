@@ -1498,6 +1498,17 @@ def test_attributes_of_ones_own():
         assert after == rated + (0 if one["stars"] else 1)
         c.post("/api/images/rate", json={"ids": [one["id"]], "stars": one["stars"]})
         assert c.put("/api/attributes/modules/core_labels", json={"enabled": False}).status_code == 400
+        # a single attribute off for everyone, its module on: it leaves the filters and the listing, its values stay
+        assert c.put("/api/attributes/style/enabled", json={"enabled": False}).status_code == 200
+        o = c.get("/api/attributes").json()
+        assert "style" not in {a["id"] for a in o["attributes"]} and "style" not in c.get("/api/facets").json()["values"]
+        listed = {a["id"]: (a["enabled"], a["required"]) for a in next(m for m in o["modules"] if m["id"] == "custom")["attributes"]}
+        assert listed["style"] == (False, False) and listed["age"] == (True, False)  # Settings still lists it, off
+        assert c.get("/api/images", params={"style": ["photo"]}).json()["total"] == c.get("/api/images").json()["total"]  # no filter by it now
+        assert c.put("/api/attributes/style/enabled", json={"enabled": True}).status_code == 200
+        assert c.get("/api/images", params={"style": ["photo"]}).json()["total"] == 1  # back, with its values
+        assert c.put("/api/attributes/collection/enabled", json={"enabled": False}).status_code == 400  # the app needs it
+        assert c.put("/api/attributes/nope/enabled", json={"enabled": False}).status_code == 404
         # gone, with its values
         for id in ("style", "age", "weight"):
             assert c.delete(f"/api/attributes/{id}").status_code == 200

@@ -54,6 +54,6 @@ MODULE = Module("core_status", "Status", builtin=True, required=True, attributes
                           counts=_auto_counts(), tables={"auto": ("I.id = {r}.image_id", ("image_id", "state"))})),
     Attribute("made", "Made", "date", S, show=Show(sidebar=120, panel=True),
               hooks=Hooks(where=_made_where, picks=False, params=(Param("made", check=_check_made, narrows=True),), order=lambda a, f: "made_at DESC, id DESC")),
-    Attribute("meta", "Images", "choice", S, options={"choices": {"with": "with metadata", "without": "without", "": "all", "trash": "trash"}, "default": "with"},
+    Attribute("meta", "Images", "choice", S, required=True, options={"choices": {"with": "with metadata", "without": "without", "": "all", "trash": "trash"}, "default": "with"},
               show=Show(sidebar=130), hooks=Hooks(where=_meta_where, picks=False, params=(Param("meta"),))),
 ))

@@ -405,9 +405,14 @@ def _m13_collections(c: sqlite3.Connection) -> None:
                  WHERE collection IS NOT NULL AND collection != ''""", (now,))
 
 
+def _m14_attribute_off(c: sqlite3.Connection) -> None:
+    """Single attributes root switches off for everyone."""
+    c.executescript(defined.TABLE)
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
-              _m13_collections]
+              _m13_collections, _m14_attribute_off]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:
