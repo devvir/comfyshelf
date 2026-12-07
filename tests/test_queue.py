@@ -334,3 +334,18 @@ def test_the_engine_down_changes_nothing(env):
     assert jobqueue.running(c) is None and order(c, dead) == [1]
     snap = queue.snapshot(c, dead)
     assert snap["total"] == 1 and not snap["paused"]
+
+
+def test_a_job_given_values_keeps_them_where_its_images_find_them(env):
+    """A canvas's job carries its output node's values in the job (its files carry them); given new ones, those
+    change there too, and in its submission. None: its own taken off."""
+    import json
+    c, fc, client = env
+    pid = jobqueue.add(c, graph(7), labels={"9": {"collection": "people", "tags": ["a"]}})
+    row = lambda: c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone()  # noqa: E731
+    assert jobqueue.given(c, row()) == {"collection": "people", "tags": ["a"]}
+    assert jobqueue.give(c, [pid, "gone"], "collection", "outdoors/park") == 1
+    assert jobqueue.own_labels(row()) == {"collection": "outdoors/park", "tags": ["a"]}  # in the job: its files carry it
+    assert json.loads(c.execute("SELECT labels FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()[0]) == {"collection": "outdoors/park", "tags": ["a"]}
+    jobqueue.give(c, [pid], "tags", None)
+    assert jobqueue.given(c, row()) == {"collection": "outdoors/park"}

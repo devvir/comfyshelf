@@ -2,15 +2,17 @@
 values; and Settings > Image attributes (root: modules on or off, attributes of one's own; anyone: where each shows)."""
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .. import attributes, db, users
+from .. import attributes, comfymeta, db, jobqueue, users
 from .. import schemas as S
-from ..attributes import DefinitionError, defined, installed
+from ..attributes import DefinitionError, defined, installed, storage
+from .queue import _own as _jobs_here  # the job ids of the request's space (root: all)
 
 router = APIRouter()
 
@@ -59,23 +61,60 @@ def _module(m, off: set, theirs: dict, gone: set) -> dict:
 class ValuesIn(BaseModel):
     prompts: list[str] = []     # prompt hashes: every image of each (an attribute set on the prompt)
     images: list[int] = []      # images: their own (over their prompt's, for one set on the prompt)
-    jobs: list[str] = []        # queued jobs: their prompts'
+    jobs: list[str] = []        # queued jobs: theirs, for the images they make (over their prompt's)
     value: Any = None           # the value (a list, for an attribute with many)
-    inherit: bool = False       # images: theirs removed, their prompt's again
+    inherit: bool = False       # images and jobs: theirs removed, their prompt's again
 
 
 @router.put("/api/attributes/{id}/values", response_model=S.Ok)
 def set_values(id: str, body: ValuesIn):
-    """An attribute given to prompts, jobs' prompts or images (by its module's code)."""
+    """An attribute given to prompts or images (by its module's code), or to queued jobs: the images each makes get
+    it, over their prompt's (jobqueue.give). An empty value, for jobs, is none of their own."""
     a = attributes.get(id)
     if not a or not a.hooks.set:
         raise HTTPException(404, "no such attribute to set")
     if not body.prompts and not body.images and not body.jobs:
         raise HTTPException(400, "Say which prompts, jobs or images get the value.")
-    if (body.prompts or body.jobs) and not a.on_prompt:
+    if body.prompts and not a.on_prompt:
         raise HTTPException(400, f"{a.label} is given to images, not to prompts.")
-    a.hooks.set(a, db.connect(), {"prompts": body.prompts, "images": body.images, "jobs": body.jobs}, body.value, body.inherit)
+    c = db.connect()
+    if body.jobs:
+        try:
+            vals = [] if body.inherit else attributes.clean_value(a, body.value)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
+        jobqueue.give(c, _jobs_here(body.jobs), a.id, (vals if a.many else vals[0]) if vals else None)
+    if body.prompts or body.images:
+        a.hooks.set(a, c, {"prompts": body.prompts, "images": body.images, "jobs": []}, body.value, body.inherit)
     return {"ok": True}
+
+
+@router.get("/api/attributes/jobs", response_model=S.JobAttrs)
+def of_jobs(ids: list[str] = Query(default=[])):
+    """Queued jobs' values, as the images they make will have them: each job's own, else its prompt's."""
+    c = db.connect()
+    out = []
+    for pid in _jobs_here(ids[:500]):
+        row = c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone()
+        if row is None:
+            continue
+        own = jobqueue.given(c, row)
+        try:
+            h = comfymeta.parse_graph(json.loads(row["graph"])).get("prompt_hash")
+        except Exception:  # noqa: BLE001 - not a workflow we understand: no prompt's values
+            h = None
+        attrs = {}
+        for a in attributes.all():
+            if not a.hooks.set:
+                continue
+            if a.id in own:
+                v = own[a.id]
+                attrs[a.id] = {"value": v if a.many or not isinstance(v, list) else (v[0] if v else None), "own": True}
+            elif a.on_prompt and h:
+                vals = storage.prompt_values(c, a.id, row["profile"], h)
+                attrs[a.id] = {"value": vals if a.many else (vals[0] if vals else None), "own": False}
+        out.append({"id": pid, "attrs": attrs})
+    return {"jobs": out}
 
 
 class ShowIn(BaseModel):

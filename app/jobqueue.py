@@ -76,6 +76,57 @@ def own_labels(row) -> dict | None:
     return next((v for v in by_node.values() if isinstance(v, dict) and any(v.values())), None)
 
 
+def given(c, row) -> dict:
+    """What a queued job gives its images, over its prompt's: its own collection, tags and other attributes. The
+    canvas's output node's (in the job, so the file carries them), else what New task or the Attributes window gave it
+    (submissions, by the job's id). {} when it gives none of its own."""
+    own = own_labels(row)
+    if own:
+        return dict(own)
+    r = c.execute("SELECT labels FROM submissions WHERE prompt_id = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (row["id"],)).fetchone()
+    try:
+        got = json.loads(r[0]) if r else {}
+    except ValueError:
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def give(c, ids: list[str], attr: str, value) -> int:
+    """Queued jobs give their images this value of an attribute; None: none of their own (their prompt's). Kept in
+    the job for a canvas's output node (a waiting job's files carry it), and in its submission, which the images find
+    by the job's workflow when they arrive. How many jobs."""
+    from . import workflow
+    n = 0
+    for pid in ids:
+        row = c.execute("SELECT * FROM queue WHERE id = ? AND state IN ('waiting', 'running')", (pid,)).fetchone()
+        if row is None:
+            continue
+        want = given(c, row)
+        if value is None:
+            want.pop(attr, None)
+        else:
+            want[attr] = value
+        ex = json.loads(row["extra"] or "{}")
+        by_node = ((ex.get("extra_pnginfo") or {}).get("comfyshelf") or {}).get("labels")
+        if isinstance(by_node, dict) and by_node:
+            for k, v in by_node.items():
+                v = dict(v or {})
+                if value is None:
+                    v.pop(attr, None)
+                else:
+                    v[attr] = value
+                by_node[k] = v
+            c.execute("UPDATE queue SET extra = ? WHERE id = ?", (json.dumps(ex), pid))
+        if c.execute("SELECT 1 FROM submissions WHERE prompt_id = ?", (pid,)).fetchone():
+            c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(want), pid))
+        else:
+            c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind, labels) VALUES (?, ?, ?, 'queue', ?)",
+                      (pid, workflow.signature(json.loads(row["graph"])), time.time(), json.dumps(want)))
+        n += 1
+    c.commit()
+    return n
+
+
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
         labels: dict[str, dict] | None = None, after: str | None = None) -> str:
     """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one), or right after

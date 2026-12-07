@@ -642,6 +642,19 @@ def test_every_route_answers_as_declared():
             assert ok(c.post("/api/queue/move", json={"ids": [pids[2]], "to": "top"}))["moved"] == 1
             ok(c.post("/api/queue/name", json={"ids": [pids[0]], "alias": "contract"}))
             ok(c.put("/api/labels", json={"jobs": [pids[1]], "collection": "night", "tags": ["dark"]}))  # a job: its prompt's, recorded now
+            # the Attributes window on jobs: theirs, over their prompt's, shown in the queue; the prompt's again on inherit
+            ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[2]], "value": "outdoors/market"}))
+            ok(c.put("/api/attributes/tags/values", json={"jobs": [pids[2]], "value": ["busy", "sunny"]}))
+            got = {j["id"]: j["attrs"] for j in ok(c.get("/api/attributes/jobs", params={"ids": pids}))["jobs"]}
+            assert got[pids[2]]["collection"] == {"value": "outdoors/market", "own": True} and got[pids[2]]["tags"] == {"value": ["busy", "sunny"], "own": True}
+            assert got[pids[1]]["collection"] == {"value": "night", "own": False}  # its prompt's
+            assert next(j for j in ok(c.get("/api/queue"))["pending"] if j["id"] == pids[2])["prompt_alias"] == "outdoors/market"
+            sub = db.connect().execute("SELECT labels, gen_sig FROM submissions WHERE prompt_id = ?", (pids[2],)).fetchone()
+            from app import workflow as wfm
+            assert json.loads(sub[0]) == {"collection": "outdoors/market", "tags": ["busy", "sunny"]} and sub[1] == wfm.signature(graph(3))
+            ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[2]], "inherit": True}))
+            got = {j["id"]: j["attrs"] for j in ok(c.get("/api/attributes/jobs", params={"ids": [pids[2]]}))["jobs"]}
+            assert got[pids[2]]["collection"]["own"] is False and got[pids[2]]["tags"]["own"] is True
             assert ok(c.get(f"/api/queue/{pids[0]}/workflow/x.json"))
             ok(c.get(f"/api/comfy/task/{pids[0]}"))
             ok(c.get("/api/comfy/status"))

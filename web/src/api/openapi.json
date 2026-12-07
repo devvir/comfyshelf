@@ -4943,6 +4943,24 @@
     "title": "ImportOffer",
     "type": "object"
    },
+   "JobAttrs": {
+    "additionalProperties": false,
+    "properties": {
+     "jobs": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Jobs",
+      "type": "array"
+     }
+    },
+    "required": [
+     "jobs"
+    ],
+    "title": "JobAttrs",
+    "type": "object"
+   },
    "JobStarted": {
     "additionalProperties": false,
     "properties": {
@@ -9775,6 +9793,50 @@
     "summary": "Define"
    }
   },
+  "/api/attributes/jobs": {
+   "get": {
+    "description": "Queued jobs' values, as the images they make will have them: each job's own, else its prompt's.",
+    "operationId": "of_jobs_api_attributes_jobs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": false,
+      "schema": {
+       "default": [],
+       "items": {
+        "type": "string"
+       },
+       "title": "Ids",
+       "type": "array"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobAttrs"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Of Jobs"
+   }
+  },
   "/api/attributes/modules/fetch": {
    "post": {
     "description": "A module's .zip fetched from a link root gives (https only), then installed.",
@@ -10226,7 +10288,7 @@
   },
   "/api/attributes/{id}/values": {
    "put": {
-    "description": "An attribute given to prompts, jobs' prompts or images (by its module's code).",
+    "description": "An attribute given to prompts or images (by its module's code), or to queued jobs: the images each makes get\nit, over their prompt's (jobqueue.give). An empty value, for jobs, is none of their own.",
     "operationId": "set_values_api_attributes__id__values_put",
     "parameters": [
      {

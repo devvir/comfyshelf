@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
 CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
+CREATE INDEX IF NOT EXISTS ix_sub_prompt ON submissions(prompt_id);  -- a job's: what it gives its images (jobqueue.given)
 CREATE INDEX IF NOT EXISTS ix_sub_batch ON submissions(batch);
 
 CREATE TABLE IF NOT EXISTS moves (
@@ -418,9 +419,15 @@ def _m15_notifications(c: sqlite3.Connection) -> None:
     c.executescript(notify.TABLE)
 
 
+def _m16_submission_jobs(c: sqlite3.Connection) -> None:
+    """A job's submission found by the job's id (the queue reads what each job gives its images). An index only."""
+    c.execute("CREATE INDEX IF NOT EXISTS ix_sub_prompt ON submissions(prompt_id)")
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
-              _m13_collections, _m14_attribute_off, _m15_notifications]
+              _m13_collections, _m14_attribute_off, _m15_notifications,
+              _m16_submission_jobs]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

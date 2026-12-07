@@ -227,6 +227,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attributes/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Of Jobs
+         * @description Queued jobs' values, as the images they make will have them: each job's own, else its prompt's.
+         */
+        get: operations["of_jobs_api_attributes_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attributes/modules/fetch": {
         parameters: {
             query?: never;
@@ -410,7 +430,8 @@ export interface paths {
         get?: never;
         /**
          * Set Values
-         * @description An attribute given to prompts, jobs' prompts or images (by its module's code).
+         * @description An attribute given to prompts or images (by its module's code), or to queued jobs: the images each makes get
+         *     it, over their prompt's (jobqueue.give). An empty value, for jobs, is none of their own.
          */
         put: operations["set_values_api_attributes__id__values_put"];
         post?: never;
@@ -3927,6 +3948,13 @@ export interface components {
             /** Offer */
             offer: boolean;
         };
+        /** JobAttrs */
+        JobAttrs: {
+            /** Jobs */
+            jobs: {
+                [key: string]: unknown;
+            }[];
+        };
         /** JobStarted */
         JobStarted: {
             /** Dry Run */
@@ -5648,6 +5676,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Defined"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    of_jobs_api_attributes_jobs_get: {
+        parameters: {
+            query?: {
+                ids?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAttrs"];
                 };
             };
             /** @description Validation Error */

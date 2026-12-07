@@ -1,9 +1,11 @@
-// Giving attributes to images (their own, or their prompt's for those set on the prompt) or to queued jobs' prompts.
+// Giving attributes to images (their own, or their prompt's for those set on the prompt) or to queued jobs (theirs:
+// the images each makes get them, over their prompt's; jobqueue.give).
 // One window, Attributes: a field for each attribute the user shows in the side panel, each its type's (ui.tsx).
 // Only the fields changed are saved, so a field where the images differ ("Mixed") stays as each image has it.
 // A shortcut (Settings: the menu) or a value in the side panel opens the same window with that attribute alone.
 import { useEffect, useMemo, useState } from 'react';
-import { Group } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
+import { Group, Loader } from '@mantine/core';
 import { client, ok } from '../../api/client';
 import { refresh, useFacetValues } from '../../api/queries';
 import type { Card } from '../../api/types';
@@ -19,12 +21,11 @@ type Change = { value: unknown } | { inherit: true };
 const close = () => session().set({ edit: null });
 const open = (edit: { attr?: string; images?: Card[]; jobs?: string[] }) => session().set({ edit });
 
-/** The attributes in the Attributes window: those people give that the user shows in the side panel; for jobs, those
- *  set on the prompt. */
-export const inWindow = (all: Attribute[], jobs = false) => all.filter(a => a.settable && a.show.panel && (!jobs || a.on_prompt));
+/** The attributes in the Attributes window: those people give that the user shows in the side panel. */
+export const inWindow = (all: Attribute[], _jobs = false) => all.filter(a => a.settable && a.show.panel);
 
-/** Shortcuts: the attributes the user put in the menu (Settings), in that order; for jobs, those set on the prompt. */
-export const inMenu = (all: Attribute[], jobs = false) => all.filter(a => a.settable && a.show.menu != null && (!jobs || a.on_prompt))
+/** Shortcuts: the attributes the user put in the menu (Settings), in that order. */
+export const inMenu = (all: Attribute[], _jobs = false) => all.filter(a => a.settable && a.show.menu != null)
   .sort((a, b) => a.show.menu! - b.show.menu!);
 
 const entries = (all: Attribute[], jobs: boolean, go: (attr?: string) => void): Entry[] => [
@@ -47,7 +48,7 @@ const NOTHING = (a: Attribute) => (a.many ? [] : '');
 const isEmpty = (v: unknown) => v === '' || v == null || (Array.isArray(v) && !v.length);
 
 /** The images' value: the same for all (their default shown as empty), or mixed. */
-export function startOf(a: Attribute, images: Card[]): { value: unknown; mixed: boolean } {
+export function startOf(a: Attribute, images: Valued[]): { value: unknown; mixed: boolean } {
   const vals = images.map(i => i.attrs?.[a.id]?.value ?? null);
   if (new Set(vals.map(v => JSON.stringify(v))).size > 1) return { value: NOTHING(a), mixed: true };
   const v = vals[0];
@@ -59,13 +60,18 @@ function Field({ a, value, placeholder, onChange }: { a: Attribute; value: unkno
   return <EditorOf a={a} value={value} onChange={onChange} placeholder={placeholder} known={(data?.items ?? []).map(o => String(o.value))} />;
 }
 
+type Valued = { attrs?: Record<string, { value?: unknown; own?: boolean }> };  // a card, or a job's values
+
 export function EditAttribute() {
   const target = useSession(x => x.edit), all = useAttributes();
   const images = useMemo(() => target?.images ?? [], [target]), jobs = target?.jobs ?? null;
+  const jobVals = useQuery({ queryKey: ['job-attrs', jobs], enabled: !!jobs, staleTime: 0,
+    queryFn: () => ok(client.GET('/api/attributes/jobs', { params: { query: { ids: jobs! } } })) }).data;
+  const items: Valued[] = jobs ? (jobVals?.jobs as Valued[] | undefined) ?? [] : images;
   const attrs = useMemo(() => (all ?? []).filter(a => target?.attr ? a.id === target.attr && a.settable : inWindow([a], !!jobs).length),
     [all, target, jobs]);
   const prompts = [...new Set(images.map(i => i.prompt_hash).filter((h): h is string => !!h))];
-  const ownOf = (a: Attribute) => a.on_prompt && images.some(i => i.attrs?.[a.id]?.own);
+  const ownOf = (a: Attribute) => a.on_prompt && items.some(i => i.attrs?.[a.id]?.own);
   const anyOwn = attrs.some(ownOf);
   const [scope, setScope] = useState<Scope>('prompt'), [changes, setChanges] = useState<Record<string, Change>>({});
   useEffect(() => {
@@ -74,6 +80,10 @@ export function EditAttribute() {
     setChanges({});
   }, [target]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!target || !all || !attrs.length || (!jobs && !images.length)) return null;
+  const n = jobs ? jobs.length : images.length;
+  const sub = jobs ? `${n} job${n === 1 ? '' : 's'}` : `${n} image${n === 1 ? '' : 's'}`;
+  if (jobs && !jobVals) return <Dialog opened onClose={close} title={target.attr ? attrs[0].label : 'Attributes'} subtitle={sub} size={560}>
+    <Group justify="center" p="lg"><Loader size="sm" /></Group></Dialog>;
 
   const onPrompt = attrs.some(a => a.on_prompt);
   const toPrompt = (a: Attribute) => !!jobs || (a.on_prompt && scope === 'prompt');
@@ -81,8 +91,7 @@ export function EditAttribute() {
     const ch = changes[a.id];
     if (ch && 'value' in ch) return { value: ch.value, placeholder: undefined };
     if (ch) return { value: NOTHING(a), placeholder: "The prompt's" };
-    if (jobs) return { value: NOTHING(a), placeholder: undefined };
-    const s = startOf(a, images);
+    const s = startOf(a, items);
     return { value: s.value, placeholder: s.mixed ? 'Mixed' : undefined };
   };
   const save = async () => {
@@ -99,9 +108,8 @@ export function EditAttribute() {
       close(); toast('Saved');
     } catch (e) { toastError(e); }
   };
-  const n = jobs ? jobs.length : images.length;
   const title = target.attr ? attrs[0].label : 'Attributes';
-  return <Dialog opened onClose={close} title={title} subtitle={jobs ? `${n} job${n === 1 ? '' : 's'}: their prompts` : `${n} image${n === 1 ? '' : 's'}`} size={560}>
+  return <Dialog opened onClose={close} title={title} subtitle={sub} size={560}>
     <FormGrid>
       {!jobs && onPrompt && <FormRow label="For">
         <Segmented<Scope> data={[{ value: 'prompt', label: prompts.length > 1 ? `Their ${prompts.length} prompts` : 'Its prompt', disabled: !prompts.length },
@@ -109,7 +117,7 @@ export function EditAttribute() {
       </FormRow>}
       {attrs.map(a => {
         const { value, placeholder } = shown(a);
-        const back = !jobs && scope === 'images' && ownOf(a) && !(changes[a.id] && 'inherit' in changes[a.id]);
+        const back = (jobs || scope === 'images') && ownOf(a) && !(changes[a.id] && 'inherit' in changes[a.id]);
         return <FormRow key={a.id} label={a.label} hint={!toPrompt(a) && scope === 'prompt' && !jobs ? 'Each image' : hintOf(a)}>
           <Group gap="xs" wrap="nowrap" align="flex-start">
             <Field a={a} value={value} placeholder={placeholder} onChange={v => setChanges(c => ({ ...c, [a.id]: { value: v } }))} />

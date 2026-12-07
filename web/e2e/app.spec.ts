@@ -126,6 +126,20 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await rows.nth(1).click({ button: 'right' });  // a job's own collection: what its images get, shown in the queue
+  await menu(page).getByText('Attributes...').click();
+  const win = page.getByRole('dialog', { name: 'Attributes' });
+  await expect(win.getByText('1 job')).toBeVisible();
+  await win.getByLabel('Collection').fill('outdoors/by-job');
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win).toBeHidden();
+  await expect(rows.nth(1).getByText('by-job')).toBeVisible();
+  await rows.nth(1).click({ button: 'right' });
+  await menu(page).getByText('Attributes...').click();
+  await expect(win.getByLabel('Collection')).toHaveValue('outdoors/by-job');  // read back: the job's own
+  await win.getByRole('button', { name: "Use the prompt's" }).first().click();
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(rows.nth(1).getByText('by-job')).toHaveCount(0);
   const n = await rows.count();
   await rows.first().click({ button: 'right' });
   await menu(page).getByText(/Cancel/).click();

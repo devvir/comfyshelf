@@ -88,9 +88,10 @@ class Estimator:
 
 # ---------------------------------------------------------------- the queue
 def _own(r) -> dict:
-    """A job queued with its own collection (the canvas's output node): that names it, over its prompt's."""
-    own = jobqueue.own_labels(r)
-    return {"prompt_alias": own["collection"]} if own and own.get("collection") else {}
+    """A job with its own collection (the canvas's output node, New task, the Attributes window): that names it, over
+    its prompt's."""
+    own = jobqueue.given(db.connect(), r)
+    return {"prompt_alias": own["collection"]} if own.get("collection") else {}
 
 
 def _public(s: dict, names: tuple[dict, dict]) -> dict:

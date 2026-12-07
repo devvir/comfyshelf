@@ -1217,3 +1217,7 @@ class GenCommon(Out):
     prompt: dict[str, str | None]       # positive, g, l, negative
     settings: dict[str, Any]            # by key: the value, or None
     loras: dict[str, bool | None]
+
+
+class JobAttrs(Out):
+    jobs: list[dict[str, Any]]   # each: {id, attrs: {attribute: {value, own}}}, as a card's attrs
