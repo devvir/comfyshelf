@@ -15,7 +15,9 @@ A module is a .zip file holding one folder, or its files at the top:
 | `page.js` | Optional. How a new type, or one of the module's attributes, looks in the page. Run by the browser. |
 
 Root installs it in Settings > Image attributes, from the file or from an https link. A module with the same id is
-replaced. The code runs inside ComfyShelf with its full rights, like a ComfyUI custom node pack.
+replaced, once the new version's code has loaded; a version whose code fails leaves the old one in place. The code
+runs inside ComfyShelf with its full rights, like a ComfyUI custom node pack. A module switched off stays listed, and
+its code does not run.
 
 ## server.py
 
@@ -32,7 +34,7 @@ MODULE = Module("portrait", "Portraits", attributes=(
 ))
 ```
 
-`attribute(id, label, type, many=False, on_prompt=False, options=None, show=Show(...), clean=None)`:
+`attribute(id, label, type, many=False, on_prompt=False, options=None, show=Show(...), clean=None, compute=None)`:
 
 - `type`: one of the built-in types (`text`, `path`, `labels`, `choice`, `number`, `rating`, `flag`), or one of the
   module's own.
@@ -41,8 +43,15 @@ MODULE = Module("portrait", "Portraits", attributes=(
 - `options`: what the type needs. A `choice` needs `choices`, a `rating` needs `min` and `max`.
 - `show`: where it shows by default. Each user can change this. `sidebar` and `menu` are positions, lower first, or
   `None`. `panel`, `create` (New task and the canvas) and `axis` are true or false.
-- `clean(value)`: the values to keep for what was given, as a list. Raise `fastapi.HTTPException(400, "...")` for a
-  value that cannot be. Without it, the type's own checks apply.
+- `clean(value)`: the values to keep for what was given, as a list. Raise `ValueError("...")` for a value that cannot
+  be, with a sentence a user can read. Without it, the type's own cleaning applies.
+- `compute(attr, image)`: a value worked out for a new image, or `None`. It runs when an image arrives that has no
+  value yet. `image` holds its row (`positive`, `negative`, `model`, `width`...) and `meta`, what its file says. The
+  portrait example works out the sex from the prompt this way.
+
+An attribute's id is lowercase letters, digits and `_`. Words the gallery's address uses (`limit`, `sort`, `q`...)
+are refused, and so is an id another module already uses. A refused attribute is left out and logged; the rest of
+the module loads.
 
 An attribute whose values live elsewhere, such as a column of its own or another table, gives its own `Hooks`
 instead. See `app/attributes/__init__.py` for each hook, and the built-in modules for examples.
@@ -58,8 +67,17 @@ from app.attributes.types.text import by_name
 TYPES = [Type("colour", "Colour", "text", sort=by_name)]
 ```
 
-`Type(id, label, value, ranged=False, needs=(), sort=None)`: `value` is what a value is (`text`, `number`, `date` or
-`flag`), `needs` the options an attribute of this type must have, `sort` how its values are listed.
+`Type(id, label, value, ranged=False, needs=(), sort=None, clean=None, match="exact", definable=False, settings=())`:
+
+| Field | Meaning |
+| --- | --- |
+| `value` | What a value is: `text`, `number`, `date` or `flag` |
+| `needs` | The options an attribute of this type must have |
+| `sort` | How its values are listed |
+| `clean(attr, value)` | One value as kept, `None` for no value; a `ValueError` with a sentence for one that cannot be |
+| `match` | How a filter matches: `exact` (case aside), `number`, or `prefix` (a folder and what is below it) |
+| `definable` | Root may define attributes of this type in Settings |
+| `settings` | What root sets for such an attribute: `choices`, `min`, `max` |
 
 ## page.js
 

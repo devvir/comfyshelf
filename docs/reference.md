@@ -40,9 +40,10 @@ The app also keeps a few of its own, such as when an image was made.
   Root can install more modules, see below.
 - **Your attributes** (root). Define an attribute of your own, such as a Style with the choices anime and photo. Give
   it a name and a type, and say whether it is set on the prompt, so that every image of the prompt has it unless the
-  image has its own. Deleting an attribute deletes every value given to it.
+  image has its own. A number or a rating takes a lowest and a highest value. Its name, its choices and whether it is
+  set on the prompt can be changed later; its values stay. Deleting an attribute deletes every value given to it.
 - **Where each shows** (each user, for themselves). For each attribute: the sidebar, the image menu (both in an
-  order you choose), the side panel, and New task and the canvas's output node.
+  order you choose), the side panel, New task and the canvas's output node, compare and group, and cards.
 
 Types to define an attribute with:
 
@@ -52,7 +53,7 @@ Types to define an attribute with:
 | Folder path | Pick a folder, with everything below it | A text field, `/` between folders |
 | Labels | Pick values; images with all of them or any | Pills |
 | Choice | A chip for each value | A list of the choices |
-| Number | Pick values by searching | A number field |
+| Number | Pick values by searching, or type ranges (`2-8,100`) | A number field |
 | Rating | A chip for each value | Stars |
 | Yes or no | Two chips | A checkbox |
 
@@ -62,6 +63,7 @@ in New task and on the canvas. Values belong to a space, like the images.
 **Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Image attributes. A
 module runs its own code in ComfyShelf, on the server and in the page, so install only modules from people you trust.
 Removing a module removes its attributes. Values already given to them stay, and come back if it is installed again.
+While root has no password, a page of another site cannot make changes here, so it cannot install a module either.
 Writing a module is in [modules.md](modules.md).
 
 ## On a phone

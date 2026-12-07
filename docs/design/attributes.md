@@ -147,5 +147,24 @@ Differences from the proposal, and what is left:
   read by the prompt navigator, the queue and the folder names. It behaves like any other attribute everywhere else.
   Moving its storage is a separate change.
 - Attributes people give are compare axes, groups and stacks (3162f60), each user choosing which in Settings.
-- Cards show stars only. The `card` place in Show is kept, not yet read.
-- Old columns (`prompts.tags`, `image_labels.tags`) and the `ratings` table are kept, unused, for one release.
+- Cards show the attributes each user puts there (cd62c75); stars keep their own place.
+- Old columns (`prompts.tags`, `image_labels.tags`) and the `ratings` table are kept as they were, unused, for one
+  release (migration 10 no longer empties them; a database migrated before 3f61032 had them emptied).
+
+## 7. Review (Fable, cold) and what changed
+
+| Finding | Fix |
+| --- | --- |
+| Tag filter and list quadratic (5.7 s at 10,000 images) | Each part looked up by index; a 10,000-image test (6e96755) |
+| Any site could install a module while root has no password | Changes from another site refused; a module only as a .zip (88ea1d0) |
+| An attribute named like an address word broke the gallery | Reserved words; ids checked for every module (da2c030) |
+| Values given at creation not cleaned; counts stale after a switch; a custom id could take a switched-off module's | da2c030 |
+| A switched-off module's code ran; a broken upgrade lost the working one | da2c030 |
+| New task gave hidden attributes; same-position attributes could not move | cd62c75 |
+| Type behaviour in if-chains; no number ranges; no value worked out on arrival; definitions not editable | Types carry cleaning and matching (da2c030); compute hook (3f61032); PATCH a definition |
+| Stars off left stars on cards, sort, keys | cd62c75 |
+| Text register | Plainer sentences in Settings and the server's errors |
+
+Still open: the collection's storage (section 6); enabling or disabling a single attribute install-wide (each user
+can hide any, and a module can be switched off).
+
