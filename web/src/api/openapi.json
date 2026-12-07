@@ -6117,6 +6117,27 @@
     "title": "OpenIn",
     "type": "object"
    },
+   "OrderIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     },
+     "where": {
+      "title": "Where",
+      "type": "string"
+     }
+    },
+    "required": [
+     "where",
+     "ids"
+    ],
+    "title": "OrderIn",
+    "type": "object"
+   },
    "PackIn": {
     "properties": {
      "commit": {
@@ -9476,6 +9497,45 @@
      }
     },
     "summary": "Page"
+   }
+  },
+  "/api/attributes/order": {
+   "put": {
+    "description": "The order this user shows attributes in, in the sidebar or the image menu: numbered again, 10 apart.",
+    "operationId": "set_order_api_attributes_order_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OrderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Order"
    }
   },
   "/api/attributes/{id}": {

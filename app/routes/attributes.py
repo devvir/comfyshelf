@@ -97,6 +97,27 @@ def set_show(id: str, body: ShowIn):
     return {"ok": True}
 
 
+class OrderIn(BaseModel):
+    where: str          # sidebar | menu
+    ids: list[str]      # the attributes shown there, in the order wanted
+
+
+@router.put("/api/attributes/order", response_model=S.Ok)
+def set_order(body: OrderIn):
+    """The order this user shows attributes in, in the sidebar or the image menu: numbered again, 10 apart."""
+    if body.where not in ("sidebar", "menu"):
+        raise HTTPException(400, "The order is the sidebar's or the image menu's.")
+    c, me = db.connect(), _me()
+    mine = defined.shown(c, me)
+    for k, id in enumerate(body.ids):
+        a = attributes.get(id)
+        if not a:
+            continue
+        now = {**{f: getattr(a.show, f) for f in ("sidebar", "menu", "panel", "card", "create", "axis")}, **mine.get(id, {}), body.where: (k + 1) * 10}
+        defined.show(c, me, id, now)
+    return {"ok": True}
+
+
 @router.delete("/api/attributes/{id}/show", response_model=S.Ok)
 def reset_show(id: str):
     """Where this user shows an attribute: back to its definition's."""

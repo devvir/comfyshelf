@@ -1,6 +1,7 @@
 // Keys for the page (windows and menus handle their own). Gallery: arrows move between cards (Shift: select),
 // Ctrl+A selects every card shown, Enter opens the side panel, Space a new task, Delete deletes, 1-5 give stars; + − 0 zoom the side panel's
 // image; Esc closes the side panel, then clears the selection.
+import { known } from '../attributes/api';
 import { session, windowOpen } from '../../store/session';
 import { ui } from '../../store/ui';
 import { menuOpen } from '../../ui';
@@ -53,7 +54,7 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Enter' && it && !s.detail) { e.preventDefault(); return openDetail(i); }
   if (e.key === ' ' && it) { e.preventDefault(); if (it.has_meta) s.set({ gen: { image: it.id } }); return; }
   if (e.key === 'Delete' && targets().length) { e.preventDefault(); return deleteImages(targets()); }
-  if (/^[1-5]$/.test(e.key) && !e.shiftKey) { e.preventDefault(); return rate(+e.key); }
+  if (/^[1-5]$/.test(e.key) && !e.shiftKey && known().some(a => a.id === 'stars')) { e.preventDefault(); return rate(+e.key); }
 }
 
 // Registered when the page loads, before any window's own listener: an Esc that closes a window is seen

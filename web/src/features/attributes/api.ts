@@ -33,3 +33,8 @@ export function narrowing(u: Pick<UiState, 'f' | 'q' | 'p'>, all: Attribute[] = 
   const own = all.flatMap(a => a.params).filter(p => p.narrows && u.p[p.name]);
   return Object.keys(u.f).length + (u.q ? 1 : 0) + own.length;
 }
+
+/** Whether this user shows an attribute in a place (it may be switched off altogether: not known then). */
+export const shownIn = (id: string, place: 'card' | 'panel' | 'create' | 'axis') => !!known().find(a => a.id === id)?.show[place];
+/** The attributes people give that this user shows on cards (stars have a place of their own there). */
+export const onCards = () => known().filter(a => a.settable && a.show.card && a.id !== 'stars');

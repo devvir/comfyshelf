@@ -5,7 +5,7 @@ import { Group, Text } from '@mantine/core';
 import type { NavPrompt } from '../../api/types';
 import { MAX_AXES, axes as fields, axisLabel } from '../../lib/compare';
 import { shortHash } from '../../lib/format';
-import { narrowing } from '../attributes/api';
+import { known, narrowing } from '../attributes/api';
 import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
 import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, Tip, ToolbarField, copy, showMenuAt, usePhone } from '../../ui';
@@ -118,7 +118,7 @@ export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: 
   const phone = usePhone();
   const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} aria-label="Group by" value={group} onChange={v => set({ group: v })}
     data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
-  const sortBy = <Dropdown size="xs" w={phone ? 92 : 100} value={sort} onChange={v => set({ sort: v || 'new' })} data={SORTS.map(([value, label]) => ({ value, label }))} />;
+  const sortBy = <Dropdown size="xs" w={phone ? 92 : 100} value={sort} onChange={v => set({ sort: v || 'new' })} data={SORTS.filter(([v]) => v !== 'stars' || known().some(a => a.id === 'stars')).map(([value, label]) => ({ value, label }))} />;
   const modeSeg = <Segmented size={phone ? 'xs' : 'sm'} value={mode} onChange={v => focusOn({ mode: v })} data={[['gallery', 'Gallery'], ['compare', 'Compare']]} />;
   const axes = mode === 'compare'
     ? <Group gap={6}><Text size="sm">Compare</Text><AxisPicker isX /><Text size="sm">across</Text><AxisPicker isX={false} /></Group>

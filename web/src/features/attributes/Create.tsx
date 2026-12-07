@@ -10,10 +10,14 @@ export type Values = Record<string, unknown>;
 
 export const useCreatable = () => (useAttributes() ?? []).filter(a => a.settable && a.show.create);
 
-/** What the gallery's filters pick, as values to start from (one collection, some tags...). */
+/** What the gallery's filters pick, as values to start from (one collection, some tags...): only attributes New task
+ *  shows, so nothing is given that the form does not show. */
 export function fromFilters(all: Attribute[], f: Filters): Values {
   const out: Values = {};
-  for (const a of all) { const v = f[a.key]; if (v?.length) out[a.id] = a.many ? v : v[0]; }
+  for (const a of all) {
+    const v = f[a.key];
+    if (a.settable && a.show.create && v?.length) out[a.id] = a.many ? v : v[0];
+  }
   return out;
 }
 

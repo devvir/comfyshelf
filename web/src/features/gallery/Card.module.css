@@ -22,3 +22,5 @@
 .tag { position: absolute; top: 6px; left: 6px; z-index: 2; padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, .7); color: var(--cs-acc); font: 600 11px var(--cs-mono); pointer-events: none; }
 
 .card, .card img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }  /* a long press is the menu, not the browser's */
+
+.attrs { color: var(--cs-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

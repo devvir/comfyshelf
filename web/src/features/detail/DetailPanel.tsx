@@ -1,5 +1,6 @@
 // The side panel: one image (its prompts and graph load only here), or the task running in ComfyUI.
 import { AttributeRows } from '../attributes/Rows';
+import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '@mantine/core';
 import { client, ok } from '../../api/client';
@@ -92,7 +93,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
   const facts = [d.made_at ? dateTime(d.made_at) : null, d.aesthetic != null ? `aesthetic ${d.aesthetic.toFixed(2)}` : null,
     d.match != null ? `match ${d.match.toFixed(1)}` : null].filter(Boolean).join(' · ');
   return <>
-    <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} />
+    {shownIn('stars', 'panel') && <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} />}
     <Text size="xs" c="dimmed" mb="sm" title="When it was made · aesthetic score (about 1-10) · prompt match">{facts}</Text>
     <AutoLine d={d} />
     <AttributeRows d={d} onPrompt={false} />

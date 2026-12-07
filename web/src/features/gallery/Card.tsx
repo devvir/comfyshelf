@@ -2,6 +2,8 @@
 import { memo, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { num, stars } from '../../lib/format';
+import { onCards, shownIn } from '../attributes/api';
+import { textOf } from '../attributes/ui';
 import { AliasText } from '../../ui';
 import s from './Card.module.css';
 
@@ -14,11 +16,12 @@ export const PromptTag = ({ it }: { it: CardT }) => it.own_collection && it.coll
 export const Card = memo(function Card({ it, i, current, picked, tag }: { it: CardT; i: number; current: boolean; picked: boolean; tag?: string }) {
   const [loaded, setLoaded] = useState(false);
   const loras = it.loras.map(l => l.alias || l.name).join('+');
+  const extra = onCards().filter(a => it.attrs?.[a.id]).map(a => `${a.label}: ${textOf(a, it.attrs![a.id].value)}`).join(' · ');
   return (
     <div className={s.card} data-i={i} data-current={current || undefined} data-picked={picked || undefined} draggable
       style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
       <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
-      <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>
+      {shownIn('stars', 'card') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
       {tag && <span className={s.tag}>{tag}</span>}
       {(it.auto_state === 'queued' || it.auto_state === 'passed') && <span className={s.autoTag} title="Auto enhance">{it.auto_state === 'queued' ? 'enhanced' : 'would pass'}</span>}
       <div className={s.cap}>
@@ -26,6 +29,7 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
           <div className={s.p}><PromptTag it={it} /> · {it.model_alias || it.model}{loras ? ' | ' + loras : ''}</div>
           S={num(it.steps)} Z={num(it.seed)} CFG={num(it.cfg)}<br />{it.sampler} | {it.scheduler}
         </> : <><div className="bad">{it.parse_error || 'no metadata'}</div>{it.path}</>}
+        {extra && <div className={s.attrs}>{extra}</div>}
       </div>
     </div>
   );
