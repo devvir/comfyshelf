@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
@@ -46,12 +46,16 @@ def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int
     return {"total": total, "items": [card(r, al, pal) for r in rows]}
 
 
-@router.get("/api/images/still", response_model=S.ImagesStill)
-def images_still(f: ImageFilter = Depends(image_filter), ids: list[int] = Query(default=[])):
+class StillIn(BaseModel):
+    ids: list[int] = []  # the cards shown that changed
+
+
+@router.post("/api/images/still", response_model=S.ImagesStill)
+def images_still(body: StillIn, f: ImageFilter = Depends(image_filter)):
     """Cards just changed (stars, a collection, any attribute), as they are now, and which of them no longer match
     the filters: the gallery keeps those in place, dimmed, until it is next refreshed."""
     c = db.connect()
-    ids = ids[:1000]
+    ids = body.ids[:1000]  # the gallery's pages shown
     if not ids:
         return {"items": [], "out": []}
     marks = ",".join("?" * len(ids))

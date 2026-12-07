@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -60,16 +60,18 @@ def _module(m, off: set, theirs: dict, gone: set) -> dict:
 
 class ValuesIn(BaseModel):
     prompts: list[str] = []     # prompt hashes: every image of each (an attribute set on the prompt)
-    images: list[int] = []      # images: their own (over their prompt's, for one set on the prompt)
-    jobs: list[str] = []        # queued jobs: theirs, for the images they make (over their prompt's)
+    images: list[int] = []      # images: their own, an override of their prompt's (for one set on the prompt)
+    jobs: list[str] = []        # queued jobs: their prompts' (for one set on the prompt), else the images each makes
     value: Any = None           # the value (a list, for an attribute with many)
-    inherit: bool = False       # images and jobs: theirs removed, their prompt's again
+    inherit: bool = False       # images: their override removed, their prompt's again
 
 
 @router.put("/api/attributes/{id}/values", response_model=S.Ok)
 def set_values(id: str, body: ValuesIn):
-    """An attribute given to prompts or images (by its module's code), or to queued jobs: the images each makes get
-    it, over their prompt's (jobqueue.give). An empty value, for jobs, is none of their own."""
+    """An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the
+    prompt is given to the jobs' prompts, and a value a job carried of its own is dropped: what is set is what its
+    images get, and nothing in the queue overrides a prompt. Any other attribute goes with the job to its images
+    (jobqueue.give; an empty value: none)."""
     a = attributes.get(id)
     if not a or not a.hooks.set:
         raise HTTPException(404, "no such attribute to set")
@@ -78,43 +80,84 @@ def set_values(id: str, body: ValuesIn):
     if body.prompts and not a.on_prompt:
         raise HTTPException(400, f"{a.label} is given to images, not to prompts.")
     c = db.connect()
-    if body.jobs:
+    jobs = _jobs_here(body.jobs) if body.jobs else []
+    if jobs and a.on_prompt:
+        a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": jobs}, body.value, False)
+        jobqueue.give(c, jobs, a.id, None)
+    elif jobs:
         try:
-            vals = [] if body.inherit else attributes.clean_value(a, body.value)
+            vals = attributes.clean_value(a, body.value)
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
-        jobqueue.give(c, _jobs_here(body.jobs), a.id, (vals if a.many else vals[0]) if vals else None)
+        jobqueue.give(c, jobs, a.id, (vals if a.many else vals[0]) if vals else None)
     if body.prompts or body.images:
         a.hooks.set(a, c, {"prompts": body.prompts, "images": body.images, "jobs": []}, body.value, body.inherit)
     return {"ok": True}
 
 
-@router.get("/api/attributes/jobs", response_model=S.JobAttrs)
-def of_jobs(ids: list[str] = Query(default=[])):
-    """Queued jobs' values, as the images they make will have them: each job's own, else its prompt's."""
+class IdsIn(BaseModel):
+    ids: list[str] = []         # queued jobs, or prompt hashes
+
+
+def _shared(each: list[dict], attrs: list) -> dict:
+    """What some jobs or prompts have of each attribute: the value when all have the same, else mixed."""
+    out = {}
+    for a in attrs:
+        vals = [json.dumps(e.get(a.id), sort_keys=True) for e in each]
+        same = len(set(vals)) <= 1
+        out[a.id] = {"value": each[0].get(a.id) if each and same else None, "mixed": not same}
+    return out
+
+
+def _prompt_value(c, a, profile: int, h: str | None):
+    vals = storage.prompt_values(c, a.id, profile, h) if h else []
+    return vals if a.many else (vals[0] if vals else None)
+
+
+@router.post("/api/attributes/prompts/values", response_model=S.SharedAttrs)
+def of_prompts(body: IdsIn):
+    """Prompts' values of the attributes set on the prompt (what their images have, unless overridden), as one:
+    the value all have, or mixed."""
+    c, P = db.connect(), users.profile_id()
+    on = [a for a in attributes.all() if a.hooks.set and a.on_prompt]
+    hashes = list(dict.fromkeys(body.ids))
+    return {"n": len(hashes), "attrs": _shared([{a.id: _prompt_value(c, a, P, h) for a in on} for h in hashes], on)}
+
+
+@router.post("/api/attributes/jobs/values", response_model=S.SharedAttrs)
+def of_jobs(body: IdsIn):
+    """Queued jobs' values, as the images they make will have them (a job's own, else its prompt's), as one: the
+    value all have, or mixed. Any number of jobs: their rows read together, each prompt looked up once."""
     c = db.connect()
-    out = []
-    for pid in _jobs_here(ids[:500]):
-        row = c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone()
-        if row is None:
-            continue
+    ids = _jobs_here(list(dict.fromkeys(body.ids)))
+    settable = [a for a in attributes.all() if a.hooks.set]
+    rows: list = []
+    for i in range(0, len(ids), 900):
+        part = ids[i:i + 900]
+        rows += c.execute(f"SELECT * FROM queue WHERE id IN ({','.join('?' * len(part))})", part).fetchall()
+    hashes: dict[str, str | None] = {}
+    by_prompt: dict[tuple, Any] = {}
+    each = []
+    for row in rows:
         own = jobqueue.given(c, row)
-        try:
-            h = comfymeta.parse_graph(json.loads(row["graph"])).get("prompt_hash")
-        except Exception:  # noqa: BLE001 - not a workflow we understand: no prompt's values
-            h = None
-        attrs = {}
-        for a in attributes.all():
-            if not a.hooks.set:
-                continue
+        g = row["graph"]
+        if g not in hashes:
+            try:
+                hashes[g] = comfymeta.parse_graph(json.loads(g)).get("prompt_hash")
+            except Exception:  # noqa: BLE001 - not a workflow we understand: no prompt's values
+                hashes[g] = None
+        h, vals = hashes[g], {}
+        for a in settable:
             if a.id in own:
                 v = own[a.id]
-                attrs[a.id] = {"value": v if a.many or not isinstance(v, list) else (v[0] if v else None), "own": True}
-            elif a.on_prompt and h:
-                vals = storage.prompt_values(c, a.id, row["profile"], h)
-                attrs[a.id] = {"value": vals if a.many else (vals[0] if vals else None), "own": False}
-        out.append({"id": pid, "attrs": attrs})
-    return {"jobs": out}
+                vals[a.id] = v if a.many or not isinstance(v, list) else (v[0] if v else None)
+            elif a.on_prompt:
+                k = (a.id, row["profile"], h)
+                if k not in by_prompt:
+                    by_prompt[k] = _prompt_value(c, a, row["profile"], h)
+                vals[a.id] = by_prompt[k]
+        each.append(vals)
+    return {"n": len(rows), "attrs": _shared(each, settable)}
 
 
 class ShowIn(BaseModel):

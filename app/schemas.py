@@ -1221,5 +1221,6 @@ class GenCommon(Out):
     attributes: dict[str, Any] = {}     # by id: what all take from their own (None: it varies); left out when none has one
 
 
-class JobAttrs(Out):
-    jobs: list[dict[str, Any]]   # each: {id, attrs: {attribute: {value, own}}}, as a card's attrs
+class SharedAttrs(Out):
+    n: int                              # how many jobs or prompts
+    attrs: dict[str, dict[str, Any]]    # by attribute: {value (what all have), mixed (they differ)}

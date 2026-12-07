@@ -102,6 +102,8 @@ def give(c, ids: list[str], attr: str, value) -> int:
         if row is None:
             continue
         want = given(c, row)
+        if value is None and attr not in want:
+            continue  # none of its own already
         if value is None:
             want.pop(attr, None)
         else:

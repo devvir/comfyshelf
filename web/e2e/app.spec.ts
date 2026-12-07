@@ -126,18 +126,20 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  await rows.nth(1).click({ button: 'right' });  // a job's own collection: what its images get, shown in the queue
+  await rows.nth(1).click({ button: 'right' });  // a job's collection: set on its prompt, shown in the queue
   await menu(page).getByText('Attributes...').click();
   const win = page.getByRole('dialog', { name: 'Attributes' });
   await expect(win.getByText('1 job')).toBeVisible();
+  await expect(win.getByText("The job's prompt").first()).toBeVisible();
+  await expect(win.getByRole('button', { name: 'Override' })).toHaveCount(0);  // never from the queue
   await win.getByLabel('Collection').fill('outdoors/by-job');
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(win).toBeHidden();
   await expect(rows.nth(1).getByText('by-job')).toBeVisible();
   await rows.nth(1).click({ button: 'right' });
   await menu(page).getByText('Attributes...').click();
-  await expect(win.getByLabel('Collection')).toHaveValue('outdoors/by-job');  // read back: the job's own
-  await win.getByRole('button', { name: "Use the prompt's" }).first().click();
+  await expect(win.getByLabel('Collection')).toHaveValue('outdoors/by-job');  // read back: the prompt's
+  await win.getByLabel('Collection').fill('');
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(rows.nth(1).getByText('by-job')).toHaveCount(0);
   const n = await rows.count();
@@ -245,6 +247,31 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
   // put it back as it was
   const it = (await (await request.get('/api/images', { params: { limit: 1000 } })).json()).items.find((x: { collection: string }) => x.collection === 'outdoors/park');
   await request.put('/api/labels', { data: { prompts: [it.prompt_hash], collection: null, tags: [] } });
+});
+
+test('an override: only from an image, marked as one, and removed with "Use the prompt\'s"', async ({ page }) => {
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Attributes...').click();
+  const win = page.getByRole('dialog', { name: 'Attributes' });
+  await expect(win.getByText('Its prompt').first()).toBeVisible();  // a collection is the prompt's, unless overridden
+  await win.getByRole('button', { name: 'Override' }).first().click();
+  await expect(win.getByText('This image only')).toBeVisible();
+  await win.getByLabel('Collection').fill('solo/one');
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win).toHaveCount(0);
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Attributes...').click();
+  await expect(win.getByLabel('Collection')).toHaveValue('solo/one');
+  await expect(win.locator('[data-tone="warn"]', { hasText: 'Override' })).toBeVisible();
+  await win.getByRole('button', { name: "Use the prompt's" }).click();
+  await expect(win.getByText('Its prompt').first()).toBeVisible();
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win).toHaveCount(0);
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Attributes...').click();
+  await expect(win.locator('[data-tone="warn"]', { hasText: 'Override' })).toHaveCount(0);
+  await expect(win.getByLabel('Collection')).not.toHaveValue('solo/one');
+  await win.getByRole('button', { name: 'Cancel' }).click();
 });
 
 test('a stack: every image seen, those with the same values side by side, and reached with the arrows', async ({ page }) => {

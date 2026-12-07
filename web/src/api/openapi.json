@@ -4955,24 +4955,6 @@
     "title": "ImportOffer",
     "type": "object"
    },
-   "JobAttrs": {
-    "additionalProperties": false,
-    "properties": {
-     "jobs": {
-      "items": {
-       "additionalProperties": true,
-       "type": "object"
-      },
-      "title": "Jobs",
-      "type": "array"
-     }
-    },
-    "required": [
-     "jobs"
-    ],
-    "title": "JobAttrs",
-    "type": "object"
-   },
    "JobStarted": {
     "additionalProperties": false,
     "properties": {
@@ -8290,6 +8272,29 @@
     "title": "SearchFacet",
     "type": "object"
    },
+   "SharedAttrs": {
+    "additionalProperties": false,
+    "properties": {
+     "attrs": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Attrs",
+      "type": "object"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "n",
+     "attrs"
+    ],
+    "title": "SharedAttrs",
+    "type": "object"
+   },
    "ShelfWorkflow": {
     "additionalProperties": false,
     "properties": {
@@ -8460,6 +8465,20 @@
      "password"
     ],
     "title": "SignIn",
+    "type": "object"
+   },
+   "StillIn": {
+    "properties": {
+     "ids": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "title": "StillIn",
     "type": "object"
    },
    "Stopped": {
@@ -9265,6 +9284,20 @@
     "title": "WorkflowsOverview",
     "type": "object"
    },
+   "app__routes__attributes__IdsIn": {
+    "properties": {
+     "ids": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "title": "IdsIn",
+    "type": "object"
+   },
    "app__routes__auto__IdsIn": {
     "properties": {
      "image_ids": {
@@ -9805,31 +9838,26 @@
     "summary": "Define"
    }
   },
-  "/api/attributes/jobs": {
-   "get": {
-    "description": "Queued jobs' values, as the images they make will have them: each job's own, else its prompt's.",
-    "operationId": "of_jobs_api_attributes_jobs_get",
-    "parameters": [
-     {
-      "in": "query",
-      "name": "ids",
-      "required": false,
-      "schema": {
-       "default": [],
-       "items": {
-        "type": "string"
-       },
-       "title": "Ids",
-       "type": "array"
+  "/api/attributes/jobs/values": {
+   "post": {
+    "description": "Queued jobs' values, as the images they make will have them (a job's own, else its prompt's), as one: the\nvalue all have, or mixed. Any number of jobs: their rows read together, each prompt looked up once.",
+    "operationId": "of_jobs_api_attributes_jobs_values_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__attributes__IdsIn"
+       }
       }
-     }
-    ],
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/JobAttrs"
+         "$ref": "#/components/schemas/SharedAttrs"
         }
        }
       },
@@ -10072,6 +10100,45 @@
     "summary": "Set Order"
    }
   },
+  "/api/attributes/prompts/values": {
+   "post": {
+    "description": "Prompts' values of the attributes set on the prompt (what their images have, unless overridden), as one:\nthe value all have, or mixed.",
+    "operationId": "of_prompts_api_attributes_prompts_values_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__attributes__IdsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SharedAttrs"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Of Prompts"
+   }
+  },
   "/api/attributes/{id}": {
    "delete": {
     "description": "An attribute root defined, gone with every value given to it.",
@@ -10300,7 +10367,7 @@
   },
   "/api/attributes/{id}/values": {
    "put": {
-    "description": "An attribute given to prompts or images (by its module's code), or to queued jobs: the images each makes get\nit, over their prompt's (jobqueue.give). An empty value, for jobs, is none of their own.",
+    "description": "An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the\nprompt is given to the jobs' prompts, and a value a job carried of its own is dropped: what is set is what its\nimages get, and nothing in the queue overrides a prompt. Any other attribute goes with the job to its images\n(jobqueue.give; an empty value: none).",
     "operationId": "set_values_api_attributes__id__values_put",
     "parameters": [
      {
@@ -12993,23 +13060,10 @@
    }
   },
   "/api/images/still": {
-   "get": {
+   "post": {
     "description": "Cards just changed (stars, a collection, any attribute), as they are now, and which of them no longer match\nthe filters: the gallery keeps those in place, dimmed, until it is next refreshed.",
-    "operationId": "images_still_api_images_still_get",
+    "operationId": "images_still_api_images_still_post",
     "parameters": [
-     {
-      "in": "query",
-      "name": "ids",
-      "required": false,
-      "schema": {
-       "default": [],
-       "items": {
-        "type": "integer"
-       },
-       "title": "Ids",
-       "type": "array"
-      }
-     },
      {
       "in": "query",
       "name": "prompt",
@@ -13235,6 +13289,16 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StillIn"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {

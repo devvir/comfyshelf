@@ -57,9 +57,9 @@ def test_api_end_to_end():
         assert [(o["label"], o["count"]) for o in st] == [("★★★★", 2), ("★★", 1), ("none", 25)]  # with metadata, like every filter
         # cards just changed, as they are now, and which no longer match the filters (the gallery dims those)
         c.post("/api/images/rate", json={"ids": ids[:1], "stars": 1})
-        st = c.get("/api/images/still", params={"ids": ids, "stars": ["4", "2"]}).json()
+        st = c.post("/api/images/still", params={"stars": ["4", "2"]}, json={"ids": ids}).json()
         assert {x["id"]: x["stars"] for x in st["items"]} == {ids[0]: 1, ids[1]: 4, ids[2]: 2} and st["out"] == [ids[0]]
-        assert c.get("/api/images/still").json() == {"items": [], "out": []}
+        assert c.post("/api/images/still", json={}).json() == {"items": [], "out": []}
         assert c.post("/api/images/rate", json={"ids": ids[:1], "stars": 6}).status_code == 422
         c.post("/api/images/rate", json={"ids": ids, "stars": 0})
         assert c.get(f"/api/images/{ids[0]}").json()["stars"] == 0
@@ -226,6 +226,7 @@ def test_generate_and_preview_endpoints():
             _batch(c, fc)
             _enhance(c, fc, it)
             _auto(c, fc, it)
+            _inherit(c, c.get("/api/images/ids", params={"meta": "with"}).json()["ids"][:2])  # moves files: last
     finally:
         srv.shutdown()
 
@@ -267,7 +268,6 @@ def _batch(c, fc):
         words = c.get("/api/gen/template", params={"image": iid}).json()["prompt"]["positive"]  # as typed (a fixed part before it stays)
         assert made["positive"].endswith(f"masterpiece, {words}, golden hour") and made["positive"].count(words) == 1 and made["negative"] == "blurry", made
         assert any(n["inputs"].get("width") == 640 and n["inputs"].get("height") == 512 for n in g.values())
-    _inherit(c, two)
     # one image, its prompt edited: the words typed are replaced, a fixed part joined before them stays once
     r3 = c.post("/api/gen/submit", json={"image_id": ids[2], "seed_mode": "same", "prompt": {"positive": typed + ", rain", "negative": ""}}).json()
     made = comfymeta.parse_graph(json.loads(db.connect().execute("SELECT graph FROM queue WHERE id = ?", (r3["prompt_ids"][0],)).fetchone()[0]))
@@ -281,6 +281,11 @@ def _batch(c, fc):
         assert q["send"] == 2 and q["failed"] == 1 and q["reasons"] == ["That job is no longer in the queue."]
     finally:
         fc.paused = False
+
+
+def comfymeta_hash(g: dict) -> str:
+    from app import comfymeta
+    return comfymeta.parse_graph(g)["prompt_hash"]
 
 
 def _inherit(c, two):
@@ -664,19 +669,25 @@ def test_every_route_answers_as_declared():
             assert ok(c.post("/api/queue/move", json={"ids": [pids[2]], "to": "top"}))["moved"] == 1
             ok(c.post("/api/queue/name", json={"ids": [pids[0]], "alias": "contract"}))
             ok(c.put("/api/labels", json={"jobs": [pids[1]], "collection": "night", "tags": ["dark"]}))  # a job: its prompt's, recorded now
-            # the Attributes window on jobs: theirs, over their prompt's, shown in the queue; the prompt's again on inherit
+            # the Attributes window on jobs: a value set on the prompt goes to the jobs' prompts (no override from the queue)
+            from app import labels as labels_mod, workflow as wfm
+            jobqueue.give(db.connect(), [pids[2]], "collection", "carried/own")  # as New task gives one: dropped when the prompt is set
+            assert next(j for j in ok(c.get("/api/queue"))["pending"] if j["id"] == pids[2])["prompt_alias"] == "carried/own"
             ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[2]], "value": "outdoors/market"}))
             ok(c.put("/api/attributes/tags/values", json={"jobs": [pids[2]], "value": ["busy", "sunny"]}))
-            got = {j["id"]: j["attrs"] for j in ok(c.get("/api/attributes/jobs", params={"ids": pids}))["jobs"]}
-            assert got[pids[2]]["collection"] == {"value": "outdoors/market", "own": True} and got[pids[2]]["tags"] == {"value": ["busy", "sunny"], "own": True}
-            assert got[pids[1]]["collection"] == {"value": "night", "own": False}  # its prompt's
+            shared = lambda ids: ok(c.post("/api/attributes/jobs/values", json={"ids": ids}))  # noqa: E731
+            got = shared(pids)  # one prompt: all of them named
+            assert got["n"] == 3 and got["attrs"]["collection"] == {"value": "outdoors/market", "mixed": False} and got["attrs"]["tags"]["value"] == ["busy", "sunny"]
+            jobqueue.give(db.connect(), [pids[0]], "collection", "solo")
+            assert shared(pids)["attrs"]["collection"] == {"value": None, "mixed": True}
+            assert shared(pids + [f"gone-{i:04}-{'x' * 30}" for i in range(3000)])["n"] == 3  # any number of ids: in the body
+            ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[0]], "value": "outdoors/market"}))
             assert next(j for j in ok(c.get("/api/queue"))["pending"] if j["id"] == pids[2])["prompt_alias"] == "outdoors/market"
+            h = comfymeta_hash(graph(3))
+            assert labels_mod.prompt_collection(db.connect(), 0, h) == "outdoors/market"
             sub = db.connect().execute("SELECT labels, gen_sig FROM submissions WHERE prompt_id = ?", (pids[2],)).fetchone()
-            from app import workflow as wfm
-            assert json.loads(sub[0]) == {"collection": "outdoors/market", "tags": ["busy", "sunny"]} and sub[1] == wfm.signature(graph(3))
-            ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[2]], "inherit": True}))
-            got = {j["id"]: j["attrs"] for j in ok(c.get("/api/attributes/jobs", params={"ids": [pids[2]]}))["jobs"]}
-            assert got[pids[2]]["collection"]["own"] is False and got[pids[2]]["tags"]["own"] is True
+            assert not json.loads(sub[0] or "{}") and sub[1] == wfm.signature(graph(3))  # nothing of its own left
+            assert ok(c.post("/api/attributes/prompts/values", json={"ids": [h]}))["attrs"]["collection"] == {"value": "outdoors/market", "mixed": False}
             assert ok(c.get(f"/api/queue/{pids[0]}/workflow/x.json"))
             ok(c.get(f"/api/comfy/task/{pids[0]}"))
             ok(c.get("/api/comfy/status"))

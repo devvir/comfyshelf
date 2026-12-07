@@ -227,20 +227,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/attributes/jobs": {
+    "/api/attributes/jobs/values": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Of Jobs
-         * @description Queued jobs' values, as the images they make will have them: each job's own, else its prompt's.
+         * @description Queued jobs' values, as the images they make will have them (a job's own, else its prompt's), as one: the
+         *     value all have, or mixed. Any number of jobs: their rows read together, each prompt looked up once.
          */
-        get: operations["of_jobs_api_attributes_jobs_get"];
-        put?: never;
-        post?: never;
+        post: operations["of_jobs_api_attributes_jobs_values_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -351,6 +352,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attributes/prompts/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Of Prompts
+         * @description Prompts' values of the attributes set on the prompt (what their images have, unless overridden), as one:
+         *     the value all have, or mixed.
+         */
+        post: operations["of_prompts_api_attributes_prompts_values_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attributes/{id}": {
         parameters: {
             query?: never;
@@ -430,8 +452,10 @@ export interface paths {
         get?: never;
         /**
          * Set Values
-         * @description An attribute given to prompts or images (by its module's code), or to queued jobs: the images each makes get
-         *     it, over their prompt's (jobqueue.give). An empty value, for jobs, is none of their own.
+         * @description An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the
+         *     prompt is given to the jobs' prompts, and a value a job carried of its own is dropped: what is set is what its
+         *     images get, and nothing in the queue overrides a prompt. Any other attribute goes with the job to its images
+         *     (jobqueue.give; an empty value: none).
          */
         put: operations["set_values_api_attributes__id__values_put"];
         post?: never;
@@ -1270,14 +1294,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Images Still
          * @description Cards just changed (stars, a collection, any attribute), as they are now, and which of them no longer match
          *     the filters: the gallery keeps those in place, dimmed, until it is next refreshed.
          */
-        get: operations["images_still_api_images_still_get"];
-        put?: never;
-        post?: never;
+        post: operations["images_still_api_images_still_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3962,13 +3986,6 @@ export interface components {
             /** Offer */
             offer: boolean;
         };
-        /** JobAttrs */
-        JobAttrs: {
-            /** Jobs */
-            jobs: {
-                [key: string]: unknown;
-            }[];
-        };
         /** JobStarted */
         JobStarted: {
             /** Dry Run */
@@ -4954,6 +4971,17 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SharedAttrs */
+        SharedAttrs: {
+            /** Attrs */
+            attrs: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** N */
+            n: number;
+        };
         /** ShelfWorkflow */
         ShelfWorkflow: {
             /** Error */
@@ -5024,6 +5052,14 @@ export interface components {
             name?: string;
             /** Password */
             password: string;
+        };
+        /** StillIn */
+        StillIn: {
+            /**
+             * Ids
+             * @default []
+             */
+            ids?: number[];
         };
         /** Stopped */
         Stopped: {
@@ -5261,6 +5297,14 @@ export interface components {
             families: components["schemas"]["FamilyWorkflows"][];
             /** Folder */
             folder: string | null;
+        };
+        /** IdsIn */
+        app__routes__attributes__IdsIn: {
+            /**
+             * Ids
+             * @default []
+             */
+            ids?: string[];
         };
         /** IdsIn */
         app__routes__auto__IdsIn: {
@@ -5703,16 +5747,18 @@ export interface operations {
             };
         };
     };
-    of_jobs_api_attributes_jobs_get: {
+    of_jobs_api_attributes_jobs_values_post: {
         parameters: {
-            query?: {
-                ids?: string[];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__attributes__IdsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5720,7 +5766,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobAttrs"];
+                    "application/json": components["schemas"]["SharedAttrs"];
                 };
             };
             /** @description Validation Error */
@@ -5904,6 +5950,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    of_prompts_api_attributes_prompts_values_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__attributes__IdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedAttrs"];
                 };
             };
             /** @description Validation Error */
@@ -7621,10 +7700,9 @@ export interface operations {
             };
         };
     };
-    images_still_api_images_still_get: {
+    images_still_api_images_still_post: {
         parameters: {
             query?: {
-                ids?: number[];
                 prompt?: string[];
                 model?: string[];
                 lora?: string[];
@@ -7650,7 +7728,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StillIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
