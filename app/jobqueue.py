@@ -15,7 +15,7 @@ import threading
 import time
 import uuid
 
-from . import comfy, db
+from . import comfy, db, events
 
 KEEP_FINISHED = 300
 _lock = threading.RLock()
@@ -171,6 +171,7 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
                   (pid, (_behind(c, after) if after else None) or (_top(c) if front else _bottom(c)), "waiting", json.dumps(graph), json.dumps(ex),
                    time.time(), source, profile, user))
         c.commit()
+    events.emit("job.queued", profile, ids=[pid])
     if labels:
         from .attributes import creation
         creation.queued(c, graph, next(iter(labels.values())), profile)
@@ -206,17 +207,35 @@ def workflow_of(c, pid: str) -> dict | None:
     return (json.loads(r[0]).get("extra_pnginfo") or {}).get("workflow") if r else None
 
 
+IDLE = "notify.idle_at"  # when the queue was last empty (settings table): what ran since is what queue.empty counts
+
+
 def _finish(c, pid: str, state: str, error: str | None = None) -> None:
+    """A job ended: saved (committed), then said (job.ended; queue.empty, per space, when nothing is left)."""
     now = time.time()
-    r = c.execute("SELECT graph, started_at FROM queue WHERE id=?", (pid,)).fetchone()
+    r = c.execute("SELECT graph, started_at, profile FROM queue WHERE id=?", (pid,)).fetchone()
     if r and state == "done" and r["started_at"]:
         from . import queue  # how long it took, for the estimates
         queue.learn(c, pid, json.loads(r["graph"]), now - r["started_at"])
     c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, error, now, pid))
     c.execute("DELETE FROM queue WHERE state IN ('done','failed','cancelled') AND id NOT IN "
               "(SELECT id FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?)", (KEEP_FINISHED,))
-    from . import notify
-    notify.job_ended(c, pid, state, error)
+    c.commit()
+    events.emit("job.ended", r["profile"] if r else None, id=pid, state=state, error=error)
+    if not waiting(c) and not running(c):
+        _emptied(c)
+
+
+def _emptied(c) -> None:
+    """The queue ran empty: what each space had done and failed since it was last empty (queue.empty)."""
+    since = float(db.get_setting(c, IDLE) or 0)
+    db.set_setting(c, IDLE, time.time())
+    c.commit()
+    per: dict[int | None, dict[str, int]] = {}
+    for r in c.execute("SELECT profile, state FROM queue WHERE state IN ('done', 'failed') AND finished_at > ?", (since,)):
+        per.setdefault(r["profile"], {"done": 0, "failed": 0})[r["state"]] += 1
+    for profile, n in per.items():
+        events.emit("queue.empty", profile, **n)
 
 
 def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None] | None:
@@ -275,6 +294,7 @@ def tick(c, client: comfy.Client) -> None:
             return
         c.execute("UPDATE queue SET state='running', started_at=? WHERE id=?", (time.time(), nxt["id"]))
         c.commit()
+        events.emit("job.started", nxt["profile"], id=nxt["id"])
 
 
 # ---------------------------------------------------------------- what the Queue tab does
@@ -370,7 +390,9 @@ def stop(c, client: comfy.Client) -> dict:
 def clear(c) -> int:
     """Every waiting job cancelled."""
     with _lock:
-        n = c.execute("SELECT COUNT(*) FROM queue WHERE state='waiting'").fetchone()[0]
+        gone = c.execute("SELECT id, profile FROM queue WHERE state='waiting'").fetchall()
         c.execute("UPDATE queue SET state='cancelled', error='cancelled', finished_at=? WHERE state='waiting'", (time.time(),))
         c.commit()
-    return n
+    for r in gone:
+        events.emit("job.ended", r["profile"], id=r["id"], state="cancelled", error="cancelled")
+    return len(gone)

@@ -245,7 +245,6 @@ def test(c: sqlite3.Connection, user: int) -> int:
 
 
 # ---------------------------------------------------------------- the events
-IDLE = "notify.idle_at"  # when the queue last ran empty (settings table): a run's jobs are those finished since
 
 
 def _what(row: dict) -> str:
@@ -262,7 +261,7 @@ def _what(row: dict) -> str:
 
 
 def job_ended(c: sqlite3.Connection, pid: str, state: str, error: str | None) -> None:
-    """A job the engine finished (done or failed; one cancelled says nothing), and the queue when it ran empty."""
+    """A job the engine finished (done or failed; one cancelled says nothing)."""
     try:
         row = c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone()
         if row is None or state not in ("done", "failed"):
@@ -274,33 +273,16 @@ def job_ended(c: sqlite3.Connection, pid: str, state: str, error: str | None) ->
         else:
             first = (error or "The engine reported an error.").splitlines()[0][:160]
             notify(c, who, "job_failed", "A job failed", f"{_what(row)}: {first}", "/?tab=queue", tag=f"job-{pid}")
-        _queue_done(c)
-    except Exception:  # noqa: BLE001 - telling people must never break the queue
+    except Exception:  # noqa: BLE001 - telling people must never fail loudly
         log.exception("job notification")
 
 
-def _queue_done(c: sqlite3.Connection) -> None:
-    from . import jobqueue
-    if jobqueue.waiting(c) or jobqueue.running(c):
+def queue_done(c: sqlite3.Connection, profile: int | None, done: int, failed: int) -> None:
+    """The queue ran empty: a space's run of jobs, said once (one job says so itself)."""
+    if done + failed < 2:
         return
-    since = float(db.get_setting(c, IDLE) or 0)
-    now = time.time()
-    db.set_setting(c, IDLE, now)
-    c.commit()
-    per: dict[int | None, dict[str, int]] = {}
-    for r in c.execute("SELECT profile, state FROM queue WHERE state IN ('done', 'failed') AND finished_at > ?", (since,)):
-        per.setdefault(r["profile"], {"done": 0, "failed": 0})[r["state"]] += 1
-    told: dict[int, dict[str, int]] = {}
-    for profile, n in per.items():
-        for u in in_space(c, profile):
-            t = told.setdefault(u, {"done": 0, "failed": 0})
-            t["done"] += n["done"]
-            t["failed"] += n["failed"]
-    for u, n in told.items():
-        if n["done"] + n["failed"] < 2:  # one job: its own notification says it
-            continue
-        body = f"{n['done']} job{'s' if n['done'] != 1 else ''} done" + (f", {n['failed']} failed" if n["failed"] else "") + "."
-        notify(c, [u], "queue_done", "The queue is done", body, "/?tab=gallery", tag="queue")
+    body = f"{done} job{'s' if done != 1 else ''} done" + (f", {failed} failed" if failed else "") + "."
+    notify(c, in_space(c, profile), "queue_done", "The queue is done", body, "/?tab=gallery", tag="queue")
 
 
 def download_ended(user: int | None, name: str, state: str, error: str | None) -> None:
@@ -314,6 +296,11 @@ def download_ended(user: int | None, name: str, state: str, error: str | None) -
             notify(c, [user], "download_done", "A download failed", f"{name}: {error or 'failed'}", "/?tool=downloads", tag=f"dl-{name}")
     except Exception:  # noqa: BLE001
         log.exception("download notification")
+
+
+def engine_stopped() -> None:
+    c = db.connect()
+    notify(c, everyone(c), "engine_stopped", "The engine stopped", "ComfyUI is not answering. Jobs wait until it is back.", "/?tool=comfyui", tag="engine")
 
 
 class EngineWatch:
@@ -354,8 +341,8 @@ def _engine_round() -> None:
     except Exception:  # noqa: BLE001 - no builder (development): nothing planned
         planned = False
     if _watch.check(answers, planned):
-        c = db.connect()
-        notify(c, everyone(c), "engine_stopped", "The engine stopped", "ComfyUI is not answering. Jobs wait until it is back.", "/?tool=comfyui", tag="engine")
+        from . import events
+        events.emit("engine.stopped")
 
 
 def worker():

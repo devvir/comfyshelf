@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .. import attributes, comfymeta, db, jobqueue, users
+from .. import attributes, comfymeta, db, events, jobqueue, users
 from .. import schemas as S
 from ..attributes import DefinitionError, defined, installed, storage
 from .queue import _own as _jobs_here  # the job ids of the request's space (root: all)
@@ -92,6 +92,8 @@ def set_values(id: str, body: ValuesIn):
         jobqueue.give(c, jobs, a.id, (vals if a.many else vals[0]) if vals else None)
     if body.prompts or body.images:
         a.hooks.set(a, c, {"prompts": body.prompts, "images": body.images, "jobs": []}, body.value, body.inherit)
+        c.commit()
+        events.emit("image.changed", users.profile_id(), ids=body.images, prompts=body.prompts, what=a.id)
     return {"ok": True}
 
 

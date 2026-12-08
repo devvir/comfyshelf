@@ -1,0 +1,153 @@
+"""Events: what happened (an image arrived, a job ended...), by name, for whoever wants to react to it.
+
+Code that makes something happen emits its event once the change is saved (after the commit), and knows nothing of
+who listens. Code that reacts listens, in a file of its own in app/listeners/ (found by name, like the routes):
+
+    from app import events
+
+    @events.on("image.arrived")
+    def tag_it(e: events.Event) -> None:
+        ...  # e.name, e.profile (the space it happened in, if any), e.data (as EVENTS says)
+
+Listeners run one at a time on the events thread, never on the emitter's: a slow or failing listener (logged)
+neither slows nor breaks the scan, the queue or the request that emitted. The page receives the events of the
+space it shows as a stream (/api/events, web/src/lib/events.ts).
+"""
+from __future__ import annotations
+
+import asyncio
+import importlib
+import logging
+import pkgutil
+import queue
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+log = logging.getLogger("comfyshelf.events")
+
+# every event, and what its data holds; emitting one not listed here is a mistake (it raises)
+EVENTS: dict[str, str] = {
+    "image.arrived": "A new image is in the library. id, sha, prompt_hash, gen_sig (the job that made it, when one did).",
+    "image.moved": "An image's file was found somewhere else. id.",
+    "image.changed": "Images were given something: stars, a collection, tags, an attribute. ids, what (the attribute's id).",
+    "image.gone": "Images left the library. ids, how: trashed, deleted, missing, or replaced (another picture in its file).",
+    "image.restored": "Images came back from the trash. ids.",
+    "job.queued": "Jobs were added to the queue. ids.",
+    "job.started": "The engine started a job. id.",
+    "job.ended": "A job ended. id, state: done, failed or cancelled, error.",
+    "queue.empty": "The queue ran out of jobs. done, failed (how many since it was last empty).",
+    "download.ended": "A model download ended. name, state: done, failed or cancelled, error, user.",
+    "engine.stopped": "The engine stopped answering, with nothing meant to stop it.",
+}
+
+
+@dataclass(frozen=True)
+class Event:
+    name: str
+    profile: int | None = None              # the space it happened in (None: everyone's, like the engine)
+    data: dict[str, Any] = field(default_factory=dict)
+    at: float = field(default_factory=time.time)
+
+
+Listener = Callable[[Event], None]
+_listeners: dict[str, list[Listener]] = {}
+_queue: queue.Queue[Event | threading.Event] = queue.Queue()  # a threading.Event: set once what came before is handled
+_streams: set[tuple[asyncio.AbstractEventLoop, asyncio.Queue, Callable[[Event], bool]]] = set()
+_lock = threading.Lock()
+_thread: threading.Thread | None = None
+
+
+def on(name: str) -> Callable[[Listener], Listener]:
+    """A listener for an event (a decorator)."""
+    if name not in EVENTS:
+        raise ValueError(f"no such event: {name}")
+
+    def add(fn: Listener) -> Listener:
+        _listeners.setdefault(name, []).append(fn)
+        return fn
+    return add
+
+
+def emit(event: str, profile: int | None = None, /, **data: Any) -> None:
+    """That something happened (once it is saved). Returns at once: the listeners run on the events thread."""
+    if event not in EVENTS:
+        raise ValueError(f"no such event: {event}")
+    _start()
+    _queue.put(Event(event, profile, data))
+
+
+class Batch:
+    """Events gathered while a transaction is open, emitted once it is committed (flush), or dropped."""
+
+    def __init__(self) -> None:
+        self.held: list[tuple[str, int | None, dict]] = []
+
+    def add(self, event: str, profile: int | None = None, /, **data: Any) -> None:
+        if event not in EVENTS:
+            raise ValueError(f"no such event: {event}")
+        self.held.append((event, profile, data))
+
+    def flush(self) -> None:
+        held, self.held = self.held, []
+        for name, profile, data in held:
+            emit(name, profile, **data)
+
+
+def _start() -> None:
+    global _thread
+    with _lock:
+        if _thread is None or not _thread.is_alive():
+            _thread = threading.Thread(target=_run, daemon=True, name="events")
+            _thread.start()
+
+
+def _run() -> None:
+    from . import db
+    opened = db._path
+    while True:
+        e = _queue.get()
+        if isinstance(e, threading.Event):
+            e.set()
+            continue
+        if db._path != opened:  # another database opened since (tests): this thread's connection is to the old one
+            db._local.__dict__.clear()
+            opened = db._path
+        for fn in list(_listeners.get(e.name, [])):
+            try:
+                fn(e)
+            except Exception:  # noqa: BLE001 - one listener failing must not keep the event from the others
+                log.exception("listener %s for %s", getattr(fn, "__qualname__", fn), e.name)
+        for loop, q, wants in list(_streams):
+            if wants(e):
+                try:
+                    loop.call_soon_threadsafe(q.put_nowait, e)
+                except RuntimeError:  # its loop is closed: the page went away
+                    _streams.discard((loop, q, wants))
+
+
+def drain(timeout: float = 5.0) -> None:
+    """Wait until every event emitted so far has been handled (tests)."""
+    done = threading.Event()
+    _start()
+    _queue.put(done)
+    done.wait(timeout)
+
+
+def stream(wants: Callable[[Event], bool]) -> tuple[asyncio.Queue, Callable[[], None]]:
+    """The events a page is sent (wants: those of its space), and how to stop."""
+    _start()
+    loop, q = asyncio.get_running_loop(), asyncio.Queue(maxsize=1000)
+    entry = (loop, q, wants)
+    _streams.add(entry)
+    return q, lambda: _streams.discard(entry)
+
+
+def load() -> None:
+    """The listeners in app/listeners/, each module once."""
+    from . import listeners
+    for m in pkgutil.iter_modules(listeners.__path__):
+        if not m.name.startswith("_"):
+            importlib.import_module(f"{listeners.__name__}.{m.name}")

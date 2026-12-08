@@ -483,8 +483,8 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         part.unlink(missing_ok=True)
         d.state, d.error = "failed", str(getattr(e, "reason", e))
-    from . import notify
-    notify.download_ended(d.user, d.filename, d.state, d.error)
+    from . import events
+    events.emit("download.ended", None, name=d.filename, state=d.state, error=d.error, user=d.user)
 
 
 def cancel_download(did: str) -> None:

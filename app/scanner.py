@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import comfymeta, db, labels, thumbs, workflow
+from . import comfymeta, db, events, labels, thumbs, workflow
 from .attributes import creation
 
 IMAGE_EXT = (".png",)
@@ -74,6 +74,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
     stats = dict(files=len(files), unchanged=0, new=0, moved=0, copies=0, changed=0, missing=0, errors=0)
     log(f"scan: {len(files)} PNG files under {', '.join(map(str, roots))}")
     seen: set[str] = set()
+    told = events.Batch()  # what happened, said once it is committed
     for i, p in enumerate(files, 1):
         if progress and (i % 25 == 0 or i == len(files)):
             progress(i, len(files))
@@ -97,6 +98,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
                 stats["unchanged"] += 1
                 continue
             c.execute("DELETE FROM images WHERE id=?", (row["id"],))
+            told.add("image.gone", space(p), ids=[row["id"]], how="replaced")  # its file holds another picture now: that one arrives
             stats["changed"] += 1
         same = c.execute("SELECT * FROM images WHERE sha256=? ORDER BY id", (sha,)).fetchall()
         gone = next((r for r in same if r["path"] not in seen and not Path(r["path"]).exists()), None)
@@ -105,6 +107,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
                       (sp, st.st_size, st.st_mtime_ns, now, space(p), gone["id"]))
             if gone["prompt_hash"]:  # moved into another space, maybe: its prompt is known there, by its text
                 db.know_prompts(c, space(p), [gone["prompt_hash"]])
+            told.add("image.moved", space(p), id=gone["id"])
             stats["moved"] += 1
         elif same:
             src = dict(same[0])
@@ -112,9 +115,10 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
                 src.pop(k)
             src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=0, trashed=None, origin=None, first_seen=now, last_seen=now, profile=space(p))
             cols = ",".join(src)
-            c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
+            cur = c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
             if src.get("prompt_hash"):
                 db.know_prompts(c, src["profile"], [src["prompt_hash"]])
+            told.add("image.arrived", src["profile"], id=cur.lastrowid, sha=sha, prompt_hash=src.get("prompt_hash"), gen_sig=src.get("gen_sig"))
             stats["copies"] += 1
         else:
             meta, graph_json, w, h, err, sig = parse_file(p)
@@ -122,7 +126,8 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=sp, missing=0, width=w, height=h,
                         made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=space(p))
             cols = ",".join(vals)
-            c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
+            cur = c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
+            told.add("image.arrived", vals["profile"], id=cur.lastrowid, sha=sha, prompt_hash=vals.get("prompt_hash"), gen_sig=sig)
             db.remember_prompt(c, meta, vals["profile"])
             creation.arrived(c, sha, vals.get("prompt_hash"), sig, vals["profile"], labels.sent_with(p))
             creation.computed(c, sha, vals.get("prompt_hash"), vals["profile"], {**vals, "meta": meta})
@@ -136,13 +141,19 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
                 stats["errors"] += 1
         if i % 200 == 0:
             c.commit()
+            told.flush()
     # files that disappeared (only those under the scanned roots)
     root_strs = [str(r).rstrip("/") + "/" for r in roots]
-    for r in [] if quick else c.execute("SELECT id,path FROM images WHERE missing=0").fetchall():
+    gone_ids: dict[int, list[int]] = {}
+    for r in [] if quick else c.execute("SELECT id,path,profile FROM images WHERE missing=0").fetchall():
         if r["path"] not in seen and any(r["path"].startswith(rs) for rs in root_strs) and not Path(r["path"]).exists():
             c.execute("UPDATE images SET missing=1 WHERE id=?", (r["id"],))
+            gone_ids.setdefault(r["profile"], []).append(r["id"])
             stats["missing"] += 1
+    for profile, ids in gone_ids.items():
+        told.add("image.gone", profile, ids=ids, how="missing")
     c.commit()
+    told.flush()
     if not quick:
         stats["adopted"] = sum(adopt_trash(c, root / ".trash") for root in roots)
         c.execute("DELETE FROM settings WHERE key = 'thumbs_before'")  # the thumbnail backfill walks the library again (what changed outside)

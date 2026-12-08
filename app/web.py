@@ -6,8 +6,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import auto, context, db, jobqueue, jobs, notify, prefs, scores, thumbs, workers
+from . import auto, context, db, events, jobqueue, jobs, notify, prefs, scores, thumbs, workers
 from . import routes
+
+events.load()  # what reacts to what happens: app/listeners/, each a file of its own
 
 workers.register(context.monitor, jobs.periodic(context.settings), scores.worker(context.settings),
                  auto.worker(lambda: context.comfy_client),

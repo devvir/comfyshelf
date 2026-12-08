@@ -11350,6 +11350,23 @@
     "summary": "Enhance Info"
    }
   },
+  "/api/events": {
+   "get": {
+    "description": "Server-sent events: each `event: <name>` with `data: {\"profile\", \"data\", \"at\"}`; the space's own, and\neveryone's (profile null). A page that loses the stream gets `event: hello` again when it is back, and should\nread again what it shows (what happened meanwhile was not kept for it).",
+    "operationId": "stream_api_events_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Stream"
+   }
+  },
   "/api/explore/canvas": {
    "post": {
     "description": "A picture's workflow for the canvas: the one the site kept or its file carries (full), else a plain one\nmade from the prompt and settings its maker shared (partial).",

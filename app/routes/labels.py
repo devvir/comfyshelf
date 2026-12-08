@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import db, labels
+from .. import db, events, labels, users
 from .. import schemas as S
 
 router = APIRouter()
@@ -32,4 +32,8 @@ def set_labels(body: LabelsIn):
     if not body.prompts and not body.images and not body.jobs:
         raise HTTPException(400, "prompts, jobs or images")
     labels.apply(db.connect(), body.prompts, body.images, body.jobs, body.collection if "collection" in given else ..., body.tags if "tags" in given else ..., body.inherit)
+    if body.prompts or body.images:
+        what = [k for k in ("collection", "tags") if k in given or k in body.inherit]
+        for w in what:
+            events.emit("image.changed", users.profile_id(), ids=body.images, prompts=body.prompts, what=w)
     return {"ok": True}

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .. import attributes, auto, comfymeta, context, db, facets, labels, naming, prefs, thumbs, users
+from .. import attributes, auto, comfymeta, context, db, events, facets, labels, naming, prefs, thumbs, users
 from .. import making as making_mod
 from ..attributes import storage
 from ..scanner import sha256_file
@@ -147,6 +147,7 @@ def rate_images(body: RateIn):
     else:
         storage.drop_own(c, "stars", users.profile_id(), shas)
     c.commit()
+    events.emit("image.changed", users.profile_id(), ids=ids, what="stars")
     auto.rated(c, body.ids, body.stars, context.comfy_client)
     return {"rated": len(shas), "stars": body.stars}
 
@@ -159,7 +160,7 @@ def delete_images(body: DeleteIn):
     c = db.connect()
     trash = settings.scan_dirs[0] / ".trash" / time.strftime("%Y%m%d-%H%M%S")
     moved, gone, changed, kept = 0, 0, 0, 0
-    now = time.time()
+    now, trashed, deleted = time.time(), [], []
     for it in body.items:
         r = c.execute(f"SELECT path, sha256 FROM images WHERE id=? AND {in_space()}", (it.id,)).fetchone()
         if not r or not it.v or not r["sha256"].startswith(it.v):
@@ -182,11 +183,16 @@ def delete_images(body: DeleteIn):
             except OSError:
                 shutil.move(str(src), str(dst))
             c.execute("UPDATE images SET path=?, origin=?, missing=2, trashed=? WHERE id=?", (str(dst), str(src), now, it.id))
+            trashed.append(it.id)
             moved += 1
         else:
             gone += 1
+            deleted.append(it.id)
             c.execute("DELETE FROM images WHERE id=?", (it.id,))
     c.commit()
+    for ids, how in ((trashed, "trashed"), (deleted, "deleted")):
+        if ids:
+            events.emit("image.gone", users.profile_id(), ids=ids, how=how)
     return {"trashed": moved, "already_gone": gone, "changed": changed, "read_only": kept, "trash": rel(str(trash))}
 
 
@@ -207,11 +213,12 @@ def restore_images(body: TrashIn):
     """Trashed images back: each file to where it was (or to the staging folder, to be filed again, when that
     place is taken), and the image back in the gallery."""
     c = db.connect()
-    restored, gone = 0, 0
+    restored, gone, back, lost = 0, 0, [], []
     for r in _trashed(c, body):
         src = Path(r["path"])
         if not src.exists():
             gone += 1
+            lost.append(r["id"])
             c.execute("DELETE FROM images WHERE id=?", (r["id"],))
             continue
         dst = Path(r["origin"]) if r["origin"] and not Path(r["origin"]).exists() else settings.staging_dir / src.name
@@ -223,8 +230,13 @@ def restore_images(body: TrashIn):
         except OSError:
             shutil.move(str(src), str(dst))
         c.execute("UPDATE images SET path=?, origin=NULL, missing=0, trashed=NULL WHERE id=?", (str(dst), r["id"]))
+        back.append(r["id"])
         restored += 1
     c.commit()
+    if back:
+        events.emit("image.restored", users.profile_id(), ids=back)
+    if lost:
+        events.emit("image.gone", users.profile_id(), ids=lost, how="deleted")
     _tidy(settings.scan_dirs[0] / ".trash")
     return {"restored": restored, "gone": gone}
 
@@ -233,12 +245,15 @@ def restore_images(body: TrashIn):
 def destroy_images(body: TrashIn):
     """Trashed images deleted for good: the files removed, the images forgotten."""
     c = db.connect()
-    n = 0
+    n, ids = 0, []
     for r in _trashed(c, body):
         Path(r["path"]).unlink(missing_ok=True)
         c.execute("DELETE FROM images WHERE id=?", (r["id"],))
+        ids.append(r["id"])
         n += 1
     c.commit()
+    if ids:
+        events.emit("image.gone", users.profile_id(), ids=ids, how="deleted")
     _tidy(settings.scan_dirs[0] / ".trash")
     return {"destroyed": n}
 
