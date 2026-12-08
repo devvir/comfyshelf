@@ -521,6 +521,36 @@ test('a module installed from a file: a new type with its own look, then removed
   await expect(settings.getByRole('cell', { name: /^Palette/ })).toHaveCount(0);
 });
 
+test('a collection given to a prompt from one of its images: every image of it shown as it is now, dimmed', async ({ page, request }) => {
+  const items: { id: number; prompt_hash: string | null }[] = (await (await request.get('/api/images', { params: { limit: 200 } })).json()).items;
+  const by = new Map<string, number>();
+  for (const x of items) if (x.prompt_hash) by.set(x.prompt_hash, (by.get(x.prompt_hash) ?? 0) + 1);
+  const [hash, n] = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
+  expect(n).toBeGreaterThan(1);
+  const other = [...items].reverse().find(x => x.prompt_hash !== hash)!;  // the oldest of another prompt: the collection keeps it, the filter stays
+  await request.put('/api/labels', { data: { prompts: [hash], collection: 'dim/before' } });
+  await request.put('/api/labels', { data: { images: [other.id], collection: 'dim/before' } });
+  try {
+    await page.reload();
+    const side = page.getByRole('complementary').first();
+    await side.getByLabel('Search collection').fill('dim');
+    await side.getByRole('option', { name: /^dim\/before/ }).click();
+    await expect(cards(page)).toHaveCount(n + 1);
+    await cards(page).first().click({ button: 'right' });  // the newest: one of the prompt's
+    await menu(page).getByText('Attributes...').click();
+    const win = page.getByRole('dialog', { name: 'Attributes' });
+    await win.getByLabel('Collection').fill('dim/after');
+    await win.getByRole('button', { name: 'Save' }).click();
+    await expect(win).toHaveCount(0);
+    await expect(cards(page).filter({ hasText: 'Not in this view' })).toHaveCount(n);  // all of the prompt's, in place
+    await expect(cards(page).filter({ hasText: 'after' })).toHaveCount(n);  // each with its collection as it is now
+    await page.getByRole('button', { name: 'Not dim/before' }).click({ force: true });
+  } finally {
+    await request.put('/api/labels', { data: { prompts: [hash], collection: null } });
+    await request.put('/api/labels', { data: { images: [other.id], collection: null, inherit: ['collection'] } });
+  }
+});
+
 test('a card changed out of the filters stays where it is, dimmed, until the gallery is refreshed', async ({ page, request }) => {
   const ids = (await (await request.get('/api/images', { params: { sort: 'old', limit: 2 } })).json()).items.map((x: { id: number }) => x.id);
   await request.post('/api/images/rate', { data: { ids, stars: 4 } });

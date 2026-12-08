@@ -124,6 +124,7 @@ export function EditAttribute() {
   };
   const save = async () => {
     try {
+      let named = false;  // a value given to the prompts: every image of them changed, not only those picked
       for (const a of attrs) {
         const ch = changes[a.id];
         if (!ch) continue;
@@ -131,11 +132,13 @@ export function EditAttribute() {
         if (ch.dropOverride) await put({ images: images.map(i => i.id), inherit: true });
         if (!('value' in ch)) continue;
         const value = !a.many && isEmpty(ch.value) ? null : typeof ch.value === 'string' ? ch.value.trim() : ch.value;
-        await put({ ...(jobs ? { jobs } : a.on_prompt && !isOverride(a) ? { prompts } : { images: images.map(i => i.id) }), value });
+        const toPrompts = !jobs && a.on_prompt && !isOverride(a);
+        named ||= toPrompts;
+        await put({ ...(jobs ? { jobs } : toPrompts ? { prompts } : { images: images.map(i => i.id) }), value });
       }
       refresh.queue();
       void queryClient.invalidateQueries({ queryKey: ['shared-attrs'] });
-      if (!jobs) await settle(images.map(i => i.id));  // a card changed out of the filters stays, dimmed
+      if (!jobs) await settle(images.map(i => i.id), named ? prompts : []);  // a card changed out of the filters stays, dimmed
       close(); toast('Saved');
     } catch (e) { toastError(e); }
   };
