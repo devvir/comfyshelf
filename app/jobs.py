@@ -10,7 +10,18 @@ from . import mover, prefs, scanner
 from .config import Settings
 
 _lock = threading.Lock()
-state = {"name": None, "auto": False, "running": False, "started": None, "finished": None, "done": 0, "total": 0, "result": None, "error": None}
+state = {"name": None, "auto": False, "running": False, "started": None, "finished": None, "done": 0, "total": 0, "result": None, "error": None,
+         "changes": 0}  # changes: how many jobs have changed the library; the page fetches the gallery again when it moves
+
+
+def _changed(result) -> bool:
+    """Whether a job's result changed the library (images new, moved, gone, changed, or files filed)."""
+    if not isinstance(result, dict):
+        return False
+    scan, move = (result.get("scan"), result.get("move")) if "scan" in result or "move" in result else (result, result)
+    s = scan if isinstance(scan, dict) else {}
+    m = move if isinstance(move, dict) else {}
+    return any(s.get(k) for k in ("new", "moved", "missing", "changed")) or bool(m.get("moved"))
 log_lines: deque[str] = deque(maxlen=400)
 
 
@@ -38,6 +49,8 @@ def start(name: str, settings: Settings, auto: bool = False, **kw) -> bool:
     def run():
         try:
             result = run_now(name, settings, **kw)
+            if _changed(result):  # counted whoever ran it: a later job's result must not hide this one's from the page
+                state["changes"] += 1
             if not silent:
                 state["result"] = result
             elif result["scan"]["new"] or result["scan"]["moved"] or result["move"]:

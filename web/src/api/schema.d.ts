@@ -4025,6 +4025,11 @@ export interface components {
         JobState: {
             /** Auto */
             auto: boolean;
+            /**
+             * Changes
+             * @default 0
+             */
+            changes?: number;
             /** Done */
             done: number;
             /** Error */

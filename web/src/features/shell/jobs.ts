@@ -24,18 +24,18 @@ export function summary(j: JobState): string {
 
 /** True while the progress should show: while the job runs, and a moment after it ends. */
 export function useJobToasts(j: JobState | undefined): boolean {
-  const seen = useRef<{ finished: number | null; running: boolean } | null>(null);
+  const seen = useRef<{ finished: number | null; running: boolean; changes: number } | null>(null);
   const [lingering, setLingering] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     if (!j) return;
     const prev = seen.current;
-    seen.current = { finished: j.finished, running: j.running };
+    seen.current = { finished: j.finished, running: j.running, changes: j.changes ?? 0 };
+    // the library changed since the last look (by any job: one that ran after it says nothing of the change)
+    if (prev && (j.changes ?? 0) !== prev.changes) refresh.images();
     if (!prev || j.running || !j.name) return;  // the first look, and a server just started: what ended before stays quiet
     if (!prev.running && j.finished === prev.finished) return;  // ended between two looks too (a fast one)
-    const changed = !!summary(j);
-    if (!j.auto) toast(summary(j) || `${DONE[j.name || ''] || j.name}: nothing new`);
-    if (changed || !j.auto) refresh.images();
+    if (!j.auto) { toast(summary(j) || `${DONE[j.name || ''] || j.name}: nothing new`); refresh.images(); }
     if (j.auto) return;
     setLingering(true);
     clearTimeout(timer.current);

@@ -5003,6 +5003,11 @@
       "title": "Auto",
       "type": "boolean"
      },
+     "changes": {
+      "default": 0,
+      "title": "Changes",
+      "type": "integer"
+     },
      "done": {
       "title": "Done",
       "type": "integer"

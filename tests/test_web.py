@@ -35,6 +35,8 @@ def test_api_end_to_end():
     with TestClient(web.app) as c:
         c.post("/api/jobs/scan"); j = _wait(c)
         assert j["result"]["new"] == 29, j
+        c.post("/api/jobs/scan"); j2 = _wait(c)  # nothing new: its result says nothing changed, the count still moved once
+        assert j2["result"]["new"] == 0 and j2["changes"] == j["changes"] >= 1, (j, j2)
         assert c.get("/api/images", params={"cfg": ["1.3"], "model": ["juggernautXL_ragnarok"]}).json()["total"] == 4
         hashes = [p["hash"] for p in c.get("/api/prompts").json()]
         assert c.put("/api/prompts", json={"hashes": hashes, "alias": "group"}).json()["updated"] == 2
@@ -306,6 +308,16 @@ def _inherit(c, two):
     assert labels(r["prompt_ids"]) == [{"tags": ["blue"]}, {"tags": ["blue"]}]
     r = c.post("/api/gen/submit", json={"image_id": a, "seed_mode": "list", "seed_spec": "4244"}).json()
     assert labels(r["prompt_ids"])[0]["collection"] == "inherit/one"
+    # that job, being made: in a gallery filtered by its collection, as it will be (a new prompt of its own)
+    from app import live
+    pid = r["prompt_ids"][0]
+    db.connect().execute("UPDATE queue SET state = 'running' WHERE id = ?", (pid,)); db.connect().commit()
+    real, live.running_now = live.running_now, lambda: pid
+    try:
+        got = c.get("/api/images", params={"making": pid, "coll": "inherit/one", "sort": "new"})
+        assert got.status_code == 200 and any(x.get("making") == pid for x in got.json()["items"]), got.text[:500]
+    finally:
+        live.running_now = real
     assert c.put("/api/labels", json={"images": two, "collection": None, "inherit": ["collection", "tags"]}).status_code < 300
 
 
