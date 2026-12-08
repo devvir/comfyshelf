@@ -284,12 +284,18 @@ test('an override: only from an image, marked as one, and removed with "Use the 
 });
 
 test('an image being made: in the gallery, marked; stars given in the side panel, which then shows the image itself with them', async ({ page, request }) => {
+  test.setTimeout(75_000);  // the job takes 20 seconds: long enough to act on it while it runs
   const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...(q.running ? [q.running.id] : []), ...q.ids]; };
-  await request.post('/api/queue/cancel', { data: { ids: await all() } });  // only this test's job runs
+  // only this test's job runs: what earlier tests left is cancelled, and the engine let go until it has ended
+  await request.post('/api/queue/cancel', { data: { ids: await all() } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
+  await request.post('/api/test/engine?paused=false&seconds=0.2');
+  await expect.poll(async () => (await all()).length, { timeout: 20_000 }).toBe(0);
+  await request.post('/api/test/unmake');
   const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
   const it = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
+  await request.post('/api/test/engine?paused=false&seconds=20');
   await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '777001' } });
-  await request.post('/api/test/engine?paused=false&seconds=6');
   try {
     const live = page.getByLabel('Live preview');
     await expect(live).toBeVisible({ timeout: 15_000 });
@@ -301,8 +307,24 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     await making.click();  // the side panel shows the image being made
     const panel = page.getByRole('complementary', { name: 'Image details' });
     await expect(panel.getByText('Being made')).toBeVisible();
+    const task = page.getByRole('dialog', { name: 'New task' });
+    const opens = async (how: () => Promise<unknown>, what: RegExp) => {  // New task from it: its job's, alone or with others
+      await how();
+      await expect(task.getByRole('button', { name: what })).toBeVisible();
+      await expect(task.getByText('no image with a ComfyUI workflow')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(task).toHaveCount(0);
+    };
+    await opens(() => panel.getByRole('button', { name: 'New task...' }).click(), /Queue/);
+    await page.keyboard.press('Escape');  // the side panel (it lies over the cards)
+    await opens(() => making.dblclick(), /Queue/);
+    await cards(page).nth(1).click({ modifiers: ['Control'] });
+    await cards(page).nth(2).click({ modifiers: ['Control'] });
+    await making.click({ modifiers: ['Control'] });  // two images and the one being made, as a batch
+    await opens(async () => { await page.keyboard.press(' '); await expect(task.getByText('3 images')).toBeVisible(); }, /Queue 30 jobs/);  // 10 random seeds each
+    await making.click();
     await panel.getByRole('group', { name: 'Stars' }).getByTitle(/\(3\)/).click();
-    await expect(panel.getByText('Full size')).toBeVisible({ timeout: 20_000 });  // done: the image itself
+    await expect(panel.getByText('Full size')).toBeVisible({ timeout: 30_000 });  // done: the image itself
     await expect(panel.getByText('Being made')).toHaveCount(0);
     await expect(panel.getByRole('group', { name: 'Stars' }).locator('[data-on]')).toHaveCount(3);
     await expect(making).toHaveCount(0);  // in the gallery: the image itself, in the same place

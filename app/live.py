@@ -95,24 +95,24 @@ def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None) ->
 
 
 def preview(client: comfy.Client, monitor: Monitor):
-    """(status, body, mime, etag, refresh_ms). Ours: the websocket's latest frame. Others: bleh's,
-    but not the picture left over from the previous task."""
+    """(status, body, mime, etag, refresh_ms, job). Ours: the websocket's latest frame. Others: bleh's,
+    but not the picture left over from the previous task. job: the job the frame is of."""
     running_id, ours_running = _now["running"], _now["ours"]
     f = monitor.latest_frame(running_id or _last)  # idle: the last task's final frame, if it was ours
     if f:
-        return 200, f["data"], f["mime"], f'"ws-{f["n"]}"', 1000
+        return 200, f["data"], f["mime"], f'"ws-{f["n"]}"', 1000, running_id or _last
     if running_id and ours_running:
-        return 204, b"", None, None, 1000  # ours, before its first step: nothing to show yet
+        return 204, b"", None, None, 1000, None  # ours, before its first step: nothing to show yet
     code, body, headers = client.get_raw("/bleh/last_preview")
     if code == 404:
-        return 204, b"", None, None, 2000  # no bleh: nothing to show until the websocket has a frame
+        return 204, b"", None, None, 2000, None  # no bleh: nothing to show until the websocket has a frame
     if code != 200:
-        return code, b"", None, None, 15000
+        return code, b"", None, None, 15000, None
     etag = '"' + hashlib.sha1(body).hexdigest()[:16] + '"'
     if running_id and running_id != _bleh["pid"]:  # a new task: the frame seen before it is the previous task's
         _bleh["stale"], _bleh["pid"] = _bleh["etag"], running_id
     _bleh["etag"] = etag
     refresh = int(headers.get("x-bleh-animation-duration") or headers.get("X-Bleh-Animation-Duration") or 5000)
     if etag == _bleh["stale"]:
-        return 204, b"", None, None, min(refresh, 1500)
-    return 200, body, headers.get("Content-Type") or headers.get("content-type") or "image/webp", etag, refresh
+        return 204, b"", None, None, min(refresh, 1500), None
+    return 200, body, headers.get("Content-Type") or headers.get("content-type") or "image/webp", etag, refresh, running_id

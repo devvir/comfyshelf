@@ -12,22 +12,29 @@ import { IconButton, KeyValues, Resizer, Zoomable, clamp, dragGhost, toast } fro
 import { taskMenu } from './comfy';
 import s from './LivePreview.module.css';
 
-const usePreview = create<{ url: string | null; watchers: number }>(() => ({ url: null, watchers: 0 }));
+const usePreview = create<{ url: string | null; job: string | null; watchers: number }>(() => ({ url: null, job: null, watchers: 0 }));  // job: whose frame
 /** The latest frame (an object URL), for the side panel showing the running task. */
 export const usePreviewUrl = () => usePreview(p => p.url) || '/api/comfy/preview';
+
+/** This job's latest frame, if one has come (never another job's); frames are fetched while it is asked for (the
+ *  live preview's box may be minimised). */
+export function useLiveFrame(id: string | null): string | null {
+  useEffect(() => {
+    if (id == null) return;
+    usePreview.setState(p => ({ watchers: p.watchers + 1 }));
+    return () => usePreview.setState(p => ({ watchers: p.watchers - 1 }));
+  }, [id]);
+  return usePreview(p => id != null && p.job === id ? p.url : null);
+}
 
 /** The frame of the image being made: the live preview's while this job runs; its last one after (a copy, as the
  *  live preview moves on to the next job), until its image arrives. */
 export function useJobFrame(id: string | null): string | null {
   const { data: st } = useStatus();
-  useEffect(() => {  // frames are fetched while something shows them (the box may be minimised)
-    if (id == null) return;
-    usePreview.setState(p => ({ watchers: p.watchers + 1 }));
-    return () => usePreview.setState(p => ({ watchers: p.watchers - 1 }));
-  }, [id]);
-  const live = usePreviewUrl(), running = id != null && st?.running_id === id;
+  const running = id != null && st?.running_id === id;
+  const live = useLiveFrame(id);
   const last = useRef<string | null>(null), [kept, setKept] = useState<string | null>(null);
-  useEffect(() => { if (running) last.current = live; }, [running, live]);
+  useEffect(() => { if (running && live) last.current = live; }, [running, live]);
   useEffect(() => {
     if (running || !last.current?.startsWith('blob:')) return;
     let alive = true, mineUrl: string | null = null;
@@ -57,7 +64,7 @@ function useFrames(open: boolean, st: ComfyStatus | undefined) {
         if (r.status === 200) {
           etag.current = r.headers.get('etag');
           const url = URL.createObjectURL(await r.blob()), old = usePreview.getState().url;
-          usePreview.setState({ url }); setMsg(null);
+          usePreview.setState({ url, job: r.headers.get('x-job') }); setMsg(null);
           if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
         } else if (r.status === 204) { setMsg('No preview yet'); etag.current = null; next = 1500; }
         else if (r.status !== 304) {

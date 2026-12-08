@@ -14,7 +14,7 @@ import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, SelectionBar, dragGhost } from '../../ui';
-import { cardMenu, clickCard, deleteImages, destroyImages, doubleClickCard, restoreImages, selectAll, setFilters } from './actions';
+import { cardMenu, clickCard, deleteImages, destroyImages, doubleClickCard, newTask, restoreImages, selectAll, setFilters } from './actions';
 import { galleryItems, useGallery, useGalleryItems } from './useGallery';
 import s from './GalleryView.module.css';
 
@@ -117,6 +117,7 @@ export function GalleryView() {
     return () => ro.disconnect();
   }, []);
   const sel = g.items.filter(x => picked.has(x.id));
+  const made = sel.filter(x => !x.making);  // an image being made has no file yet: what acts on files leaves it out
   return (
     <section ref={view} className={s.view} data-scroll data-loading={g.loading || undefined} style={{ '--thumb': thumb + 'px' } as React.CSSProperties}>
       <div className={s.bar} />
@@ -129,10 +130,9 @@ export function GalleryView() {
       {pinned && <Pinned view={view} />}
       {g.total > g.size && <div className={s.pager}><Pager total={g.total} size={g.size} /></div>}
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
-        ...(sel.some(x => x.has_meta) ? [{ label: 'New task...', run: () => { const made = sel.filter(x => x.has_meta);
-          useSession.getState().set({ gen: { image: made[0].id, images: made.map(x => x.id) } }); } }] : []),
-        ...(sel.length === 2 ? [{ label: 'Compare', run: () => compareWith(sel[0], sel[1]) }] : []),
-        ...imageEntries(sel),
+        ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: () => newTask(sel[0], sel) }] : []),
+        ...(made.length === 2 ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
+        ...imageEntries(made),
         ...(trash ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete permanently...', danger: true, run: () => destroyImages(sel) }]
           : [{ label: 'Delete...', danger: true, run: () => deleteImages(sel) }]),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),

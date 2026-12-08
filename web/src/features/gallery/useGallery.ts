@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import { useImages, usePromptNav, useStatus } from '../../api/queries';
 import type { Card, NavPrompt } from '../../api/types';
 import { filterQuery, focusOn, useUi } from '../../store/ui';
+import { useLiveFrame } from '../preview/LivePreview';
 import { session, useSession } from '../../store/session';
 
 export const pageSize = (mode: string) => mode === 'compare' ? 1000 : 200;
@@ -41,6 +42,10 @@ export function useGallery() {
   const st = useStatus().data, making = st?.task?.ours ? st.task.prompt_id : '';
   const params = useMemo(() => ({ ...filters, focus: focus || '', sort: u.sort, limit: size, offset: page * size, making }), [filters, focus, u.sort, size, page, making]);
   const images = useImages(params, valid);
+  // the image being made shows once this job has a frame of its own (not before, nor with the previous job's), and
+  // while the engine works on it; then the image itself takes its place
+  const framed = !!useLiveFrame(making || null) && st?.running_id === making;
+  const hidden = !framed && !!images.data?.items.some(x => x.making) ? 1 : 0;
 
   // new filters, focus, order: the first page, nothing selected
   const key = JSON.stringify([filters, focus, u.sort, u.mode]);
@@ -60,12 +65,12 @@ export function useGallery() {
   }, [fetching]);
 
   // past the last page (images deleted): the last one there is
-  const total = images.data?.total ?? 0;
+  const total = (images.data?.total ?? 0) - hidden;
   useEffect(() => {
     if (images.data && page > 0 && page * size >= total) useGalleryPage.setState({ page: Math.max(0, Math.ceil(total / size) - 1) });
   }, [images.data, page, size, total]);
 
-  const items: Card[] = useMemo(() => images.data?.items ?? [], [images.data]);
+  const items: Card[] = useMemo(() => (images.data?.items ?? []).filter(x => !x.making || framed), [images.data, framed]);
   useEffect(() => { useGalleryPage.setState({ items, total }); }, [items, total]);
   useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
   return { items, total, navList, focus, page, size, loading: nav.isFetching || images.isFetching || !valid, error: nav.error || images.error };

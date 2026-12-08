@@ -5,7 +5,7 @@ import { num, stars } from '../../lib/format';
 import { onCards, shownIn } from '../attributes/api';
 import { textOf } from '../attributes/ui';
 import { useSession } from '../../store/session';
-import { useJobFrame } from '../preview/LivePreview';
+import { useLiveFrame } from '../preview/LivePreview';
 import { AliasText } from '../../ui';
 import s from './Card.module.css';
 
@@ -16,7 +16,7 @@ export const PromptTag = ({ it }: { it: CardT }) => it.own_collection && it.coll
 
 /** The image being made: its job's latest frame, marked In progress. */
 function Making({ id }: { id: string }) {
-  const frame = useJobFrame(id);
+  const frame = useLiveFrame(id);  // the gallery lists the card once there is one (useGallery)
   return <>{frame ? <img src={frame} alt="" draggable={false} data-ok /> : <div className={s.blank} />}<span className={s.making}>In progress</span></>;
 }
 

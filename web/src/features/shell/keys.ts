@@ -5,7 +5,7 @@ import { known } from '../attributes/api';
 import { session, windowOpen } from '../../store/session';
 import { ui } from '../../store/ui';
 import { menuOpen } from '../../ui';
-import { closeDetail, deleteImages, openDetail, rate, selectAll, targets, walk } from '../gallery/actions';
+import { closeDetail, deleteImages, newTask, openDetail, rate, selectAll, targets, walk } from '../gallery/actions';
 import { layersOf } from '../../lib/stack';
 import { galleryItems } from '../gallery/useGallery';
 import { turnPage } from '../gallery/Toolbar';
@@ -54,8 +54,7 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Enter' && it && !s.detail) { e.preventDefault(); return openDetail(i); }
   if (e.key === ' ' && it) {  // New task: for the selection when this image is in it
     e.preventDefault();
-    const sel = s.picked.has(it.id) && s.picked.size > 1 ? [...s.picked] : null;
-    if (it.has_meta) s.set({ gen: sel ? { image: it.id, images: sel } : { image: it.id } });
+    newTask(it, s.picked.has(it.id) && s.picked.size > 1 ? items.filter(x => s.picked.has(x.id)) : [it]);
     return;
   }
   if (e.key === 'Delete' && targets().length) { e.preventDefault(); return deleteImages(targets()); }

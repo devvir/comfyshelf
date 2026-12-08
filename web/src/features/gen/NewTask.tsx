@@ -90,13 +90,14 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const randomDefault = usePref<number>('new_task.seeds.random_count') ?? 10, rangeDefault = usePref<string>('new_task.seeds.range') ?? '1-100';
   const total = useGalleryPage(p => p.total), inGallery = ui().tab === 'gallery';
   const sel = src.images || [];
-  const options = src.image != null && !src.task ? scopes(sel.length, total, inGallery) : [];
-  const [scope, setScope] = useState<Scope>(sel.length > 1 ? 'sel' : 'one');
+  const withJobs = sel.length && src.tasks?.length ? src.tasks : [];  // images being made, picked with the images: their jobs
+  const options = src.image != null && !src.task ? scopes(sel.length + withJobs.length, total, inGallery) : [];
+  const [scope, setScope] = useState<Scope>(sel.length > 1 || withJobs.length ? 'sel' : 'one');
   // what its images get (the attributes given at creation: collection, tags...): each takes its source's (an image's,
   // a job's); only what is changed here goes to all. From nothing: the gallery's, when its filters pick some
   const blank = src.image == null && !src.prompt && !src.task && !src.tasks?.length;
   const [given, setGiven] = useState<Values>(() => (blank ? fromFilters(known(), ui().f) : {}));
-  const jobs = (src.tasks?.length || 0) > 1 ? src.tasks! : null;  // jobs selected in the Queue tab
+  const jobs = !sel.length && (src.tasks?.length || 0) > 1 ? src.tasks! : null;  // jobs selected in the Queue tab
   const batch = scope !== 'one' || !!jobs;
 
   const [pick, setPick] = useState({ model: '', workflow: '', shelfFirst: false, by: null as null | 'model' | 'workflow' });
@@ -173,10 +174,11 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     scopeIds(scope, src.image!, sel).then(x => { if (alive) setIds(x); }).catch(toastError);
     return () => { alive = false; };
   }, [scope]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const body = useMemo(() => req && (jobs ? { ...req, task_ids: jobs } : batch ? ids && { ...req, image_ids: ids } : req), [req, batch, ids, jobs]);
+  const more = scope === 'sel' && withJobs.length ? { task_ids: withJobs } : {};  // the selection's images being made too
+  const body = useMemo(() => req && (jobs ? { ...req, task_ids: jobs } : batch ? ids && { ...req, image_ids: ids, ...more } : req), [req, batch, ids, jobs, scope]);  // eslint-disable-line react-hooks/exhaustive-deps
   // a batch: what its images have in common, with the model and workflow for all when one is chosen
   const commonBody = useMemo(() => !batch || !t ? null : jobs ? { task_ids: jobs, model: batchModel ? t.model : null, workflow: batchModel ? t.workflow : null }
-    : ids && { image_ids: ids, model: batchModel ? t.model : null, workflow: batchModel ? t.workflow : null }, [batch, jobs, ids, batchModel, t]);
+    : ids && { image_ids: ids, ...more, model: batchModel ? t.model : null, workflow: batchModel ? t.workflow : null }, [batch, jobs, ids, batchModel, t, scope]);  // eslint-disable-line react-hooks/exhaustive-deps
   const common = useQuery({ queryKey: ['gen-common', commonBody], enabled: !!commonBody, staleTime: 30_000,
     queryFn: ({ signal }) => ok(client.POST('/api/gen/common', { body: commonBody!, signal })) }).data;
   const labels = Object.keys(given).length ? { attributes: given } : {};
@@ -237,7 +239,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   </>;
 
   const tt = shown, p = tt.prompt;
-  const n = batch ? ids?.length ?? 0 : 1;
+  const n = batch ? (ids?.length ?? 0) + (scope === 'sel' ? withJobs.length : 0) : 1;
   const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? 'a new image' : batch ? `${n} images` : `from image #${tt.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
   const prompt = (k: 'positive' | 'g' | 'l' | 'negative', label: string, rows: [number, number], gl = false) => <>
     <SectionTitle as="h4">{label}</SectionTitle>

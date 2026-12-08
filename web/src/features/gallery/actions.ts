@@ -26,6 +26,7 @@ export function targets(): Card[] {
 
 /** Every card shown (this page). */
 export const selectAll = () => session().set({ picked: new Set(galleryItems().map(x => x.id)) });
+const ids = (items: Card[], ks: number[]) => ks.map(k => items[k]).filter(Boolean).map(x => x.id);
 
 export function setCurrent(i: number) {
   const it = galleryItems()[i]; if (!it) return;
@@ -47,7 +48,7 @@ export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
   if (j < 0 || j === i) return;
   if (extend) {
     const anchor = s.anchor != null && items[s.anchor] ? s.anchor : i < 0 ? j : i;
-    s.set({ anchor, picked: new Set(range(anchor, j).map(k => items[k].id)) });
+    s.set({ anchor, picked: new Set(ids(items, range(anchor, j))) });
   } else s.set({ anchor: j, picked: new Set() });
   if (s.detail) openDetail(j); else setCurrent(j);
 }
@@ -63,7 +64,7 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
   if (!s.detail) setCurrent(i);
   if (e.shiftKey && s.anchor != null) {
     const picked = e.ctrlKey || e.metaKey ? new Set(s.picked) : new Set<number>();
-    range(s.anchor, i).forEach(k => picked.add(items[k].id));
+    ids(items, range(s.anchor, i)).forEach(id => picked.add(id));
     return s.set({ picked });
   }
   if (e.ctrlKey || e.metaKey) {
@@ -79,8 +80,18 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
 export function doubleClickCard(i: number) {
   clearTimeout(openT);
   const it = galleryItems()[i];
-  if (it?.making) session().set({ gen: { task: it.making } });
-  else if (it?.has_meta) session().set({ gen: { image: it.id } });
+  if (it) newTask(it);
+}
+
+/** New task from a card, or from several (it: the one acted on). An image being made is its job: New task from that
+ *  job, as from the live preview; picked with images, it is one more of the batch. */
+export function newTask(it: Card, all: Card[] = [it]) {
+  const jobs = all.flatMap(x => x.making ? [x.making] : []), made = all.filter(x => !x.making && x.has_meta);
+  if (made.length) {
+    const lead = made.includes(it) ? it : made[0];
+    return session().set({ gen: made.length > 1 || jobs.length ? { image: lead.id, images: made.map(x => x.id), ...(jobs.length ? { tasks: jobs } : {}) } : { image: lead.id } });
+  }
+  if (jobs.length) session().set({ gen: jobs.length > 1 ? { task: it.making ?? jobs[0], tasks: jobs } : { task: jobs[0] } });
 }
 
 // ------------------------------------------------ stars
@@ -108,7 +119,8 @@ export const rate = (n: number) => rateItems(targets(), n);
 
 // ------------------------------------------------ delete
 /** Delete, as the view means it: to the trash, or for good when the images are already there. */
-export async function deleteImages(its: Card[]) {
+export async function deleteImages(all: Card[]) {
+  const its = all.filter(x => !x.making);  // an image being made has no file yet: its job is cancelled from its own menu
   if (ui().p.meta === 'trash') return destroyImages(its);
   const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
   if (!its.length || !await ask({ title: `Delete ${n}?`, message: its.length > 1 ? `The ${its.length} images will be sent to the trash.` : 'The image will be sent to the trash.', action: 'Delete', danger: true })) return;
@@ -154,7 +166,8 @@ const only = (f: Filters) => () => setFilters({ ...ui().f, ...f });
 
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
  * (Enhance, Show only, Prompt) open beside it, so the menu itself stays short. */
-export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
+export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
+  const all = picked, sel = picked.filter(c => !c.making);  // New task takes an image being made too (its job); the rest act on files
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
@@ -162,7 +175,8 @@ export function imageMenu(it: Card, sel: Card[], x: number, y: number) {
       label, title: (title ? title + ' · ' : '') + 'Ctrl+click: queue now · Shift+click: at the top',
       run: (ev: MenuEvent) => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
     });
-    E.push({ label: many ? `New task for ${n} images...` : 'New task...', run: () => session().set({ gen: many ? { image: it.id, images: ids } : { image: it.id } }) },
+    const forAll = all.length > 1 && all.includes(it);
+    E.push({ label: forAll ? `New task for ${all.length} images...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
       { label: many ? `Enhance ${n} images` : 'Enhance', sub: [
         enhance('all', 'All...', 'Face, then textures'), '-', enhance('face', 'Face...'), enhance('textures', 'Textures...')] },
       '-',

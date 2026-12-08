@@ -36,7 +36,10 @@ const entries = (all: Attribute[], go: (attr?: string) => void): Entry[] => [
 ];
 
 /** A menu's entries for images: Attributes, then the shortcuts. */
-export const imageEntries = (images: Card[]): Entry[] => entries(known(), attr => open({ attr, images }));
+export const imageEntries = (all: Card[]): Entry[] => {
+  const images = all.filter(x => !x.making);  // an image being made: its job's (jobEntries)
+  return images.length ? entries(known(), attr => open({ attr, images })) : [];
+};
 /** A menu's entries for queued jobs: their prompts'. */
 export const jobEntries = (jobs: string[]): Entry[] => entries(known(), attr => open({ attr, jobs }));
 

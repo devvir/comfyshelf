@@ -255,8 +255,8 @@ def comfy_preview(request: Request):
     now = (context.monitor.snapshot().get("task") or {}).get("prompt_id") or (jobqueue.running(db.connect()) or {}).get("id")
     if now and not users.sees_job(db.connect(), now):
         return Response(status_code=204, headers={"x-refresh-ms": "2000", "Cache-Control": "no-store"})
-    code, body, mime, etag, refresh = _errors(lambda: live.preview(context.comfy_client, context.monitor))
-    h = {"x-refresh-ms": str(refresh), "Cache-Control": "no-store"}
+    code, body, mime, etag, refresh, job = _errors(lambda: live.preview(context.comfy_client, context.monitor))
+    h = {"x-refresh-ms": str(refresh), "Cache-Control": "no-store", **({"x-job": job} if job else {})}  # whose frame it is
     if code == 204:
         return Response(status_code=204, headers=h)
     if code != 200:
