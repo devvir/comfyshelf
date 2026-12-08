@@ -41,7 +41,10 @@ function onKey(e: KeyboardEvent) {
   const zk = ({ '+': 'in', '=': 'in', '-': 'out', '0': 'reset' } as const)[e.key as '+'], zm = detailZoom();
   if (zk && zm && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return zm[zk](); }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a' && ui().tab === 'gallery' && !s.detail) { e.preventDefault(); return selectAll(); }
-  if (e.altKey || e.ctrlKey || e.metaKey || ui().tab !== 'gallery' || s.detail?.kind === 'task') return;
+  // a job in the side panel (from the live preview) is not a card: the keys leave it; one in the grid (the image being
+  // made) is a card like the others
+  const loose = s.detail?.kind === 'task' && !galleryItems().some(x => x.making === s.detail!.id);
+  if (e.altKey || e.ctrlKey || e.metaKey || ui().tab !== 'gallery' || loose) return;
   const dir = ARROWS[e.key];
   if (dir) {
     if (e.target instanceof Element && e.target.closest('[role=separator]')) return;  // arrows resize a focused handle

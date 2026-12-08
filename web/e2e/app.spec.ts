@@ -307,6 +307,10 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     await making.click();  // the side panel shows the image being made
     const panel = page.getByRole('complementary', { name: 'Image details' });
     await expect(panel.getByText('Being made')).toBeVisible();
+    await page.keyboard.press('ArrowRight');  // a card like the others: the arrows go on from it, and back to it
+    await expect(panel.getByText('Full size')).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await expect(panel.getByText('Being made')).toBeVisible();
     const task = page.getByRole('dialog', { name: 'New task' });
     const opens = async (how: () => Promise<unknown>, what: RegExp) => {  // New task from it: its job's, alone or with others
       await how();
