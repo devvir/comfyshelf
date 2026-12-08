@@ -13,5 +13,10 @@
 .matrix tbody tr > * { border-top: 1px solid #232832; }
 .matrix tbody tr:nth-child(odd) > td, .matrix tbody tr:nth-child(odd) > th.r { background: #12161c; }
 .cell { display: grid; gap: 6px; width: var(--thumb); }
+/* a phone: each row's name on a line of its own above the row, kept in view while the row is scrolled sideways */
+.matrix tr.named > th { position: static; padding: 12px 0 2px; background: none; white-space: normal; }
+.matrix tr.named > th > span { position: sticky; left: 0; display: inline-block; max-width: calc(100vw - 32px); overflow-wrap: anywhere; }
+.matrix[data-phone] tbody tr.named > th { border-top: 1px solid #232832; }
+.matrix[data-phone] tbody tr:not(.named) > td { border-top: 0; }
 
 @media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .grid[data-stacks] { gap: 14px 16px; } }  /* a phone: two across, whatever the size */

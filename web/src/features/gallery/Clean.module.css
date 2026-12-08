@@ -1,0 +1,7 @@
+.root { position: fixed; inset: 0; z-index: 400; background: #000; }
+.feed { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+.slide { height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: grid; place-items: center; }
+.slide img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.next { border: 1px solid #3a4250; background: #12161c; color: var(--cs-text); border-radius: 8px; padding: 10px 18px; font: inherit; }
+.close { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 8px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.close[data-shown] { opacity: .85; pointer-events: auto; }

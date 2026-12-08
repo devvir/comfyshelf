@@ -17,4 +17,4 @@
 .pager { position: sticky; bottom: 12px; left: 0; z-index: 4; display: flex; justify-content: center; pointer-events: none; margin-top: -60px; }
 .pager > * { pointer-events: auto; background: rgba(14, 16, 20, .92); border: 1px solid #2a303a; border-radius: 10px; padding: 4px 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); backdrop-filter: blur(8px); }
 
-@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .tools { padding: 6px 8px; } .gal { padding: 8px 8px 80px; } }
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .tools { padding: 6px 8px; } .gal { padding: 8px 8px 80px; } .view { touch-action: pan-x pan-y; } }  /* a pinch here is ours (full screen), not the page zoomed */

@@ -1,7 +1,8 @@
 // Picking filter values like files: click = only this (again: none), Ctrl = toggle, Shift = range from the
-// last click, in the order listed.
+// last click, in the order listed. On a touch screen (no Ctrl) a tap toggles.
 import { ui } from '../../store/ui';
 import { catOpen } from '../names/aliases';
+import { isTouch } from '../../ui';
 
 const anchor: Record<string, string> = {};
 
@@ -16,7 +17,7 @@ export function clearSel(k: string) { delete anchor[k]; setSel(k, []); }
 export function pick(e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; currentTarget: Element }, k: string, v: string) {
   const list = e.currentTarget.closest('[data-list]');
   const order = list ? [...list.querySelectorAll<HTMLElement>('[data-v]')].map(x => x.dataset.v!) : [v];
-  const add = e.ctrlKey || e.metaKey, cur = (ui().f[k] || []).map(String);
+  const add = e.ctrlKey || e.metaKey || isTouch(), cur = (ui().f[k] || []).map(String);
   let sel = new Set(cur);
   if (e.shiftKey && anchor[k] != null && order.includes(anchor[k])) {
     const a = order.indexOf(anchor[k]), b = order.indexOf(v);

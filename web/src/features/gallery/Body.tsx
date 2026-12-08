@@ -1,11 +1,12 @@
 // The gallery's images: a grid, groups by a field, or the compare table (X values as rows, Y as columns). With Z
 // fields picked, variations of one picture stack into one card (Stack.tsx).
-import { memo, useMemo } from 'react';
+import { Fragment, memo, useMemo } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { axisLabel, bucket, cellKey, distinct, valueOf } from '../../lib/compare';
 import { layersOf, stacks } from '../../lib/stack';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
+import { usePhone } from '../../ui';
 import { Card } from './Card';
 import { Stack } from './Stack';
 import { useGalleryPage } from './useGallery';
@@ -38,10 +39,14 @@ function Groups({ items, a, index }: { items: CardT[]; a: string | string[]; ind
 
 function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string[]; index: Index }) {
   const R = distinct(items, x), C = distinct(items, y), by = bucket(items, i => cellKey(i, x, y));
-  return <table className={s.matrix}>
-    <thead><tr><th>{axisLabel(x)} \ {axisLabel(y)}</th>{C.map(c => <th key={c}>{c}</th>)}</tr></thead>
-    <tbody>{R.map(r => <tr key={r}><th className={s.r}>{r}</th>{C.map(c =>
-      <td key={c}><div className={s.cell}><Cards items={by.get(r + '\u0000' + c) || []} index={index} except={[...x, ...y]} /></div></td>)}</tr>)}</tbody>
+  const phone = usePhone();  // no room for a column of row names: each row's name on a line above it
+  const cells = (r: string) => C.map(c =>
+    <td key={c}><div className={s.cell}><Cards items={by.get(r + '\u0000' + c) || []} index={index} except={[...x, ...y]} /></div></td>);
+  return <table className={s.matrix} data-phone={phone || undefined}>
+    <thead><tr>{!phone && <th>{axisLabel(x)} \ {axisLabel(y)}</th>}{C.map(c => <th key={c}>{c}</th>)}</tr></thead>
+    <tbody>{R.map(r => phone
+      ? <Fragment key={r}><tr className={s.named}><th colSpan={C.length}><span>{r}</span></th></tr><tr>{cells(r)}</tr></Fragment>
+      : <tr key={r}><th className={s.r}>{r}</th>{cells(r)}</tr>)}</tbody>
   </table>;
 }
 

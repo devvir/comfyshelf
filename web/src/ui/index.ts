@@ -7,5 +7,5 @@ export * from './molecules';
 export * from './organisms';
 export * from './templates';
 export { toast, toastError, copy } from './notify';
-export { usePhone, isPhone, PHONE } from './phone';
+export { usePhone, isPhone, isTouch, PHONE, TOUCH } from './phone';
 export { dragGhost } from './dragGhost';

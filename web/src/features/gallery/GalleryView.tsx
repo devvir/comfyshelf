@@ -13,9 +13,11 @@ import { Card } from './Card';
 import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
-import { Button, SelectionBar, dragGhost } from '../../ui';
+import { Button, SelectionBar, dragGhost, usePhone } from '../../ui';
 import { cardMenu, clickCard, deleteImages, destroyImages, doubleClickCard, newTask, restoreImages, selectAll, setFilters } from './actions';
 import { galleryItems, useGallery, useGalleryItems } from './useGallery';
+import { Clean } from './Clean';
+import { onPinch } from '../../lib/pinch';
 import s from './GalleryView.module.css';
 
 const cardIndex = (e: React.SyntheticEvent) => {
@@ -93,7 +95,7 @@ export function GalleryView() {
   const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => u.p.meta === 'trash');
   const filtered = useUi(u => narrowing(u) > 0);
   const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);
-  const slow = useSlow(g.loading);
+  const slow = useSlow(g.loading), phone = usePhone();
   const tools = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null);
   useEffect(() => {  // Ctrl+wheel over the images: their size (a native listener: React's wheel is passive, the page would zoom)
     const el = view.current;
@@ -110,6 +112,10 @@ export function GalleryView() {
     el.addEventListener('wheel', h, { passive: false });
     return () => el.removeEventListener('wheel', h);
   }, []);
+  useEffect(() => {  // a phone: a pinch out shows the images alone, one per screen (Clean.tsx)
+    const el = view.current; if (!el || !phone) return;
+    return onPinch(el, { out: () => useSession.getState().set({ clean: true }) });
+  }, [phone]);
   useEffect(() => {  // the compare table's headers stick below the toolbar
     const el = tools.current; if (!el) return;
     const ro = new ResizeObserver(() => view.current?.style.setProperty('--toolbar-h', el.offsetHeight + 'px'));
@@ -128,6 +134,7 @@ export function GalleryView() {
             <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : trash ? 'The trash is empty.' : 'No images yet. They appear here as the engine makes them.'}</div>}
       </div>
       {pinned && <Pinned view={view} />}
+      <Clean items={g.items} more={(g.page + 1) * g.size < g.total} />
       {g.total > g.size && <div className={s.pager}><Pager total={g.total} size={g.size} /></div>}
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: () => newTask(sel[0], sel) }] : []),

@@ -112,3 +112,44 @@ test('the queue on a phone: the running job and the list fit the screen; the res
   await page.getByRole('button', { name: 'Details' }).first().click();
   await expect(page.getByText(/steps · .*seed \d+/).first()).toBeVisible();
 });
+
+test('the gallery on a phone: full screen (one image per screen), filters picked by taps, the compare table\'s row names', async ({ page }) => {
+  await page.goto('/?tab=gallery');
+  const cards = page.locator('[data-gallery] [data-i]');
+  await expect(cards.first()).toBeVisible();
+  // full screen: the images alone, one per screen; swiped up, the next; a pinch in goes back
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  const full = page.getByRole('dialog', { name: 'Full screen' });
+  await expect(full).toBeVisible();
+  await expect(full.locator('[data-id] img').first()).toBeVisible();
+  expect((await full.locator('[data-id]').first().boundingBox())!.height).toBe(page.viewportSize()!.height);  // a screen each
+  await full.locator('[data-id]').nth(1).scrollIntoViewIfNeeded();
+  const cdp = await page.context().newCDPSession(page);
+  const two = (gap: number) => [{ x: 195 - gap / 2, y: 400, id: 1 }, { x: 195 + gap / 2, y: 400, id: 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: two(240) });
+  for (const g of [200, 150, 100]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: two(g) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(full).toHaveCount(0);
+  await expect(page.locator('[data-current]')).toBeVisible();  // the gallery, at the image last seen
+  // filters on a touch screen: a tap adds, a tap on a pill removes
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const sheet = page.getByRole('dialog');
+  const models = sheet.getByLabel('Search model');
+  await models.tap();
+  const opts = sheet.getByRole('option');
+  const [a, b] = [(await opts.nth(0).innerText()).split('\n')[0], (await opts.nth(1).innerText()).split('\n')[0]];
+  await opts.nth(0).tap();
+  await models.tap();
+  await sheet.getByRole('option', { name: new RegExp(`^${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).tap();
+  await expect(sheet.getByRole('button', { name: `Remove ${a}` })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: `Remove ${b}` })).toBeVisible();  // both: added, not replaced
+  await sheet.getByText(a, { exact: true }).tap();  // the pill itself
+  await expect(sheet.getByRole('button', { name: `Remove ${a}` })).toHaveCount(0);
+  await sheet.getByText(b, { exact: true }).tap();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  // the compare table: each row's name on a line above it, no column of names
+  await page.locator('label', { hasText: /^Compare$/ }).tap();
+  await expect(page.locator('table tr[class*="named"]').first()).toBeVisible();
+  await expect(page.locator('table th[class*="_r_"], table th.r')).toHaveCount(0);
+  await page.locator('label', { hasText: /^Gallery$/ }).tap();
+});

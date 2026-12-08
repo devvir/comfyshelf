@@ -28,13 +28,14 @@ interface Session {
   log: boolean;
   filters: boolean;          // a phone: the gallery's filters, shown as a sheet
   selecting: boolean;        // a phone: Select mode, where a tap on a card picks it (instead of Ctrl+click)
+  clean: boolean;            // the gallery's images one per screen, nothing else (gallery/Clean.tsx)
   preview: { open: boolean; closedByUser: boolean };
   set: (p: Partial<Session>) => void;
 }
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), stale: new Set(), anchor: null, current: null, detail: null, stack: null, stackZoom: null,
-  gen: null, enhance: null, compare: null, edit: null, settings: false, filters: false, selecting: false, alias: null, log: false,
+  gen: null, enhance: null, compare: null, edit: null, settings: false, filters: false, selecting: false, clean: false, alias: null, log: false,
   preview: { open: false, closedByUser: false },
   set: p => set(p),
 }));

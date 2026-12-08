@@ -109,6 +109,7 @@ function PhoneTools() {
     <Button size="compact-sm" leftSection={<Icon name="filter" size={14} />} onClick={() => useSession.getState().set({ filters: true })}>Filters{n ? ` (${n})` : ''}</Button>
     <Button size="compact-sm" tone={selecting ? 'primary' : undefined} leftSection={<Icon name="select" size={14} />} title="A tap picks a card"
       onClick={() => useSession.getState().set({ selecting: !selecting, ...(selecting ? { picked: new Set() } : {}) })}>Select</Button>
+    <IconButton icon="fullscreen" label="Full screen" tip={false} onClick={() => useSession.getState().set({ clean: true })} />
   </>;
 }
 

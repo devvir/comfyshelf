@@ -1,8 +1,10 @@
 // A filter picked by searching: an input that lists the recent values when focused and the matches as you type
 // (prefix matches first, then the rest, ten at most), with the picked values as pills under it.
 // Click (or Enter) replaces the picked values with that one; Ctrl+click (Ctrl+Enter) adds it. × on a pill drops it.
+// On a touch screen (no Ctrl) a tap adds, and a tap on a pill drops it.
 import { useEffect, useRef, useState } from 'react';
 import { Combobox, TextInput, Tooltip, useCombobox } from '@mantine/core';
+import { isTouch } from '../phone';
 import s from './PickFilter.module.css';
 
 export interface PickOption { value: string; label?: string; count?: number }
@@ -49,12 +51,12 @@ export function PickFilter({ label, picked, onChange, options, onQuery, labelOf 
         <TextInput size="xs" placeholder={placeholder} value={q} aria-label={`Search ${label.toLowerCase()}`} autoComplete="off"
           onChange={e => { setQ(e.currentTarget.value); combo.openDropdown(); combo.updateSelectedOptionIndex(); }}
           onFocus={() => combo.openDropdown()} onClick={() => combo.openDropdown()} onBlur={() => combo.closeDropdown()}
-          onKeyDown={e => { add.current = e.ctrlKey || e.metaKey; if (e.key === 'Escape') { setQ(''); combo.closeDropdown(); } }} />
+          onKeyDown={e => { add.current = e.ctrlKey || e.metaKey || isTouch(); if (e.key === 'Escape') { setQ(''); combo.closeDropdown(); } }} />
       </Combobox.Target>
       <Combobox.Dropdown className={s.drop}>
         <Combobox.Options>
           {shown.length ? shown.map(o => <Combobox.Option key={o.value} value={o.value} className={s.opt} data-on={picked.includes(o.value) || undefined}
-            onMouseDown={e => { add.current = e.ctrlKey || e.metaKey; }}>
+            onMouseDown={e => { add.current = e.ctrlKey || e.metaKey || isTouch(); }} onTouchStart={() => { add.current = true; }}>
             <span className={s.optText}>{o.label ?? o.value}</span>{o.count != null && <small className={s.n}>{o.count}</small>}
           </Combobox.Option>) : <Combobox.Empty>{q ? 'No match' : 'Nothing yet'}</Combobox.Empty>}
         </Combobox.Options>
@@ -62,7 +64,7 @@ export function PickFilter({ label, picked, onChange, options, onQuery, labelOf 
     </Combobox>
     </div></Tooltip>
     {picked.length > 0 && <div className={s.pills}>
-      {picked.map(v => <span key={v} className={s.pill}><span className={s.pillText}>{labelOf(v)}</span>
+      {picked.map(v => <span key={v} className={s.pill} onClick={() => { if (isTouch()) onChange(picked.filter(x => x !== v)); }}><span className={s.pillText}>{labelOf(v)}</span>
         <button type="button" aria-label={`Remove ${labelOf(v)}`} onClick={() => onChange(picked.filter(x => x !== v))}>×</button></span>)}
     </div>}
     {children}
