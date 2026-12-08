@@ -42,6 +42,15 @@ test('a filter narrows the gallery, clear brings it back; click replaces, Ctrl+c
   await expect(page.getByText('12 images')).toBeVisible();
 });
 
+test('a change made elsewhere (another tab, another device) shows here as it happens', async ({ page, request }) => {
+  await expect(cards(page).first()).toBeVisible();
+  const id = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0].id;  // the first card: newest first
+  await request.post('/api/images/rate', { data: { ids: [id], stars: 2 } });  // not this page: the server tells it
+  await expect(cards(page).first().getByText('★★', { exact: true })).toBeVisible();
+  await request.post('/api/images/rate', { data: { ids: [id], stars: 0 } });
+  await expect(cards(page).first().getByText('★★', { exact: true })).toHaveCount(0);
+});
+
 test('the card menu, and its submenus open beside it', async ({ page }) => {
   await cards(page).first().click({ button: 'right' });
   const m = menu(page).first();

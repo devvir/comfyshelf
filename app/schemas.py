@@ -261,7 +261,6 @@ class JobState(Out):
     error: str | None
     log: list[str]
     result: ScanResult | MoveResult | ScanMoveResult | None
-    changes: int = 0                # jobs that changed the library so far: the gallery is fetched again when it moves
 
 
 class JobStarted(Out):

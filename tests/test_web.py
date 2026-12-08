@@ -41,8 +41,6 @@ def test_api_end_to_end():
         events.drain()  # every new image said, with what a listener needs and no more
         assert len(heard) == 29 and all(e.profile == 0 and e.data["id"] and e.data["sha"] for e in heard), heard[:2]
         events._listeners["image.arrived"].remove(listen)
-        c.post("/api/jobs/scan"); j2 = _wait(c)  # nothing new: its result says nothing changed, the count still moved once
-        assert j2["result"]["new"] == 0 and j2["changes"] == j["changes"] >= 1, (j, j2)
         assert c.get("/api/images", params={"cfg": ["1.3"], "model": ["juggernautXL_ragnarok"]}).json()["total"] == 4
         hashes = [p["hash"] for p in c.get("/api/prompts").json()]
         assert c.put("/api/prompts", json={"hashes": hashes, "alias": "group"}).json()["updated"] == 2

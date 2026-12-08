@@ -106,6 +106,7 @@ def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = Fals
         return stats
     batch = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     emptied: set[Path] = set()
+    filed: dict[str, list[int]] = {"moved": [], "gone": []}  # said once done (image.moved, image.gone)
     for i, m in enumerate(todo, 1):
         if progress:
             progress(i, len(todo))
@@ -113,6 +114,7 @@ def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = Fals
         if not src.exists():
             c.execute("UPDATE images SET missing=1 WHERE id=?", (m["id"],))
             c.commit()
+            filed["gone"].append(m["id"])
             stats["missing"] += 1
             continue
         if m.get("duplicate"):  # this content is there already: one copy of each image
@@ -132,6 +134,7 @@ def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = Fals
                 c.execute("UPDATE images SET path=?, mtime_ns=?, last_seen=? WHERE id=?", (str(dst), st.st_mtime_ns, time.time(), m["id"]))
             c.execute("INSERT INTO moves(image_id,src,dst,at,batch) VALUES (?,?,?,?,?)", (m["id"], str(src), str(dst), time.time(), batch))
             c.commit()
+            filed["gone" if m.get("duplicate") else "moved"].append(m["id"])
             stats["moved"] += 1
             emptied.add(src.parent)
         except Exception as e:
@@ -140,8 +143,25 @@ def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = Fals
             log(f"FAILED {src}: {e}")
     stats["empty_dirs_removed"] = remove_emptied(emptied, [*roots, sorted_dir])
     stats["batch"] = batch
+    _said(c, filed)
     log("move done: " + ", ".join(f"{k}={v}" for k, v in stats.items() if k != "plan"))
     return stats
+
+
+def _said(c, filed: dict[str, list[int]]) -> None:
+    """The images filed (image.moved) and those set aside as duplicates or not found (image.gone), by space."""
+    from . import events
+    for kind, ids in filed.items():
+        per: dict[int, list[int]] = {}
+        for i in range(0, len(ids), 900):
+            part = ids[i:i + 900]
+            for r in c.execute(f"SELECT id, profile FROM images WHERE id IN ({','.join('?' * len(part))})", part):
+                per.setdefault(r["profile"], []).append(r["id"])
+        for profile, got in per.items():
+            if kind == "moved":
+                events.emit("image.moved", profile, ids=got)
+            else:
+                events.emit("image.gone", profile, ids=got, how="missing")
 
 
 def undo(batch: str, keep: list[Path], log: Log = print) -> dict:

@@ -1,0 +1,70 @@
+// What happens on the server (an image arrived, a job ended...: app/events.py), as it happens, for whatever on the
+// page wants to react: onEvent('image.arrived', e => ...) returns how to stop listening; useEvent does the same
+// for a component's lifetime. Reactions that belong to no component are files of their own,
+// features/<name>/listeners.ts, found by name (app/listeners.ts).
+//
+// One stream per page (/api/events, the space it shows). When it drops and comes back, 'stream.back' is said:
+// what happened meanwhile was not kept, so listeners read again what they show.
+import { useEffect, useRef } from 'react';
+
+export interface ServerEvent {
+  name: string;
+  profile: number | null;
+  data: Record<string, unknown>;
+  at: number;
+  /** The page (tab) whose request made it happen; mine: this page did it (and showed it already). */
+  mine: boolean;
+}
+type Handler = (e: ServerEvent) => void;
+
+/** This page, as the server hears of it (X-Client on every request: api/client.ts). */
+export const PAGE_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+const handlers = new Map<string, Set<Handler>>();
+
+/** Listen to some events (by name; 'stream.back' too). Returns how to stop. */
+export function onEvent(names: string | string[], fn: Handler): () => void {
+  const list = Array.isArray(names) ? names : [names];
+  for (const n of list) { if (!handlers.has(n)) handlers.set(n, new Set()); handlers.get(n)!.add(fn); }
+  return () => { for (const n of list) handlers.get(n)?.delete(fn); };
+}
+
+/** onEvent while the component is there (the newest fn is called). */
+export function useEvent(names: string | string[], fn: Handler): void {
+  const latest = useRef(fn);
+  latest.current = fn;
+  const key = Array.isArray(names) ? names.join(',') : names;
+  useEffect(() => onEvent(key.split(','), e => latest.current(e)), [key]);
+}
+
+/** Say an event to its listeners (the stream does; tests may). */
+export function dispatch(e: ServerEvent): void {
+  for (const fn of [...(handlers.get(e.name) ?? [])]) {
+    try { fn(e); } catch (err) { console.error(`a listener of ${e.name}`, err); }  // one failing spoils nothing for the others
+  }
+}
+
+/** A function called at most once per wait, after the last call within it (many events, one reaction). */
+export function gathered(fn: () => void, ms = 300): () => void {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  return () => { clearTimeout(t); t = setTimeout(fn, ms); };
+}
+
+let source: EventSource | null = null;
+
+/** The page's stream (once). The browser reconnects by itself after a drop. */
+export function connect(): void {
+  if (source || typeof EventSource === 'undefined') return;
+  let seen = false;
+  source = new EventSource('/api/events');
+  source.onmessage = m => {
+    let raw: { name: string; profile?: number | null; data?: Record<string, unknown>; at?: number; origin?: string | null };
+    try { raw = JSON.parse(m.data); } catch { return; }
+    if (raw.name === 'hello') {
+      if (seen) dispatch({ name: 'stream.back', profile: raw.profile ?? null, data: {}, at: Date.now() / 1000, mine: false });
+      seen = true;
+      return;
+    }
+    dispatch({ name: raw.name, profile: raw.profile ?? null, data: raw.data ?? {}, at: raw.at ?? Date.now() / 1000, mine: raw.origin === PAGE_ID });
+  };
+}

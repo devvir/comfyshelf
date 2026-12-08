@@ -45,11 +45,12 @@ async def signed_in(request, call_next):
         return JSONResponse({"detail": "sign in"}, status_code=401)
     if w and not w.root and request.url.path.startswith("/api/manager") and (request.method != "GET" or request.url.path.endswith("/engine-log")):
         return JSONResponse({"detail": "The engine and its tools are root's."}, status_code=403)
-    token = users.who.set(w)
+    token, from_page = users.who.set(w), events.origin.set(request.headers.get("x-client"))
     try:
         return await call_next(request)
     finally:
         users.who.reset(token)
+        events.origin.reset(from_page)
 @app.exception_handler(PermissionError)
 async def not_allowed(_request, e):
     """What a user may not do in this space (users.py): told plainly, not a crash."""

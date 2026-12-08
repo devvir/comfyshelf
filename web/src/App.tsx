@@ -17,6 +17,7 @@ import { ImportOffer } from './features/manager/ImportOffer';
 import { EditAttribute } from './features/attributes/Edit';
 import { Settings } from './features/settings/Settings';
 import { AliasDialog } from './features/names/AliasDialog';
+import './app/listeners';  // the server's events, and what reacts to them
 import './features/shell/keys';
 import './features/shell/stay';  // keys and the mouse stay in ComfyShelf
 import s from './App.module.css';

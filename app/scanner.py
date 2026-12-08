@@ -107,7 +107,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
                       (sp, st.st_size, st.st_mtime_ns, now, space(p), gone["id"]))
             if gone["prompt_hash"]:  # moved into another space, maybe: its prompt is known there, by its text
                 db.know_prompts(c, space(p), [gone["prompt_hash"]])
-            told.add("image.moved", space(p), id=gone["id"])
+            told.add("image.moved", space(p), ids=[gone["id"]])
             stats["moved"] += 1
         elif same:
             src = dict(same[0])

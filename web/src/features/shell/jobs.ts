@@ -1,8 +1,7 @@
-// A shelf job ending: refresh what it changed and, for one you started, say what it did. The app's own watch
-// (every few seconds) and rescans say nothing; what they found just appears.
+// A shelf job ending: for one you started, say what it did. The app's own watch (every second) and rescans say
+// nothing; what they found appears through the images' events (gallery/listeners.ts).
 import { useEffect, useRef, useState } from 'react';
 import type { JobState } from '../../api/types';
-import { refresh } from '../../api/queries';
 import { toast } from '../../ui';
 
 export const LABEL: Record<string, string> = { scan: 'Scanning', move: 'Filing', 'scan+move': 'Rescanning', watch: 'Scanning' };
@@ -24,18 +23,16 @@ export function summary(j: JobState): string {
 
 /** True while the progress should show: while the job runs, and a moment after it ends. */
 export function useJobToasts(j: JobState | undefined): boolean {
-  const seen = useRef<{ finished: number | null; running: boolean; changes: number } | null>(null);
+  const seen = useRef<{ finished: number | null; running: boolean } | null>(null);
   const [lingering, setLingering] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     if (!j) return;
     const prev = seen.current;
-    seen.current = { finished: j.finished, running: j.running, changes: j.changes ?? 0 };
-    // the library changed since the last look (by any job: one that ran after it says nothing of the change)
-    if (prev && (j.changes ?? 0) !== prev.changes) refresh.images();
+    seen.current = { finished: j.finished, running: j.running };
     if (!prev || j.running || !j.name) return;  // the first look, and a server just started: what ended before stays quiet
     if (!prev.running && j.finished === prev.finished) return;  // ended between two looks too (a fast one)
-    if (!j.auto) { toast(summary(j) || `${DONE[j.name || ''] || j.name}: nothing new`); refresh.images(); }
+    if (!j.auto) toast(summary(j) || `${DONE[j.name || ''] || j.name}: nothing new`);  // the gallery reads again on the images' events
     if (j.auto) return;
     setLingering(true);
     clearTimeout(timer.current);

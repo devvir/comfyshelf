@@ -892,9 +892,9 @@ export interface paths {
         };
         /**
          * Stream
-         * @description Server-sent events: each `event: <name>` with `data: {"profile", "data", "at"}`; the space's own, and
-         *     everyone's (profile null). A page that loses the stream gets `event: hello` again when it is back, and should
-         *     read again what it shows (what happened meanwhile was not kept for it).
+         * @description Server-sent events, one `data:` line each: {"name", "profile", "data", "at", "origin"}; the space's own, and
+         *     everyone's (profile null). The first is {"name": "hello"}: a page that lost the stream gets it again when it is
+         *     back, and should read again what it shows (what happened meanwhile was not kept for it).
          */
         get: operations["stream_api_events_get"];
         put?: never;
@@ -4047,11 +4047,6 @@ export interface components {
         JobState: {
             /** Auto */
             auto: boolean;
-            /**
-             * Changes
-             * @default 0
-             */
-            changes?: number;
             /** Done */
             done: number;
             /** Error */

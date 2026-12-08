@@ -5003,11 +5003,6 @@
       "title": "Auto",
       "type": "boolean"
      },
-     "changes": {
-      "default": 0,
-      "title": "Changes",
-      "type": "integer"
-     },
      "done": {
       "title": "Done",
       "type": "integer"
@@ -11352,7 +11347,7 @@
   },
   "/api/events": {
    "get": {
-    "description": "Server-sent events: each `event: <name>` with `data: {\"profile\", \"data\", \"at\"}`; the space's own, and\neveryone's (profile null). A page that loses the stream gets `event: hello` again when it is back, and should\nread again what it shows (what happened meanwhile was not kept for it).",
+    "description": "Server-sent events, one `data:` line each: {\"name\", \"profile\", \"data\", \"at\", \"origin\"}; the space's own, and\neveryone's (profile null). The first is {\"name\": \"hello\"}: a page that lost the stream gets it again when it is\nback, and should read again what it shows (what happened meanwhile was not kept for it).",
     "operationId": "stream_api_events_get",
     "responses": {
      "200": {

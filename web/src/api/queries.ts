@@ -84,9 +84,7 @@ export const useEnhanceInfo = (kind: string | null, image: number | null) => use
   enabled: !!kind && image != null, staleTime: 0, gcTime: 0,
 });
 export const useTask = (id: string | null) => useQuery({
-  queryKey: ['task', id], queryFn: () => ok(client.GET('/api/comfy/task/{prompt_id}', { params: { path: { prompt_id: id! } } })), enabled: !!id,
-  // until its image is here (the side panel then shows it), or it ended without one
-  refetchInterval: q => q.state.data?.image_id != null || ['failed', 'cancelled'].includes(q.state.data?.state ?? '') ? false : 2000 });
+  queryKey: ['task', id], queryFn: () => ok(client.GET('/api/comfy/task/{prompt_id}', { params: { path: { prompt_id: id! } } })), enabled: !!id });  // read again on its events (detail/listeners.ts)
 
 const inv = (...keys: string[]) => Promise.all(keys.map(k => queryClient.invalidateQueries({ queryKey: [k] })));
 /** What to read again after a change. */

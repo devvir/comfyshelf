@@ -21,22 +21,22 @@ def sent_to(profile: int, user: int | None):
 
 @router.get("/api/events")
 async def stream(request: Request):
-    """Server-sent events: each `event: <name>` with `data: {"profile", "data", "at"}`; the space's own, and
-    everyone's (profile null). A page that loses the stream gets `event: hello` again when it is back, and should
-    read again what it shows (what happened meanwhile was not kept for it)."""
+    """Server-sent events, one `data:` line each: {"name", "profile", "data", "at", "origin"}; the space's own, and
+    everyone's (profile null). The first is {"name": "hello"}: a page that lost the stream gets it again when it is
+    back, and should read again what it shows (what happened meanwhile was not kept for it)."""
     profile, w = users.profile_id(), users.current()
     q, stop = events.stream(sent_to(profile, w.user["id"] if w else None))
 
     async def lines():
         try:
-            yield f"event: hello\ndata: {json.dumps({'profile': profile})}\n\n"
+            yield f"data: {json.dumps({'name': 'hello', 'profile': profile})}\n\n"
             while not await request.is_disconnected():
                 try:
                     e = await asyncio.wait_for(q.get(), KEEPALIVE_S)
                 except TimeoutError:
                     yield ": still here\n\n"
                     continue
-                yield f"event: {e.name}\ndata: {json.dumps({'profile': e.profile, 'data': e.data, 'at': e.at}, default=str)}\n\n"
+                yield f"data: {json.dumps({'name': e.name, 'profile': e.profile, 'data': e.data, 'at': e.at, 'origin': e.origin}, default=str)}\n\n"
         finally:
             stop()
 

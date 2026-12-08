@@ -16,6 +16,7 @@ space it shows as a stream (/api/events, web/src/lib/events.ts).
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import importlib
 import logging
 import pkgutil
@@ -31,7 +32,7 @@ log = logging.getLogger("comfyshelf.events")
 # every event, and what its data holds; emitting one not listed here is a mistake (it raises)
 EVENTS: dict[str, str] = {
     "image.arrived": "A new image is in the library. id, sha, prompt_hash, gen_sig (the job that made it, when one did).",
-    "image.moved": "An image's file was found somewhere else. id.",
+    "image.moved": "Images' files are somewhere else now (filed, or found moved). ids.",
     "image.changed": "Images were given something: stars, a collection, tags, an attribute. ids, what (the attribute's id).",
     "image.gone": "Images left the library. ids, how: trashed, deleted, missing, or replaced (another picture in its file).",
     "image.restored": "Images came back from the trash. ids.",
@@ -44,12 +45,18 @@ EVENTS: dict[str, str] = {
 }
 
 
+# the page (one tab) whose request made it happen, from its X-Client header (web.py): a page told of its own change
+# knows it is its own (it showed it already)
+origin: contextvars.ContextVar[str | None] = contextvars.ContextVar("origin", default=None)
+
+
 @dataclass(frozen=True)
 class Event:
     name: str
     profile: int | None = None              # the space it happened in (None: everyone's, like the engine)
     data: dict[str, Any] = field(default_factory=dict)
     at: float = field(default_factory=time.time)
+    origin: str | None = None               # the page whose request made it happen, if one did
 
 
 Listener = Callable[[Event], None]
@@ -76,7 +83,7 @@ def emit(event: str, profile: int | None = None, /, **data: Any) -> None:
     if event not in EVENTS:
         raise ValueError(f"no such event: {event}")
     _start()
-    _queue.put(Event(event, profile, data))
+    _queue.put(Event(event, profile, data, origin=origin.get()))
 
 
 class Batch:
@@ -118,7 +125,7 @@ def _run() -> None:
         for fn in list(_listeners.get(e.name, [])):
             try:
                 fn(e)
-            except Exception:  # noqa: BLE001 - one listener failing must not keep the event from the others
+            except Exception:  # one listener failing must not keep the event from the others
                 log.exception("listener %s for %s", getattr(fn, "__qualname__", fn), e.name)
         for loop, q, wants in list(_streams):
             if wants(e):

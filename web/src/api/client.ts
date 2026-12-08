@@ -2,6 +2,7 @@
 // path, its parameters, a body and the answer are all checked. A refusal throws, carrying the server's reason.
 import createClient from 'openapi-fetch';
 import type { paths } from './schema';
+import { PAGE_ID } from '../lib/events';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -16,6 +17,7 @@ export const client = createClient<paths>({ querySerializer: { array: { style: '
 
 /** Called when the server says "sign in" (a password was set, or the session ended): the page asks for it. */
 export const signedOut = new Set<() => void>();
+client.use({ onRequest({ request }) { request.headers.set('X-Client', PAGE_ID); return request; } });  // events this page caused are known as its own
 client.use({ onResponse({ response }) { if (response.status === 401 && !new URL(response.url).pathname.startsWith('/api/access')) signedOut.forEach(f => f()); } });
 
 /** The answer's data, or ApiError with the server's reason: ok(client.GET('/api/images/{iid}', { params: { path: { iid } } })). */
