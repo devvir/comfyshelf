@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 test('a first visit starts on Start: a prompt makes an image, and shows how', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'What will you generate?' })).toBeVisible();
   await page.getByLabel('Prompt').fill('a red bicycle');
-  await expect(page.locator('input[aria-label="Model"]')).toHaveValue('juggernautXL_ragnarok.safetensors');
+  await expect(page.locator('input[aria-label="Model"]')).toHaveValue('juggernautXL_ragnarok');
   await page.getByText('Landscape').click();
   const started = page.waitForResponse(r => r.url().endsWith('/api/canvas/run') && r.status() === 200);
   await page.getByRole('button', { name: 'Create' }).click();

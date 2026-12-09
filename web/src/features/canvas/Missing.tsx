@@ -3,7 +3,7 @@
 // sources, or a link you give; nothing is downloaded without a click).
 import { useEffect, useMemo, useState } from 'react';
 import { useCanvasNodes, useDownloads } from '../../api/queries';
-import { askText, Button, Code, Dialog, Dropdown, Hint, ProgressBar, Table } from '../../ui';
+import { askText, Button, Code, Dialog, ComfySelect, Hint, ProgressBar, Table } from '../../ui';
 import { download } from '../manager/actions';
 import { ModelSearch } from '../manager/ModelSearch';
 import { PacksFor, reloadNodes } from '../manager/PacksFor';
@@ -58,7 +58,7 @@ function FileRow({ f, have }: { f: File; have: string[] }) {
     <tr>
       <td><Code>{f.value}</Code><Hint>{f.node} · {f.input}</Hint></td>
       <td className={s.fileActions}>{going ? <span className={s.installing}>Downloading<ProgressBar w={100} value={going.total ? 100 * going.done / going.total : 0} /></span> : <>
-        {have.length > 0 && <Dropdown size="xs" w={200} placeholder="Use one you have" searchable aria-label={`Instead of ${f.value}`}
+        {have.length > 0 && <ComfySelect size="xs" w={200} placeholder="Use one you have" aria-label={`Instead of ${f.value}`}
           data={have} value={null} onChange={v => v && edit(g => swapValue(g, f.value, v), 'model')} />}
         {f.url && <Button size="xs" tone="primary" title={f.url} onClick={() => get(f.url!, f.folder || folder || 'checkpoints', f.value.split('/').pop()!)}>Download</Button>}
         <Button size="xs" onClick={() => setFinding(x => !x)}>Find...</Button>

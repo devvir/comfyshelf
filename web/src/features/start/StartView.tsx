@@ -5,7 +5,7 @@ import { Group } from '../../ui';
 import { useCanvasNodes, useDownloads, useStatus } from '../../api/queries';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
-import { Button, Dropdown, EngineNotice, Hint, Notice, ProgressBar, SectionTitle, Segmented, TextArea, toastError, Tour, type TourStep } from '../../ui';
+import { Button, ComfySelect, EngineNotice, Hint, Notice, ProgressBar, SectionTitle, Segmented, TextArea, toastError, Tour, type TourStep } from '../../ui';
 import { canvas } from '../canvas/store';
 import { comboOptions, inputSpecs, type NodeDef } from '../canvas/doc';
 import { openData, openTemplate } from '../canvas/actions';
@@ -77,7 +77,7 @@ function Create() {
     <TextArea aria-label="Prompt" placeholder="Describe the image" minRows={3} maxRows={8} value={prompt} onChange={setPrompt} data-autofocus
       onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && prompt.trim() && use && !busy) void create(); }} />
     {!models.length && nodes ? <NoModel /> : <Group gap="sm">
-      <Dropdown w={320} data={models} value={use ?? null} onChange={setModel} searchable aria-label="Model" />
+      <ComfySelect w={320} data={models} value={use ?? null} onChange={setModel} aria-label="Model" />
       <Segmented<Size> data={[['square', 'Square'], ['portrait', 'Portrait'], ['landscape', 'Landscape']]} value={size} onChange={setSize} />
       <Button tone="primary" disabled={!prompt.trim() || !use || busy} onClick={create}>Create</Button>
     </Group>}

@@ -177,7 +177,7 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
 test('a new task: LoRAs added and removed freely, each with a strength for the model and for the text encoder', async ({ page, request }) => {
   await cards(page).first().dblclick();
   const win = page.getByRole('dialog', { name: 'New task' });
-  await expect(win.getByRole('combobox', { name: 'LoRA' })).toHaveValue('dmd2_sdxl_4step_lora_fp16.safetensors');  // the image's own
+  await expect(win.getByRole('combobox', { name: 'LoRA' })).toHaveValue('dmd2_sdxl_4step_lora_fp16');  // the image's own
   await expect(win.getByRole('button', { name: 'DMD2' })).toHaveCount(0);  // offered only while it is not in the list
   await win.getByRole('button', { name: 'Remove' }).click();
   await expect(win.getByRole('combobox', { name: 'LoRA' })).toHaveCount(0);
@@ -185,7 +185,7 @@ test('a new task: LoRAs added and removed freely, each with a strength for the m
   await win.getByRole('textbox', { name: 'Model strength' }).fill('0.8');
   await win.getByRole('button', { name: 'Add LoRA' }).click();
   await win.getByRole('combobox', { name: 'LoRA' }).nth(1).click();
-  await page.getByRole('option', { name: 'detail_tweaker.safetensors' }).click();
+  await page.getByRole('option', { name: 'detail_tweaker', exact: true }).click();
   await win.getByRole('textbox', { name: 'CLIP strength' }).nth(1).fill('0.5');
   await win.getByRole('button', { name: 'Queue 1 job' }).click();
   await expect(page.getByText('1 job queued')).toBeVisible();

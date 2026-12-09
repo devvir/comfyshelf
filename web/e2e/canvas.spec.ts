@@ -185,7 +185,7 @@ test('a missing model: one you have used instead, or one found and downloaded', 
   const gone = dialog.getByRole('row').filter({ hasText: 'gone.safetensors' });
   await expect(gone.getByRole('button', { name: 'Download' })).toBeVisible();  // the workflow's own link
   await dialog.locator('input[aria-label="Instead of gone.safetensors"]').click();
-  await page.getByRole('option', { name: 'sdxl_base.safetensors' }).click();
+  await page.getByRole('option', { name: 'sdxl_base', exact: true }).click();
   await expect(gone).toBeHidden();
   await dialog.getByRole('row').filter({ hasText: 'other.safetensors' }).getByRole('button', { name: 'Find...' }).click();
   await dialog.getByLabel('Search models').fill('ultrasharp');
