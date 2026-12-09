@@ -224,7 +224,7 @@ image, and every field can be changed:
 | Prompt | The image's prompt. A negative prompt shows only where the workflow uses one |
 | Size | The image's size. For a model of another family, the same shape at that family's usual size |
 | Settings | Only the ones the workflow has: sampler, scheduler, CFG, guidance, steps, shift |
-| LoRAs | The family's optional speed and quality LoRAs, each on or off |
+| LoRAs | The image's LoRAs. Add any LoRA the engine has, remove one, or change a strength |
 | Seeds | The same seed, a number of random seeds, or a range such as `1-100, 250` |
 | Collection, tags, other attributes | The source image's values, unless changed here |
 
@@ -234,6 +234,10 @@ name. Set it by hand in Tools > Models when ComfyShelf guesses wrong.
 **Workflows.** The 📂 button opens any API-format workflow from ComfyUI's `user/default/workflows/` folder. A
 workflow made for another family than the model's is refused. **Add to shelf** keeps the workflow as one of the
 family's own.
+
+**LoRAs.** Each LoRA has a strength for the model. In a workflow that loads a checkpoint, a LoRA also has a
+strength for the text encoder, shown as CLIP. A family's own speed and quality LoRAs, such as DMD2 for SDXL, are
+offered as buttons beside **Add LoRA**.
 
 **Nothing is generated twice.** A job that would generate an image that already exists is skipped. So is a job
 that is already queued. Random seeds keep going until the asked number of new seeds is found.
@@ -246,7 +250,9 @@ for selected jobs. The result is the same as opening each image alone and making
 
 - A field shows the value all the images share. Where they differ, it shows Varies.
 - Only the fields you change apply to every image. Everything else stays as each image has it: its prompt, size,
-  model, settings and LoRAs. A LoRA offers own, on or off.
+  model, settings and LoRAs.
+- LoRAs offer three choices: each image's own, the listed LoRAs added to each image's own, or the same list for
+  all.
 - Collection, tags and other attributes work the same way. Each new image gets its source image's values, unless a
   value is given here for all. Emptying a field that shows Varies goes back to each image's own.
 - A prompt field that varies has Prepend and Append. The text goes before or after each image's own prompt.

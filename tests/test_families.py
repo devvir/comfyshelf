@@ -173,7 +173,7 @@ def test_new_task_in_another_family(env):
     c, client, sh = env
     sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' AND lora_names LIKE '%dmd2%' ORDER BY path LIMIT 1").fetchone()  # whatever the scan's order
     t = generate.template_info(c, sdxl, client, sh)
-    assert t["workflow"] == "own" and t["family"] == "sdxl" and [l["key"] for l in t["loras"]] == ["dmd2"] and t["loras"][0]["on"]
+    assert t["workflow"] == "own" and t["family"] == "sdxl" and ["dmd2" in l["name"] for l in t["loras"]] == [True] and t["lora_suggested"][0]["label"] == "DMD2"
     assert [w["name"] for w in t["workflows"]] == ["own", "txt2img", "txt2img-gl"] and t["models"][0]["family"] == "sdxl"
     t = generate.template_info(c, sdxl, client, sh, model="Chroma/Chroma1-HD.safetensors")
     assert t["family"] == "chroma" and t["workflow"] == "txt2img" and t["prompt"]["negative_used"] and not t["missing"]
@@ -181,16 +181,16 @@ def test_new_task_in_another_family(env):
     assert abs(w / h - 896 / 1152) < 0.02 and abs(w * h - 1024 * 1024) < 40000
     req = {"model": "Chroma/Chroma1-HD.safetensors", "workflow": "txt2img", "seed_mode": "list", "seed_spec": "5",
            "prompt": {"positive": "a lighthouse, natural language", "negative": "blurry"}, "size": t["size"], "settings": {"steps": 20},
-           "loras": {"hyper": False}}
+           "loras": []}
     g = generate.plan(c, sdxl, req, client, sh)["send"][0]["graph"]
     a = Anatomy(g)
     assert a.value_of(a.text["positive"]["text"]) == "a lighthouse, natural language" and a.value_of(a.text["negative"]["text"]) == "blurry"
     assert a.latent_size() == tuple(t["size"]) and a.value("seed") == 5
     assert a.value("steps") == 20 and a.model_file == "Chroma/Chroma1-HD.safetensors" and not any("lora_name" in g[n]["inputs"] for n in a.chain)
-    with pytest.raises(generate.GenError):  # not downloaded
-        generate.plan(c, sdxl, {**req, "loras": {"rescaled_cfg": True}}, client, sh)
+    with pytest.raises(generate.GenError):  # not in ComfyUI
+        generate.plan(c, sdxl, {**req, "loras": [{"name": "rescaled_cfg.safetensors", "strength": 1}]}, client, sh)
     # into SDXL's G/L workflow, and Z-Image (no negative)
-    gl = generate.plan(c, sdxl, {**req, "model": "juggernautXL_ragnarok.safetensors", "workflow": "txt2img-gl", "loras": {}, "settings": {},
+    gl = generate.plan(c, sdxl, {**req, "model": "juggernautXL_ragnarok.safetensors", "workflow": "txt2img-gl", "loras": None, "settings": {},
                                  "prompt": {"g": "a lighthouse", "l": "dusk", "negative": "ugly"}}, client, sh)["send"][0]["graph"]
     assert (gl["6"]["inputs"]["text_g"], gl["6"]["inputs"]["text_l"], gl["7"]["inputs"]["text_g"]) == ("a lighthouse", "dusk", "ugly")
     zt = generate.template_info(c, sdxl, client, sh, model="ZImage/z_image_turbo_bf16.safetensors")
@@ -203,9 +203,9 @@ def test_own_workflow_untouched_is_a_duplicate(env):
     sdxl = c.execute("SELECT * FROM images WHERE family='sdxl' AND lora_names LIKE '%dmd2%' ORDER BY path LIMIT 1").fetchone()
     t = generate.template_info(c, sdxl, client, sh)
     req = {"model": t["model"], "workflow": "own", "seed_mode": "same", "prompt": {"positive": t["prompt"]["positive"], "negative": t["prompt"]["negative"]},
-           "size": t["size"], "settings": {s["key"]: s["value"] for s in t["settings"]}, "loras": {"dmd2": True}}
+           "size": t["size"], "settings": {s["key"]: s["value"] for s in t["settings"]}, "loras": t["loras"]}
     assert generate.plan(c, sdxl, req, client, sh)["exist"] == [t["seed"]]
-    off = generate.plan(c, sdxl, {**req, "loras": {"dmd2": False}}, client, sh)["send"][0]["graph"]
+    off = generate.plan(c, sdxl, {**req, "loras": []}, client, sh)["send"][0]["graph"]
     assert not any("dmd2" in str(n["inputs"].get("lora_name", "")) for n in off.values())
 
 

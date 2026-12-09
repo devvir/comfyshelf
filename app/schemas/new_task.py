@@ -16,10 +16,15 @@ class GenSetting(Out):
 
 
 class GenLora(Out):
-    key: str
+    name: str
+    strength: float
+    clip: float | None  # None: this loader changes the model only
+
+
+class GenLoraSuggested(Out):
     label: str
-    on: bool
-    file: str | None
+    file: str | None  # your file for it; None: not downloaded
+    strength: float
 
 
 class ModelFileChoice(Out):
@@ -76,6 +81,9 @@ class GenTemplate(Out):
     resizable: bool
     settings: list[GenSetting]
     loras: list[GenLora]
+    lora_names: list[str]  # every LoRA the engine has
+    lora_suggested: list[GenLoraSuggested]  # the family's own speed and quality LoRAs
+    lora_clip: bool  # a LoRA can change the text encoder too in this workflow
     seed: int | None
     seedable: bool
     comfy: ComfyConn

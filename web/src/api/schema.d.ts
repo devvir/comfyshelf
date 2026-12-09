@@ -3643,9 +3643,7 @@ export interface components {
             /** Images */
             images: number;
             /** Loras */
-            loras: {
-                [key: string]: boolean | null;
-            };
+            loras: components["schemas"]["GenLora"][] | null;
             /** Model */
             model: string | null;
             /** Prompt */
@@ -3688,13 +3686,14 @@ export interface components {
             image_id?: number | null;
             /** Image Ids */
             image_ids?: number[] | null;
+            /** Loras */
+            loras?: components["schemas"]["LoraIn"][] | null;
             /**
-             * Loras
-             * @default {}
+             * Loras Mode
+             * @default set
+             * @enum {string}
              */
-            loras?: {
-                [key: string]: boolean;
-            };
+            loras_mode?: "set" | "add";
             /** Model */
             model?: string | null;
             /** Prompt */
@@ -3737,14 +3736,21 @@ export interface components {
         };
         /** GenLora */
         GenLora: {
+            /** Clip */
+            clip: number | null;
+            /** Name */
+            name: string;
+            /** Strength */
+            strength: number;
+        };
+        /** GenLoraSuggested */
+        GenLoraSuggested: {
             /** File */
             file: string | null;
-            /** Key */
-            key: string;
             /** Label */
             label: string;
-            /** On */
-            on: boolean;
+            /** Strength */
+            strength: number;
         };
         /** GenPlan */
         GenPlan: {
@@ -3840,6 +3846,12 @@ export interface components {
             family_label: string;
             /** Image Id */
             image_id: number | null;
+            /** Lora Clip */
+            lora_clip: boolean;
+            /** Lora Names */
+            lora_names: string[];
+            /** Lora Suggested */
+            lora_suggested: components["schemas"]["GenLoraSuggested"][];
             /** Loras */
             loras: components["schemas"]["GenLora"][];
             /** Missing */
@@ -4255,6 +4267,18 @@ export interface components {
             use?: string | null;
             /** Wanted */
             wanted: string;
+        };
+        /** LoraIn */
+        LoraIn: {
+            /** Clip */
+            clip?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Strength
+             * @default 1
+             */
+            strength?: number;
         };
         /** Missing */
         Missing: {

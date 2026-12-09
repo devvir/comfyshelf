@@ -1,14 +1,14 @@
 """ComfyUI: new tasks from images or tasks, the queue, cancelling, and the live preview."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 import json
 import time
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..attributes import creation
 from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, may, shelf, users
@@ -16,6 +16,12 @@ from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs,
 from .. import schemas as S
 
 router = APIRouter(dependencies=[may.anyone])
+
+
+class LoraIn(BaseModel):
+    name: str
+    strength: float = Field(1.0, ge=-10, le=10)
+    clip: float | None = Field(None, ge=-10, le=10)
 
 
 class GenIn(BaseModel):
@@ -30,7 +36,8 @@ class GenIn(BaseModel):
     prompt_add: dict[str, dict[str, str]] | None = None  # a batch: {field: {before, after}}, around each image's own
     size: list[int] | None = None
     settings: dict[str, float | int | str | None] = {}  # cfg, steps, sampler, scheduler, guidance, shift
-    loras: dict[str, bool] = {}  # the family's optional LoRAs, on or off
+    loras: list[LoraIn] | None = None  # the workflow's LoRAs made these (None: as they are)
+    loras_mode: Literal["set", "add"] = "set"  # a batch: add puts them on top of each image's own
     seed_mode: str = "list"     # same | random | list
     seed_spec: str = ""
     count: int = 10

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+from .new_task import GenLora
 from ._base import Out
 
 
@@ -120,7 +121,7 @@ class GenCommon(Out):
     size: list[int] | None
     prompt: dict[str, str | None]       # positive, g, l, negative
     settings: dict[str, Any]            # by key: the value, or None
-    loras: dict[str, bool | None]
+    loras: list[GenLora] | None  # the list when every image has the same one
     attributes: dict[str, Any] = {}     # by id: what all take from their own (None: it varies); left out when none has one
 
 

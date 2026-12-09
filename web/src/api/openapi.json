@@ -3602,18 +3602,18 @@
       "type": "integer"
      },
      "loras": {
-      "additionalProperties": {
-       "anyOf": [
-        {
-         "type": "boolean"
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/GenLora"
         },
-        {
-         "type": "null"
-        }
-       ]
-      },
-      "title": "Loras",
-      "type": "object"
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loras"
      },
      "model": {
       "anyOf": [
@@ -3749,12 +3749,27 @@
       "title": "Image Ids"
      },
      "loras": {
-      "additionalProperties": {
-       "type": "boolean"
-      },
-      "default": {},
-      "title": "Loras",
-      "type": "object"
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/LoraIn"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loras"
+     },
+     "loras_mode": {
+      "default": "set",
+      "enum": [
+       "set",
+       "add"
+      ],
+      "title": "Loras Mode",
+      "type": "string"
      },
      "model": {
       "anyOf": [
@@ -3907,6 +3922,37 @@
    "GenLora": {
     "additionalProperties": false,
     "properties": {
+     "clip": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clip"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "strength": {
+      "title": "Strength",
+      "type": "number"
+     }
+    },
+    "required": [
+     "name",
+     "strength",
+     "clip"
+    ],
+    "title": "GenLora",
+    "type": "object"
+   },
+   "GenLoraSuggested": {
+    "additionalProperties": false,
+    "properties": {
      "file": {
       "anyOf": [
        {
@@ -3918,26 +3964,21 @@
       ],
       "title": "File"
      },
-     "key": {
-      "title": "Key",
-      "type": "string"
-     },
      "label": {
       "title": "Label",
       "type": "string"
      },
-     "on": {
-      "title": "On",
-      "type": "boolean"
+     "strength": {
+      "title": "Strength",
+      "type": "number"
      }
     },
     "required": [
-     "key",
      "label",
-     "on",
-     "file"
+     "file",
+     "strength"
     ],
-    "title": "GenLora",
+    "title": "GenLoraSuggested",
     "type": "object"
    },
    "GenPlan": {
@@ -4229,6 +4270,24 @@
       ],
       "title": "Image Id"
      },
+     "lora_clip": {
+      "title": "Lora Clip",
+      "type": "boolean"
+     },
+     "lora_names": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Lora Names",
+      "type": "array"
+     },
+     "lora_suggested": {
+      "items": {
+       "$ref": "#/components/schemas/GenLoraSuggested"
+      },
+      "title": "Lora Suggested",
+      "type": "array"
+     },
      "loras": {
       "items": {
        "$ref": "#/components/schemas/GenLora"
@@ -4369,6 +4428,9 @@
      "resizable",
      "settings",
      "loras",
+     "lora_names",
+     "lora_suggested",
+     "lora_clip",
      "seed",
      "seedable",
      "comfy"
@@ -5770,6 +5832,39 @@
      "wanted"
     ],
     "title": "LoraFileIn",
+    "type": "object"
+   },
+   "LoraIn": {
+    "properties": {
+     "clip": {
+      "anyOf": [
+       {
+        "maximum": 10.0,
+        "minimum": -10.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clip"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "strength": {
+      "default": 1.0,
+      "maximum": 10.0,
+      "minimum": -10.0,
+      "title": "Strength",
+      "type": "number"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "LoraIn",
     "type": "object"
    },
    "Missing": {

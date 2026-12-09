@@ -2,16 +2,14 @@
 
 The graph is the one ComfyUI embedded in the image (API format), so it can be sent back to
 ComfyUI's /prompt as is. Edits stay minimal: the prompt, the size, the settings where the workflow
-keeps them (any family, see anatomy.py), the model file, the seed, and a family's optional LoRAs
-switched on or off.
+keeps them (any family, see anatomy.py), the model file, the seed, and the LoRAs (added, removed, or their
+strengths).
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import re
 
-from . import families
 from .anatomy import Anatomy
 from .graph import Graph, Out, is_link
 
@@ -42,39 +40,83 @@ def remove_lora(g: Graph, nid: str) -> None:
     g.remove(nid)
 
 
-def lora_node(a: Anatomy, lora: families.Lora) -> str | None:
-    """The node loading this LoRA in a workflow's model chain, if any."""
-    for nid in a.chain:
-        name = str(a.nodes[nid]["inputs"].get("lora_name", ""))
-        base = name.replace("\\", "/").rsplit("/", 1)[-1]
-        if name and (base.lower() == lora.artifact.file.lower() or re.search(lora.artifact.alike, base, re.I)):
-            return nid
-    return None
-
-
-def add_lora(g: Graph, after: str, lora_name: str, strength: float = 1.0) -> str:
-    """A LoraLoaderModelOnly right after this node in the model chain."""
-    n = g.add("LoraLoaderModelOnly", model=Out(after, 0), lora_name=lora_name, strength_model=strength)
+def add_lora(g: Graph, after: str, lora_name: str, strength: float = 1.0, clip: float | None = None) -> str:
+    """A LoRA loader right after this node in the model chain. With a clip strength, and a text encoder that travels
+    with the model there, the loader takes both (LoraLoader); else the model only."""
+    beside = clip_beside(g, after) if clip is not None else None
+    if beside is None:
+        n = g.add("LoraLoaderModelOnly", model=Out(after, 0), lora_name=lora_name, strength_model=strength)
+    else:
+        n = g.add("LoraLoader", model=Out(after, 0), clip=beside, lora_name=lora_name, strength_model=strength, strength_clip=clip)
     for other in g.nodes.values():
-        if other is not g.nodes[n.id] and other.get("inputs", {}).get("model") == [after, 0]:
-            other["inputs"]["model"] = n[0].link()
+        if other is g.nodes[n.id]:
+            continue
+        for k, v in other.get("inputs", {}).items():
+            if k == "model" and v == [after, 0]:
+                other["inputs"][k] = n[0].link()
+            elif beside is not None and is_link(v) and str(v[0]) == beside.node and v[1] == beside.index:
+                other["inputs"][k] = n[1].link()
     return n.id
 
 
-def toggle_loras(g: Graph, a: Anatomy, toggles: list[dict]) -> None:
-    """Switch a family's optional LoRAs on or off: [{lora, file, on}] in the family's order. One that is
-    switched on goes after the previous one of the list present in the chain (or the model loader)."""
+def _num(v, default):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else default
+
+
+def loras_of(a: Anatomy) -> list[dict]:
+    """The LoRAs in a workflow's model chain, the one next to the model first: node, name, strength (the model's)
+    and clip (the text encoder's; None where the loader has none)."""
+    out = []
+    for nid in reversed(a.chain):
+        inp = a.nodes[nid].get("inputs", {})
+        if isinstance(inp.get("lora_name"), str) and inp["lora_name"]:
+            out.append({"node": nid, "name": inp["lora_name"], "strength": _num(inp.get("strength_model"), 1.0),
+                        "clip": _num(inp.get("strength_clip"), None)})
+    return out
+
+
+def clip_beside(g: Graph, nid: str | None) -> Out | None:
+    """The text encoder that travels with the model at this node (a checkpoint's own, or what a LoRA loader passes
+    on); None when the workflow loads its text encoder apart, where a LoRA changes the model only."""
+    seen: set[str] = set()
+    while nid and nid not in seen:
+        seen.add(nid)
+        n = g.nodes[nid]
+        inp = n.get("inputs", {})
+        if n["class_type"] == "LoraLoader" or "ckpt_name" in inp:
+            return Out(nid, 1)
+        nxt = inp.get("model")
+        nid = str(nxt[0]) if is_link(nxt) else None
+    return None
+
+
+def set_loras(g: Graph, a: Anatomy, want: list[dict]) -> None:
+    """The workflow's LoRAs made these: [{name, strength, clip}]. One already there keeps its node (only a strength
+    that differs is written); the others are removed; a new one goes after the one before it in the list (or the
+    model loader), with the text encoder too where it travels with the model and a clip strength is given."""
+    left = loras_of(a)
+    pairs = []
+    for w in want:
+        cur = next((h for h in left if h["name"] == w["name"]), None)
+        if cur:
+            left.remove(cur)
+        pairs.append((w, cur))
+    for h in left:
+        remove_lora(g, h["node"])
     after = a.loader.node if a.loader else None
-    for t in toggles:
-        cur = lora_node(a, t["lora"])
-        if t["on"] and not cur:
-            if not after or not t["file"]:
-                raise ValueError(f"can't add {t['lora'].label}: " + ("no model loader" if not after else "the LoRA isn't in ComfyUI"))
-            after = add_lora(g, after, t["file"], t["lora"].strength)
-        elif not t["on"] and cur:
-            remove_lora(g, cur)
-        elif cur:
-            after = cur
+    for w, cur in pairs:
+        strength, clip = float(w.get("strength", 1.0)), w.get("clip")
+        if cur:
+            inp = g.nodes[cur["node"]]["inputs"]
+            if cur["strength"] != strength:
+                inp["strength_model"] = strength
+            if clip is not None and cur["clip"] is not None and cur["clip"] != float(clip):
+                inp["strength_clip"] = float(clip)
+            after = cur["node"]
+        else:
+            if not after:
+                raise ValueError("This workflow has no model loader to add a LoRA to.")
+            after = add_lora(g, after, w["name"], strength, None if clip is None else float(clip))
 
 
 def build(graph: dict, *, seed: int | None = None, settings: dict | None = None, model: str | None = None,
@@ -82,7 +124,7 @@ def build(graph: dict, *, seed: int | None = None, settings: dict | None = None,
           loras: list[dict] | None = None) -> dict:
     """A copy of the graph with these changes (None = keep). settings: {"cfg", "steps", "sampler",
     "scheduler", "guidance", "shift"}, each written where this workflow keeps it (see anatomy).
-    prompt: {"positive": words, "negative": words} typed into the encoders; loras: see toggle_loras."""
+    prompt: {"positive": words, "negative": words} typed into the encoders; loras: see set_loras."""
     a = Anatomy(graph)
     gr = Graph(graph)
     g = gr.nodes
@@ -99,6 +141,6 @@ def build(graph: dict, *, seed: int | None = None, settings: dict | None = None,
             a.set(g, name, val)
     if seed is not None:
         a.set(g, "seed", int(seed))
-    if loras:  # last: it adds or removes nodes
-        toggle_loras(gr, a, loras)
+    if loras is not None:  # last: it adds or removes nodes
+        set_loras(gr, a, loras)
     return gr.api()

@@ -8,3 +8,7 @@
 .pick { display: block; width: 100%; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
 .pick:hover { background: var(--cs-panel2); }
 .pick[data-on] { color: var(--cs-acc); }
+
+/* the LoRA list's column names, over its fields */
+.loraHead { padding-right: 0; }
+.loraGap { width: 28px; flex: none; }

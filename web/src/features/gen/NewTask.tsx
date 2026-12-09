@@ -18,31 +18,37 @@ import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, askText, Button, Clickable, ComfySelect, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraToggles, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
+  ask, askText, Button, Clickable, ComfySelect, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
+import { shortName } from '../../lib/format';
 import { usePreviewUrl } from '../preview/LivePreview';
 
 interface Form {
   prompt: { positive: string; g: string; l: string; negative: string };
   size: [number, number];
   settings: Record<string, any>;  // batch: only the ones set for all
-  loras: Record<string, boolean>; // batch: only the ones switched for all
+  loras: Lora[];                  // the workflow's LoRAs as they will be (a batch: those added to each image's own, or in their place)
+  lorasMode: 'own' | 'add' | 'set';  // a batch: each image's own LoRAs, these added to them, or these for all
   seeds: Seeds;
 }
+type Lora = { name: string; strength: number; clip: number | null };
+const sameLoras = (a: Lora[], b: Lora[]) => a.length === b.length && a.every((l, i) => l.name === b[i].name && l.strength === b[i].strength && (l.clip ?? null) === (b[i].clip ?? null));
+/** The list as the server takes it: rows still without a LoRA left out; no clip strength where the workflow has no place for one. */
+const lorasOut = (ls: Lora[], clip: boolean) => ls.filter(l => l.name).map(l => ({ name: l.name, strength: l.strength, clip: clip ? l.clip : null }));
 const wfLabel = (w: { name: string; error: string | null }) => w.name === 'own' ? "This image's" : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
   : w.name + (w.error ? ` (${w.error})` : '');
 
 function formFrom(t: GenTemplate, seeds: Seeds): Form {
   return { prompt: { positive: t.prompt.positive, g: t.prompt.g, l: t.prompt.l, negative: t.prompt.negative }, size: [t.size[0], t.size[1]],
-    settings: Object.fromEntries(t.settings.map(x => [x.key, x.value])), loras: Object.fromEntries(t.loras.map(l => [l.key, l.on])), seeds };
+    settings: Object.fromEntries(t.settings.map(x => [x.key, x.value])), loras: t.loras.map(l => ({ ...l })), lorasMode: 'own', seeds };
 }
 
-/** What you changed by hand stays, whatever the model or workflow; within a family, another model also keeps the
- * LoRA switches and settings as they are. The rest comes from the new model and workflow (their own size, steps...). */
+/** What you changed by hand stays, whatever the model or workflow (the LoRAs too); within a family, another model
+ * also keeps the settings as they are. The rest comes from the new model and workflow (their own size, steps...). */
 function carry(t: GenTemplate, was: Form, wasFamily: string, byModel: boolean, touched: Set<string>): Form {
   const kin = wasFamily === t.family, mine = (k: string) => touched.has(k), f = formFrom(t, was.seeds);
-  for (const l of t.loras) if (l.key in was.loras && (kin || mine('lora:' + l.key)) && (l.file || !was.loras[l.key])) f.loras[l.key] = was.loras[l.key];
+  if (mine('loras')) { f.loras = was.loras; f.lorasMode = was.lorasMode; }
   for (const x of t.settings) {
     const v = was.settings[x.key];
     if (!((kin && byModel) || mine('set:' + x.key)) || v === undefined || Number.isNaN(v)) continue;
@@ -139,14 +145,14 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         prompt_add: Object.keys(adds).length ? adds as Record<string, Record<string, string>> : null,
         size: touched.current.has('size') && form.size.every(x => x > 0) ? form.size : null,
         settings: Object.fromEntries(Object.entries(form.settings).filter(([k, v]) => touched.current.has('set:' + k) && v !== '' && v != null)),
-        loras: Object.fromEntries(Object.entries(form.loras).filter(([k]) => touched.current.has('lora:' + k))),
+        loras: form.lorasMode === 'own' ? null : lorasOut(form.loras, t.lora_clip), loras_mode: form.lorasMode === 'add' ? 'add' as const : 'set' as const,
         seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
       };
     }
     return {
       image_id: t.image_id, task_id: t.task_id, blank, model: t.model, workflow: t.workflow,
       prompt: p.editable ? (p.kind === 'gl' ? { g: form.prompt.g, l: form.prompt.l, negative: form.prompt.negative } as Record<string, string> : { positive: form.prompt.positive, negative: form.prompt.negative }) : null,
-      size: t.resizable ? form.size : null, settings: form.settings, loras: form.loras,
+      size: t.resizable ? form.size : null, settings: form.settings, loras: lorasOut(form.loras, t.lora_clip),
       seed_mode: seeds.mode, seed_spec: seeds.spec, count: seeds.count,
     };
   }, [t, form, batch, batchModel, blank, adds]);
@@ -154,13 +160,13 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   // anything changed from the image: "this same seed" is for comparing. Unchanged, it would be the image itself: other seeds then.
   const changed = useMemo(() => {
     if (!t || !form || !base.current || !baseT.current) return false;
-    if (batch) return batchModel || Object.keys((req as any)?.settings || {}).length > 0 || Object.keys((req as any)?.loras || {}).length > 0
+    if (batch) return batchModel || Object.keys((req as any)?.settings || {}).length > 0 || (req as any)?.loras != null
       || !!(req as any)?.prompt || !!(req as any)?.prompt_add || !!(req as any)?.size;
     const b = base.current, bt = baseT.current, p = bt.prompt;
     const promptChanged = t.prompt.editable && (t.prompt.kind === 'gl' ? form.prompt.g !== p.g || form.prompt.l !== p.l : form.prompt.positive !== p.positive)
       || (t.prompt.editable && p.negative_used && form.prompt.negative !== p.negative);
     return t.workflow !== 'own' || t.model !== bt.model || !!promptChanged || (t.resizable && (form.size[0] !== b.size[0] || form.size[1] !== b.size[1]))
-      || bt.settings.some(x => form.settings[x.key] !== x.value) || bt.loras.some(l => l.key in form.loras && form.loras[l.key] !== l.on);
+      || bt.settings.some(x => form.settings[x.key] !== x.value) || !sameLoras(form.loras.filter(l => l.name), bt.loras);
   }, [t, form, batch, batchModel, req]);
   useEffect(() => {
     if (!form || seedPicked.current || !t?.seedable) return;
@@ -304,13 +310,19 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         {p.kind === 'gl' ? <>{prompt('g', 'Prompt G', [3, 8], true)}{prompt('l', 'Prompt L', [2, 6], true)}</> : prompt('positive', 'Prompt', [4, 10])}
         {p.negative_used ? prompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
       </>}
-    {tt.loras.length > 0 && <><SectionTitle as="h4">LoRAs</SectionTitle>
-      <LoraToggles loras={tt.loras.map(l => ({ key: l.key, label: l.label, file: !!l.file }))} batch={batch}
-        value={k => batch && !touched.current.has('lora:' + k) ? common?.loras[k] ?? null : !!form.loras[k]}
-        onSet={(k, on) => {
-          if (on == null) touched.current.delete('lora:' + k); else touch('lora:' + k);
-          setF(f => ({ ...f, loras: { ...f.loras, [k]: !!on } }));
-        }} /></>}
+    <SectionTitle as="h4" aside={!tt.lora_clip && form.loras.length > 0 ? 'Model strength only in this workflow' : undefined}>LoRAs</SectionTitle>
+    {batch && <Segmented size="xs" aria-label="LoRAs for these images" value={form.lorasMode}
+      data={[{ value: 'own', label: `Each ${jobs ? "job's" : "image's"} own` }, { value: 'add', label: 'Add to each' }, { value: 'set', label: 'Same for all' }]}
+      onChange={m => {
+        touch('loras');
+        setF(f => ({ ...f, lorasMode: m as Form['lorasMode'], loras: m === 'set' ? (common?.loras ?? []).map(l => ({ ...l })) : [] }));
+      }} />}
+    {batch && form.lorasMode === 'own'
+      ? <Text size="sm" c="dimmed">{common?.loras ? (common.loras.length ? common.loras.map(l => `${shortName(l.name)} ×${l.strength}`).join(', ') : 'None') : 'Varies'}</Text>
+      : <LoraList value={form.loras} names={tt.lora_names} clip={tt.lora_clip}
+          quick={tt.lora_suggested.map(q => ({ label: q.label, name: q.file ?? null, strength: q.strength }))}
+          onChange={v => { touch('loras'); setF(f => ({ ...f, loras: v.map(l => ({ name: l.name, strength: l.strength, clip: l.clip ?? null })) })); }}
+          onCommit={v => { touch('loras'); setF(f => ({ ...f, loras: v.map(l => ({ name: l.name, strength: l.strength, clip: l.clip ?? null })) })); }} />}
   </Stack>;
   const own = batch && !batchModel;
   return <>

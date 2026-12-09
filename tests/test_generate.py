@@ -33,14 +33,28 @@ def test_seed_from_a_seed_node():
     assert g["30"]["inputs"]["value"] == 77 and g["18"]["inputs"]["noise_seed"] == ["30", 0]
 
 
-def test_dmd2_off_and_on():
-    from app.families import DMD2
+def test_loras_removed_added_and_their_strengths():
     g = graph()
-    off = workflow.build(g, loras=[{"lora": DMD2, "file": None, "on": False}])
+    a = workflow.loras_of(workflow.Anatomy(g))
+    assert [(l["name"], l["strength"]) for l in a] == [("dmd2_sdxl_4step_lora_fp16.safetensors", 1.0)]
+    assert workflow.build(g, loras=[{"name": a[0]["name"], "strength": 1, "clip": None}]) == workflow.build(g)  # as it is: untouched
+    off = workflow.build(g, loras=[])
     assert "100" not in off and off["6"]["inputs"]["model"] == ["1", 0]   # the chain skips the removed LoRA
-    on = workflow.build(off, loras=[{"lora": DMD2, "file": "dmd2_x.safetensors", "on": True}])
+    on = workflow.build(off, loras=[{"name": "x.safetensors", "strength": 0.8}])  # the model only
     new = [k for k, n in on.items() if n["class_type"] == "LoraLoaderModelOnly"]
-    assert len(new) == 1 and on["6"]["inputs"]["model"] == [new[0], 0] and on[new[0]]["inputs"]["model"] == ["1", 0]
+    assert len(new) == 1 and on["6"]["inputs"]["model"] == [new[0], 0] and on[new[0]]["inputs"] == {"model": ["1", 0], "lora_name": "x.safetensors", "strength_model": 0.8}
+    # with a clip strength, in a checkpoint's workflow: the text encoders read through the LoRA too
+    both = workflow.build(off, loras=[{"name": "x.safetensors", "strength": 0.8, "clip": 0.5}, {"name": "y.safetensors", "strength": 1, "clip": 1}])
+    ls = workflow.loras_of(workflow.Anatomy(both))
+    assert [(l["name"], l["strength"], l["clip"]) for l in ls] == [("x.safetensors", 0.8, 0.5), ("y.safetensors", 1.0, 1.0)]
+    x, y = ls[0]["node"], ls[1]["node"]
+    assert both[x]["class_type"] == "LoraLoader" and both[x]["inputs"]["clip"] == ["1", 1] and both[y]["inputs"]["clip"] == [x, 1]
+    assert both["6"]["inputs"]["model"] == [y, 0]
+    encoders = [n for n in both.values() if "CLIPTextEncode" in n["class_type"]]
+    assert encoders and all(n["inputs"]["clip"] == [y, 1] for n in encoders)
+    # a strength changed in place, one removed: the other keeps its node
+    less = workflow.build(both, loras=[{"name": "y.safetensors", "strength": 0.6, "clip": 0.4}])
+    assert x not in less and less[y]["inputs"]["strength_model"] == 0.6 and less[y]["inputs"]["strength_clip"] == 0.4 and less[y]["inputs"]["clip"] == ["1", 1]
 
 
 def test_seed_spec():
@@ -118,11 +132,11 @@ def test_dmd2_off_from_template_and_on_needs_comfy(env):
     root, fc, client = env
     c = db.connect()
     row = _template()
-    p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "9", "loras": {"dmd2": False}, "settings": {"cfg": 5.0, "steps": 30}}, client)
+    p = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "9", "loras": [], "settings": {"cfg": 5.0, "steps": 30}}, client)
     g = p["send"][0]["graph"]
     assert not any("dmd2" in str(n["inputs"].get("lora_name", "")) for n in g.values())
     norow = c.execute("SELECT * FROM images WHERE lora_names='' AND has_meta=1").fetchone()
-    p = generate.plan(c, norow, {"seed_mode": "list", "seed_spec": "9", "loras": {"dmd2": True}}, client)
+    p = generate.plan(c, norow, {"seed_mode": "list", "seed_spec": "9", "loras": [{"name": "dmd2_sdxl_4step_lora_fp16.safetensors", "strength": 1}]}, client)
     assert any("dmd2" in str(n["inputs"].get("lora_name", "")) for n in p["send"][0]["graph"].values())
 
 
@@ -138,8 +152,9 @@ def test_template_info_lists_options(env):
     root, fc, client = env
     info = generate.template_info(db.connect(), _template(), client)
     sched = next(s for s in info["settings"] if s["key"] == "scheduler")
-    assert info["comfy"]["ok"] and "karras" in sched["options"] and info["loras"] == [{"key": "dmd2", "label": "DMD2", "on": True,
-                                                                                         "file": "dmd2_sdxl_4step_lora_fp16.safetensors"}]
+    assert info["comfy"]["ok"] and "karras" in sched["options"] and info["loras"] == [{"name": "dmd2_sdxl_4step_lora_fp16.safetensors", "strength": 1.0, "clip": None}]
+    assert info["lora_suggested"] == [{"label": "DMD2", "file": "dmd2_sdxl_4step_lora_fp16.safetensors", "strength": 1.0}] and info["lora_clip"]
+    assert "dmd2_sdxl_4step_lora_fp16.safetensors" in info["lora_names"]
     assert info["family"] == "sdxl" and info["models"][0]["label"] == "SDXL" and info["workflow"] == "own"
     assert {s["key"] for s in info["settings"]} == {"sampler", "scheduler", "cfg", "steps"}
     dead = generate.template_info(db.connect(), _template(), comfy.Client("http://127.0.0.1:9"))
@@ -268,3 +283,18 @@ def test_plan_says_what_comfyui_would_refuse(env):
         assert not fc.received
     finally:
         fake_comfy.OPTIONS["CheckpointLoaderSimple"]["ckpt_name"][:] = saved
+
+
+def test_loras_of_a_new_task_added_to_its_own_or_in_their_place(env):
+    root, fc, client = env
+    c = db.connect()
+    row = _template()
+    have = "dmd2_sdxl_4step_lora_fp16.safetensors"
+    names = lambda p: [l["name"] for l in workflow.loras_of(workflow.Anatomy(p["send"][0]["graph"]))]
+    same = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "41", "loras": [{"name": have, "strength": 1.0}]}, client)
+    assert "loras" not in same["edits"]  # as the image has them: nothing changed
+    other = client.options()["loras"][0]
+    add = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "41", "loras": [{"name": other, "strength": 0.7}], "loras_mode": "add"}, client)
+    assert set(names(add)) == {have, other} if other != have else names(add) == [have]
+    with pytest.raises(generate.GenError, match="does not have this LoRA: nope.safetensors"):
+        generate.plan(c, row, {"seed_mode": "list", "seed_spec": "41", "loras": [{"name": "nope.safetensors", "strength": 1}]}, client)

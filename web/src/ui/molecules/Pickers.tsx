@@ -1,8 +1,8 @@
 // Picking from ComfyUI's lists and the app's own choices: ComfySelect (a model, sampler, scheduler or LoRA),
-// LoraList (LoRAs with a strength each), LoraToggles (a workflow's LoRAs on or off), SeedsPicker,
+// LoraList (LoRAs with a strength each), SeedsPicker,
 // ScopePicker (which images), StarRating, and OrderedPicker (up to N fields, in order).
 import { Group, Popover, Stack, Text, UnstyledButton } from '@mantine/core';
-import { Button, Check, Dropdown, GhostButton, Icon, IconButton, NumberField, Radio, RadioGroup, Segmented, TextField, Tip, type DropdownProps } from '../atoms';
+import { Button, Dropdown, GhostButton, Icon, IconButton, NumberField, Radio, RadioGroup, TextField, Tip, type DropdownProps } from '../atoms';
 import s from './Pickers.module.css';
 
 /** One of ComfyUI's files or names, searchable; auto: the "each image's own" entry. */
@@ -10,38 +10,39 @@ export function ComfySelect(p: DropdownProps) {
   return <Dropdown searchable nothingFoundMessage="No match" maxDropdownHeight={420} {...p} />;
 }
 
-export interface LoraValue { name: string; strength: number }
+export interface LoraValue { name: string; strength: number; clip?: number | null }
+export interface LoraQuick { label: string; name: string | null; strength: number }
 /** LoRAs, each with a strength: picked, changed and removed in place. onChange: as you edit; onCommit: when
- * done (picked, removed, left the strength). */
-export function LoraList({ value, names, onChange, onCommit, disabled }: {
-  value: LoraValue[]; names: string[]; onChange: (v: LoraValue[]) => void; onCommit: (v: LoraValue[]) => void; disabled?: boolean }) {
+ * done (picked, removed, left the strength). clip: a second strength, for the text encoder (a LoRA whose clip is
+ * null changes the model only: its field stays empty). quick: LoRAs added at a click (one without a file is not
+ * downloaded yet). */
+export function LoraList({ value, names, onChange, onCommit, disabled, clip, quick = [] }: {
+  value: LoraValue[]; names: string[]; onChange: (v: LoraValue[]) => void; onCommit: (v: LoraValue[]) => void; disabled?: boolean;
+  clip?: boolean; quick?: LoraQuick[] }) {
   const edit = (i: number, l: Partial<LoraValue>) => value.map((x, j) => j === i ? { ...x, ...l } : x);
+  const fresh = (name: string, strength = 1): LoraValue => clip ? { name, strength, clip: 1 } : { name, strength };
+  const base = (n: string) => n.replace(/\\/g, '/').split('/').pop()!.toLowerCase();
+  const offer = quick.filter(q => !q.name || !value.some(v => base(v.name) === base(q.name!)));
   return <Stack gap={6}>
+    {clip && value.length > 0 && <Group gap={6} wrap="nowrap" className={s.loraHead}>
+      <Text size="xs" c="dimmed" style={{ flex: 1 }}>LoRA</Text><Text size="xs" c="dimmed" w={84}>Model</Text><Text size="xs" c="dimmed" w={84}>CLIP</Text><span className={s.loraGap} />
+    </Group>}
     {value.map((l, i) => <Group key={i} gap={6} wrap="nowrap">
-      <ComfySelect style={{ flex: 1 }} value={l.name || null} placeholder="LoRA" data={names} disabled={disabled} aria-label="LoRA"
+      <ComfySelect style={{ flex: 1 }} value={l.name || null} placeholder="LoRA" data={l.name && !names.includes(l.name) ? [l.name, ...names] : names} disabled={disabled} aria-label="LoRA"
         onChange={x => onCommit(edit(i, { name: x }))} />
-      <NumberField kind="strength" w={84} value={l.strength} disabled={disabled} aria-label="Strength"
+      <NumberField kind="strength" w={84} value={l.strength} disabled={disabled} aria-label={clip ? 'Model strength' : 'Strength'}
         onChange={x => onChange(edit(i, { strength: Number(x) }))} onCommit={() => onCommit(value)} />
+      {clip && <NumberField kind="strength" w={84} value={l.clip ?? ''} disabled={disabled || l.clip == null} aria-label="CLIP strength"
+        onChange={x => onChange(edit(i, { clip: Number(x) }))} onCommit={() => onCommit(value)} />}
       <IconButton icon="close" iconSize={16} label="Remove" tip={false} disabled={disabled} onClick={() => onCommit(value.filter((_, j) => j !== i))} />
     </Group>)}
-    <GhostButton leftSection={<Icon name="plus" size={14} />} disabled={disabled} style={{ alignSelf: 'flex-start' }}
-      onClick={() => onChange([...value, { name: '', strength: 1 }])}>Add LoRA</GhostButton>
+    <Group gap="sm">
+      <GhostButton leftSection={<Icon name="plus" size={14} />} disabled={disabled}
+        onClick={() => onChange([...value, fresh('')])}>Add LoRA</GhostButton>
+      {offer.map(q => <GhostButton key={q.label} leftSection={<Icon name="plus" size={14} />} disabled={disabled || !q.name} title={q.name ? undefined : 'Not downloaded'}
+        onClick={() => onCommit([...value, fresh(q.name!, q.strength)])}>{q.label}</GhostButton>)}
+    </Group>
   </Stack>;
-}
-
-export interface LoraSwitch { key: string; label: string; file: boolean }
-/** A workflow's LoRAs: on or off; in a batch also "own" (each image keeps its own: null). */
-export function LoraToggles({ loras, value, batch, onSet }: {
-  loras: LoraSwitch[]; value: (key: string) => boolean | null; batch: boolean; onSet: (key: string, on: boolean | null) => void }) {
-  const name = (l: LoraSwitch) => <>{l.label} {!l.file && <Text span size="xs" c="dimmed">not downloaded</Text>}</>;
-  return <Stack gap={6}>{loras.map(l => {
-    const v = value(l.key);
-    return batch
-      ? <Group key={l.key} gap="sm"><Segmented size="xs" value={v == null ? 'own' : v ? 'on' : 'off'}
-          data={[{ value: 'own', label: 'own' }, { value: 'on', label: 'on', disabled: !l.file }, { value: 'off', label: 'off' }]}
-          onChange={x => onSet(l.key, x === 'own' ? null : x === 'on')} /><Text size="sm" className="mono">{name(l)}</Text></Group>
-      : <Check key={l.key} label={<span className="mono">{name(l)}</span>} checked={!!v} disabled={!l.file && !v} onChange={x => onSet(l.key, x)} />;
-  })}</Stack>;
 }
 
 export type Seeds = { mode: 'same' | 'random' | 'list'; count: number; spec: string };

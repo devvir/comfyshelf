@@ -171,9 +171,24 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     return out
 
 
-def _loras(c, client: comfy.Client, family: str, a: Anatomy) -> list[dict]:
-    return [{"key": l.key, "label": l.label, "on": workflow.lora_node(a, l) is not None,
-             "file": shelf_mod.lora_file(c, client, l)} for l in (families.FAMILIES[family].loras if family in families.FAMILIES else ())]
+def _loras(a: Anatomy) -> list[dict]:
+    """The workflow's LoRAs as the window lists them."""
+    return [{"name": l["name"], "strength": l["strength"], "clip": l["clip"]} for l in workflow.loras_of(a)]
+
+
+def _lora_offer(c, client: comfy.Client, family: str, a: Anatomy) -> dict:
+    """What can be added: every LoRA the engine has, the family's own speed and quality LoRAs (with your file for
+    each, None when it is not downloaded) and whether a LoRA can also change the text encoder in this workflow."""
+    fam = families.FAMILIES.get(family)
+    return {"lora_names": client.options()["loras"],
+            "lora_suggested": [{"label": l.label, "file": shelf_mod.lora_file(c, client, l), "strength": l.strength} for l in (fam.loras if fam else ())],
+            "lora_clip": bool(a.loader and workflow.clip_beside(a.g, a.loader.node))}
+
+
+def _same_loras(want: list[dict], have: list[dict]) -> bool:
+    return len(want) == len(have) and all(
+        w["name"] == h["name"] and float(w.get("strength", 1.0)) == h["strength"]
+        and (w.get("clip") is None or h["clip"] is None or float(w["clip"]) == h["clip"]) for w, h in zip(want, have))
 
 
 def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, model: str | None = None, workflow: str | None = None,
@@ -219,7 +234,8 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
         "size": list(size), "resizable": a.size is not None,
         "settings": [{"key": k, "label": lbl, "type": t, "value": a.value(k), **({"options": choices[k]} if t == "select" else {})}
                      for k, lbl, t in SETTINGS if k in a.free],
-        "loras": _loras(c, client, ch["family"], a) if opts is not None else [],
+        "loras": _loras(a),
+        **(_lora_offer(c, client, ch["family"], a) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
         "seed": sm["seed"], "seedable": "seed" in a.slots,
         "comfy": {"ok": opts is not None, "error": err, "starting": starting, "url": client.url},
     }
@@ -279,7 +295,7 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
     """Work out the jobs for a request; nothing is sent.
 
     req: model, workflow ("own" or a shelf workflow's name), prompt {positive | g, l, negative}, size [w, h],
-         settings {cfg, steps, ...}, loras {key: on}, seed_mode ('same' | 'list' | 'random'),
+         settings {cfg, steps, ...}, loras [{name, strength, clip}] (None: as the workflow has them), seed_mode ('same' | 'list' | 'random'),
          seed_spec (for 'list'), count (for 'random').
     seen: the jobs (signatures) a batch's other images already counted: one that would make the same job is not
     counted again, whether it would be new, made already or queued."""
@@ -319,12 +335,17 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
         w, h = (int(x) for x in req["size"])
         if (w, h) != (a.value_of(a.size["width"]), a.value_of(a.size["height"])):
             edits["size"] = (w, h)
-    if req.get("loras") and client is not None:
-        fam = families.FAMILIES.get(ch["family"])
-        toggles = [{"lora": l, "file": shelf_mod.lora_file(c, client, l), "on": bool(req["loras"][l.key])}
-                   for l in (fam.loras if fam else ()) if l.key in req["loras"]]
-        if any((workflow.lora_node(a, t["lora"]) is not None) != t["on"] for t in toggles):
-            edits["loras"] = toggles
+    if req.get("loras") is not None:
+        have = workflow.loras_of(a)
+        want = [dict(w) for w in req["loras"] if w.get("name")]
+        if req.get("loras_mode") == "add":  # a batch: these on top of each image's own (one it has already: at this strength)
+            want = [h for h in have if h["name"] not in {w["name"] for w in want}] + want
+        if not _same_loras(want, have):
+            new = [w["name"] for w in want if w["name"] not in {h["name"] for h in have}]
+            gone = [n for n in new if client is not None and n not in client.options()["loras"]]
+            if gone:
+                raise GenError("ComfyUI does not have " + ("this LoRA: " if len(gone) == 1 else "these LoRAs: ") + ", ".join(gone) + ".")
+            edits["loras"] = want
     if "seed" not in a.slots:  # no seed to change (DisableNoise...): one job
         req = {**req, "seed_mode": "same"}
     try:
@@ -468,7 +489,7 @@ def batch_req(c, row, req: dict, client: comfy.Client, shelf: Shelf | None) -> d
     has = {s["key"] for s in t["settings"]}
     return {"model": t["model"], "workflow": t["workflow"], "prompt": prompt, "size": size,
             "settings": {k: v for k, v in (req.get("settings") or {}).items() if k in has and v not in (None, "")},
-            "loras": {k: v for k, v in (req.get("loras") or {}).items() if k in {l["key"] for l in t["loras"]}},
+            "loras": req.get("loras"), "loras_mode": req.get("loras_mode"),
             "seed_mode": req.get("seed_mode", "same"), "seed_spec": req.get("seed_spec", ""), "count": req.get("count", 1)}
 
 
@@ -513,7 +534,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     if not rows:
         raise GenError("No images are selected.")
     vals: dict[str, list] = {}
-    keys: dict[str, set] = {"settings": set(), "loras": set()}
+    keys: dict[str, set] = {"settings": set()}
     creatable_ids = [a.id for a in creation.creatable()]
     for r in rows[:MAX_JOBS]:
         try:
@@ -533,9 +554,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
         for s in t["settings"]:
             vals.setdefault("set:" + s["key"], []).append(s["value"])
             keys["settings"].add(s["key"])
-        for lo in t["loras"]:
-            vals.setdefault("lora:" + lo["key"], []).append(lo["on"])
-            keys["loras"].add(lo["key"])
+        vals.setdefault("loras", []).append(t["loras"])
     n = len(vals.get("model", []))
     if not n:
         raise GenError("None of these images can be generated again.")
@@ -546,7 +565,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     return {"images": n, "model": same("model"), "seed": same("seed"), "size": same("size"),
             "prompt": {k: same(k) for k in PROMPT_FIELDS},
             "settings": {k: same("set:" + k) for k in sorted(keys["settings"])},
-            "loras": {k: same("lora:" + k) for k in sorted(keys["loras"])},
+            "loras": same("loras"),  # the list when every image has the same one
             # the values each new image takes from its own: what all have (left out where none has one), None where they differ
             "attributes": {a: same("attr:" + a) for a in creatable_ids if any(v is not None for v in vals.get("attr:" + a, []))}}
 
