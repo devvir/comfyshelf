@@ -113,6 +113,47 @@ def triggers() -> list[str]:
     return out
 
 
+# A number that grows with every change to the images or to what they were given, by whoever made it (any thread,
+# any process). What is costly to work out from them (every tag with its count) is kept until the number moves.
+STAMPS = "CREATE TABLE IF NOT EXISTS stamps (name TEXT PRIMARY KEY, n INTEGER NOT NULL)"
+_STAMPED = {"attribute_values": None, "images": ("missing", "profile", "prompt_hash", "sha256", "made_at", "trashed")}
+
+
+def _stamp_triggers(c: sqlite3.Connection) -> list[str]:
+    bump = "UPDATE stamps SET n = n + 1 WHERE name = 'library';"
+    out = []
+    for t, watched in _STAMPED.items():
+        have = {r[1] for r in c.execute(f"PRAGMA table_info({t})")}
+        when = " WHEN " + " OR ".join(f"OLD.{x} IS NOT NEW.{x}" for x in watched if x in have) if watched else ""
+        out += [f"CREATE TRIGGER st_{t}_ins AFTER INSERT ON {t} BEGIN {bump} END",
+                f"CREATE TRIGGER st_{t}_del AFTER DELETE ON {t} BEGIN {bump} END",
+                f"CREATE TRIGGER st_{t}_upd AFTER UPDATE ON {t}{when} BEGIN {bump} END"]
+    return out
+
+
+def stamp(c: sqlite3.Connection) -> tuple | None:
+    """What the library is now, to compare with later: the same until an image or a value changes. None while this
+    connection has changes of its own not saved yet (what it sees may never be)."""
+    if c.in_transaction:
+        return None
+    return tuple(r[0] for r in c.execute("SELECT n FROM stamps ORDER BY name"))
+
+
+_kept: dict[tuple, tuple] = {}
+
+
+def kept(c: sqlite3.Connection, key: tuple, work):
+    """work()'s answer, worked out again only when the library changed since it was kept."""
+    now = stamp(c)
+    hit = _kept.get(key)
+    if now is not None and hit and hit[0] == now:
+        return hit[1]
+    out = work()
+    if now is not None:
+        _kept[key] = (now, out)
+    return out
+
+
 def setup(c: sqlite3.Connection) -> None:
     """The triggers as this version writes them; everything counted again when they (or the table) changed."""
     if "profile" not in {r[1] for r in c.execute("PRAGMA table_info(counts)")}:  # counted per space now
@@ -123,6 +164,13 @@ def setup(c: sqlite3.Connection) -> None:
     c.execute("DROP TABLE IF EXISTS changed")
     made = triggers()
     for t in made:
+        c.execute(t)
+    c.execute(STAMPS)
+    for (name,) in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'st\_%' ESCAPE '\'").fetchall():
+        c.execute(f"DROP TRIGGER {name}")
+    c.execute("INSERT OR IGNORE INTO stamps (name, n) VALUES ('database', abs(random()))")  # which database: two never look alike
+    c.execute("INSERT INTO stamps (name, n) VALUES ('library', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1")  # changed while no trigger watched, for all we know
+    for t in _stamp_triggers(c):
         c.execute(t)
     version = hashlib.sha1("\n".join([TABLE, *made]).encode()).hexdigest()
     if db.get_setting(c, "counts_version") != version:

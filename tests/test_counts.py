@@ -65,3 +65,30 @@ def test_counts_follow_every_change(tmp_path):
             for by in ("", "me", "auto"):  # the sidebar's stars: what the filters find
                 direct = Counter(dict(c.execute(f"SELECT {stars_sql(by)} v, COUNT(*) FROM images WHERE missing = 0 AND has_meta = 1 GROUP BY v").fetchall()))
                 assert +core_stars._counts_by_stars(c, by) == direct, (step, by)
+
+
+def test_what_is_kept_is_worked_out_again_after_any_change(tmp_path):
+    """counts.kept: the same answer while nothing changed; worked out again after an image or a value changed, by
+    this connection or another; never kept from inside changes that are not saved yet."""
+    import sqlite3
+
+    db._local.__dict__.clear()
+    db.init(tmp_path / "t.sqlite")
+    c = db.connect()
+    calls = []
+    work = lambda: calls.append(1) or len(calls)
+    assert counts.kept(c, ("t",), work) == 1 and counts.kept(c, ("t",), work) == 1
+    c.execute("INSERT INTO attribute_values (profile, attr, kind, target, value, at) VALUES (1, 'tags', 'image', 'x', 'a', 0)")
+    assert counts.kept(c, ("t",), work) == 2 and counts.kept(c, ("t",), work) == 3  # not saved yet: nothing kept
+    c.commit()
+    assert counts.kept(c, ("t",), work) == 4 and counts.kept(c, ("t",), work) == 4
+    other = sqlite3.connect(tmp_path / "t.sqlite")
+    other.execute("DELETE FROM attribute_values")
+    other.commit()
+    assert counts.kept(c, ("t",), work) == 5 and counts.kept(c, ("t",), work) == 5
+    c.execute("INSERT INTO images (path, sha256, size, mtime_ns, made_at, missing) VALUES ('p', 's', 1, 1, 1, 0)")
+    c.commit()
+    assert counts.kept(c, ("t",), work) == 6
+    c.execute("UPDATE images SET missing = 1")
+    c.commit()
+    assert counts.kept(c, ("t",), work) == 7
