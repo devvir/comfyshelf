@@ -379,18 +379,26 @@ previews only to the page that queued a job. A preview for those jobs needs
 
 ## The Canvas tab
 
-ComfyShelf's own canvas for ComfyUI workflows, in place of ComfyUI's page. Open a saved workflow, ComfyUI's templates,
-a file (JSON, or a PNG that carries one), or an image from the gallery (its menu, or drop it on the canvas). Nodes have
-their sockets and fields as ComfyUI's page makes them (a dynamic list's choice brings its own; every widget can take a
-link); wire, add (search, or drop a link on empty canvas), mute, bypass, copy, paste, undo, group, colour, widen.
-Subgraphs open on their own canvas, nodes become a subgraph and back. Nodes that load an image take an upload and a
-painted mask. Run (a count beside it: seeds move on each time) shows each node's progress, the sampler's preview, and
-what the nodes made. What the workflow needs that the engine lacks shows over the canvas, with the packs that have the
-missing nodes (ticked and installed at a click: the engine rebuilt and restarted, the workflow complete) and the
-models (one you have instead, the workflow's own link, one found in the model sources, or a link you give). Templates:
-ComfyUI's (narrowed to what runs here, by kind, most used first, with their models' size), ComfyShelf's and yours
-(Export > Save as template); opening one offers what it lacks at once. Jobs are made as ComfyUI's page makes them; CI checks that against the page
-itself, on its own test workflows and every node's widgets.
+The Canvas tab is ComfyShelf's own editor for ComfyUI workflows. It works like ComfyUI's page.
+
+**Opening a workflow.** Open a saved workflow, a template, or a file. The file can be JSON, or a PNG that carries a
+workflow. An image from the gallery opens from its menu, or by dropping it on the canvas.
+
+**Editing.** Nodes can be wired, added, muted, bypassed, copied, pasted, grouped, coloured and resized. Add a node
+with the search, or by dropping a link on the empty canvas. Every change can be undone. Selected nodes can become
+a subgraph and back, and a subgraph opens on a canvas of its own. A node that loads an image takes an upload and a
+painted mask.
+
+**Running.** Run shows each node's progress, the sampler's preview and the images the nodes generated. The count
+beside Run repeats the run, and the seeds move on each time.
+
+**Missing nodes and models.** When the workflow needs something the engine lacks, a notice over the canvas lists
+it. Missing node packs can be ticked and installed from there. Installing rebuilds and restarts the engine. For a
+missing model, the notice offers a model you already have, the workflow's own link, a search in the model sources,
+or a link you give.
+
+**Templates.** The list has ComfyUI's templates that can run on this machine, ComfyShelf's own, and yours. Export >
+Save as template adds the open workflow to yours.
 
 **Where the images go.** A node that saves images has the attributes shown at creation (a Collection and Tags at first), all optional, in place of ComfyUI's
 filename prefix. ComfyShelf names and files the images itself. Leave both empty and the images follow their prompt's
@@ -449,17 +457,28 @@ minimap and the links. Hidden links still work; they are only not drawn.
 
 ## Comparing two images
 
-Select two and press Compare (the selection bar, or the menu's "Compare these 2"), or "Compare with..." on one and
-pick the other: the same prompt's images first, or what the gallery shows. Side by side (zoom or pan one and both
-follow), a slider (before and after), or the difference (black where they're the same, a gain for small changes).
-The settings that differ (seed, steps, model...) are listed; Swap, Another B, zoom and Fit are in the bar.
+Select two images and press Compare in the selection bar or the image menu. Or choose **Compare with...** on one
+image and pick the other.
+
+| View | Shows |
+|---|---|
+| Side by side | Both images. Zooming or panning one moves the other too |
+| Slider | One image over the other, with a divider to drag |
+| Difference | Black where the images are the same |
+
+The settings that differ, such as the seed, steps or model, are listed. The bar has Swap, Another B, zoom and Fit.
 
 ## The Tools tab
 
-Tools work on your things; Settings (the gear) are taste and don't depend on what you have. Tools, in a sidebar:
-your library (Models, Workflows, Prompts), image tools (Enhance and Auto enhance: which models and how), and the
-engine (Node packs, Model downloads, ComfyUI with Start/Stop/Restart, Import). The engine's tools share a bar: the
-builder's state and log, and Apply (its question lists the changes).
+Tools work on what you have. Settings, behind the gear, do not depend on it.
+
+| Group | Tools |
+|---|---|
+| Your library | Models, Workflows, Prompts |
+| Image tools | Enhance, Auto enhance |
+| The engine | Node packs, Model downloads, ComfyUI (Start, Stop, Restart), Import |
+
+The engine's tools share a bar. It shows the state of the build and its log, and has the Apply button.
 
 ## Access
 
@@ -561,13 +580,17 @@ day (settings). Turning the guest off, or the reach down, ends every guest sessi
 
 ## The Manager (engine tools)
 
-What the engine is built with: ComfyUI's release, and its node packs (each pinned to a commit). Find packs in
-ComfyUI-Manager's list (or add one by its git URL), update or remove them, pick another release; the changes are
-listed until you apply them, which rebuilds the engine's image with them and restarts it (the build's log is there; a
-failed build leaves the engine as it was; each pack's clone and downloads are kept between builds, so adding one
-fetches that one only). Models: one search across the sources chosen in Settings (ComfyUI-Manager's list, Hugging
-Face, Civitai), or a URL; they download into your models folder (Hugging Face and Civitai tokens in Settings).
-Import brings in a ComfyUI install from its folder.
+The engine is ComfyUI, in a release you choose, with its node packs. Root manages both in Tools.
+
+**Node packs.** Find a pack in ComfyUI-Manager's list, or add one by its git URL. Packs can be updated and
+removed, and another ComfyUI release can be picked. The changes are listed until you press Apply. Applying
+rebuilds the engine with the changes and restarts it. Any running job is cancelled. A build that fails leaves the
+engine as it was, and its log is shown.
+
+**Model downloads.** One search covers the sources chosen in Settings: ComfyUI-Manager's list, Hugging Face and
+Civitai. A URL works too. The files download into your models folder.
+
+**Import** copies a ComfyUI install into ComfyShelf from the install's folder. See [Run it](#run-it).
 
 ## The Explore tab
 
@@ -609,9 +632,12 @@ civitai.red, adult ones included. While the setting is off, the switch is not th
 
 ## The Start tab
 
-Where a first visit lands: a prompt, a model, a size, Create (ComfyShelf's Simple image template, run as is; "How
-it's made" opens it on the canvas). No model yet: download SDXL, find another, or bring in your ComfyUI. Popular
-templates that run here, a short tour of the tabs, and the canvas for those who know ComfyUI. The engine's log, and freeing its memory.
+The Start tab is the first page a new user sees. It generates an image from a prompt, a model and a size, without
+any setup. **How it's made** opens the workflow behind it on the canvas.
+
+When no model is installed, the tab offers to download SDXL, to find another model, or to import a ComfyUI
+install. Below are popular templates that run on this machine, a short tour of the tabs, the engine's log and a
+button to free the engine's memory.
 
 ## Run it
 
@@ -622,47 +648,56 @@ You need Docker (with its compose plugin). Then:
 ./shelf -d         # the same, left running in the background (./shelf stop stops it)
 ```
 
-Open http://localhost:8865. Everything lives in this folder, laid out as in ComfyUI: `models/` (`checkpoints/`,
-`loras/`, `vae/`...), `custom_nodes/` (packs of your own: copy or clone one in, it's built into the engine at the next
-start), `output/`, `input/`, `user/` (workflows; `user/templates/`: your templates). `.shelf/` is ComfyShelf's own
-(database, thumbnails, the engine's packs list). Nothing to configure, nothing outside it. An install from before
-(its `data/` folder) is moved into this layout on the next start. **Bringing in a ComfyUI install** (the page offers one it finds on the first visit; later
-from Tools > Import with the install's folder, or `./shelf import [FOLDER]`): its models and images are hard-linked when they're on the same disk (the same files, no
-space used twice, and deleting the ComfyUI folder later takes nothing from ComfyShelf); on another disk they're
-copied (it checks there's room). Its workflows and input images come along, and its node packs are
-added to the engine's list for the Manager to apply (ComfyUI-Manager excepted). Nothing in the ComfyUI folder changes.
+Open http://localhost:8865. Everything lives in this folder, laid out as in ComfyUI. There is nothing to
+configure and nothing is written outside the folder.
 
-`./shelf help` lists the rest: `update` (pull the latest and start it), `stop`, `restart`, `status`, `logs`,
-`password` (remove a forgotten password), `remote on|off` (other devices), `tailscale on|off|status` (a secure
-address for your devices),
-`hardware`, and the command-line tools (`scan`, `move --dry-run`, `move`, `undo BATCH`, `reparse`, `canvas-check`).
+| Folder | Holds |
+|---|---|
+| `models/` | `checkpoints/`, `loras/`, `vae/` and the rest |
+| `custom_nodes/` | Node packs of your own. A pack copied here is built into the engine at the next start |
+| `output/`, `input/` | The images, and the files workflows load |
+| `user/` | Workflows, and your templates in `user/templates/` |
+| `.shelf/` | ComfyShelf's own files: the database, thumbnails and the engine's list of packs |
 
-Four containers, each built with everything it needs (what runs is what was built and tested):
+### Importing a ComfyUI install
 
-- `engine`: ComfyUI's backend, built from `.shelf/engine/` and `custom_nodes/` (`comfyui.txt`: the release; `packs.txt`: the node packs; made
-  from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too). It reads the
-  models folder; its output, input and user folders are `output/`, `input/`, `user/`. It's built for the machine's GPU:
-  `./shelf` looks at the hardware each time it starts (Intel Arc, NVIDIA, AMD, or none: the CPU) and, when it
-  changes, builds the engine with that GPU's runtime and PyTorch and gives it the device (`compose.hardware.yml`, made
-  for this machine; `HARDWARE` in `.env` to choose yourself; `./shelf hardware` says what it found).
-  ComfyUI's own options: `COMFY_ARGS` in `.env`.
-- `api`: scanning, moving, the database (in `.shelf/app/`), the jobs it sends the engine, the Manager (model downloads
-  go into your models folder). Port 8864.
-- `web`: the page, built and served by nginx, which passes `/api`, `/file` and `/thumb` on to the API. Port 8865.
-- `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
-  through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
+The first visit offers to import an install that ComfyShelf finds. Later, use Tools > Import with the install's
+folder, or `./shelf import [FOLDER]`.
 
-The engine writes new images to `output/.staging`. ComfyShelf watches that folder every second, indexes what lands there and files it into its space's `images/<collection>/` folder, so a new image shows up in the gallery about a second after it is saved. Nothing to run. The whole library is rescanned every 10 minutes (a setting) for anything changed outside the app, and the rescan icon at the top right does that now.
+- Models and images on the same disk are hard-linked. They use no extra space, and deleting the ComfyUI folder
+  later removes nothing from ComfyShelf.
+- On another disk the files are copied, after a check that there is room.
+- Workflows and input images are copied too.
+- The install's node packs are added to the list in Tools > Node packs, to apply when you choose.
 
-Command line inside the container:
+Nothing in the ComfyUI folder changes.
 
-```bash
-docker compose exec comfyshelf python -m app scan
-docker compose exec comfyshelf python -m app move --dry-run
-docker compose exec comfyshelf python -m app move
-docker compose exec comfyshelf python -m app undo 20261128-102006-6b5efd   # batch id from the move log
-docker compose exec comfyshelf python -m app reparse   # re-read metadata from the stored graphs after a parser update
-```
+### Commands
+
+`./shelf help` lists every command:
+
+| Command | Does |
+|---|---|
+| `update` | Fetches the latest version and starts it |
+| `stop`, `restart`, `status`, `logs` | Control the app and show its state |
+| `password` | Removes a forgotten root password |
+| `remote on`, `remote off` | Lets other devices reach the page, or not |
+| `tailscale on`, `off`, `status` | A secure address for your own devices |
+| `hardware` | Says which GPU was found |
+| `import [FOLDER]` | Imports a ComfyUI install |
+| `scan` | Rescans the library now |
+| `move --dry-run`, `move`, `undo BATCH` | Files the images into their folders, and undoes one batch of moves |
+| `reparse` | Reads the images' settings again after an update |
+
+### The GPU
+
+`./shelf` looks at the machine at each start: Intel Arc, NVIDIA, AMD, or no GPU. When the hardware changes, the
+engine is built again for it. Set `HARDWARE` in `.env` to choose yourself.
+
+### New images
+
+A new image shows in the gallery about a second after the engine saves it. The whole library is also rescanned
+every 10 minutes, for files changed outside the app. The rescan button at the top right does that at once.
 
 ## Settings
 

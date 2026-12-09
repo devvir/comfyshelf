@@ -6,6 +6,33 @@ For people who change the code. What the app does for its users is in the [refer
 
 `./shelf dev` starts the same containers with the code mounted live: a change in `app/` restarts the API, a change in `web/` shows in the open page without a reload (Vite's dev server stands in for nginx). `./shelf` afterwards puts the built images back. The engine and the builder run as always.
 
+## The containers
+
+Four containers, each built with everything it needs (what runs is what was built and tested):
+
+- `engine`: ComfyUI's backend, built from `.shelf/engine/` and `custom_nodes/` (`comfyui.txt`: the release; `packs.txt`: the node packs; made
+  from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too). It reads the
+  models folder; its output, input and user folders are `output/`, `input/`, `user/`. It's built for the machine's GPU:
+  `./shelf` looks at the hardware each time it starts (Intel Arc, NVIDIA, AMD, or none: the CPU) and, when it
+  changes, builds the engine with that GPU's runtime and PyTorch and gives it the device (`compose.hardware.yml`, made
+  for this machine; `HARDWARE` in `.env` to choose yourself; `./shelf hardware` says what it found).
+  ComfyUI's own options: `COMFY_ARGS` in `.env`.
+- `api`: scanning, moving, the database (in `.shelf/app/`), the jobs it sends the engine, the Manager (model downloads
+  go into your models folder). Port 8864.
+- `web`: the page, built and served by nginx, which passes `/api`, `/file` and `/thumb` on to the API. Port 8865.
+- `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
+  through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
+
+Command line inside the container:
+
+```bash
+docker compose exec api python -m app scan
+docker compose exec api python -m app move --dry-run
+docker compose exec api python -m app move
+docker compose exec api python -m app undo 20261128-102006-6b5efd   # batch id from the move log
+docker compose exec api python -m app reparse   # re-read metadata from the stored graphs after a parser update
+```
+
 ## Run without Docker
 
 ```bash
