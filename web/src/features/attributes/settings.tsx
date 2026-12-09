@@ -125,7 +125,7 @@ function Mine() {
   return <FormSection title="Your attributes">
     {mine.length > 0 && <FormRow full><div className={s.mine}>{mine.map(a => <div key={a.id} className={s.box}>
       <span className={s.k}>Name</span>
-      <InlineEdit value={a.label} save={v => change(a, { label: v })} label={`${a.label}: name`} maxLength={40} />
+      <InlineEdit value={a.label} save={v => change(a, { label: v })} named={`${a.label}: name`} maxLength={40} />
       <span className={s.k}>{typeLabel(all, a.type)}</span>
       {settingsOf(all, a.type).includes('choices')
         ? <TagsField size="xs" value={Object.keys(a.options.choices ?? {})} onChange={v => v.length && change(a, { choices: v })} aria-label={`${a.label}: choices`} />

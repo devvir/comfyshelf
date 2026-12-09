@@ -36,8 +36,8 @@ export function ToolbarField({ label, title, children }: { label: string; title?
 
 /** Text saved when you leave the field or press Enter, if it changed; outlined once saved. suggestions:
  * offered as you type (any text is fine). */
-export function InlineEdit({ value, save, placeholder, label, suggestions, maxLength, w }: {
-  value: string; save: (v: string) => Promise<unknown>; placeholder?: string; label?: string; suggestions?: string[]; maxLength?: number; w?: number }) {
+export function InlineEdit({ value, save, placeholder, label, named, suggestions, maxLength, w }: {
+  value: string; save: (v: string) => Promise<unknown>; placeholder?: string; label?: string; named?: string /* its name where a label beside it already says it */; suggestions?: string[]; maxLength?: number; w?: number }) {
   const [v, setV] = useState(value), [saved, setSaved] = useState(false);
   const sent = useRef<string | null>(null);  // Enter saves, then leaving the field doesn't save it again
   useEffect(() => { setV(value); setSaved(false); sent.current = null; }, [value]);
@@ -45,7 +45,7 @@ export function InlineEdit({ value, save, placeholder, label, suggestions, maxLe
     const x = text.trim(); if (x === value || x === sent.current) return;
     sent.current = x; save(x).then(() => setSaved(true), toastError);
   };
-  const p = { size: 'xs' as const, value: v, label, placeholder, maxLength, w, title: v, classNames: { input: saved ? s.saved : undefined } };
+  const p = { size: 'xs' as const, value: v, label, 'aria-label': named, placeholder, maxLength, w, title: v, classNames: { input: saved ? s.saved : undefined } };
   const blurOnEnter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.defaultPrevented) (e.currentTarget as HTMLInputElement).blur(); };
   return suggestions
     ? <Suggest {...p} data={suggestions} onChange={x => { setV(x); setSaved(false); }} onBlur={() => commit()} onCommit={commit} />
