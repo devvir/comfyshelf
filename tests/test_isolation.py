@@ -72,8 +72,13 @@ def world(tmp_path_factory):
             x.__exit__(None, None, None)
         srv.shutdown()
         context.comfy_client = was
+        import shutil
+        for who in ("alice", "bob", "guest"):  # what this module put in the library: gone, for the modules after it
+            shutil.rmtree(out / f":{who}:", ignore_errors=True)
+            shutil.rmtree(out / ".staging" / f":{who}:", ignore_errors=True)
+        (out / ":root:" / "root.png").unlink(missing_ok=True)
         c = db.connect()
-        for t in ("users", "profiles", "user_profiles", "queue", "submissions", "engine_files"):
+        for t in ("users", "profiles", "user_profiles", "queue", "submissions", "engine_files", "images", "attribute_values", "auto", "prompts", "counts"):
             c.execute(f"DELETE FROM {t}")
         c.commit()
         access.setup()
