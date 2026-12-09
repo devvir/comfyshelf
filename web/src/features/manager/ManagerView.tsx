@@ -1,6 +1,7 @@
 // The Manager tab: the engine's node packs (added, updated, removed, found in ComfyUI-Manager's list), models
 // (found and downloaded into your models folder), ComfyUI's release; changes are applied by rebuilding the engine.
 // Import brings in a ComfyUI install (models, images, workflows, inputs, node packs): the builder runs ./shelf import.
+import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
 import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
@@ -174,7 +175,7 @@ export function EngineView({ children }: { children: React.ReactNode }) {
   const { data: build } = useBuild();
   const { data: e } = useEngine(!!build?.running);
   const running = !!build?.running;
-  useEffect(() => { if (!running) queryClient.invalidateQueries({ queryKey: ['engine'] }); }, [running]);  // a build ended: what runs now
+  useEffect(() => { if (!running) queryClient.invalidateQueries({ queryKey: [K.engine] }); }, [running]);  // a build ended: what runs now
   const n = changes(e?.pending);
   return <TabView tools={<>
     <span style={{ flex: 1 }} />

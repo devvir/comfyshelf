@@ -1,5 +1,6 @@
 // What can be done to nodes: on the selection (or the node whose menu it is): rename, mute, bypass, copy,
 // duplicate, delete; and pasting.
+import { K } from '../../api/keys';
 import { queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { ask, askText, type MenuEntry } from '../../ui';
@@ -96,7 +97,7 @@ export function convertToSubgraph(ids: number[]) {
 
 type Layouts = Record<string, components['schemas']['CanvasWidget'][]>;
 export function unpackSubgraph(id: number) {
-  const layouts = (queryClient.getQueryData(['canvas-nodes']) as { widgets: Layouts } | undefined)?.widgets ?? {};
+  const layouts = (queryClient.getQueryData([K.canvasNodes]) as { widgets: Layouts } | undefined)?.widgets ?? {};
   const r = unpack(canvas().wf, canvas().path, id, (n, name) => (layouts[n.type] ?? []).findIndex(w => w.input === name));
   if (r) commit(r[0], '', { picked: r[1] });
 }

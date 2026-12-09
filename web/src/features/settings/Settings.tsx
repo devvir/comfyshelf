@@ -1,5 +1,6 @@
 // The settings window (the gear): a page per part of the app, its settings under headings. A change is saved
 // and applies at once.
+import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { client, errorText, ok } from '../../api/client';
 import { queryClient, refresh, useAutoPreview, useComfyOptions, usePrefs } from '../../api/queries';
@@ -33,7 +34,7 @@ const local = (p: Pref, v: any) => p.kind === 'bool' || p.kind === 'loras' || p.
 const APPLY: Record<string, () => void> = {
   'gallery.scores.star_cuts': () => refresh.images(),
   'comfy.server.url': () => refresh.queue(),
-  'gallery.scores.on': () => queryClient.invalidateQueries({ queryKey: ['facets'] }),
+  'gallery.scores.on': () => queryClient.invalidateQueries({ queryKey: [K.facets] }),
 };
 
 /** What a setting's field gets: the setting, the value being edited, and saving it. */
@@ -76,7 +77,7 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
     if (p.ask && value === true && !await ask({ title: p.label, message: p.ask, action: 'Download' })) { setV(local(p, p.value)); return; }
     try {
       const r = await ok(client.PUT('/api/prefs', { body: { key: p.key, value } }));
-      queryClient.setQueryData<Pref[]>(['prefs'], ps => ps?.map(x => x.key === p.key ? { ...x, value: r.value, set: r.set ?? x.set } : x));
+      queryClient.setQueryData<Pref[]>([K.prefs], ps => ps?.map(x => x.key === p.key ? { ...x, value: r.value, set: r.set ?? x.set } : x));
       setV(local(p, r.value));  // as stored (tidied, or the default)
       setStatus({ ok: true }); setTimeout(() => setStatus(x => x.ok ? {} : x), 1200);
       APPLY[p.key]?.();
@@ -92,7 +93,7 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
   </FormRow>;
 }
 
-const hasPreset = (group: string) => !!queryClient.getQueryData<Pref[]>(['prefs'])?.some(x => x.kind === 'preset' && x.group === group);
+const hasPreset = (group: string) => !!queryClient.getQueryData<Pref[]>([K.prefs])?.some(x => x.kind === 'preset' && x.group === group);
 
 /** Under Auto enhance's minimums: how many recent images they'd let through. */
 function AutoPreviewLine({ all }: { all: Pref[] }) {

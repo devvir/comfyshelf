@@ -2,6 +2,7 @@
 // what is inside it), wire an output to an input (or to a widget, which it then feeds), drop a link on empty
 // canvas to add a node that takes it, double-click the canvas to add any node. Files (JSON, or a PNG with a
 // workflow) and gallery images dropped on it open.
+import { K } from '../../api/keys';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background, ControlButton, Controls, MiniMap, ReactFlow, ReactFlowProvider, SelectionMode, applyNodeChanges, useReactFlow, useStore,
@@ -318,7 +319,7 @@ const boxOf = (rf: ReturnType<typeof useReactFlow>) => (id: number): [number, nu
   return n ? [n.position.x, n.position.y, n.measured?.width ?? 300, n.measured?.height ?? 100] : null;
 };
 let view: { zoom: (by: 1 | -1) => void; fit: () => void } | null = null;  // Alt+=, Alt+-, "." (set by the canvas, which has the view)
-const reloadNodes = () => { void queryClient.fetchQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })) }).then(() => toast('Nodes reloaded'), toastError); };
+const reloadNodes = () => { void queryClient.fetchQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })) }).then(() => toast('Nodes reloaded'), toastError); };
 let groupKey: (() => void) | null = null;
 /** The canvas toolbar's switches (ComfyUI's): hand or select, the minimap, the links. */
 const setView = (p: Partial<ReturnType<typeof canvas>['view']>) => canvas().set({ view: { ...canvas().view, ...p } });  // Ctrl+G, set by the toolbar (which knows the boxes)
@@ -345,7 +346,7 @@ function savedMenu(paths: string[], under = ''): MenuEntry[] {
 }
 
 async function openMenu(el: Element) {
-  const saved = await queryClient.fetchQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')), staleTime: 0 }).catch(() => [] as string[]);
+  const saved = await queryClient.fetchQuery({ queryKey: [K.canvasWorkflows], queryFn: () => ok(client.GET('/api/canvas/workflows')), staleTime: 0 }).catch(() => [] as string[]);
   showMenuAt(el, [
     { label: 'New', run: openNew },
     { label: 'From file...', title: 'JSON, or a PNG with a workflow', run: pickFile },

@@ -1,5 +1,6 @@
 // The packs that have some node types (ComfyUI-Manager's map), installed at a click: the canvas's missing nodes, a
 // queue brought in whose jobs need nodes this engine lacks.
+import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
 import { client, ok } from '../../api/client';
@@ -23,7 +24,7 @@ const starsText = (n?: number) => !n ? '' : n >= 1000 ? `★ ${(n / 1000).toFixe
 type Phase = 'pick' | 'building' | 'starting' | 'done' | 'failed';
 
 /** The engine's node definitions again, fresh (after it was rebuilt). */
-export const reloadNodes = () => queryClient.fetchQuery({ queryKey: ['canvas-nodes'], staleTime: 0,
+export const reloadNodes = () => queryClient.fetchQuery({ queryKey: [K.canvasNodes], staleTime: 0,
   queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })) });
 
 /** The packs that have the missing node types (the chosen ones ticked, the others behind "Others"), installed at a click: added, the engine

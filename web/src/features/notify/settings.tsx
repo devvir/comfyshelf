@@ -1,5 +1,6 @@
 // Settings > App and notifications: installing the app on this device, notifications on this device, what each
 // user is told about, their devices, and root's switch for push services (app/notify.py).
+import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { Group, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
@@ -102,7 +103,7 @@ function Push() {
   const prefs = usePrefs();
   const on = prefs.data?.find(p => p.key === 'notify.push.on')?.value !== false;
   const put = async (value: boolean) => {
-    try { await ok(client.PUT('/api/prefs', { body: { key: 'notify.push.on', value } })); queryClient.invalidateQueries({ queryKey: ['prefs'] }); await again(); }
+    try { await ok(client.PUT('/api/prefs', { body: { key: 'notify.push.on', value } })); queryClient.invalidateQueries({ queryKey: [K.prefs] }); await again(); }
     catch (e) { toast(errorText(e)); }
   };
   return <FormSection title="For everyone" labelWidth={200}>

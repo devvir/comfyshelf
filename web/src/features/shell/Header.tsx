@@ -1,5 +1,6 @@
 // The top bar: the tabs, a rescan's progress while it runs, and the tools: rescan, log, settings. New images are
 // indexed and filed by the app on its own; the rescan is for what changed outside it.
+import { K } from '../../api/keys';
 import { client, ok } from '../../api/client';
 import { useJobs } from '../../api/queries';
 import { TABS } from '../../app/tabs';
@@ -34,7 +35,7 @@ export async function runJob(name: string, dryRun = false) {
   try {
     await ok(client.POST('/api/jobs/{name}', { params: { path: { name }, query: { dry_run: dryRun } } }));
     if (dryRun) useSession.getState().set({ log: true });
-    queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    queryClient.invalidateQueries({ queryKey: [K.jobs] });
   } catch (e) { toastError(e); }
 }
 

@@ -2,6 +2,9 @@
 // whatever shows it (refresh.*), so no view has to remember to redraw another.
 import { QueryClient, keepPreviousData, useQuery } from '@tanstack/react-query';
 import { client, ok } from './client';
+import { K, type Key } from './keys';
+
+export { K };
 import type { paths } from './schema';
 import type { ComfyStatus } from './types';
 
@@ -15,26 +18,26 @@ export type QueueQuery = NonNullable<paths['/api/queue']['get']['parameters']['q
 export type TemplateQuery = NonNullable<paths['/api/gen/template']['get']['parameters']['query']>;
 
 export const useFacets = (filters: ImageQuery) =>
-  useQuery({ queryKey: ['facets', filters], queryFn: () => ok(client.GET('/api/facets', { params: { query: filters } })), placeholderData: keepPreviousData });
+  useQuery({ queryKey: [K.facets, filters], queryFn: () => ok(client.GET('/api/facets', { params: { query: filters } })), placeholderData: keepPreviousData });
 
 export const usePromptNav = (filters: ImageQuery, axis: string) =>
-  useQuery({ queryKey: ['nav', filters, axis], queryFn: () => ok(client.GET('/api/prompt-nav', { params: { query: { ...filters, axis } } })),
+  useQuery({ queryKey: [K.nav, filters, axis], queryFn: () => ok(client.GET('/api/prompt-nav', { params: { query: { ...filters, axis } } })),
     placeholderData: keepPreviousData });
 
 export const useImages = (params: ImageQuery, enabled: boolean) =>
-  useQuery({ queryKey: ['images', params], queryFn: () => ok(client.GET('/api/images', { params: { query: params } })), placeholderData: keepPreviousData, enabled });
+  useQuery({ queryKey: [K.images, params], queryFn: () => ok(client.GET('/api/images', { params: { query: params } })), placeholderData: keepPreviousData, enabled });
 
 export const useImage = (id: number | null) =>
-  useQuery({ queryKey: ['image', id], queryFn: () => ok(client.GET('/api/images/{iid}', { params: { path: { iid: id! } } })), enabled: id != null,
+  useQuery({ queryKey: [K.image, id], queryFn: () => ok(client.GET('/api/images/{iid}', { params: { path: { iid: id! } } })), enabled: id != null,
     placeholderData: keepPreviousData });
 
 export const useFacetValues = (key: string, q: string, unnamed: boolean) =>
-  useQuery({ queryKey: ['facet', key, q, unnamed], queryFn: () => ok(client.GET('/api/facets/{key}', { params: { path: { key }, query: { q, unnamed } } })),
+  useQuery({ queryKey: [K.facet, key, q, unnamed], queryFn: () => ok(client.GET('/api/facets/{key}', { params: { path: { key }, query: { q, unnamed } } })),
     placeholderData: keepPreviousData });
 
-export const useComfyOptions = (on: boolean) => useQuery({ queryKey: ['comfy-options'], queryFn: () => ok(client.GET('/api/comfy/options')), enabled: on, staleTime: 60_000 });
-export const useAutoPreview = (key: unknown[]) => useQuery({ queryKey: ['auto-preview', ...key], queryFn: () => ok(client.GET('/api/auto/preview')) });
-export const usePrefs = () => useQuery({ queryKey: ['prefs'], queryFn: () => ok(client.GET('/api/prefs')), staleTime: Infinity });
+export const useComfyOptions = (on: boolean) => useQuery({ queryKey: [K.comfyOptions], queryFn: () => ok(client.GET('/api/comfy/options')), enabled: on, staleTime: 60_000 });
+export const useAutoPreview = (key: unknown[]) => useQuery({ queryKey: [K.autoPreview, ...key], queryFn: () => ok(client.GET('/api/auto/preview')) });
+export const usePrefs = () => useQuery({ queryKey: [K.prefs], queryFn: () => ok(client.GET('/api/prefs')), staleTime: Infinity });
 /** A setting's value, by its path (page.section.name: app/prefs.py). */
 export function usePref<T = unknown>(key: string): T | undefined {
   return usePrefs().data?.find(p => p.key === key)?.value as T | undefined;
@@ -42,66 +45,66 @@ export function usePref<T = unknown>(key: string): T | undefined {
 
 // ComfyUI and the shelf's jobs: polled, faster while something runs
 export const useStatus = () => useQuery({
-  queryKey: ['status'], queryFn: () => ok(client.GET('/api/comfy/status')).catch((e: Error): ComfyStatus => ({
+  queryKey: [K.status], queryFn: () => ok(client.GET('/api/comfy/status')).catch((e: Error): ComfyStatus => ({
     ok: false, error: String(e.message), url: '', running: 0, pending: 0, running_id: null, ours: 0, finished_now: 0, failed_24h: 0, task: null, live: null })),
   refetchInterval: q => q.state.data && q.state.data.running + q.state.data.pending ? 1000 : 6000, staleTime: 0,
 });
 export const useJobs = () => useQuery({
-  queryKey: ['jobs'], queryFn: () => ok(client.GET('/api/jobs')), refetchInterval: q => q.state.data?.running ? 700 : 3000, staleTime: 0,
+  queryKey: [K.jobs], queryFn: () => ok(client.GET('/api/jobs')), refetchInterval: q => q.state.data?.running ? 700 : 3000, staleTime: 0,
 });
 
 export const useQueue = (params: QueueQuery, enabled: boolean) => useQuery({
-  queryKey: ['queue', params], queryFn: () => ok(client.GET('/api/queue', { params: { query: params } })), enabled, placeholderData: keepPreviousData,
+  queryKey: [K.queue, params], queryFn: () => ok(client.GET('/api/queue', { params: { query: params } })), enabled, placeholderData: keepPreviousData,
   refetchInterval: q => q.state.data && (q.state.data.running || q.state.data.pending.length) ? 2000 : 6000, staleTime: 0,
 });
 
-export const useModels = () => useQuery({ queryKey: ['models'], queryFn: () => ok(client.GET('/api/models')) });
-export const useWorkflows = () => useQuery({ queryKey: ['workflows'], queryFn: () => ok(client.GET('/api/workflows')) });
-export const useWorkflowFiles = (enabled: boolean) => useQuery({ queryKey: ['workflow-files'], queryFn: () => ok(client.GET('/api/workflows/files')), enabled });
+export const useModels = () => useQuery({ queryKey: [K.models], queryFn: () => ok(client.GET('/api/models')) });
+export const useWorkflows = () => useQuery({ queryKey: [K.workflows], queryFn: () => ok(client.GET('/api/workflows')) });
+export const useWorkflowFiles = (enabled: boolean) => useQuery({ queryKey: [K.workflowFiles], queryFn: () => ok(client.GET('/api/workflows/files')), enabled });
 // the canvas: the engine's nodes (with the widgets the page makes for each) and its saved workflows
-export const useLabels = () => useQuery({ queryKey: ['labels'], queryFn: () => ok(client.GET('/api/labels')), staleTime: 30_000 });
-export const useCanvasNodes = () => useQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
-export const useCanvasWorkflows = (enabled: boolean) => useQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')), enabled, staleTime: 0 });
+export const useLabels = () => useQuery({ queryKey: [K.labels], queryFn: () => ok(client.GET('/api/labels')), staleTime: 30_000 });
+export const useCanvasNodes = () => useQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
+export const useCanvasWorkflows = (enabled: boolean) => useQuery({ queryKey: [K.canvasWorkflows], queryFn: () => ok(client.GET('/api/canvas/workflows')), enabled, staleTime: 0 });
 // the Manager: the engine's release and packs, the builder, catalogues, downloads
-export const useEngine = (building: boolean) => useQuery({ queryKey: ['engine'], queryFn: () => ok(client.GET('/api/manager/engine')), refetchInterval: building ? 3000 : 15_000, staleTime: 0 });
-export const useBuild = () => useQuery({ queryKey: ['build'], queryFn: () => ok(client.GET('/api/manager/build')),
+export const useEngine = (building: boolean) => useQuery({ queryKey: [K.engine], queryFn: () => ok(client.GET('/api/manager/engine')), refetchInterval: building ? 3000 : 15_000, staleTime: 0 });
+export const useBuild = () => useQuery({ queryKey: [K.build], queryFn: () => ok(client.GET('/api/manager/build')),
   refetchInterval: q => q.state.data?.running ? 1500 : 10_000, staleTime: 0, retry: false });
-export const usePackCatalog = (q: string) => useQuery({ queryKey: ['pack-catalog', q], queryFn: () => ok(client.GET('/api/manager/catalog', { params: { query: { q } } })),
+export const usePackCatalog = (q: string) => useQuery({ queryKey: [K.packCatalog, q], queryFn: () => ok(client.GET('/api/manager/catalog', { params: { query: { q } } })),
   placeholderData: keepPreviousData, staleTime: 60_000 });
-export const useModelCatalog = (q: string, on = true) => useQuery({ queryKey: ['model-catalog', q], queryFn: () => ok(client.GET('/api/manager/models', { params: { query: { q } } })), enabled: on,
+export const useModelCatalog = (q: string, on = true) => useQuery({ queryKey: [K.modelCatalog, q], queryFn: () => ok(client.GET('/api/manager/models', { params: { query: { q } } })), enabled: on,
   placeholderData: keepPreviousData, staleTime: 60_000 });
-export const useDownloads = () => useQuery({ queryKey: ['downloads'], queryFn: () => ok(client.GET('/api/manager/downloads')),
+export const useDownloads = () => useQuery({ queryKey: [K.downloads], queryFn: () => ok(client.GET('/api/manager/downloads')),
   refetchInterval: q => q.state.data?.some(d => d.state === 'downloading' || d.state === 'queued') ? 1000 : 10_000, staleTime: 0 });
-export const useReleases = (on: boolean) => useQuery({ queryKey: ['releases'], queryFn: () => ok(client.GET('/api/manager/comfyui/releases')), enabled: on, staleTime: 600_000 });
-export const usePrompts = () => useQuery({ queryKey: ['prompts'], queryFn: () => ok(client.GET('/api/prompts')) });
+export const useReleases = (on: boolean) => useQuery({ queryKey: [K.releases], queryFn: () => ok(client.GET('/api/manager/comfyui/releases')), enabled: on, staleTime: 600_000 });
+export const usePrompts = () => useQuery({ queryKey: [K.prompts], queryFn: () => ok(client.GET('/api/prompts')) });
 
 export const useGenTemplate = (p: TemplateQuery | null) => useQuery({
-  queryKey: ['gen-template', p], queryFn: () => ok(client.GET('/api/gen/template', { params: { query: p! } })), enabled: !!p, staleTime: 0, gcTime: 0,
+  queryKey: [K.genTemplate, p], queryFn: () => ok(client.GET('/api/gen/template', { params: { query: p! } })), enabled: !!p, staleTime: 0, gcTime: 0,
   placeholderData: keepPreviousData,
 });
 export const useEnhanceInfo = (kind: string | null, image: number | null) => useQuery({
-  queryKey: ['enhance', kind, image], queryFn: () => ok(client.GET('/api/enhance/{kind}', { params: { path: { kind: kind! }, query: { image: image! } } })),
+  queryKey: [K.enhance, kind, image], queryFn: () => ok(client.GET('/api/enhance/{kind}', { params: { path: { kind: kind! }, query: { image: image! } } })),
   enabled: !!kind && image != null, staleTime: 0, gcTime: 0,
 });
 export const useTask = (id: string | null) => useQuery({
-  queryKey: ['task', id], queryFn: () => ok(client.GET('/api/comfy/task/{prompt_id}', { params: { path: { prompt_id: id! } } })), enabled: !!id });  // read again on its events (detail/listeners.ts)
+  queryKey: [K.task, id], queryFn: () => ok(client.GET('/api/comfy/task/{prompt_id}', { params: { path: { prompt_id: id! } } })), enabled: !!id });  // read again on its events (detail/listeners.ts)
 
-const inv = (...keys: string[]) => Promise.all(keys.map(k => queryClient.invalidateQueries({ queryKey: [k] })));
+const inv = (...keys: Key[]) => Promise.all(keys.map(k => queryClient.invalidateQueries({ queryKey: [k] })));
 /** What to read again after a change. */
 export const refresh = {
   /** names (aliases, categories, notes): everything that shows them, the queue too */
-  names: () => inv('facets', 'facet', 'nav', 'images', 'image', 'prompts', 'queue', 'models'),
+  names: () => inv(K.facets, K.facet, K.nav, K.images, K.image, K.prompts, K.queue, K.models),
   /** new or moved images (a scan, a move, a delete) */
-  images: () => inv('facets', 'facet', 'nav', 'images', 'image', 'prompts', 'labels'),
+  images: () => inv(K.facets, K.facet, K.nav, K.images, K.image, K.prompts, K.labels),
   /** an image arrived: the gallery's pages now (gallery/listeners.ts)... */
-  arrived: () => inv('images', 'image'),
+  arrived: () => inv(K.images, K.image),
   /** ...and what counts and lists images, a little later */
-  counts: () => inv('facets', 'facet', 'nav', 'prompts', 'labels'),
+  counts: () => inv(K.facets, K.facet, K.nav, K.prompts, K.labels),
   /** stars or other attributes changed: the counts and lists, not the gallery's pages (gallery/actions.ts's settle) */
-  stars: () => inv('facets'),
-  labels: () => inv('facets', 'facet', 'nav', 'prompts', 'labels'),
-  queue: () => inv('queue', 'status'),
-  prefs: () => inv('prefs'),
-  workflows: () => inv('workflows', 'gen-template'),
-  models: () => inv('models', 'facets', 'images'),
+  stars: () => inv(K.facets),
+  labels: () => inv(K.facets, K.facet, K.nav, K.prompts, K.labels),
+  queue: () => inv(K.queue, K.status),
+  prefs: () => inv(K.prefs),
+  workflows: () => inv(K.workflows, K.genTemplate),
+  models: () => inv(K.models, K.facets, K.images),
 };

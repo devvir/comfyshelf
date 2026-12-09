@@ -1,11 +1,12 @@
 // What the Manager's controls do: packs added, removed, updated; ComfyUI's release; Apply (the engine rebuilt);
 // model downloads. Each refreshes what shows it.
+import { K } from '../../api/keys';
 import { client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import { ask, askText, toast, toastError } from '../../ui';
 
 const refresh = () => {
-  for (const k of ['engine', 'pack-catalog', 'build']) queryClient.invalidateQueries({ queryKey: [k] });
+  for (const k of [K.engine, K.packCatalog, K.build]) queryClient.invalidateQueries({ queryKey: [k] });
 };
 
 async function tryIt(fn: () => Promise<unknown>, done?: string) {
@@ -57,12 +58,12 @@ export async function download(url: string, folder: string, filename?: string) {
     await ok(client.POST('/api/manager/downloads', { body: { url, folder, filename: filename || null } }));
     toast(`Downloading ${filename || url.split('/').pop()?.split('?')[0]}`);
   } catch (e) { toastError(e); }
-  queryClient.invalidateQueries({ queryKey: ['downloads'] });
+  queryClient.invalidateQueries({ queryKey: [K.downloads] });
 }
 
 export async function cancelDownload(id: string) {
   try { await ok(client.DELETE('/api/manager/downloads/{did}', { params: { path: { did: id } } })); } catch (e) { toastError(e); }
-  queryClient.invalidateQueries({ queryKey: ['downloads'] });
+  queryClient.invalidateQueries({ queryKey: [K.downloads] });
 }
 
 export async function engineDo(action: 'start' | 'stop' | 'restart') {

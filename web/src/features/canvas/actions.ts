@@ -1,5 +1,6 @@
 // What the canvas's controls do: open (a saved workflow, an image's, a file), save, save as, download, run
 // and follow the run node by node, stop.
+import { K } from '../../api/keys';
 import { ApiError, client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import { ask, askText, choose, toast, toastError } from '../../ui';
@@ -8,7 +9,7 @@ import { afterRun, empty, type NodeDef, type Workflow } from './doc';
 import { readWorkflowFile } from './png';
 import { canvas, closeTab, commit, openInTab, switchTab, useCanvas } from './store';
 
-export const nodeDefs = () => queryClient.fetchQuery({ queryKey: ['canvas-nodes'], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
+export const nodeDefs = () => queryClient.fetchQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
 
 /** A workflow opened in a new tab of the canvas (an empty, untouched tab is used instead), and the canvas shown. */
 function show(wf: Workflow, name: string | null) {
@@ -88,7 +89,7 @@ async function saveTo(path: string) {
     await ok(client.PUT('/api/canvas/workflow', { body: { path, workflow: canvas().wf as unknown as Record<string, unknown> } }));
     const name = path.endsWith('.json') ? path : path + '.json';
     canvas().set({ name, dirty: false });
-    queryClient.invalidateQueries({ queryKey: ['canvas-workflows'] });
+    queryClient.invalidateQueries({ queryKey: [K.canvasWorkflows] });
     toast(`Saved ${name.replace(/\.json$/, '')}`);
   } catch (e) { toastError(e); }
 }
@@ -99,7 +100,7 @@ export async function saveAs() {
   const typed = await askText({ title: 'Save workflow as', action: 'Save', input: { label: 'Name', value: bare(canvas().name || 'Untitled') } });
   if (!typed) return;
   const path = bare(typed.trim()) + '.json';
-  const exists = (await queryClient.fetchQuery({ queryKey: ['canvas-workflows'], queryFn: () => ok(client.GET('/api/canvas/workflows')) }).catch((): string[] => []))
+  const exists = (await queryClient.fetchQuery({ queryKey: [K.canvasWorkflows], queryFn: () => ok(client.GET('/api/canvas/workflows')) }).catch((): string[] => []))
     .includes(path);
   if (exists && path !== canvas().name && !await ask({ title: 'Replace the workflow?', message: `A workflow named ${bare(path)} exists. Saving replaces that workflow.`, action: 'Replace', danger: true })) return;
   await saveTo(path);
@@ -118,7 +119,7 @@ export async function rename() {
   try {
     await ok(client.POST('/api/canvas/workflow/move', { body: { path: from, to: typed.trim() } }));
     canvas().set({ name: bare(typed.trim()) + '.json' });
-    queryClient.invalidateQueries({ queryKey: ['canvas-workflows'] });
+    queryClient.invalidateQueries({ queryKey: [K.canvasWorkflows] });
   } catch (e) { toastError(e); }
 }
 
@@ -129,7 +130,7 @@ export async function deleteSaved() {
   try {
     await ok(client.DELETE('/api/canvas/workflow', { params: { query: { path: name } } }));
     canvas().set({ name: null, dirty: true });
-    queryClient.invalidateQueries({ queryKey: ['canvas-workflows'] });
+    queryClient.invalidateQueries({ queryKey: [K.canvasWorkflows] });
   } catch (e) { toastError(e); }
 }
 

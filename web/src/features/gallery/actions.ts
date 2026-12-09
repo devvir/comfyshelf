@@ -1,5 +1,6 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
+import { K } from '../../api/keys';
 import { compareWith } from '../compare/CompareWindow';
 import { client, ok } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
@@ -97,8 +98,8 @@ export function newTask(it: Card, all: Card[] = [it]) {
 // ------------------------------------------------ stars
 function patchCards(ids: number[], patch: Partial<Card>) {
   const set = new Set(ids);
-  queryClient.setQueriesData<ImagesPage>({ queryKey: ['images'] }, d => d && { ...d, items: d.items.map(x => set.has(x.id) ? { ...x, ...patch } : x) });
-  for (const id of ids) queryClient.setQueryData<Card>(['image', id], d => d && { ...d, ...patch });
+  queryClient.setQueriesData<ImagesPage>({ queryKey: [K.images] }, d => d && { ...d, items: d.items.map(x => set.has(x.id) ? { ...x, ...patch } : x) });
+  for (const id of ids) queryClient.setQueryData<Card>([K.image, id], d => d && { ...d, ...patch });
 }
 
 /** Stars for some images; the same stars again take them off. */
