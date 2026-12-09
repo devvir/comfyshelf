@@ -23,7 +23,7 @@ def listing():
     return prefs.listing()
 
 
-YOURS = ("new_task.", "enhance.")  # what any user may set for themselves; the rest is the machine's: root's
+YOURS = prefs.USER  # a user's own settings, kept per user (prefs.py); the rest is the system's: root's
 
 
 @router.put("/api/prefs", response_model=S.PrefValue, dependencies=[may.member])
@@ -32,7 +32,7 @@ def put(body: PrefIn):
     if w and not w.root and not body.key.startswith(YOURS):
         raise HTTPException(403, "Only root can change this setting.")
     try:
-        stored = prefs.put(body.key, body.value)
+        stored = prefs.put_mine(body.key, body.value)
         return {"value": prefs.shown(body.key, stored), "set": bool(stored) if prefs.secret(body.key) else None}
     except prefs.PrefError as e:
         raise HTTPException(400, str(e))

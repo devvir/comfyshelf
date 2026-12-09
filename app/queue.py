@@ -158,7 +158,10 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     cover the whole queue."""
     from . import users
     jobqueue.tick(c, client)
-    run_row, pending = next(iter(jobqueue.listed(c, ("running",))), None), jobqueue.listed(c, ("waiting",))
+    # a user sees their own space's jobs and nothing else: not that others wait or run, nor where theirs stand among them
+    w0 = users.current()
+    only = None if (w0 is None or w0.root) else users.profile_id()
+    run_row, pending = next(iter(jobqueue.listed(c, ("running",), only)), None), jobqueue.listed(c, ("waiting",), only)
     est = Estimator(c)
     nm = live.names(c)  # read once per refresh, so a new name shows at once
     now = time.time()
@@ -205,7 +208,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
         j["dup_of"] = first.get(sig)
         first.setdefault(sig, r["id"])
         j["made"] = made.get(sig)
-        j["starts"] = clock  # None once a job ahead can't be estimated
+        j["starts"] = clock if only is None else None  # None once a job ahead can't be estimated; a user is not told when (others' jobs decide)
         clock = clock + j["estimate"] if clock is not None and j["estimate"] is not None else None
         unknown += j["estimate"] is None
         jobs.append(j)
@@ -229,7 +232,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     return {"running": run, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
             "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
             "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
-            "finished": [_public({k: v for k, v in f.items() if k != "_own"}, nm) | f["_own"] for f in finished(c, mine=None if root else P)], "done_at": clock if (run or jobs) else None,
+            "finished": [_public({k: v for k, v in f.items() if k != "_own"}, nm) | f["_own"] for f in finished(c, mine=None if root else P)], "done_at": clock if (run or jobs) and only is None else None,
             "unknown": unknown + bool(run and run["left"] is None), "now": now, "paused": jobqueue.paused(c)}
 
 

@@ -1272,6 +1272,10 @@ def test_users_and_spaces(monkeypatch):
             g = c.get("/api/access").json()
             assert g["user"]["role"] == "guest" and [p["name"] for p in g["profiles"]] == ["guest"]
             assert c.get("/api/queue").json()["pending"] == []  # Alice's job: not the guest's to see
+            q = c.get("/api/queue").json()  # nor that anything waits or runs, nor when: only their own jobs exist for them
+            assert q["running"] is None and q["total"] == 0 and q["done_at"] is None
+            assert c.post("/api/queue/move", json={"ids": [pid], "to": "top"}).status_code == 403
+            assert c.post("/api/queue/clear").status_code == 403  # the guest; a user clears their own (below)
             assert c.get(f"/api/canvas/run/{pid}").status_code == 404  # nor to follow, stop or preview
             assert c.post("/api/comfy/interrupt", json={"prompt_id": pid}).status_code == 403
             queue_as(c, graph(seed=6))
@@ -1288,7 +1292,7 @@ def test_users_and_spaces(monkeypatch):
             # what is the machine's, or everyone's: not the guest's, nor any user's but root
             for method, path, body in (("put", "/api/workflows/shelve", {"path": "x.json", "family": "../../data"}), ("put", "/api/models/family", {"file": "a", "family": None}),
                                        ("get", "/api/manager/queue-import", None), ("get", "/api/manager/build", None), ("get", "/api/manager/engine", None),
-                                       ("get", "/api/manager/catalog", None), ("put", "/api/queue/paused", {"paused": True}), ("post", "/api/queue/clear", None)):
+                                       ("get", "/api/manager/catalog", None), ("put", "/api/queue/paused", {"paused": True})):
                 assert getattr(c, method)(path, **({"json": body} if body else {})).status_code == 403, path
             for method, path, body in (("post", "/api/queue/stop", None), ("put", "/api/aliases", {"kind": "model", "name": "m", "alias": "x"}),
                                        ("put", "/api/notes", {"kind": "model", "name": "m", "note": "x"}), ("put", "/api/prefs", {"key": "new_task.seeds.random_count", "value": 3}),

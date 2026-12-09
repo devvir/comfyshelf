@@ -2123,7 +2123,7 @@ export interface paths {
         put?: never;
         /**
          * Clear
-         * @description Every waiting job cancelled (the running one goes on).
+         * @description Every waiting job cancelled (the running one goes on). root: the whole queue. A user: their space's jobs.
          */
         post: operations["clear_api_queue_clear_post"];
         delete?: never;

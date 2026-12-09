@@ -107,13 +107,7 @@ def get_aliases():
 def set_alias(body: ModelAliasIn):
     if body.kind not in ("model", "lora", "vae", "text_encoder"):
         raise HTTPException(400, "kind must be model, lora, vae or text_encoder")
-    c = db.connect()
-    if body.alias.strip():
-        c.execute("INSERT INTO aliases(kind,name,alias) VALUES (?,?,?) ON CONFLICT(kind,name) DO UPDATE SET alias=excluded.alias",
-                  (body.kind, body.name, naming.safe(body.alias)))
-    else:
-        c.execute("DELETE FROM aliases WHERE kind=? AND name=?", (body.kind, body.name))
-    c.commit()
+    db.set_alias(db.connect(), body.kind, body.name, naming.safe(body.alias) if body.alias.strip() else "")  # the user's own
     return {"ok": True}
 
 

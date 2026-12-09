@@ -98,7 +98,7 @@ unset_old() {  # settings older versions had: the folders are fixed now
 # ---------------------------------------------------------------- the machine's GPU: what the engine is built for
 SYS=${SYS_ROOT:-/sys}
 INTEL_BASE=intel/compute-runtime:26.35.39758.21-runtime-ubuntu24.04   # Intel's GPU runtime (Arc A, B and Pro B series)
-AMD_BASE=rocm/pytorch:latest                                          # AMD's runtime, with PyTorch for it
+AMD_BASE=rocm/pytorch:rocm10.2.0_ubuntu24.04_py3.12_pytorch_release_2.15.0   # AMD's runtime, with PyTorch for it (a named release: the same on every machine)
 
 gpus() {  # each display device: vendor:device (PCI ids), one per line
   for d in "$SYS"/class/drm/card[0-9]*; do
@@ -368,7 +368,11 @@ case "$cmd" in
   dev) DEV=1 up "$@" ;;
   update) git pull --ff-only && up "$@" ;;
   remote) case $1 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
-          dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")." ;;
+          dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")."
+          # other devices reach it now: said plainly when anyone among them would be root
+          if [ "$1" = on ] && [ "$(dc exec -T api python -m app protected 2>/dev/null | tail -1)" = open ]; then
+            say "Root has no password: anyone on your network can use ComfyShelf as root. Set a password in Settings > Access."
+          fi ;;
   tailscale) case ${1:-status} in on) setup; tailscale_on ;; off) tailscale_off ;; status) ts_say $(ts_state) ;; *) die "./shelf tailscale on|off|status" ;; esac ;;
   password) dc exec api python -m app password --clear && say "The page's password is removed: the page asks for a new one." ;;
   stop|down) dc down ;;

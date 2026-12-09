@@ -482,6 +482,49 @@ def put(path: str, value: Any) -> Any:
     return _dump(get(path))
 
 
+# ---------------------------------------------------------------- a user's own settings
+USER = ("new_task.",)  # these belong to each user and affect only that user; every other setting is the system's (root's)
+
+
+def own(path: str) -> bool:
+    return path.startswith(USER)
+
+
+def _user() -> int | None:
+    from . import users
+    w = users.current()
+    return w.user["id"] if w else None
+
+
+def mine(path: str) -> Any:
+    """A setting as the request's user has it: their own value of a user setting, else the value everyone starts with."""
+    uid = _user()
+    if own(path) and uid is not None:
+        r = db.connect().execute("SELECT value FROM settings WHERE key = ?", (f"{KEY[:-1]}@{uid}:{path}",)).fetchone()
+        if r:
+            try:
+                return _dump(check(path, json.loads(r["value"])))
+            except (PrefError, ValueError):
+                pass
+    return _dump(get(path))
+
+
+def put_mine(path: str, value: Any) -> Any:
+    """A user's own value of a user setting (None: back to what everyone starts with). Other settings: put()."""
+    uid = _user()
+    if not own(path) or uid is None:
+        return put(path, value)
+    if path not in FIELDS:
+        raise PrefError(f"no setting {path}")
+    c, key = db.connect(), f"{KEY[:-1]}@{uid}:{path}"
+    if value is None:
+        c.execute("DELETE FROM settings WHERE key = ?", (key,))
+    else:
+        db.set_setting(c, key, json.dumps(check(path, value)))
+    c.commit()
+    return mine(path)
+
+
 def _dump(v: Any) -> Any:
     return [x.model_dump() if isinstance(x, BaseModel) else x for x in v] if isinstance(v, list) else v
 
@@ -522,7 +565,7 @@ def listing() -> list[dict]:
             "section": sf.title, "label": f.title, "kind": x["kind"], "hint": f.description or "",
             "default": _dump(default(path)), "options": x["options"], "needs": f"{pg}.{x['needs']}" if x["needs"] else "", "ask": x.get("ask", ""),
             "min": next((m.ge for m in f.metadata if isinstance(m, Ge)), None), "max": next((m.le for m in f.metadata if isinstance(m, Le)), None),
-            "value": preset_in_use(path) if x["kind"] == "preset" else shown(path, _dump(get(path))),
+            "value": preset_in_use(path) if x["kind"] == "preset" else shown(path, mine(path)),
             "set": bool(get(path)) if x["kind"] == "secret" else None,
         })
     return out

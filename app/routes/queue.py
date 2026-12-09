@@ -52,7 +52,7 @@ def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, s
                                        limit=min(max(limit, 1), 500), sort=sort, desc=desc))
 
 
-@router.post("/api/queue/move", response_model=S.Moved)
+@router.post("/api/queue/move", response_model=S.Moved, dependencies=[may.root])
 def move(body: MoveIn):
     return _run(lambda: queue.move(db.connect(), _own(body.ids), body.to, body.ref))
 
@@ -68,20 +68,20 @@ def paused(body: PausedIn):
     return _run(lambda: {"paused": queue.set_paused(db.connect(), context.comfy_client, body.paused)})
 
 
-@router.post("/api/queue/stop", response_model=S.Stopped, dependencies=[may.member])
+@router.post("/api/queue/stop", response_model=S.Stopped, dependencies=[may.root])
 def stop():
     """Pause now: the running job stops and goes back to the top of the queue."""
-    w, run = users.current(), jobqueue.running(db.connect())
-    if w and not w.root and run and run["profile"] != w.profile["id"]:
-        raise HTTPException(403, "The running job belongs to another space.")
     return _run(lambda: queue.stop(db.connect(), context.comfy_client))
 
 
-@router.post("/api/queue/clear", response_model=S.Cleared, dependencies=[may.root])
+@router.post("/api/queue/clear", response_model=S.Cleared, dependencies=[may.member])
 def clear():
-    """Every waiting job cancelled (the running one goes on)."""
-    _root_only()
-    return {"cleared": jobqueue.clear(db.connect())}
+    """Every waiting job cancelled (the running one goes on). root: the whole queue. A user: their space's jobs."""
+    c, w = db.connect(), users.current()
+    if w is None or w.root:
+        return {"cleared": jobqueue.clear(c)}
+    mine = [r[0] for r in c.execute("SELECT id FROM queue WHERE state = 'waiting' AND profile = ?", (w.profile["id"],))]
+    return {"cleared": queue.cancel(c, context.comfy_client, mine)["cancelled"] if mine else 0}
 
 
 @router.post("/api/queue/cancel", response_model=S.Cancelled)

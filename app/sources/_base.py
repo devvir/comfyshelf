@@ -62,7 +62,10 @@ GUESS: list[tuple[str, str]] = [
 
 def token(name: str) -> str:
     """An account's key from the settings (comfy.tokens.NAME); none when the settings aren't there (tests)."""
-    from .. import prefs
+    from .. import prefs, users
+    w = users.current()
+    if w and not w.root:  # root's key goes with root's own browsing, and with downloads (sources.token_for): never with another user's
+        return ""
     try:
         return getattr(prefs.now().comfy.tokens, name)
     except Exception:  # noqa: BLE001

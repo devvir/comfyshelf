@@ -5,7 +5,7 @@ import { Group, Text } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { create } from 'zustand';
 import { client, ok } from '../../api/client';
-import { refresh, useQueue, useStatus } from '../../api/queries';
+import { queryClient, refresh, useQueue, useStatus } from '../../api/queries';
 import type { QueueData, QueueJob } from '../../api/types';
 import { at, dur } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
@@ -77,6 +77,9 @@ function Playback({ d }: { d: QueueData }) {
   </Group>;
 }
 
+/** root runs the queue (its order, pausing, stopping); a user adds, sees and removes their own jobs. */
+const runsQueue = () => { const a = queryClient.getQueryData<{ user?: { role?: string } | null }>(['access']); return !a?.user || a.user.role === 'root'; };
+
 // ---------------------------------------------------------------- state outside React: the menus and keys use it too
 const qState = { data: null as QueueData | null };
 interface Sel { sel: Set<string>; anchor: string | null; focus: string | null; open: Set<string> }
@@ -90,6 +93,7 @@ async function act<T>(fn: () => Promise<T>, done?: (r: T) => string) {
   finally { refresh.queue(); }
 }
 function move(ids: string[], to: string, ref?: string) {
+  if (!runsQueue()) return;
   if (!ids.length) return;
   return act(() => ok(client.POST('/api/queue/move', { body: { ids, to, ref } })), r => r.skipped ? `${r.moved} moved, ${r.skipped} had started` : `${r.moved} moved`);
 }
@@ -177,7 +181,7 @@ export function QueueView() {
     if (!st.sel.has(j.id)) useSel.setState({ sel: new Set([j.id]), anchor: j.id, focus: j.id });
     const n = useSel.getState().sel.size;
     showMenu(x, y, [
-      { label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-',
+      ...(runsQueue() ? [{ label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-' as const] : []),
       { label: 'New task...', run: () => session().set({ gen: { task: j.id } }) },
       ...(n > 1 ? [{ label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }] : []),
       ...jobEntries(selected()),
@@ -188,7 +192,7 @@ export function QueueView() {
   let last: string | null = null;
   return (
     <TabView tools={<>
-        <Playback d={d} />
+        {runsQueue() && <Playback d={d} />}
         <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <span className="warn">paused</span></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
           {d.unknown > 0 && <Tip label="No completed job with these models to estimate from"><span> · {d.unknown} not estimated</span></Tip>}
@@ -208,7 +212,7 @@ export function QueueView() {
       <div ref={table}>
         {d.running ? <Running j={d.running} /> : <p className="muted">Nothing running</p>}
         {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}
-          onDragOver={e => { if (!dragging) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
+          onDragOver={e => { if (!dragging || !runsQueue()) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
           onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>
           <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('prompt', 'Prompt')}{th('hash', 'Hash')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('steps', 'Steps')}{th('cfg', 'CFG')}{th('sampler', 'Sampler')}{th('scheduler', 'Scheduler')}
             {th('seed', 'Seed')}{th('takes', 'Takes')}<th className={s.sortable} data-on={!u.qsort || undefined} title="Queue order" onClick={() => sortBy('')}>Starts</th></tr></thead>
@@ -238,7 +242,7 @@ export function QueueView() {
                 <td><ExpandButton open={open} label="Details" onToggle={() => { const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }} /></td>
                 <td className={`mono ${s.pos}`}>{j.pos}</td>
                 <Cells j={j} tags={<>{j.dup_of && <Tag title="Same job as one ahead">repeat</Tag>}{j.made && <Tag title="This image already exists in the gallery">made</Tag>}</>} />
-                <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused ? '' : j.starts ? at(j.starts) : '?'}</td>
+                <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused || !runsQueue() ? '' : j.starts ? at(j.starts) : '?'}</td>
               </tr>
               {open && <tr className={s.det}><td /><td /><td colSpan={phone ? 2 : 12}><Details j={j} /></td></tr>}
             </Fragment>;
@@ -262,8 +266,8 @@ export function QueueView() {
         </>}
       </div>
       {st.sel.size > 0 && <SelectionBar count={st.sel.size} actions={[
-        { label: 'Top', title: 'Run first', run: () => move(selected(), 'top') }, { label: 'Up', run: () => move(selected(), 'up') },
-        { label: 'Down', run: () => move(selected(), 'down') }, { label: 'Bottom', title: 'Run last', run: () => move(selected(), 'bottom') },
+        ...(runsQueue() ? [{ label: 'Top', title: 'Run first', run: () => move(selected(), 'top') }, { label: 'Up', run: () => move(selected(), 'up') },
+          { label: 'Down', run: () => move(selected(), 'down') }, { label: 'Bottom', title: 'Run last', run: () => move(selected(), 'bottom') }] : []),
         ...(st.sel.size > 1 ? [{ label: 'New task...', run: () => session().set({ gen: { task: selected()[0], tasks: selected() } }) }] : []),
         ...jobEntries(selected()), { label: 'Cancel', danger: true, run: () => cancel(selected()) },
         { label: 'Clear selection', run: () => useSel.setState({ sel: new Set() }) }]} />}

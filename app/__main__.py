@@ -30,6 +30,7 @@ def main(argv=None):
     sub.add_parser("reparse")
     pw = sub.add_parser("password", help="remove the page's password (forgotten): the page asks for a new one")
     pw.add_argument("--clear", action="store_true", required=True)
+    sub.add_parser("protected", help="says whether root has a password: protected, or open")
     k = sub.add_parser("canvas-check")
     k.add_argument("--limit", type=int, default=0, help="only the newest N images")
     a = ap.parse_args(argv)
@@ -56,6 +57,9 @@ def main(argv=None):
     elif cmd == "password":
         from .access import forget
         forget()
+    elif cmd == "protected":
+        from .access import protected
+        print("protected" if protected() else "open")
     elif cmd == "reparse":
         from .reindex import reparse_all
         reparse_all()

@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 import json
+import time
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
@@ -246,9 +247,16 @@ def comfy_status():
                 "finished_now": 0, "failed_24h": 0, "task": None, "live": None}
     if r["finished_now"] and not jobs.state["running"]:
         jobs.start(jobs.after_scan(), context.settings, auto=True)
+    w = users.current()
+    if w and not w.root:  # a user: their own space's jobs, and nothing of anyone else's (not even that the engine is busy)
+        P = w.profile["id"]
+        n = dict(c.execute("SELECT state, COUNT(*) FROM queue WHERE profile = ? AND state IN ('waiting', 'running') GROUP BY state", (P,)).fetchall())
+        failed = c.execute("SELECT COUNT(*) FROM queue WHERE profile = ? AND state = 'failed' AND finished_at > ?", (P, time.time() - 86400)).fetchone()[0]
+        r = {**r, "running": n.get("running", 0), "pending": n.get("waiting", 0), "ours": n.get("running", 0) + n.get("waiting", 0), "failed_24h": failed,
+             "running_id": r["running_id"] if n.get("running") else None}
     shown = (task.get("task") or {}).get("prompt_id") or r["running_id"]
-    if shown and not users.sees_job(c, shown):  # another space's job: that it runs, and nothing of it
-        return {"ok": True, "error": None, "url": client.url, **r, "running_id": None, "task": None, "live": None, "elsewhere": bool(r["running"])}
+    if shown and not users.sees_job(c, shown):  # another space's job: nothing of it
+        return {"ok": True, "error": None, "url": client.url, **r, "running_id": None, "task": None, "live": None}
     return {"ok": True, "error": None, "url": client.url, **r, **task}
 
 

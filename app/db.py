@@ -75,11 +75,12 @@ CREATE TABLE IF NOT EXISTS image_labels (   -- unused since migration 13: an ima
 );
 CREATE INDEX IF NOT EXISTS ix_prompts_alias ON prompts(profile, alias);
 
-CREATE TABLE IF NOT EXISTS aliases (   -- short names for models, LoRAs, VAEs, text encoders
+CREATE TABLE IF NOT EXISTS aliases (   -- short names for models, LoRAs, VAEs, text encoders: each user's own
   kind  TEXT NOT NULL,                 -- model | lora | vae | text_encoder
   name  TEXT NOT NULL,                 -- file name without extension
-  alias TEXT NOT NULL,
-  PRIMARY KEY (kind, name)
+  alias TEXT NOT NULL,                 -- '': this user uses no short name for it
+  user  INTEGER NOT NULL DEFAULT 0,    -- whose (users.id); 0: what everyone starts with
+  PRIMARY KEY (kind, name, user)
 );
 
 CREATE TABLE IF NOT EXISTS ratings (   -- unused since migration 11: stars are per space, in attribute_values
@@ -98,11 +99,12 @@ CREATE TABLE IF NOT EXISTS scores (    -- automatic scores, by content (see scor
 );
 CREATE INDEX IF NOT EXISTS ix_scores_aes ON scores(model, aesthetic, sha256);  -- star filters: without reading the embeddings
 
-CREATE TABLE IF NOT EXISTS notes (     -- a few words of your own about a model, LoRA, VAE, text encoder or prompt
+CREATE TABLE IF NOT EXISTS notes (     -- a few words of your own about a model, LoRA, VAE, text encoder or prompt: each user's own
   kind TEXT NOT NULL,                  -- model | lora | vae | text_encoder | prompt
   name TEXT NOT NULL,                  -- file name without extension, or the prompt hash
-  note TEXT NOT NULL,
-  PRIMARY KEY (kind, name)
+  note TEXT NOT NULL,                  -- '': this user has none
+  user INTEGER NOT NULL DEFAULT 0,     -- whose (users.id); 0: what everyone starts with
+  PRIMARY KEY (kind, name, user)
 );
 
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
@@ -512,6 +514,17 @@ def _m19_indexes(c: sqlite3.Connection) -> None:
     run(c, MORE_INDEXES)
 
 
+def _m20_names_per_user(c: sqlite3.Connection) -> None:
+    """Short names and notes belong to each user. What there was stays as what everyone starts with (user 0)."""
+    for table, col in (("aliases", "alias"), ("notes", "note")):
+        if "user" in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
+            continue
+        c.execute(f"ALTER TABLE {table} RENAME TO {table}_old")
+        c.execute(next(x for x in statements(SCHEMA) if f"CREATE TABLE IF NOT EXISTS {table} " in x))
+        c.execute(f"INSERT INTO {table} (kind, name, {col}, user) SELECT kind, name, {col}, 0 FROM {table}_old")
+        c.execute(f"DROP TABLE {table}_old")
+
+
 def _m18_signed_out(c: sqlite3.Connection) -> None:
     """Sessions ended by signing out (users.py)."""
     run(c, SIGNED_OUT)
@@ -520,7 +533,7 @@ def _m18_signed_out(c: sqlite3.Connection) -> None:
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
               _m13_collections, _m14_attribute_off, _m15_notifications,
-              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes]
+              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:
@@ -637,20 +650,44 @@ def remember_prompt(c: sqlite3.Connection, meta: dict | None, profile: int | Non
                   (users.profile_id() if profile is None else profile, meta["prompt_hash"], meta["positive"], meta.get("negative"), time.time()))
 
 
+def _me() -> int:
+    """Whose names and notes: the request's user (0, everyone's, when there is none)."""
+    from . import users
+    w = users.current()
+    return w.user["id"] if w else 0
+
+
+def _own(c: sqlite3.Connection, table: str, col: str) -> dict[tuple[str, str], str]:
+    """A user's own, over what everyone starts with; one they emptied is none for them."""
+    rows = c.execute(f"SELECT kind, name, {col} AS v FROM {table} WHERE user IN (0, ?) ORDER BY user", (_me(),))
+    return {k: v for k, v in {(r["kind"], r["name"]): r["v"] for r in rows}.items() if v}
+
+
+def _set_own(c: sqlite3.Connection, table: str, col: str, kind: str, name: str, value: str) -> None:
+    me = _me()
+    if value or (me and c.execute(f"SELECT 1 FROM {table} WHERE kind = ? AND name = ? AND user = 0", (kind, name)).fetchone()):
+        c.execute(f"INSERT INTO {table} (kind, name, {col}, user) VALUES (?, ?, ?, ?) ON CONFLICT (kind, name, user) DO UPDATE SET {col} = excluded.{col}",
+                  (kind, name, value, me))  # '' over a starting value: none for this user
+    else:
+        c.execute(f"DELETE FROM {table} WHERE kind = ? AND name = ? AND user = ?", (kind, name, me))
+    c.commit()
+
+
 def aliases(c: sqlite3.Connection) -> dict[tuple[str, str], str]:
-    return {(r["kind"], r["name"]): r["alias"] for r in c.execute("SELECT kind,name,alias FROM aliases")}
+    """The short names the request's user gave models and LoRAs."""
+    return _own(c, "aliases", "alias")
+
+
+def set_alias(c: sqlite3.Connection, kind: str, name: str, alias: str) -> None:
+    _set_own(c, "aliases", "alias", kind, name, alias.strip())
 
 
 def notes(c: sqlite3.Connection) -> dict[tuple[str, str], str]:
-    return {(r["kind"], r["name"]): r["note"] for r in c.execute("SELECT kind,name,note FROM notes")}
+    return _own(c, "notes", "note")
 
 
 def set_note(c: sqlite3.Connection, kind: str, name: str, note: str) -> None:
-    if note.strip():
-        c.execute("INSERT INTO notes(kind,name,note) VALUES (?,?,?) ON CONFLICT(kind,name) DO UPDATE SET note=excluded.note", (kind, name, note.strip()))
-    else:
-        c.execute("DELETE FROM notes WHERE kind=? AND name=?", (kind, name))
-    c.commit()
+    _set_own(c, "notes", "note", kind, name, note.strip())
 
 
 def know_prompts(c: sqlite3.Connection, profile: int, hashes: list[str]) -> None:
