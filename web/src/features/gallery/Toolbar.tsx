@@ -1,7 +1,7 @@
 // The gallery's toolbar: mode, group by / compare axes, the prompt navigator, the count, pages, sort, size.
 import { ActiveLabels } from '../labels/ActiveLabels';
 import { useMemo, useState } from 'react';
-import { Group, Text } from '@mantine/core';
+import { Group, Text } from '../../ui';
 import type { NavPrompt } from '../../api/types';
 import { MAX_AXES, axes as fields, axisLabel } from '../../lib/compare';
 import { shortHash } from '../../lib/format';

@@ -1,7 +1,7 @@
 // The Explore tab: models at Civitai and Hugging Face, browsed like the gallery. A site, a search and its filters
 // in the toolbar; cards with a picture (or the name, where the site has none); a card opens the model (ModelDialog).
 import { useEffect, useRef, useState } from 'react';
-import { Group, Text } from '@mantine/core';
+import { Group, Text } from '../../ui';
 import { errorText } from '../../api/client';
 import { ask as confirm, Button, Dropdown, Notice, Segmented, Tag, TextField, Toggle, ToolbarField, toast, usePhone } from '../../ui';
 import { TabView } from '../../ui/templates';

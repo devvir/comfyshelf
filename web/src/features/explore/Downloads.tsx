@@ -1,5 +1,5 @@
 // The downloads on their way (and the last ones done), behind a button in the Explorer's toolbar.
-import { Text } from '@mantine/core';
+import { Text } from '../../ui';
 import { errorText } from '../../api/client';
 import { Icon, IconButton, PopoverButton, ProgressBar, toast } from '../../ui';
 import { cancelDownload, size, type Download } from './api';

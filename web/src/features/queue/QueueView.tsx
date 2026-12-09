@@ -1,8 +1,8 @@
 // The Queue tab: ComfyUI's queue, whoever queued the jobs. Select like files, move (buttons, menu, drag),
 // cancel, filter, group, remove duplicates; when each job should start; the finished ones below.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Group, Text } from '@mantine/core';
-import { useDebouncedCallback } from '@mantine/hooks';
+import { Group, Text } from '../../ui';
+import { useDebouncedCallback } from '../../ui';
 import { create } from 'zustand';
 import { client, ok } from '../../api/client';
 import { queryClient, refresh, useQueue, useStatus } from '../../api/queries';

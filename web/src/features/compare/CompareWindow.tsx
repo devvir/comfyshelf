@@ -2,7 +2,7 @@
 // differs between them is listed. Opened from an image's menu or the selection bar; with one image, it starts by
 // picking the other: the same prompt's images first, or what the gallery shows.
 import { useState } from 'react';
-import { Group } from '@mantine/core';
+import { Group } from '../../ui';
 import { useImages } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { useSession } from '../../store/session';

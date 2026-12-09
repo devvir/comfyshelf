@@ -1,7 +1,7 @@
 // Settings > Access: your password, how far the page reaches (root), the guest (root), signing out.
 // Settings > Users (root): the people who may sign in and the shared spaces they may use.
 import { useState } from 'react';
-import { Group, Stack, Text } from '@mantine/core';
+import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import { queryClient, useBuild, usePrefs } from '../../api/queries';

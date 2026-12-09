@@ -2,7 +2,7 @@
 // and in each, single attributes on or off for everyone; attributes of one's own on the built-in types. Where each shows (anyone, for themselves): the sidebar and the
 // image menu (in an order), the side panel, New task and the canvas.
 import { useState } from 'react';
-import { Group, Stack, Text } from '@mantine/core';
+import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';

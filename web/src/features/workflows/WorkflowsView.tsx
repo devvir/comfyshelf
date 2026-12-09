@@ -1,6 +1,6 @@
 // The Workflows tab: ComfyShelf's workflows per model family, what each needs that ComfyUI doesn't have
 // (download link, or pick which of your files it is), the optional LoRAs, and the families not installed.
-import { Group, Paper, Text, Title } from '@mantine/core';
+import { Group, Paper, Text, Title } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useWorkflows } from '../../api/queries';
 import type { FamilyWorkflows, ShelfWorkflow } from '../../api/types';

@@ -1,7 +1,7 @@
 // The Start tab: where a first visit lands. Make an image from a prompt (no canvas), start from a template,
 // look at your images; or skip it all for the canvas. A short tour shows where things are.
 import { useEffect, useMemo, useState } from 'react';
-import { Group } from '@mantine/core';
+import { Group } from '../../ui';
 import { useCanvasNodes, useDownloads, useStatus } from '../../api/queries';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';

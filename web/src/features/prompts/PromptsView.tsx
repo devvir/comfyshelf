@@ -1,7 +1,7 @@
 // The Prompts tab: alias groups (each one folder), inside their category when they have one
 // ("category/name"), to open and move their prompts; then the unnamed ones.
 import { useState } from 'react';
-import { Group, Text } from '@mantine/core';
+import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, usePrompts } from '../../api/queries';
 import type { PromptRow } from '../../api/types';

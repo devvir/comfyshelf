@@ -4,7 +4,7 @@
 // step and the upscaling on top are all set here. Ctrl+click in the menu queues at once (Shift+click: at
 // the top), unless ComfyUI lacks something: then the window opens to say what, with links.
 import { useEffect, useRef, useState } from 'react';
-import { Text } from '@mantine/core';
+import { Text } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
 import { refresh, useEnhanceInfo } from '../../api/queries';
 import type { EnhanceInfo, EnhanceStep } from '../../api/types';

@@ -1,7 +1,7 @@
 // Painting a mask on a node's image (LoadImage): brush and eraser over the picture; Save makes a copy of the
 // image whose painted part is transparent (what LoadImage reads as its mask) and puts it in the node.
 import { useEffect, useRef, useState } from 'react';
-import { Group } from '@mantine/core';
+import { Group } from '../../ui';
 import { Button, Dialog, Segmented, Slider, toastError } from '../../ui';
 import { uploadFile } from './actions';
 import s from './Canvas.module.css';

@@ -2,7 +2,7 @@
 // matches otherwise. An attribute whose filter also takes ranges (a number's narrowing value: seeds) gets a field
 // for them under it.
 import { useEffect, useState } from 'react';
-import { useDebouncedCallback } from '@mantine/hooks';
+import { useDebouncedCallback } from '../../../ui';
 import { useFacetValues } from '../../../api/queries';
 import { Suggest } from '../../../ui';
 import type { FacetItem } from '../../../api/types';

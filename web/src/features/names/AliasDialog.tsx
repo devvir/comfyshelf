@@ -1,7 +1,7 @@
 // The naming window: an alias for the prompts of a selection (gallery or queue). An existing alias joins
 // that group; empty removes it.
 import { useEffect, useState } from 'react';
-import { Group, Stack, Text } from '@mantine/core';
+import { Group, Stack, Text } from '../../ui';
 import { useSession } from '../../store/session';
 import { Button, Dialog, Suggest, toast, toastError } from '../../ui';
 import { useAliasOptions } from './useAliasOptions';

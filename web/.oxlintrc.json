@@ -28,48 +28,12 @@
         "no-restricted-imports": [
           "error",
           {
-            "paths": [
+            "patterns": [
               {
-                "name": "@mantine/core",
-                "importNames": [
-                  "Accordion",
-                  "ActionIcon",
-                  "Alert",
-                  "Anchor",
-                  "Autocomplete",
-                  "Badge",
-                  "Button",
-                  "Checkbox",
-                  "Chip",
-                  "Code",
-                  "Combobox",
-                  "Drawer",
-                  "Image",
-                  "Menu",
-                  "Modal",
-                  "MultiSelect",
-                  "NumberInput",
-                  "Pagination",
-                  "Popover",
-                  "Progress",
-                  "Radio",
-                  "SegmentedControl",
-                  "Select",
-                  "Slider",
-                  "Switch",
-                  "Table",
-                  "Tabs",
-                  "TagsInput",
-                  "Textarea",
-                  "TextInput",
-                  "Tooltip",
-                  "UnstyledButton"
+                "group": [
+                  "@mantine/*"
                 ],
                 "message": "Views are built from src/ui (atoms, molecules, organisms, templates); add or extend a component there instead."
-              },
-              {
-                "name": "@mantine/notifications",
-                "message": "Use toast/toastError from src/ui."
               }
             ]
           }

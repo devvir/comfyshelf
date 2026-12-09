@@ -1,7 +1,7 @@
 // Finding a model to download: one search across the sources enabled in the settings (ComfyUI-Manager's list,
 // Hugging Face, Civitai...), what each found, and an action per model (Download, unless the caller says otherwise).
 import type { ReactNode } from 'react';
-import { useDebouncedValue } from '@mantine/hooks';
+import { useDebouncedValue } from '../../ui';
 import { useModelCatalog } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { Button, Code, Hint, Link, Notice, Table, Tag, TextField } from '../../ui';

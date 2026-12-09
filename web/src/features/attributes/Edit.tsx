@@ -6,7 +6,7 @@
 // Only the fields changed are saved, so a field where the selection differs ("Mixed") stays as each has it.
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Group, Loader } from '@mantine/core';
+import { Group, Loader } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
 import { queryClient, refresh, useFacetValues } from '../../api/queries';
 import type { Card } from '../../api/types';

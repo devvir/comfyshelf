@@ -2,7 +2,7 @@
 import { AttributeRows, JobAttributeRows } from '../attributes/Rows';
 import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
-import { Group, Text } from '@mantine/core';
+import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';

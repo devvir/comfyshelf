@@ -1,7 +1,7 @@
 // The packs that have some node types (ComfyUI-Manager's map), installed at a click: the canvas's missing nodes, a
 // queue brought in whose jobs need nodes this engine lacks.
 import { useEffect, useState } from 'react';
-import { Group } from '@mantine/core';
+import { Group } from '../../ui';
 import { client, ok } from '../../api/client';
 import { queryClient, useBuild } from '../../api/queries';
 import { ask, Button, Check, ExpandButton, Hint, Link, Notice, ProgressBar, Table, toast, toastError } from '../../ui';

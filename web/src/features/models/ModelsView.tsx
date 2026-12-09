@@ -1,6 +1,6 @@
 // The Models tab: denoisers and LoRAs by family, VAEs and text encoders; short names (used in folder names),
 // notes, and which family a file is.
-import { Text } from '@mantine/core';
+import { Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useModels } from '../../api/queries';
 import type { ModelFile } from '../../api/types';

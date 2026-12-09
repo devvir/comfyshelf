@@ -2,7 +2,7 @@
 // (found and downloaded into your models folder), ComfyUI's release; changes are applied by rebuilding the engine.
 // Import brings in a ComfyUI install (models, images, workflows, inputs, node packs): the builder runs ./shelf import.
 import { useEffect, useState } from 'react';
-import { Group } from '@mantine/core';
+import { Group } from '../../ui';
 import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, TabView, Table, Tag, TextBlock, TextField } from '../../ui';

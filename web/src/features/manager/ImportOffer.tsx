@@ -1,7 +1,7 @@
 // The first visits: a ComfyUI install found on this machine, and whether to bring it in (once answered, not again;
 // Tools > Import does it any time).
 import { useEffect, useState } from 'react';
-import { Group } from '@mantine/core';
+import { Group } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';

@@ -1,7 +1,7 @@
 // Bringing in another ComfyUI's queue (Tools > Import): what waits there, in its own queue or its Queue Manager's,
 // put in ComfyShelf's queue in its order.
 import { useState } from 'react';
-import { Group } from '@mantine/core';
+import { Group } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import type { components } from '../../api/schema';

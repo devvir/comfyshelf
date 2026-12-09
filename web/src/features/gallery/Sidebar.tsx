@@ -1,7 +1,7 @@
 // The sidebar: the search, then each attribute's filter, in the order Settings gives them (app/attributes): its
 // look is its type's, or its module's own (features/attributes).
 import { useEffect, useMemo, useState } from 'react';
-import { useDebouncedCallback } from '@mantine/hooks';
+import { useDebouncedCallback } from '../../ui';
 import { useFacets } from '../../api/queries';
 import { filterQuery, useUi } from '../../store/ui';
 import { TextField, toast } from '../../ui';

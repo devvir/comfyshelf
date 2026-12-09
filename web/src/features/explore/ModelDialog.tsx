@@ -4,7 +4,7 @@
 // from it, or its workflow on the canvas (the whole one where the site or the file kept it, else a plain one
 // made from the prompt and settings).
 import { useEffect, useState } from 'react';
-import { Group, Text } from '@mantine/core';
+import { Group, Text } from '../../ui';
 import { errorText } from '../../api/client';
 import { Button, CopyWords, Dialog, Dropdown, Hint, Lightbox, Link, Notice, ProgressBar, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
 import { count, download, fillFrom, openInCanvas, size, useExamples, useModel, type Card, type Download, type ModelFile, type Picture, type Version } from './api';

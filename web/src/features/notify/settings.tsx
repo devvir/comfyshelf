@@ -1,7 +1,7 @@
 // Settings > App and notifications: installing the app on this device, notifications on this device, what each
 // user is told about, their devices, and root's switch for push services (app/notify.py).
 import { useEffect, useState } from 'react';
-import { Group, Text } from '@mantine/core';
+import { Group, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import { queryClient, usePrefs } from '../../api/queries';

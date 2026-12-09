@@ -3,7 +3,7 @@
 // server decides (app/access.py, app/users.py); a "sign in" answer to any request brings the sign-in back.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Group } from '@mantine/core';
+import { Group } from '../../ui';
 import { client, errorText, ok, signedOut } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import { Button, Hint, TextField } from '../../ui';

@@ -5,8 +5,8 @@
 // have in common, or "Varies"; only what you change goes to all, the rest stays each one's own. A prompt field that
 // varies takes text before or after each one's own (Prepend, Append). Jobs several images would make count once.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Group, Stack, Text } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
+import { Group, Stack, Text } from '../../ui';
+import { useDebouncedValue } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import { refresh, useGenTemplate, usePref, useWorkflowFiles } from '../../api/queries';
