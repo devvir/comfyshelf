@@ -1,5 +1,5 @@
 // One image in the gallery: the picture (its own aspect), stars (yours, else predicted, outlined), and its settings.
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { num, stars } from '../../lib/format';
 import { onCards, shownIn } from '../attributes/api';
@@ -24,10 +24,17 @@ function Making({ id }: { id: string }) {
 export const Card = memo(function Card({ it, i, current, picked, tag }: { it: CardT; i: number; current: boolean; picked: boolean; tag?: string }) {
   const [loaded, setLoaded] = useState(false);
   const gone = useSession(x => x.stale.has(it.id));  // changed out of the filters: stays, dimmed, until the next refresh
+  const first = useSession(x => i === 0 && x.current == null);  // no current card yet: Tab reaches the first one
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {  // the keyboard's focus follows the current card while it is among the cards
+    if (current && el.current && el.current !== document.activeElement && document.activeElement?.closest('[data-i]')) el.current.focus({ preventScroll: true });
+  }, [current]);
   const loras = it.loras.map(l => l.alias || l.name).join('+');
   const extra = onCards().filter(a => it.attrs?.[a.id]).map(a => `${a.label}: ${textOf(a, it.attrs![a.id].value)}`).join(' · ');
   return (
-    <div className={s.card} data-i={i} data-making={it.making || undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
+    <div ref={el} className={s.card} role="option" aria-selected={picked} tabIndex={current || first ? 0 : -1}
+      aria-label={`Image ${it.prompt_alias || '#' + (it.prompt_hash || '').slice(0, 8)}, ${it.model_alias || it.model || 'no metadata'}, seed ${num(it.seed)}`}
+      data-i={i} data-making={it.making || undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
       style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
       {it.making ? <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {shownIn('stars', 'card') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}

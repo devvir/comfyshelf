@@ -19,6 +19,19 @@ test('a card opens in the side panel', async ({ page }) => {
   await expect(panel.getByText(/sgm_uniform/).first()).toBeVisible();
 });
 
+test('the cards are reached with the keyboard alone: focus on one, the arrows move it, Enter opens it', async ({ page }) => {
+  const list = page.getByRole('listbox', { name: 'Images' });
+  await expect(list.getByRole('option')).toHaveCount(28);
+  await cards(page).first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(cards(page).nth(1)).toBeFocused();
+  await expect(cards(page).nth(1)).toHaveAttribute('data-current', 'true');
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(list.locator('[aria-selected=true]')).not.toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('complementary', { name: 'Image details' })).toBeVisible();
+});
+
 test('a filter narrows the gallery, clear brings it back; click replaces, Ctrl+click adds', async ({ page }) => {
   const side = page.getByRole('complementary').first();
   const model = side.getByLabel('Search model');
