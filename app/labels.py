@@ -185,8 +185,14 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
 def collections(c: sqlite3.Connection) -> list[dict]:
     """Every collection, as the images of the request's space have them now (their own, else their prompt's), with counts."""
     from . import users
-    return [dict(r) for r in c.execute(f"""SELECT {EFF_COLL} AS name, COUNT(*) AS n FROM images WHERE missing = 0 AND profile = ?
-                                           GROUP BY name ORDER BY name""", (users.profile_id(),))]
+    P = users.profile_id()
+    # counted from the collections' side (each finds its images by index); what has none is in the default one
+    named = {r["name"]: r["n"] for r in storage.listing(c, "collection", True, P)}
+    total = c.execute("SELECT COUNT(*) FROM images WHERE missing = 0 AND profile = ?", (P,)).fetchone()[0]
+    rest = total - sum(named.values())
+    if rest > 0:
+        named[DEFAULT] = named.get(DEFAULT, 0) + rest
+    return [{"name": k, "n": n} for k, n in sorted(named.items())]
 
 
 def overview(c: sqlite3.Connection, limit: int | None = 400) -> dict:

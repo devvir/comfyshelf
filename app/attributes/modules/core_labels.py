@@ -11,8 +11,11 @@ def _coll_where(attr, f):
     colls = f.picked.get(attr.key) or []
     if not colls:
         return None
-    w = "(" + " OR ".join(f"({labels.EFF_COLL} = ? OR {labels.EFF_COLL} LIKE ? || '/%')" for _ in colls) + ")"  # with what is below each
-    return w, [x for col in colls for x in (col, col)]
+    from ..storage import where_path
+    w, args = where_path("collection", True, colls)  # with what is below each; found from the collections' side (storage._having)
+    if labels.DEFAULT in colls:  # the images with no collection at all are in the default one: asked image by image
+        w = f"({w} OR {labels.EFF_COLL} = '{labels.DEFAULT}')"
+    return w, args
 
 
 def _collections(attr, c, extra):

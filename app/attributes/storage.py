@@ -92,27 +92,42 @@ def listing(c: sqlite3.Connection, attr: str, on_prompt: bool, profile: int, lim
                                            GROUP BY lower(value) ORDER BY last DESC LIMIT :n""", {"p": profile, "a": attr, "n": -1 if limit is None else limit})]
 
 
+def _having(attr: str, on_prompt: bool, cond: str, args: list) -> tuple[str, list]:
+    """SQL: the images that have a value meeting cond (over v.value), their own or else their prompt's. Read from the
+    values' side: the rows that meet it find their images by index, so the cost follows how many images match, not
+    how many there are (asked image by image, a library of 100,000 took a second per filter). CROSS JOIN: SQLite
+    keeps that order, values first."""
+    from .. import users
+    P = int(users.profile_id())
+    mine = (f"SELECT i.id FROM attribute_values v CROSS JOIN images i ON i.sha256 = v.target AND i.profile = v.profile"
+            f" WHERE v.profile = {P} AND v.attr = '{attr}' AND v.kind = 'image' AND ({cond})")
+    if not on_prompt:
+        return f"images.id IN ({mine})", list(args)
+    theirs = (f"SELECT i.id FROM attribute_values v CROSS JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile"
+              f" WHERE v.profile = {P} AND v.attr = '{attr}' AND v.kind = 'prompt' AND ({cond}) AND NOT {own(attr, 'i')}")
+    return f"images.id IN ({mine} UNION {theirs})", [*args, *args]
+
+
 def where_any(attr: str, on_prompt: bool, values: list, all_of: bool = False, numeric: bool = False) -> tuple[str, list]:
     """SQL: images with any of these values (case aside; numbers as numbers), or with all of them."""
-    if numeric:
-        a = [float(x) for x in values]
-        have = f"(SELECT COUNT(DISTINCT v.value) {effective(attr, on_prompt)} WHERE v.value IN ({','.join('?' * len(a))}))"
-    else:
-        a = [str(x).lower() for x in values]
-        have = f"(SELECT COUNT(DISTINCT lower(v.value)) {effective(attr, on_prompt)} WHERE lower(v.value) IN ({','.join('?' * len(a))}))"
-    return (f"{have} >= ?", a + [len(set(a))]) if all_of else (f"{have} >= 1", a)
+    a = list(dict.fromkeys(float(x) for x in values)) if numeric else list(dict.fromkeys(str(x).lower() for x in values))
+    col = "v.value" if numeric else "lower(v.value)"
+    if not all_of:
+        return _having(attr, on_prompt, f"{col} IN ({','.join('?' * len(a))})", a)
+    parts = [_having(attr, on_prompt, f"{col} = ?", [x]) for x in a]  # each value in turn: an image in every one of them
+    return " AND ".join(f"({sql})" for sql, _ in parts), [x for _, args in parts for x in args]
 
 
 def where_path(attr: str, on_prompt: bool, values: list) -> tuple[str, list]:
     """SQL: images whose value is one of these folders, or below one."""
     parts = " OR ".join("(v.value = ? OR v.value LIKE ? || '/%')" for _ in values)
-    return f"EXISTS (SELECT 1 {effective(attr, on_prompt)} WHERE {parts})", [x for p in values for x in (p, p)]
+    return _having(attr, on_prompt, parts, [x for p in values for x in (p, p)])
 
 
 def where_ranges(attr: str, on_prompt: bool, spans: list[tuple[float, float]]) -> tuple[str, list]:
     """SQL: images with a value in one of these ranges (from, to, both included)."""
     parts = " OR ".join("v.value BETWEEN ? AND ?" for _ in spans)
-    return f"EXISTS (SELECT 1 {effective(attr, on_prompt)} WHERE {parts})", [x for r in spans for x in r]
+    return _having(attr, on_prompt, parts, [x for r in spans for x in r])
 
 
 def stored(a, clean: Callable[[object], list] | None = None, all_param: str | None = None) -> Hooks:
