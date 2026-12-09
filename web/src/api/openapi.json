@@ -16126,6 +16126,54 @@
     "summary": "File"
    }
   },
+  "/preview/{iid}": {
+   "get": {
+    "description": "The image at a small screen's size (thumbs.PREVIEW), for a phone: a fraction of the file. The file itself: /file.",
+    "operationId": "preview_preview__iid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "v",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "V",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Preview"
+   }
+  },
   "/thumb/{iid}": {
    "get": {
     "operationId": "thumb_thumb__iid__get",
