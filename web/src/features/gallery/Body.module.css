@@ -7,12 +7,17 @@
   position: sticky; top: var(--toolbar-h, 0px); z-index: 1; padding: 6px; text-align: left;
   background: var(--mantine-color-body); font: 600 12px var(--cs-mono); color: var(--cs-acc);
 }
-.matrix td { vertical-align: top; padding: 10px 4px; }
+.matrix td { vertical-align: top; padding: 0; }
 .matrix th.r { position: sticky; left: -16px; vertical-align: top; padding-top: 16px; min-width: 180px; max-width: 240px; white-space: normal; overflow-wrap: anywhere; }
 /* one row per value: a line, and every other row a shade lighter, so each starts clearly */
 .matrix tbody tr > * { border-top: 1px solid #232832; }
 .matrix tbody tr:nth-child(odd) > td, .matrix tbody tr:nth-child(odd) > th.r { background: #12161c; }
-.cell { display: grid; gap: 6px; width: var(--thumb); }
+/* A cell far from the screen is not laid out or painted (a table of a thousand images scrolls like a short one). The
+ * cell keeps the padding, so a card's selection ring is inside what is painted; its glow where the browser allows. */
+.cell {
+  display: grid; gap: 6px; width: var(--thumb); padding: 10px 4px; box-sizing: content-box;
+  content-visibility: auto; contain-intrinsic-size: auto var(--thumb) auto 320px; overflow-clip-margin: 24px;
+}
 /* a phone: each row's name on a line of its own above the row, kept in view while the row is scrolled sideways */
 .matrix tr.named > th { position: static; padding: 12px 0 2px; background: none; white-space: normal; }
 .matrix tr.named > th > span { position: sticky; left: 0; display: inline-block; max-width: calc(100vw - 32px); overflow-wrap: anywhere; }
