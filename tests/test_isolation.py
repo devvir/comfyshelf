@@ -1,0 +1,185 @@
+"""Nothing of one space reaches another by an id, a file name or a count: the boundaries the second review crossed,
+each kept closed here. root (with a password), alice and bob with a space each, and the guest."""
+import pytest
+from fastapi.testclient import TestClient
+
+from app import access, db, prefs, users
+from tests.conftest import TMP
+from tests.samples import graph, write_png
+
+
+@pytest.fixture(scope="module")
+def world(tmp_path_factory):
+    import app.web as web
+    from app import comfy, context
+    from tests.fake_comfy import FakeComfy
+    mp = pytest.MonkeyPatch()
+    mp.setattr("app.routes.access._slow", lambda: None)
+    mp.setattr("app.manager.set_remote", lambda on: None)  # no builder here to open the page to other devices
+    mp.setattr("app.manager.remote", lambda: {"on": True, "address": "http://x"})
+    db._local.__dict__.clear()
+    db.init(context.settings.db_path)
+    prefs.forget()
+    for k, v in (("library.scan.min_age", 0), ("library.scan.every_minutes", 0), ("gallery.scores.on", False)):
+        prefs.put(k, v)
+    c = db.connect()
+    for t in ("users", "profiles", "user_profiles", "queue", "submissions", "images", "attribute_values", "engine_files", "auto"):
+        c.execute(f"DELETE FROM {t}")
+    c.commit()
+    access.setup()
+    out = TMP / "images"
+    fc = FakeComfy(out / ".staging", run_seconds=0.05)
+    fc.paused = True
+    srv = fc.serve()
+    was = context.comfy_client
+    context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    clients = []
+
+    def client():
+        x = TestClient(web.app)
+        x.__enter__()
+        clients.append(x)
+        return x
+
+    root = client()
+    assert root.put("/api/access/password", json={"password": "r00t-passw"}).status_code == 200
+
+    def user(name):
+        made = root.post("/api/users", json={"name": name}).json()
+        x = client()
+        assert x.post("/api/access/sign-in", json={"name": name, "password": made["password"]}).status_code == 200
+        assert x.put("/api/access/password", json={"password": name + "-password"}).status_code == 200
+        return x
+
+    alice, bob = user("alice"), user("bob")
+    assert root.put("/api/access/reach", json={"level": "everywhere"}).status_code == 200
+    root.put("/api/prefs", json={"key": "access.guest.on", "value": True})
+    guest = client()
+    assert guest.post("/api/access/sign-in/guest").status_code == 200
+    for who, seed in (("alice", 1), ("bob", 2), ("root", 3)):
+        write_png(out / f":{who}:" / f"{who}.png", graph(seed=seed, scene=f"{who} secret scene"), label=who)
+    root.post("/api/jobs/scan")
+    import time
+    for _ in range(200):
+        if not root.get("/api/jobs").json()["running"]:
+            break
+        time.sleep(0.05)
+    img = {n: x.get("/api/images", params={"limit": 5}).json()["items"][0] for n, x in (("alice", alice), ("bob", bob), ("root", root))}
+    try:
+        yield {"root": root, "alice": alice, "bob": bob, "guest": guest, "img": img, "out": out, "fc": fc}
+    finally:
+        for x in clients:
+            x.__exit__(None, None, None)
+        srv.shutdown()
+        context.comfy_client = was
+        c = db.connect()
+        for t in ("users", "profiles", "user_profiles", "queue", "submissions", "engine_files"):
+            c.execute(f"DELETE FROM {t}")
+        c.commit()
+        access.setup()
+        access.forget()
+        prefs.put("access.guest.on", None)
+        prefs.put("access.where.level", None)
+        access.leave_open()
+        mp.undo()
+
+
+def _as(client):
+    from contextlib import contextmanager
+
+    @contextmanager
+    def cm():
+        t = users.who.set(access.resolve(client.cookies.get(access.COOKIE)))
+        try:
+            yield
+        finally:
+            users.who.reset(t)
+    return cm()
+
+
+def _load(name):
+    from app import canvas, context
+    defs = context.comfy_client.object_info()
+    job = {"1": {"class_type": "LoadImage", "inputs": {"image": name}}, "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "x"}}}
+    return canvas.to_workflow(job, defs.get)
+
+
+def test_a_canvas_job_loads_only_files_its_own_space_put_there(world):
+    png = (world["out"] / ":alice:" / "alice.png").read_bytes()
+    assert world["alice"].post("/api/canvas/upload", params={"name": "alice-face.png"}, content=png, headers={"content-type": "image/png"}).status_code == 200
+    for other in (world["bob"], world["guest"]):
+        r = other.post("/api/canvas/run", json={"workflow": _load("alice-face.png")})
+        assert r.status_code == 422 and "not in your space" in r.json()["detail"], r.text
+        assert other.post("/api/canvas/run", json={"workflow": _load("../output/:alice:/alice.png [output]")}).status_code == 422
+    assert world["alice"].post("/api/canvas/run", json={"workflow": _load("alice-face.png")}).status_code == 200  # her own
+    assert world["root"].post("/api/canvas/run", json={"workflow": _load("alice-face.png")}).status_code == 200   # root: any
+
+
+def test_no_path_climbs_out_of_a_space_s_outputs(world):
+    from app.routes import canvas as routes
+    staged = world["out"] / ".staging" / ":alice:"
+    staged.mkdir(parents=True, exist_ok=True)
+    (staged / "cs-9_00001_.png").write_bytes((world["out"] / ":alice:" / "alice.png").read_bytes())
+    for sub in (":alice:", ":bob:/../:alice:", ":bob:/..", "..\\:alice:"):
+        assert world["bob"].get("/api/canvas/view", params={"filename": "cs-9_00001_.png", "type": "output", "subfolder": sub}).status_code == 404, sub
+    with _as(world["bob"]):
+        assert not routes._may_view("alice-face.png [input]", "output", ":bob:")
+        assert not routes._may_view("../x.png", "output", ":bob:")
+
+
+def test_roots_saved_workflows_are_roots_alone(world):
+    from app import context, shelf
+    folder = TMP / "wf-isolation" / "workflows"
+    (folder / "shelf").mkdir(parents=True, exist_ok=True)
+    import json
+    (folder / "root-private.json").write_text(json.dumps(graph(seed=9, scene="ROOT PRIVATE PROMPT")))
+    was = context.shelf
+    context.shelf = shelf.Shelf(folder / "shelf")
+    try:
+        assert [f["path"] for f in world["root"].get("/api/workflows/files").json()] == ["root-private.json"]
+        for other in (world["bob"], world["guest"]):
+            assert other.get("/api/workflows/files").json() == []
+        t = world["bob"].get("/api/gen/template", params={"image": world["img"]["bob"]["id"], "workflow": "file:root-private.json"}).json()
+        assert "file:root-private.json" not in [w["name"] for w in t["workflows"]] and "ROOT PRIVATE" not in str(t)
+    finally:
+        context.shelf = was
+
+
+def test_a_rating_or_an_enhancement_by_id_reaches_only_this_space(world, monkeypatch):
+    from app import auto
+    seen = []
+    monkeypatch.setattr(auto, "rated", lambda c, ids, stars, client: seen.append(list(ids)))
+    theirs = world["img"]["alice"]["id"]
+    assert world["bob"].post("/api/images/rate", json={"ids": [theirs], "stars": 1}).json()["rated"] == 0
+    assert seen == [[]]
+    sent = []
+    monkeypatch.setattr(auto, "send", lambda c, ids, client, by_hand=False: sent.append(list(ids)) or {"sent": 0})
+    world["bob"].post("/api/auto/run", json={"image_ids": [theirs]})
+    assert sent == [[]]
+
+
+def test_a_user_is_told_their_place_among_their_own_jobs_only(world):
+    from app import jobqueue
+    for who in ("root", "alice", "alice", "bob"):
+        with _as(world[who]):
+            jobqueue.add(db.connect(), graph(seed=100 + len(who)))
+    q = world["bob"].get("/api/queue").json()
+    assert [(j["number"], j["pos"]) for j in q["pending"]] == [(1, 1)] and q["paused"] is False and q["total"] == 1
+    assert world["root"].get("/api/queue").json()["total"] >= 4
+    world["root"].post("/api/queue/clear")
+
+
+def test_counts_and_names_cover_one_space(world):
+    assert world["bob"].get("/api/auto/preview").json()["of"] == 1                     # bob has one image
+    assert world["bob"].get("/api/jobs").json()["result"] is None                      # the scan's totals count every space
+    assert world["root"].get("/api/jobs").json()["result"] is not None
+    hash_ = world["img"]["alice"]["prompt_hash"]
+    world["bob"].put(f"/api/prompts/{hash_}", json={"alias": "stolen"})                # a prompt bob only knows the hash of
+    assert "alice secret scene" not in world["bob"].get("/api/prompts").text
+
+
+def test_the_session_cookie_stays_secure_over_https(world):
+    import app.web as web
+    with TestClient(web.app) as g:
+        r = g.post("/api/access/sign-in/guest", headers={"x-forwarded-proto": "https"})
+        assert "secure" in r.headers["set-cookie"].lower()
