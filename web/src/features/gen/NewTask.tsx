@@ -6,75 +6,27 @@
 // varies takes text before or after each one's own (Prepend, Append). Jobs several images would make count once.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Stack, Text } from '../../ui';
-import { useDebouncedValue } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import { refresh, useGenTemplate, usePref, useWorkflowFiles } from '../../api/queries';
 import type { GenPlan, GenTemplate } from '../../api/types';
-import { autoOpenPreview, useSession, type GenFill, type GenSource } from '../../store/session';
+import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
 import { known } from '../attributes/api';
 import { CreateRows, fromFilters, VARIES, VARIES_TIP, type Values } from '../attributes/Create';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, askText, Button, Clickable, ComfySelect, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, type Seeds, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
+  ask, askText, Button, Clickable, ComfySelect, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { shortName } from '../../lib/format';
 import { usePreviewUrl } from '../preview/LivePreview';
+import { carry, filled, formFrom, lorasOut, sameLoras, type Form } from './form';
+import { usePlan } from './usePlan';
 
-interface Form {
-  prompt: { positive: string; g: string; l: string; negative: string };
-  size: [number, number];
-  settings: Record<string, any>;  // batch: only the ones set for all
-  loras: Lora[];                  // the workflow's LoRAs as they will be (a batch: those added to each image's own, or in their place)
-  lorasMode: 'own' | 'add' | 'set';  // a batch: each image's own LoRAs, these added to them, or these for all
-  seeds: Seeds;
-}
-type Lora = { name: string; strength: number; clip: number | null };
-const sameLoras = (a: Lora[], b: Lora[]) => a.length === b.length && a.every((l, i) => l.name === b[i].name && l.strength === b[i].strength && (l.clip ?? null) === (b[i].clip ?? null));
-/** The list as the server takes it: rows still without a LoRA left out; no clip strength where the workflow has no place for one. */
-const lorasOut = (ls: Lora[], clip: boolean) => ls.filter(l => l.name).map(l => ({ name: l.name, strength: l.strength, clip: clip ? l.clip : null }));
 const wfLabel = (w: { name: string; error: string | null }) => w.name === 'own' ? "This image's" : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
   : w.name + (w.error ? ` (${w.error})` : '');
-
-function formFrom(t: GenTemplate, seeds: Seeds): Form {
-  return { prompt: { positive: t.prompt.positive, g: t.prompt.g, l: t.prompt.l, negative: t.prompt.negative }, size: [t.size[0], t.size[1]],
-    settings: Object.fromEntries(t.settings.map(x => [x.key, x.value])), loras: t.loras.map(l => ({ ...l })), lorasMode: 'own', seeds };
-}
-
-/** What you changed by hand stays, whatever the model or workflow (the LoRAs too); within a family, another model
- * also keeps the settings as they are. The rest comes from the new model and workflow (their own size, steps...). */
-function carry(t: GenTemplate, was: Form, wasFamily: string, byModel: boolean, touched: Set<string>): Form {
-  const kin = wasFamily === t.family, mine = (k: string) => touched.has(k), f = formFrom(t, was.seeds);
-  if (mine('loras')) { f.loras = was.loras; f.lorasMode = was.lorasMode; }
-  for (const x of t.settings) {
-    const v = was.settings[x.key];
-    if (!((kin && byModel) || mine('set:' + x.key)) || v === undefined || Number.isNaN(v)) continue;
-    if (x.type !== 'select' || (x.options || []).includes(v)) f.settings[x.key] = v;
-  }
-  if (mine('size') && t.resizable && was.size.every(n => n > 0)) f.size = was.size;
-  if (t.prompt.editable) {  // the typed prompt, into the new workflow's shape (one text, or G and L)
-    const p = was.prompt, text = mine('prompt:gl') ? (p.g === p.l || !p.l ? p.g : `${p.g}, ${p.l}`) : p.positive;
-    f.prompt = { positive: text, g: mine('prompt:gl') ? p.g : text, l: mine('prompt:gl') ? p.l : text, negative: p.negative };
-  }
-  return f;
-}
-
-/** The form with what came along (GenFill): only what this workflow has a place for, and only values it knows. */
-function filled(t: GenTemplate, f: Form, fill: GenFill, touched: Set<string>): Form {
-  const out = { ...f, settings: { ...f.settings } };
-  if (t.prompt.editable) out.prompt = { positive: fill.positive, g: fill.positive, l: fill.positive, negative: fill.negative ?? f.prompt.negative };
-  for (const x of t.settings) {
-    const v = fill.settings?.[x.key];
-    if (v == null || v === '' || (x.type === 'select' && !(x.options || []).includes(String(v)))) continue;
-    out.settings[x.key] = v; touched.add('set:' + x.key);
-  }
-  if (fill.size && t.resizable) { out.size = fill.size; touched.add('size'); }
-  if (fill.seed != null && t.seedable) out.seeds = { mode: 'list', count: 1, spec: String(fill.seed) };
-  return out;
-}
 
 function PlanLine({ plan, error, checking }: { plan: GenPlan | null; error: string | null; checking: boolean }) {
   if (error) return <div className="bad" title={error}>{error}</div>;
@@ -196,17 +148,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     const all = Object.entries(fromSource ?? {});
     return [Object.fromEntries(all.filter(([, v]) => v != null)), all.filter(([, v]) => v == null).map(([k]) => k)] as const;
   }, [fromSource]);
-  const [debounced] = useDebouncedValue(body, 300);
-  const [plan, setPlan] = useState<GenPlan | null>(null), [planError, setPlanError] = useState<string | null>(null), [nonce, setNonce] = useState(0);
   const blocked = !t || !!t.problem || t.missing.length > 0 || !t.comfy.ok;
-  useEffect(() => {
-    if (!debounced || blocked) { setPlan(null); return; }
-    const ctl = new AbortController();
-    setPlanError(null);
-    ok(client.POST('/api/gen/plan', { body: debounced, signal: ctl.signal })).then(setPlan).catch(e => { if (e.name !== 'AbortError') { setPlan(null); setPlanError(errorText(e)); } });
-    return () => ctl.abort();
-  }, [debounced, blocked, nonce]);
-  const checking = body !== debounced || (!!body && !plan && !planError && !blocked);
+  const { plan, planError, checking, setPlanError, again } = usePlan(body, blocked);
 
   // queueing; pressed while another model loads, it queues that one
   const [sending, setSending] = useState(false);
@@ -224,7 +167,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       toast(`${r.sent} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} skipped as duplicates.` : ''}${r.failed ? ` ${r.failed} could not be queued.` : ''}`);
       if (r.error) toast(`Queueing stopped: ${r.error}`);
       autoOpenPreview(); refresh.queue();
-      setPlan(null); setNonce(n => n + 1);  // what's new now
+      again();  // what's new now
     } catch (e) { setPlanError(errorText(e)); }
     finally { setSending(false); }
   };

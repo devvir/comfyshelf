@@ -1,0 +1,62 @@
+// The New task form's rules: what a template fills in, what stays when the model or the workflow changes, and what
+// comes along from elsewhere.
+import { describe, expect, it } from 'vitest';
+import type { GenTemplate } from '../../../api/types';
+import { carry, filled, formFrom, lorasOut, sameLoras, type Form } from '../form';
+
+const template = (over: Partial<GenTemplate> = {}): GenTemplate => ({
+  family: 'sdxl', resizable: true, seedable: true, size: [896, 1152],
+  prompt: { kind: 'text', editable: true, negative_used: true, positive: 'a cafe', g: 'a cafe', l: 'a cafe', negative: 'blurry', hash: 'h' },
+  settings: [{ key: 'steps', label: 'Steps', type: 'int', value: 8 }, { key: 'sampler', label: 'Sampler', type: 'select', value: 'lcm', options: ['lcm', 'euler'] }],
+  loras: [{ name: 'dmd2.safetensors', strength: 1, clip: null }],
+  ...over,
+} as GenTemplate);
+const seeds = { mode: 'random' as const, count: 10, spec: '1-100' };
+
+describe('the New task form', () => {
+  it('starts as the template has it', () => {
+    const f = formFrom(template(), seeds);
+    expect(f.settings).toEqual({ steps: 8, sampler: 'lcm' });
+    expect(f.loras).toEqual([{ name: 'dmd2.safetensors', strength: 1, clip: null }]);
+    expect(f.lorasMode).toBe('own');
+  });
+
+  it('keeps what was changed by hand when another workflow arrives, and takes the rest from it', () => {
+    const was: Form = { ...formFrom(template(), seeds), settings: { steps: 30, sampler: 'euler' }, size: [512, 512],
+      loras: [{ name: 'mine.safetensors', strength: 0.7, clip: 0.5 }] };
+    const next = template({ family: 'flux', size: [1024, 1024], loras: [],
+      settings: [{ key: 'steps', label: 'Steps', type: 'int', value: 20 }, { key: 'sampler', label: 'Sampler', type: 'select', value: 'euler', options: ['euler'] }] } as Partial<GenTemplate>);
+    const untouched = carry(next, was, 'sdxl', true, new Set());
+    expect(untouched.settings).toEqual({ steps: 20, sampler: 'euler' });  // another family: its own
+    expect(untouched.size).toEqual([1024, 1024]);
+    expect(untouched.loras).toEqual([]);
+    const touched = carry(next, was, 'sdxl', true, new Set(['set:steps', 'size', 'loras']));
+    expect(touched.settings.steps).toBe(30);
+    expect(touched.size).toEqual([512, 512]);
+    expect(touched.loras).toEqual(was.loras);
+  });
+
+  it('keeps the settings for another model of the same family, but not a choice the new workflow lacks', () => {
+    const was: Form = { ...formFrom(template(), seeds), settings: { steps: 12, sampler: 'lcm' } };
+    const next = template({ settings: [{ key: 'steps', label: 'Steps', type: 'int', value: 20 }, { key: 'sampler', label: 'Sampler', type: 'select', value: 'euler', options: ['euler'] }] } as Partial<GenTemplate>);
+    expect(carry(next, was, 'sdxl', true, new Set()).settings).toEqual({ steps: 12, sampler: 'euler' });
+  });
+
+  it('takes what came along only where the workflow has a place for it', () => {
+    const t = template({ resizable: false } as Partial<GenTemplate>), touched = new Set<string>();
+    const f = filled(t, formFrom(t, seeds), { positive: 'a park', settings: { steps: 25, sampler: 'unknown', cfg: 7 }, size: [640, 640], seed: 42 }, touched);
+    expect(f.prompt.positive).toBe('a park');
+    expect(f.settings).toEqual({ steps: 25, sampler: 'lcm' });  // a sampler this workflow does not offer is left; cfg has no place
+    expect(f.size).toEqual([896, 1152]);
+    expect(f.seeds).toEqual({ mode: 'list', count: 1, spec: '42' });
+    expect([...touched]).toEqual(['set:steps']);
+  });
+
+  it('sends LoRAs without unfinished rows, and a clip strength only where the workflow has one', () => {
+    const ls = [{ name: 'a', strength: 1, clip: 0.5 }, { name: '', strength: 1, clip: 1 }];
+    expect(lorasOut(ls, true)).toEqual([{ name: 'a', strength: 1, clip: 0.5 }]);
+    expect(lorasOut(ls, false)).toEqual([{ name: 'a', strength: 1, clip: null }]);
+    expect(sameLoras([{ name: 'a', strength: 1, clip: null }], [{ name: 'a', strength: 1, clip: null }])).toBe(true);
+    expect(sameLoras([{ name: 'a', strength: 0.9, clip: null }], [{ name: 'a', strength: 1, clip: null }])).toBe(false);
+  });
+});
