@@ -6,15 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import auto, context, db, events, jobqueue, jobs, notify, prefs, scores, thumbs, workers
-from . import routes
-
-events.load()  # what reacts to what happens: app/listeners/, each a file of its own
-
-workers.register(context.monitor, jobs.periodic(context.settings), scores.worker(context.settings),
-                 auto.worker(lambda: context.comfy_client),
-                 workers.Loop("queue", 0.5, lambda: jobqueue.tick(db.connect(), context.comfy_client)),  # the engine fed the next job
-                 thumbs.worker(context.settings), notify.worker())
+from . import background, db, events, routes, workers
 
 
 @asynccontextmanager
@@ -24,9 +16,6 @@ async def lifespan(_app):
     workers.stop_all()
 
 
-prefs.on(("gallery.scores.on", "gallery.scores.threads"), lambda _: workers.get("scores").restart())
-app = FastAPI(title="ComfyShelf", lifespan=lifespan)
-@app.middleware("http")
 async def engine_page_reads(request, call_next):
     """ComfyUI's page (this machine, another port) downloads what is dragged from here onto its canvas: an image, a
     job's workflow. Only that page may read across: no other site gets Access-Control-Allow-Origin."""
@@ -40,7 +29,6 @@ async def engine_page_reads(request, call_next):
     return r
 
 
-@app.middleware("http")
 async def careful_headers(request, call_next):
     """What the browser is told about every answer: a file is what its type says (never guessed), the page is not
     shown inside another site's page, and the address of a page here is not passed on to other sites."""
@@ -51,7 +39,6 @@ async def careful_headers(request, call_next):
     return r
 
 
-@app.middleware("http")
 async def signed_in(request, call_next):
     """Who the request is from (users.py), and whether it may come from there (access.py): nothing but signing
     in without a session; nothing at all from beyond the access level."""
@@ -74,17 +61,33 @@ async def signed_in(request, call_next):
     finally:
         users.who.reset(token)
         events.origin.reset(from_page)
-@app.exception_handler(PermissionError)
+
+
 async def not_allowed(_request, e):
     """What a user may not do in this space (users.py): told plainly, not a crash."""
     from fastapi.responses import JSONResponse
     return JSONResponse({"detail": str(e)}, status_code=403)
 
 
-for r in routes.all_routers():   # every module of app/routes with a router: a new one is one new file
-    for route in r.routes:       # each route is one piece of work on the database: kept whole, or undone (db.owned)
-        if hasattr(route, "endpoint") and not inspect.iscoroutinefunction(route.endpoint):
-            work = db.owned(route.endpoint)
-            work.__signature__ = inspect.signature(route.endpoint, eval_str=True)  # its types, read where it was written
-            route.endpoint = work
-    app.include_router(r)
+def create_app() -> FastAPI:
+    """The server, put together: what reacts to events (app/listeners/), what runs in the background
+    (app/background/), what is checked on every request, and the routes (app/routes/). Each of those is a folder
+    where a new file is all it takes."""
+    events.load()
+    workers.register(*background.all_workers())
+    app = FastAPI(title="ComfyShelf", lifespan=lifespan)
+    for check in (engine_page_reads, careful_headers, signed_in):  # the last one added sees a request first
+        app.middleware("http")(check)
+    app.exception_handler(PermissionError)(not_allowed)
+    for r in routes.all_routers():
+        for route in r.routes:  # each route is one piece of work on the database: kept whole, or undone (db.owned)
+            if hasattr(route, "endpoint") and not inspect.iscoroutinefunction(route.endpoint) and not getattr(route.endpoint, "_owned", False):
+                work = db.owned(route.endpoint)
+                work.__signature__ = inspect.signature(route.endpoint, eval_str=True)  # its types, read where it was written
+                work._owned = True
+                route.endpoint = work
+        app.include_router(r)
+    return app
+
+
+app = create_app()

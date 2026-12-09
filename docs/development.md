@@ -67,6 +67,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | To add | Write |
 |---|---|
 | An API area | `app/routes/<name>.py` with `router = APIRouter(dependencies=[may.anyone])`; a route for members or root only adds `dependencies=[may.member]` or `[may.root]` (`app/may.py`) |
+| Something that runs in the background | `app/background/<name>.py` with `worker = workers.Loop(name, seconds, fn)` (or a `Process`); it starts and stops with the server, and `/api/workers` reports it |
 | A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
 | A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
 | A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
