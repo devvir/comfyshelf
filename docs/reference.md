@@ -7,16 +7,16 @@ Everything the app does, in detail. For an overview, see the [README](../README.
 ComfyUI writes the settings of every image into the image's file. ComfyShelf reads them when it scans the output
 folder, so each image can be found by its model, LoRAs, seed, steps, CFG, sampler, scheduler and prompt.
 
-### Two views
+### Grid and Matrix
 
-- **Gallery** shows every image the filters pick, or the images of one prompt. The images can be grouped by
+- **Grid** shows every image the filters pick, or the images of one prompt. The images can be grouped by
   prompt, model, LoRA, CFG, steps, seed, sampler or scheduler.
-- **Compare** lays the images out as a table, such as models down and seeds across. Rows and columns each take up
-  to three fields. With two fields, every combination of their values is one row or column.
+- **Matrix** lays the images out in rows and columns, such as models down and seeds across. Rows and columns each
+  take up to three fields. With two fields, every combination of their values is one row or column.
 
-The navigator in the toolbar steps through the prompts. In Compare it lists only the prompts that have something to
-compare. Beside it are buttons to go back to all images, to copy the prompt's hash and to filter by the prompt.
-Each view remembers its own prompt, and Compare remembers the rows and columns chosen for each prompt.
+The navigator in the toolbar steps through the prompts. In the Matrix it lists only the prompts that have more than
+one value to set side by side. Beside it are buttons to go back to all images, to copy the prompt's hash and to filter by the prompt.
+Each view remembers its own prompt, and the Matrix remembers the rows and columns chosen for each prompt.
 
 ### Filters
 
@@ -45,7 +45,7 @@ named before its images exist.
 
 A prompt has a collection and tags, and every image of the prompt has them too. The collection is `default` unless
 another is given. A slash makes a folder, as in `outdoors/park`. An image can have values of its own, see
-[Image attributes](#image-attributes).
+[Attributes](#attributes).
 
 Set them in the side panel, or with **Attributes...** in the image menu or the selection bar. The sidebar lists the
 collections and the most recent tags. Picking a collection shows it and everything under it. With two or more tags
@@ -129,13 +129,13 @@ Videos and 3D files go to `videos/` and `3d/` the same way, and a shared space u
 name comes from the file's content. The model and settings are not in the path, because the filters find them.
 Changing a collection moves its images at once. A second copy of a file goes to `output/.trash/duplicates/`.
 
-## Image attributes
+## Attributes
 
 Everything an image can be filtered by is an attribute. Some come from the image's file and never change: the model,
 LoRAs, seed, steps, CFG, sampler, scheduler and prompt. Others are given by people: the collection, tags and stars.
 The app also keeps a few of its own, such as when an image was generated.
 
-**Settings > Image attributes** has three parts:
+**Settings > Attributes** has three parts:
 
 - **Modules** (root). Attributes come in modules. The built-in ones can be switched off, except those the app needs.
   A single attribute can also be switched off for everyone, while the rest of its module stays on. Its values are
@@ -145,9 +145,19 @@ The app also keeps a few of its own, such as when an image was generated.
   it a name and a type, and say whether it is set on the prompt, so that every image of the prompt has it unless the
   image has its own. A number or a rating takes a lowest and a highest value. Its name, its choices and whether it is
   set on the prompt can be changed later; its values stay. Deleting an attribute deletes every value given to it.
-- **Where each shows** (each user, for themselves). For each attribute: the sidebar, an entry of its own in the
-  image menu (both in an order you choose), the side panel and the Attributes window, New task and the canvas's
-  output node, compare and group, and cards. An attribute with its own menu entry is not in the Attributes window.
+- **Where each shows** (each user, for themselves). Drag a row to change the order. The order is the same wherever
+  attributes are listed. Each attribute can be switched on or off in these places:
+
+  | Place | Meaning |
+  |---|---|
+  | Gallery filters | A filter beside the gallery |
+  | Menu entry | An entry of its own in the image menu. The attribute is then not in the Attributes window |
+  | New task, canvas | Given before generating. Only attributes set on the prompt can be |
+  | Matrix, group | A row or column of the Matrix, and a field to group or stack by |
+  | Cards | Shown on the gallery's cards |
+
+  The side panel shows every attribute. The Auto enhance filter is placed by the app. It appears last among the
+  filters once Auto enhance has decided on at least one image.
 
 Types to define an attribute with:
 
@@ -170,13 +180,14 @@ some images different values, press Override beside the field. The field is then
 keeps its own values. An image with an override shows an Override label in the side panel. Use the prompt's removes
 the override. Other attributes belong to each image, so they have no overrides.
 
-**Queued jobs.** Attributes... in the Queue tab gives a collection and tags to the jobs' prompts. A job cannot
-override its prompt. Other attributes go with the job to the images it generates.
+**Queued jobs.** Attributes... in the Queue tab gives a collection, tags and the other attributes set on the prompt
+to the jobs' prompts. A job cannot override its prompt. An attribute that belongs to one image, such as a rating,
+is given once the image exists.
 
 A value in the side panel opens the same window for that attribute alone, and so does its own menu entry. Attributes
 are also given at creation, in New task and on the canvas. Values belong to a space, like the images.
 
-**Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Image attributes. A
+**Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Attributes. A
 module runs its own code in ComfyShelf, on the server and in the page, so install only modules from people you trust.
 Removing a module removes its attributes. Values already given to them stay, and come back if it is installed again.
 While root has no password, a page of another site cannot make changes here, so it cannot install a module either.
@@ -204,7 +215,7 @@ Swipe up and down to move through them. A pinch in, or the × that a tap shows i
 gallery at the image you were on.
 
 On a touch screen there is no Ctrl to add a filter value, so a tap adds it, and a tap on a picked value removes it.
-In Compare, each row's name sits on a line above the row, so the images keep the screen's width.
+In the Matrix, each row's name sits on a line above the row, so the images keep the screen's width.
 
 The queue shows each job's place, prompt and start time. Open a job's details for its model, settings and seed.
 Use Order to sort the list, and tap a job to move or cancel it.

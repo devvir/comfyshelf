@@ -20,8 +20,9 @@ DONE_TO = "enhanced-"  # tags saying what was done to an image (enhance.tag_of):
 
 
 def creatable() -> list:
-    """The attributes a job may carry: any people give (each user chooses which New task and the canvas show)."""
-    return [a for a in attributes.all() if a.hooks.set]
+    """The attributes a job may carry: those people give to a prompt (each user chooses which New task and the canvas
+    show). What belongs to one image (a rating of it, say) is given once the image is there to look at."""
+    return [a for a in attributes.all() if a.hooks.set and a.on_prompt]
 
 
 def clean(want: Any) -> dict:

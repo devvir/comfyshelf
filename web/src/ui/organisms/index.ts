@@ -12,3 +12,4 @@ export { Zoomable, type ZoomApi, type Beside } from './Zoomable';
 export { Lightbox } from './Lightbox';
 export { ErrorBoundary } from './ErrorBoundary';
 export { Tour, type TourStep } from './Tour';
+export { useSortable, SortHandle, type Sorting } from './Sortable';

@@ -8,8 +8,9 @@ from ._base import Out
 
 
 class AttributeShow(Out):
-    sidebar: int | None
-    menu: int | None
+    order: int  # its place in every list
+    sidebar: int | None  # that place when it is a gallery filter, else none
+    menu: int | None  # the same for an entry of its own in the image menu
     panel: bool
     card: bool
     create: bool
@@ -31,6 +32,7 @@ class Attribute(Out):
     module: str
     many: bool
     on_prompt: bool
+    fixed: bool = False      # placed by the app itself, not arranged by people
     role: str | None
     required: bool = False   # cannot be switched off on its own
     options: dict[str, Any]

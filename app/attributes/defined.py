@@ -1,4 +1,4 @@
-"""Attributes root defines in Settings (Image attributes), on the built-in types, kept in the database and loaded
+"""Attributes root defines in Settings (Attributes), on the built-in types, kept in the database and loaded
 as one more module (custom); modules switched on or off (those not required), and single attributes switched off; and where each user shows each
 attribute (Show), over its definition's defaults."""
 from __future__ import annotations
@@ -10,7 +10,7 @@ import time
 
 from . import Attribute, DefinitionError, Module, Show
 
-TABLE = """CREATE TABLE IF NOT EXISTS attribute_defs (   -- attributes root defined (Settings > Image attributes)
+TABLE = """CREATE TABLE IF NOT EXISTS attribute_defs (   -- attributes root defined (Settings > Attributes)
   id   TEXT PRIMARY KEY,
   def  TEXT NOT NULL,            -- {label, type, on_prompt, options}
   at   REAL
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS attribute_off (   -- single attributes root switched 
 CREATE TABLE IF NOT EXISTS attribute_show (   -- where a user shows an attribute, over its definition's defaults
   user INTEGER NOT NULL,
   attr TEXT NOT NULL,
-  show TEXT NOT NULL,            -- {sidebar, menu, panel, card, create, axis}
+  show TEXT NOT NULL,            -- {sidebar, menu, card, create, axis: on or off there; order: its place in every list}
   PRIMARY KEY (user, attr)
 );
 """
@@ -157,7 +157,7 @@ def shown(c: sqlite3.Connection, user: int) -> dict[str, dict]:
 
 
 def show(c: sqlite3.Connection, user: int, attr: str, values: dict) -> None:
-    keep = {k: v for k, v in values.items() if k in Show.__dataclass_fields__}
+    keep = {k: v for k, v in values.items() if k in Show.__dataclass_fields__ or k == "order"}  # order: its place in every list
     c.execute("INSERT INTO attribute_show (user, attr, show) VALUES (?, ?, ?) ON CONFLICT (user, attr) DO UPDATE SET show = excluded.show",
               (user, attr, json.dumps(keep)))
     c.commit()

@@ -460,8 +460,8 @@ test('variations stack into one card: stacked by CFG, a preview on a hold, pinne
   await expect(stacks.first()).toBeVisible();
 });
 
-test('in Compare, a field put on the grid (X or Y) leaves Stack by', async ({ page }) => {
-  await page.locator('label', { hasText: /^Compare$/ }).click();
+test('in the Matrix, a field put on the grid (X or Y) leaves Stack by', async ({ page }) => {
+  await page.locator('label', { hasText: /^Matrix$/ }).click();
   await page.getByRole('button', { name: 'none ▾' }).last().click();  // Stack by
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
@@ -478,7 +478,7 @@ test('in Compare, a field put on the grid (X or Y) leaves Stack by', async ({ pa
 test('an attribute of your own: defined in Settings, given from the image menu, filtered in the sidebar, then deleted', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await expect(settings.getByText('Generation')).toBeVisible();  // the modules, the one the app needs always on
   await settings.getByLabel("New attribute's name").fill('Style');
   await settings.getByLabel("New attribute's type").click();
@@ -508,7 +508,7 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await page.getByRole('option', { name: 'none', exact: true }).click();
 
   await page.getByRole('button', { name: 'Settings' }).click();  // switched off for everyone: gone from the menu and the sidebar
-  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await expect(settings.getByLabel('Use Collection')).toBeDisabled();  // the app needs it
   await settings.getByLabel('Use Style').click();  // checked again once the server has it
   await expect(settings.getByLabel('Use Style')).not.toBeChecked();
@@ -521,10 +521,20 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await win.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('button', { name: 'Settings' }).click();
-  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await settings.getByLabel('Use Style').click();
   await expect(settings.getByLabel('Use Style')).toBeChecked();
-  await settings.getByRole('row', { name: /Style/ }).getByRole('button', { name: 'Delete' }).click();
+  // where each shows: one order for every list, changed by dragging a row (or with the arrows on its handle)
+  await expect(settings.getByLabel('Style: New task, canvas')).toHaveCount(0);  // an image's own: not given before there is an image
+  await expect(settings.getByLabel('Tags: New task, canvas')).toBeChecked();
+  await expect(settings.locator('tr[data-sort-id="auto"]')).toHaveCount(0);  // placed by the app itself
+  const names = () => settings.locator('tr[data-sort-id]').evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.sortId));
+  const before = await names(), at = before.indexOf('style');
+  await settings.getByRole('button', { name: 'Move Style' }).focus();
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(async () => (await names()).indexOf('style')).toBe(at - 1);
+  await page.screenshot({ path: 'test-results/attributes-settings.png', fullPage: false });
+  await settings.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('dialog', { name: 'Delete Style?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(settings.getByRole('cell', { name: 'Style', exact: true })).toHaveCount(0);
 });
@@ -534,7 +544,7 @@ test('a module installed from a file: a new type with its own look, then removed
   const zip = execSync('cd ../examples/modules/palette && python3 -c "import io,zipfile,os,sys;b=io.BytesIO();z=zipfile.ZipFile(b,\'w\');[z.write(f) for f in os.listdir(\'.\')];z.close();sys.stdout.buffer.write(b.getvalue())"');
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
-  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
   await settings.getByRole('button', { name: 'Install from a file...' }).click();
   await (await chooser).setFiles({ name: 'palette.zip', mimeType: 'application/zip', buffer: zip });
@@ -555,7 +565,7 @@ test('a module installed from a file: a new type with its own look, then removed
   await expect(page.getByText('28 images')).toBeVisible();
 
   await page.getByRole('button', { name: 'Settings' }).click();
-  await settings.getByRole('tab', { name: 'Image attributes' }).click();
+  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await settings.getByRole('row', { name: /Palette/ }).getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('dialog', { name: 'Remove Palette?' }).getByRole('button', { name: 'Remove' }).click();
   await expect(settings.getByRole('cell', { name: /^Palette/ })).toHaveCount(0);

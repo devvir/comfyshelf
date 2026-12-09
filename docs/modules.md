@@ -14,7 +14,7 @@ A module is a .zip file holding one folder, or its files at the top:
 | `server.py` | The attributes (`MODULE`) and any new types (`TYPES`). Run by the server. |
 | `page.js` | Optional. How a new type, or one of the module's attributes, looks in the page. Run by the browser. |
 
-Root installs it in Settings > Image attributes, from the file or from an https link. A module with the same id is
+Root installs it in Settings > Attributes, from the file or from an https link. A module with the same id is
 replaced, once the new version's code has loaded; a version whose code fails leaves the old one in place. The code
 runs inside ComfyShelf with its full rights, like a ComfyUI custom node pack. A module switched off stays listed, and
 its code does not run.

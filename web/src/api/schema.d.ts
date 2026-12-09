@@ -342,7 +342,7 @@ export interface paths {
         get?: never;
         /**
          * Set Order
-         * @description The order this user shows attributes in, in the sidebar or the image menu: numbered again, 10 apart.
+         * @description The order this user lists attributes in, wherever they show: numbered again, 10 apart.
          */
         put: operations["set_order_api_attributes_order_put"];
         post?: never;
@@ -427,8 +427,8 @@ export interface paths {
         get?: never;
         /**
          * Set Show
-         * @description Where this user shows an attribute: the sidebar and the menu (a position each, or none), the side panel, cards,
-         *     at creation, compare axes.
+         * @description Where this user shows an attribute: the gallery's filters and the image menu (any number: there; none: not),
+         *     cards, at creation, compare axes.
          */
         put: operations["set_show_api_attributes__id__show_put"];
         post?: never;
@@ -2550,6 +2550,11 @@ export interface components {
             custom?: boolean;
             /** Filter */
             filter: boolean;
+            /**
+             * Fixed
+             * @default false
+             */
+            fixed?: boolean;
             /** Id */
             id: string;
             /** Key */
@@ -2638,6 +2643,8 @@ export interface components {
             create: boolean;
             /** Menu */
             menu: number | null;
+            /** Order */
+            order: number;
             /** Panel */
             panel: boolean;
             /** Sidebar */
@@ -4556,8 +4563,6 @@ export interface components {
         OrderIn: {
             /** Ids */
             ids: string[];
-            /** Where */
-            where: string;
         };
         /** PackIn */
         PackIn: {

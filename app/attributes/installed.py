@@ -1,4 +1,4 @@
-"""Modules root installs (Settings > Image attributes > Install): a folder in the data folder's modules/, each
+"""Modules root installs (Settings > Attributes > Install): a folder in the data folder's modules/, each
 with a manifest.json ({"id", "label", "version"}), and code the app runs, like a ComfyUI custom node pack:
 
 - server.py  defines MODULE (a Module of attributes, with their hooks) and may define TYPES (new types)

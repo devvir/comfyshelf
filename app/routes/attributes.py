@@ -1,5 +1,5 @@
 """Image attributes (app/attributes): what an image can have, of which type, and where each shows; giving them
-values; and Settings > Image attributes (root: modules on or off, attributes of one's own; anyone: where each shows)."""
+values; and Settings > Attributes (root: modules on or off, attributes of one's own; anyone: where each shows)."""
 from __future__ import annotations
 
 import json
@@ -34,16 +34,32 @@ def _me() -> int:
     return w.user["id"] if w else 0
 
 
+def _show(a, mine: dict, k: int) -> dict:
+    """Where this user shows an attribute, and its place in every list (one order for all of them: the user's, else
+    the definition's). The details panel shows every attribute, and only what is given to a prompt can be given
+    before there is an image: neither is a choice."""
+    s = {**a.to_json()["show"], **{f: v for f, v in mine.items() if f != "order"}}
+    if a.fixed:  # the app's own place for it: after everything people arrange
+        return {**a.to_json()["show"], "sidebar": 900_000 + k, "order": 900_000 + k}
+    order = mine.get("order") or mine.get("sidebar") or a.show.sidebar or a.show.menu or 100_000 + k
+    s["sidebar"] = order if s["sidebar"] is not None else None
+    s["menu"] = order if s["menu"] is not None else None
+    s["panel"] = a.show.panel
+    s["create"] = bool(s["create"] and a.hooks.set and a.on_prompt)
+    return {**s, "order": order}
+
+
 @router.get("/api/attributes", response_model=S.Attributes)
 def overview():
     """Every attribute (in module order) with where this user shows it, every type, and every module (on or off)."""
     mine = defined.shown(db.connect(), _me())
     out = []
-    for a in attributes.all():
+    for k, a in enumerate(attributes.all()):
         d = a.to_json()
-        d["show"] = {**d["show"], **mine.get(a.id, {})}
+        d["show"] = _show(a, mine.get(a.id, {}), k)
         d["custom"] = a.module == defined.CUSTOM
         out.append(d)
+    out.sort(key=lambda d: d["show"]["order"])  # one order, wherever attributes are listed
     off, theirs, gone = attributes.switched_off(), attributes.installed_modules(), attributes.attributes_off()
     return {"attributes": out,
             "types": [{"id": t.id, "label": t.label, "value": t.value, "ranged": t.ranged, "needs": list(t.needs)} for t in attributes.all_types().values()],
@@ -173,32 +189,28 @@ class ShowIn(BaseModel):
 
 @router.put("/api/attributes/{id}/show", response_model=S.Ok)
 def set_show(id: str, body: ShowIn):
-    """Where this user shows an attribute: the sidebar and the menu (a position each, or none), the side panel, cards,
-    at creation, compare axes."""
+    """Where this user shows an attribute: the gallery's filters and the image menu (any number: there; none: not),
+    cards, at creation, compare axes."""
     if not attributes.get(id):
         raise HTTPException(404, "That attribute no longer exists.")
-    defined.show(db.connect(), _me(), id, body.model_dump())
+    c = db.connect()
+    defined.show(c, _me(), id, {**defined.shown(c, _me()).get(id, {}), **body.model_dump()})  # its place in the lists stays
     return {"ok": True}
 
 
 class OrderIn(BaseModel):
-    where: str          # sidebar | menu
-    ids: list[str]      # the attributes shown there, in the order wanted
+    ids: list[str]      # every attribute, in the order wanted
 
 
 @router.put("/api/attributes/order", response_model=S.Ok)
 def set_order(body: OrderIn):
-    """The order this user shows attributes in, in the sidebar or the image menu: numbered again, 10 apart."""
-    if body.where not in ("sidebar", "menu"):
-        raise HTTPException(400, "The order is the sidebar's or the image menu's.")
+    """The order this user lists attributes in, wherever they show: numbered again, 10 apart."""
     c, me = db.connect(), _me()
     mine = defined.shown(c, me)
     for k, id in enumerate(body.ids):
         a = attributes.get(id)
-        if not a:
-            continue
-        now = {**{f: getattr(a.show, f) for f in ("sidebar", "menu", "panel", "card", "create", "axis")}, **mine.get(id, {}), body.where: (k + 1) * 10}
-        defined.show(c, me, id, now)
+        if a:
+            defined.show(c, me, id, {**{f: getattr(a.show, f) for f in ("sidebar", "menu", "card", "create", "axis")}, **mine.get(id, {}), "order": (k + 1) * 10})
     return {"ok": True}
 
 

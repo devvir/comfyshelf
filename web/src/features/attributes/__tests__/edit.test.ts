@@ -17,8 +17,8 @@ describe('the Attributes window', () => {
     expect(startOf(tags, [card({ tags: { value: ['a', 'b'], own: false } }), card({})])).toEqual({ value: [], mixed: true });
   });
   it('lists what the side panel shows, but not what is in the menu; jobs give any of them', () => {
-    const all = [attr({ id: 'tags' }), attr({ id: 'age', on_prompt: false, show: { sidebar: null, menu: 5, panel: true, card: false, create: false, axis: false } }),
-      attr({ id: 'hidden', show: { sidebar: null, menu: null, panel: false, card: false, create: false, axis: false } }), attr({ id: 'made', settable: false })];
+    const all = [attr({ id: 'tags' }), attr({ id: 'age', on_prompt: false, show: { order: 5, sidebar: null, menu: 5, panel: true, card: false, create: false, axis: false } }),
+      attr({ id: 'hidden', show: { order: 20, sidebar: null, menu: null, panel: false, card: false, create: false, axis: false } }), attr({ id: 'made', settable: false })];
     expect(inWindow(all).map(a => a.id)).toEqual(['tags']);  // age is in the menu: not here too
     expect(inMenu(all).map(a => a.id)).toEqual(['age']);
   });

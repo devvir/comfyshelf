@@ -86,6 +86,7 @@ class Attribute:
     many: bool = False           # an image can have several values (tags), else one (collection)
     on_prompt: bool = False      # set on the prompt; an image has its prompt's unless it has its own
     role: str | None = None      # a job in the app: "folder" (where files are filed)
+    fixed: bool = False          # the app places it itself (last among the filters, and only while it has values): not one people arrange
     required: bool = False       # cannot be switched off on its own (the app needs it); its module's switch still counts
     options: dict = field(default_factory=dict)  # what its type needs: min, max, choices, open...
     param: str = ""              # its key in a filter's address (/api/images?<param>=...); the id when empty

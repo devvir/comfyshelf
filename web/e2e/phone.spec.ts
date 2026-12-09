@@ -149,8 +149,8 @@ test('the gallery on a phone: full screen (one image per screen), filters picked
   await sheet.getByText(b, { exact: true }).tap();
   await sheet.getByRole('button', { name: 'Close' }).click();
   // the compare table: each row's name on a line above it, no column of names
-  await page.locator('label', { hasText: /^Compare$/ }).tap();
+  await page.locator('label', { hasText: /^Matrix$/ }).tap();
   await expect(page.locator('table tr[class*="named"]').first()).toBeVisible();
   await expect(page.locator('table th[class*="_r_"], table th.r')).toHaveCount(0);
-  await page.locator('label', { hasText: /^Gallery$/ }).tap();
+  await page.locator('label', { hasText: /^Grid$/ }).tap();
 });

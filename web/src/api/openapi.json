@@ -135,6 +135,11 @@
       "title": "Filter",
       "type": "boolean"
      },
+     "fixed": {
+      "default": false,
+      "title": "Fixed",
+      "type": "boolean"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -354,6 +359,10 @@
       ],
       "title": "Menu"
      },
+     "order": {
+      "title": "Order",
+      "type": "integer"
+     },
      "panel": {
       "title": "Panel",
       "type": "boolean"
@@ -371,6 +380,7 @@
      }
     },
     "required": [
+     "order",
      "sidebar",
      "menu",
      "panel",
@@ -6701,14 +6711,9 @@
       },
       "title": "Ids",
       "type": "array"
-     },
-     "where": {
-      "title": "Where",
-      "type": "string"
      }
     },
     "required": [
-     "where",
      "ids"
     ],
     "title": "OrderIn",
@@ -10358,7 +10363,7 @@
   },
   "/api/attributes/order": {
    "put": {
-    "description": "The order this user shows attributes in, in the sidebar or the image menu: numbered again, 10 apart.",
+    "description": "The order this user lists attributes in, wherever they show: numbered again, 10 apart.",
     "operationId": "set_order_api_attributes_order_put",
     "requestBody": {
      "content": {
@@ -10612,7 +10617,7 @@
     "summary": "Reset Show"
    },
    "put": {
-    "description": "Where this user shows an attribute: the sidebar and the menu (a position each, or none), the side panel, cards,\nat creation, compare axes.",
+    "description": "Where this user shows an attribute: the gallery's filters and the image menu (any number: there; none: not),\ncards, at creation, compare axes.",
     "operationId": "set_show_api_attributes__id__show_put",
     "parameters": [
      {

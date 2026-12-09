@@ -1,13 +1,15 @@
-// Settings > Image attributes. What there is (root): the modules, each on or off (those the app needs stay on),
-// and in each, single attributes on or off for everyone; attributes of one's own on the built-in types. Where each shows (anyone, for themselves): the sidebar and the
-// image menu (in an order), the side panel, New task and the canvas.
+// Settings > Attributes. What there is (root): the modules, each on or off (those the app needs stay on), and in
+// each, single attributes on or off for everyone; attributes of one's own on the built-in types. Where each shows
+// (anyone, for themselves): the gallery's filters, the image menu, New task and the canvas, the Matrix and groups,
+// cards; and their order, the same wherever attributes are listed.
 import { useState } from 'react';
 import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import type { SettingsPageDef } from '../../app/settingsPages';
-import { ask, Button, Check, Dropdown, FormRow, FormSection, Hint, IconButton, InlineEdit, NumberField, Table, Tag, TagsField, TextField, toast, Toggle } from '../../ui';
+import { ask, Button, Check, Dropdown, FormRow, FormSection, Hint, InlineEdit, NumberField, SortHandle, Table, Tag, TagsField, TextField, Tip, toast, Toggle, useSortable } from '../../ui';
+import s from './settings.module.css';
 import { AXES } from '../../lib/compare';
 import { useAccess } from '../access/AccessGate';
 import { loadAll, type Attribute } from './api';
@@ -121,16 +123,17 @@ function Mine() {
     try { await ok(client.PATCH('/api/attributes/{id}', { params: { path: { id: a.id } }, body })); changed(); } catch (e) { fail(e); }
   };
   return <FormSection title="Your attributes">
-    {mine.length > 0 && <FormRow full><Table>
-      <thead><tr><th>Name</th><th>Type</th><th>On the prompt</th><th></th></tr></thead>
-      <tbody>{mine.map(a => <tr key={a.id}>
-        <td><InlineEdit value={a.label} save={v => change(a, { label: v })} label={`${a.label}: name`} maxLength={40} /></td>
-        <td>{typeLabel(all, a.type)}{settingsOf(all, a.type).includes('choices') &&
-          <TagsField size="xs" mt={4} value={Object.keys(a.options.choices ?? {})} onChange={v => v.length && change(a, { choices: v })} aria-label={`${a.label}: choices`} />}</td>
-        <td><Check aria-label={`${a.label}: on the prompt`} checked={a.on_prompt} onChange={v => change(a, { on_prompt: v })} /></td>
-        <td><Button size="compact-xs" tone="danger" onClick={() => drop(a)}>Delete</Button></td>
-      </tr>)}</tbody>
-    </Table></FormRow>}
+    {mine.length > 0 && <FormRow full><div className={s.mine}>{mine.map(a => <div key={a.id} className={s.box}>
+      <span className={s.k}>Name</span>
+      <InlineEdit value={a.label} save={v => change(a, { label: v })} label={`${a.label}: name`} maxLength={40} />
+      <span className={s.k}>{typeLabel(all, a.type)}</span>
+      {settingsOf(all, a.type).includes('choices')
+        ? <TagsField size="xs" value={Object.keys(a.options.choices ?? {})} onChange={v => v.length && change(a, { choices: v })} aria-label={`${a.label}: choices`} />
+        : <Text size="sm" c="dimmed">{a.options.min != null || a.options.max != null ? `${a.options.min ?? ''} to ${a.options.max ?? ''}` : 'Any value'}</Text>}
+      <span className={s.k}>On the prompt</span>
+      <Check aria-label={`${a.label}: on the prompt`} checked={a.on_prompt} onChange={v => change(a, { on_prompt: v })} />
+      <div className={s.end}><Button size="compact-xs" tone="danger" onClick={() => drop(a)}>Delete</Button></div>
+    </div>)}</div></FormRow>}
     <Define all={all} />
   </FormSection>;
 }
@@ -140,42 +143,38 @@ const save = async (a: Attribute, show: Show) => {
   try { await ok(client.PUT('/api/attributes/{id}/show', { params: { path: { id: a.id } }, body: show })); changed(); } catch (e) { fail(e); }
 };
 
-/** On or off in a list kept in order (the sidebar, the menu): on goes last; up and down swap with the neighbour. */
-function Ordered({ a, list, where, label }: { a: Attribute; list: Attribute[]; where: 'sidebar' | 'menu'; label: string }) {
-  const on = a.show[where] != null, at = list.findIndex(x => x.id === a.id);
-  const move = async (by: -1 | 1) => {
-    const ids = list.map(x => x.id), to = at + by;
-    if (to < 0 || to >= ids.length) return;
-    [ids[at], ids[to]] = [ids[to], ids[at]];
-    try { await ok(client.PUT('/api/attributes/order', { body: { where, ids } })); changed(); } catch (e) { fail(e); }
-  };
-  const last = Math.max(0, ...list.map(x => x.show[where] ?? 0));
-  return <Group gap={2} wrap="nowrap">
-    <Check aria-label={`${a.label} ${label}`} checked={on} onChange={v => save(a, { ...a.show, [where]: v ? last + 10 : null })} />
-    {on && <><IconButton icon="prev" size="sm" label={`${a.label} earlier ${label}`} tip="Earlier" disabled={at <= 0} onClick={() => move(-1)} style={{ rotate: '90deg' }} />
-      <IconButton icon="next" size="sm" label={`${a.label} later ${label}`} tip="Later" disabled={at >= list.length - 1} onClick={() => move(1)} style={{ rotate: '90deg' }} /></>}
-  </Group>;
-}
+// each place attributes can show, and what it means
+const PLACES = [
+  ['sidebar', 'Gallery filters', 'A filter beside the gallery'],
+  ['menu', 'Menu entry', 'Its own entry in the image menu, to set it at a click'],
+  ['create', 'New task, canvas', 'Given before generating: in New task and on the canvas'],
+  ['axis', 'Matrix, group', 'A row or column of the gallery\'s Matrix, and a field to group or stack by'],
+  ['card', 'Cards', 'Shown on the gallery\'s cards'],
+] as const;
+type Place = typeof PLACES[number][0];
+
+/** Whether an attribute can show in a place at all: a filter needs one, only what people give has a menu entry or a
+ * card, and only what is given to a prompt can be given before there is an image. */
+const can = (a: Attribute, where: Place) => where === 'sidebar' ? a.filter : where === 'menu' ? a.settable : where === 'create' ? a.settable && a.on_prompt
+  : where === 'axis' ? a.settable || AXES.some(([v]) => v === a.id) : a.settable || a.id === 'stars';
+const isOn = (a: Attribute, where: Place) => where === 'sidebar' || where === 'menu' ? a.show[where] != null : a.show[where];
 
 function Shown() {
   const all = useAll();
+  const rows = (all?.attributes ?? []).filter(a => !a.fixed);  // those the app places itself are not arranged here
+  const sort = useSortable(rows.map(a => a.id), async ids => {
+    try { await ok(client.PUT('/api/attributes/order', { body: { ids } })); changed(); } catch (e) { fail(e); }
+  });
   if (!all) return null;
-  const attrs = all.attributes;
-  const order = (where: 'sidebar' | 'menu') => attrs.filter(a => a.show[where] != null).sort((a, b) => a.show[where]! - b.show[where]!);
-  const side = order('sidebar'), menu = order('menu');
-  const rows = [...attrs].sort((a, b) => (a.show.sidebar ?? 1e9) - (b.show.sidebar ?? 1e9));
+  const set = (a: Attribute, where: Place, on: boolean) => save(a, { ...a.show, [where]: where === 'sidebar' || where === 'menu' ? (on ? a.show.order : null) : on });
   return <FormSection title="Where each shows"><FormRow full><Stack gap="sm">
-    <Hint>Your account only</Hint>
+    <Hint>Your account only. Drag a row to reorder.</Hint>
     <Table>
-      <thead><tr><th>Attribute</th><th>Sidebar</th><th>Menu entry</th><th>Side panel, Attributes...</th><th>New task, canvas</th><th>Compare, group</th><th>Cards</th></tr></thead>
-      <tbody>{rows.map(a => <tr key={a.id}>
+      <thead><tr><th /><th>Attribute</th>{PLACES.map(([id, label, tip]) => <th key={id}><Tip label={tip}><span className={s.place}>{label}</span></Tip></th>)}</tr></thead>
+      <tbody>{rows.map(a => <tr key={a.id} {...sort.row(a.id)}>
+        <td className={s.grip}><SortHandle {...sort.handle(a.id, `Move ${a.label}`)} /></td>
         <td>{a.label}{a.origin === 'generation' && <Tag title="From the image file">from the file</Tag>}</td>
-        <td>{a.filter ? <Ordered a={a} list={side} where="sidebar" label="in the sidebar" /> : null}</td>
-        <td>{a.settable ? <Ordered a={a} list={menu} where="menu" label="as a menu entry" /> : null}</td>
-        <td>{a.settable || a.id === 'stars' ? <Check aria-label={`${a.label} in the side panel and Attributes`} checked={a.show.panel} onChange={v => save(a, { ...a.show, panel: v })} /> : null}</td>
-        <td>{a.settable ? <Check aria-label={`${a.label} at creation`} checked={a.show.create} onChange={v => save(a, { ...a.show, create: v })} /> : null}</td>
-        <td>{a.settable || AXES.some(([v]) => v === a.id) ? <Check aria-label={`${a.label} to compare and group by`} checked={a.show.axis} onChange={v => save(a, { ...a.show, axis: v })} /> : null}</td>
-        <td>{a.settable || a.id === 'stars' ? <Check aria-label={`${a.label} on cards`} checked={a.show.card} onChange={v => save(a, { ...a.show, card: v })} /> : null}</td>
+        {PLACES.map(([id, label]) => <td key={id}>{can(a, id) && <Check aria-label={`${a.label}: ${label}`} checked={isOn(a, id)} onChange={v => set(a, id, v)} />}</td>)}
       </tr>)}</tbody>
     </Table>
   </Stack></FormRow></FormSection>;
@@ -187,5 +186,5 @@ function AttributesPage() {
 }
 
 export const settingsPages: SettingsPageDef[] = [
-  { key: 'attributes', label: 'Image attributes', icon: 'filter', order: 2, View: AttributesPage },
+  { key: 'attributes', label: 'Attributes', icon: 'filter', order: 2, View: AttributesPage },
 ];

@@ -1,7 +1,7 @@
 .root { height: min(680px, calc(100dvh - 140px)); }
 .root[data-orientation="horizontal"] { height: calc(100dvh - 60px); display: flex; flex-direction: column; }
 .list { padding: 10px 8px; gap: 2px; }
-.root[data-orientation="vertical"] .list { width: 190px; flex: none; background: rgba(0, 0, 0, .14); }
+.root[data-orientation="vertical"] .list { width: max-content; min-width: 190px; max-width: 280px; flex: none; background: rgba(0, 0, 0, .14); }  /* as wide as its longest entry */
 .root[data-orientation="horizontal"] .list { flex-wrap: nowrap; overflow-x: auto; padding: 4px 8px 0; flex: none; scrollbar-width: none; }
 .tab { border-radius: 8px; white-space: nowrap; }
 .root[data-orientation="vertical"] .tab { justify-content: flex-start; }

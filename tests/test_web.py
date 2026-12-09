@@ -1648,7 +1648,7 @@ def test_attributes_of_ones_own():
         # values a job carries are cleaned as given by hand: what cannot be is left out
         from app.attributes import creation
         assert creation.clean({"style": "cubist", "age": 99, "weight": "abc", "tags": "a, b"}) == {"tags": ["a", "b"]}
-        assert creation.clean({"style": "anime", "age": 2}) == {"style": "anime", "age": 2}
+        assert creation.clean({"style": "anime", "age": 2}) == {"style": "anime"}  # a rating belongs to one image: given once it is there
         # a definition changed: renamed, a choice added; its values stay
         assert c.patch("/api/attributes/style", json={"label": "Look", "choices": ["anime", "photo", "ink"]}).status_code == 200
         assert c.put("/api/attributes/style/values", json={"images": [other["id"]], "value": "ink"}).status_code == 200
@@ -1664,9 +1664,18 @@ def test_attributes_of_ones_own():
         nav = {p["hash"]: p["span"] for p in c.get("/api/prompt-nav", params={"axis": "style"}).json()}  # an axis to compare by
         assert nav[one["prompt_hash"]] == 1 and nav[other["prompt_hash"]] == 2  # its own value beside its prompt's none
         # where this user shows it: theirs, over the definition's
-        assert c.put("/api/attributes/style/show", json={"sidebar": None, "menu": 5, "panel": True, "create": True}).status_code == 200
+        assert c.put("/api/attributes/style/show", json={"sidebar": None, "menu": 5, "create": True}).status_code == 200
         shown = next(a for a in c.get("/api/attributes").json()["attributes"] if a["id"] == "style")["show"]
-        assert (shown["sidebar"], shown["menu"], shown["create"]) == (None, 5, True)
+        assert shown["sidebar"] is None and shown["menu"] == shown["order"] and shown["create"] and shown["panel"]  # on the prompt: can be given at creation
+        aged = next(a for a in c.get("/api/attributes").json()["attributes"] if a["id"] == "age")["show"]
+        assert c.put("/api/attributes/age/show", json={"sidebar": 1, "create": True}).status_code == 200
+        assert not next(a for a in c.get("/api/attributes").json()["attributes"] if a["id"] == "age")["show"]["create"] and not aged["create"]  # an image's own: never
+        # one order, wherever attributes are listed: the user's
+        ids = [a["id"] for a in c.get("/api/attributes").json()["attributes"]]
+        assert c.put("/api/attributes/order", json={"ids": ["style", *[i for i in ids if i != "style"]]}).status_code == 200
+        again = c.get("/api/attributes").json()["attributes"]
+        assert again[0]["id"] == "style" and [a["show"]["order"] for a in again] == sorted(a["show"]["order"] for a in again)
+        assert next(a for a in again if a["id"] == "style")["show"]["sidebar"] is None  # moved, still not a filter
         # a module off: its attributes leave (a required one stays)
         assert c.put("/api/attributes/modules/core_stars", json={"enabled": False}).status_code == 200
         assert "stars" not in {a["id"] for a in c.get("/api/attributes").json()["attributes"]} and "stars" not in c.get("/api/facets").json()["values"]

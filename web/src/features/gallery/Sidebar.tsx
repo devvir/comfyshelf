@@ -41,7 +41,7 @@ export function Sidebar() {
   return (
     <aside className={s.side}>
       <Search />
-      {inSidebar(attrs).map(a => <FilterOf key={a.id} a={a} F={F} />)}
+      {inSidebar(attrs).filter(a => !a.fixed || F.values[a.key]?.items.length).map(a => <FilterOf key={a.id} a={a} F={F} />)}
     </aside>
   );
 }
