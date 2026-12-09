@@ -292,6 +292,16 @@ def _file(iid: int, v: str = "") -> tuple[Path, str]:
     return Path(r["path"]), r["sha256"]
 
 
+@router.get("/preview/{iid}")
+def preview(iid: int, v: str = ""):
+    """The image at a small screen's size (thumbs.PREVIEW), for a phone: a fraction of the file. The file itself: /file."""
+    p, sha = _file(iid, v)
+    try:
+        return FileResponse(thumbs.make(settings.thumb_dir, p, sha, thumbs.PREVIEW), media_type="image/webp", headers=_cache(v))
+    except Exception:  # noqa: BLE001 - no smaller picture can be made of it: the file itself
+        return FileResponse(p, headers={"Cache-Control": "no-store"})
+
+
 def _cache(v: str) -> dict:
     # a URL with the version names one content forever; without it, the browser must ask again
     return {"Cache-Control": "max-age=31536000, immutable" if v else "no-cache"}

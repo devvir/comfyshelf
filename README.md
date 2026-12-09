@@ -6,6 +6,8 @@ ComfyUI is the most capable tool for generating images with open models, and the
 wraps it in a web app that handles the setup, generates images from a simple form, and keeps your library organized.
 The ComfyUI canvas stays one click away for when you want it.
 
+![The gallery, with one image's settings open](docs/gallery.png)
+
 ## What you get
 
 - **One command to install and run.** `./shelf` detects your GPU (NVIDIA, AMD, Intel Arc, or none), builds ComfyUI
@@ -32,25 +34,13 @@ git clone https://github.com/devvir/comfyshelf && cd comfyshelf
 
 Open http://localhost:8865. The first start builds the ComfyUI engine, which takes a few minutes.
 
-Everything lives in this folder, laid out like ComfyUI: `models/`, `custom_nodes/`, `output/`, `input/`, `user/`.
-
-## Day to day
-
-```bash
-./shelf           # start (Ctrl+C stops it)
-./shelf -d        # start in the background
-./shelf stop
-./shelf update    # pull the latest version and restart
-./shelf help      # everything else
-```
-
-The page is private to your machine by default. To use it from other devices on your network, turn on remote access
-in Settings > Access (or `./shelf remote on`) and set a password. To install it as an app on your phone and get
-notifications there, turn on Tailscale in the same place: see [Install and notifications](docs/reference.md#install-and-notifications).
+Everything is stored in this folder. `./shelf help` lists the other commands.
 
 ## Learn more
 
-- [Reference](docs/reference.md): every feature in detail, settings, the command line, and how the code is organized.
+- [Reference](docs/reference.md): every feature and setting, and the command line.
+- [Using ComfyShelf from your phone](docs/reference.md#install-and-notifications)
+- [Users and spaces](docs/spaces.md)
 
 ## License
 

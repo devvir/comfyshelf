@@ -3,7 +3,7 @@ server {
     listen ${HOST}:${PORT};
     root /usr/share/nginx/html;
 
-    location ~ ^/(api|file|thumb)/ {
+    location ~ ^/(api|file|thumb|preview)/ {
         proxy_pass ${API_URL};
         proxy_http_version 1.1;
         proxy_set_header Host $http_host;            # with its port: the address the page was opened at

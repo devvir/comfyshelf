@@ -15,6 +15,7 @@ export interface ZoomApi { in: () => void; out: () => void; reset: () => void }
 interface Props extends React.HTMLAttributes<HTMLDivElement> {
   src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode;
   onSwipe?: (to: 'left' | 'right') => void;  // one finger swept across, not zoomed in
+  full?: string | null;  // the full-size file, when src is a lighter picture of it: fetched once zoomed in, then shown in its place
   placeholder?: string | null;  // a small picture of src, shown until src has loaded (a new src then starts empty, not on the last one)
   beside?: { left?: Beside | null; right?: Beside | null };  // what a swipe would bring in from each side (shown while dragging)
   onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
@@ -27,7 +28,7 @@ const FADE_MS = 160;  // the neighbour's layer fading off the image that has bec
 interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean;
   nb?: Beside }  // taken: the neighbour that came in, kept as it was then (beside moves on to the new image's neighbours)
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, beside, placeholder, children, className, ...rest }, ref) {
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, beside, placeholder, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
   const z = useRef({ s: 1, x: 0, y: 0 });
@@ -41,7 +42,17 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
   const [over, setOver] = useState<Beside | null>(null), overT = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => { setOver(null); clearTimeout(overT.current); }, [src]);
   useEffect(() => () => clearTimeout(overT.current), []);
-  const show = over?.src ?? src, holder = over ? over.thumb : placeholder;
+  // zoomed into a lighter picture: its full-size file is fetched, and takes its place once it is here (nothing blinks)
+  const [sharp, setSharp] = useState<string | null>(null);
+  useEffect(() => { setSharp(null); }, [src, full]);
+  useEffect(() => {
+    if (!zoomed || !full || full === src || sharp === full) return;
+    const i = new Image();
+    i.onload = () => setSharp(full);
+    i.src = full;
+    return () => { i.onload = null; };
+  }, [zoomed, full, src, sharp]);
+  const light = over?.src ?? src, show = !over && sharp ? sharp : light, holder = over ? over.thumb : placeholder;
   const report = () => {
     const o = owed.current; owed.current = null;
     if (!o) return;
@@ -185,7 +196,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, alt 
         clearTimeout(single.current);
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
-      {show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={holder ? show : undefined}
+      {show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={holder ? light : undefined}
         onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
         const b = slide.taken ? slide.nb : incoming(slide.dx);

@@ -95,6 +95,8 @@ In Compare, each row's name sits on a line above the row, so the images keep the
 The queue shows each job's place, prompt and start time. Open a job's details for its model, settings and seed.
 Use Order to sort the list, and tap a job to move or cancel it.
 
+Full screen and the side panel load a lighter picture of each image, sized for the screen. Zooming in loads the image file itself.
+
 ## New jobs in ComfyUI
 
 From any image (double-click, right-click, or the side panel), any prompt (right-click in the filters: it uses its newest image) or the running task (live preview), **New task** queues new images in ComfyUI:

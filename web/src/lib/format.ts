@@ -44,3 +44,6 @@ export const natural = (a: string, b: string) => a.localeCompare(b, undefined, {
 
 /** A prompt hash as shown and copied: its first 8 characters, with #. Every filter takes this form. */
 export const shortHash = (h: string | null | undefined) => h ? '#' + h.slice(0, 8) : '';
+
+/** An image's lighter picture (about 1600 px, a fraction of the file) from its file's address: for a phone. */
+export const light = (file: string) => file.replace(/^\/file\//, '/preview/');

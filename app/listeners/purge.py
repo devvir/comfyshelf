@@ -26,5 +26,6 @@ def purge(e: events.Event) -> None:
             c.execute("DELETE FROM engine_files WHERE profile = ? AND type = 'input' AND name LIKE ?", (e.profile, f"shelf-{sha[:16]}.%"))
         if not c.execute("SELECT 1 FROM images WHERE sha256 = ? LIMIT 1", (sha,)).fetchone():
             c.execute("DELETE FROM scores WHERE sha256 = ?", (sha,))
-            thumbs.path_of(context.settings.thumb_dir, sha).unlink(missing_ok=True)
+            for size in (thumbs.SIZE, thumbs.PREVIEW):
+                thumbs.path_of(context.settings.thumb_dir, sha, size).unlink(missing_ok=True)
     c.commit()

@@ -23,9 +23,9 @@ export default defineConfig({
     strictPort: true,
     // a tunnel's host name (ngrok, Tailscale) is let through like the machine's own; who gets in is the API's to decide (app/access.py)
     allowedHosts: ['.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app', '.ngrok.dev', '.ngrok.io', '.ts.net', ...(process.env.ALLOWED_HOSTS || '').split(',').filter(Boolean)],
-    proxy: { '/api': api, '/file': api, '/thumb': api },
+    proxy: { '/api': api, '/file': api, '/thumb': api, '/preview': api },
   },
   // the built page, served as nginx serves it in Docker (PW_BUNDLE=1 npx playwright test: the browser tests on what ships)
-  preview: { host: '127.0.0.1', strictPort: true, proxy: { '/api': api, '/file': api, '/thumb': api } },
+  preview: { host: '127.0.0.1', strictPort: true, proxy: { '/api': api, '/file': api, '/thumb': api, '/preview': api } },
   test: { environment: 'jsdom', exclude: [...configDefaults.exclude, 'e2e/**'] },
 });

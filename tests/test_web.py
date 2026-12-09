@@ -1955,3 +1955,12 @@ def test_an_image_deleted_for_good_leaves_nothing_behind():
         assert not left("SELECT 1 FROM scores WHERE sha256 = ?", sha) and not left("SELECT 1 FROM auto WHERE image_id = ?", it["id"])
         assert not left("SELECT 1 FROM attribute_values WHERE kind = 'image' AND target = ?", sha)
         assert not thumbs.path_of(context.settings.thumb_dir, sha).exists()
+
+
+def test_a_lighter_picture_for_a_phone():
+    import app.web as web
+    with TestClient(web.app) as c:
+        it = c.get("/api/images", params={"limit": 1}).json()["items"][0]
+        r = c.get(it["file"].replace("/file/", "/preview/"))
+        assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and "immutable" in r.headers["cache-control"]
+        assert c.get("/preview/99999999").status_code == 404

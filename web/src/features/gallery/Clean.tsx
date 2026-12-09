@@ -3,6 +3,7 @@
 // × in the corner (a tap shows it), goes back to the gallery at the image last seen.
 import { useEffect, useRef, useState } from 'react';
 import type { Card } from '../../api/types';
+import { light } from '../../lib/format';
 import { onPinch } from '../../lib/pinch';
 import { session, useSession } from '../../store/session';
 import { IconButton, useOverlay } from '../../ui';
@@ -20,7 +21,7 @@ const close = () => {
 
 function Picture({ it }: { it: Card }) {
   const frame = useLiveFrame(it.making ?? null);
-  const src = it.making ? frame : it.file;
+  const src = it.making ? frame : light(it.file);  // one per screen: a screen-sized picture, not the whole file
   return src ? <img src={src} alt="" loading="lazy" decoding="async" draggable={false} /> : null;
 }
 

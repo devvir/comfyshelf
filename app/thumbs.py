@@ -14,23 +14,24 @@ from . import db
 
 log = logging.getLogger(__name__)
 SIZE = 448
+PREVIEW = 1600  # a lighter picture for a small screen: about a twentieth of the file, sharp until zoomed in
 
 
-def path_of(thumb_dir: Path, sha: str) -> Path:
-    return thumb_dir / sha[:2] / f"{sha}.webp"
+def path_of(thumb_dir: Path, sha: str, size: int = SIZE) -> Path:
+    return (thumb_dir if size == SIZE else thumb_dir / f"w{size}") / sha[:2] / f"{sha}.webp"
 
 
-def make(thumb_dir: Path, image: Path, sha: str) -> Path:
-    """The thumbnail of this file, made now if it isn't there."""
-    t = path_of(thumb_dir, sha)
+def make(thumb_dir: Path, image: Path, sha: str, size: int = SIZE) -> Path:
+    """The thumbnail of this file (or a larger picture of it: size), made now if it isn't there."""
+    t = path_of(thumb_dir, sha, size)
     if not t.exists():
         t.parent.mkdir(parents=True, exist_ok=True)
         tmp = t.with_name(f".{t.name}.{os.getpid()}.{threading.get_ident()}.tmp")  # never a half-written file under the real name: it is cached for a year
         try:
             with Image.open(image) as im:
-                im.draft("RGB", (SIZE * 2, SIZE * 2))  # JPEGs decode small; PNGs are read whole
-                im.thumbnail((SIZE, SIZE))
-                im.convert("RGB").save(tmp, "WEBP", quality=82)
+                im.draft("RGB", (size * 2, size * 2))  # JPEGs decode small; PNGs are read whole
+                im.thumbnail((size, size))
+                im.convert("RGB").save(tmp, "WEBP", quality=82 if size == SIZE else 88)
             os.replace(tmp, t)
         finally:
             tmp.unlink(missing_ok=True)

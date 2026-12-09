@@ -6,7 +6,7 @@ import { Group, Text } from '@mantine/core';
 import { client, ok } from '../../api/client';
 import { refresh, useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
-import { num, dateTime, shortHash } from '../../lib/format';
+import { num, dateTime, light, shortHash } from '../../lib/format';
 import { session, useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
@@ -160,7 +160,7 @@ function useNeighboursLoaded(id: number | null) {
   useEffect(() => {
     if (id == null) return;
     const items = galleryItems(), at = items.findIndex(x => x.id === id);
-    for (const dir of ['left', 'right'] as const) { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? items[j] : null; if (it) new Image().src = it.file; }
+    for (const dir of ['left', 'right'] as const) { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? items[j] : null; if (it) new Image().src = light(it.file); }
   }, [id]);
 }
 
@@ -189,13 +189,14 @@ export function DetailPanel() {
   const width = Math.min(dw, innerWidth), metaW = clamp(mw, 240, width - 240);
   // the picture is the card's, at once (its details may still be on their way); its neighbours, for a swipe (a phone)
   const shown = imageId != null ? galleryItems() : [], at = shown.findIndex(x => x.id === imageId), here = shown[at];
-  const src = target.kind === 'task' ? frame : here ? here.file : d ? d.file : null;
-  const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: it.file, thumb: it.thumb } : null; };
+  const file = target.kind === 'task' ? null : here ? here.file : d ? d.file : null;
+  const src = target.kind === 'task' ? frame : file && phone ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
+  const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: light(it.file), thumb: it.thumb } : null; };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
   return (
     <aside ref={panel} className={s.panel} aria-label="Image details" style={phone ? { gridTemplateRows: `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
-      <Zoomable ref={zoom} src={src} className={s.img} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
+      <Zoomable ref={zoom} src={src} full={phone ? file : undefined} className={s.img} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         beside={beside} placeholder={phone && here ? here.thumb : undefined}
         onDoubleClick={e => { if ((e.target as Element).closest('[data-nozoom]')) return; set({ gen: target.kind === 'task' ? { task: target.id } : { image: target.id } }); }}
