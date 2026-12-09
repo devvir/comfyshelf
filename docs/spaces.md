@@ -51,12 +51,10 @@ These are real leaks or shared state. Each must be closed before sharing the app
 
 4. **Settings that are personal are stored once.** New task and Enhance defaults are one value for the machine;
    one user changing theirs changes everyone's. *Fix:* per-user values over the machine's defaults.
-5. **Page state is per browser, not per user.** Filters, the chosen mode and axes are in the browser's storage.
-   Two people on one browser share them. Probably acceptable; decide.
 6. **Workflows and templates** (`user/`) are shared by everyone. Decide whether that is wanted (a shared
    library) or whether each user needs their own, with shared ones read-only.
-7. **The canvas** shows a node's output files from the engine by file name, without checking whose job made them.
-8. **Auto-enhance** runs as the machine, over every space's new images, with root's settings.
+8. **Auto-enhance** uses root's settings for every space (it now queues each image's enhancement in the image's
+   own space).
 10. **Stars are kept by file content.** The same file in two spaces shares its stars. Rare (a file copied between
     spaces), but stars should be per space like the other labels.
 
@@ -99,6 +97,10 @@ These are real leaks or shared state. Each must be closed before sharing the app
 **Disk and cost.**
 - No quota per space. One user can fill the disk. Idea: a size per space shown to root, an optional cap.
 
+Closed since: the canvas serves an engine file only to the space that put it there or made it; a job of another
+space cannot be read, copied or labelled by its id; what the browser remembers (filters, sizes, open workflows) is
+kept per user; every route says who may call it, and a test fails on one that does not.
+
 ## Things to verify before sharing
 
 - A test that walks every API route as a user of space A and asserts nothing of space B comes back: ids, names,
@@ -112,8 +114,7 @@ These are real leaks or shared state. Each must be closed before sharing the app
 
 ## Order of work, when the time comes
 
-1. The canvas's output files and auto-enhance (gaps 7, 8).
-2. Per-user settings (gap 4).
+1. Per-user settings (gaps 4, 8).
 3. The isolation test over every route, kept in CI.
 4. Queue fairness and what a waiting user sees.
 5. Per-user settings, authorship in shared spaces, quotas.

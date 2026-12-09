@@ -14,9 +14,15 @@ server {
     }
     location /assets/ {               # named by their content: kept for good
         add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff";   # as the API says of its own answers (app/web.py)
+        add_header X-Frame-Options "SAMEORIGIN";
+        add_header Referrer-Policy "same-origin";
     }
     location / {
         add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options "nosniff";   # as the API says of its own answers (app/web.py)
+        add_header X-Frame-Options "SAMEORIGIN";
+        add_header Referrer-Policy "same-origin";
         try_files $uri /index.html;
     }
 }

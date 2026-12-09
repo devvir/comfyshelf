@@ -41,6 +41,17 @@ async def engine_page_reads(request, call_next):
 
 
 @app.middleware("http")
+async def careful_headers(request, call_next):
+    """What the browser is told about every answer: a file is what its type says (never guessed), the page is not
+    shown inside another site's page, and the address of a page here is not passed on to other sites."""
+    r = await call_next(request)
+    r.headers.setdefault("X-Content-Type-Options", "nosniff")
+    r.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    r.headers.setdefault("Referrer-Policy", "same-origin")
+    return r
+
+
+@app.middleware("http")
 async def signed_in(request, call_next):
     """Who the request is from (users.py), and whether it may come from there (access.py): nothing but signing
     in without a session; nothing at all from beyond the access level."""

@@ -166,7 +166,7 @@ Click the live preview to open the image being made in the side panel. Give it s
 is still being made. They are applied when the image arrives. When the image is done, the side panel shows the
 finished image in its place.
 
-### The Queue tab
+## The Queue tab
 
 ComfyShelf keeps its own queue, in its database: jobs wait there in order and the engine is handed one at a time, so the queue survives restarts of the engine and of ComfyShelf. The tab shows the running job with its progress, then the waiting ones in order: prompt (its collection, if it has one), model, LoRAs, size, settings, seed, how long each should take and when it should start. ▶/⏸ pauses once the running job is done; ■ stops now, and the running job goes back to the top of the queue. ▸ shows a job's details; double-click opens New task from it. Below, the finished jobs with how long they took, and the errors of the failed ones.
 
@@ -183,7 +183,7 @@ For tasks sent from here everything comes from ComfyUI's websocket: the node run
 
 Requirements: `COMFYUI_DIR` in `.env`, ComfyUI's address in Settings (default `http://127.0.0.1:8188`).
 
-### The Canvas tab
+## The Canvas tab
 
 ComfyShelf's own canvas for ComfyUI workflows, in place of ComfyUI's page. Open a saved workflow, ComfyUI's templates,
 a file (JSON, or a PNG that carries one), or an image from the gallery (its menu, or drop it on the canvas). Nodes have
@@ -253,26 +253,29 @@ minimap and the links. Hidden links still work; they are only not drawn.
 
 **Seeds.** The button beside a seed sets what the seed does after each run: fixed, increment, decrement or randomize.
 
-### Comparing two images
+## Comparing two images
 
 Select two and press Compare (the selection bar, or the menu's "Compare these 2"), or "Compare with..." on one and
 pick the other: the same prompt's images first, or what the gallery shows. Side by side (zoom or pan one and both
 follow), a slider (before and after), or the difference (black where they're the same, a gain for small changes).
 The settings that differ (seed, steps, model...) are listed; Swap, Another B, zoom and Fit are in the bar.
 
-### The Tools tab
+## The Tools tab
 
 Tools work on your things; Settings (the gear) are taste and don't depend on what you have. Tools, in a sidebar:
 your library (Models, Workflows, Prompts), image tools (Enhance and Auto enhance: which models and how), and the
 engine (Node packs, Model downloads, ComfyUI with Start/Stop/Restart, Import). The engine's tools share a bar: the
 builder's state and log, and Apply (its question lists the changes).
 
-### Access
+## Access
 
 You are root, the owner. A password is optional while only this machine reaches the page: the first visit asks
 (Leave it open is fine), and Settings > Access sets, changes or removes it (the current one first). With one, the
 page asks to sign in, and the API answers nothing else without the session (30 days; a new password signs that
 user out everywhere). Forgot root's password: `./shelf password` removes it.
+
+A password has at least 8 characters. After five wrong passwords in a row, signing in waits before the next try,
+longer each time. Signing out ends that session for good.
 
 **Reach** (Settings > Access, root): this machine only, the local network, or everywhere. Beyond this machine root
 needs a password. The page's address on your network is shown; "the local network" also refuses requests from
@@ -281,7 +284,7 @@ takes a port forwarded to this machine, or a tunnel. With [ngrok](https://ngrok.
 on this machine is enough: ComfyShelf sees the tunnel and shows its address under From outside. Visitors a tunnel
 brings are treated as coming from outside, so they get in only when the reach is Everywhere.
 
-### Install and notifications
+## Install and notifications
 
 ComfyShelf can be installed as an app, with its own window and icon, and it can send notifications to your
 devices, even while it is closed. Browsers allow both only on a secure address (HTTPS), or on the machine
@@ -325,7 +328,7 @@ Notifications travel through the push service of each device's browser: Google's
 Mozilla's for Firefox. They are encrypted for that device, so the push service cannot read them. Root can turn
 this off for everyone: For everyone, Push services.
 
-### Staying in the app
+## Staying in the app
 
 While you work, the browser's own keys and gestures should not take you out of ComfyShelf. Settings > App and
 notifications, Keys stay in the app, is on unless you turn it off. It is kept per browser.
@@ -342,7 +345,7 @@ Some keys only reach the page in the installed app, in its own window. There, Ct
 Alt+T do, Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and Ctrl+N does nothing. In a browser tab these keys stay
 the browser's. Alt+Tab and your system's own keys are never the page's.
 
-### Users and spaces
+## Users and spaces
 
 Isolation between spaces is not complete yet: what is done, the known gaps and the open questions are in
 [spaces.md](spaces.md). Read it before sharing ComfyShelf with anyone.
@@ -362,7 +365,7 @@ disable them from the same page.
 continue as guest, without a password, in the guest's own space, within limits: jobs waiting at once and jobs per
 day (settings). Turning the guest off, or the reach down, ends every guest session.
 
-### The Manager (engine tools)
+## The Manager (engine tools)
 
 What the engine is built with: ComfyUI's release, and its node packs (each pinned to a commit). Find packs in
 ComfyUI-Manager's list (or add one by its git URL), update or remove them, pick another release; the changes are
@@ -372,7 +375,7 @@ fetches that one only). Models: one search across the sources chosen in Settings
 Face, Civitai), or a URL; they download into your models folder (Hugging Face and Civitai tokens in Settings).
 Import brings in a ComfyUI install from its folder.
 
-### The Explore tab
+## The Explore tab
 
 Models at Civitai and Hugging Face, browsed without leaving ComfyShelf. Pick a site, search, and narrow by kind,
 base model, order and period. Browsing needs no account at either site. More models load as you scroll, and on a
@@ -410,7 +413,7 @@ Adult content is hidden. Root can allow it in Settings > ComfyUI > Explore. The 
 switch, off until you turn it on, and the browser remembers it. With the switch on, Civitai's models come from
 civitai.red, adult ones included. While the setting is off, the switch is not there and everyone sees SFW content only.
 
-### The Start tab
+## The Start tab
 
 Where a first visit lands: a prompt, a model, a size, Create (ComfyShelf's Simple image template, run as is; "How
 it's made" opens it on the canvas). No model yet: download SDXL, find another, or bring in your ComfyUI. Popular
@@ -527,11 +530,11 @@ If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder
 
 | To add | Write |
 |---|---|
+| An API area | `app/routes/<name>.py` with `router = APIRouter(dependencies=[may.anyone])`; a route for members or root only adds `dependencies=[may.member]` or `[may.root]` (`app/may.py`) |
 | A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
 | A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
 | A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
 | A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
-| An API area | `app/routes/<name>.py` with a `router`; `app/web.py` includes every module there |
 | A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
 | A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours |
 | A type of image attribute | `app/attributes/types/<id>.py` with `TYPE = Type(...)`, and `web/src/features/attributes/types/<id>.tsx` exporting `ui: TypeUI` (its filter and editor) |
@@ -565,6 +568,13 @@ listeners, and marks the ones the page itself caused (it showed those already). 
 | `download.ended` | A model download ended |
 | `engine.stopped` | The engine stopped answering |
 
+## Upgrades
+
+A new version changes the database by itself when it starts. Before it does, it keeps a copy of the database beside
+it, named `comfyshelf.sqlite.before-<version>-<date>` (the last three are kept). An upgrade that fails changes
+nothing. To go back to an older version, put the copy back first: an older ComfyShelf refuses a database that a
+newer one has changed.
+
 ## Tests
 
 ```bash
@@ -574,6 +584,9 @@ cd web && npx playwright install chromium && npm run e2e   # the page in a brows
 python -m tests.samples demo_images   # a folder of fake ComfyUI PNGs to play with
 ```
 
-The Python tests check every route's answer against what it declares, and that the generated frontend types are current
-(`npm run api` after an API change). The stand-in ComfyUI (`tests/fake_comfy.py`) serves node definitions from
+The Python tests check every route's answer against what it declares, that every route says who may call it
+(`app/may.py`), and that the generated frontend types are current (`npm run api` after an API change). Every run
+uses its own temporary folders, and each test can run alone. The browser tests put the server back as it was before
+each test (`web/e2e/fixtures.ts`): import `test` and `expect` from there. `ruff check .` lints the Python code;
+`PW_BUNDLE=1 npx playwright test` runs the browser tests on the built page. The stand-in ComfyUI (`tests/fake_comfy.py`) serves node definitions from
 `tests/fixtures/object_info.json`; after adding a recipe or a node the app builds, `python -m tests.make_object_info`.
