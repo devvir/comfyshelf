@@ -27,7 +27,7 @@ def job_state():
         s["result"] = {k: v for k, v in s["result"].items() if k != "plan"} | {"plan_preview": [
             {"src": rel(m["src"]), "dst": rel(m["dst"])} for m in s["result"]["plan"][:300]]}
     if not users.is_root():  # the log and the plan name files of every space: root's
-        return s | {"log": [], "result": {k: v for k, v in s["result"].items() if k != "plan_preview"} if isinstance(s.get("result"), dict) else s.get("result")}
+        return s | {"log": [], "result": None}  # and the totals count every space's files
     return s | {"log": list(jobs.log_lines)[-120:]}
 
 

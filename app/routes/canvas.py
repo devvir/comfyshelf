@@ -187,9 +187,31 @@ def run(body: RunIn):
     problems = graph_mod.check(job, defs.get)
     if problems:
         raise HTTPException(422, "; ".join(problems[:5]))
+    others = _others_files(job, defs)
+    if others:
+        raise HTTPException(422, "This workflow loads a file that is not in your space: " + ", ".join(others[:5]) + ". Upload the file again from the node.")
     pid = jobqueue.add(db.connect(), job, workflow=body.workflow, front=body.front, labels=canvas.output_labels(body.workflow), after=body.after)
     jobqueue.tick(db.connect(), context.comfy_client)  # at once, when the engine is free
     return {"prompt_id": pid, "unused": unused}
+
+
+def _others_files(job: dict, defs: dict) -> list[str]:
+    """The files a job would load from the engine's input folder that the request's space did not put there (the
+    engine reads any file it is named, in any folder): none for root, who may load them all."""
+    w = users.current()
+    if not w or w.root:
+        return []
+    mine = engine_files.owned(db.connect(), "input", w.profile["id"])
+    out = []
+    for n in job.values():
+        d = defs.get(n.get("class_type")) or {}
+        ins = {**((d.get("input") or {}).get("required") or {}), **((d.get("input") or {}).get("optional") or {})}
+        for k, v in (n.get("inputs") or {}).items():
+            spec = ins.get(k)
+            o = spec[1] if isinstance(spec, list) and len(spec) > 1 and isinstance(spec[1], dict) else {}
+            if isinstance(v, str) and any(o.get(u) for u in graph_mod.UPLOADS) and v not in mine:
+                out.append(v)
+    return out
 
 
 @router.get("/api/canvas/run/{prompt_id}", response_model=S.CanvasRun)
@@ -217,7 +239,10 @@ def view(filename: str, type: str = "output", subfolder: str = ""):
         return _filed(subfolder, filename)
     if code != 200:
         raise HTTPException(code, "not found")
-    return Response(body, media_type=headers.get("Content-Type", "image/png"), headers={"Cache-Control": "max-age=3600"})
+    kind = (headers.get("Content-Type") or "image/png").split(";")[0].strip().lower()
+    if not (kind.startswith(("image/", "video/", "audio/")) and kind != "image/svg+xml"):
+        kind = "application/octet-stream"  # nothing the browser would run as a page of ComfyShelf's
+    return Response(body, media_type=kind, headers={"Cache-Control": "max-age=3600"})
 
 
 def _may_view(filename: str, type: str, subfolder: str) -> bool:
@@ -226,6 +251,8 @@ def _may_view(filename: str, type: str, subfolder: str) -> bool:
     w = users.current()
     if not w or w.root:
         return True
+    if ".." in subfolder.replace("\\", "/").split("/") or "/" in filename or "\\" in filename or filename.rstrip().endswith("]"):
+        return False  # a path that climbs out of its folder, or a name that says another folder: never a user's own
     c, name = db.connect(), engine_files.path(filename, subfolder)
     if type == "output" and (subfolder.strip("/") + "/").startswith(w.profile["slug"] + "/"):
         return True

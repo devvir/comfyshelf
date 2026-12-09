@@ -139,7 +139,7 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     if family == sa.family:
         flows.insert(0, {"name": OWN, "graph": src, "error": None})
     warning = None
-    if name and name.startswith(FILE) and shelf and shelf.root:  # opened by you: it must be for this family
+    if name and name.startswith(FILE) and shelf and shelf.root and users.is_root():  # opened by you (root's own folder): it must be for this family
         w = shelf_mod.open_file(shelf, name[len(FILE):])
         if w["graph"]:
             wf = Anatomy(w["graph"]).family

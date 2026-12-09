@@ -16114,7 +16114,7 @@
   },
   "/api/workflows/files": {
    "get": {
-    "description": "The .json files in ComfyUI's workflows folder (outside the shelf), each with its family, to open one.",
+    "description": "The .json files in ComfyUI's workflows folder (outside the shelf), each with its family, to open one. That folder\nholds root's own saved workflows (prompts and all): nobody else is shown them.",
     "operationId": "workflow_files_api_workflows_files_get",
     "responses": {
      "200": {

@@ -27,8 +27,8 @@ def _guessing(request: Request, name: str) -> tuple[str, str]:
     return keys
 
 
-def _cookie(response: Response, w: users.Who, request: Request | None = None) -> None:
-    https = bool(request) and (request.headers.get("x-forwarded-proto") or request.url.scheme) == "https"
+def _cookie(response: Response, w: users.Who, request: Request) -> None:
+    https = (request.headers.get("x-forwarded-proto") or request.url.scheme) == "https"
     response.set_cookie(access.COOKIE, users.session(w.user, w.profile), max_age=access.DAYS * 86400, httponly=True, samesite="strict", path="/",
                         secure=https)  # over https the cookie never travels in the clear
 
@@ -91,13 +91,13 @@ def sign_in(body: SignIn, request: Request, response: Response):
 
 
 @router.post("/api/access/sign-in/guest", response_model=S.Ok)
-def sign_in_guest(response: Response):
+def sign_in_guest(response: Response, request: Request):
     """The guest: no password, when root lets it in."""
     if not users.guest_enabled():
         raise HTTPException(403, "Guest access is off.")
     c = db.connect()
     g = users.guest(c)
-    _cookie(response, users.Who(g, users.own_profile(c, g)))
+    _cookie(response, users.Who(g, users.own_profile(c, g)), request)
     return {"ok": True}
 
 
@@ -152,14 +152,14 @@ class ProfileIn(BaseModel):
 
 
 @router.put("/api/access/profile", response_model=S.Ok)
-def switch(body: ProfileIn, response: Response):
+def switch(body: ProfileIn, response: Response, request: Request):
     """Into another of your spaces."""
     w = me()
     c = db.connect()
     p = c.execute("SELECT * FROM profiles WHERE id = ?", (body.id,)).fetchone()
     if not p or not users.may_use(c, w.user, dict(p)):
         raise HTTPException(404, "That space no longer exists.")
-    _cookie(response, users.Who(w.user, dict(p)))
+    _cookie(response, users.Who(w.user, dict(p)), request)
     return {"ok": True}
 
 

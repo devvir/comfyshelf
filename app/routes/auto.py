@@ -10,6 +10,8 @@ from ..generate import GenError
 
 from .. import schemas as S
 
+from .images import own_ids
+
 router = APIRouter(dependencies=[may.anyone])
 
 
@@ -26,6 +28,7 @@ def preview():
 def run(body: IdsIn):
     """Queue these images' automatic enhancement now, whatever was decided."""
     try:
-        return auto.send(db.connect(), body.image_ids, context.comfy_client, by_hand=True)
+        c = db.connect()
+        return auto.send(c, own_ids(c, body.image_ids), context.comfy_client, by_hand=True)  # this space's images only
     except (GenError, comfy.ComfyError) as e:
         raise HTTPException(400, str(e))

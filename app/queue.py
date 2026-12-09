@@ -204,6 +204,8 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     for pos, r in enumerate(pending, 1):
         j = job(r, "pending")
         j["pos"] = pos  # its place in the queue, whatever the list's sort or filter
+        if only is not None:
+            j["number"] = pos  # a user's place among their own jobs: never where they stand among everyone's
         sig = sigs[r["id"]]
         j["dup_of"] = first.get(sig)
         first.setdefault(sig, r["id"])
@@ -233,7 +235,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
             "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
             "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
             "finished": [_public({k: v for k, v in f.items() if k != "_own"}, nm) | f["_own"] for f in finished(c, mine=None if root else P)], "done_at": clock if (run or jobs) and only is None else None,
-            "unknown": unknown + bool(run and run["left"] is None), "now": now, "paused": jobqueue.paused(c)}
+            "unknown": unknown + bool(run and run["left"] is None), "now": now, "paused": jobqueue.paused(c) if only is None else False}  # pausing is root's, and root's to know
 
 
 # ---------------------------------------------------------------- moving, pausing, cancelling (jobqueue does it)

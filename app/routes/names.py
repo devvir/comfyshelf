@@ -55,7 +55,8 @@ def prompts():
 def set_prompt_alias(h: str, body: AliasIn):
     c = db.connect()
     alias = _clean(body.alias)
-    db.know_prompts(c, users.profile_id(), [h])
+    if c.execute("SELECT 1 FROM images WHERE profile = ? AND prompt_hash = ? LIMIT 1", (users.profile_id(), h)).fetchone():
+        db.know_prompts(c, users.profile_id(), [h])  # a prompt of an image this space has: never one it only knows the hash of
     if labels.name_prompts(c, users.profile_id(), [h], alias) == 0:
         raise HTTPException(404)
     c.commit()
@@ -97,8 +98,9 @@ def rename_category(body: CategoryIn):
 def get_aliases():
     c = db.connect()
     al = db.aliases(c)
-    models = [r["model"] for r in c.execute("SELECT DISTINCT model FROM images WHERE model IS NOT NULL ORDER BY model")]
-    loras = sorted({x for r in c.execute("SELECT DISTINCT lora_names FROM images") for x in (r["lora_names"] or "").split("|") if x})
+    P = users.profile_id()  # the models and LoRAs this space's images used: no other's
+    models = [r["model"] for r in c.execute("SELECT DISTINCT model FROM images WHERE profile = ? AND model IS NOT NULL ORDER BY model", (P,))]
+    loras = sorted({x for r in c.execute("SELECT DISTINCT lora_names FROM images WHERE profile = ?", (P,)) for x in (r["lora_names"] or "").split("|") if x})
     names = {("model", m) for m in models} | {("lora", l) for l in loras} | set(al)
     return [{"kind": k, "name": n, "alias": al.get((k, n), "")} for k, n in sorted(names, key=lambda kn: (kn[0], kn[1].casefold()))]
 

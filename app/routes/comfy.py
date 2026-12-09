@@ -122,8 +122,9 @@ class FamilyIn(BaseModel):
 
 @router.get("/api/workflows/files", response_model=list[S.WorkflowFile])
 def workflow_files():
-    """The .json files in ComfyUI's workflows folder (outside the shelf), each with its family, to open one."""
-    return shelf.user_workflows(context.shelf)
+    """The .json files in ComfyUI's workflows folder (outside the shelf), each with its family, to open one. That folder
+    holds root's own saved workflows (prompts and all): nobody else is shown them."""
+    return shelf.user_workflows(context.shelf) if users.is_root() else []
 
 
 @router.put("/api/workflows/shelve", response_model=S.Shelved, dependencies=[may.root])

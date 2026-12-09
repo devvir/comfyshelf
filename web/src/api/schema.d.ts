@@ -2369,7 +2369,8 @@ export interface paths {
         };
         /**
          * Workflow Files
-         * @description The .json files in ComfyUI's workflows folder (outside the shelf), each with its family, to open one.
+         * @description The .json files in ComfyUI's workflows folder (outside the shelf), each with its family, to open one. That folder
+         *     holds root's own saved workflows (prompts and all): nobody else is shown them.
          */
         get: operations["workflow_files_api_workflows_files_get"];
         put?: never;

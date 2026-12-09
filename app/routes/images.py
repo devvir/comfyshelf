@@ -161,7 +161,7 @@ def rate_images(body: RateIn):
         storage.drop_own(c, "stars", users.profile_id(), shas)
     c.commit()
     events.emit("image.changed", users.profile_id(), ids=ids, what="stars")
-    auto.rated(c, body.ids, body.stars, context.comfy_client)
+    auto.rated(c, ids, body.stars, context.comfy_client)  # this space's images only
     return {"rated": len(shas), "stars": body.stars}
 
 

@@ -211,8 +211,8 @@ def rated(c, ids: list[int], stars: int, client: comfy.Client) -> None:
 def preview(c, last: int = 200) -> dict:
     """With the minimums now set, how many of the last images would pass on quality (batches aside):
     {of, passed, failed: {stars, aesthetic, match}, unscored}."""
-    rows = c.execute(_ROW + " WHERE i.missing=0 AND i.has_meta=1 AND coalesce(sub.kind, '') NOT IN ('enhance', 'auto') ORDER BY i.made_at DESC LIMIT ?",
-                     (last,)).fetchall()
+    rows = c.execute(_ROW + " WHERE i.profile = ? AND i.missing=0 AND i.has_meta=1 AND coalesce(sub.kind, '') NOT IN ('enhance', 'auto') ORDER BY i.made_at DESC LIMIT ?",
+                     (users.profile_id(), last)).fetchall()  # the request's space: no count of another's
     out = {"of": len(rows), "passed": 0, "failed": {"stars": 0, "aesthetic": 0, "match": 0}, "unscored": 0}
     for r in rows:
         state, _, what = judge(r)
