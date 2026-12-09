@@ -167,6 +167,10 @@ jobs:
           curl -sf "$web/api/images?limit=1" > /tmp/page.json
           python3 -c "import json; d = json.load(open('/tmp/page.json')); assert d['total'] >= 28, d; open('/tmp/thumb', 'w').write(d['items'][0]['thumb'])"
           curl -sf "$web$(cat /tmp/thumb)" -o /tmp/t.webp && test -s /tmp/t.webp
+          # text travels compressed: the page's script and the API's lists; the event stream does not
+          curl -sfI -H 'Accept-Encoding: gzip' "$web$(curl -sf $web/ | grep -o '/assets/[^"]*\.js' | head -1)" | grep -qi '^content-encoding: gzip'
+          curl -sf -o /dev/null -D - -H 'Accept-Encoding: gzip' "$web/api/images?limit=200" | grep -qi '^content-encoding: gzip'
+          ! curl -s -m 3 -o /dev/null -D - -H 'Accept-Encoding: gzip' "$web/api/events" | grep -qi '^content-encoding: gzip'
       - name: The Manager adds a node pack, the builder rebuilds the engine with it
         run: |
           web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288
