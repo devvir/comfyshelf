@@ -1,7 +1,8 @@
 // What the app shows and how, remembered between visits: the tab, the gallery's filters and view,
 // the panels' sizes, what is open.
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { calmStorage } from '../lib/storage';
 import { AXES, MAX_AXES } from '../lib/compare';
 
 /** A tab's id (app/tabs.ts has them). */
@@ -56,6 +57,7 @@ export const useUi = create<UiState>()(persist(set => ({
   set: p => set(p),
 }), {
   name: 'comfyshelf',
+  storage: createJSONStorage(() => calmStorage()),
   partialize: ({ set: _, ...s }) => s,
   merge: (saved, cur) => {
     const old = (saved ?? {}) as Partial<UiState> & Record<string, unknown>;

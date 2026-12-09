@@ -565,7 +565,7 @@ def refresh(c, client: comfy.Client) -> dict:
     jobqueue.tick(c, client)
     run = jobqueue.running(c)
     running_id = run["id"] if run else None
-    pending = len(jobqueue.waiting(c))
+    pending = jobqueue.count_waiting(c)
     finished = 0
     for r in c.execute("SELECT s.id, q.state, q.error FROM submissions s LEFT JOIN queue q ON q.id = s.prompt_id WHERE s.status='queued'").fetchall():
         if r["state"] in ("waiting", "running"):

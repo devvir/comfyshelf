@@ -80,10 +80,16 @@ def given(c, row) -> dict:
     """What a queued job gives its images, over its prompt's: its own collection, tags and other attributes. The
     canvas's output node's (in the job, so the file carries them), else what New task or the Attributes window gave it
     (submissions, by the job's id). {} when it gives none of its own."""
-    own = own_labels(row)
+    pid = row["id"]
+    if pid not in _labels:
+        whole = row if "extra" in row.keys() else c.execute("SELECT extra FROM queue WHERE id = ?", (pid,)).fetchone()  # a listed row: its workflow read here, once
+        _labels[pid] = own_labels(whole) if whole else None
+        for k in list(_labels)[:-20000]:
+            _labels.pop(k)
+    own = _labels[pid]
     if own:
         return dict(own)
-    r = c.execute("SELECT labels FROM submissions WHERE prompt_id = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (row["id"],)).fetchone()
+    r = c.execute("SELECT labels FROM submissions WHERE prompt_id = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
     try:
         got = json.loads(r[0]) if r else {}
     except ValueError:
@@ -111,7 +117,9 @@ def give(c, ids: list[str], attr: str, value, done: bool = False) -> int:
         row = c.execute(f"SELECT * FROM queue WHERE id = ? AND state IN ('waiting', 'running'{", 'done'" if done else ''})", (pid,)).fetchone()
         if row is None:
             continue
+        _labels.pop(pid, None)  # read from the job itself, and again once changed below
         want = given(c, row)
+        _labels.pop(pid, None)
         if value is None and attr not in want:
             continue  # none of its own already
         if value is None:
@@ -184,7 +192,43 @@ def _rows(c, states: tuple[str, ...]) -> list[dict]:
 
 
 def waiting(c) -> list[dict]:
+    """Every waiting job, whole (its graph too), in line order. For what needs them all; see the three below."""
     return _rows(c, ("waiting",))
+
+
+LIGHT = "id, position, state, source, created_at, started_at, finished_at, error, profile, user"  # a job without its workflow
+
+
+def listed(c, states: tuple[str, ...], profile: int | None = None, limit: int | None = None) -> list[dict]:
+    """Jobs as a list shows them, without their graphs and workflows (megabytes, for a long queue of canvas jobs):
+    waiting and running in line order, finished ones newest first."""
+    ended = states[0] not in ("waiting", "running")
+    w = "" if profile is None else f" AND profile = {int(profile)}"
+    order = "finished_at DESC" if ended else "position, created_at"
+    sql = f"SELECT {LIGHT} FROM queue WHERE state IN ({','.join('?' * len(states))}){w} ORDER BY {order}" + (f" LIMIT {int(limit)}" if limit else "")
+    return [dict(r) for r in c.execute(sql, states)]
+
+
+_labels: dict[str, dict | None] = {}  # job -> the labels in its workflow (read once; give() writes them and forgets them here)
+
+
+def next_waiting(c) -> dict | None:
+    """The first in line, alone."""
+    r = c.execute("SELECT * FROM queue WHERE state = 'waiting' ORDER BY position, created_at LIMIT 1").fetchone()
+    return dict(r) if r else None
+
+
+def count_waiting(c) -> int:
+    return c.execute("SELECT COUNT(*) FROM queue WHERE state = 'waiting'").fetchone()[0]
+
+
+def waiting_ids(c) -> list[str]:
+    return [r[0] for r in c.execute("SELECT id FROM queue WHERE state = 'waiting' ORDER BY position, created_at")]
+
+
+def busy(c) -> bool:
+    """Is any job waiting or running?"""
+    return c.execute("SELECT EXISTS (SELECT 1 FROM queue WHERE state IN ('waiting', 'running'))").fetchone()[0] == 1
 
 
 def running(c) -> dict | None:
@@ -218,12 +262,41 @@ def _finish(c, pid: str, state: str, error: str | None = None) -> None:
         from . import queue  # how long it took, for the estimates
         queue.learn(c, pid, json.loads(r["graph"]), now - r["started_at"])
     c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, error, now, pid))
-    c.execute("DELETE FROM queue WHERE state IN ('done','failed','cancelled') AND id NOT IN "
-              "(SELECT id FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?)", (KEEP_FINISHED,))
+    _trim(c)
     c.commit()
     events.emit("job.ended", r["profile"] if r else None, id=pid, state=state, error=error)
-    if not waiting(c) and not running(c):
+    if not busy(c):
         _emptied(c)
+
+
+def _trim(c) -> None:
+    """Only the last finished jobs are kept."""
+    c.execute("DELETE FROM queue WHERE state IN ('done','failed','cancelled') AND id NOT IN "
+              "(SELECT id FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?)", (KEEP_FINISHED,))
+
+
+def _cancel_waiting(c, ids: list[str] | None) -> list:
+    """These waiting jobs (None: every one) cancelled together: one change, said once each, the queue's end noticed
+    once. A job that is no longer waiting (it ran, it ended) is left as it is. The rows cancelled."""
+    gone: list = []
+    if ids is None:
+        gone = c.execute("SELECT id, profile FROM queue WHERE state = 'waiting'").fetchall()
+        c.execute("UPDATE queue SET state='cancelled', error='cancelled', finished_at=? WHERE state='waiting'", (time.time(),))
+    for i in range(0, len(ids or []), 900):
+        chunk = ids[i:i + 900]
+        q = ",".join("?" * len(chunk))
+        gone += c.execute(f"SELECT id, profile FROM queue WHERE state = 'waiting' AND id IN ({q})", chunk).fetchall()
+        c.execute(f"UPDATE queue SET state='cancelled', error='cancelled', finished_at=? WHERE state='waiting' AND id IN ({q})", [time.time(), *chunk])
+    for i in range(0, len(gone), 900):
+        chunk = [r["id"] for r in gone[i:i + 900]]
+        c.execute(f"UPDATE submissions SET status='error', error='cancelled' WHERE status='queued' AND prompt_id IN ({','.join('?' * len(chunk))})", chunk)
+    _trim(c)
+    c.commit()
+    for r in gone:
+        events.emit("job.ended", r["profile"], id=r["id"], state="cancelled", error="cancelled")
+    if gone and not busy(c):
+        _emptied(c)
+    return gone
 
 
 def _emptied(c) -> None:
@@ -279,7 +352,7 @@ def tick(c, client: comfy.Client) -> None:
                 return  # the engine isn't answering: nothing to settle, nothing to hand it
         if paused(c):
             return
-        nxt = next(iter(waiting(c)), None)
+        nxt = next_waiting(c)
         if not nxt:
             return
         try:
@@ -348,18 +421,18 @@ def move(c, ids: list[str], to: str, ref: str | None = None) -> dict:
 
 def cancel(c, client: comfy.Client, ids: list[str]) -> dict:
     """Take waiting jobs out of the line; interrupt the running one if it's among them (the engine's history then
-    ends it as cancelled)."""
+    ends it as cancelled). A job that already ended stays as it ended."""
     with _lock:
         run = running(c)
-        wanted = set(ids)
-        for pid in wanted:
-            if run and pid == run["id"]:
-                client.interrupt(pid)
-            else:
-                _finish(c, pid, "cancelled", None)
-        c.execute("UPDATE submissions SET status='error', error='cancelled' WHERE status='queued' AND prompt_id IN (%s)" % ",".join("?" * len(wanted)), list(wanted))
-        c.commit()
-    return {"cancelled": len(ids)}
+        wanted = list(dict.fromkeys(ids))
+        interrupted = bool(run and run["id"] in wanted)
+        gone = _cancel_waiting(c, [p for p in wanted if not (run and p == run["id"])])
+        if interrupted:
+            c.execute("UPDATE submissions SET status='error', error='cancelled' WHERE status='queued' AND prompt_id = ?", (run["id"],))
+            c.commit()
+    if interrupted:  # the engine is asked with the queue free for others
+        client.interrupt(run["id"])
+    return {"cancelled": len(gone) + interrupted}
 
 
 def stop(c, client: comfy.Client) -> dict:
@@ -390,9 +463,4 @@ def stop(c, client: comfy.Client) -> dict:
 def clear(c) -> int:
     """Every waiting job cancelled."""
     with _lock:
-        gone = c.execute("SELECT id, profile FROM queue WHERE state='waiting'").fetchall()
-        c.execute("UPDATE queue SET state='cancelled', error='cancelled', finished_at=? WHERE state='waiting'", (time.time(),))
-        c.commit()
-    for r in gone:
-        events.emit("job.ended", r["profile"], id=r["id"], state="cancelled", error="cancelled")
-    return len(gone)
+        return len(_cancel_waiting(c, None))

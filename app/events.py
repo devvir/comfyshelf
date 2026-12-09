@@ -130,9 +130,23 @@ def _run() -> None:
         for loop, q, wants in list(_streams):
             if wants(e):
                 try:
-                    loop.call_soon_threadsafe(q.put_nowait, e)
+                    loop.call_soon_threadsafe(_offer, q, e)
                 except RuntimeError:  # its loop is closed: the page went away
                     _streams.discard((loop, q, wants))
+
+
+RESYNC = "hello"  # sent to a page in place of events it could not be given: it reads again what it shows
+
+
+def _offer(q: asyncio.Queue, e: Event) -> None:
+    """An event for a page. A page too far behind (a thousand waiting) is not sent some and not others: what
+    waits is dropped and it is told to read everything again, once."""
+    if q.full():
+        while not q.empty():
+            q.get_nowait()
+        q.put_nowait(Event(RESYNC, e.profile))
+        return
+    q.put_nowait(e)
 
 
 def drain(timeout: float = 5.0) -> None:

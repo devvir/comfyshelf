@@ -7,6 +7,7 @@ import { Group } from '@mantine/core';
 import { client, errorText, ok, signedOut } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import { Button, Hint, TextField } from '../../ui';
+import { identity } from './identity';
 import s from './AccessGate.module.css';
 
 export const useAccess = () => useQuery({ queryKey: ['access'], queryFn: () => ok(client.GET('/api/access')), staleTime: 60_000 });
@@ -85,6 +86,8 @@ export async function switchProfile(id: number) {
 export function AccessGate({ children }: { children: ReactNode }) {
   const { data, error } = useAccess();
   useEffect(() => { const f = () => void again(); signedOut.add(f); return () => { signedOut.delete(f); }; }, []);
+  const uid = data?.signed_in ? data.user?.id ?? null : null, space = data?.profile?.id ?? null, root = data?.user?.role === 'root', known = !!data;
+  useEffect(() => { if (known) identity({ user: uid, root, space }); }, [known, uid, root, space]);
   if (error) return <Card title="Can't reach ComfyShelf"><Hint>{errorText(error)}</Hint><Button onClick={() => again()}>Try again</Button></Card>;
   if (!data) return null;
   if (!data.signed_in) return <SignIn guest={data.guest} />;

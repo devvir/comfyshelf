@@ -349,3 +349,26 @@ def test_a_job_given_values_keeps_them_where_its_images_find_them(env):
     assert json.loads(c.execute("SELECT labels FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()[0]) == {"collection": "outdoors/park", "tags": ["a"]}
     jobqueue.give(c, [pid], "tags", None)
     assert jobqueue.given(c, row()) == {"collection": "outdoors/park"}
+
+
+def test_cancelling_leaves_ended_jobs_as_they_ended_and_a_slow_page_is_told_to_read_again(env):
+    import asyncio
+
+    from app import events
+    c, fc, client = env
+    done, a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2)), jobqueue.add(c, graph(3))
+    c.execute("UPDATE queue SET state = 'done', finished_at = 1 WHERE id = ?", (done,))
+    c.commit()
+    heard: list = []
+    listen = events.on("job.ended")(lambda e: heard.append((e.data["id"], e.data["state"])))
+    assert jobqueue.cancel(c, client, [done, a, "no-such-job"]) == {"cancelled": 1}  # only the one that was waiting
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (done,)).fetchone()[0] == "done"
+    assert jobqueue.clear(c) == 1 and jobqueue.count_waiting(c) == 0 and not jobqueue.busy(c) and jobqueue.next_waiting(c) is None
+    events.drain()
+    events._listeners["job.ended"].remove(listen)
+    assert heard == [(a, "cancelled"), (b, "cancelled")]  # each said once
+    # a page a thousand events behind: what waits for it is dropped, and it is told once to read everything again
+    q: asyncio.Queue = asyncio.Queue(maxsize=3)
+    for n in range(5):
+        events._offer(q, events.Event("job.ended", 0, {"id": str(n)}))
+    assert [q.get_nowait().name for _ in range(q.qsize())] == [events.RESYNC, "job.ended"]

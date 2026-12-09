@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
@@ -24,13 +25,25 @@ async def stream(request: Request):
     """Server-sent events, one `data:` line each: {"name", "profile", "data", "at", "origin"}; the space's own, and
     everyone's (profile null). The first is {"name": "hello"}: a page that lost the stream gets it again when it is
     back, and should read again what it shows (what happened meanwhile was not kept for it)."""
+    from .. import access
     profile, w = users.profile_id(), users.current()
     q, stop = events.stream(sent_to(profile, w.user["id"] if w else None))
+    token = request.cookies.get(access.COOKIE)
+
+    def still_in() -> bool:
+        """The session the stream was opened with still stands (not signed out, disabled, or taken out of the space)."""
+        now = access.resolve(token)
+        return w is None or bool(now and now.user["id"] == w.user["id"] and now.profile["id"] == profile)
 
     async def lines():
+        checked = time.monotonic()
         try:
             yield f"data: {json.dumps({'name': 'hello', 'profile': profile})}\n\n"
             while not await request.is_disconnected():
+                if time.monotonic() - checked > KEEPALIVE_S:
+                    checked = time.monotonic()
+                    if not await asyncio.to_thread(still_in):
+                        return
                 try:
                     e = await asyncio.wait_for(q.get(), KEEPALIVE_S)
                 except TimeoutError:

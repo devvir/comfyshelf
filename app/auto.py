@@ -199,7 +199,7 @@ def rated(c, ids: list[int], stars: int, client: comfy.Client) -> None:
                      ids).fetchall()
     if not rows:
         return
-    waiting = {w["id"] for w in jobqueue.waiting(c)}
+    waiting = set(jobqueue.waiting_ids(c))
     take = [r for r in rows if r["prompt_id"] in waiting]
     if take:
         queue.cancel(c, client, [r["prompt_id"] for r in take])

@@ -4,7 +4,8 @@
 // subgraph inside it: a path of instance ids), what is selected, the last run (each node's state, its images),
 // and its undo history.
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { calmStorage } from '../../lib/storage';
 import type { components } from '../../api/schema';
 import { empty, floor, type Workflow } from './doc';
 import { graphAt, highest, withGraph } from './subgraph';
@@ -50,6 +51,7 @@ export const useCanvas = create<CanvasState>()(persist(set => ({
   set: p => set(p),
 }), {
   name: 'comfyshelf-canvas',
+  storage: createJSONStorage(() => calmStorage(500)),
   version: 2,
   partialize: ({ id, others, order, wf, name, dirty, path, count, view }) => ({ id, others: others.map(t => ({ ...t, past: [], future: [], run: null })), order, wf, name, dirty, path, count, view }),
   migrate: (st: unknown) => ({ id: 1, others: [] as TabState[], order: [1], ...(st as object) }) as Partial<CanvasState>,

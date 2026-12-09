@@ -51,12 +51,27 @@ export function gathered(fn: () => void, ms = 300): () => void {
 }
 
 let source: EventSource | null = null;
+let again: ReturnType<typeof setTimeout> | undefined;
 
-/** The page's stream (once). The browser reconnects by itself after a drop. */
+/** The stream opened anew: for another user or space (the server fixes both when it opens: features/access/identity.ts). */
+export function reconnect(): void {
+  clearTimeout(again);
+  source?.close();
+  source = null;
+  connect();
+}
+
+/** The page's stream (once). The browser reconnects by itself after a drop; after a refusal (the server restarting,
+ * a session that ended) it does not, so that is tried again here. */
 export function connect(): void {
   if (source || typeof EventSource === 'undefined') return;
   let seen = false;
-  source = new EventSource('/api/events');
+  const mine = source = new EventSource('/api/events');
+  mine.onerror = () => {
+    if (mine.readyState !== EventSource.CLOSED || source !== mine) return;  // the browser is retrying, or another stream took over
+    source = null;
+    again = setTimeout(connect, 5000);
+  };
   source.onmessage = m => {
     let raw: { name: string; profile?: number | null; data?: Record<string, unknown>; at?: number; origin?: string | null };
     try { raw = JSON.parse(m.data); } catch { return; }

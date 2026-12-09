@@ -6,7 +6,6 @@ model's time per megapixel-step, else everyone's.
 """
 from __future__ import annotations
 
-import json
 import statistics
 import time
 
@@ -16,10 +15,16 @@ from .anatomy import Anatomy
 _info: dict[str, dict] = {}  # prompt_id -> what a job is (parsing graphs on every poll is wasteful)
 
 
-def _what(c, pid: str, graph: dict) -> dict:
-    """A job's summary (model, prompt, settings...) and what its duration depends on."""
+KEPT = 20000  # jobs whose summary is kept: more than any queue holds (fewer, and a long queue was parsed again on every poll)
+
+
+def _what(c, pid: str, graph: dict | None = None) -> dict:
+    """A job's summary (model, prompt, settings...) and what its duration depends on. Its graph is read (from the
+    queue, when not given) and parsed the first time only."""
     if pid in _info:
         return _info[pid]
+    if graph is None:
+        graph = jobqueue.graph_of(c, pid) or {}
     s = live.parse(graph)  # file names: aliases go on when shown (_public), so renaming shows at once
     model = w = h = steps = None
     try:
@@ -32,8 +37,9 @@ def _what(c, pid: str, graph: dict) -> dict:
     s["family_label"] = families.label(s["family"]) if s.get("family") else None
     s["sig"] = workflow.signature(graph)  # the same job: same output
     _info[pid] = s
-    for k in list(_info)[:-2000]:
-        _info.pop(k)
+    if len(_info) > KEPT:
+        for k in list(_info)[:-KEPT // 2]:
+            _info.pop(k)
     return s
 
 
@@ -41,8 +47,8 @@ def _what(c, pid: str, graph: dict) -> dict:
 def finished(c, limit: int = 100, mine: int | None = None) -> list[dict]:
     """The latest finished jobs (newest first), with how long each took; mine: one space's only."""
     out = []
-    for r in jobqueue.finished(c, limit, mine):
-        s = _what(c, r["id"], json.loads(r["graph"]))
+    for r in jobqueue.listed(c, ("done", "failed", "cancelled"), mine, limit):
+        s = _what(c, r["id"])
         secs = r["finished_at"] - r["started_at"] if r["started_at"] and r["finished_at"] and r["state"] == "done" else None
         out.append({"id": r["id"], "status": "done" if r["state"] == "done" else "error", "error": r["error"], "seconds": secs,
                     "finished": r["finished_at"], **{k: v for k, v in s.items() if k not in ("key", "sig")}, "_own": _own(r)})
@@ -152,7 +158,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     cover the whole queue."""
     from . import users
     jobqueue.tick(c, client)
-    run_row, pending = jobqueue.running(c), jobqueue.waiting(c)
+    run_row, pending = next(iter(jobqueue.listed(c, ("running",))), None), jobqueue.listed(c, ("waiting",))
     est = Estimator(c)
     nm = live.names(c)  # read once per refresh, so a new name shows at once
     now = time.time()
@@ -164,7 +170,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     mine = lambda r: root or r["profile"] == P
 
     def job(r, state):
-        s = _what(c, r["id"], json.loads(r["graph"]))
+        s = _what(c, r["id"])
         base = {"id": r["id"], "number": r["position"], "state": state, "ours": True, "source": r["source"] or "ComfyShelf",
                 "estimate": est.seconds(s["key"]), "space": spaces.get(r["profile"])}
         if not mine(r):  # another space's job: its place in line, and nothing that names it
@@ -186,7 +192,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
         clock = clock + run["left"] if run["left"] is not None else None
     # duplicates: a job the same as one ahead of it (it would make the same image again), or one whose image is
     # already in the gallery
-    sigs = {r["id"]: _what(c, r["id"], json.loads(r["graph"]))["sig"] for r in ([run_row] if run_row else []) + pending}
+    sigs = {r["id"]: _what(c, r["id"])["sig"] for r in ([run_row] if run_row else []) + pending}
     made = _made(c, list(set(sigs.values())))
     first: dict[str, str] = {}
     if run:
