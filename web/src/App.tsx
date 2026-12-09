@@ -2,6 +2,7 @@
 import { useUi } from './store/ui';
 import { TABS, tabOf } from './app/tabs';
 import { TOOLS } from './app/tools';
+import { WINDOWS } from './app/windows';
 import { goTool } from './app/nav';
 import { useEffect } from 'react';
 import { Header } from './features/shell/Header';
@@ -10,13 +11,6 @@ import { LogDrawer } from './features/shell/LogDrawer';
 import { ConfirmHost, ContextMenuHost, ErrorBoundary, usePhone } from './ui';
 import { DetailPanel } from './features/detail/DetailPanel';
 import { LivePreview } from './features/preview/LivePreview';
-import { NewTask } from './features/gen/NewTask';
-import { Enhance } from './features/enhance/Enhance';
-import { CompareWindow } from './features/compare/CompareWindow';
-import { ImportOffer } from './features/manager/ImportOffer';
-import { EditAttribute } from './features/attributes/Edit';
-import { Settings } from './features/settings/Settings';
-import { AliasDialog } from './features/names/AliasDialog';
 import './app/listeners';  // the server's events, and what reacts to them
 import './features/shell/keys';
 import './features/shell/stay';  // keys and the mouse stay in ComfyShelf
@@ -36,13 +30,7 @@ export function App() {
       {phone && <TabBar />}
       <ErrorBoundary name="The live preview"><LivePreview /></ErrorBoundary>
       <LogDrawer />
-      <ErrorBoundary name="New task"><NewTask /></ErrorBoundary>
-      <ErrorBoundary name="Enhance"><Enhance /></ErrorBoundary>
-      <ErrorBoundary name="Compare"><CompareWindow /></ErrorBoundary>
-      <ErrorBoundary name="Import"><ImportOffer /></ErrorBoundary>
-      <ErrorBoundary name="Attribute"><EditAttribute /></ErrorBoundary>
-      <ErrorBoundary name="Settings"><Settings /></ErrorBoundary>
-      <AliasDialog />
+      {WINDOWS.map(w => <ErrorBoundary key={w.name} name={w.name}><w.View /></ErrorBoundary>)}
       <ContextMenuHost />
       <ConfirmHost />
     </div>

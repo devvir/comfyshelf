@@ -69,6 +69,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | An API area | `app/routes/<name>.py` with `router = APIRouter(dependencies=[may.anyone])`; a route for members or root only adds `dependencies=[may.member]` or `[may.root]` (`app/may.py`) |
 | Something that runs in the background | `app/background/<name>.py` with `worker = workers.Loop(name, seconds, fn)` (or a `Process`); it starts and stops with the server, and `/api/workers` reports it |
 | A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
+| A window over the page | `web/src/features/<name>/window.tsx` exporting `window: WindowDef` (name, order, View); `web/src/app/windows.ts` finds it |
 | A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
 | A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
 | A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
