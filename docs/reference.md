@@ -525,32 +525,38 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 ## Settings
 
-The gear (top right) holds what the app does, a page per part (a sidebar; tabs on a phone), each page's settings under headings. Each change is saved and applies at once; Auto puts one back to the app's own value:
+The gear (top right) opens Settings, one page per part. Tools holds the settings of the tools (Enhance, Auto
+enhance). Each change is saved at once. The Auto button beside a setting puts it back to its default.
 
-- **ComfyUI**: its address (new tasks, the queue, the live preview).
-- **Library**: rescan everything every N minutes (0: never), leave files younger than N seconds alone (ComfyUI may still be writing them), folders to skip (hidden ones always are).
-- **Gallery**: Sidebar: how many prompts it lists, and names per category, before Show all. Scores: on or off, threads (never more than the machine has), the star cuts (aesthetic score where 2, 3, 4 and 5 predicted stars start).
-- **New task**: the random seed count and range it starts with.
-- **Enhance**: Model: the default for every enhancement (Auto: each image's own). Sampling, with that model only: LoRAs on it with a strength each, sampler, scheduler, steps, CFG. Face and Textures: denoise, words added to the prompt; Textures' scale (1× to 2×).
-- **Auto enhance**: mode, which images, a preset; minimums and best of each batch; the steps; the model, sampling, Face, Textures and Upscale settings it uses.
+| Page | Settings | Whose |
+|---|---|---|
+| ComfyUI | The engine's address; account keys for Civitai and Hugging Face (only needed for models that require an account) | System |
+| Library | Rescan every N minutes (0 = never); leave files younger than N seconds alone; folders to skip | System |
+| Gallery | How many values the sidebar lists; automatic scores on or off, threads, star thresholds | System |
+| New task | How many random seeds, and the seed range, a new task starts with | Each user |
+| Access | Reach, the guest, Tailscale, users and spaces | System |
+| Notifications | Which events notify you, and on which devices | Each user |
+| Enhance (Tools) | The defaults the Enhance window starts with: model, sampling, each step, upscaling | System |
+| Auto enhance (Tools) | Mode, which images, a preset, minimums, the steps and their settings | System |
 
-`.env` only says where things are:
+System settings are the same for everyone, and only root changes them. A user's own settings affect only that
+user. Short names and notes for models and LoRAs are also each user's own.
+
+`.env` says where the page answers and on which ports. `./shelf` writes it the first time:
 
 | Variable | Default | |
 |---|---|---|
-| `COMFYUI_DIR` | required | ComfyUI's folder, mounted at `/comfyui`: images from `output/` (recursively), workflows in `user/default/workflows/shelf/` |
-| `DATA_DIR` | `./data` | sqlite database (settings included) and thumbnail cache |
-| `PORT` | `8765` | the page, served on 127.0.0.1 only |
-| `API_PORT` | `8764` | the API (the page passes `/api` to it) |
-| `PUID` / `PGID` | `1000` | the container runs as this user, so files stay yours |
-
-If ComfyUI writes its images elsewhere (`--output-directory`), mount that folder and set `SCAN_DIRS` to it in `docker-compose.yml`. Moving from the old `IMAGES_DIR` setting needs no rescan: the stored paths follow.
+| `WEB_HOST` | `127.0.0.1` | Where the page answers. `./shelf remote on` sets `0.0.0.0` (other devices) |
+| `PORT` | `8865` | The page |
+| `API_PORT`, `ENGINE_PORT`, `BUILDER_PORT` | `8864`, `8288`, `8866` | The API, the engine and the builder, on this machine only |
+| `HARDWARE` | `auto` | `auto` looks at the machine at each start; or `cpu`, `intel`, `nvidia`, `amd` |
+| `COMFY_ARGS` | preview and attention options | ComfyUI's own options |
+| `PUID`, `PGID` | your user | The containers write files as this user |
 
 ## Limits
 
 - PNG only (what ComfyUI's SaveImage writes).
 - One sampler per workflow. With more, the lowest node id is used and a warning is stored.
-- File names contain `|`. Fine on Linux and macOS filesystems; not on Windows or SMB shares.
 
 ## Code
 
