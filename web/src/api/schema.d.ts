@@ -4610,6 +4610,8 @@ export interface components {
             place: string;
             /** Section */
             section: string;
+            /** Set */
+            set?: boolean | null;
             /** Value */
             value: unknown;
         };
@@ -4629,6 +4631,8 @@ export interface components {
         };
         /** PrefValue */
         PrefValue: {
+            /** Set */
+            set?: boolean | null;
             /** Value */
             value: unknown;
         };

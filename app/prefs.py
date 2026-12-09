@@ -498,8 +498,20 @@ def preset_in_use(path: str) -> str:
     return next((name for name, sets in PRESETS[path].items() if all(_dump(get(k)) == x for k, x in sets.items())), "")
 
 
+def secret(path: str) -> bool:
+    """A setting that is never sent back to a page (an account's key): only whether it is set."""
+    f = FIELDS.get(path)
+    return bool(f) and f[3].json_schema_extra["kind"] == "secret"
+
+
+def shown(path: str, value):
+    """A setting's value as a page may see it: a secret's is never sent, even to root."""
+    return "" if secret(path) else value
+
+
 def listing() -> list[dict]:
-    """For the settings window: each setting, how to show it, and its value (the window is drawn from this)."""
+    """For the settings window: each setting, how to show it, and its value (the window is drawn from this). A
+    secret's value is never included: `set` says whether it has one."""
     out = []
     for path, (pcls, sf, name, f) in FIELDS.items():
         x = f.json_schema_extra
@@ -510,6 +522,7 @@ def listing() -> list[dict]:
             "section": sf.title, "label": f.title, "kind": x["kind"], "hint": f.description or "",
             "default": _dump(default(path)), "options": x["options"], "needs": f"{pg}.{x['needs']}" if x["needs"] else "", "ask": x.get("ask", ""),
             "min": next((m.ge for m in f.metadata if isinstance(m, Ge)), None), "max": next((m.le for m in f.metadata if isinstance(m, Le)), None),
-            "value": preset_in_use(path) if x["kind"] == "preset" else _dump(get(path)),
+            "value": preset_in_use(path) if x["kind"] == "preset" else shown(path, _dump(get(path))),
+            "set": bool(get(path)) if x["kind"] == "secret" else None,
         })
     return out

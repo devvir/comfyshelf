@@ -56,8 +56,10 @@ const FIELDS: Record<string, (f: FieldProps) => React.ReactNode> = {
   float: ({ p, v, setV, save, off, error }) => <NumberField kind="float" value={v} disabled={off} min={p.min ?? undefined} max={p.max ?? undefined}
     onChange={setV} onCommit={save} error={error} aria-label={p.label} />,
   checks: ({ p, save, off }) => <ChipGroup disabled={off} options={pairs(p)} value={p.value as string[]} onChange={save} label={p.label} />,
-  text: ({ p, v, setV, save, off, error }) => <TextField value={v} disabled={off} onChange={setV} onCommit={save} error={error} aria-label={p.label}
-    type={p.kind === 'secret' ? 'password' : undefined} />,
+  text: ({ p, v, setV, save, off, error }) => <TextField value={v} disabled={off} onChange={setV} onCommit={save} error={error} aria-label={p.label} />,
+  // an account's key: never sent back to the page; a new one replaces it, Auto (beside it) removes it
+  secret: ({ p, v, setV, save, off, error }) => <TextField value={v} disabled={off} onChange={setV} error={error} aria-label={p.label}
+    type="password" placeholder={p.set ? 'Saved' : undefined} onCommit={x => { if (String(x ?? '').trim()) save(x); }} />,
 };
 
 /** One setting: its field by kind, saved as you change it (text and numbers when you leave them). */
@@ -70,7 +72,7 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
     if (p.ask && value === true && !await ask({ title: p.label, message: p.ask, action: 'Yes' })) { setV(local(p, p.value)); return; }
     try {
       const r = await ok(client.PUT('/api/prefs', { body: { key: p.key, value } }));
-      queryClient.setQueryData<Pref[]>(['prefs'], ps => ps?.map(x => x.key === p.key ? { ...x, value: r.value } : x));
+      queryClient.setQueryData<Pref[]>(['prefs'], ps => ps?.map(x => x.key === p.key ? { ...x, value: r.value, set: r.set ?? x.set } : x));
       setV(local(p, r.value));  // as stored (tidied, or the default)
       setStatus({ ok: true }); setTimeout(() => setStatus(x => x.ok ? {} : x), 1200);
       APPLY[p.key]?.();
@@ -80,7 +82,8 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
   const Field = FIELDS[p.kind] ?? (p.kind in COMFY ? FIELDS.comfy : FIELDS.text);
   const field = <Field p={p} v={v} setV={setV} save={save} off={off} listed={listed} error={!!status.error} />;
   return <FormRow label={p.label} hint={p.hint} status={status} disabled={off}
-    action={p.kind !== 'preset' && <AutoButton active={!same(p.value, p.default)} title={`Back to ${shown(p, p.default)}`} disabled={off} onClick={() => save(null)} />}>
+    action={p.kind !== 'preset' && <AutoButton active={p.kind === 'secret' ? !!p.set : !same(p.value, p.default)}
+      title={p.kind === 'secret' ? 'Remove the key' : `Back to ${shown(p, p.default)}`} disabled={off} onClick={() => save(null)} />}>
     {field}
   </FormRow>;
 }

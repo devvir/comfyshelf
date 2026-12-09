@@ -378,6 +378,12 @@ def _auto(c, fc, it):
     con = db.connect()
     for k, v in (("auto.quality.best_n", 1), ("auto.quality.min_stars", 0), ("auto.steps.face", True), ("auto.steps.textures", False), ("auto.steps.upscale", False)):
         prefs.put(k, v)
+    # an account's key is kept, used, and never sent back to a page (not even root's): only whether it is set
+    r = c.put("/api/prefs", json={"key": "comfy.tokens.civitai", "value": "sekret-key-123"}).json()
+    assert r == {"value": "", "set": True} and prefs.get("comfy.tokens.civitai") == "sekret-key-123"
+    got = next(p for p in c.get("/api/prefs").json() if p["key"] == "comfy.tokens.civitai")
+    assert got["value"] == "" and got["set"] is True and "sekret-key-123" not in c.get("/api/prefs").text
+    assert c.put("/api/prefs", json={"key": "comfy.tokens.civitai", "value": None}).json() == {"value": "", "set": False}
     assert c.put("/api/prefs", json={"key": "auto.when.preset", "value": "balanced"}).json()["value"] == "balanced"
     assert prefs.get("auto.quality.best_n") == 3 and [p["value"] for p in c.get("/api/prefs").json() if p["key"] == "auto.when.preset"] == ["balanced"]
     for k, v in (("auto.quality.best_n", 1), ("auto.quality.min_stars", 0), ("auto.steps.textures", False)):

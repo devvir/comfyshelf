@@ -32,6 +32,7 @@ def put(body: PrefIn):
     if w and not w.root and not body.key.startswith(YOURS):
         raise HTTPException(403, "This setting is root's.")
     try:
-        return {"value": prefs.put(body.key, body.value)}
+        stored = prefs.put(body.key, body.value)
+        return {"value": prefs.shown(body.key, stored), "set": bool(stored) if prefs.secret(body.key) else None}
     except prefs.PrefError as e:
         raise HTTPException(400, str(e))

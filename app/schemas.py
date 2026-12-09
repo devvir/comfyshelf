@@ -296,11 +296,13 @@ class Pref(Out):
     ask: str = ""  # turning it on does this: asked first
     min: float | None
     max: float | None
-    value: Any
+    value: Any                      # a secret's: always "" (never sent back)
+    set: bool | None = None         # a secret: whether it has a value
 
 
 class PrefValue(Out):
     value: Any
+    set: bool | None = None  # a secret: whether it has a value (its value is never sent back)
 
 
 # ---------------------------------------------------------------- ComfyUI tasks

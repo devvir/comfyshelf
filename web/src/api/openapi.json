@@ -6844,6 +6844,17 @@
       "title": "Section",
       "type": "string"
      },
+     "set": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Set"
+     },
      "value": {
       "title": "Value"
      }
@@ -6905,6 +6916,17 @@
    "PrefValue": {
     "additionalProperties": false,
     "properties": {
+     "set": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Set"
+     },
      "value": {
       "title": "Value"
      }
