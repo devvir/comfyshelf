@@ -67,7 +67,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | To add | Write |
 |---|---|
 | An API area | `app/routes/<name>.py` with `router = APIRouter(dependencies=[may.anyone])`; a route for members or root only adds `dependencies=[may.member]` or `[may.root]` (`app/may.py`) |
-| Something that runs in the background | `app/background/<name>.py` with `worker = workers.Loop(name, seconds, fn)` (or a `Process`); it starts and stops with the server, and `/api/workers` reports it |
+| Something that runs in the background | `app/background/<name>.py` exporting `worker`, a `workers.Loop` or a `workers.Process`; it starts and stops with the server, and `/api/workers` reports it |
 | A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
 | A kind of field in Settings | `web/src/features/settings/kinds/<name>.tsx` exporting `kind: KindDef` (the field, and how a value reads); the setting itself names its kind in `app/prefs.py` |
 | A window over the page | `web/src/features/<name>/window.tsx` exporting `window: WindowDef` (name, order, View); `web/src/app/windows.ts` finds it |
@@ -79,7 +79,6 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | A type of image attribute | `app/attributes/types/<id>.py` with `TYPE = Type(...)`, and `web/src/features/attributes/types/<id>.tsx` exporting `ui: TypeUI` (its filter and editor) |
 | A module of image attributes (shipped with the app) | `app/attributes/modules/<id>.py` with `MODULE = Module(...)`; its own look, if any, in `web/src/features/attributes/modules/<id>.tsx` |
 | A module of image attributes (installed) | a .zip with `manifest.json`, `server.py`, optionally `page.js`: see [modules.md](modules.md) |
-| A kind of setting field | one entry in `FIELDS` (`web/src/features/settings/Settings.tsx`), named by `S(..., kind)` in `app/prefs.py` |
 | A reaction on the server to something that happens | `app/listeners/<name>.py` with functions decorated `@events.on("image.arrived")` (the events and what each carries: `EVENTS` in `app/events.py`) |
 | A reaction in the page to something that happens | `web/src/features/<name>/listeners.ts` calling `onEvent(...)` (`src/lib/events.ts`); in a component, `useEvent(...)` |
 | Something new that others may react to | its name and what it carries in `EVENTS` (`app/events.py`), and `events.emit(...)` where it happens, after the change is saved |
@@ -110,7 +109,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 - React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`).
 - Components in `src/ui/`, by level (atomic design): `atoms/` (one control or piece of text each: Button, IconButton, Dropdown, NumberField with presets for denoise, CFG, steps, seed and size, TextField, Notice, Tag, SectionTitle...), `molecules/` (a few atoms as one unit: FormRow, ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, QueueButton, AutoButton, Pager, InlineEdit, KeyValues, MissingNotice...), `organisms/` (Dialog with its QueueFooter, FormSection, the context menu, the selection bar, the zoomable image), `templates/` (TabView, SidebarLayout, DialogLayout).
-- The views, one folder per part in `src/features/` (gallery, detail, preview, gen, enhance, settings, queue, models, workflows, prompts, names, shell), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first.
+- The views, one folder per part in `src/features/` (gallery, detail, canvas, queue, gen, enhance, settings, attributes, access and the rest), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first.
 - `src/lib/` holds formatting, compare-table values, seeds and which images a window acts on.
 
 ### Events

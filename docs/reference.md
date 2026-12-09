@@ -20,24 +20,24 @@ Each view remembers its own prompt, and the Matrix remembers the rows and column
 
 ### Filters
 
-The sidebar filters by any attribute. Filters select like a file manager:
+The gallery filters, beside the images, filter by any attribute. Filters select like a file manager:
 
 | Action | Result |
 |---|---|
 | Click | Picks that value alone |
 | Ctrl+click | Adds or removes a value |
-| Shift+click | Picks a range |
+| Shift+click | Picks a range, in filters shown as a list |
 
-Long lists show the values used most recently. **Show all** opens the full list, with a search. Seeds take a box
-for other seeds and ranges, such as `2-8,100,2300-2400`. **Generated** filters by day: today, the last 7 or 30
-days, or between two days. The sidebar can be resized.
+Long lists show the values used most recently. Type in a filter's search field to find any other value. Seeds take
+a box for other seeds and ranges, such as `2-8,100,2300-2400`. **Generated** filters by day: today, the last 7 or
+30 days, or between two days. The filters' column can be resized.
 
 ### Prompts
 
 Every prompt has a short hash. The side panel shows the hash of the image's prompt. Click the hash to see that
 prompt's images, or type a hash in the search box.
 
-A prompt can be given a name. Double-click the prompt in the sidebar, or press F2 on it. Prompts without a name
+A prompt can be given a name. Double-click the prompt in the Prompt filter, or press F2 on it. Prompts without a name
 are marked "unnamed" and counted at the top of the Prompt filter. In the Queue tab, a waiting job's prompt can be
 named before its images exist.
 
@@ -47,7 +47,7 @@ A prompt has a collection and tags, and every image of the prompt has them too. 
 another is given. A slash makes a folder, as in `outdoors/park`. An image can have values of its own, see
 [Attributes](#attributes).
 
-Set them in the side panel, or with **Attributes...** in the image menu or the selection bar. The sidebar lists the
+Set them in the side panel, or with **Attributes...** in the image menu or the selection bar. The gallery filters list the
 collections and the most recent tags. Picking a collection shows it and everything under it. With two or more tags
 picked, the top bar offers All or Any. New task starts with the collection and tags that are picked.
 
@@ -60,7 +60,7 @@ Images select like files: click, Ctrl+click and Shift+click. A right click opens
 | New task | Generates new images from the selected ones |
 | Enhance | Face, Hands, People, Textures, Upscale or Everything |
 | Show only | Filters by this image's prompt, model, LoRA, seed and so on |
-| Prompt | Names or copies the prompt |
+| Prompt | Copies the prompt, its hash or the seed |
 | Open, Copy path, Delete | Act on the file |
 
 ### Stacks
@@ -82,7 +82,7 @@ its corner.
 ### Stars
 
 Give an image one to five stars in the side panel or with the keys 1 to 5. The same number again removes them.
-Stars belong to the file's content, in each space, so they survive moving and rescanning the file. Filter or sort
+Stars stay with the image when its file is moved or scanned again. Each space has its own stars. Filter or sort
 by them.
 
 **Automatic scores** are off until switched on in Settings > Gallery. The first time downloads a model of about
@@ -93,7 +93,7 @@ panel shows the score and how well the image matches its prompt.
 ### Deleting and the trash
 
 Delete moves the files to the trash. Each image keeps its stars, tags and settings there. The **trash** view is in
-the sidebar's Images filter. A right click on an image there offers **Restore** and **Delete permanently**.
+the Images filter. A right click on an image there offers **Restore** and **Delete permanently**.
 **Empty trash** deletes everything in the trash.
 
 ### Opening an image in ComfyUI
@@ -156,7 +156,7 @@ The app also keeps a few of its own, such as when an image was generated.
   | Matrix, group | A row or column of the Matrix, and a field to group or stack by |
   | Cards | Shown on the gallery's cards |
 
-  The side panel shows every attribute. The Auto enhance filter is placed by the app. It appears last among the
+  The side panel shows every attribute. The Auto enhance filter cannot be moved or hidden. It appears last among the
   filters once Auto enhance has decided on at least one image.
 
 Types to define an attribute with:
@@ -177,7 +177,7 @@ saved.
 
 **Overrides.** A collection and tags belong to the prompt. Setting them changes every image of that prompt. To give
 some images different values, press Override beside the field. The field is then marked Override, and the prompt
-keeps its own values. An image with an override shows an Override label in the side panel. Use the prompt's removes
+keeps its own values. An image with an override shows an Override label in the side panel. **Use prompt value** removes
 the override. Other attributes belong to each image, so they have no overrides.
 
 **Queued jobs.** Attributes... in the Queue tab gives a collection, tags and the other attributes set on the prompt
@@ -190,7 +190,6 @@ are also given at creation, in New task and on the canvas. Values belong to a sp
 **Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Attributes. A
 module runs its own code in ComfyShelf, on the server and in the page, so install only modules from people you trust.
 Removing a module removes its attributes. Values already given to them stay, and come back if it is installed again.
-While root has no password, a page of another site cannot make changes here, so it cannot install a module either.
 Writing a module is in [modules.md](modules.md).
 
 ## On a phone
@@ -199,7 +198,7 @@ The page lays itself out for a narrow screen, and the tabs sit along the bottom.
 
 | On a computer | On a phone |
 |---|---|
-| The sidebar's filters | **Filters** opens them as a sheet |
+| The gallery filters | **Filters** opens them as a sheet |
 | Ctrl+click to select | **Select**, then tap |
 | Right click | Long press |
 | Hold the pointer on a stack | Long press unfolds the stack, a tap pins it |
@@ -222,7 +221,7 @@ Use Order to sort the list, and tap a job to move or cancel it.
 
 Full screen and the side panel load a lighter picture of each image, sized for the screen. Zooming in loads the image file itself.
 
-## New jobs in ComfyUI
+## New task
 
 **New task** queues new images. Open it from an image (double-click, right click or the side panel), from a
 prompt in the filters, or from the live preview of the running job. The window starts with the settings of that
@@ -243,7 +242,7 @@ image, and every field can be changed:
 name. Set it by hand in Tools > Models when ComfyShelf guesses wrong.
 
 **Workflows.** The 📂 button opens any API-format workflow from ComfyUI's `user/default/workflows/` folder. A
-workflow made for another family than the model's is refused. **Add to shelf** keeps the workflow as one of the
+workflow made for another family than the model's is refused. **Save to … workflows** keeps the workflow as one of the
 family's own.
 
 **LoRAs.** Each LoRA has a strength for the model. In a workflow that loads a checkpoint, a LoRA also has a
@@ -253,7 +252,7 @@ offered as buttons beside **Add LoRA**.
 **Nothing is generated twice.** A job that would generate an image that already exists is skipped. So is a job
 that is already queued. Random seeds keep going until the asked number of new seeds is found.
 
-A task started from nothing begins with the collection and tags picked in the gallery's filters.
+New task opened without an image starts with the collection and tags picked in the gallery filters.
 
 **Several images at once.** Select images, then choose New task from the right-click menu, the selection bar, or
 the Space key. You can also pick Images: Selected or All shown inside the window. In the Queue tab, the same works
@@ -268,11 +267,11 @@ for selected jobs. The result is the same as opening each image alone and making
   value is given here for all. Emptying a field that shows Varies goes back to each image's own.
 - A prompt field that varies has Prepend and Append. The text goes before or after each image's own prompt.
 - The seed options work per image. This same seed keeps each image's own seed. A range like 1-10 gives every image
-  those seeds. Seeds already made or queued are skipped, as for one image.
-- Jobs that several images would make are counted once.
+  those seeds. Seeds already generated or queued are skipped, as for one image.
+- A job that several images would queue is counted once.
 - With another model for all, a different family's images get that family's native size.
 
-Up to 1000 jobs go at once. Images that can't be made again are counted, with the reason.
+Up to 1000 jobs go at once. Images that cannot be generated again are counted, with the reason.
 
 ### Enhance
 
@@ -307,7 +306,7 @@ defaults; Shift+click queues at the top.
 
 An enhanced image keeps the collection and tags of its source and gets one more tag that says what was done:
 `enhanced-face`, `enhanced-people`, `enhanced-everything`, and with upscaling `enhanced-face-upscaled`. Filter by
-that tag to compare the results of one way of enhancing. A new task started from an enhanced image does not carry
+that tag to compare the results of one way of enhancing. New task opened from an enhanced image does not carry
 the tag.
 
 ### Automatic enhancement
@@ -327,8 +326,8 @@ a score (see Automatic scores, under Stars), and an image that passes gets its e
 Under the minimums, a line says how many of the last 200 images would pass, and why the others would not. Only
 images that arrive after Auto enhance is switched on are judged. An enhanced image is never judged again.
 
-Each decision is kept with its reason. The sidebar's **Auto enhance** filter lists the images by decision:
-enhanced, failed, waiting, would pass or skipped. The side panel shows the decision and offers **Enhance anyway**.
+Each decision is kept with its reason. The **Auto enhance** filter lists the images by decision:
+enhanced, failed, waiting, would pass, couldn't queue or skipped. The side panel shows the decision and offers **Enhance anyway**.
 Giving an image fewer stars than the minimum cancels its enhancement while the job is still waiting.
 
 ### Model families and the Workflows tab
@@ -417,7 +416,7 @@ or a link you give.
 **Templates.** The list has ComfyUI's templates that can run on this machine, ComfyShelf's own, and yours. Export >
 Save as template adds the open workflow to yours.
 
-**Where the images go.** A node that saves images has the attributes shown at creation (a Collection and Tags at first), all optional, in place of ComfyUI's
+**Where the images go.** A node that saves images has fields for the attributes chosen in Settings > Attributes, Collection and Tags unless changed. The fields are optional and replace ComfyUI's
 filename prefix. ComfyShelf names and files the images itself. Leave both empty and the images follow their prompt's
 collection and tags. A workflow opened from an image starts with that image's collection and tags.
 
@@ -487,7 +486,7 @@ The settings that differ, such as the seed, steps or model, are listed. The bar 
 
 ## The Tools tab
 
-Tools work on what you have. Settings, behind the gear, do not depend on it.
+Tools work on your own models, workflows, prompts and engine. Preferences are in Settings, behind the gear.
 
 | Group | Tools |
 |---|---|
@@ -499,20 +498,31 @@ The engine's tools share a bar. It shows the state of the build and its log, and
 
 ## Access
 
-You are root, the owner. A password is optional while only this machine reaches the page: the first visit asks
-(No password is fine), and Settings > Access sets, changes or removes it (the current one first). With one, the
-page asks to sign in, and the API answers nothing else without the session (30 days; a new password signs that
-user out everywhere). Forgot root's password: `./shelf password` removes it.
+You are root, the owner. On the first visit the page asks for a password. A password is optional while only this
+machine can reach the page.
 
-A password has at least 8 characters. After five wrong passwords in a row, signing in waits before the next try,
-longer each time. Signing out ends that session for good.
+- Settings > Access sets, changes or removes root's password. Changing or removing a password asks for the current
+  password first.
+- With a password set, the page asks you to sign in. A session lasts 30 days.
+- A new password signs that user out on every device.
+- A password has at least 8 characters.
+- After five wrong passwords in a row, signing in waits before the next try, and waits longer each time.
+- If you forget root's password, run `./shelf password` on the machine. The command removes the password.
 
-**Reach** (Settings > Access, root): this machine only, the local network, or everywhere. Beyond this machine root
-needs a password. The page's address on your network is shown; "the local network" also refuses requests from
-public addresses. "Everywhere" accepts them, but ComfyShelf does not open your router: reaching it from outside
-takes a port forwarded to this machine, or a tunnel. With [ngrok](https://ngrok.com) installed, `ngrok http 8865`
-on this machine is enough: ComfyShelf sees the tunnel and shows its address under From outside. Visitors a tunnel
-brings are treated as coming from outside, so they get in only when the reach is Everywhere.
+**Reach** (Settings > Access, root) says who can open the page:
+
+| Reach | Who can open the page |
+|---|---|
+| This machine only | Browsers on the machine ComfyShelf runs on |
+| The local network | Devices on your network. Requests from public addresses are refused |
+| Everywhere | Any address. Root needs a password |
+
+The page's address on your network is shown in Settings > Access.
+
+ComfyShelf does not open your router. Reaching the page from outside your network takes a port forwarded to this
+machine, or a tunnel. With [ngrok](https://ngrok.com) installed, running `ngrok http 8865` on this machine is
+enough. ComfyShelf then shows the tunnel's address under From outside. Visitors who arrive through a tunnel count
+as coming from outside, so they get in only when the reach is Everywhere.
 
 ## Install and notifications
 
@@ -547,9 +557,9 @@ Choose what you are told about. Each user chooses for themselves:
 | --- | --- |
 | Each job done | yes |
 | The queue is done | no |
-| A job failed | no |
-| A download finished | no |
-| The engine stopped | no |
+| Job failed | no |
+| Download finished | no |
+| Engine stopped | no |
 
 You hear about jobs in your own space and in the shared spaces you are given; root also hears about shared spaces.
 Downloads are told to whoever started them. Your devices are listed, and any of them can be removed.
@@ -561,7 +571,7 @@ this off for everyone: For everyone, Push services.
 ## Staying in the app
 
 While you work, the browser's own keys and gestures should not take you out of ComfyShelf. Settings > App and
-notifications, Keys stay in the app, is on unless you turn it off. It is kept per browser.
+notifications, **Keep browser shortcuts inside ComfyShelf**, is on unless you turn it off. It is kept per browser.
 
 - **Back and forward** move between ComfyShelf's tabs: the browser's buttons, the mouse's side buttons and
   Alt+Left or Alt+Right. Back stops at the first tab you opened; only the browser's own Back button can still
@@ -580,20 +590,30 @@ the browser's. Alt+Tab and your system's own keys are never the page's.
 Isolation between spaces is not complete yet: what is done, the known gaps and the open questions are in
 [spaces.md](spaces.md). Read it before sharing ComfyShelf with anyone.
 
-A space is a folder in `output/`: a user's own space is `output/:name:/` (root's is `output/:root:/`), a shared one
-`output/<name>/`. Images, filters, counts and the queue's list are those of the space you are in; the engine,
-the models, the workflows and the settings are the machine's.
+A space is a folder in `output/`. Each user has a space of their own, and root can add shared spaces.
 
-Settings > Users (root): add a user by name. They get a one-time password, shown once, and set their own the first
-time they sign in, so what they make is theirs. Each user has their own space, which only they and root see. Add
-a shared space and give it to any users: they all see the same images there. Root sees every space and switches
-between them from the header; in another user's own space root can look, not add. A user with several spaces
-switches from the header too; with one, nothing shows. Reset a user's password (a new one-time password) or
-disable them from the same page.
+| Space | Folder | Who sees it |
+|---|---|---|
+| A user's own | `output/:name:/` | That user and root |
+| Root's own | `output/:root:/` | Root |
+| A shared space | `output/<name>/` | Root and the users it is given to |
 
-**The guest** (Settings > Access, root, only when the page reaches everywhere): anyone reaching the page can
-continue as guest, without a password, in the guest's own space, within limits: jobs waiting at once and jobs per
-day (settings). Turning the guest off, or the reach down, ends every guest session.
+Images, filters, counts and jobs belong to the space you are in. The engine, the models, the workflow templates and
+the system settings belong to the machine.
+
+**Users** (Settings > Users, root). Add a user by name. The user gets a one-time password, shown once, and sets a
+password of their own at the first sign-in. From the same page root can reset a user's password or disable the
+user.
+
+**Shared spaces.** Add a shared space and give it to any users. Those users all see the same images there.
+
+**Switching.** A user with more than one space switches between them from the header. Root can switch to any
+space. In another user's own space root can look but cannot generate.
+
+**The guest** (Settings > Access, root) exists only while the reach is Everywhere. Anyone who opens the page can
+continue as guest without a password. The guest has a space of its own and two limits, both settings: how many
+jobs can wait at once, and how many jobs can be queued per day. Turning the guest off, or lowering the reach, ends
+every guest session.
 
 ## The Manager (engine tools)
 
@@ -616,10 +636,10 @@ base model, order and period. Browsing needs no account at either site. More mod
 large screen they load until the screen is full.
 
 A card opens the model. Its window shows the versions, the trigger words (click one to copy it) and the files. Below
-them are the pictures: those the author published, and at Civitai those other people made with the model.
+them are the pictures: those the author published, and at Civitai those other people generated with the model.
 
 A picture opens large. Step through the pictures with the arrows beside it or the arrow keys. A picture with a dot
-knows how it was made, and its prompt and settings show beside it. Copy them, or press New task to start a job with
+knows how it was generated, and its prompt and settings show beside it. Copy them, or press New task to start a job with
 that prompt, sampler, steps and seed already filled in.
 
 Open in canvas puts the picture's workflow on the canvas. When the site kept the whole ComfyUI workflow, or the
@@ -650,11 +670,11 @@ civitai.red, adult ones included. While the setting is off, the switch is not th
 ## The Start tab
 
 The Start tab is the first page a new user sees. It generates an image from a prompt, a model and a size, without
-any setup. **How it's made** opens the workflow behind it on the canvas.
+any setup. **How it's generated** opens the workflow behind it on the canvas.
 
 When no model is installed, the tab offers to download SDXL, to find another model, or to import a ComfyUI
-install. Below are popular templates that run on this machine, a short tour of the tabs, the engine's log and a
-button to free the engine's memory.
+install. Below are popular templates that run on this machine and a short tour of the tabs. The engine's log and the button
+that frees the engine's memory are in Tools > ComfyUI.
 
 ## Run it
 
@@ -700,7 +720,7 @@ Nothing in the ComfyUI folder changes.
 | `password` | Removes a forgotten root password |
 | `remote on`, `remote off` | Lets other devices reach the page, or not |
 | `tailscale on`, `off`, `status` | A secure address for your own devices |
-| `hardware` | Says which GPU was found |
+| `hardware` | Says which GPUs were found and what the engine uses |
 | `import [FOLDER]` | Imports a ComfyUI install |
 | `scan` | Rescans the library now |
 | `move --dry-run`, `move`, `undo BATCH` | Files the images into their folders, and undoes one batch of moves |
@@ -733,12 +753,14 @@ enhance). Each change is saved at once. The Auto button beside a setting puts it
 
 | Page | Settings | Whose |
 |---|---|---|
-| ComfyUI | The engine's address; account keys for Civitai and Hugging Face (only needed for models that require an account) | System |
+| ComfyUI | The engine's address; where model searches look; account keys for Civitai and Hugging Face, needed only for models that require an account; adult content in Explore | System |
 | Library | Rescan every N minutes (0 = never); leave files younger than N seconds alone; folders to skip | System |
-| Gallery | How many values the sidebar lists; automatic scores on or off, threads, star thresholds | System |
-| New task | How many random seeds, and the seed range, a new task starts with | Each user |
-| Access | Reach, the guest, Tailscale, users and spaces | System |
-| Notifications | Which events notify you, and on which devices | Each user |
+| Gallery | Automatic scores on or off, threads, star thresholds | System |
+| New task | How many random seeds, and the seed range, New task starts with | Each user |
+| Access | Reach, root's password, the guest, Tailscale | System |
+| Users | Users and shared spaces | System |
+| Attributes | Modules and your own attributes (system); where each attribute shows and in which order (each user) | Both |
+| App and notifications | Installing the app; which events notify you, and on which devices | Each user |
 | Enhance (Tools) | The defaults the Enhance window starts with: model, sampling, each step, upscaling | System |
 | Auto enhance (Tools) | Mode, which images, a preset, minimums, the steps and their settings | System |
 
@@ -759,8 +781,9 @@ user. Short names and notes for models and LoRAs are also each user's own.
 
 ## Limits
 
-- PNG only (what ComfyUI's SaveImage writes).
-- One sampler per workflow. With more, the lowest node id is used and a warning is stored.
+- The gallery shows PNG images, the format ComfyUI's Save Image node writes.
+- One sampler per workflow is read. With more, the settings shown are those of the first sampler.
+- Videos and 3D files are filed into their folders but are not shown in the gallery.
 
 ## Upgrades
 
