@@ -184,7 +184,20 @@ Writing a module is in [modules.md](modules.md).
 
 ## On a phone
 
-The page lays itself out for a narrow screen. The tabs sit along the bottom. In the gallery, **Filters** opens the filters as a sheet, and **Select** turns a tap into picking (in place of Ctrl+click); a long press on an image opens its menu (in place of a right click). Images show two across. The side panel and every window fill the screen; in the side panel, swipe left or right across the picture for the next or previous image, and drag the bar under it to give the picture or its details more room. A stack unfolds on a long press and pins on a tap. The canvas needs a large screen: the tab says so and offers to open it anyway.
+The page lays itself out for a narrow screen, and the tabs sit along the bottom.
+
+| On a computer | On a phone |
+|---|---|
+| The sidebar's filters | **Filters** opens them as a sheet |
+| Ctrl+click to select | **Select**, then tap |
+| Right click | Long press |
+| Hold the pointer on a stack | Long press unfolds the stack, a tap pins it |
+
+Images show two across. The side panel and every window fill the screen. In the side panel, swipe left or right
+across the picture for the next or previous image. Drag the bar under the picture to give the picture or its
+details more room.
+
+The canvas needs a large screen. Its tab says so and offers to open it anyway.
 
 **Full screen** (the button beside Select, or a pinch out in the gallery) shows the images alone, one per screen.
 Swipe up and down to move through them. A pinch in, or the × that a tap shows in the corner, goes back to the
@@ -200,18 +213,32 @@ Full screen and the side panel load a lighter picture of each image, sized for t
 
 ## New jobs in ComfyUI
 
-From any image (double-click, right-click, or the side panel), any prompt (right-click in the filters: it uses its newest image) or the running task (live preview), **New task** queues new images in ComfyUI:
+**New task** queues new images. Open it from an image (double-click, right click or the side panel), from a
+prompt in the filters, or from the live preview of the running job. The window starts with the settings of that
+image, and every field can be changed:
 
-- **Model**: every checkpoint and diffusion model ComfyUI has (GGUF too), grouped by family. The family comes from the folder (`SDXL/`, `Pony/`, `Pony V7/`, `Chroma/`, `Flux.2/`...), refined by the file name within a line (`Flux/flux-2-klein-9b…` is Klein 9B), else the file name, else the images made with it; or set it in Models.
-- **Workflow**: the one meant for the model first (Flux schnell, Krea dev, Z-Image base, Klein base, turbo variants…). For a model of the image's own family, "This image's" (its whole workflow, IPAdapter and all) or that family's shelf workflows; for another family, its shelf workflows. Only workflows that load that kind of file (checkpoint, or diffusion model) can be picked; regular and GGUF diffusion models swap loaders by themselves. 📂 opens any API-format workflow from ComfyUI's `user/default/workflows/`: one for another family than the model's is refused. "Add to shelf" keeps it as one of the family's workflows.
-- **Prompt**: editable. Negative only where the workflow uses one (not Z-Image turbo, Flux, Krea 2...). SDXL's `txt2img-gl` workflow has separate G and L prompts. A fixed system prompt in front (NetaYume) stays; a prompt built from several nodes otherwise stays read-only. Prompt upsamplers and layout prompts in ComfyUI's templates are left out.
-- **Size**: the image's; in another family, the same aspect at that family's native area (its workflow's own size).
-- **Settings**: in a workflow that splits its steps between samplers (NitroFusion2's two steps, base + refiner), only the seed: steps, CFG and the rest belong to the split.
-- **Settings** otherwise: only the ones the workflow has, wherever it keeps them: sampler, scheduler, CFG, Flux guidance, steps, shift.
-- **LoRAs**: the family's optional speed/quality LoRAs, on or off (SDXL: DMD2; Chroma: Hyper low-step and rescaled CFG; Flux: Turbo Alpha; Flux.2: Turbo; Qwen-Image: Lightning v1 and 2512; Anima: Turbo).
-- **Seeds**: the same seed, N random, or a range like `1-100, 250`.
-- **Collection, tags and other attributes**: the new images get the source image's values. Change a field to give
-  them something else. A task started from nothing begins with what the gallery's filters pick.
+| Field | What it offers |
+|---|---|
+| Model | Every checkpoint and diffusion model the engine has, GGUF files too, grouped by family |
+| Workflow | The workflows that fit the model. "This image's" reuses the image's whole workflow |
+| Prompt | The image's prompt. A negative prompt shows only where the workflow uses one |
+| Size | The image's size. For a model of another family, the same shape at that family's usual size |
+| Settings | Only the ones the workflow has: sampler, scheduler, CFG, guidance, steps, shift |
+| LoRAs | The family's optional speed and quality LoRAs, each on or off |
+| Seeds | The same seed, a number of random seeds, or a range such as `1-100, 250` |
+| Collection, tags, other attributes | The source image's values, unless changed here |
+
+**Families.** A model's family comes from its folder, such as `SDXL/`, `Pony/` or `Flux.2/`, then from its file
+name. Set it by hand in Tools > Models when ComfyShelf guesses wrong.
+
+**Workflows.** The 📂 button opens any API-format workflow from ComfyUI's `user/default/workflows/` folder. A
+workflow made for another family than the model's is refused. **Add to shelf** keeps the workflow as one of the
+family's own.
+
+**Nothing is generated twice.** A job that would generate an image that already exists is skipped. So is a job
+that is already queued. Random seeds keep going until the asked number of new seeds is found.
+
+A task started from nothing begins with the collection and tags picked in the gallery's filters.
 
 **Several images at once.** Select images, then choose New task from the right-click menu, the selection bar, or
 the Space key. You can also pick Images: Selected or All shown inside the window. In the Queue tab, the same works
@@ -268,49 +295,87 @@ the tag.
 
 ### Automatic enhancement
 
-Gear > **Auto enhance** enhances the good ones among new images by itself, so a batch comes back curated. Once an image is scored (the background scorer, on the CPU), it's judged: stars (yours, else predicted), aesthetic and prompt match against their minimums (0: any); in a New task batch, only the best N or top % pass, once the whole batch is done. One that passes gets its steps queued (Face, Textures, and an Upscale step: an upscale model or a plain resize, no diffusion), with this page's own model, sampling and step settings: they start from Enhance's but are never tied to them.
+Tools > **Auto enhance** enhances the best new images without being asked. Each new image is judged once it has
+a score (see Automatic scores, under Stars), and an image that passes gets its enhancement queued.
 
-- **Mode**: Off, **Dry run** (marks images, queues nothing: for tuning the minimums), On. Only images seen after you switch it on count; an enhancement's result is never judged.
-- **Images**: from New task only, or every new image (made in ComfyUI directly too; best N and top % apply to New task batches).
-- **Preset**: CPU only (best 2 of a batch, Face and a plain 2× resize), Balanced, GPU fast, GPU quality (slow). A preset sets every setting on the page; change one and it reads Custom.
-- Under the minimums, a line says how many of your last 200 images they'd let through, and why the others wouldn't.
+| Setting | Meaning |
+|---|---|
+| Mode | Off, On, or **Dry run**, which marks the images that would pass and queues nothing |
+| Images | Only images from New task, or every new image |
+| Preset | CPU only, Balanced, GPU fast or GPU quality. A preset sets every setting on the page |
+| Stars, Aesthetic, Prompt match at least | The minimums an image must reach. 0 means any |
+| Best of each batch, Top % of each batch | Only the best images of one New task pass, once all of them are done |
+| Steps | Face, Hands, People, Textures and Upscale, each on or off, with its own settings |
 
-Each decision is kept with its reason: the sidebar's **Auto enhance** filter (enhanced, failed, waiting, would pass, skipped), an "enhanced" tag on cards, and in the side panel the decision with **Enhance anyway**. Giving an image fewer stars than the minimum takes back its enhancement while it still waits in ComfyUI's queue.
+Under the minimums, a line says how many of the last 200 images would pass, and why the others would not. Only
+images that arrive after Auto enhance is switched on are judged. An enhanced image is never judged again.
+
+Each decision is kept with its reason. The sidebar's **Auto enhance** filter lists the images by decision:
+enhanced, failed, waiting, would pass or skipped. The side panel shows the decision and offers **Enhance anyway**.
+Giving an image fewer stars than the minimum cancels its enhancement while the job is still waiting.
 
 ### Model families and the Workflows tab
 
-Every open-weight text-to-image family ComfyUI ships a template for: SDXL (Pony V6, Illustrious, NoobAI), SD 1.5, Flux (dev, schnell, Krea dev), Flux.2 dev, Flux.2 Klein 9B and 4B, Flux 3 Klein, Chroma, Chroma Radiance, Z-Image (turbo, base, NitroFusion2 in 1 or 2 steps), Qwen-Image (v1, 2512), Qwen-Image 2 (2.0, 2.1), Krea 2, AuraFlow (Pony V7), SD 3.5, HiDream (I1 full/dev/fast), HiDream O1, Lumina 2 (NetaYume), NewBie, Anima, ERNIE-Image, Ideogram 4, MiniMax H3, P-H3, MOSS-Image, Lens, Boogu, Mage-Flow, Ming Image, LongCat, Ovis, Kandinsky 5, Capybara, PixelDiT, OmniGen2. Settings are found wherever a workflow keeps them: a single KSampler, or ComfyUI's split nodes (SamplerCustomAdvanced with RandomNoise, KSamplerSelect, BasicScheduler, CFGGuider), FluxGuidance, ModelSampling shift.
+ComfyShelf knows the open text-to-image families that ComfyUI has a template for. Among them are SD 1.5, SDXL
+(with Pony V6, Illustrious and NoobAI), SD 3.5, Flux, Flux.2, Chroma, Z-Image, Qwen-Image, Krea 2, AuraFlow,
+HiDream, Lumina 2, Anima and Kandinsky 5. The Workflows tab shows the full list.
 
-ComfyShelf's workflows are API-format files in ComfyUI's `user/default/workflows/shelf/<Family>/<name>.json`. A family with models gets its `txt2img` and variants (SDXL `txt2img-gl`; Flux `-krea`, `-schnell`; `-aio` for all-in-one checkpoints; `-base`, `-turbo`, `-dev`...), built from ComfyUI's official templates, with your last-used model of that kind and your copies of the text encoders and VAEs (GGUF ones too). From then on the file is yours: run a task, open it from the queue in ComfyUI, edit it, and Workflow > Export (API) over the same file. Any other `.json` in the folder is another workflow for that family.
+**Workflows** (Tools) shows each family you have models for:
 
-The **Workflows** tab shows each family with models: its workflows and how many of your models each can load, files they need that ComfyUI doesn't have (download link, or pick which of your files it is), and the optional LoRAs. ⚠ marks what needs attention. Families without models are listed under Not installed, with their workflows and a link to the main model: nothing is written for them, and they aren't offered in New task.
+- its workflows, and how many of your models each one can load;
+- the files a workflow needs that the engine lacks, each with a download link;
+- the family's optional LoRAs.
 
-The **Prompts** tab lists alias groups (open one to see and move its prompts) and the unnamed prompts. The **Models** tab has Denoisers and LoRAs by family (with how the family was told, images made, and short names for folder names; a file of no known family, or one that isn't a model at all, can be set there) and Others: VAEs and text encoders, with the shelf workflows using each. Both tabs take a short note (up to 120 characters) per prompt or file, seen only there.
+A ⚠ marks what needs attention. Families without models are listed under Not installed, with a link to their main
+model. They are not offered in New task.
 
-Nothing is sent twice. Every image stores a fingerprint of its workflow (all node settings except titles and the file name prefix); a job whose fingerprint matches an existing image, a job still queued, or one finished in the last 30 minutes is skipped. Random keeps going until it has N new seeds. Shift+click on Queue puts the jobs at the top of ComfyUI's queue. When jobs sent from here finish, a scan runs so the new images show up.
+A family with models gets a `txt2img` workflow, built from ComfyUI's official template with your own model, text
+encoders and VAE. Some families get variants, such as `-schnell` or `-turbo`. The files are in
+`user/default/workflows/shelf/<Family>/` and are yours to change. Open a job from the queue on the canvas, edit
+the workflow and export it over the same file. Any other `.json` file in the folder is one more workflow for that
+family.
 
-The **live preview** (bottom right) opens by itself when tasks from here are running, and shows the running task's settings on hover (model, LoRAs, seed, steps, CFG, sampler, size, prompt).
+**Prompts** (Tools) lists the named prompts in their groups, and the unnamed ones. **Models** (Tools) lists the
+models and LoRAs by family, then the VAEs and text encoders. A model's family and short name are set there. Both
+tabs take a short note for each prompt or file.
 
-Click the live preview to open the image being made in the side panel. Give it stars and attributes there while it
-is still being made. They are applied when the image arrives. When the image is done, the side panel shows the
-finished image in its place.
+**The live preview** opens at the bottom right while your jobs run. Hold the pointer on the preview to see the
+running job's settings. Click the preview to open the image in the side panel. Stars and attributes given there
+are applied when the image arrives.
 
 ## The Queue tab
 
-ComfyShelf keeps its own queue, in its database: jobs wait there in order and the engine is handed one at a time, so the queue survives restarts of the engine and of ComfyShelf. The tab shows the running job with its progress, then the waiting ones in order: prompt (its collection, if it has one), model, LoRAs, size, settings, seed, how long each should take and when it should start. ▶/⏸ pauses once the running job is done; ■ stops now, and the running job goes back to the top of the queue. ▸ shows a job's details; double-click opens New task from it. Below, the finished jobs with how long they took, and the errors of the failed ones.
+ComfyShelf keeps the queue itself and hands the engine one job at a time. The queue survives a restart of the
+engine or of ComfyShelf.
 
-- **Sort the list** with Order (▴/▾: direction) or a column header (again: descending, again: queue order): only the list, not the queue.
-- **Pages** of 100; filtering, grouping, selecting (Ctrl+A, a group header) and moving cover the whole queue.
-- **Select** like files (click, Ctrl, Shift, Ctrl+A, ↑/↓, Shift+↑/↓); a group header selects its jobs.
-- **Move** them: Top, Up, Down, Bottom, right-click, or drag (Alt+↑/↓ steps). The selection moves as one block, in the order seen: sort first to have it in that order, go back to queue order first to keep theirs. Up and down go by the selected job furthest that way in the queue. The running job stays where it is.
-- **Cancel** them (Delete).
-- **Filter** (prompt, model, LoRA, family, seed...) and **group by** prompt, model, family, LoRAs or who queued them.
-- **Duplicates**: a job identical to one ahead of it (same fingerprint: it would make the same image) is marked *repeat*; one whose image is already in the gallery, *made*. "Remove N duplicates" takes them all out.
-- **Estimates** come from how long finished jobs took, kept by ComfyShelf (ComfyUI forgets on restart): the same model, size and steps, else that model's time per megapixel-step, else everyone's. A job with nothing to go by shows `?`, and the start times after it too.
+The tab shows the running job with its progress, then the waiting jobs, then the finished ones. A failed job shows
+its error. Each row has the prompt, model, LoRAs, size, settings and seed. ▸ opens a job's details, and a double
+click opens New task from the job.
 
-For tasks sent from here everything comes from ComfyUI's websocket: the node running, step x/y with a progress bar, speed, time left on the node, and the sampler previews. ComfyUI sends progress and previews only to the client that queued a task, so for tasks queued in ComfyUI's own page the app shows their settings and elapsed time, and the preview only with [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh) (`publish_last_preview: true` in its `blehconfig.yaml`). Tasks sent from here ask ComfyUI for previews (`preview_method: auto`); for the others it depends on ComfyUI's own setting.
+| To | Use |
+|---|---|
+| Select jobs | Click, Ctrl+click, Shift+click, Ctrl+A, or a group's header |
+| Cancel jobs | Delete, or Cancel in the selection bar |
+| Sort the list | Order, or a column header. Sorting changes the list, not the queue |
+| Filter and group | By prompt, model, LoRA, family or seed |
+| Remove duplicates | **Remove N duplicates**. A job that repeats a job ahead of it is marked *repeat* |
+| Give a collection and tags | **Attributes...** |
 
-Requirements: `COMFYUI_DIR` in `.env`, ComfyUI's address in Settings (default `http://127.0.0.1:8188`).
+The list shows 100 jobs per page. Selecting, filtering and grouping cover the whole queue.
+
+**Root also runs the queue.** These controls are root's alone:
+
+- ▶/⏸ pauses after the running job is done. ■ stops now, and the running job goes back to the top.
+- Top, Up, Down, Bottom, a drag or Alt+↑/↓ move the selected jobs. The selection moves as one block.
+- Each job shows how long it should take and when it should start. The estimates come from how long earlier jobs
+  with the same model, size and steps took. A job with nothing to go by shows `?`.
+
+**Other users** see only their own jobs, as waiting or running. They can add jobs and cancel their own.
+
+**Jobs queued in ComfyUI's own page** show their settings and the time they have run. ComfyUI sends progress and
+previews only to the page that queued a job. A preview for those jobs needs
+[ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh), with `publish_last_preview: true` in its
+`blehconfig.yaml`.
 
 ## The Canvas tab
 
