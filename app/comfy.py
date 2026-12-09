@@ -23,7 +23,7 @@ class ComfyError(Exception):
 
 def _unreachable(url: str, e: Exception) -> "ComfyError":
     reason = getattr(e, "reason", e)
-    return ComfyError(f"ComfyUI not reachable at {url} ({reason})", starting=isinstance(reason, ConnectionRefusedError))
+    return ComfyError(f"ComfyUI is not reachable at {url}.", starting=isinstance(reason, ConnectionRefusedError))
 
 
 # model file inputs -> ComfyUI's models folders (the newer name and the old one)
@@ -112,19 +112,19 @@ class Client:
                                      data=json.dumps(data, indent=1).encode(), method="POST", headers={"content-type": "application/json"})
         try:
             urllib.request.urlopen(req, timeout=self.timeout).read()
-        except urllib.error.HTTPError as e:
-            raise ComfyError(f"ComfyUI didn't save {path} ({e.code})") from None
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
-            raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
+        except urllib.error.HTTPError:
+            raise ComfyError(f"ComfyUI could not save {path}.") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+            raise ComfyError(f"ComfyUI is not reachable at {self.url}.") from None
 
     def _user_call(self, method: str, path: str, what: str) -> None:
         req = urllib.request.Request(self.url + path, data=b"" if method == "POST" else None, method=method)
         try:
             urllib.request.urlopen(req, timeout=self.timeout).read()
-        except urllib.error.HTTPError as e:
-            raise ComfyError(f"ComfyUI didn't {what} ({e.code})") from None
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
-            raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
+        except urllib.error.HTTPError:
+            raise ComfyError(f"ComfyUI could not {what}.") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+            raise ComfyError(f"ComfyUI is not reachable at {self.url}.") from None
 
     def move_user_file(self, src: str, dest: str) -> None:
         """Rename a file in ComfyUI's user data (never over another)."""
@@ -197,10 +197,10 @@ class Client:
         try:
             with urllib.request.urlopen(req, timeout=max(self.timeout, 60)) as r:
                 out = json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            raise ComfyError(f"ComfyUI refused the image upload ({e.code})") from None
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
-            raise ComfyError(f"ComfyUI not reachable at {self.url} ({getattr(e, 'reason', e)})") from None
+        except urllib.error.HTTPError:
+            raise ComfyError("ComfyUI refused the image upload.") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+            raise ComfyError(f"ComfyUI is not reachable at {self.url}.") from None
         # the input folder changed: definitions that list its files (LoadImage) are read again
         self._cache = {k: v for k, v in self._cache.items() if not k.startswith("/object_info")}
         return out["name"]

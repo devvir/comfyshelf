@@ -134,7 +134,7 @@ def test_what_it_wont_guess():
         to_api(wf, defs)
     wf = default_workflow()
     wf["nodes"][0]["type"] = "NoSuchNode"
-    with pytest.raises(CanvasError, match="lacks the node NoSuchNode"):
+    with pytest.raises(CanvasError, match="The node NoSuchNode is not installed"):
         to_api(wf, defs)
 
 

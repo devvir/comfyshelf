@@ -156,16 +156,16 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     from . import users
     w = users.current()
     if w and not w.can_add:
-        raise PermissionError(f"This is {w.profile['name']}'s own space: you can look, not add to it.")
+        raise PermissionError(f"This space belongs to {w.profile['name']}. Jobs cannot be queued in it.")
     if w and w.guest:  # the guest's limits (settings): jobs waiting at once, jobs per day
         from . import prefs
         g = prefs.now().access.guest
         waiting = c.execute("SELECT COUNT(*) FROM queue WHERE user = ? AND state IN ('waiting', 'running')", (w.user["id"],)).fetchone()[0]
         today = c.execute("SELECT COUNT(*) FROM queue WHERE user = ? AND created_at > ?", (w.user["id"], time.time() - 86400)).fetchone()[0]
         if waiting >= g.max_waiting:
-            raise PermissionError(f"The guest may have {g.max_waiting} jobs waiting at once. Wait for one to finish.")
+            raise PermissionError(f"The guest can have {g.max_waiting} jobs waiting. Wait for a job to finish.")
         if today >= g.max_per_day:
-            raise PermissionError(f"The guest may queue {g.max_per_day} jobs a day. That is reached for today.")
+            raise PermissionError(f"The guest can queue {g.max_per_day} jobs a day. Today's limit is reached.")
     pid = str(uuid.uuid4())
     ex = dict(extra or {})
     if workflow is not None:
@@ -408,7 +408,7 @@ def move(c, ids: list[str], to: str, ref: str | None = None) -> dict:
                 raise QueueError("That job is no longer waiting.")
             at = k + (to == "after")
         else:
-            raise QueueError(f"Can't move to {to!r}.")
+            raise QueueError("The job cannot be moved there.")
         order = rest[:at] + moving + rest[at:]
         if [it["id"] for it in order] == [it["id"] for it in pending]:
             return {"moved": 0, "skipped": len(ids) - len(moving)}

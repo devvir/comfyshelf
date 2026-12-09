@@ -225,7 +225,7 @@ def installed_modules() -> dict[str, dict]:
     return dict(_installed)
 
 
-def load() -> None:
+def _load_all() -> None:
     """Every type and module there is (those switched off left out), each attribute checked against its type."""
     global _types, _modules, _attrs, _off, _every, _attrs_off
     types = {t.id: t for t in _load(f"{__name__}.types", "TYPE")}
@@ -273,12 +273,16 @@ def load() -> None:
 _reloading = threading.RLock()  # re-entered when opening the app reads the attributes again
 
 
-def reload() -> None:
-    """Again, after a module or a definition changed (Settings), or once the database is open (one at a time)."""
-    global _attrs
+def load() -> None:
+    """The registry read, one reader at a time."""
     with _reloading:
-        _attrs = None
-        load()
+        _load_all()
+
+
+def reload() -> None:
+    """Again, after a module or a definition changed (Settings), or once the database is open. Whoever reads
+    meanwhile gets the registry as it was, whole, until the new one is whole: it is never emptied first."""
+    load()
 
 
 def every_module() -> list[Module]:

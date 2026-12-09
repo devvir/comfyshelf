@@ -44,10 +44,29 @@ export function dispatch(e: ServerEvent): void {
   }
 }
 
-/** A function called at most once per wait, after the last call within it (many events, one reaction). */
-export function gathered(fn: () => void, ms = 300): () => void {
-  let t: ReturnType<typeof setTimeout> | undefined;
-  return () => { clearTimeout(t); t = setTimeout(fn, ms); };
+/** A function called once after the last call within a wait (many events, one reaction), and during a long run of
+ * calls at least every `most` ms, so a steady stream of events still shows. */
+export function gathered(fn: () => void, ms = 300, most = ms * 10): () => void {
+  let t: ReturnType<typeof setTimeout> | undefined, first = 0;
+  const run = () => { t = undefined; first = 0; fn(); };
+  return () => {
+    const now = Date.now();
+    first ||= now;
+    clearTimeout(t);
+    t = setTimeout(run, Math.max(0, Math.min(ms, first + most - now)));
+  };
+}
+
+/** A function called at once, then at most once per wait while calls keep coming (the last one is never lost):
+ * for a costly reaction to something that happens every few seconds for hours. */
+export function spaced(fn: () => void, ms: number): () => void {
+  let last = 0, t: ReturnType<typeof setTimeout> | undefined;
+  const run = () => { t = undefined; last = Date.now(); fn(); };
+  return () => {
+    if (t) return;
+    const wait = last + ms - Date.now();
+    if (wait <= 0) run(); else t = setTimeout(run, wait);
+  };
 }
 
 let source: EventSource | null = null;

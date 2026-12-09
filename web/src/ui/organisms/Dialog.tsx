@@ -6,6 +6,7 @@ import { Modal, Text } from '@mantine/core';
 import { Button } from '../atoms';
 import { QueueButton } from '../molecules';
 import { asking } from './Confirm';
+import { useOverlay } from './overlay';
 import { usePhone } from '../phone';
 import s from './Dialog.module.css';
 
@@ -24,6 +25,7 @@ export interface DialogProps {
 }
 
 export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, onTop, children }: DialogProps) {
+  useOverlay(opened);
   const phone = usePhone();  // a phone: every window fills the screen
   fullScreen = fullScreen || phone;
   return <Modal.Root opened={opened} onClose={onClose} size={size} centered fullScreen={fullScreen} closeOnEscape={closeOnEscape} zIndex={onTop ? 400 : undefined}>

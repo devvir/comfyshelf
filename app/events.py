@@ -34,7 +34,7 @@ EVENTS: dict[str, str] = {
     "image.arrived": "A new image is in the library. id, sha, prompt_hash, gen_sig (the job that made it, when one did).",
     "image.moved": "Images' files are somewhere else now (filed, or found moved). ids.",
     "image.changed": "Images were given something: stars, a collection, tags, an attribute. ids, what (the attribute's id).",
-    "image.gone": "Images left the library. ids, how: trashed, deleted, missing, or replaced (another picture in its file).",
+    "image.gone": "Images left the library. ids, how: trashed, deleted (for good: shas too), missing, or replaced (another picture in its file).",
     "image.restored": "Images came back from the trash. ids.",
     "job.queued": "Jobs were added to the queue. ids.",
     "job.started": "The engine started a job. id.",

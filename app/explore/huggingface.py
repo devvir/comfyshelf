@@ -101,7 +101,7 @@ def _card(r: dict) -> dict:
 def browse(q: str = "", type: str = "", base: str = "", sort: str = "", period: str = "", after: str = "", adult: bool = False) -> dict:
     if after:
         if urllib.parse.urlparse(after).hostname != "huggingface.co":
-            raise ValueError("not this site's page")
+            raise ValueError("This page is not on the site.")
         url = after
     else:
         p: list[tuple[str, str]] = [("limit", str(PAGE)), ("sort", sort or "downloads"), ("direction", "-1")]

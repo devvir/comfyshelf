@@ -36,7 +36,7 @@ test('root\'s password, other devices, a user with a space of their own, a share
   await expect(p2.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await p2.getByLabel('Password').fill('nope');
   await p2.getByRole('button', { name: 'Sign in' }).click();
-  await expect(p2.getByText('wrong name or password')).toBeVisible();
+  await expect(p2.getByText('The name or the password is wrong.')).toBeVisible();
   await p2.getByLabel('Password').fill(PW);
   await p2.getByRole('button', { name: 'Sign in' }).click();
   await expect(p2.getByRole('heading', { name: 'What will you make?' })).toBeVisible();

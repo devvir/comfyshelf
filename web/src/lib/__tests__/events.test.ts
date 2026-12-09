@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dispatch, gathered, onEvent, type ServerEvent } from '../events';
+import { dispatch, gathered, onEvent, spaced, type ServerEvent } from '../events';
 
 const ev = (name: string, mine = false): ServerEvent => ({ name, profile: 0, data: {}, at: 0, mine });
 
@@ -26,6 +26,23 @@ describe('the page\'s events', () => {
     expect(fn).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(fn).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('a steady stream of events still shows, and a costly reaction is spaced out without losing the last', () => {
+    vi.useFakeTimers();
+    const fn = vi.fn(), once = gathered(fn, 100, 300);
+    for (let i = 0; i < 10; i++) { once(); vi.advanceTimersByTime(50); }  // never 100 ms of quiet
+    expect(fn).toHaveBeenCalledTimes(1);
+    const slow = vi.fn(), calm = spaced(slow, 1000);
+    calm(); calm(); calm();
+    expect(slow).toHaveBeenCalledTimes(1);  // at once
+    vi.advanceTimersByTime(999);
+    expect(slow).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(slow).toHaveBeenCalledTimes(2);  // the ones meanwhile, once
+    vi.advanceTimersByTime(5000);
+    expect(slow).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
   });
 });

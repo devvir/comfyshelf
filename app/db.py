@@ -228,6 +228,7 @@ def init(path: Path) -> None:
     global _path
     _path = path
     c = connect()
+    _private(path)
     if c.execute("SELECT 1 FROM sqlite_master WHERE name = 'images'").fetchone() is None:
         c.executescript(SCHEMA)
         c.execute(f"PRAGMA user_version = {len(MIGRATIONS)}")
@@ -247,6 +248,16 @@ class NewerDatabase(RuntimeError):
 
 
 BACKUPS = 3  # copies kept (the newest ones)
+
+
+def _private(path: Path) -> None:
+    """The database is its owner's to read: it holds prompts, password hashes, session keys and the sites' keys."""
+    for p in (path, path.with_name(path.name + "-wal"), path.with_name(path.name + "-shm")):
+        try:
+            if p.exists():
+                p.chmod(0o600)
+        except OSError:  # not ours to change (a mounted folder with its own rules)
+            pass
 
 
 def migrate(c: sqlite3.Connection) -> None:
@@ -285,6 +296,7 @@ def _backup(c: sqlite3.Connection, version: int) -> None:
         c.backup(copy)
     finally:
         copy.close()
+    _private(to)
     for old in sorted(Path(_path).parent.glob(Path(_path).name + ".before-*"), key=lambda f: f.stat().st_mtime)[:-BACKUPS]:
         old.unlink(missing_ok=True)
 

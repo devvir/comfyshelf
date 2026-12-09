@@ -252,7 +252,7 @@ def _batch(c, fc):
     assert same["images"] == 3 and same["send"] + same["queued"] == 0 and same["exist"] == 3  # each one's own seed: they exist
     body = {"image_ids": ids + [999999], "seed_mode": "random", "count": 2, "settings": {"steps": 5}}
     p = c.post("/api/gen/plan", json=body).json()
-    assert p["send"] == 6 and p["failed"] == 1 and p["reasons"] == ["no ComfyUI workflow"]
+    assert p["send"] == 6 and p["failed"] == 1 and p["reasons"] == ["This image has no ComfyUI workflow."]
     n = len(fc.received)
     r = c.post("/api/gen/submit", json=body).json()
     assert r["sent"] == 6 and len(fc.received) <= n + 1  # queued here; the engine is handed one at a time
@@ -912,7 +912,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             bad = json.loads(json.dumps(wf))
             bad["nodes"][0]["type"] = "NoSuchNode"
             r = c.post("/api/canvas/run", json={"workflow": bad})
-            assert r.status_code == 422 and "lacks the node NoSuchNode" in r.json()["detail"]
+            assert r.status_code == 422 and "The node NoSuchNode is not installed" in r.json()["detail"]
             png = v.content  # an image for a LoadImage node: into the engine's input folder, never over another
             names = [c.post("/api/canvas/upload", params={"name": "../in.png"}, content=png, headers={"content-type": "image/png"}).json()["name"]
                      for _ in range(2)]
@@ -979,7 +979,7 @@ def test_manager_routes_and_applying_through_the_builder(monkeypatch):
             assert c.delete("/api/manager/packs", params={"url": "https://github.com/someone/Math"}).status_code == 200
             assert c.post("/api/manager/apply").status_code == 200 and builds == ["/build"]
             r = c.post("/api/manager/apply")
-            assert r.status_code == 400 and "running already" in r.json()["detail"]
+            assert r.status_code == 400 and "already running" in r.json()["detail"]
             assert c.get("/api/manager/build").json()["step"] == "building"
             assert c.get("/api/manager/downloads").json() == []
             assert c.get("/api/manager/engine-log").json()["text"].endswith("Starting server\n")
@@ -1929,3 +1929,25 @@ def test_wrong_passwords_wait_and_keys_stay_with_their_site(monkeypatch):
     away = h.redirect_request(req, None, 302, "Found", {}, "https://files.example/abc")
     same = h.redirect_request(req, None, 302, "Found", {}, "https://civitai.com/other")
     assert "Authorization" not in away.headers and same.headers.get("Authorization") == "Bearer KEY"
+
+
+def test_an_image_deleted_for_good_leaves_nothing_behind():
+    """listeners/purge.py: its thumbnail, scores, stars and notes go with it."""
+    import app.web as web
+    from app import context, events, thumbs
+    with TestClient(web.app) as c:
+        it = c.get("/api/images", params={"limit": 1, "sort": "old"}).json()["items"][0]
+        d = db.connect()
+        sha = d.execute("SELECT sha256 FROM images WHERE id = ?", (it["id"],)).fetchone()[0]
+        assert c.get(f"/thumb/{it['id']}").status_code == 200 and thumbs.path_of(context.settings.thumb_dir, sha).exists()
+        c.post("/api/images/rate", json={"ids": [it["id"]], "stars": 5})
+        d.execute("INSERT OR REPLACE INTO scores (sha256, model, aesthetic) VALUES (?, 'm', 5.0)", (sha,))
+        d.execute("INSERT OR REPLACE INTO auto (image_id, state) VALUES (?, 'passed')", (it["id"],))
+        d.commit()
+        assert c.post("/api/images/delete", json={"items": [{"id": it["id"], "v": it["v"]}]}).json()["trashed"] == 1
+        assert c.post("/api/images/destroy", json={"ids": [it["id"]]}).json()["destroyed"] == 1
+        events.drain()
+        left = lambda sql, *a: db.connect().execute(sql, a).fetchone()  # noqa: E731
+        assert not left("SELECT 1 FROM scores WHERE sha256 = ?", sha) and not left("SELECT 1 FROM auto WHERE image_id = ?", it["id"])
+        assert not left("SELECT 1 FROM attribute_values WHERE kind = 'image' AND target = ?", sha)
+        assert not thumbs.path_of(context.settings.thumb_dir, sha).exists()

@@ -107,6 +107,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const shown = tq.data;                                         // what the window shows (the previous one while the next loads)
 
   const [form, setForm] = useState<Form | null>(null);
+  const [formOf, setFormOf] = useState<GenTemplate | null>(null);  // the template the form was last made to fit
   const base = useRef<Form | null>(null), baseT = useRef<GenTemplate | null>(null), family = useRef('');
   const touched = useRef(new Set<string>()), seedPicked = useRef(false);
   const [batchModel, setBatchModel] = useState(false);  // batch: one model for all (else each image's own)
@@ -122,6 +123,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       setForm(src.fill ? filled(t, f, src.fill, touched.current) : f);
     } else setForm(f => f && carry(t, f, family.current, pick.by === 'model', touched.current));
     family.current = t.family;
+    setFormOf(t);
   }, [t]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // the request as it stands
@@ -219,7 +221,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     } catch (e) { setPlanError(errorText(e)); }
     finally { setSending(false); }
   };
-  useEffect(() => { if (!tq.isFetching && pending.current != null) { const f = pending.current; pending.current = null; send(f); } }, [tq.isFetching]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // ...once the form fits it: sent a render earlier, it would be the form of the model before
+  useEffect(() => { if (!tq.isFetching && t && formOf === t && pending.current != null) { const f = pending.current; pending.current = null; send(f); } }, [tq.isFetching, t, formOf]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // closing by hand: changes made (prompt, model, settings...) would be lost, so ask first
   const close = async () => {

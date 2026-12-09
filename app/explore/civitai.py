@@ -114,7 +114,7 @@ def browse(q: str = "", type: str = "", base: str = "", sort: str = "", period: 
     host = site(adult)
     if after:  # where the site said to go on: its own address, of its own host only
         if urllib.parse.urlparse(after).hostname != host:
-            raise ValueError("not this site's page")
+            raise ValueError("This page is not on the site.")
         url = after
     else:
         p: list[tuple[str, str]] = [("limit", str(PAGE)), ("nsfw", "true" if adult else "false"), ("sort", sort or SORTS[0][0])]

@@ -45,7 +45,7 @@ def template_row(c, image_id: int | None = None, prompt: str | None = None):
     else:
         r = None
     if not r:
-        raise GenError("no image with a ComfyUI workflow found for that")
+        raise GenError("No image with a ComfyUI workflow was found.")
     return r
 
 
@@ -234,13 +234,13 @@ def parse_seed_spec(spec: str) -> list[int]:
             continue
         m = re.fullmatch(r"(\d+)(?:-(\d+))?", part)
         if not m:
-            raise GenError(f"can't read seed '{part}': use numbers and ranges like 1-100, 250")
+            raise GenError(f'"{part}" is not a seed. Use numbers and ranges such as 1-100, 250.')
         a = int(m.group(1))
         b = int(m.group(2)) if m.group(2) else a
         if b < a:
             a, b = b, a
         if b - a + 1 + len(out) > MAX_JOBS * 10:
-            raise GenError(f"too many seeds (at most {MAX_JOBS} jobs at once)")
+            raise GenError(f"At most {MAX_JOBS} jobs can be queued at once.")
         for s in range(a, b + 1):
             if s not in seen:
                 seen.add(s)
@@ -314,7 +314,7 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
             if neg is not None:
                 edits["prompt"]["negative"] = {"g": neg, "l": neg} if "g" in a.text["negative"] else {"text": neg}
     elif p and not ch["own"]:
-        raise GenError("this workflow's prompt can't be set")
+        raise GenError("The prompt of this workflow cannot be changed.")
     if req.get("size") and a.size:
         w, h = (int(x) for x in req["size"])
         if (w, h) != (a.value_of(a.size["width"]), a.value_of(a.size["height"])):
@@ -361,12 +361,12 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
     elif mode == "list":
         seeds = parse_seed_spec(req.get("seed_spec") or "")
         if not seeds:
-            raise GenError("no seeds given")
+            raise GenError("Enter at least one seed.")
         if len(seeds) > MAX_JOBS * 10:
-            raise GenError("too many seeds")
+            raise GenError(f"At most {MAX_JOBS} jobs can be queued at once.")
         check(seeds)
         if len(send) > MAX_JOBS:
-            raise GenError(f"{len(send)} new jobs: at most {MAX_JOBS} at once")
+            raise GenError(f"At most {MAX_JOBS} jobs can be queued at once. This would queue {len(send)}.")
     elif mode in ("next", "random"):
         rnd = random.Random()
         nxt = (meta["seed"] or 0) + 1
@@ -463,7 +463,7 @@ def batch_req(c, row, req: dict, client: comfy.Client, shelf: Shelf | None) -> d
     p = t["prompt"]
     prompt = _batch_prompt(p, req.get("prompt"), req.get("prompt_add")) if p["editable"] else None
     if not p["editable"] and (any(v is not None for v in (req.get("prompt") or {}).values()) or req.get("prompt_add")):
-        raise GenError("this workflow's prompt can't be set")
+        raise GenError("The prompt of this workflow cannot be changed.")
     size = (req.get("size") or t["size"]) if t["resizable"] else None
     has = {s["key"] for s in t["settings"]}
     return {"model": t["model"], "workflow": t["workflow"], "prompt": prompt, "size": size,
@@ -481,16 +481,16 @@ def _batch_rows(c, req: dict, client: comfy.Client):
             yield e
     for iid in req.get("image_ids") or []:
         r = c.execute(f"SELECT * FROM images WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
-        yield r if r and r["graph_json"] else GenError("no ComfyUI workflow")
+        yield r if r and r["graph_json"] else GenError("This image has no ComfyUI workflow.")
 
 
 def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     """Each image's (or job's) plan; the ones that can't be done are counted with their reasons. {plans: [(row, plan)], ...}"""
     n = len(req.get("image_ids") or []) + len(req.get("task_ids") or [])
     if not n:
-        raise GenError("no images")
+        raise GenError("No images are selected.")
     if n > MAX_JOBS:
-        raise GenError(f"{n} images: at most {MAX_JOBS} at once")
+        raise GenError(f"At most {MAX_JOBS} images can be used at once. {n} are selected.")
     plans, reasons, seen = [], {}, set()  # seen: jobs counted once, however many images would make them
     for r in _batch_rows(c, req, client):
         try:
@@ -501,7 +501,7 @@ def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
             reasons[str(e)] = reasons.get(str(e), 0) + 1
     send = sum(len(p["send"]) for _, p in plans)
     if send > MAX_JOBS:
-        raise GenError(f"{send} new jobs: at most {MAX_JOBS} at once")
+        raise GenError(f"At most {MAX_JOBS} jobs can be queued at once. This would queue {send}.")
     return {"plans": plans, "send": send, "exist": sum(len(p["exist"]) for _, p in plans), "queued": sum(len(p["queued"]) for _, p in plans),
             "failed": sum(reasons.values()), "reasons": [f"{n} × {why}" if n > 1 else why for why, n in sorted(reasons.items(), key=lambda x: -x[1])[:4]]}
 
@@ -511,7 +511,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     else None (it varies). With a model (and workflow) for all, as they would be with it."""
     rows = [r for r in _batch_rows(c, req, client) if not isinstance(r, GenError)]
     if not rows:
-        raise GenError("no images")
+        raise GenError("No images are selected.")
     vals: dict[str, list] = {}
     keys: dict[str, set] = {"settings": set(), "loras": set()}
     creatable_ids = [a.id for a in creation.creatable()]
@@ -538,7 +538,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
             keys["loras"].add(lo["key"])
     n = len(vals.get("model", []))
     if not n:
-        raise GenError("none of these images can be made again")
+        raise GenError("None of these images can be made again.")
 
     def same(k: str):
         v = vals.get(k, [])

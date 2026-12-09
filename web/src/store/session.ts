@@ -2,6 +2,7 @@
 // which window is open.
 import { create } from 'zustand';
 import type { Card } from '../api/types';
+import { overlayOpen } from '../ui/organisms/overlay';
 
 export type DetailTarget = { kind: 'image'; id: number } | { kind: 'task'; id: string } | null;
 /** What a new task starts with when it comes from elsewhere (a picture seen in Explore): the prompt and what the
@@ -41,8 +42,8 @@ export const useSession = create<Session>()(set => ({
 }));
 export const session = () => useSession.getState();
 
-/** A window is open over the page: the page's own keys stay quiet. */
-export const windowOpen = (s = session()) => !!(s.gen || s.enhance || s.settings || s.alias);
+/** Something is open over the page (any window, question or full-screen view: ui's overlayOpen): the page's own keys stay quiet. */
+export const windowOpen = (s = session()) => !!(s.gen || s.enhance || s.settings || s.alias) || overlayOpen();
 
 export function openPreview() { session().set({ preview: { open: true, closedByUser: false } }); }
 export function closePreview() { session().set({ preview: { open: false, closedByUser: true } }); }

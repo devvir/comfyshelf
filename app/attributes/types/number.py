@@ -21,10 +21,10 @@ def a_number(a, v):
     try:
         x = float(v)
     except (TypeError, ValueError):
-        raise ValueError(f"{a.label} is a number.") from None
+        raise ValueError(f"{a.label} must be a number.") from None
     lo, hi = a.options.get("min"), a.options.get("max")
     if not math.isfinite(x) or (lo is not None and x < lo) or (hi is not None and x > hi):
-        raise ValueError(f"{a.label} is a number {bounds(a)}.".replace(" .", "."))
+        raise ValueError(f"{a.label} must be a number {bounds(a)}.".replace(" .", "."))
     return int(x) if x == int(x) else x
 
 

@@ -295,7 +295,7 @@ def flatten(wf: dict) -> dict:
                               "_order": (*chain, n.get("order", 0))})
                 continue
             if sub["id"] in [c for c in chain if isinstance(c, str)]:
-                raise CanvasError(f"subgraph {sub.get('name') or sub['id']} holds itself")
+                raise CanvasError(f"The subgraph {sub.get('name') or sub['id']} contains itself.")
             me, ins = P(n["id"]), n.get("inputs") or []
             values = n.get("widgets_values") if isinstance(n.get("widgets_values"), list) else []
             by_input, inner = _promoted(n, sub, values)
@@ -333,7 +333,7 @@ def flatten(wf: dict) -> dict:
 class _Graph:
     def __init__(self, wf: dict, defs: Defs):
         if (wf.get("extra") or {}).get("groupNodes"):
-            raise CanvasError("group nodes (ComfyUI's old ones, replaced by subgraphs) aren't supported")
+            raise CanvasError("Group nodes are not supported. Convert the group node to a subgraph in ComfyUI.")
         wf = flatten(wf)
         self.nodes = {n["id"]: n for n in wf.get("nodes") or []}
         self.links = _links(wf)
@@ -365,7 +365,7 @@ class _Graph:
     def resolve_output(self, n: dict, slot: int, want: Any, seen: set) -> tuple | None:
         key = (n["id"], slot)
         if key in seen:
-            raise CanvasError(f"links go round in a circle at node {n['id']}")
+            raise CanvasError(f"The links form a loop at node {n['id']}.")
         seen = seen | {key}
         mode = n.get("mode", 0)
         if mode == NEVER:
@@ -378,7 +378,7 @@ class _Graph:
             name = (n.get("widgets_values") or [None])[0]
             setter = next((m for m in self.nodes.values() if m["type"] == "SetNode" and (m.get("widgets_values") or [None])[0] == name), None)
             if setter is None:
-                raise CanvasError(f"Get node {n['id']}: no Set node named {name}")
+                raise CanvasError(f"The Get node {n['id']} has no Set node named {name}.")
             return self.resolve_input(setter, 0, seen)
         if t in VIRTUAL:  # a Reroute (or a Set node read directly): its input; a Primitive or a note: nothing
             return self.resolve_input(n, slot, seen) if n.get("inputs") else None
@@ -444,7 +444,7 @@ def to_api(workflow: dict, defs: Defs, rng: random.Random = random) -> dict:
             continue
         d = g.definition(n)
         if d is None:
-            raise CanvasError(f"ComfyUI lacks the node {n['type']} ({n['id']})")
+            raise CanvasError(f"The node {n['type']} is not installed.")
         inputs: dict[str, Any] = {}
         specs = dict(input_specs(d))
         for name, v in {**widget_values(n, d), **n.get("_set", {})}.items():
@@ -563,7 +563,7 @@ def to_workflow(graph: dict, defs: Defs) -> dict:
     for k, n in sorted(graph.items(), key=lambda kv: (depth[kv[0]], ids[kv[0]])):
         d = defs(n["class_type"])
         if d is None:
-            raise CanvasError(f"ComfyUI lacks the node {n['class_type']} ({k})")
+            raise CanvasError(f"The node {n['class_type']} is not installed.")
         size = node_size(d)
         x, y = depth[k] * 380, col_y.get(depth[k], 0)
         col_y[depth[k]] = y + size[1] + 60

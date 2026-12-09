@@ -152,19 +152,25 @@ export function download() {
 }
 
 // ---------------------------------------------------------------- running
-let polling = 0;
+const polling = new Map<number, number>();  // per tab: its newest follower (an older one stops)
 
 /** A batch followed node by node, one run after the other (pids grows while the batch is still being queued):
  * the node at work, its progress, the sampler's preview, and what each node made. */
 async function follow(pids: string[]) {
-  const me = ++polling;
+  const tab = canvas().id, me = (polling.get(tab) ?? 0) + 1;
+  polling.set(tab, me);
+  const mine = () => polling.get(tab) === me && canvas().order.includes(tab);
+  const away = async () => { while (mine() && canvas().id !== tab) await new Promise(r => setTimeout(r, 500)); };  // another tab shown: waits, and goes on when this one is back
   for (let i = 0; i < pids.length; i++) {
     const pid = pids[i];
-    if (i > 0) { if (me !== polling) return; canvas().set({ run: { pid, state: null, at: i + 1, of: pids.length } }); }
+    await away();
+    if (i > 0) { if (!mine()) return; canvas().set({ run: { pid, state: null, at: i + 1, of: pids.length } }); }
     for (;;) {
-      if (me !== polling || canvas().run?.pid !== pid) return;
+      await away();
+      if (!mine() || canvas().run?.pid !== pid) return;
       try {
         const state = await ok(client.GET('/api/canvas/run/{prompt_id}', { params: { path: { prompt_id: pid } } }));
+        if (canvas().id !== tab) continue;  // switched away meanwhile: shown when back
         if (canvas().run?.pid !== pid) return;
         canvas().set({ run: { ...canvas().run!, pid, state, at: i + 1, of: Math.max(pids.length, canvas().count) } });
         if (state.finished) {

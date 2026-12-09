@@ -102,7 +102,7 @@ def _identifier(source: str):
     if not s.identify:
         raise HTTPException(404, "nothing to identify there")
     if not users.is_root():
-        raise HTTPException(403, "Identifying the models is root's.")
+        raise HTTPException(403, "Only root can identify models.")
     return s
 
 
@@ -221,7 +221,7 @@ class DownloadIn(BaseModel):
 
 def _may() -> None:
     if not users.may_download():
-        raise HTTPException(403, "Downloading models is for root, and for the users root allowed.")
+        raise HTTPException(403, "You are not allowed to download models.")
 
 
 @router.post("/api/explore/downloads", response_model=S.ModelDownload)

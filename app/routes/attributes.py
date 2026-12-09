@@ -74,7 +74,7 @@ def set_values(id: str, body: ValuesIn):
     (jobqueue.give; an empty value: none)."""
     a = attributes.get(id)
     if not a or not a.hooks.set:
-        raise HTTPException(404, "no such attribute to set")
+        raise HTTPException(404, "That attribute cannot be set.")
     if not body.prompts and not body.images and not body.jobs:
         raise HTTPException(400, "Say which prompts, jobs or images get the value.")
     if body.prompts and not a.on_prompt:
@@ -176,7 +176,7 @@ def set_show(id: str, body: ShowIn):
     """Where this user shows an attribute: the sidebar and the menu (a position each, or none), the side panel, cards,
     at creation, compare axes."""
     if not attributes.get(id):
-        raise HTTPException(404, "no such attribute")
+        raise HTTPException(404, "That attribute no longer exists.")
     defined.show(db.connect(), _me(), id, body.model_dump())
     return {"ok": True}
 
@@ -260,7 +260,7 @@ def forget(id: str):
     _root()
     a = attributes.get(id)
     if not a or a.module != defined.CUSTOM:
-        raise HTTPException(404, "no such attribute of your own")
+        raise HTTPException(404, "That attribute no longer exists.")
     defined.forget(db.connect(), id)
     _changed()
     return {"ok": True}
@@ -276,9 +276,9 @@ def switch(id: str, body: ModuleIn):
     _root()
     m = next((m for m in attributes.every_module() if m.id == id), None)
     if not m:
-        raise HTTPException(404, "no such module")
+        raise HTTPException(404, "That module no longer exists.")
     if m.required and not body.enabled:
-        raise HTTPException(400, f"{m.label} cannot be switched off. The app needs it.")
+        raise HTTPException(400, f"{m.label} cannot be switched off.")
     c = db.connect()
     c.execute("INSERT INTO attribute_modules (id, enabled) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled", (id, int(body.enabled)))
     c.commit()
@@ -292,9 +292,9 @@ def switch_attribute(id: str, body: ModuleIn):
     _root()
     a = next((a for m in attributes.every_module() for a in m.attributes if a.id == id), None)
     if not a:
-        raise HTTPException(404, "no such attribute")
+        raise HTTPException(404, "That attribute no longer exists.")
     if a.required and not body.enabled:
-        raise HTTPException(400, f"{a.label} cannot be switched off. The app needs it.")
+        raise HTTPException(400, f"{a.label} cannot be switched off.")
     defined.switch(db.connect(), id, body.enabled)
     _changed()
     return {"ok": True}
@@ -345,7 +345,7 @@ def uninstall(id: str):
     """An installed module, removed (the values given to its attributes stay)."""
     _root()
     if not installed.remove(id):
-        raise HTTPException(404, "no such installed module")
+        raise HTTPException(404, "That module is not installed.")
     _changed()
     return {"ok": True}
 

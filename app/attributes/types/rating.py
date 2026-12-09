@@ -12,12 +12,12 @@ def steps(a, v):
     try:
         x = float(v or 0)
     except (TypeError, ValueError):
-        raise ValueError(f"{a.label} is a whole number.") from None
+        raise ValueError(f"{a.label} must be a whole number.") from None
     if not x:
         return None
     lo, hi = a.options.get("min", 1), a.options.get("max", 5)
     if x != int(x) or not lo <= x <= hi:
-        raise ValueError(f"{a.label} is a whole number from {lo} to {hi}.")
+        raise ValueError(f"{a.label} must be a whole number from {lo} to {hi}.")
     return int(x)
 
 

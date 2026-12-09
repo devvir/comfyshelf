@@ -43,7 +43,7 @@ def _own(ids: list[str]) -> list[str]:
 def _root_only() -> None:
     w = users.current()
     if w and not w.root:
-        raise HTTPException(403, "The queue as a whole is root's: pause, stop and clear are root's to do.")
+        raise HTTPException(403, "Only root can pause, stop or clear the queue.")
 
 
 @router.get("/api/queue", response_model=S.QueueData)
@@ -73,7 +73,7 @@ def stop():
     """Pause now: the running job stops and goes back to the top of the queue."""
     w, run = users.current(), jobqueue.running(db.connect())
     if w and not w.root and run and run["profile"] != w.profile["id"]:
-        raise HTTPException(403, "The running job is another space's.")
+        raise HTTPException(403, "The running job belongs to another space.")
     return _run(lambda: queue.stop(db.connect(), context.comfy_client))
 
 
@@ -95,7 +95,7 @@ def workflow(pid: str, name: str):
     c = db.connect()
     wf = (jobqueue.workflow_of(c, pid) or jobqueue.graph_of(c, pid)) if _own([pid]) else None
     if not wf:
-        raise HTTPException(404, "no such job")
+        raise HTTPException(404, "That job no longer exists.")
     return wf
 
 
@@ -127,5 +127,5 @@ def rate_jobs(body: RateJobsIn):
 def name_prompts(body: NameIn):
     r = _run(lambda: queue.name_prompts(db.connect(), _own(body.ids), body.alias))
     if not r["prompts"]:
-        raise HTTPException(400, "no prompt found in these jobs")
+        raise HTTPException(400, "These jobs have no prompt to name.")
     return r

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Card } from '../../api/types';
 import { onPinch } from '../../lib/pinch';
 import { session, useSession } from '../../store/session';
-import { IconButton } from '../../ui';
+import { IconButton, useOverlay } from '../../ui';
 import { useLiveFrame } from '../preview/LivePreview';
 import { turnPage } from './Toolbar';
 import { scrollToCard } from './nav';
@@ -26,6 +26,7 @@ function Picture({ it }: { it: Card }) {
 
 export function Clean({ items, more }: { items: Card[]; more: boolean }) {
   const open = useSession(x => x.clean);
+  useOverlay(open);
   const box = useRef<HTMLDivElement>(null), [shown, setShown] = useState(true);
   useEffect(() => {  // opens at the current image
     if (!open || !box.current) return;
@@ -51,7 +52,7 @@ export function Clean({ items, more }: { items: Card[]; more: boolean }) {
   useEffect(() => { if (!shown) return; const t = setTimeout(() => setShown(false), 2500); return () => clearTimeout(t); }, [shown, open]);
   useEffect(() => { if (open) box.current?.scrollTo({ top: 0 }); }, [items]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null;
-  return <div className={s.root} role="dialog" aria-label="Full screen" onClick={() => setShown(true)}>
+  return <div className={s.root} role="dialog" aria-modal="true" aria-label="Full screen" onClick={() => setShown(true)}>
     <div ref={box} className={s.feed}>
       {items.map(it => <div key={it.id} className={s.slide} data-id={it.id}><Picture it={it} /></div>)}
       {more && <div className={s.slide}><button type="button" className={s.next} onClick={() => turnPage(1)}>Next page</button></div>}

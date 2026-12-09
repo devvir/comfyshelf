@@ -67,5 +67,9 @@ def load() -> Settings:
         read_only=tuple(Path(p) for p in _list(os.environ.get("READ_ONLY_DIRS"), [])),
     )
     s.data_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        s.data_dir.chmod(0o700)  # the app's own data (the database, its keys, the thumbnails): its owner's alone
+    except OSError:  # not ours to change (a mounted folder with its own rules)
+        pass
     s.thumb_dir.mkdir(parents=True, exist_ok=True)
     return s

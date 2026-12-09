@@ -316,13 +316,15 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     const opens = async (how: () => Promise<unknown>, what: RegExp) => {  // New task from it: its job's, alone or with others
       await how();
       await expect(task.getByRole('button', { name: what })).toBeVisible();
-      await expect(task.getByText('no image with a ComfyUI workflow')).toHaveCount(0);
+      await expect(task.getByText('No image with a ComfyUI workflow')).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(task).toHaveCount(0);
     };
     await opens(() => panel.getByRole('button', { name: 'New task...' }).click(), /Queue/);
     await page.keyboard.press('Escape');  // the side panel (it lies over the cards)
     await opens(() => making.dblclick(), /Queue/);
+    await page.keyboard.press('Escape');  // the side panel the first click opened: one Esc closes one thing
+    await expect(panel).toHaveCount(0);
     await cards(page).nth(1).click({ modifiers: ['Control'] });
     await cards(page).nth(2).click({ modifiers: ['Control'] });
     await making.click({ modifiers: ['Control'] });  // two images and the one being made, as a batch

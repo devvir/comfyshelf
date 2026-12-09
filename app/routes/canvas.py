@@ -65,7 +65,7 @@ def workflow_list():
 def workflow_read(path: str):
     wf = _comfy(lambda: context.comfy_client.user_file(f"{FOLDER}/{path}"))
     if wf is None:
-        raise HTTPException(404, f"no workflow {path}")
+        raise HTTPException(404, f"The workflow {path} no longer exists.")
     return _as_workflow(wf)
 
 
@@ -78,7 +78,7 @@ class SaveIn(BaseModel):
 def workflow_save(body: SaveIn):
     path = body.path.strip().strip("/")
     if not path or ".." in path.split("/"):
-        raise HTTPException(400, "a name, like portraits/mine.json")
+        raise HTTPException(400, "Enter a name, such as portraits/mine.")
     if not path.endswith(".json"):
         path += ".json"
     _comfy(lambda: context.comfy_client.put_user_file(f"{FOLDER}/{path}", body.workflow))
@@ -88,7 +88,7 @@ def workflow_save(body: SaveIn):
 def _name(path: str) -> str:
     path = path.strip().strip("/")
     if not path or ".." in path.split("/"):
-        raise HTTPException(400, "a name, like portraits/mine")
+        raise HTTPException(400, "Enter a name, such as portraits/mine.")
     return path if path.endswith(".json") else path + ".json"
 
 
@@ -129,7 +129,7 @@ def from_image(iid: int):
     r = db.connect().execute(f"SELECT path, graph_json FROM images"
                              f" WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
     if not r:
-        raise HTTPException(404, "no such image")
+        raise HTTPException(404, "That image no longer exists.")
     try:
         _, raw, _, _ = comfymeta.read_png(r["path"])
     except (OSError, comfymeta.ParseError):
@@ -142,7 +142,7 @@ def from_image(iid: int):
     if isinstance(saved, dict) and saved.get("nodes"):  # an empty canvas says nothing: the job does
         return _as_workflow(saved, mine)
     if not r["graph_json"]:
-        raise HTTPException(422, "this image has no workflow")
+        raise HTTPException(422, "This image has no workflow.")
     return _as_workflow(json.loads(r["graph_json"]), mine)
 
 
@@ -186,7 +186,7 @@ def run(body: RunIn):
 def run_state(prompt_id: str):
     """What each node of a job did so far: done, running (with its steps), its outputs, an error."""
     if not users.sees_job(db.connect(), prompt_id):
-        raise HTTPException(404, "no such job")
+        raise HTTPException(404, "That job no longer exists.")
     r = context.monitor.run(prompt_id) or {"done": [], "outputs": {}, "node": None, "error": None, "finished": False}
     row = db.connect().execute("SELECT state FROM queue WHERE id = ?", (prompt_id,)).fetchone()
     if row and row["state"] in ("cancelled", "failed") and not r["finished"]:  # taken out of the queue before it ran
@@ -245,7 +245,7 @@ async def upload(request: Request, name: str):
     by another file gets a new one."""
     data = await request.body()
     if not data:
-        raise HTTPException(400, "an empty file")
+        raise HTTPException(400, "The file is empty.")
     safe = name.replace("\\", "/").split("/")[-1].strip() or "upload.png"
     mime = request.headers.get("content-type") or "application/octet-stream"
     stored = _comfy(lambda: context.comfy_client.upload(data, safe, mime, overwrite=False))
@@ -301,9 +301,9 @@ def template_file(path: str):
     if path.startswith("local:"):
         f = local.file(path)
         if not f:
-            raise HTTPException(404, "no such template")
+            raise HTTPException(404, "That template no longer exists.")
         return FileResponse(f, headers={"Cache-Control": "no-cache"})
     code, body, headers = _comfy(lambda: context.comfy_client.get_raw(_template_path(path)))
     if code != 200:
-        raise HTTPException(404, "no such template")
+        raise HTTPException(404, "That template no longer exists.")
     return Response(body, media_type=headers.get("Content-Type", "application/octet-stream"), headers={"Cache-Control": "max-age=3600"})

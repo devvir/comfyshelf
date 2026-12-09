@@ -64,7 +64,7 @@ def parse_made(spec: str) -> tuple[float, float] | None:
         day = lambda s, end: (datetime.fromisoformat(s) + timedelta(days=end)).timestamp()
         return day(lo, 0), day(hi, 1)
     except ValueError:
-        raise HTTPException(400, "made: YYYY-MM-DD..YYYY-MM-DD") from None
+        raise HTTPException(400, "Enter dates as YYYY-MM-DD..YYYY-MM-DD.") from None
 
 
 # a card needs only these; prompts, the graph and file details load when an image is opened

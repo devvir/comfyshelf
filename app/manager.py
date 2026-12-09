@@ -117,15 +117,15 @@ def head_commit(url: str, timeout: float = 20) -> str:
     """The commit a repository's default branch points at (git ls-remote, over git's smart HTTP)."""
     u = url.strip().rstrip("/").removesuffix(".git") + ".git/info/refs?service=git-upload-pack"
     if not _web(u) or not re.match(r"^https?://[\w.:-]+/[\w./~-]+$", u.split("?")[0]):
-        raise ManagerError(f"not a git URL: {url}")
+        raise ManagerError(f"{url} is not a git address.")
     try:
         with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=timeout) as r:
             body = r.read()
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise ManagerError(f"couldn't reach {url} ({getattr(e, 'reason', e)})") from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ManagerError(f"{url} could not be reached.") from None
     sha = head_of(body)
     if not sha:
-        raise ManagerError(f"{url} has no default branch")
+        raise ManagerError(f"{url} has no default branch.")
     return sha
 
 
@@ -179,9 +179,9 @@ def catalogue(name: str, fresh: bool = False):
                     raw = r.read()
                 data = json.loads(raw)
                 f.write_bytes(raw)
-            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError):
                 if not f.exists():
-                    raise ManagerError(f"the {name} list isn't reachable ({getattr(e, 'reason', e)})") from None
+                    raise ManagerError(f"The {name} list could not be reached.") from None
                 data = json.loads(f.read_text())
         _lists[name] = (time.time(), data)
         return data
@@ -244,8 +244,8 @@ def releases() -> list[str]:
     try:
         with urllib.request.urlopen(urllib.request.Request(RELEASES, headers={**UA, "Accept": "application/vnd.github+json"}), timeout=20) as r:
             return [x["tag_name"] for x in json.loads(r.read()) if not x.get("prerelease") and not x.get("draft")]
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-        raise ManagerError(f"ComfyUI's releases aren't reachable ({getattr(e, 'reason', e)})") from None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        raise ManagerError("The list of ComfyUI releases could not be reached.") from None
 
 
 # ---------------------------------------------------------------- packs: add, remove, update
@@ -253,7 +253,7 @@ def add_pack(url: str, commit: str | None = None, note: str | None = None) -> Pa
     url = url.strip().rstrip("/").removesuffix(".git")
     head, packs = read_packs()
     if any(_norm(p.url) == _norm(url) for p in packs):
-        raise ManagerError("already in the engine's packs")
+        raise ManagerError("This node pack is already in the engine.")
     p = Pack(url, commit or head_commit(url), [f"# {note}"] if note else [])
     write_packs(head, [*packs, p])
     return p
@@ -263,7 +263,7 @@ def remove_pack(url: str) -> None:
     head, packs = read_packs()
     keep = [p for p in packs if _norm(p.url) != _norm(url)]
     if len(keep) == len(packs):
-        raise ManagerError("not in the engine's packs")
+        raise ManagerError("This node pack is not in the engine.")
     write_packs(head, keep)
 
 
@@ -271,7 +271,7 @@ def update_pack(url: str) -> Pack:
     head, packs = read_packs()
     p = next((p for p in packs if _norm(p.url) == _norm(url)), None)
     if p is None:
-        raise ManagerError("not in the engine's packs")
+        raise ManagerError("This node pack is not in the engine.")
     p.commit = head_commit(p.url)
     write_packs(head, packs)
     return p
@@ -287,14 +287,14 @@ def _builder(method: str, path: str, body: dict | None = None, timeout: float = 
             return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read() or b"{}")
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise ManagerError(f"the builder isn't running ({getattr(e, 'reason', e)}): ./shelf restart") from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ManagerError("The builder is not running. Run ./shelf restart on the server.") from None
 
 
 def apply() -> None:
     code, body = _builder("POST", "/build")
     if code == 409:
-        raise ManagerError("a build is running already")
+        raise ManagerError("A build is already running.")
     if code >= 300:
         raise ManagerError(body.get("error") or f"the builder answered {code}")
 
@@ -311,7 +311,7 @@ def remote() -> dict:
 def set_remote(on: bool) -> None:
     code, body = _builder("POST", "/remote", {"on": on})
     if code == 409:
-        raise ManagerError("the builder is busy: try again when it's done")
+        raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:
         raise ManagerError(body.get("error") or f"the builder answered {code}")
 
@@ -320,14 +320,14 @@ def tailscale() -> dict:
     """The page's Tailscale node (the builder asks it): off, starting, login (a link), no-https, running (an address)."""
     code, body = _builder("GET", "/tailscale", timeout=25)
     if code >= 300 or body.get("state") not in ("off", "starting", "login", "no-https", "running"):
-        raise ManagerError("the builder does not know Tailscale (an older builder: ./shelf rebuilds it)")
+        raise ManagerError("The builder is too old for Tailscale. Run ./shelf on the server to rebuild the builder.")
     return body
 
 
 def set_tailscale(on: bool) -> None:
     code, body = _builder("POST", "/tailscale", {"on": on})
     if code == 409:
-        raise ManagerError("the builder is busy: try again when it's done")
+        raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:
         raise ManagerError(body.get("error") or f"the builder answered {code}")
 
@@ -342,7 +342,7 @@ def engine(action: str) -> None:
     """The engine started, stopped or restarted (by the builder)."""
     code, body = _builder("POST", f"/engine/{action}")
     if code == 409:
-        raise ManagerError("the builder is busy: try again when it's done")
+        raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:
         raise ManagerError(body.get("error") or f"the builder answered {code}")
 
@@ -366,7 +366,7 @@ def import_found() -> list[str]:
 def start_import(folder: str) -> None:
     code, body = _builder("POST", "/import", {"folder": folder})
     if code == 409:
-        raise ManagerError("the builder is busy: try again when it's done")
+        raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:
         raise ManagerError(body.get("error") or f"the builder answered {code}")
 
@@ -436,20 +436,20 @@ def _models_root() -> Path:
 
 def start_download(url: str, folder: str, filename: str | None = None, token: str | None = None) -> Download:
     if not _web(url):
-        raise ManagerError("an https URL")
+        raise ManagerError("The address must start with https://.")
     name = filename or urllib.parse.unquote(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1])
     parts = [p for p in folder.strip("/").split("/") if p]
     if not name or not _SAFE.match(name) or not parts or any(p in ("..", ".") or not _SAFE.match(p) for p in parts):
-        raise ManagerError("a file name and a folder in the models folder (like loras, or checkpoints/sdxl)")
+        raise ManagerError("Enter a file name and a folder of the models folder, such as loras or checkpoints/sdxl.")
     dest = _models_root().joinpath(*parts, name)
     if dest.exists():
-        raise ManagerError(f"{'/'.join(parts)}/{name} is there already")
+        raise ManagerError(f"{'/'.join(parts)}/{name} already exists.")
     from . import users
     w = users.current()
     d = Download(uuid.uuid4().hex[:12], url, "/".join(parts), name, user=w.user["id"] if w else None)
     with _dl_lock:
         if any(x.state in ("queued", "downloading") and x.folder == d.folder and x.filename == name for x in downloads.values()):
-            raise ManagerError("being downloaded already")
+            raise ManagerError("This file is already being downloaded.")
         downloads[d.id] = d
     threading.Thread(target=_download, args=(d, dest, token), daemon=True).start()
     return d
@@ -517,6 +517,6 @@ def downloads_of() -> list[Download]:
 def cancel_download(did: str) -> None:
     d = downloads.get(did)
     if d is None:
-        raise ManagerError("no such download")
+        raise ManagerError("That download no longer exists.")
     if d.state in ("queued", "downloading"):
         d.state = "cancelled"

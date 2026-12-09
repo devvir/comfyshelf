@@ -39,7 +39,7 @@ def create(body: NameIn):
 def _user(c, uid: int) -> dict:
     u = c.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
     if not u:
-        raise HTTPException(404, "no such user")
+        raise HTTPException(404, "That user no longer exists.")
     return dict(u)
 
 
@@ -50,7 +50,7 @@ def reset(uid: int):
     c = db.connect()
     u = _user(c, uid)
     if u["role"] != "user":
-        raise HTTPException(400, "only a user's")
+        raise HTTPException(400, "Only a user's password can be reset.")
     pw = users.reset_password(c, u)
     return {"user": _user_out(c, _user(c, uid)), "password": pw}
 
@@ -70,7 +70,7 @@ def update(uid: int, body: UserIn):
             users.set_disabled(c, u, body.disabled)
         if body.can_download is not None:
             if u["role"] != "user":
-                raise ValueError("root always may, the guest never")
+                raise ValueError("The download permission is for users only.")
             c.execute("UPDATE users SET can_download = ? WHERE id = ?", (int(body.can_download), uid))
             c.commit()
     except ValueError as e:
@@ -111,7 +111,7 @@ def link(pid: int, body: LinkIn):
     c = db.connect()
     p = c.execute("SELECT * FROM profiles WHERE id = ?", (pid,)).fetchone()
     if not p:
-        raise HTTPException(404, "no such space")
+        raise HTTPException(404, "That space no longer exists.")
     try:
         users.link(c, dict(p), _user(c, body.user_id), body.on)
     except ValueError as e:

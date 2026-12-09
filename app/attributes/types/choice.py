@@ -9,7 +9,7 @@ def one_of(a, v):
     if not v:
         return None
     if v not in choices:
-        raise ValueError(f"{a.label} is one of: {', '.join(choices)}.")
+        raise ValueError(f"{a.label} must be one of {', '.join(choices)}.")
     return v
 
 

@@ -56,7 +56,7 @@ class Event:
 EVENTS = {
     "job_done": Event("Each job done", False),
     "queue_done": Event("The queue is done", True),
-    "job_failed": Event("A job failed", True),
+    "job_failed": Event("Job failed", True),
     "download_done": Event("A download finished", True),
     "engine_stopped": Event("The engine stopped", True),
 }
@@ -116,7 +116,7 @@ def sender(site: str | None) -> str:
 def add_device(c: sqlite3.Connection, user: int, endpoint: str, p256dh: str, auth: str, name: str, site: str = "") -> int:
     """A device of this user's (the same address again: its keys and owner as now); site: the address it is on."""
     if not endpoint.startswith("https://"):
-        raise ValueError("A push address starts with https://.")
+        raise ValueError("The push address must start with https://.")
     c.execute("""INSERT INTO push_devices (user, endpoint, p256dh, auth, name, site, at) VALUES (?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (endpoint) DO UPDATE SET user = excluded.user, p256dh = excluded.p256dh, auth = excluded.auth,
                  name = excluded.name, site = excluded.site""", (user, endpoint, p256dh, auth, name[:80], site[:200], time.time()))
@@ -272,7 +272,7 @@ def job_ended(c: sqlite3.Connection, pid: str, state: str, error: str | None) ->
             notify(c, who, "job_done", "Job done", _what(row), "/?tab=gallery", tag=f"job-{pid}")
         else:
             first = (error or "The engine reported an error.").splitlines()[0][:160]
-            notify(c, who, "job_failed", "A job failed", f"{_what(row)}: {first}", "/?tab=queue", tag=f"job-{pid}")
+            notify(c, who, "job_failed", "Job failed", f"{_what(row)}: {first}", "/?tab=queue", tag=f"job-{pid}")
     except Exception:  # noqa: BLE001 - telling people must never fail loudly
         log.exception("job notification")
 
@@ -293,14 +293,14 @@ def download_ended(user: int | None, name: str, state: str, error: str | None) -
         if state == "done":
             notify(c, [user], "download_done", "Download finished", name, "/?tool=downloads", tag=f"dl-{name}")
         else:
-            notify(c, [user], "download_done", "A download failed", f"{name}: {error or 'failed'}", "/?tool=downloads", tag=f"dl-{name}")
+            notify(c, [user], "download_done", "Download failed", f"{name}: {error or 'failed'}", "/?tool=downloads", tag=f"dl-{name}")
     except Exception:  # noqa: BLE001
         log.exception("download notification")
 
 
 def engine_stopped() -> None:
     c = db.connect()
-    notify(c, everyone(c), "engine_stopped", "The engine stopped", "ComfyUI is not answering. Jobs wait until it is back.", "/?tool=comfyui", tag="engine")
+    notify(c, everyone(c), "engine_stopped", "The engine stopped", "The engine is not answering. Queued jobs wait until the engine runs again.", "/?tool=comfyui", tag="engine")
 
 
 class EngineWatch:

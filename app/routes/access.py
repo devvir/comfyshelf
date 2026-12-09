@@ -49,14 +49,14 @@ def _user_out(c, u: dict) -> dict:
 def me() -> users.Who:
     w = users.current()
     if not w:
-        raise HTTPException(401, "sign in")
+        raise HTTPException(401, "Sign in to continue.")
     return w
 
 
 def root_only() -> users.Who:
     w = me()
     if not w.root:
-        raise HTTPException(403, "root only")
+        raise HTTPException(403, "Only root can do this.")
     return w
 
 
@@ -84,7 +84,7 @@ def sign_in(body: SignIn, request: Request, response: Response):
     if not u or u["disabled"] or u["role"] == users.GUEST or not users.check_hash(u["pw_hash"], body.password):
         users.attempts.failed(*keys)
         _slow()
-        raise HTTPException(401, "wrong name or password")
+        raise HTTPException(401, "The name or the password is wrong.")
     users.attempts.ok(*keys)
     _cookie(response, users.Who(u, users.own_profile(c, u)), request)
     return {"ok": True}
@@ -94,7 +94,7 @@ def sign_in(body: SignIn, request: Request, response: Response):
 def sign_in_guest(response: Response):
     """The guest: no password, when root lets it in."""
     if not users.guest_enabled():
-        raise HTTPException(403, "the guest is not let in")
+        raise HTTPException(403, "Guest access is off.")
     c = db.connect()
     g = users.guest(c)
     _cookie(response, users.Who(g, users.own_profile(c, g)))
@@ -120,14 +120,14 @@ def password(body: PasswordIn, request: Request, response: Response):
     c = db.connect()
     u = dict(c.execute("SELECT * FROM users WHERE id = ?", (w.user["id"],)).fetchone())
     if u["role"] == users.GUEST:
-        raise HTTPException(403, "the guest has no password")
+        raise HTTPException(403, "The guest has no password to set.")
     keys = _guessing(request, u["name"])
     if u["pw_hash"] and not u["must_set"] and not (body.current is not None and users.check_hash(u["pw_hash"], body.current)):
         users.attempts.failed(*keys)
         _slow()
-        raise HTTPException(401, "the current password, first")
+        raise HTTPException(401, "The current password is wrong.")
     if body.password is None and (access.level() != "local" or _tailscale_on()):
-        raise HTTPException(400, "The page is open to other devices: root needs a password.")
+        raise HTTPException(400, "Root needs a password while other devices can reach ComfyShelf.")
     try:
         users.set_password(c, u, body.password or None)
     except ValueError as e:
@@ -142,7 +142,7 @@ def password(body: PasswordIn, request: Request, response: Response):
 def leave_open():
     """The first visit's answer: no password."""
     if access.protected():
-        raise HTTPException(409, "there is a password")
+        raise HTTPException(409, "A password is already set.")
     access.leave_open()
     return {"ok": True}
 
@@ -158,7 +158,7 @@ def switch(body: ProfileIn, response: Response):
     c = db.connect()
     p = c.execute("SELECT * FROM profiles WHERE id = ?", (body.id,)).fetchone()
     if not p or not users.may_use(c, w.user, dict(p)):
-        raise HTTPException(404, "no such space")
+        raise HTTPException(404, "That space no longer exists.")
     _cookie(response, users.Who(w.user, dict(p)))
     return {"ok": True}
 
@@ -189,7 +189,7 @@ def set_reach(body: ReachIn):
     """How far the page reaches: this machine, the local network, or everywhere (root needs a password then)."""
     root_only()
     if body.level not in access.LEVELS:
-        raise HTTPException(400, "local, lan or everywhere")
+        raise HTTPException(400, "The reach is local, lan or everywhere.")
     if body.level != "local" and not access.protected():
         raise HTTPException(400, "Set a password for root first.")
     prefs.put("access.where.level", body.level)
@@ -231,7 +231,7 @@ def set_tailscale(body: TailscaleIn):
     password first."""
     root_only()
     if body.on and not access.protected():
-        raise HTTPException(400, "Set a password for root first. Other devices will reach the page.")
+        raise HTTPException(400, "Set a password for root first.")
     try:
         manager.set_tailscale(body.on)
     except manager.ManagerError as e:

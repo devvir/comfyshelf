@@ -147,7 +147,7 @@ def _bring(url: str, source: str, engine: comfy.Client) -> None:
 def start(url: str, source: str, engine: comfy.Client) -> None:
     with _lock:
         if state["running"]:
-            raise RuntimeError("an import is running")
+            raise RuntimeError("A queue import is already running.")
         state.update(running=True, done=0, total=0, added=0, skipped=0, failed=0, reasons={}, missing={}, lacking=0, error=None, url=url, source=source, waiting=False)
     here = contextvars.copy_context()  # the jobs land in the space of whoever started this
     threading.Thread(target=here.run, args=(_bring, url, source, engine), daemon=True, name="queue-import").start()

@@ -98,10 +98,10 @@ def install(data: bytes) -> str:
     if not isinstance(m, dict) or not ID.match(str(m.get("id", ""))):
         raise ValueError("The manifest needs an id: lowercase letters, digits and _.")
     if m["id"].startswith("core_") or m["id"] == "custom":
-        raise ValueError(f"{m['id']} is the app's own.")
+        raise ValueError(f"{m['id']} is a built-in module and cannot be replaced.")
     root = folder()
     if root is None:
-        raise ValueError("No data folder.")
+        raise ValueError("The data folder is missing.")
     tmp = root / f".{m['id']}.new"
     shutil.rmtree(tmp, ignore_errors=True)
     if sum(i.file_size for i in z.infolist()) > MAX_FILES:
@@ -112,7 +112,7 @@ def install(data: bytes) -> str:
         rel = Path(n[len(prefix):])
         if rel.is_absolute() or ".." in rel.parts:
             shutil.rmtree(tmp, ignore_errors=True)
-            raise ValueError(f"A path out of the module: {n}")
+            raise ValueError(f"The .zip holds a file outside the module: {n}")
         dest = tmp / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(z.read(n))

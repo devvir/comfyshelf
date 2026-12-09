@@ -241,10 +241,10 @@ def ensure(c: sqlite3.Connection, legacy_hash: str | None = None) -> None:
 def slug_of(name: str) -> str:
     """A shared space's folder name from its name: letters, digits, - and _ (the rest becomes -)."""
     if PERSONAL.match(name.strip()):
-        raise ValueError("a name between colons is a user's own space")
+        raise ValueError("A shared space cannot have a name between colons.")
     s = re.sub(r"[^A-Za-z0-9_-]+", "-", name.strip()).strip("-").lower()
     if not s:
-        raise ValueError("a name needs a letter or a digit")
+        raise ValueError("A name needs a letter or a digit.")
     return s[:40]
 
 
@@ -252,7 +252,7 @@ def own_slug(name: str) -> str:
     """A user's own space's folder name: their name between colons (:root:, :alice:)."""
     s = re.sub(r"[^A-Za-z0-9_-]+", "-", name.strip()).strip("-").lower()
     if not s:
-        raise ValueError("a name needs a letter or a digit")
+        raise ValueError("A name needs a letter or a digit.")
     return f":{s[:40]}:"
 
 
@@ -303,7 +303,7 @@ def create_user(c: sqlite3.Connection, name: str) -> tuple[dict, str]:
     if not name or len(name) > 40:
         raise ValueError("a name of 1 to 40 characters")
     if name.lower() in (ROOT, GUEST) or user_by_name(c, name) or PERSONAL.match(name):
-        raise ValueError("that name is taken")
+        raise ValueError("That name is already in use.")
     slug = own_slug(name)
     if c.execute("SELECT 1 FROM profiles WHERE slug = ?", (slug,)).fetchone():
         raise ValueError(f"the folder {slug} is taken")
@@ -317,7 +317,7 @@ def create_user(c: sqlite3.Connection, name: str) -> tuple[dict, str]:
             c.commit()
         except sqlite3.IntegrityError:
             c.rollback()
-            raise ValueError("that name is taken") from None
+            raise ValueError("That name is already in use.") from None
     return user_by_name(c, name), pw
 
 
@@ -326,7 +326,7 @@ def set_password(c: sqlite3.Connection, user: dict, pw: str | None, must_set: bo
     if pw is not None and len(pw) < MIN_PASSWORD:
         raise ValueError(f"A password needs at least {MIN_PASSWORD} characters.")
     if pw is None and user["role"] != ROOT:
-        raise ValueError("a password is needed")
+        raise ValueError("Enter a password.")
     with _lock:
         c.execute("UPDATE users SET pw_hash = ?, key = ?, must_set = ? WHERE id = ?", (make_hash(pw) if pw else None, secrets.token_hex(32), int(must_set), user["id"]))
         c.commit()
@@ -346,19 +346,19 @@ def create_profile(c: sqlite3.Connection, name: str) -> dict:
         raise ValueError("a name of 1 to 40 characters")
     slug = slug_of(name)
     if c.execute("SELECT 1 FROM profiles WHERE slug = ? OR lower(name) = lower(?)", (slug, name)).fetchone():
-        raise ValueError("that name is taken")
+        raise ValueError("That name is already in use.")
     try:
         c.execute("INSERT INTO profiles (slug, name, owner, created_at) VALUES (?, ?, NULL, ?)", (slug, name, time.time()))
         c.commit()
     except sqlite3.IntegrityError:
         c.rollback()
-        raise ValueError("that name is taken") from None
+        raise ValueError("That name is already in use.") from None
     return dict(c.execute("SELECT * FROM profiles WHERE slug = ?", (slug,)).fetchone())
 
 
 def link(c: sqlite3.Connection, profile: dict, user: dict, on: bool) -> None:
     if profile["owner"] is not None:
-        raise ValueError("a user's own space is theirs alone")
+        raise ValueError("A user's own space cannot be shared.")
     if user["role"] in (ROOT, GUEST):
         raise ValueError(f"{user['name']} cannot be given spaces")
     if on:
@@ -370,7 +370,7 @@ def link(c: sqlite3.Connection, profile: dict, user: dict, on: bool) -> None:
 
 def set_disabled(c: sqlite3.Connection, user: dict, disabled: bool) -> None:
     if user["role"] == ROOT:
-        raise ValueError("root stays")
+        raise ValueError("Root cannot be disabled.")
     c.execute("UPDATE users SET disabled = ? WHERE id = ?", (int(disabled), user["id"]))
     c.commit()
 

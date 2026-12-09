@@ -16,7 +16,7 @@ def run_job(name: str, dry_run: bool = False):
     if name not in ("scan", "move", "scan+move", "watch"):
         raise HTTPException(404)
     if not jobs.start(name, settings, dry_run=dry_run):
-        raise HTTPException(409, "another job is running")
+        raise HTTPException(409, "A scan or a move is already running.")
     return {"started": name, "dry_run": dry_run}
 
 

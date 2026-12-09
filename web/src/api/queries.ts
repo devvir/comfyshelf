@@ -93,6 +93,10 @@ export const refresh = {
   names: () => inv('facets', 'facet', 'nav', 'images', 'image', 'prompts', 'queue', 'models'),
   /** new or moved images (a scan, a move, a delete) */
   images: () => inv('facets', 'facet', 'nav', 'images', 'image', 'prompts', 'labels'),
+  /** an image arrived: the gallery's pages now (gallery/listeners.ts)... */
+  arrived: () => inv('images', 'image'),
+  /** ...and what counts and lists images, a little later */
+  counts: () => inv('facets', 'facet', 'nav', 'prompts', 'labels'),
   /** stars or other attributes changed: the counts and lists, not the gallery's pages (gallery/actions.ts's settle) */
   stars: () => inv('facets'),
   labels: () => inv('facets', 'facet', 'nav', 'prompts', 'labels'),

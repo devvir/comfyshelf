@@ -272,7 +272,7 @@ def comfy_preview(request: Request):
     if code == 204:
         return Response(status_code=204, headers=h)
     if code != 200:
-        raise HTTPException(502, f"ComfyUI answered {code}")
+        raise HTTPException(502, "ComfyUI refused the request.")
     h["ETag"] = etag
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=h)

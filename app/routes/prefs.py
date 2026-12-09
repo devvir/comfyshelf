@@ -30,7 +30,7 @@ YOURS = ("new_task.", "enhance.")  # what any user may set for themselves; the r
 def put(body: PrefIn):
     w = users.current()
     if w and not w.root and not body.key.startswith(YOURS):
-        raise HTTPException(403, "This setting is root's.")
+        raise HTTPException(403, "Only root can change this setting.")
     try:
         stored = prefs.put(body.key, body.value)
         return {"value": prefs.shown(body.key, stored), "set": bool(stored) if prefs.secret(body.key) else None}

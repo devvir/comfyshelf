@@ -56,7 +56,7 @@ async def signed_in(request, call_next):
         # root signed in by default (no password), asked for by another name: a site's own, maybe (DNS rebinding)
         return JSONResponse({"detail": "Open ComfyShelf at its own address, such as localhost or this machine's IP address."}, status_code=403)
     if not w and not access.open_path(request.url.path):
-        return JSONResponse({"detail": "sign in"}, status_code=401)
+        return JSONResponse({"detail": "Sign in to continue."}, status_code=401)
     token, from_page = users.who.set(w), events.origin.set(request.headers.get("x-client"))
     try:
         return await call_next(request)

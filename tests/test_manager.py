@@ -65,7 +65,7 @@ def test_the_head_commit_from_gits_ref_advertisement():
     body = pkt("# service=git-upload-pack\n") + b"0000" + pkt(f"{SHA2} HEAD\0multi_ack symref=HEAD:refs/heads/main\n") + pkt(f"{SHA2} refs/heads/main\n") + b"0000"
     assert manager.head_of(body) == SHA2
     assert manager.head_of(b"0000") is None
-    with pytest.raises(manager.ManagerError, match="not a git URL"):
+    with pytest.raises(manager.ManagerError, match="is not a git address"):
         manager.head_commit("ftp://example.com/x")
 
 
@@ -125,7 +125,7 @@ def test_model_downloads_into_the_models_folder(cfg, tmp_path):
             time.sleep(0.02)
         assert (d.state, d.done, d.total) == ("done", len(data), len(data))
         assert (tmp_path / "models" / "loras" / "sdxl" / "model.safetensors").read_bytes() == data
-        with pytest.raises(manager.ManagerError, match="there already"):
+        with pytest.raises(manager.ManagerError, match="already exists"):
             manager.start_download(url, "loras/sdxl")
         bad = manager.start_download(url.replace("model", "nothing"), "loras")
         for _ in range(200):

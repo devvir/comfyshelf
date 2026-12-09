@@ -276,7 +276,7 @@ class Anatomy:
         place for it (a negative the workflow zeroes out)."""
         slots = self.text.get(role)
         if slots is None:
-            raise ValueError(f"can't find where this workflow's {role} prompt is typed")
+            raise ValueError(f"The {role} prompt of this workflow was not found.")
         if not slots:
             return False
         words = words or {}
@@ -305,7 +305,7 @@ class Anatomy:
     def set_model(self, graph: dict, file: str, loader_class: str | None = None) -> None:
         """Load this model file; a GGUF file needs the GGUF loader and back (both load diffusion models)."""
         if not self.loader:
-            raise ValueError("this workflow has no model loader")
+            raise ValueError("This workflow has no model loader.")
         n = graph[self.loader.node]
         if loader_class and loader_class != n["class_type"]:
             if loader_kind(loader_class) != loader_kind(n["class_type"]) or loader_kind(loader_class) != DIFFUSION:
@@ -323,5 +323,5 @@ class Anatomy:
         """Write a setting into a graph with this anatomy (a copy of the analysed one)."""
         s = self.slots.get(name) if name != "model" else self.loader
         if s is None:
-            raise ValueError(f"this workflow has no {name} to change")
+            raise ValueError(f"This workflow has no {name} to change.")
         graph[s.node]["inputs"][s.key] = value

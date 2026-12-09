@@ -196,6 +196,7 @@ def delete_images(body: DeleteIn):
             except OSError:
                 shutil.move(str(src), str(dst))
             c.execute("UPDATE images SET path=?, origin=?, missing=2, trashed=? WHERE id=?", (str(dst), str(src), now, it.id))
+            c.commit()  # file by file: where each file is, is always what the database says
             trashed.append(it.id)
             moved += 1
         else:
@@ -243,6 +244,7 @@ def restore_images(body: TrashIn):
         except OSError:
             shutil.move(str(src), str(dst))
         c.execute("UPDATE images SET path=?, origin=NULL, missing=0, trashed=NULL WHERE id=?", (str(dst), r["id"]))
+        c.commit()
         back.append(r["id"])
         restored += 1
     c.commit()
@@ -258,15 +260,16 @@ def restore_images(body: TrashIn):
 def destroy_images(body: TrashIn):
     """Trashed images deleted for good: the files removed, the images forgotten."""
     c = db.connect()
-    n, ids = 0, []
+    n, ids, shas = 0, [], []
     for r in _trashed(c, body):
         Path(r["path"]).unlink(missing_ok=True)
         c.execute("DELETE FROM images WHERE id=?", (r["id"],))
+        c.commit()  # file by file: a failure halfway leaves no file gone with its image still listed
         ids.append(r["id"])
+        shas.append(r["sha256"])
         n += 1
-    c.commit()
     if ids:
-        events.emit("image.gone", users.profile_id(), ids=ids, how="deleted")
+        events.emit("image.gone", users.profile_id(), ids=ids, shas=shas, how="deleted")  # what was kept about them goes too (listeners/purge.py)
     _tidy(settings.scan_dirs[0] / ".trash")
     return {"destroyed": n}
 
@@ -283,9 +286,9 @@ def _tidy(trash: Path) -> None:
 def _file(iid: int, v: str = "") -> tuple[Path, str]:
     r = db.connect().execute(f"SELECT path, sha256 FROM images WHERE id=? AND {in_space()}", (iid,)).fetchone()
     if r and v and not r["sha256"].startswith(v):
-        raise HTTPException(404, "this image changed: reload")
+        raise HTTPException(404, "The image file has changed. Reload the page.")
     if not r or not Path(r["path"]).exists():
-        raise HTTPException(404, "file not found (moved outside the app? run a scan)")
+        raise HTTPException(404, "The image file was not found. Rescan the library.")
     return Path(r["path"]), r["sha256"]
 
 

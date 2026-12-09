@@ -142,7 +142,7 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
             try:
                 w, x = where_any(attr_id, on_prompt, vals, all_of=bool(mode) and f.extra.get(mode, "all") != "any", numeric=match == "number")
             except ValueError:
-                raise HTTPException(400, f"{attr.label}: numbers only.") from None
+                raise HTTPException(400, f"{attr.label} must be a number.") from None
             parts.append(w); args += x
         if spans:
             w, x = where_ranges(attr_id, on_prompt, spans)

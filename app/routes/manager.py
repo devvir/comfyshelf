@@ -94,7 +94,7 @@ def comfy_releases():
 def comfy_version(body: VersionIn):
     v = body.version.strip()
     if not v or any(c.isspace() for c in v) or len(v) > 64:
-        raise HTTPException(400, "a release (like v0.47.2) or a commit")
+        raise HTTPException(400, "Enter a release such as v0.47.2, or a commit.")
     manager.write_version(v)
     return {"ok": True}
 
@@ -131,7 +131,7 @@ def queue_import_start(body: QueueImportIn):
     """Queue those jobs on the engine here, in their order (nothing changes there)."""
     from .. import queue_import
     if not body.url.startswith(("http://", "https://")):
-        raise HTTPException(400, "an address like http://127.0.0.1:8188")
+        raise HTTPException(400, "Enter an address such as http://127.0.0.1:8188.")
     try:
         queue_import.start(body.url, body.source, context.comfy_client)
     except RuntimeError as e:
@@ -234,8 +234,8 @@ def engine_log():
     """What the engine has said lately (loading packs, errors)."""
     try:
         text = context.comfy_client.get("/internal/logs") or ""
-    except Exception as e:  # noqa: BLE001 — not running
-        raise HTTPException(502, f"the engine isn't answering ({e})") from None
+    except Exception:  # noqa: BLE001 — not running
+        raise HTTPException(502, "The engine is not answering.") from None
     return {"text": str(text)[-200_000:]}
 
 
@@ -244,6 +244,6 @@ def free_memory():
     """The engine lets go of its loaded models and the memory they took."""
     try:
         context.comfy_client._req("POST", "/free", {"unload_models": True, "free_memory": True})
-    except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, f"the engine isn't answering ({e})") from None
+    except Exception:  # noqa: BLE001
+        raise HTTPException(502, "The engine is not answering.") from None
     return {"ok": True}

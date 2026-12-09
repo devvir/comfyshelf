@@ -173,9 +173,9 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     if not order or any(st not in LABELS for st in order):
         raise GenError(f"unknown enhancement {kind}")
     if not ids:
-        raise GenError("no images")
+        raise GenError("No images are selected.")
     if len(ids) > MAX_JOBS:
-        raise GenError(f"{len(ids)} images: at most {MAX_JOBS} at once")
+        raise GenError(f"At most {MAX_JOBS} images can be used at once. {len(ids)} are selected.")
     have = check(client, order)
     if blocking(have["missing"]):
         raise GenError("ComfyUI lacks " + ", ".join(m["name"] for m in blocking(have["missing"])))
@@ -198,10 +198,10 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         r = c.execute(f"SELECT * FROM images WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
         try:
             if not r or not r["graph_json"]:
-                raise GenError("no ComfyUI workflow")
+                raise GenError("This image has no ComfyUI workflow.")
             path = Path(r["path"])
             if not path.exists():
-                raise GenError("file gone (run a scan)")
+                raise GenError("The image file was not found. Rescan the library.")
             name = f"shelf-{r['sha256'][:16]}{path.suffix.lower() or '.png'}"  # one upload per image, whatever is done with it
             graph = build(json.loads(r["graph_json"]), order, name, (r["width"], r["height"]), opts, nodes)
             problems = check_graph(graph, client.node)
