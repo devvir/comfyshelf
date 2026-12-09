@@ -1,6 +1,6 @@
 // The canvas: workflows opened (from an image, from a file), edited, saved, run on the stand-in engine.
 import { readFileSync } from 'fs';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './fixtures';
 
 /** A click on a number on a node, where it shows: the layer over it (for dragging) takes the click, as in ComfyUI. */
 async function tap(field: Locator) {

@@ -1,6 +1,6 @@
 // The page in a real browser against a real server (tests/e2e_server.py: 28 demo images with metadata, a
 // stand-in ComfyUI whose queue holds still). Each test leaves the server as it found it.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });  // confirmations are the app's own
@@ -241,6 +241,7 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
   await side.getByLabel('Search collection').fill('park');
   await side.getByRole('option', { name: /^outdoors\/park/ }).click();
   await expect(page.getByRole('button', { name: 'Not outdoors/park' })).toBeAttached();
+  await expect(page.getByText('28 images')).toHaveCount(0);  // the filtered list is in, not the one before it
   const inPark = await cards(page).count();
   expect(inPark).toBeGreaterThan(1);
   await page.getByRole('button', { name: 'Not outdoors/park' }).click({ force: true });

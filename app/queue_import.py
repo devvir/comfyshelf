@@ -111,7 +111,6 @@ def _node_types(engine: comfy.Client) -> dict:
 
 def _bring(url: str, source: str, engine: comfy.Client) -> None:
     from . import db
-    reasons: Counter = Counter()
     missing: Counter = Counter()  # node types the engine lacks: how many jobs need each
     try:
         c = db.connect()

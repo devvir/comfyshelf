@@ -216,7 +216,7 @@ def create(c, client: comfy.Client, shelf: Shelf, family: str, name: str) -> Pat
     meant = [f for f in mine if families.fitting(family, f, families.recipes(family))[0] == name]  # NitroFusion2's own...
     model = _last_model(c, family, meant) or _last_model(c, family, mine) or families.recipe_model(family, name)
     a.set_model(g, model, files[model][0] if model in files else None)
-    for nid, n in g.items():
+    for n in g.values():
         for key in FILE_KEYS:
             wanted = n["inputs"].get(key)
             if key in ("ckpt_name", "unet_name") and not (isinstance(wanted, str) and families.COMPANION.search(wanted)):

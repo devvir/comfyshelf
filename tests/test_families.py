@@ -7,7 +7,7 @@ import time
 import pytest
 
 from app import comfy, comfymeta, db, families, generate, scanner, shelf, workflow
-from app.anatomy import Anatomy, Slot
+from app.anatomy import Anatomy
 from tests import fake_comfy
 from tests.fake_comfy import FakeComfy
 from tests.samples import make_demo, write_png

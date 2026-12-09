@@ -1,7 +1,7 @@
 // Access: root's password set in Settings, another browser signing in by name, the page reaching other devices
 // and back, a user added with a one-time password who sets their own and sees their own space, a shared space
 // given to them, the password removed.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 const PW = 'open sesame';
 

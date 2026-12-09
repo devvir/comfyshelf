@@ -1,0 +1,10 @@
+# The Python lint tools/check and CI run: real mistakes only (unused names, shadowed definitions, likely bugs).
+line-length = 160
+
+[lint]
+select = ["F", "E9", "B"]
+ignore = [
+  "B008",  # FastAPI's Depends() and Query() in defaults
+  "B905",  # zip() without strict: the lists are built together
+  "B904",  # an HTTPException raised for the user inside except: the cause is not theirs to read
+]

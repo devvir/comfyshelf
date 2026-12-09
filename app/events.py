@@ -124,7 +124,7 @@ def _run() -> None:
             opened = db._path
         for fn in list(_listeners.get(e.name, [])):
             try:
-                fn(e)
+                db.owned(fn)(e)  # what a failed listener half-wrote is undone, not left for the next one to commit
             except Exception:  # one listener failing must not keep the event from the others
                 log.exception("listener %s for %s", getattr(fn, "__qualname__", fn), e.name)
         for loop, q, wants in list(_streams):

@@ -513,7 +513,7 @@ def listing() -> list[dict]:
     """For the settings window: each setting, how to show it, and its value (the window is drawn from this). A
     secret's value is never included: `set` says whether it has one."""
     out = []
-    for path, (pcls, sf, name, f) in FIELDS.items():
+    for path, (pcls, sf, _name, f) in FIELDS.items():
         x = f.json_schema_extra
         pg = path.split(".")[0]
         out.append({

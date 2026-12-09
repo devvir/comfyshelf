@@ -48,7 +48,8 @@ class Loop:
     def _run(self) -> None:
         while not self._stop.wait(self._every() if callable(self._every) else self._every):
             try:
-                self._fn()
+                from . import db
+                db.owned(self._fn)()  # a failed round leaves nothing half-written or locked
                 self.error = None
             except Exception as e:
                 log.exception(self.name)

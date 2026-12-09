@@ -1,5 +1,5 @@
 // A first visit: the Start page. An image made from a prompt (the engine's stand-in makes it), a template opened, the tour.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 

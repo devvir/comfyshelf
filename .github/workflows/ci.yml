@@ -38,7 +38,7 @@ jobs:
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           echo "$files"
           has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
-          echo "server=$(has '^(app|tests|tools|templates)/|^requirements|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "server=$(has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "page=$(has '^web/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "browser=$(has '^\.github/')" >> "$GITHUB_OUTPUT"
           echo "images=$(has '(^|/)Dockerfile|^docker-compose|^compose\.|^shelf$|^engine/|^builder/|^web/docker/|^requirements|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
@@ -51,7 +51,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements.txt }
-      - run: sed '/open_clip/d' requirements.txt > /tmp/req.txt && pip install -r /tmp/req.txt pytest httpx  # the scorer (torch) isn't needed to test
+      - run: sed '/open_clip/d' requirements.txt > /tmp/req.txt && pip install -r /tmp/req.txt pytest httpx ruff  # the scorer (torch) isn't needed to test
+      - run: ruff check .
       - run: python -m pytest -q
       - name: The model sources answer as their readers expect (live Hugging Face, Civitai; a hint, not a gate)
         continue-on-error: true
@@ -94,6 +95,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - name: The page as it ships (built), opened in a browser
+        run: PW_BUNDLE=1 npx playwright test e2e/start.spec.ts e2e/phone.spec.ts
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: browser-test-results, path: web/test-results, retention-days: 7 }

@@ -10,7 +10,11 @@ all=0; specs=()
 for a in "$@"; do if [ "$a" = --all ]; then all=1; else specs+=("e2e/${a%.spec.ts}.spec.ts"); fi; done
 files=$( { git diff --name-only origin/main...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u)
 has() { [ $all = 1 ] || echo "$files" | grep -qE "$1"; }
-if has '^(app|tests|tools|templates)/|^requirements'; then echo "== server tests"; python -m pytest tests -q -x; fi
+if has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff'; then
+  echo "== server: lint, tests"
+  ruff check .
+  python -m pytest tests -q -x
+fi
 if has '^web/'; then
   echo "== page: types, lint, unit tests"
   (cd web && npx tsc --noEmit -p . && npm run -s lint && npm test --silent)

@@ -1,4 +1,5 @@
-"""SQLite storage. One file in DATA_DIR; safe to delete (a rescan rebuilds everything but aliases)."""
+"""SQLite storage: one file in DATA_DIR. A rescan rebuilds what the image files say; names, collections, tags,
+stars, users, settings and the queue live only here. Before an upgrade changes the file, a copy is kept beside it."""
 from __future__ import annotations
 
 import json
@@ -225,14 +226,62 @@ def init(path: Path) -> None:
     users.ensure(c)  # root, root's space and guest exist (an older version's password comes with access.setup)
 
 
+class NewerDatabase(RuntimeError):
+    """The database was last opened by a newer ComfyShelf: this one would not understand it."""
+
+
+BACKUPS = 3  # copies kept (the newest ones)
+
+
 def migrate(c: sqlite3.Connection) -> None:
-    """Each migration once, in order, each in its own transaction; PRAGMA user_version counts those done."""
+    """Each migration once, in order, each in its own transaction (all of it or none); PRAGMA user_version counts
+    those done. A copy of the file is made first. A database a newer version made is left alone."""
     done = c.execute("PRAGMA user_version").fetchone()[0]
+    if done > len(MIGRATIONS):
+        raise NewerDatabase(f"The database at {_path} was made by a newer ComfyShelf (version {done}, this one knows {len(MIGRATIONS)}). "
+                            "Update ComfyShelf, or put back the copy made before the upgrade.")
+    if done == len(MIGRATIONS):
+        return
+    _backup(c, done)
     for n, step in enumerate(MIGRATIONS[done:], start=done + 1):
-        c.execute("BEGIN")
-        step(c)
-        c.execute(f"PRAGMA user_version = {n}")
         c.commit()
+        c.execute("BEGIN IMMEDIATE")
+        try:
+            step(c)
+            c.execute(f"PRAGMA user_version = {n}")
+            c.commit()
+        except BaseException:
+            c.rollback()
+            raise
+    c.execute("BEGIN IMMEDIATE")
+    run(c, SCHEMA)  # whatever an old step could not make yet (an index on a column a later step added)
+    c.commit()
+
+
+def _backup(c: sqlite3.Connection, version: int) -> None:
+    """The database as it is, beside itself (<name>.before-<version>-<time>): what to put back if an upgrade goes wrong."""
+    if _path is None or not Path(_path).exists():
+        return
+    to = Path(_path).with_name(f"{Path(_path).name}.before-{version}-{time.strftime('%Y%m%d-%H%M%S')}")
+    copy = sqlite3.connect(to)
+    try:
+        c.commit()
+        c.backup(copy)
+    finally:
+        copy.close()
+    for old in sorted(Path(_path).parent.glob(Path(_path).name + ".before-*"), key=lambda f: f.stat().st_mtime)[:-BACKUPS]:
+        old.unlink(missing_ok=True)
+
+
+def run(c: sqlite3.Connection, sql: str, lenient: bool = False) -> None:
+    """A script inside the open transaction (executescript would commit it halfway). lenient: a statement about a
+    column this database gets in a later step is skipped; migrate() runs the whole schema again at the end."""
+    for stmt in statements(sql):
+        try:
+            c.execute(stmt)
+        except sqlite3.OperationalError as e:
+            if not (lenient and "no such column" in str(e)):
+                raise
 
 
 # Migrations: SCHEMA is always the current shape (a new database), and a migration takes an older database
@@ -258,8 +307,7 @@ def _m1_before_versions(c: sqlite3.Connection) -> None:
     _no_id_reuse(c)
     for ix in ("ix_images_prompt", "ix_images_model"):
         c.execute(f"DROP INDEX IF EXISTS {ix}")
-    for stmt in statements(SCHEMA):  # the tables and indexes added since (not executescript: it commits)
-        c.execute(stmt)
+    run(c, SCHEMA, lenient=True)  # the tables and indexes added since
 
 
 def statements(sql: str) -> list[str]:
@@ -312,7 +360,7 @@ def _m3_labels(c: sqlite3.Connection) -> None:
 
 def _m4_queue(c: sqlite3.Connection) -> None:
     """ComfyShelf's own queue (jobqueue.py)."""
-    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS queue ("):SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_sub_sig")])
+    run(c, SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS queue ("):SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_sub_sig")])
 
 
 def _m5_trash(c: sqlite3.Connection) -> None:
@@ -330,8 +378,8 @@ def _m6_profiles(c: sqlite3.Connection) -> None:
             c.execute(f"ALTER TABLE {table} ADD COLUMN profile INTEGER NOT NULL DEFAULT 0")
     if "user" not in {r[1] for r in c.execute("PRAGMA table_info(queue)")}:
         c.execute("ALTER TABLE queue ADD COLUMN user INTEGER")
-    c.executescript(SCHEMA[SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_images_profile"):SCHEMA.index("-- the gallery's pages")])
-    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS users ("):SCHEMA.index("CREATE TABLE IF NOT EXISTS model_files (")])
+    run(c, SCHEMA[SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_images_profile"):SCHEMA.index("-- the gallery's pages")])
+    run(c, SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS users ("):SCHEMA.index("CREATE TABLE IF NOT EXISTS model_files (")])
 
 
 def _m7_labels_per_space(c: sqlite3.Connection) -> None:
@@ -342,7 +390,7 @@ def _m7_labels_per_space(c: sqlite3.Connection) -> None:
     c.execute("DROP INDEX IF EXISTS ix_prompts_alias")
     c.execute("ALTER TABLE prompts RENAME TO prompts_old")
     c.execute("ALTER TABLE image_labels RENAME TO image_labels_old")
-    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS prompts ("):SCHEMA.index("CREATE TABLE IF NOT EXISTS aliases (")])
+    run(c, SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS prompts ("):SCHEMA.index("CREATE TABLE IF NOT EXISTS aliases (")])
     c.execute("""INSERT OR IGNORE INTO prompts (profile, hash, text, negative, alias, first_seen, tags)
                  SELECT s.profile, o.hash, o.text, o.negative, o.alias, o.first_seen, o.tags FROM prompts_old o
                  JOIN (SELECT DISTINCT profile, prompt_hash FROM images WHERE prompt_hash IS NOT NULL
@@ -362,14 +410,14 @@ def _m8_downloads(c: sqlite3.Connection) -> None:
 
 def _m9_model_info(c: sqlite3.Connection) -> None:
     """The models folder's files by content, and what a model site said about them."""
-    c.executescript(SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS model_files ("):])
+    run(c, SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS model_files ("):])
 
 
 def _m10_attribute_values(c: sqlite3.Connection) -> None:
     """Attributes people give are kept in one table (app/attributes/storage.py). Tags move there: a prompt's, and an
     image's own (an own empty list: its "none"). The old columns stay as they were, unused, for one release: an
     earlier version still finds its tags there."""
-    c.executescript(storage.TABLE)
+    run(c, storage.TABLE)
     now = time.time()
     c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
                  SELECT p.profile, 'tags', 'prompt', p.hash, j.value, ? FROM prompts p, json_each(coalesce(p.tags, '[]')) j
@@ -393,7 +441,7 @@ def _m11_stars_per_space(c: sqlite3.Connection) -> None:
 
 def _m12_attribute_defs(c: sqlite3.Connection) -> None:
     """Attributes root defines in Settings, modules switched off, and where each user shows each attribute."""
-    c.executescript(defined.TABLE)
+    run(c, defined.TABLE)
 
 
 def _m13_collections(c: sqlite3.Connection) -> None:
@@ -410,13 +458,13 @@ def _m13_collections(c: sqlite3.Connection) -> None:
 
 def _m14_attribute_off(c: sqlite3.Connection) -> None:
     """Single attributes root switches off for everyone."""
-    c.executescript(defined.TABLE)
+    run(c, defined.TABLE)
 
 
 def _m15_notifications(c: sqlite3.Connection) -> None:
     """Devices that turned notifications on, and the events each user changed (notify.py)."""
     from . import notify
-    c.executescript(notify.TABLE)
+    run(c, notify.TABLE)
 
 
 def _m16_submission_jobs(c: sqlite3.Connection) -> None:
@@ -438,17 +486,44 @@ def _no_id_reuse(c: sqlite3.Connection) -> None:
         return
     cols = ",".join(r["name"] for r in c.execute("PRAGMA table_info(images)"))
     # the highest id ever used, as far as anything still remembers it
-    top = c.execute("""SELECT max(coalesce((SELECT max(id) FROM images), 0), coalesce((SELECT max(image_id) FROM moves), 0),
-                                  coalesce((SELECT max(source_id) FROM submissions), 0))""").fetchone()[0]
+    have = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    top = max(c.execute(f"SELECT coalesce(max({col}), 0) FROM {table}").fetchone()[0]
+              for table, col in (("images", "id"), ("moves", "image_id"), ("submissions", "source_id")) if table in have)
     c.execute("ALTER TABLE images RENAME TO images_old")
     for kind, name in c.execute("SELECT type, name FROM sqlite_master WHERE tbl_name='images_old' AND type IN ('index', 'trigger') AND sql IS NOT NULL").fetchall():
         c.execute(f"DROP {kind.upper()} IF EXISTS {name}")  # they went with the old table: made again on the new one
     c.execute(next(x for x in statements(SCHEMA) if "CREATE TABLE IF NOT EXISTS images" in x))
     c.execute(f"INSERT INTO images({cols}) SELECT {cols} FROM images_old")
     c.execute("DROP TABLE images_old")
-    c.execute("DELETE FROM settings WHERE key = 'counts_version'")  # filled without the counting triggers: counted again
+    if "settings" in have:
+        c.execute("DELETE FROM settings WHERE key = 'counts_version'")  # filled without the counting triggers: counted again
     c.execute("DELETE FROM sqlite_sequence WHERE name='images'")
     c.execute("INSERT INTO sqlite_sequence(name, seq) VALUES ('images', ?)", (top,))
+
+
+def settle(ok: bool) -> None:
+    """End whatever this thread's connection left open: kept when the work went well, undone when it failed.
+    Nothing stays open for the next piece of work on this thread to commit by accident, or to hold the write lock."""
+    c = getattr(_local, "conn", None)
+    if c is not None and c.in_transaction:
+        c.commit() if ok else c.rollback()
+
+
+def owned(fn):
+    """fn as one piece of work on the database: all of what it wrote and did not commit itself is kept if it
+    returns, and undone if it raises. Every route, listener and worker round runs this way."""
+    import functools
+
+    @functools.wraps(fn)
+    def work(*a, **kw):
+        try:
+            out = fn(*a, **kw)
+        except BaseException:
+            settle(False)
+            raise
+        settle(True)
+        return out
+    return work
 
 
 def media_url(kind: str, iid: int, sha: str) -> str:

@@ -1,12 +1,10 @@
-"""API checks. The web module reads its settings at import, so it gets its own folder."""
+"""API checks."""
 import json
 import os
-import tempfile
 import time
 from pathlib import Path
 
-TMP = Path(tempfile.mkdtemp())
-os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"))
+TMP = Path(os.environ["SCAN_DIRS"]).parent  # the run's own folders (tests/conftest.py)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -23,24 +21,35 @@ def _wait(c):
         time.sleep(0.05)
 
 
-def test_api_end_to_end():
+LIBRARY: dict = {}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def library():
+    """The demo library, scanned once: every test here can run alone."""
     make_demo(TMP / "images")
     db._local.__dict__.clear()
     import app.web as web
-    from app import context
+    from app import context, events
     db.init(context.settings.db_path)
     prefs.forget()
     for k, v in (("library.scan.min_age", 0), ("library.scan.every_minutes", 0), ("gallery.scores.on", False)):  # scored by hand below, with a stand-in scorer
         prefs.put(k, v)
-    from app import events
     heard: list = []
     listen = events.on("image.arrived")(lambda e: heard.append(e))
     with TestClient(web.app) as c:
-        c.post("/api/jobs/scan"); j = _wait(c)
+        c.post("/api/jobs/scan")
+        LIBRARY.update(scan=_wait(c), heard=heard)
+        events.drain()
+    events._listeners["image.arrived"].remove(listen)
+
+
+def test_api_end_to_end():
+    import app.web as web
+    j, heard = LIBRARY["scan"], LIBRARY["heard"]
+    with TestClient(web.app) as c:
         assert j["result"]["new"] == 29, j
-        events.drain()  # every new image said, with what a listener needs and no more
         assert len(heard) == 29 and all(e.profile == 0 and e.data["id"] and e.data["sha"] for e in heard), heard[:2]
-        events._listeners["image.arrived"].remove(listen)
         assert c.get("/api/images", params={"cfg": ["1.3"], "model": ["juggernautXL_ragnarok"]}).json()["total"] == 4
         hashes = [p["hash"] for p in c.get("/api/prompts").json()]
         assert c.put("/api/prompts", json={"hashes": hashes, "alias": "group"}).json()["updated"] == 2
@@ -106,18 +115,18 @@ def test_facets_are_short_and_searchable():
 
 def test_list_is_light_and_details_lazy():
     import app.web as web
-    from app import context
     with TestClient(web.app) as c:
-        it = c.get("/api/images", params={"limit": 5}).json()["items"][0]
-        assert "positive" not in it and "graph" not in it
-        d = c.get(f"/api/images/{it['id']}").json()
+        items = c.get("/api/images", params={"limit": 50}).json()["items"]
+        assert all("positive" not in it and "graph" not in it for it in items)
+        details = (c.get(f"/api/images/{it['id']}").json() for it in items)
+        d = next(d for d in details if d["graph_nodes"])  # one made by ComfyUI, whatever earlier tests left on top
+        it = d
         assert "graph" not in d and d["graph_nodes"] > 0 and "positive" in d
         assert isinstance(c.get(f"/api/images/{it['id']}/graph").json(), dict)
 
 
 def test_delete_moves_to_trash():
     import app.web as web
-    from app import context
     with TestClient(web.app) as c:
         items = c.get("/api/images", params={"limit": 3}).json()["items"]
         before = c.get("/api/images").json()["total"]
@@ -342,7 +351,7 @@ def _enhance(c, fc, it):
     shown = c.get("/api/images/ids", params={"meta": "with"}).json()
     ids = shown["ids"][:3]
     r = c.post("/api/enhance", json={"image_ids": ids, "kind": "textures", "seed": 5}).json()
-    assert r["sent"] == 3 and r["failed"] == 0 and len(fc.uploads) == 3  # the face one was uploaded already
+    assert r["sent"] == 3 and r["failed"] == 0 and len(fc.uploads) == len({it["id"], *ids})  # one upload per image, once
     seeds = [n["inputs"]["seed"] for g in _queued(3) for n in g.values() if n["class_type"] == "KSampler"]
     assert len(seeds) == 3 and 5 not in seeds  # a batch: each image's own seed
     assert c.put("/api/prefs", json={"key": "enhance.model.model", "value": "sdxl_base.safetensors"}).status_code == 200
@@ -431,7 +440,6 @@ def _auto(c, fc, it):
 
 def test_exact_prompt_inside_a_group_stays_selectable():
     import app.web as web
-    from app import context
     with TestClient(web.app) as c:
         hashes = [p["hash"] for p in c.get("/api/prompts").json()]
         c.put("/api/prompts", json={"hashes": hashes, "alias": "grp"})
@@ -443,7 +451,6 @@ def test_exact_prompt_inside_a_group_stays_selectable():
 
 def test_prompt_counts_and_focus():
     import app.web as web
-    from app import context
     with TestClient(web.app) as c:
         pc = c.get("/api/prompt-nav", params={"meta": "with", "q": "man"}).json()
         assert pc and all(p["count"] >= 1 for p in pc)
@@ -682,7 +689,9 @@ def test_every_route_answers_as_declared():
     (wf / "mine.json").write_text(_json.dumps(graph(5)))
     try:
         with TestClient(web.app) as c:
-            ok = lambda r: (r.status_code < 300 or print(r.json())) and r.json()  # noqa: E731
+            def ok(r):
+                assert r.status_code < 300, (r.request.method, str(r.request.url), r.status_code, r.text[:300])
+                return r.json()
             from app import jobqueue
             jobqueue.set_paused(db.connect(), True)
             pids = [jobqueue.add(db.connect(), graph(s)) for s in (1, 2, 3)]
@@ -1156,7 +1165,7 @@ def test_users_and_spaces(monkeypatch):
     images and the shared spaces given to them; root looks into every space but adds only to its own and the
     shared ones; the guest comes in without a password only when the page is open to everywhere, within limits."""
     import app.web as web
-    from app import access, context, jobqueue
+    from app import access, jobqueue
     from tests.samples import graph, write_png
     monkeypatch.setattr("app.routes.access._slow", lambda: None)
     access.forget()

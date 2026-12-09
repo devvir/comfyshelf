@@ -1,6 +1,7 @@
 """The API: routes for the gallery, filters, names, jobs and ComfyUI. The page itself is the web/ app (Vite)."""
 from __future__ import annotations
 
+import inspect
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -72,4 +73,9 @@ async def not_allowed(_request, e):
 
 
 for r in routes.all_routers():   # every module of app/routes with a router: a new one is one new file
+    for route in r.routes:       # each route is one piece of work on the database: kept whole, or undone (db.owned)
+        if hasattr(route, "endpoint") and not inspect.iscoroutinefunction(route.endpoint):
+            work = db.owned(route.endpoint)
+            work.__signature__ = inspect.signature(route.endpoint, eval_str=True)  # its types, read where it was written
+            route.endpoint = work
     app.include_router(r)

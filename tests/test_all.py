@@ -129,7 +129,7 @@ def test_the_staging_folder_is_watched_and_filed(lib):
     output/images/<collection>/. Hidden folders are otherwise left alone (.trash), and the full scan finds files gone."""
     from app import mover
     from app.config import STAGING
-    from tests.samples import graph, write_png
+    from tests.samples import graph
     staging = lib / STAGING
     staging.mkdir()
     fresh = write_png(staging / "ComfyUI_00099_.png", graph(seed=4242), color=(1, 2, 3))
@@ -263,6 +263,50 @@ def test_migrated_database_is_a_new_one(tmp_path):
     assert _shape(tmp_path / "old.sqlite") == _shape(tmp_path / "new.sqlite")
 
 
+def test_the_first_releases_database_upgrades(tmp_path):
+    """A database exactly as the first release made it (tests/fixtures/databases), with a named prompt: it ends up
+    in today's shape, its name kept, and a copy of the old file stays beside it."""
+    import sqlite3
+    old = sqlite3.connect(tmp_path / "old.sqlite")
+    old.executescript((Path(__file__).parent / "fixtures" / "databases" / "v0-first-release.sql").read_text())
+    old.execute("INSERT INTO images(id, sha256, size, mtime_ns, path, prompt_hash) VALUES (1, 's1', 1, 1, '/x/1.png', 'h1')")
+    old.execute("INSERT INTO prompts(hash, text, alias) VALUES ('h1', 'a cat', 'cats')")
+    old.commit(); old.close()
+    for p in ("old.sqlite", "new.sqlite"):
+        db._local.__dict__.clear()
+        db.init(tmp_path / p)
+        db.connect().close()
+    db._local.__dict__.clear()
+    assert _shape(tmp_path / "old.sqlite") == _shape(tmp_path / "new.sqlite")
+    db.init(tmp_path / "old.sqlite")
+    assert db.connect().execute("SELECT value FROM attribute_values WHERE attr = 'collection' AND target = 'h1'").fetchone()[0] == "cats"
+    copies = list(tmp_path.glob("old.sqlite.before-0-*"))
+    assert len(copies) == 1 and sqlite3.connect(copies[0]).execute("SELECT alias FROM prompts").fetchone()[0] == "cats"
+    assert not list(tmp_path.glob("new.sqlite.before-*"))  # nothing to keep of a new one
+    db.connect().close(); db._local.__dict__.clear()
+
+
+def test_a_failed_upgrade_changes_nothing_and_a_newer_database_is_refused(tmp_path, monkeypatch):
+    path = tmp_path / "old.sqlite"
+    _legacy(path).close()
+
+    def broken(c):
+        c.execute("CREATE TABLE half_done (x)")
+        raise RuntimeError("stopped halfway")
+    monkeypatch.setattr(db, "MIGRATIONS", [*db.MIGRATIONS[:3], broken])
+    db._local.__dict__.clear()
+    with pytest.raises(RuntimeError, match="halfway"):
+        db.init(path)
+    c = db.connect()
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 3  # the steps before it stay done
+    assert c.execute("SELECT 1 FROM sqlite_master WHERE name = 'half_done'").fetchone() is None
+    c.execute("PRAGMA user_version = 99"); c.commit(); c.close()
+    db._local.__dict__.clear()
+    with pytest.raises(db.NewerDatabase):
+        db.init(path)
+    db.connect().close(); db._local.__dict__.clear()
+
+
 def test_old_database_stops_reusing_ids(tmp_path):
     path = tmp_path / "old.sqlite"
     old = _legacy(path)
@@ -357,3 +401,22 @@ def test_thumbnails_are_made_on_arrival_and_backfilled(lib, tmp_path):
         n += thumbs.backfill(tdir, batch=2)
     assert n == 3 and all(thumbs.path_of(tdir, h).exists() for h in shas)
     assert thumbs.backfill(tdir) == 0  # done: nothing more
+
+
+def test_a_piece_of_work_is_kept_whole_or_undone(tmp_path):
+    """db.owned (every route, listener and worker round): what failed work wrote is gone, and nothing is left open."""
+    db._local.__dict__.clear()
+    db.init(tmp_path / "t.sqlite")
+    c = db.connect()
+
+    @db.owned
+    def work(fail):
+        c.execute("INSERT INTO settings(key, value) VALUES ('owned', ?)", (str(fail),))
+        if fail:
+            raise ValueError("no")
+    with pytest.raises(ValueError):
+        work(True)
+    assert not c.in_transaction and db.get_setting(c, "owned") is None
+    work(False)
+    assert not c.in_transaction and db.get_setting(c, "owned") == "False"
+    c.close(); db._local.__dict__.clear()

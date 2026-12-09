@@ -1,6 +1,6 @@
 // The engine's tools (Tools tab): its packs, one found in the list and added, the change applied (the engine rebuilt);
 // model downloads; importing a ComfyUI.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });

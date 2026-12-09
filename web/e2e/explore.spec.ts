@@ -1,6 +1,6 @@
 // The Explore tab: models at the sites (tests/e2e_server.py stands in for them), a model's window with its trigger
 // words, files and pictures, and a download into the models folder.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });

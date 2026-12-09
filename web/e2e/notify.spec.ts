@@ -1,6 +1,6 @@
 // The app on this device: installable (its manifest, its service worker), a notification's place opened from the
 // address, and Settings > App and notifications: what each user is told about.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('installable: the manifest and the service worker', async ({ page, request }) => {
   const m = await (await request.get('/manifest.webmanifest')).json();

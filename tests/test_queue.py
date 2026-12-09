@@ -251,7 +251,7 @@ def test_naming_a_prompt_before_its_images(env):
 def test_pause_resume_and_stop_keep_the_running_job_at_the_top(env):
     c, fc, client = env
     fc.run_seconds = 30
-    first, second = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    first, _second = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
     assert queue.set_paused(c, client, False) is False
     started(fc, first)  # resumed: handed over at once
     out = queue.stop(c, client)
@@ -268,7 +268,7 @@ def test_pause_resume_and_stop_keep_the_running_job_at_the_top(env):
 def test_the_queue_survives_an_engine_restart(env):
     c, fc, client = env
     fc.run_seconds = 30
-    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    a, _b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
     jobqueue.set_paused(c, False)
     tick(c, client)
     assert jobqueue.running(c)["id"] == a

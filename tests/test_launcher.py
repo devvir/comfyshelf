@@ -330,5 +330,5 @@ def test_the_builder_answers_the_app_only(monkeypatch, tmp_path):
     fn = subprocess.run(["sed", "-n", "/^setenv()/,/^}/p", str(ROOT / "shelf")], capture_output=True, text=True, check=True).stdout
     (tmp_path / ".env").write_text("A=1\nIMPORTED=/old\n")
     bad = "/x|;1e touch " + str(tmp_path / "pwned") + ";#"
-    subprocess.run(["bash", "-c", fn + f'\nsetenv IMPORTED "$1"', "_", bad], cwd=tmp_path, check=True)
+    subprocess.run(["bash", "-c", fn + '\nsetenv IMPORTED "$1"', "_", bad], cwd=tmp_path, check=True)
     assert not (tmp_path / "pwned").exists() and f"IMPORTED={bad}" in (tmp_path / ".env").read_text().splitlines()

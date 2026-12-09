@@ -1,6 +1,7 @@
 // A phone: the tabs along the bottom, the filters as a sheet, Select mode and a long press in place of
 // Ctrl+click and right-click, the side panel and windows filling the screen, the canvas held back.
-import { devices, expect, test } from '@playwright/test';
+import { devices } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.use({ ...devices['iPhone 13'], defaultBrowserType: 'chromium' });
 

@@ -256,6 +256,36 @@ def main(port: int) -> None:
     web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     db.set_setting(db.connect(), "import_offered", "1")  # answered (start.spec.ts offers it again)
     db.connect().commit()
+    kept = {t: [tuple(r) for r in db.connect().execute(f"SELECT * FROM {t}")] for t in ("settings", "attribute_values")}
+
+    def reset():
+        """The server as each test expects to find it, whatever the test before left behind (a failed test tidies
+        nothing): the stand-in engine holding an empty queue, no jobs, the settings and labels of the start, and
+        no image made since."""
+        from app import jobqueue, queue as queue_view
+        with fc.lock:
+            fc.pending.clear()
+            fc.reject, fc.impact = None, True
+        fc.paused, fc.run_seconds = True, 0.5
+        for _ in range(100):  # a job at work ends first (its image is unmade below)
+            if fc.running is None:
+                break
+            fc.interrupted.add(fc.running[0])
+            time.sleep(0.05)
+        c = db.connect()
+        with jobqueue._lock:
+            c.execute("DELETE FROM queue")
+            c.execute("DELETE FROM submissions")
+            for t, rows in kept.items():
+                c.execute(f"DELETE FROM {t}")
+                if rows:
+                    c.executemany(f"INSERT INTO {t} VALUES ({','.join('?' * len(rows[0]))})", rows)
+            c.commit()
+        queue_view._info.clear()
+        prefs.forget()
+        return unmake()
+    web_app.app.add_api_route("/api/test/reset", reset, methods=["POST"])
+    web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     uvicorn.run("app.web:app", host="127.0.0.1", port=port, log_level="warning")
 
 
