@@ -68,8 +68,11 @@ function PromptNav({ nav, focus }: { nav: NavPrompt[]; focus: string | null }) {
   const step = (d: number) => { const i = Math.max(0, stops.indexOf(focus || '')); go(stops[(i + d + stops.length) % stops.length] ?? ''); };
   const go = (h: string) => { focusOn({ focus: h }); document.querySelector('[data-scroll]')?.scrollTo({ top: 0 }); };
   const tip = p ? `${p.alias ? p.alias + ' · ' : ''}${p.count} images${cmp ? ` · ${p.span} ${axisLabel(x)}` : ''}` : 'All prompts';
+  const LISTED = 300;  // a menu is for picking by eye: past this, the arrows and the search do the rest
+  const near = nav.length > LISTED && p ? nav.slice(Math.max(0, Math.min(nav.indexOf(p) - LISTED / 2, nav.length - LISTED))).slice(0, LISTED) : nav.slice(0, LISTED);
   const list = (el: Element) => showMenuAt(el, [{ label: `All (${nav.length})`, on: !focus, run: () => go('') },
-    ...nav.map(q => ({ label: `${q.hash.slice(0, 8)}${q.alias ? ' · ' + q.alias : ''} · ${q.count}${cmp ? ` · ${q.span} ${axisLabel(x)}` : ''}`, on: q.hash === focus, run: () => go(q.hash) }))]);
+    ...(nav.length > LISTED ? [{ h: `${LISTED} of ${nav.length} listed` }] : []),
+    ...near.map(q => ({ label: `${q.hash.slice(0, 8)}${q.alias ? ' · ' + q.alias : ''} · ${q.count}${cmp ? ` · ${q.span} ${axisLabel(x)}` : ''}`, on: q.hash === focus, run: () => go(q.hash) }))]);
   return (
     <Group gap={4} wrap="nowrap">
       <PagerUi what="prompt" canPrev={stops.length > 1} canNext={stops.length > 1} onPrev={() => step(-1)} onNext={() => step(1)}

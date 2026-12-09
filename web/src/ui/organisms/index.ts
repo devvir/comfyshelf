@@ -3,6 +3,7 @@ export { Dialog, DialogHeader, DialogBody, QueueFooter, type DialogProps } from 
 export { FormSection } from './FormSection';
 export { ask, askText, asking, choose, ConfirmHost, type Ask } from './Confirm';
 export { overlayOpen, useOverlay } from './overlay';
+export { useGrown } from './grown';
 export { Drawer } from './Drawer';
 export { SideSheet } from './SideSheet';
 export { ContextMenuHost, showMenu, showMenuAt, menuOpen, closeMenu, type MenuEntry, type MenuEvent } from './ContextMenu';
