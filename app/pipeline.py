@@ -129,6 +129,8 @@ def face(g: Graph, p: Parts, img: Out, sampling: dict, add: str, detector: str, 
     inputs = defaults(spec or {}, {"image": img.link(), "model": p.model.link(), "clip": p.clip.link(), "vae": p.vae.link(),
                                    "positive": pos.link(), "negative": neg.link(), "bbox_detector": det[0].link(), "guide_size": side, **sampling})
     inputs["max_size"] = max(inputs.get("max_size") or 0, side)
+    if detector.startswith("segm/"):  # a detector that outlines what it finds (people): the outline is what is redrawn
+        inputs["segm_detector_opt"] = det[1].link()
     return g.add("FaceDetailer", **inputs)[0]
 
 

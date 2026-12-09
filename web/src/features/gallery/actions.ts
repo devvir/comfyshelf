@@ -171,14 +171,15 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
-    const enhance = (kind: 'all' | 'face' | 'textures', label: string, title?: string) => ({
+    const enhance = (kind: 'all' | 'face' | 'hands' | 'people' | 'textures' | 'upscale', label: string, title?: string) => ({
       label, title: (title ? title + ' · ' : '') + 'Ctrl+click: queue now · Shift+click: at the top',
       run: (ev: MenuEvent) => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
     });
     const forAll = all.length > 1 && all.includes(it);
     E.push({ label: forAll ? `New task for ${all.length} images...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
       { label: many ? `Enhance ${n} images` : 'Enhance', sub: [
-        enhance('all', 'All...'), '-', enhance('face', 'Face...'), enhance('textures', 'Textures...')] },
+        enhance('face', 'Face...'), enhance('hands', 'Hands...'), enhance('people', 'People...'), enhance('textures', 'Textures...'), enhance('upscale', 'Upscale...'), '-',
+        enhance('all', 'Everything...')] },
       '-',
       { label: 'Show only', sub: [
         ...(cat ? [{ label: `Category “${cat}”`, run: only({ prompt: ['cat:' + cat] }) }] : []),

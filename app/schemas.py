@@ -566,11 +566,12 @@ class Missing(Out):
 
 
 class EnhanceStep(Out):
-    step: Literal["face", "textures", "upscale"]
+    step: Literal["face", "hands", "people", "textures", "upscale"]
     label: str
-    denoise: float
-    add: str
+    denoise: float | None = None  # none: a step without sampling (upscale)
+    add: str | None = None
     scale: float | None = None
+    upscaler: str | None = None   # '': the best installed, '-': a plain resize
     scales: list[float] | None = None
     detectors: list[str] | None = None
     upscalers: list[str] | None = None
@@ -581,16 +582,19 @@ class PrefLora(Out):
     strength: float
 
 
-class EnhanceSampling(Out):
-    sampler_name: str
-    scheduler: str
-    steps: int
-    cfg: float
+class EnhanceSampling(Out):  # each one set, or none: each image's own
+    sampler_name: str | None
+    scheduler: str | None
+    steps: int | None
+    cfg: float | None
 
 
 class EnhanceInfo(Out):
-    kind: Literal["face", "textures", "all"]
+    kind: Literal["face", "hands", "people", "textures", "upscale", "all"]
     label: str
+    upscale: EnhanceStep | None   # upscaling offered on top (none: the enhancement is the upscaling)
+    samplers: list[str]
+    schedulers: list[str]
     image_id: int
     thumb: str
     size: list[int]  # width, height

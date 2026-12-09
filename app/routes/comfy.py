@@ -213,7 +213,9 @@ class EnhanceIn(BaseModel):
     kind: str                   # face | textures | all
     seed: int | None = None     # None (and always in a batch): each image's own
     model: str | None = None    # a checkpoint for every image ("": each image's own); None: the setting
-    steps: dict[str, dict] = {} # per step: denoise, add (words added to the prompt); face: detector; textures: scale, upscaler
+    steps: dict[str, dict] = {} # per step: denoise, add (words added to the prompt); face, hands, people: detector; textures, upscale: scale, upscaler
+    upscale: bool = False       # upscaling on top of the enhancement (steps.upscale: its scale and model)
+    sampling: dict[str, Any] | None = None  # sampler_name, scheduler, steps, cfg: each set, or None for each image's own; left out: the settings'
     front: bool = False
 
 

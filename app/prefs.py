@@ -202,11 +202,12 @@ class ModelPick(Section):
 
 
 class Sampling(Section):
+    # each one set or left as each image's own, whatever the model: a distilled model wants its own few steps and CFG 1
     loras: Loras = S([], "LoRAs", "loras", needs="model.model")
-    sampler: Picked = S("dpmpp_2m", "Sampler", "sampler", needs="model.model")
-    scheduler: Picked = S("karras", "Scheduler", "scheduler", needs="model.model")
-    steps: int = S(25, "Steps", "int", ge=1, le=150, needs="model.model")
-    cfg: float = S(5.0, "CFG", "float", ge=0, le=30, needs="model.model")
+    sampler: str = S("", "Sampler", "sampler")       # '': each image's own
+    scheduler: str = S("", "Scheduler", "scheduler")
+    steps: int | None = S(None, "Steps", "int", ge=1, le=150)
+    cfg: float | None = S(None, "CFG", "float", ge=0, le=30)
 
 
 SCALES = (1.0, 1.25, 1.5, 2.0)
@@ -224,16 +225,34 @@ class Textures(Section):
     scale: Scale = S(1.5, "Scale", "select", options=SCALES)
 
 
+class Hands(Section):
+    denoise: float = S(0.4, "Denoise", "float", ge=0.05, le=1)
+    add: Text = S("", "Add to prompt", "text")
+
+
+class People(Section):
+    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1)
+    add: Text = S("", "Add to prompt", "text")
+
+
+UPSCALES = (1.5, 2.0, 3.0, 4.0)
+UpScale = Annotated[float, AfterValidator(lambda x: x if x in UPSCALES else _bad("one of " + ", ".join(f"{o:g}" for o in UPSCALES)))]
+
+
+class Upscaling(Section):
+    model: str = S("", "Model", "upscaler")  # '': the best installed, '-': a plain resize
+    scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES)
+
+
 class Enhance(Page):
     model_config = page("Enhance", "enhance", "tools")
     model: ModelPick = section(ModelPick, "Model")
     sampling: Sampling = section(Sampling, "Sampling")
     face: Face = section(Face, "Face")
+    hands: Hands = section(Hands, "Hands")
+    people: People = section(People, "People")
     textures: Textures = section(Textures, "Textures")
-
-
-UPSCALES = (1.5, 2.0, 3.0, 4.0)
-UpScale = Annotated[float, AfterValidator(lambda x: x if x in UPSCALES else _bad("one of " + ", ".join(f"{o:g}" for o in UPSCALES)))]
+    upscale: Upscaling = section(Upscaling, "Upscale")
 
 
 class AutoWhen(Section):
@@ -253,6 +272,8 @@ class Quality(Section):
 
 class AutoSteps(Section):
     face: Bool = S(True, "Face", "bool")
+    hands: Bool = S(False, "Hands", "bool")
+    people: Bool = S(False, "People", "bool")
     textures: Bool = S(True, "Textures", "bool")
     upscale: Bool = S(False, "Upscale", "bool")
     front: Bool = S(False, "Queue at the top", "bool")
@@ -269,6 +290,16 @@ class AutoTextures(Textures):
     scale: Scale = S(1.5, "Scale", "select", options=SCALES, needs="steps.textures")
 
 
+class AutoHands(Hands):
+    denoise: float = S(0.4, "Denoise", "float", ge=0.05, le=1, needs="steps.hands")
+    add: Text = S("", "Add to prompt", "text", needs="steps.hands")
+
+
+class AutoPeople(People):
+    denoise: float = S(0.3, "Denoise", "float", ge=0.05, le=1, needs="steps.people")
+    add: Text = S("", "Add to prompt", "text", needs="steps.people")
+
+
 class Upscale(Section):
     model: str = S("", "Model", "upscaler", needs="steps.upscale")  # '': the best installed, '-': a plain resize
     scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES, needs="steps.upscale")
@@ -282,6 +313,8 @@ class Auto(Page):
     model: ModelPick = section(ModelPick, "Model")
     sampling: Sampling = section(Sampling, "Sampling")
     face: AutoFace = section(AutoFace, "Face")
+    hands: AutoHands = section(AutoHands, "Hands")
+    people: AutoPeople = section(AutoPeople, "People")
     textures: AutoTextures = section(AutoTextures, "Textures")
     upscale: Upscale = section(Upscale, "Upscale")
 
@@ -445,6 +478,8 @@ def check(path: str, value: Any) -> Any:
     if path not in FIELDS:
         raise PrefError(f"no setting {path}")
     f = FIELDS[path][3]
+    if f.json_schema_extra["kind"] in ("int", "float") and value is None and f.default is None:
+        return None  # a number that may be left unset (each image's own)
     if f.json_schema_extra["kind"] in ("int", "float") and (isinstance(value, bool) or value in (None, "")):
         raise PrefError("a number")
     try:

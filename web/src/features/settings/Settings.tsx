@@ -17,14 +17,17 @@ const COMFY = { checkpoint: 'checkpoints', sampler: 'samplers', scheduler: 'sche
 const pairs = (p: Pref) => p.options as [string, string][];  // a choice's or preset's (value, label)
 const label = (p: Pref, v: string) => pairs(p).find(o => o[0] === v)?.[1] ?? v;
 
+/** A setting that may be left as each image's own (its default is none): a model, a sampler, a number of steps. */
+const ownable = (p: Pref) => p.kind !== 'upscaler' && (p.default == null || p.default === '') && (p.kind in COMFY || p.kind === 'int' || p.kind === 'float');
 const shown = (p: Pref, v: any): string =>
   p.kind === 'names' || p.kind === 'cuts' ? (v as unknown[]).join(', ')
   : p.kind === 'checks' ? (v as string[]).map(x => label(p, x)).join(', ') || 'none'
   : p.kind === 'loras' ? (v as PrefLora[]).map(l => `${shortName(l.name)} ×${l.strength}`).join(', ') || 'none'
-  : p.kind === 'checkpoint' && !v ? OWN : p.kind === 'upscaler' ? (v === '-' ? PLAIN : v || BEST)
+  : ownable(p) && (v == null || v === '') ? OWN : p.kind === 'upscaler' ? (v === '-' ? PLAIN : v || BEST)
   : p.kind === 'choice' ? label(p, v) : String(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const local = (p: Pref, v: any) => p.kind === 'bool' || p.kind === 'loras' || p.kind === 'checks' ? v : shown(p, v);  // what the field edits
+const local = (p: Pref, v: any) => p.kind === 'bool' || p.kind === 'loras' || p.kind === 'checks' ? v
+  : (p.kind === 'int' || p.kind === 'float') && v == null ? '' : shown(p, v);  // what the field edits
 
 // what else changes on screen when a setting does
 const APPLY: Record<string, () => void> = {
@@ -46,15 +49,16 @@ const FIELDS: Record<string, (f: FieldProps) => React.ReactNode> = {
     data={[{ value: '-', label: PLAIN }, ...listed.map(f => ({ value: f, label: f }))]} onChange={save} />,
   loras: ({ v, setV, save, off, listed }) => <LoraList value={v} names={listed} disabled={off} onChange={setV}
     onCommit={x => { setV(x); if (x.every(l => l.name)) save(x); }} />,
-  comfy: ({ p, save, off, listed, error }) => <ComfySelect value={String(p.value)} data={listed} auto={p.kind === 'checkpoint' ? OWN : undefined}
+  comfy: ({ p, save, off, listed, error }) => <ComfySelect value={String(p.value ?? '')} data={listed} auto={ownable(p) ? OWN : undefined}
     onChange={save} error={error} disabled={off} aria-label={p.label} />,
   bool: ({ p, v, setV, save, off }) => <Toggle checked={!!v} disabled={off} label={p.label} onChange={x => { setV(x); save(x); }} />,
   select: ({ p, v, save, off }) => <Dropdown value={String(v)} disabled={off} data={p.options.map(o => ({ value: String(o), label: `${o}×` }))}
     onChange={x => save(Number(x))} aria-label={p.label} />,
+  // a number that may be left empty (each image's own) is saved as none when emptied
   int: ({ p, v, setV, save, off, error }) => <NumberField kind="int" value={v} disabled={off} min={p.min ?? undefined} max={p.max ?? undefined}
-    onChange={setV} onCommit={save} error={error} aria-label={p.label} />,
+    onChange={setV} onCommit={x => save(ownable(p) && (x === '' || x == null) ? null : x)} error={error} aria-label={p.label} placeholder={ownable(p) ? OWN : undefined} />,
   float: ({ p, v, setV, save, off, error }) => <NumberField kind="float" value={v} disabled={off} min={p.min ?? undefined} max={p.max ?? undefined}
-    onChange={setV} onCommit={save} error={error} aria-label={p.label} />,
+    onChange={setV} onCommit={x => save(ownable(p) && (x === '' || x == null) ? null : x)} error={error} aria-label={p.label} placeholder={ownable(p) ? OWN : undefined} />,
   checks: ({ p, save, off }) => <ChipGroup disabled={off} options={pairs(p)} value={p.value as string[]} onChange={save} label={p.label} />,
   text: ({ p, v, setV, save, off, error }) => <TextField value={v} disabled={off} onChange={setV} onCommit={save} error={error} aria-label={p.label} />,
   // an account's key: never sent back to the page; a new one replaces it, Auto (beside it) removes it

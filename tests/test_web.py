@@ -337,7 +337,7 @@ def _inherit(c, two):
 def _enhance(c, fc, it):
     t = c.get("/api/enhance/face", params={"image": it["id"]}).json()
     assert t["missing"] == [] and t["steps"][0]["detectors"] == ["bbox/face_yolov8m.pt"] and t["steps"][0]["denoise"] == 0.3 and t["seed"] == it["seed"]
-    assert [st["step"] for st in c.get("/api/enhance/all", params={"image": it["id"]}).json()["steps"]] == ["face", "textures"]
+    assert [st["step"] for st in c.get("/api/enhance/all", params={"image": it["id"]}).json()["steps"]] == ["face", "hands", "people", "textures"]
     fc.impact, fc.upscalers = False, []
     assert [m["name"] for m in c.get("/api/enhance/face", params={"image": it["id"]}).json()["missing"]] == \
         ["ComfyUI Impact Pack", "ComfyUI Impact Subpack", "face_yolov8m.pt"]
@@ -363,6 +363,25 @@ def _enhance(c, fc, it):
     assert c.post("/api/enhance", json={"image_ids": [shown["ids"][4]], "kind": "textures", "model": ""}).json()["sent"] == 1
     assert "sdxl_base.safetensors" not in str(_queued(1)[0])  # "": the image's own
     c.put("/api/prefs", json={"key": "enhance.model.model", "value": None})
+    # people, with upscaling on top and the sampling set in the window (no other model): the detailer takes the steps and
+    # CFG given and keeps the image's own sampler; the image is resized after; it will carry what was done to it as a tag
+    r = c.post("/api/enhance", json={"image_ids": [shown["ids"][5]], "kind": "people", "upscale": True, "steps": {"upscale": {"scale": 2}},
+                                     "sampling": {"steps": 6, "cfg": 1, "sampler_name": None, "scheduler": None}}).json()
+    assert r["sent"] == 1, r
+    g = _queued(1)[0]
+    fd = next(n["inputs"] for n in g.values() if n["class_type"] == "FaceDetailer")
+    own = db.connect().execute("SELECT sampler FROM images WHERE id = ?", (shown["ids"][5],)).fetchone()[0]
+    assert (fd["steps"], fd["cfg"], fd["sampler_name"]) == (6, 1, own) and "segm_detector_opt" in fd
+    assert any(n["class_type"] == "ImageScale" for n in g.values())
+    given = json.loads(db.connect().execute("SELECT labels FROM submissions WHERE prompt_id = ?", (r["items"][-1]["prompt_id"],)).fetchone()[0])
+    assert given["tags"][-1] == "enhanced-people-upscaled", given
+    # hands: this engine has no detector for them. Asked for alone, that is said; in Everything they are left out
+    assert c.post("/api/enhance", json={"image_ids": [shown["ids"][6]], "kind": "hands"}).status_code == 400
+    every = c.get("/api/enhance/all", params={"image": it["id"]}).json()
+    assert [(m["name"], bool(m.get("optional"))) for m in every["missing"] if "hand" in m["name"]] == [("hand_yolov8s.pt", True)]
+    assert every["upscale"]["step"] == "upscale" and every["samplers"] and every["sampling"]["steps"] is None
+    r = c.post("/api/enhance", json={"image_ids": [shown["ids"][6]], "kind": "all"}).json()
+    assert r["sent"] == 1 and sum(n["class_type"] == "FaceDetailer" for n in _queued(1)[0].values()) == 2  # face and people
     for _ in range(200):
         if c.get("/api/comfy/status").json()["ours"] == 0:
             break
@@ -572,7 +591,7 @@ def _prefs(c, ids):
     assert keys["comfy.server.url"]["group"] == "ComfyUI" and keys["gallery.scores.star_cuts"]["value"] == [4.5, 5.2, 5.8, 6.4]
     for key, bad in (("gallery.scores.star_cuts", "6, 5, 4, 3"), ("gallery.scores.threads", 0), ("comfy.server.url", "localhost"),
                      ("new_task.seeds.range", "1-x"), ("enhance.textures.scale", 3), ("nope", 1), ("enhance.sampling.loras", "x"),
-                     ("enhance.sampling.loras", [{"name": "a", "strength": 9}]), ("enhance.sampling.sampler", "")):
+                     ("enhance.sampling.loras", [{"name": "a", "strength": 9}]), ("enhance.sampling.steps", 0)):
         assert c.put("/api/prefs", json={"key": key, "value": bad}).status_code == 400, key
     assert c.put("/api/prefs", json={"key": "library.scan.skip", "value": " a, ,b "}).json()["value"] == ["a", "b"]
     assert c.put("/api/prefs", json={"key": "enhance.sampling.loras", "value": [{"name": " d.safetensors ", "strength": "0.5"}, {"name": ""}]}).json()["value"] \

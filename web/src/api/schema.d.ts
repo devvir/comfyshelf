@@ -3159,6 +3159,10 @@ export interface components {
             kind: string;
             /** Model */
             model?: string | null;
+            /** Sampling */
+            sampling?: {
+                [key: string]: unknown;
+            } | null;
             /** Seed */
             seed?: number | null;
             /**
@@ -3170,6 +3174,11 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
+            /**
+             * Upscale
+             * @default false
+             */
+            upscale?: boolean;
         };
         /** EnhanceInfo */
         EnhanceInfo: {
@@ -3180,7 +3189,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "face" | "textures" | "all";
+            kind: "face" | "hands" | "people" | "textures" | "upscale" | "all";
             /** Label */
             label: string;
             /** Loras */
@@ -3193,7 +3202,11 @@ export interface components {
             models: string[];
             /** Problem */
             problem: string | null;
+            /** Samplers */
+            samplers: string[];
             sampling: components["schemas"]["EnhanceSampling"];
+            /** Schedulers */
+            schedulers: string[];
             /** Seed */
             seed: number | null;
             /** Size */
@@ -3202,6 +3215,7 @@ export interface components {
             steps: components["schemas"]["EnhanceStep"][];
             /** Thumb */
             thumb: string;
+            upscale: components["schemas"]["EnhanceStep"] | null;
         };
         /** EnhanceItem */
         EnhanceItem: {
@@ -3236,20 +3250,20 @@ export interface components {
         /** EnhanceSampling */
         EnhanceSampling: {
             /** Cfg */
-            cfg: number;
+            cfg: number | null;
             /** Sampler Name */
-            sampler_name: string;
+            sampler_name: string | null;
             /** Scheduler */
-            scheduler: string;
+            scheduler: string | null;
             /** Steps */
-            steps: number;
+            steps: number | null;
         };
         /** EnhanceStep */
         EnhanceStep: {
             /** Add */
-            add: string;
+            add?: string | null;
             /** Denoise */
-            denoise: number;
+            denoise?: number | null;
             /** Detectors */
             detectors?: string[] | null;
             /** Label */
@@ -3262,7 +3276,9 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "face" | "textures" | "upscale";
+            step: "face" | "hands" | "people" | "textures" | "upscale";
+            /** Upscaler */
+            upscaler?: string | null;
             /** Upscalers */
             upscalers?: string[] | null;
         };

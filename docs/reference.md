@@ -131,13 +131,39 @@ Up to 1000 jobs go at once. Images that can't be made again are counted, with th
 
 ### Enhance
 
-Right-click an image (or the side panel's image) > **Enhance** > All, Face or Textures: a light second pass over the image itself, with its own model, LoRAs, prompt, sampler, steps and CFG, or with one model set for every enhancement (gear > Enhance > Model, or the window's Model), whatever made the image: img2img works from the pixels, so a plain SDXL base can add texture to a Flux or Z-Image picture. That model, with any LoRAs set for it, types the image's prompt with its own encoder and samples with the sampler, scheduler, steps and CFG set beside it (a distilled model's 1 CFG and few steps tend to make a second pass look painted). The image's LoRAs aren't used then, so a character LoRA's likeness can drift at higher denoise. The result files under the same prompt.
+Right-click an image (or the side panel's image) and choose **Enhance**. An enhancement is a light second pass over
+the image itself. The result is a new image under the same prompt.
 
-- **Face**: Impact Pack's FaceDetailer finds the faces (Impact Subpack's YOLO detector, `face_yolov8m.pt`) and redraws each larger. Denoise 0.3, "detailed eyes" added to the prompt.
-- **Textures**: an upscale model (4x-UltraSharp first, else a plain resize) to 1.25, 1.5 or 2× the size, then a pass at denoise 0.35 over the whole image; at 1× the pass alone, at the image's size. Built-in nodes only.
-- **All**: every standard enhancement in one job, one after the other (Face, then Textures), each with its own settings in the window.
+| Enhancement | What it does | Needs |
+|---|---|---|
+| Face | Finds each face and redraws it larger | Impact Pack, Impact Subpack, `face_yolov8m.pt` |
+| Hands | The same for hands | `hand_yolov8s.pt` |
+| People | The same for whole people, along their outline | `person_yolov8m-seg.pt` |
+| Textures | A low-denoise pass over the whole image, at 1 to 2 times its size | nothing |
+| Upscale | A larger image, through an upscale model or a plain resize | an upscale model, optional |
+| Everything | Face, Hands, People and Textures, one after the other in one job | as above |
 
-The window sets the model, denoise, words added to the prompt (their own encoder, so the prompt stays the same prompt), the seed (the image's), and for Textures the scale and upscaler. Images: this one, the selection, or everything shown (a whole category: filter by it), up to 1000; a batch keeps each image's seed; done ones are skipped. Ctrl+click in the menu (or Ctrl+Enter on the item) queues at once with the defaults (Shift+click: at the top of the queue), unless ComfyUI lacks something: then the window opens and lists it, with download links and where each goes. The image is uploaded to ComfyUI's input folder (`shelf-<hash>.png`, once per image).
+When something is missing, the window says what, with a link. Everything leaves out Hands or People when their
+detector is not installed.
+
+The window sets everything for that run:
+
+- **Model**: each image's own, or one checkpoint for all.
+- **Sampler, Scheduler, Steps, CFG**: each one set, or left empty for each image's own. A distilled model needs its
+  own few steps and a low CFG: set them here, or as defaults.
+- **Each step**: denoise, words added to the prompt, and the detector when there are several.
+- **Upscale**: off unless you turn it on. Face, Hands, People, Textures and Everything can upscale the result, with
+  the scale and the upscale model you pick.
+- **Images**: this one, the selection, or everything shown, up to 1000. A batch keeps each image's seed. Finished
+  images are skipped.
+
+Tools > **Enhance** holds the defaults the window starts with. Ctrl+click in the menu queues at once with those
+defaults; Shift+click queues at the top.
+
+An enhanced image keeps the collection and tags of its source and gets one more tag that says what was done:
+`enhanced-face`, `enhanced-people`, `enhanced-everything`, and with upscaling `enhanced-face-upscaled`. Filter by
+that tag to compare the results of one way of enhancing. A new task started from an enhanced image does not carry
+the tag.
 
 ### Automatic enhancement
 

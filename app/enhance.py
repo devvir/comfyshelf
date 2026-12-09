@@ -26,23 +26,27 @@ from . import comfy, comfymeta, db, engine_files, jobqueue, pipeline, prefs, wor
 from .generate import MAX_JOBS, GenError, _taken
 from .graph import Graph, check as check_graph
 
-KINDS = {"face": "Face", "textures": "Textures", "all": "All"}  # the Enhance menu's
-STEPS = {"face": ["face"], "textures": ["textures"], "all": ["face", "textures"]}  # in the order they run
-LABELS = {"face": "Face", "textures": "Textures", "upscale": "Upscale"}
-ORDER = ["face", "textures", "upscale"]
+KINDS = {"face": "Face", "hands": "Hands", "people": "People", "textures": "Textures", "upscale": "Upscale", "all": "Everything"}  # the Enhance menu's
+STEPS = {"face": ["face"], "hands": ["hands"], "people": ["people"], "textures": ["textures"], "upscale": ["upscale"],
+         "all": ["face", "hands", "people", "textures"]}  # in the order they run
+LABELS = {"face": "Face", "hands": "Hands", "people": "People", "textures": "Textures", "upscale": "Upscale"}
+ORDER = ["face", "hands", "people", "textures", "upscale"]
+DETAIL = ("face", "hands", "people")  # found by a detector, each redrawn larger and pasted back (FaceDetailer)
 SCALES = prefs.SCALES
+# another model's sampling, where none is set: an ordinary checkpoint's (a distilled one wants its own: Tools > Enhance)
+OTHER_MODEL = {"sampler_name": "dpmpp_2m", "scheduler": "karras", "steps": 25, "cfg": 5.0}
 
 
 def profile(which: str = "manual") -> dict:
     """One set of settings (gear > Enhance, or gear > Auto enhance: the same shape, never tied to each other):
     {model, loras, sampling, steps: {step: its defaults}}."""
     p = prefs.now().enhance if which == "manual" else prefs.now().auto
-    up = prefs.now().auto.upscale if which == "auto" else None
     return {"model": p.model.model, "loras": [l.model_dump() for l in p.sampling.loras],
-            "sampling": {"sampler_name": p.sampling.sampler, "scheduler": p.sampling.scheduler, "steps": p.sampling.steps, "cfg": p.sampling.cfg},
-            "steps": {"face": {"denoise": p.face.denoise, "add": p.face.add},
+            # each one set, or none: each image's own
+            "sampling": {"sampler_name": p.sampling.sampler or None, "scheduler": p.sampling.scheduler or None, "steps": p.sampling.steps, "cfg": p.sampling.cfg},
+            "steps": {**{st: {"denoise": getattr(p, st).denoise, "add": getattr(p, st).add} for st in DETAIL},
                       "textures": {"denoise": p.textures.denoise, "add": p.textures.add, "scale": p.textures.scale},
-                      "upscale": {"scale": up.scale if up else 2.0, "upscaler": up.model if up else ""}}}
+                      "upscale": {"scale": p.upscale.scale, "upscaler": p.upscale.model}}}
 
 
 def defaults(step: str, which: str = "manual") -> dict:
@@ -53,16 +57,24 @@ IMPACT = {"name": "ComfyUI Impact Pack", "url": "https://github.com/ltdrdata/Com
 SUBPACK = {"name": "ComfyUI Impact Subpack", "url": "https://github.com/ltdrdata/ComfyUI-Impact-Subpack", "where": "custom_nodes"}
 FACE_MODEL = {"name": "face_yolov8m.pt", "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
               "where": "models/ultralytics/bbox"}
+HAND_MODEL = {"name": "hand_yolov8s.pt", "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
+              "where": "models/ultralytics/bbox"}
+PERSON_MODEL = {"name": "person_yolov8m-seg.pt", "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/person_yolov8m-seg.pt",
+                "where": "models/ultralytics/segm"}
+# a detail step's detector: the word its file names carry, the one to prefer, and the one to offer when there is none
+DETECTOR = {"face": ("face", "bbox/face_yolov8m.pt", FACE_MODEL), "hands": ("hand", "bbox/hand_yolov8s.pt", HAND_MODEL),
+            "people": ("person", "segm/person_yolov8m-seg.pt", PERSON_MODEL)}
 UPSCALER = {"name": "4x-UltraSharp", "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors",
             "where": "models/upscale_models", "optional": "plain resize meanwhile"}
 
 
 # ---------------------------------------------------------------- what ComfyUI has
 # read fresh: you may have just installed what was missing
-def detectors(client: comfy.Client) -> list[str]:
-    """Face detectors (bbox models) the Subpack offers, face_yolov8m first."""
-    names = [f for f in client.combo("UltralyticsDetectorProvider", "model_name", 0) if f.startswith("bbox/") and "face" in f.lower()]
-    return sorted(names, key=lambda f: (not f.endswith("/face_yolov8m.pt"), comfymeta.natural(f)))
+def detectors(client: comfy.Client, step: str = "face") -> list[str]:
+    """The detectors the Subpack offers for a detail step (faces, hands, people), the usual one first."""
+    word, best, _ = DETECTOR[step]
+    names = [f for f in client.combo("UltralyticsDetectorProvider", "model_name", 0) if word in f.lower()]
+    return sorted(names, key=lambda f: (f != best, comfymeta.natural(f)))
 
 
 def upscalers(client: comfy.Client) -> list[str]:
@@ -72,11 +84,11 @@ def upscalers(client: comfy.Client) -> list[str]:
 
 def check_step(client: comfy.Client, step: str) -> dict:
     """What a step needs and ComfyUI lacks: [{name, url, where, optional?}] (optional: it works without), and its choices."""
-    if step == "face":
+    if step in DETAIL:
         missing = [p for p, node in ((IMPACT, "FaceDetailer"), (SUBPACK, "UltralyticsDetectorProvider")) if client.node(node, 0) is None]
-        dets = detectors(client) if SUBPACK not in missing else []
+        dets = detectors(client, step) if SUBPACK not in missing else []
         if not dets:
-            missing.append(FACE_MODEL)
+            missing.append(DETECTOR[step][2])
         return {"missing": missing, "detectors": dets}
     ups = upscalers(client)  # textures and upscale: a plain resize without one
     return {"missing": [] if ups else [UPSCALER], "upscalers": ups}
@@ -85,7 +97,15 @@ def check_step(client: comfy.Client, step: str) -> dict:
 def check(client: comfy.Client, kind: str | list[str]) -> dict:
     """Every step's needs (kind: a menu entry, or the steps): {missing (all steps'), steps: {step: its choices}}."""
     steps = {st: check_step(client, st) for st in (STEPS[kind] if isinstance(kind, str) else kind)}
-    return {"missing": [m for c in steps.values() for m in c["missing"]], "steps": steps}
+    if kind == "all":  # everything: what has no detector for hands or people is left out, not in the way
+        for st in ("hands", "people"):
+            steps[st]["missing"] = [m | {"optional": f"{LABELS[st]} left out meanwhile"} if m is DETECTOR[st][2] else m for m in steps[st]["missing"]]
+    missing, seen = [], set()
+    for m in (m for c in steps.values() for m in c["missing"]):
+        if m["name"] not in seen:
+            seen.add(m["name"])
+            missing.append(m)
+    return {"missing": missing, "steps": steps}
 
 
 def blocking(missing: list[dict]) -> list[dict]:
@@ -113,8 +133,11 @@ def build(src: dict, kind: str | list[str], image: str, size: tuple[int, int], o
     g = Graph(src)
     if opts.get("seed") not in (None, ""):
         p = replace(p, sampling={**p.sampling, "seed": int(opts["seed"])})
+    set_ = {k: v for k, v in (opts.get("sampling") or {}).items() if v not in (None, "")}  # what is set; the rest is the image's own
     if opts.get("model"):
-        p = pipeline.other_model(g, src, p, opts["model"], opts.get("loras") or [], opts["sampling"], size)
+        p = pipeline.other_model(g, src, p, opts["model"], opts.get("loras") or [], {**OTHER_MODEL, **set_}, size)
+    elif set_:
+        p = replace(p, sampling={**p.sampling, **set_})
     img = pipeline.load_image(g, image)
     which = opts.get("profile") or "manual"
     for step in order:
@@ -123,7 +146,9 @@ def build(src: dict, kind: str | list[str], image: str, size: tuple[int, int], o
             img, size = pipeline.resize(g, img, size, float(o["scale"]), o.get("upscaler") or None)
             continue
         sampling = {**p.sampling, "denoise": float(o["denoise"])}
-        if step == "face":
+        if step in DETAIL and not o.get("detector"):
+            continue  # no detector for it (everything, without the hands' or people's): left out
+        if step in DETAIL:
             img = pipeline.face(g, p, img, sampling, o.get("add", ""), o["detector"], (nodes or {}).get("FaceDetailer"))
         else:
             img, size = pipeline.resize(g, img, size, float(o["scale"]), o.get("upscaler"))  # 1×: the pass alone, at the image's size
@@ -137,10 +162,14 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
     if kind not in KINDS:
         raise GenError(f"unknown enhancement {kind}")
     src = json.loads(row["graph_json"])
+    prof = profile()
+    shown = lambda st: {"step": st, "label": LABELS[st], **prof["steps"][st],  # noqa: E731
+                        **({"scales": list(SCALES)} if st == "textures" else {"scales": list(prefs.UPSCALES)} if st == "upscale" else {})}
     out = {"kind": kind, "label": KINDS[kind], "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]),
            "size": [row["width"], row["height"]], "seed": comfymeta.parse_graph(src)["seed"],
-           "steps": [{"step": st, "label": LABELS[st], **defaults(st), **({"scales": list(SCALES)} if st == "textures" else {})} for st in STEPS[kind]],
-           "model": profile()["model"], "models": [], "loras": profile()["loras"], "sampling": profile()["sampling"],
+           "steps": [shown(st) for st in STEPS[kind]],
+           "upscale": None if kind == "upscale" else shown("upscale"),  # offered after any other enhancement, off unless asked for
+           "model": prof["model"], "models": [], "loras": prof["loras"], "sampling": prof["sampling"], "samplers": [], "schedulers": [],
            "missing": [], "problem": None, "comfy": {"ok": True, "error": None, "url": client.url}}
     try:
         pipeline.parts_of(src)
@@ -149,9 +178,12 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
     try:
         have = check(client, kind)
         out["missing"] = have["missing"]
-        out["models"] = client.options()["checkpoints"]
+        o = client.options()
+        out["models"], out["samplers"], out["schedulers"] = o["checkpoints"], o["samplers"], o["schedulers"]
         for st in out["steps"]:
             st |= {k: v for k, v in have["steps"][st["step"]].items() if k != "missing"}
+        if out["upscale"]:
+            out["upscale"]["upscalers"] = upscalers(client)
     except comfy.ComfyError as e:
         out["comfy"] = {"ok": False, "error": str(e), "starting": e.starting, "url": client.url}
     return out
@@ -162,6 +194,14 @@ def _pick(choice: str | None, have: list[str], auto_first: bool = True) -> str |
     if choice == "-":
         return None
     return choice if choice in have else (have[0] if have and auto_first else None)
+
+
+def tag_of(kind: str | list[str], order: list[str], upscaled: bool) -> str:
+    """The tag an enhanced image gets, so a way of enhancing can be filtered and compared: enhanced-face,
+    enhanced-people, enhanced-everything-upscaled, enhanced-face-textures (the steps, when it was not a menu entry)."""
+    what = ("everything" if kind == "all" else kind) if isinstance(kind, str) else "-".join(st for st in order if st != "upscale") or "upscale"
+    from .attributes import creation
+    return f"{creation.DONE_TO}{what}" + ("-upscaled" if upscaled or (not isinstance(kind, str) and "upscale" in order and what != "upscale") else "")
 
 
 def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Client, which: str = "manual") -> dict:
@@ -176,21 +216,31 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         raise GenError("No images are selected.")
     if len(ids) > MAX_JOBS:
         raise GenError(f"At most {MAX_JOBS} images can be used at once. {len(ids)} are selected.")
-    have = check(client, order)
+    order = list(order)
+    upscaled = bool(req.get("upscale")) and "upscale" not in order  # upscaling asked for on top of the rest
+    have = check(client, kind if isinstance(kind, str) else order)
+    if upscaled:
+        order.append("upscale")
+        have["steps"]["upscale"] = check_step(client, "upscale")
     if blocking(have["missing"]):
-        raise GenError("ComfyUI lacks " + ", ".join(m["name"] for m in blocking(have["missing"])))
+        raise GenError("ComfyUI is missing " + ", ".join(m["name"] for m in blocking(have["missing"])) + ".")
+    order = [st for st in order if st not in DETAIL or have["steps"][st]["detectors"]]  # everything: without what has no detector
     prof = profile(which)
     steps = {st: {**prof["steps"][st], **{k: v for k, v in ((req.get("steps") or {}).get(st) or {}).items() if v is not None}} for st in order}
-    if "face" in steps:
-        f = steps["face"]
-        f["detector"] = f.get("detector") if f.get("detector") in have["steps"]["face"]["detectors"] else have["steps"]["face"]["detectors"][0]
+    for st in DETAIL:
+        if st in steps:
+            f, dets = steps[st], have["steps"][st]["detectors"]
+            f["detector"] = f.get("detector") if f.get("detector") in dets else dets[0]
     for st in ("textures", "upscale"):
         if st in steps:
             steps[st]["upscaler"] = _pick(steps[st].get("upscaler") or "", have["steps"][st]["upscalers"])
     model = req.get("model") if req.get("model") is not None else prof["model"]
+    # the sampling as the window has it (each field set, or none: each image's own); else the settings'
+    sampling = {**prof["sampling"], **{k: v for k, v in (req.get("sampling") or {}).items() if k in OTHER_MODEL}}
     opts = {"seed": req.get("seed") if len(ids) == 1 else None, "steps": steps, "model": model or None, "profile": which,
-            "loras": prof["loras"], "sampling": prof["sampling"]}
-    nodes = {"FaceDetailer": client.node("FaceDetailer")} if "face" in steps else None
+            "loras": prof["loras"], "sampling": sampling}
+    nodes = {"FaceDetailer": client.node("FaceDetailer")} if any(st in DETAIL for st in steps) else None
+    tag = tag_of(kind, order, upscaled)
     out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "error": None, "items": []}
     reasons: Counter = Counter()
     jobs, seen = [], set()
@@ -238,8 +288,12 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             break
         pid = jobqueue.add(c, graph, front=front)
         seed = next((n["inputs"]["seed"] for n in graph.values() if n["class_type"] in ("FaceDetailer", "KSampler")), None)
-        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch) VALUES (?,?,?,?,?,?,?)",
-                  (pid, workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch))
+        # the enhanced image keeps what its source has (collection, tags, the rest), and is tagged with what was done to it
+        from .attributes import creation
+        given = creation.of_image(c, r["id"], users.profile_id())
+        given["tags"] = [*[t for t in given.get("tags") or [] if not str(t).startswith(creation.DONE_TO)], tag]
+        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels) VALUES (?,?,?,?,?,?,?,?)",
+                  (pid, workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, json.dumps(given)))
         c.commit()
         sent[r["id"]] = pid
         out["sent"] += 1

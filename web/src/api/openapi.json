@@ -1924,6 +1924,18 @@
       ],
       "title": "Model"
      },
+     "sampling": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampling"
+     },
      "seed": {
       "anyOf": [
        {
@@ -1943,6 +1955,11 @@
       "default": {},
       "title": "Steps",
       "type": "object"
+     },
+     "upscale": {
+      "default": false,
+      "title": "Upscale",
+      "type": "boolean"
      }
     },
     "required": [
@@ -1965,7 +1982,10 @@
      "kind": {
       "enum": [
        "face",
+       "hands",
+       "people",
        "textures",
+       "upscale",
        "all"
       ],
       "title": "Kind",
@@ -2011,8 +2031,22 @@
       ],
       "title": "Problem"
      },
+     "samplers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Samplers",
+      "type": "array"
+     },
      "sampling": {
       "$ref": "#/components/schemas/EnhanceSampling"
+     },
+     "schedulers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Schedulers",
+      "type": "array"
      },
      "seed": {
       "anyOf": [
@@ -2042,11 +2076,24 @@
      "thumb": {
       "title": "Thumb",
       "type": "string"
+     },
+     "upscale": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EnhanceStep"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
      "kind",
      "label",
+     "upscale",
+     "samplers",
+     "schedulers",
      "image_id",
      "thumb",
      "size",
@@ -2172,20 +2219,48 @@
     "additionalProperties": false,
     "properties": {
      "cfg": {
-      "title": "Cfg",
-      "type": "number"
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cfg"
      },
      "sampler_name": {
-      "title": "Sampler Name",
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampler Name"
      },
      "scheduler": {
-      "title": "Scheduler",
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler"
      },
      "steps": {
-      "title": "Steps",
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
      }
     },
     "required": [
@@ -2201,12 +2276,26 @@
     "additionalProperties": false,
     "properties": {
      "add": {
-      "title": "Add",
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Add"
      },
      "denoise": {
-      "title": "Denoise",
-      "type": "number"
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Denoise"
      },
      "detectors": {
       "anyOf": [
@@ -2254,11 +2343,24 @@
      "step": {
       "enum": [
        "face",
+       "hands",
+       "people",
        "textures",
        "upscale"
       ],
       "title": "Step",
       "type": "string"
+     },
+     "upscaler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upscaler"
      },
      "upscalers": {
       "anyOf": [
@@ -2277,9 +2379,7 @@
     },
     "required": [
      "step",
-     "label",
-     "denoise",
-     "add"
+     "label"
     ],
     "title": "EnhanceStep",
     "type": "object"

@@ -16,6 +16,9 @@ from . import storage
 CORE = ("collection", "tags")  # labels.py's
 
 
+DONE_TO = "enhanced-"  # tags saying what was done to an image (enhance.tag_of): its own, not carried on
+
+
 def creatable() -> list:
     """The attributes a job may carry: any people give (each user chooses which New task and the canvas show)."""
     return [a for a in attributes.all() if a.hooks.set]
@@ -145,11 +148,16 @@ def of_job(c: sqlite3.Connection, prompt_id: str, profile: int) -> dict:
 def inherited(c: sqlite3.Connection, row: dict, profile: int) -> dict:
     """What a new job made from a template row takes from it: an image's values, or a queued job's."""
     keys = row.keys()
+    got = {}
     if "id" in keys and row["id"] is not None:
-        return clean(of_image(c, row["id"], profile))
-    if "prompt_id" in keys and row["prompt_id"]:
-        return of_job(c, row["prompt_id"], profile)
-    return {}
+        got = clean(of_image(c, row["id"], profile))
+    elif "prompt_id" in keys and row["prompt_id"]:
+        got = of_job(c, row["prompt_id"], profile)
+    if isinstance(got.get("tags"), list):  # what was done to the source (enhanced-face...) is not true of what is generated from it
+        got["tags"] = [t for t in got["tags"] if not str(t).startswith(DONE_TO)]
+        if not got["tags"]:
+            del got["tags"]
+    return got
 
 
 def computed(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: int, image: dict) -> None:

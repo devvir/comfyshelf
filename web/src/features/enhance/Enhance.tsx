@@ -1,5 +1,7 @@
-// The Enhance window: a light second pass over images (Face: FaceDetailer; Textures: upscale and low denoise;
-// All: one after the other) for one image, the selection, or everything shown. Ctrl+click in the menu queues at once (Shift+click: at
+// The Enhance window: a light second pass over images (Face, Hands, People: each one found and redrawn larger;
+// Textures: a low-denoise pass; Upscale; Everything: one after the other) for one image, the selection, or everything
+// shown. Whatever the settings (Tools > Enhance) say is only what the window starts with: the model, the sampling, each
+// step and the upscaling on top are all set here. Ctrl+click in the menu queues at once (Shift+click: at
 // the top), unless ComfyUI lacks something: then the window opens to say what, with links.
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '@mantine/core';
@@ -11,7 +13,7 @@ import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
 import { ui } from '../../store/ui';
 import {
-  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, MissingNotice, Notice, NumberField, QueueFooter, ScopePicker, TextField, Thumb,
+  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, MissingNotice, Notice, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle,
   toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
@@ -21,38 +23,46 @@ const blocked = (t: EnhanceInfo) => !t.comfy.ok || !!t.problem || t.missing.some
 async function submit(t: EnhanceInfo, ids: number[], body: Record<string, unknown>, front: boolean): Promise<boolean> {
   const r = await ok(client.POST('/api/enhance', { body: { image_ids: ids, kind: t.kind, front, ...body } }));
   if (r.error && !r.sent) throw new Error(r.error);
-  const skip = [r.exists && `${r.exists} done`, r.queued && `${r.queued} queued`, r.failed && `${r.failed} failed`].filter(Boolean);
-  toast(`${t.label}: queued ${r.sent}${front ? ' at the top' : ''}${skip.length ? ` · skipped ${skip.join(', ')}` : ''}`
-    + (r.reasons.length ? ` (${r.reasons.join('; ')})` : '') + (r.error ? `. Stopped: ${r.error}` : ''));
+  const skipped = r.exists + r.queued + r.failed;
+  toast(`${t.label}: ${r.sent} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} skipped.` : ''}`);
+  if (r.error) toast(`Queueing stopped: ${r.error}`);
   if (r.sent) { autoOpenPreview(); refresh.queue(); }
   return r.sent > 0;
 }
 
 type StepOpts = { denoise: number | string; add: string; scale?: string; upscaler?: string | null; detector?: string | null };
-const stepOpts = (st: EnhanceStep): StepOpts => ({ denoise: st.denoise, add: st.add, scale: st.scale != null ? String(st.scale) : undefined,
-  upscaler: st.upscalers?.[0] ?? null, detector: st.detectors?.[0] ?? null });
+const DETAIL = ['face', 'hands', 'people'];  // found by a detector
+const PLAIN = '-';  // no upscale model: a plain resize
+const stepOpts = (st: EnhanceStep): StepOpts => ({ denoise: st.denoise ?? '', add: st.add ?? '', scale: st.scale != null ? String(st.scale) : undefined,
+  upscaler: st.upscaler && (st.upscaler === PLAIN || st.upscalers?.includes(st.upscaler)) ? st.upscaler : st.upscalers?.[0] ?? null, detector: st.detectors?.[0] ?? null });
+
+/** Scale and upscale model: Upscale's own fields, and Textures' (which also has the rest). */
+function Upscaling({ st, o, set, size, prefix }: { st: EnhanceStep; o: StepOpts; set: (o: StepOpts) => void; size: [number, number]; prefix: string }) {
+  const scaled = (k: number) => `${k}×` + (size[0] ? ` · ${Math.round(size[0] * k / 8) * 8}×${Math.round(size[1] * k / 8) * 8}` : '');
+  return <>
+    <FormRow label={`${prefix}Scale`}><Dropdown value={o.scale ?? null} onChange={v => set({ ...o, scale: v })}
+      data={(st.scales || []).map(k => ({ value: String(k), label: scaled(k) }))} aria-label={`${prefix}Scale`} /></FormRow>
+    {o.scale !== '1' && <FormRow label={`${prefix}Upscale model`}>{st.upscalers?.length
+      ? <ComfySelect value={o.upscaler ?? null} onChange={v => set({ ...o, upscaler: v })} aria-label={`${prefix}Upscale model`}
+        data={[{ value: PLAIN, label: 'Plain resize' }, ...st.upscalers.map(f => ({ value: f, label: f }))]} />
+      : <Text size="sm" c="dimmed">Plain resize</Text>}</FormRow>}
+  </>;
+}
 
 /** One step's fields; in All, each labelled with its step. */
 function StepFields({ st, o, set, size, prefix }: { st: EnhanceStep; o: StepOpts; set: (o: StepOpts) => void; size: [number, number]; prefix: string }) {
-  const scaled = (k: number) => `${k}×` + (size[0] ? ` · ${Math.round(size[0] * k / 8) * 8}×${Math.round(size[1] * k / 8) * 8}` : '');
+  if (st.step === 'upscale') return <Upscaling st={st} o={o} set={set} size={size} prefix={prefix} />;
   return <>
-    <FormRow label={`${prefix}Denoise`}><NumberField kind="denoise" value={o.denoise} onChange={v => set({ ...o, denoise: v })} /></FormRow>
-    {st.step === 'textures' && <>
-      <FormRow label={`${prefix}Scale`}><Dropdown value={o.scale ?? null} onChange={v => set({ ...o, scale: v })}
-        data={(st.scales || []).map(k => ({ value: String(k), label: scaled(k) }))} /></FormRow>
-      {o.scale !== '1' && <FormRow label={`${prefix}Upscaler`}>{st.upscalers?.length
-        ? <Dropdown value={o.upscaler ?? null} onChange={v => set({ ...o, upscaler: v })} data={st.upscalers} />
-        : <Text size="sm" c="dimmed">Plain resize</Text>}</FormRow>}
-    </>}
-    {st.step === 'face' && (st.detectors?.length || 0) > 1 && <FormRow label={`${prefix}Detector`}>
+    <FormRow label={`${prefix}Denoise`}><NumberField kind="denoise" value={o.denoise} onChange={v => set({ ...o, denoise: v })} aria-label={`${prefix}Denoise`} /></FormRow>
+    {st.step === 'textures' && <Upscaling st={st} o={o} set={set} size={size} prefix={prefix} />}
+    {DETAIL.includes(st.step) && (st.detectors?.length || 0) > 1 && <FormRow label={`${prefix}Detector`}>
       <Dropdown value={o.detector ?? null} onChange={v => set({ ...o, detector: v })} data={st.detectors!} /></FormRow>}
-    <FormRow label={`${prefix}Add to prompt`}><TextField value={o.add} onChange={v => set({ ...o, add: v })} placeholder="words" /></FormRow>
+    <FormRow label={`${prefix}Add to prompt`}><TextField value={o.add} onChange={v => set({ ...o, add: v })} placeholder="words" aria-label={`${prefix}Add to prompt`} /></FormRow>
   </>;
 }
 
 const OWN = "Each image's own";
-const sampled = ({ loras, sampling: x }: EnhanceInfo) =>
-  [...loras.map(l => `${shortName(l.name)} ×${l.strength}`), x.sampler_name, x.scheduler, `${x.steps} steps`, `CFG ${x.cfg}`].join(' · ');
+const withLoras = ({ loras }: EnhanceInfo) => loras.map(l => `${shortName(l.name)} ×${l.strength}`).join(' · ');
 
 function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClose: () => void }) {
   const total = useGalleryPage(p => p.total);
@@ -61,6 +71,10 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
   const [scope, setScope] = useState<Scope>(sel.length ? 'sel' : 'one');
   const [opts, setOpts] = useState<Record<string, StepOpts>>(() => Object.fromEntries(t.steps.map(st => [st.step, stepOpts(st)])));
   const [model, setModel] = useState(t.model);
+  // the sampling: each one set, or left empty for each image's own
+  const [sampling, setSampling] = useState({ sampler_name: t.sampling.sampler_name ?? '', scheduler: t.sampling.scheduler ?? '',
+    steps: (t.sampling.steps ?? '') as number | string, cfg: (t.sampling.cfg ?? '') as number | string });
+  const [upscale, setUpscale] = useState(false), [up, setUp] = useState<StepOpts | null>(() => t.upscale ? stepOpts(t.upscale) : null);
   const [seed, setSeed] = useState<number | string>(t.seed ?? ''), [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
   const n = options.find(o => o[0] === scope)?.[2] ?? 1;
   const send = async (front: boolean) => {
@@ -68,8 +82,11 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
     setSending(true); setError(null);
     try {
       const ids = await scopeIds(scope, req.it.id, sel);
-      const steps = Object.fromEntries(Object.entries(opts).map(([k, o]) => [k, { ...o, denoise: Number(o.denoise) || null, scale: Number(o.scale) || null }]));
-      if (await submit(t, ids, { steps, model, seed: ids.length === 1 && seed !== '' ? Number(seed) : null }, front)) onClose();
+      const sent = (o: StepOpts) => ({ ...o, denoise: Number(o.denoise) || null, scale: Number(o.scale) || null });
+      const steps = Object.fromEntries([...Object.entries(opts).map(([k, o]) => [k, sent(o)]), ...(upscale && up ? [['upscale', sent(up)]] : [])]);
+      const num = (v: number | string) => v === '' || v == null ? null : Number(v);
+      const how = { sampler_name: sampling.sampler_name || null, scheduler: sampling.scheduler || null, steps: num(sampling.steps), cfg: num(sampling.cfg) };
+      if (await submit(t, ids, { steps, model, sampling: how, upscale: upscale && !!up, seed: ids.length === 1 && seed !== '' ? Number(seed) : null }, front)) onClose();
     } catch (e) { setError(errorText(e)); }
     finally { setSending(false); }
   };
@@ -81,11 +98,19 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
         {t.missing.length > 0 && <FormRow full><MissingNotice items={t.missing} blocking={blocked(t)} /></FormRow>}
         {options.length > 1 && <FormRow full><ScopePicker value={scope} onChange={setScope} options={options} /></FormRow>}
         <FormRow label="Model">
-          <ComfySelect value={model} onChange={setModel} auto={OWN} data={t.models} />
-          <Hint>{model ? sampled(t) : "Uses the image's LoRAs and sampler"}</Hint>
+          <ComfySelect value={model} onChange={setModel} auto={OWN} data={t.models} aria-label="Model" />
+          {model && withLoras(t) && <Hint>{withLoras(t)}</Hint>}
         </FormRow>
+        <FormRow label="Sampler"><ComfySelect value={sampling.sampler_name} onChange={v => setSampling({ ...sampling, sampler_name: v ?? '' })} auto={OWN} data={t.samplers} aria-label="Sampler" /></FormRow>
+        <FormRow label="Scheduler"><ComfySelect value={sampling.scheduler} onChange={v => setSampling({ ...sampling, scheduler: v ?? '' })} auto={OWN} data={t.schedulers} aria-label="Scheduler" /></FormRow>
+        <FormRow label="Steps"><NumberField kind="steps" value={sampling.steps} onChange={v => setSampling({ ...sampling, steps: v })} placeholder={OWN} aria-label="Steps" /></FormRow>
+        <FormRow label="CFG"><NumberField kind="cfg" value={sampling.cfg} onChange={v => setSampling({ ...sampling, cfg: v })} placeholder={OWN} aria-label="CFG" /></FormRow>
         {t.steps.map(st => <StepFields key={st.step} st={st} o={opts[st.step]} set={o => setOpts({ ...opts, [st.step]: o })} size={[t.size[0], t.size[1]]}
           prefix={t.steps.length > 1 ? `${st.label}: ` : ''} />)}
+        {t.upscale && up && <>
+          <FormRow label="Upscale"><Toggle checked={upscale} label="Upscale" onChange={setUpscale} /></FormRow>
+          {upscale && <Upscaling st={t.upscale} o={up} set={setUp} size={[t.size[0], t.size[1]]} prefix="" />}
+        </>}
         <FormRow label="Seed">{scope === 'one' ? <NumberField kind="seed" value={seed} onChange={setSeed} /> : <Text size="sm" c="dimmed">Each image's own</Text>}</FormRow>
       </FormGrid>
     </DialogLayout></DialogBody>
