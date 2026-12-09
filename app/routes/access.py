@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import time
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from .. import access, db, manager, prefs, users
+from .. import access, db, manager, may, prefs, users
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 def _slow() -> None:
@@ -17,8 +17,20 @@ def _slow() -> None:
     time.sleep(1)
 
 
-def _cookie(response: Response, w: users.Who) -> None:
-    response.set_cookie(access.COOKIE, users.session(w.user, w.profile), max_age=access.DAYS * 86400, httponly=True, samesite="strict", path="/")
+def _guessing(request: Request, name: str) -> tuple[str, str]:
+    """Who is trying a password: the account, and the device. Too many wrong ones in a row: told to wait."""
+    keys = (f"name:{name.strip().lower()}", f"ip:{access.client_ip(request.headers, request.client.host if request.client else None)}")
+    wait = users.attempts.wait(*keys)
+    if wait:
+        mins = -(-wait // 60)
+        raise HTTPException(429, f"Too many wrong passwords. Try again in {mins} minute{'s' if mins != 1 else ''}.")
+    return keys
+
+
+def _cookie(response: Response, w: users.Who, request: Request | None = None) -> None:
+    https = bool(request) and (request.headers.get("x-forwarded-proto") or request.url.scheme) == "https"
+    response.set_cookie(access.COOKIE, users.session(w.user, w.profile), max_age=access.DAYS * 86400, httponly=True, samesite="strict", path="/",
+                        secure=https)  # over https the cookie never travels in the clear
 
 
 def _profile_out(c, p: dict, w: users.Who | None) -> dict:
@@ -65,13 +77,16 @@ class SignIn(BaseModel):
 
 
 @router.post("/api/access/sign-in", response_model=S.Ok)
-def sign_in(body: SignIn, response: Response):
+def sign_in(body: SignIn, request: Request, response: Response):
     c = db.connect()
+    keys = _guessing(request, body.name)
     u = users.user_by_name(c, body.name)
     if not u or u["disabled"] or u["role"] == users.GUEST or not users.check_hash(u["pw_hash"], body.password):
+        users.attempts.failed(*keys)
         _slow()
         raise HTTPException(401, "wrong name or password")
-    _cookie(response, users.Who(u, users.own_profile(c, u)))
+    users.attempts.ok(*keys)
+    _cookie(response, users.Who(u, users.own_profile(c, u)), request)
     return {"ok": True}
 
 
@@ -87,7 +102,8 @@ def sign_in_guest(response: Response):
 
 
 @router.post("/api/access/sign-out", response_model=S.Ok)
-def sign_out(response: Response):
+def sign_out(request: Request, response: Response):
+    users.end_session(db.connect(), request.cookies.get(access.COOKIE))
     response.delete_cookie(access.COOKIE, path="/")
     return {"ok": True}
 
@@ -98,14 +114,16 @@ class PasswordIn(BaseModel):
 
 
 @router.put("/api/access/password", response_model=S.Ok)
-def password(body: PasswordIn, response: Response):
+def password(body: PasswordIn, request: Request, response: Response):
     """Your own password: the current one first, when you have one (not after root gave you a new one)."""
     w = me()
     c = db.connect()
     u = dict(c.execute("SELECT * FROM users WHERE id = ?", (w.user["id"],)).fetchone())
     if u["role"] == users.GUEST:
         raise HTTPException(403, "the guest has no password")
+    keys = _guessing(request, u["name"])
     if u["pw_hash"] and not u["must_set"] and not (body.current is not None and users.check_hash(u["pw_hash"], body.current)):
+        users.attempts.failed(*keys)
         _slow()
         raise HTTPException(401, "the current password, first")
     if body.password is None and (access.level() != "local" or _tailscale_on()):
@@ -116,7 +134,7 @@ def password(body: PasswordIn, response: Response):
         raise HTTPException(400, str(e)) from None
     access.mark_asked()
     if body.password:  # you stay signed in (a new key: a new cookie)
-        _cookie(response, users.Who(dict(c.execute("SELECT * FROM users WHERE id = ?", (u["id"],)).fetchone()), w.profile))
+        _cookie(response, users.Who(dict(c.execute("SELECT * FROM users WHERE id = ?", (u["id"],)).fetchone()), w.profile), request)
     return {"ok": True}
 
 
@@ -166,7 +184,7 @@ class ReachIn(BaseModel):
     level: str
 
 
-@router.put("/api/access/reach", response_model=S.Ok)
+@router.put("/api/access/reach", response_model=S.Ok, dependencies=[may.root])
 def set_reach(body: ReachIn):
     """How far the page reaches: this machine, the local network, or everywhere (root needs a password then)."""
     root_only()
@@ -194,7 +212,7 @@ def _tailscale_on() -> bool:
     return _tailscale().get("state") not in ("off", "unavailable")
 
 
-@router.get("/api/access/tailscale", response_model=S.Tailscale)
+@router.get("/api/access/tailscale", response_model=S.Tailscale, dependencies=[may.root])
 def tailscale():
     """The page's Tailscale node: off, starting, login (the link to sign this machine in), no-https (certificates off
     for the tailnet), running (its https address), or unavailable (no builder: development)."""
@@ -207,7 +225,7 @@ class TailscaleIn(BaseModel):
     on: bool
 
 
-@router.put("/api/access/tailscale", response_model=S.Ok)
+@router.put("/api/access/tailscale", response_model=S.Ok, dependencies=[may.root])
 def set_tailscale(body: TailscaleIn):
     """Tailscale on or off (the builder runs ./shelf tailscale). Your tailnet's devices reach the page: root needs a
     password first."""

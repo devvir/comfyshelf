@@ -51,6 +51,7 @@ CREATE INDEX IF NOT EXISTS ix_images_sampler ON images(sampler, missing, has_met
 CREATE INDEX IF NOT EXISTS ix_images_scheduler ON images(scheduler, missing, has_meta, made_at);
 CREATE INDEX IF NOT EXISTS ix_images_loras ON images(lora_names, missing, has_meta, made_at);
 CREATE INDEX IF NOT EXISTS ix_images_sig ON images(gen_sig);
+CREATE INDEX IF NOT EXISTS ix_images_model_family ON images(model_file, family);  -- which family each model file is, read from the index alone
 
 
 CREATE TABLE IF NOT EXISTS prompts (   -- a prompt as a space knows it: each space names and files its own (users.py)
@@ -195,9 +196,23 @@ CREATE TABLE IF NOT EXISTS model_info (   -- what a model site said about a file
   checked  REAL NOT NULL
 );
 """
+MORE_INDEXES = """
+CREATE INDEX IF NOT EXISTS ix_durations_finished ON durations(finished);   -- the newest ones, for estimates
+CREATE INDEX IF NOT EXISTS ix_moves_batch ON moves(batch);                 -- a move undone
+CREATE INDEX IF NOT EXISTS ix_moves_src ON moves(src);                     -- an output looked up by where the engine saved it
+"""
+SCHEMA += MORE_INDEXES
 SCHEMA += storage.TABLE + defined.TABLE  # attributes people give, and those root defines (app/attributes)
 from . import notify as _notify  # noqa: E402 - its tables (it reads the database only when it runs)
 SCHEMA += _notify.TABLE  # devices with notifications on, and each user's events
+from . import engine_files as _engine_files  # noqa: E402
+SCHEMA += _engine_files.TABLE  # the engine's files, by the space that put each there
+SIGNED_OUT = """CREATE TABLE IF NOT EXISTS signed_out (   -- sessions ended by signing out, until they would have ended anyway (users.py)
+  sig   TEXT PRIMARY KEY,
+  until INTEGER NOT NULL
+);
+"""
+SCHEMA += SIGNED_OUT
 
 DEFAULT_ALIASES = [
     ("lora", "dmd2_sdxl_4step_lora", "dmd2"),
@@ -224,6 +239,7 @@ def init(path: Path) -> None:
     attributes.reload()  # with the attributes root defined, and the modules switched off
     counts.setup(c)
     users.ensure(c)  # root, root's space and guest exist (an older version's password comes with access.setup)
+    tune(c)
 
 
 class NewerDatabase(RuntimeError):
@@ -472,10 +488,27 @@ def _m16_submission_jobs(c: sqlite3.Connection) -> None:
     c.execute("CREATE INDEX IF NOT EXISTS ix_sub_prompt ON submissions(prompt_id)")
 
 
+def _m17_engine_files(c: sqlite3.Connection) -> None:
+    """Whose the engine's input and temporary files are (engine_files.py)."""
+    from . import engine_files
+    run(c, engine_files.TABLE)
+
+
+def _m19_indexes(c: sqlite3.Connection) -> None:
+    """Indexes for what grew slow in a large library: a model file's family, the newest durations, moves by batch and source."""
+    c.execute("CREATE INDEX IF NOT EXISTS ix_images_model_family ON images(model_file, family)")
+    run(c, MORE_INDEXES)
+
+
+def _m18_signed_out(c: sqlite3.Connection) -> None:
+    """Sessions ended by signing out (users.py)."""
+    run(c, SIGNED_OUT)
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
               _m13_collections, _m14_attribute_off, _m15_notifications,
-              _m16_submission_jobs]
+              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:
@@ -526,6 +559,17 @@ def owned(fn):
     return work
 
 
+def tune(c: sqlite3.Connection) -> None:
+    """The planner's figures brought up to date (at start, after a scan): with them it picks the right index as
+    the library grows. A sample is enough; it takes milliseconds."""
+    try:
+        c.execute("PRAGMA analysis_limit=1000")
+        c.execute("PRAGMA optimize=0x10002")
+        c.commit()
+    except sqlite3.OperationalError:  # busy: next time
+        pass
+
+
 def media_url(kind: str, iid: int, sha: str) -> str:
     """/thumb or /file URL that names the content too: a browser cache can never show another image."""
     return f"/{kind}/{iid}?v={sha[:12]}"
@@ -550,6 +594,9 @@ def connect() -> sqlite3.Connection:
         c.execute("PRAGMA journal_mode=WAL")
         c.execute("PRAGMA synchronous=NORMAL")
         c.execute("PRAGMA foreign_keys=ON")
+        c.execute("PRAGMA cache_size=-65536")     # 64 MB of pages kept per connection (the default is 2 MB)
+        c.execute("PRAGMA mmap_size=1073741824")  # the file read through the system's own cache
+        c.execute("PRAGMA temp_store=MEMORY")
         _local.conn = c
     return c
 

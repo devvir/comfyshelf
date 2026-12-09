@@ -255,8 +255,9 @@ def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
         chunk = sigs[i:i + 500]
         q = ",".join("?" * len(chunk))
         have |= {r[0] for r in c.execute(f"SELECT gen_sig FROM images WHERE missing=0 AND profile=? AND gen_sig IN ({q})", [users.profile_id(), *chunk])}  # made in this space
-        queued |= {r[0] for r in c.execute(f"""SELECT gen_sig FROM submissions WHERE gen_sig IN ({q})
-                   AND (status='queued' OR (status='done' AND created > ?))""", chunk + [time.time() - DONE_GRACE])}
+        queued |= {r[0] for r in c.execute(f"""SELECT s.gen_sig FROM submissions s JOIN queue j ON j.id = s.prompt_id
+                   WHERE j.profile = ? AND s.gen_sig IN ({q})
+                   AND (s.status='queued' OR (s.status='done' AND s.created > ?))""", [users.profile_id(), *chunk, time.time() - DONE_GRACE])}  # in this space's queue
     return have, queued
 
 

@@ -167,15 +167,15 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
         s = _what(c, r["id"], json.loads(r["graph"]))
         base = {"id": r["id"], "number": r["position"], "state": state, "ours": True, "source": r["source"] or "ComfyShelf",
                 "estimate": est.seconds(s["key"]), "space": spaces.get(r["profile"])}
-        if not mine(r):
-            return base | {"other": True}
+        if not mine(r):  # another space's job: its place in line, and nothing that names it
+            return base | {"id": "other", "other": True}
         return base | _public(s, nm) | _own(r)
 
     run = None
     if run_row:
         run = job(run_row, "running")
         t = (monitor.snapshot() if monitor else {}).get("task")
-        progress = t if t and t.get("prompt_id") == run["id"] else None  # step progress from the websocket
+        progress = t if t and t.get("prompt_id") == run_row["id"] and mine(run_row) else None  # step progress from the websocket
         run["elapsed"] = now - (run_row["started_at"] or now)
         run["progress"] = {"value": progress["value"], "max": progress["max"]} if progress and progress.get("max") else None
         left = run["estimate"] - run["elapsed"] if run["estimate"] else None
@@ -190,7 +190,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     made = _made(c, list(set(sigs.values())))
     first: dict[str, str] = {}
     if run:
-        first[sigs[run["id"]]] = run["id"]
+        first[sigs[run_row["id"]]] = run["id"]
     jobs, unknown = [], 0
     for pos, r in enumerate(pending, 1):
         j = job(r, "pending")

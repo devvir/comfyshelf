@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import db, facets
+from .. import db, facets, may
 from ..query import ImageFilter, image_filter
 
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 @router.get("/api/facets", response_model=S.Facets)

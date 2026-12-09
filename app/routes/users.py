@@ -4,14 +4,14 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import db, users
+from .. import db, may, users
 from .. import schemas as S
 from .access import _profile_out, _user_out, root_only
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
-@router.get("/api/users", response_model=list[S.UserOut])
+@router.get("/api/users", response_model=list[S.UserOut], dependencies=[may.root])
 def listing():
     root_only()
     c = db.connect()
@@ -22,7 +22,7 @@ class NameIn(BaseModel):
     name: str
 
 
-@router.post("/api/users", response_model=S.NewUser)
+@router.post("/api/users", response_model=S.NewUser, dependencies=[may.root])
 def create(body: NameIn):
     """A user with a space of their own and a one-time password (shown once; they set their own next)."""
     root_only()
@@ -43,7 +43,7 @@ def _user(c, uid: int) -> dict:
     return dict(u)
 
 
-@router.post("/api/users/{uid}/reset", response_model=S.NewUser)
+@router.post("/api/users/{uid}/reset", response_model=S.NewUser, dependencies=[may.root])
 def reset(uid: int):
     """A new one-time password for a user who forgot theirs."""
     root_only()
@@ -60,7 +60,7 @@ class UserIn(BaseModel):
     can_download: bool | None = None
 
 
-@router.put("/api/users/{uid}", response_model=S.Ok)
+@router.put("/api/users/{uid}", response_model=S.Ok, dependencies=[may.root])
 def update(uid: int, body: UserIn):
     root_only()
     c = db.connect()
@@ -78,7 +78,7 @@ def update(uid: int, body: UserIn):
     return {"ok": True}
 
 
-@router.get("/api/profiles", response_model=list[S.ProfileOut])
+@router.get("/api/profiles", response_model=list[S.ProfileOut], dependencies=[may.root])
 def profiles():
     """Every space (root's view): users' own, then the shared ones."""
     w = root_only()
@@ -86,7 +86,7 @@ def profiles():
     return [_profile_out(c, p, w) for p in users.profiles_of(c, w.user)]
 
 
-@router.post("/api/profiles", response_model=S.ProfileOut)
+@router.post("/api/profiles", response_model=S.ProfileOut, dependencies=[may.root])
 def create_profile(body: NameIn):
     w = root_only()
     c = db.connect()
@@ -104,7 +104,7 @@ class LinkIn(BaseModel):
     on: bool
 
 
-@router.put("/api/profiles/{pid}/users", response_model=S.Ok)
+@router.put("/api/profiles/{pid}/users", response_model=S.Ok, dependencies=[may.root])
 def link(pid: int, body: LinkIn):
     """Give a shared space to a user, or take it back."""
     root_only()

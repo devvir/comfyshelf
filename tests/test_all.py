@@ -234,7 +234,7 @@ def _legacy(path):
     sql = sql[:a] + ("CREATE TABLE IF NOT EXISTS prompts (\n  hash TEXT PRIMARY KEY,\n  text TEXT,\n  negative TEXT,\n  alias TEXT,\n  first_seen REAL\n);\n"
                      "CREATE INDEX IF NOT EXISTS ix_prompts_alias ON prompts(alias);\n\n") + sql[b:]
     sql = re.sub(r"  trashed .*\n  origin .*\n", "", sql)
-    sql = "\n".join(l for l in sql.split("\n") if "ix_images_sig" not in l and "(batch)" not in l and "ix_images_profile" not in l)
+    sql = "\n".join(l for l in sql.split("\n") if "ix_images_sig" not in l and "(batch)" not in l and "ix_images_profile" not in l and "ix_images_model_family" not in l)
     sql = sql.replace("kind  TEXT NOT NULL,                 -- model | lora", "kind  TEXT NOT NULL CHECK (kind IN ('model','lora')), -- model | lora")
     old = sqlite3.connect(path)
     old.executescript(sql + "CREATE INDEX ix_images_model ON images(model);")

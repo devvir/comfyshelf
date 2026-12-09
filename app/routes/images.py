@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .. import attributes, auto, comfymeta, context, db, events, facets, labels, naming, prefs, thumbs, users
+from .. import attributes, auto, comfymeta, context, db, events, facets, labels, may, naming, prefs, thumbs, users
 from .. import making as making_mod
 from ..attributes import storage
 from ..scanner import sha256_file
@@ -20,7 +20,7 @@ from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_f
 
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 # every read of an image by id stays within the request's space (users.py): another space's id is "not found"
 IN_SPACE = "profile = {p}"
@@ -39,14 +39,27 @@ def own_ids(c, ids: list[int]) -> list[int]:
 def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int = 200, offset: int = 0, making: str = ""):
     """A page of the gallery. making: the job whose image is being made: listed too, where it will be once it arrives
     (app/making.py), marked with the job's id."""
-    with making_mod.as_if_made(making or None, users.profile_id()) as (c, fake):
-        w, a = f.where()
-        total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
-        # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
-        rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?)
-                             ORDER BY {f.order(sort)}""", a + [min(limit, 1000), offset]).fetchall()
-        al, pal = db.aliases(c), db.prompt_aliases(c)
-        items = [card(r, al, pal) | ({"making": making} if r["id"] == fake else {}) for r in rows]
+    c, limit = db.connect(), min(limit, 1000)
+    w, a = f.where()
+    total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
+    # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
+    rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?)
+                         ORDER BY {f.order(sort)}""", a + [limit, offset]).fetchall()
+    al, pal = db.aliases(c), db.prompt_aliases(c)
+    items = [card(r, al, pal) for r in rows]
+    if making:
+        # the image being made, put among this page's rows only: the database is held for three small lookups,
+        # not for the page's own queries
+        with making_mod.as_if_made(making, users.profile_id()) as (h, fake):
+            if fake is not None and h.execute(f"SELECT 1 FROM images WHERE ({w}) AND id = ?", [*a, fake]).fetchone():
+                ids = [r["id"] for r in rows]
+                among = [r[0] for r in h.execute(f"SELECT id FROM images WHERE id IN ({','.join('?' * (len(ids) + 1))}) ORDER BY {f.order(sort)}", [*ids, fake])]
+                at = among.index(fake)
+                total += 1
+                if (at > 0 or offset == 0) and (at < len(ids) or len(ids) < limit):  # not an earlier page's, nor a later one's
+                    row = h.execute(f"SELECT {card_cols()} FROM images WHERE id = ?", (fake,)).fetchone()
+                    items.insert(at, card(row, db.aliases(h), db.prompt_aliases(h)) | {"making": making})
+                    del items[limit:]
     return {"total": total, "items": items}
 
 
@@ -291,4 +304,8 @@ def file(iid: int, v: str = "", name: str = ""):
 @router.get("/thumb/{iid}")
 def thumb(iid: int, v: str = ""):
     p, sha = _file(iid, v)
-    return FileResponse(thumbs.make(settings.thumb_dir, p, sha), media_type="image/webp", headers=_cache(v))
+    try:
+        small = thumbs.make(settings.thumb_dir, p, sha)
+    except Exception:  # noqa: BLE001 - a file no thumbnail can be made of: the file itself, not kept by the browser
+        return FileResponse(p, headers={"Cache-Control": "no-store"})
+    return FileResponse(small, media_type="image/webp", headers=_cache(v))

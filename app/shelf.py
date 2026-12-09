@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 
 from . import comfy, db, families
@@ -49,7 +50,11 @@ class Shelf:
         return sorted(out, key=lambda w: (w["name"] != "txt2img", w["name"].lower()))
 
     def write(self, family: str, name: str, graph: dict) -> Path:
+        if family not in FAMILIES:  # a family's folder, never a path of the caller's making
+            raise ValueError(f'"{family}" is not a model family.')
         p = self.folder(family) / f"{name}.json"
+        if p.resolve().parent != self.folder(family).resolve():
+            raise ValueError(f'"{name}" is not a workflow name.')
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(graph, indent=2))
@@ -121,12 +126,21 @@ FAMILY_SET = "family:"  # settings key prefix: a model or LoRA file -> the famil
 NOT_A_MODEL = "none"     # ...or that it isn't a model to generate with (a detector in diffusion_models...)
 
 
+_families: tuple[float, object, dict[str, str]] = (0.0, None, {})  # when read, from which database, what
+
+
 def known_families(c) -> dict[str, str]:
-    """Model file -> family, from the images made with it (the most common family wins)."""
+    """Model file -> family, from the images made with it (the most common family wins). Read from the library at
+    most every few seconds: a batch of a thousand images asks a few thousand times."""
+    global _families
+    at, path, out = _families
+    if path == db._path and time.time() - at < 10:
+        return out
     out = {}
     for r in c.execute("""SELECT model_file, family FROM images WHERE model_file IS NOT NULL AND family IS NOT NULL
                           GROUP BY model_file, family ORDER BY COUNT(*)"""):
         out[r["model_file"]] = r["family"]
+    _families = (time.time(), db._path, out)
     return out
 
 

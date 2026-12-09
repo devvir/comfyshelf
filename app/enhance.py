@@ -22,7 +22,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from . import comfy, comfymeta, db, jobqueue, pipeline, prefs, workflow, users
+from . import comfy, comfymeta, db, engine_files, jobqueue, pipeline, prefs, workflow, users
 from .generate import MAX_JOBS, GenError, _taken
 from .graph import Graph, check as check_graph
 
@@ -229,6 +229,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     for r, path, name, graph in (reversed(jobs) if front else jobs):
         try:
             uploaded = client.upload_image(path, name)
+            engine_files.record(c, "input", [uploaded], users.profile_id())
             for n in graph.values():
                 if n["class_type"] == "LoadImage" and n["inputs"].get("image") == name:
                     n["inputs"]["image"] = uploaded

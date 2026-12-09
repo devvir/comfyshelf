@@ -1108,7 +1108,7 @@ def test_access_an_optional_password(monkeypatch):
             assert c.post("/api/access/open").json() == {"ok": True}
             assert c.get("/api/access").json()["asked"] and c.get("/api/jobs").status_code == 200
             assert c.put("/api/access/password", json={"password": "abc"}).status_code == 400  # too short
-            assert c.put("/api/access/password", json={"password": "s3cret!"}).json() == {"ok": True}
+            assert c.put("/api/access/password", json={"password": "s3cret-pw!"}).json() == {"ok": True}
             assert c.get("/api/jobs").status_code == 200  # who set it stays signed in
             assert "s3cret" not in (TMP / "data" / "access.json").read_text()
             mine = c.cookies.get(access.COOKIE)
@@ -1117,13 +1117,13 @@ def test_access_an_optional_password(monkeypatch):
             assert (a["protected"], a["signed_in"], a["asked"], a["user"]) == (True, False, True, None)
             assert c.get("/api/jobs").status_code == 401 and c.get("/api/access/reach").status_code == 401
             assert c.post("/api/access/sign-in", json={"name": "root", "password": "nope"}).status_code == 401
-            assert c.post("/api/access/sign-in", json={"name": "root", "password": "s3cret!"}).json() == {"ok": True}
+            assert c.post("/api/access/sign-in", json={"name": "root", "password": "s3cret-pw!"}).json() == {"ok": True}
             assert c.get("/api/jobs").status_code == 200
             c.cookies.set(access.COOKIE, "1.0.9999999999.forged")
             assert c.get("/api/jobs").status_code == 401
             c.cookies.set(access.COOKIE, mine)
             assert c.put("/api/access/password", json={"password": None, "current": "wrong"}).status_code == 401
-            assert c.put("/api/access/password", json={"password": "n3w-one", "current": "s3cret!"}).status_code == 200
+            assert c.put("/api/access/password", json={"password": "n3w-0ne-pw", "current": "s3cret-pw!"}).status_code == 200
             assert c.post("/api/access/sign-out").json() == {"ok": True}
             c.cookies.clear()
             assert c.get("/api/jobs").status_code == 401
@@ -1186,7 +1186,7 @@ def test_users_and_spaces(monkeypatch):
     try:
         with TestClient(web.app) as c:
             assert c.get("/api/users").status_code == 200  # root, signed in by default (no password)
-            assert c.put("/api/access/password", json={"password": "r00tpw"}).json() == {"ok": True}
+            assert c.put("/api/access/password", json={"password": "r00t-passw"}).json() == {"ok": True}
             # a user, with a one-time password; a shared space given to them
             r = c.post("/api/users", json={"name": "Alice"}).json()
             alice_pw = r["password"]
@@ -1194,6 +1194,11 @@ def test_users_and_spaces(monkeypatch):
             assert c.post("/api/users", json={"name": "alice"}).status_code == 400  # taken
             family = c.post("/api/profiles", json={"name": "Family"}).json()
             assert (out / "family").is_dir()
+            with users.acting(db.connect(), family["id"]):  # work with no request behind it, done in a space (auto.py)
+                assert users.profile_id() == family["id"] and users.current().root and users.current().can_add
+            with users.acting(db.connect(), users.own_profile(db.connect(), users.user_by_name(db.connect(), "alice"))["id"]):
+                assert users.current().user["name"] == "Alice" and users.current().can_add
+            assert users.current() is None
             assert c.put(f"/api/profiles/{family['id']}/users", json={"user_id": r["user"]["id"], "on": True}).json() == {"ok": True}
             names = {p["name"]: p for p in c.get("/api/access").json()["profiles"]}
             assert set(names) == {"root", "Alice", "Family", "guest"} and names["Alice"]["own"] and not names["Family"]["own"]
@@ -1273,6 +1278,28 @@ def test_users_and_spaces(monkeypatch):
             with pytest.raises(PermissionError):  # one waiting at once
                 queue_as(c, graph(seed=7))
             assert c.put("/api/access/password", json={"password": "x"}).status_code == 403
+            # another space's job, by its id: not to read, copy, label or build a task from
+            assert c.get(f"/api/comfy/task/{pid}").status_code == 400
+            assert c.get("/api/gen/template", params={"task": pid}).status_code == 400
+            r = c.post("/api/gen/plan", json={"task_ids": [pid]})
+            assert r.status_code == 400 or r.json()["images"] == 0, r.text
+            assert c.put("/api/labels", json={"jobs": [pid], "collection": "mine-now"}).status_code == 200  # nothing of hers changed
+            assert not db.connect().execute("SELECT 1 FROM attribute_values WHERE value = 'mine-now'").fetchone()
+            # what is the machine's, or everyone's: not the guest's, nor any user's but root
+            for method, path, body in (("put", "/api/workflows/shelve", {"path": "x.json", "family": "../../data"}), ("put", "/api/models/family", {"file": "a", "family": None}),
+                                       ("get", "/api/manager/queue-import", None), ("get", "/api/manager/build", None), ("get", "/api/manager/engine", None),
+                                       ("get", "/api/manager/catalog", None), ("put", "/api/queue/paused", {"paused": True}), ("post", "/api/queue/clear", None)):
+                assert getattr(c, method)(path, **({"json": body} if body else {})).status_code == 403, path
+            for method, path, body in (("post", "/api/queue/stop", None), ("put", "/api/aliases", {"kind": "model", "name": "m", "alias": "x"}),
+                                       ("put", "/api/notes", {"kind": "model", "name": "m", "note": "x"}), ("put", "/api/prefs", {"key": "new_task.seeds.random_count", "value": 3}),
+                                       ("post", "/api/jobs/scan", None), ("put", "/api/canvas/workflow", {"path": "g.json", "workflow": {}})):
+                assert getattr(c, method)(path, **({"json": body} if body else {})).status_code == 403, path
+            assert c.get("/api/manager/downloads").json() == [] and c.get("/api/manager/import/offer").json()["offer"] is False
+            assert c.get("/api/canvas/view", params={"filename": "shelf-0000.png", "type": "input"}).status_code == 404  # an engine file that is not its space's
+            gone = c.cookies.get(access.COOKIE)
+            assert c.post("/api/access/sign-out").json() == {"ok": True}
+            c.cookies.set(access.COOKIE, gone)
+            assert c.get("/api/jobs").status_code == 401  # signed out: a copy of the cookie opens nothing
             c.cookies.set(access.COOKIE, root_cookie)
             assert c.put("/api/access/reach", json={"level": "local"}).json() == {"ok": True}
             c.cookies.clear()
@@ -1543,7 +1570,7 @@ def test_explorer(monkeypatch):
             body = {"url": "https://civitai.com/api/download/models/111", "folder": "loras", "filename": "cafe.safetensors"}
             assert c.post("/api/explore/downloads", json=body).json()["id"] == "d1" and started[-1] == (body["url"], "loras", "cafe.safetensors")
             assert c.post("/api/explore/downloads", json={**body, "url": "https://example.com/x.safetensors"}).status_code == 400
-            assert c.put("/api/access/password", json={"password": "r00tpw"}).status_code == 200
+            assert c.put("/api/access/password", json={"password": "r00t-passw"}).status_code == 200
             root_cookie = c.cookies.get(access.COOKIE)
             u = c.post("/api/users", json={"name": f"Dana{int(time.time()) % 100000}"}).json()
             assert u["user"]["can_download"] is False
@@ -1861,3 +1888,44 @@ def test_a_push_is_encrypted_for_the_device_and_signed_by_this_install():
     raw = unb64(sig)
     from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
     signer.verify(encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big")), f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256()))
+
+
+def test_every_route_says_who_may_call_it():
+    """app/may.py: a route that names no one (anyone, member or root), itself or through its router, fails here."""
+    import app.web as web
+    from app import may
+    from fastapi.routing import APIRoute
+    silent = [f"{sorted(r.methods)} {r.path}" for r in web.app.routes if isinstance(r, APIRoute) and r.path.startswith("/api/") and may.of(r) is None]
+    assert not silent, silent
+    level = {(m, r.path): may.of(r) for r in web.app.routes if isinstance(r, APIRoute) for m in r.methods}
+    assert level[("POST", "/api/manager/apply")] == "root" and level[("PUT", "/api/workflows/shelve")] == "root"
+    assert level[("PUT", "/api/aliases")] == "member" and level[("GET", "/api/images")] == "anyone"
+    assert all(v == "root" for (m, p), v in level.items() if p.startswith("/api/manager/") and (m, p) not in
+               {("GET", "/api/manager/downloads"), ("GET", "/api/manager/import/offer")})
+
+
+def test_wrong_passwords_wait_and_keys_stay_with_their_site(monkeypatch):
+    from app import manager, sources, users
+    a = users.Attempts()
+    for _ in range(5):
+        assert a.wait("name:x", "ip:1") == 0
+        a.failed("name:x", "ip:1")
+    assert 0 < a.wait("name:x") <= 30 and a.wait("ip:1") and a.wait("name:other", "ip:2") == 0
+    a.failed("name:x")
+    assert 30 < a.wait("name:x") <= 60  # longer each time
+    a.ok("name:x")
+    assert a.wait("name:x") == 0
+    # an address made to look like a site's is not that site: no key goes with it, and it is not one of the Explorer's
+    from app import explore
+    monkeypatch.setattr(prefs, "get", lambda path: "KEY" if path.startswith("comfy.tokens.") else None)
+    assert sources.token_for("https://civitai.com/api/download/models/1") == "KEY"
+    for url in ("https://evil.example?.civitai.com/x", "https://evil.example/#.civitai.com/x", "https://notcivitai.com/x", "http://civitai.com/x",
+                "https://civitai.com.evil.example/x", "https://evil.example\\@civitai.com.evil.example/"):
+        assert sources.token_for(url) == "" and not explore.may_fetch(url, True), url
+    # and a redirect to another site goes without it
+    import urllib.request
+    req = urllib.request.Request("https://civitai.com/api/download/models/1", headers={"Authorization": "Bearer KEY", "User-Agent": "x"})
+    h = manager._KeyStaysHome()
+    away = h.redirect_request(req, None, 302, "Found", {}, "https://files.example/abc")
+    same = h.redirect_request(req, None, 302, "Found", {}, "https://civitai.com/other")
+    assert "Authorization" not in away.headers and same.headers.get("Authorization") == "Bearer KEY"

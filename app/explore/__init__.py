@@ -26,5 +26,6 @@ BY_ID = {s.id: s for s in ALL}
 
 def may_fetch(url: str, adult: bool) -> bool:
     """Is this download one of a site's own (the Explorer downloads nothing else)?"""
-    host = url.split("/")[2].lower() if url.startswith("https://") and url.count("/") >= 3 else ""
-    return any(host == h or host.endswith("." + h) for s in ALL for h in s.hosts(adult))
+    from .. import sources
+    host = sources.host_of(url)
+    return any(sources.at(host, h) for s in ALL for h in s.hosts(adult))

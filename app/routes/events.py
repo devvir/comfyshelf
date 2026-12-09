@@ -7,9 +7,9 @@ import json
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
-from .. import events, users
+from .. import events, may, users
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 KEEPALIVE_S = 15  # a comment line this often: proxies and phones keep an idle stream open
 
 

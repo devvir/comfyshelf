@@ -25,6 +25,7 @@ TABLE = """CREATE TABLE IF NOT EXISTS counts (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS ix_counts_last ON counts(profile, key, last);
 CREATE INDEX IF NOT EXISTS ix_counts_n ON counts(profile, key, n, last);
+CREATE INDEX IF NOT EXISTS ix_counts_none ON counts(key) WHERE n <= 0;  -- the rows a change emptied: found at once, then deleted
 """
 
 
@@ -38,6 +39,7 @@ class Count:
 
 
 SHOWN = "I.missing = 0 AND I.has_meta = 1"
+BY_SHA = "I.id IN (SELECT id FROM images WHERE sha256 = {r}.sha256)"  # a row's images, by content: always through the index on it
 
 # what is counted whatever the attributes: the images themselves
 IMAGES = [
@@ -63,7 +65,7 @@ def all_counts() -> list[Count]:
 def tables() -> dict[str, tuple[str, tuple[str, ...]]]:
     from . import attributes
     watched = list(WATCHED)
-    out: dict = {"scores": ("I.sha256 = {r}.sha256", ("sha256", "model", "aesthetic"))}
+    out: dict = {"scores": (BY_SHA, ("sha256", "model", "aesthetic"))}
     for a in attributes.all():
         watched += [c for c in a.hooks.watch if c not in watched]
         out |= a.hooks.tables
@@ -78,10 +80,12 @@ def _add(k: Count, link: str) -> str:
 
 
 def _remove(k: Count, link: str) -> str:
-    these = f"SELECT I.profile, {k.value} FROM images I WHERE {link} AND {k.when}"
-    return (f"UPDATE counts SET n = n - (SELECT COUNT(*) FROM images I WHERE {link} AND {k.when} AND I.profile = counts.profile AND {k.value} = counts.value)"
-            f" WHERE key = '{k.key}' AND (profile, value) IN ({these});"
-            f" DELETE FROM counts WHERE key = '{k.key}' AND n <= 0 AND (profile, value) IN ({these});")
+    """What the touched images counted, taken out: found through the images (a few rows) and the counts' own key,
+    never by going through every value counted (a library has as many seeds as images)."""
+    return (f"INSERT INTO counts (profile, key, value, n, last) SELECT p, '{k.key}', v, -COUNT(*), NULL FROM"
+            f" (SELECT I.profile p, {k.value} v FROM images I WHERE {link} AND {k.when}) WHERE v IS NOT NULL GROUP BY p, v"
+            " ON CONFLICT (profile, key, value) DO UPDATE SET n = n + excluded.n;"
+            f" DELETE FROM counts WHERE key = '{k.key}' AND n <= 0;")
 
 
 def _newest(k: Count) -> str:

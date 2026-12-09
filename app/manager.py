@@ -7,6 +7,7 @@ from is in built/ (written after each successful build): the difference is what 
 Catalogues: ComfyUI-Manager's lists (custom nodes, which pack has which node, models), cached for a day."""
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -454,16 +455,30 @@ def start_download(url: str, folder: str, filename: str | None = None, token: st
     return d
 
 
+class _KeyStaysHome(urllib.request.HTTPRedirectHandler):
+    """A redirect to another site (a model site's file store) goes without the account key."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).hostname != urllib.parse.urlsplit(req.full_url).hostname:
+            new.headers.pop("Authorization", None)
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
+_OPENER = urllib.request.build_opener(_KeyStaysHome)
+
+
 def _download(d: Download, dest: Path, token: str | None) -> None:
     part = dest.with_name(dest.name + ".part")
+    from . import sources
     headers = dict(UA)
-    host = urllib.parse.urlparse(d.url).hostname or ""
-    if token and (host.endswith("huggingface.co") or host.endswith("civitai.com")):
+    if token and sources.token_for(d.url) == token:  # the key goes to the site it is for, and nowhere else
         headers["Authorization"] = f"Bearer {token}"
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         d.state = "downloading"
-        with urllib.request.urlopen(urllib.request.Request(d.url, headers=headers), timeout=60) as r, open(part, "wb") as f:
+        with _OPENER.open(urllib.request.Request(d.url, headers=headers), timeout=60) as r, open(part, "wb") as f:
             d.total = int(r.headers.get("content-length") or 0)
             while True:
                 if d.state == "cancelled":
@@ -473,10 +488,15 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
                     break
                 f.write(chunk)
                 d.done += len(chunk)
+        if d.total and d.done != d.total:
+            raise http.client.IncompleteRead(b"", d.total - d.done)
         part.replace(dest)
         d.state = "done"
     except InterruptedError:
         part.unlink(missing_ok=True)
+    except http.client.HTTPException:  # the connection ended before the file did
+        part.unlink(missing_ok=True)
+        d.state, d.error = "failed", "The download stopped before the file was complete."
     except urllib.error.HTTPError as e:
         part.unlink(missing_ok=True)
         d.state, d.error = "failed", f"{e.code} {e.reason}" + (" (a token may be needed: Settings)" if e.code in (401, 403) else "")
@@ -485,6 +505,13 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
         d.state, d.error = "failed", str(getattr(e, "reason", e))
     from . import events
     events.emit("download.ended", None, name=d.filename, state=d.state, error=d.error, user=d.user)
+
+
+def downloads_of() -> list[Download]:
+    """The downloads the request may see and cancel, newest first: root every one, a user their own."""
+    from . import users
+    w = users.current()
+    return sorted((d for d in downloads.values() if w is None or w.root or d.user == w.user["id"]), key=lambda d: -d.started)
 
 
 def cancel_download(did: str) -> None:

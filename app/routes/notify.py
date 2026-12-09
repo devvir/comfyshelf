@@ -4,10 +4,10 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .. import db, notify, users
+from .. import db, may, notify, users
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 def _me() -> int:

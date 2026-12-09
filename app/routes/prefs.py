@@ -6,11 +6,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import prefs, users
+from .. import may, prefs, users
 
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 class PrefIn(BaseModel):
@@ -26,7 +26,7 @@ def listing():
 YOURS = ("new_task.", "enhance.")  # what any user may set for themselves; the rest is the machine's: root's
 
 
-@router.put("/api/prefs", response_model=S.PrefValue)
+@router.put("/api/prefs", response_model=S.PrefValue, dependencies=[may.member])
 def put(body: PrefIn):
     w = users.current()
     if w and not w.root and not body.key.startswith(YOURS):

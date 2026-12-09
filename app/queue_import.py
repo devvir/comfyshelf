@@ -8,6 +8,7 @@ reason. Run again, jobs already brought in are skipped, by their prompt id (kept
 the data folder, so a restart in between doesn't bring them twice)."""
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import threading
@@ -148,4 +149,5 @@ def start(url: str, source: str, engine: comfy.Client) -> None:
         if state["running"]:
             raise RuntimeError("an import is running")
         state.update(running=True, done=0, total=0, added=0, skipped=0, failed=0, reasons={}, missing={}, lacking=0, error=None, url=url, source=source, waiting=False)
-    threading.Thread(target=_bring, args=(url, source, engine), daemon=True, name="queue-import").start()
+    here = contextvars.copy_context()  # the jobs land in the space of whoever started this
+    threading.Thread(target=here.run, args=(_bring, url, source, engine), daemon=True, name="queue-import").start()

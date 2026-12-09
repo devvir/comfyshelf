@@ -3,15 +3,15 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from .. import jobs, workers, users
+from .. import jobs, may, users, workers
 from ..context import rel, settings
 
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
-@router.post("/api/jobs/{name}", response_model=S.JobStarted)
+@router.post("/api/jobs/{name}", response_model=S.JobStarted, dependencies=[may.member])
 def run_job(name: str, dry_run: bool = False):
     if name not in ("scan", "move", "scan+move", "watch"):
         raise HTTPException(404)

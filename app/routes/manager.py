@@ -7,10 +7,10 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from .. import comfy, context, manager, prefs, sources
+from .. import comfy, context, manager, may, prefs, sources
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 def _m(fn):
@@ -32,7 +32,7 @@ def _running() -> dict:
     return {"up": True, "version": (stats.get("system") or {}).get("comfyui_version"), "dirs": dirs}
 
 
-@router.get("/api/manager/engine", response_model=S.EngineState)
+@router.get("/api/manager/engine", response_model=S.EngineState, dependencies=[may.root])
 def engine():
     """The engine's release and packs: as set (applied at the next build), as built, and running."""
     _, packs = manager.read_packs()
@@ -48,25 +48,25 @@ class PackIn(BaseModel):
     note: str | None = None
 
 
-@router.post("/api/manager/packs", response_model=S.Ok)
+@router.post("/api/manager/packs", response_model=S.Ok, dependencies=[may.root])
 def pack_add(body: PackIn):
     _m(lambda: manager.add_pack(body.url, body.commit, body.note))
     return {"ok": True}
 
 
-@router.delete("/api/manager/packs", response_model=S.Ok)
+@router.delete("/api/manager/packs", response_model=S.Ok, dependencies=[may.root])
 def pack_remove(url: str):
     _m(lambda: manager.remove_pack(url))
     return {"ok": True}
 
 
-@router.post("/api/manager/packs/update", response_model=S.Ok)
+@router.post("/api/manager/packs/update", response_model=S.Ok, dependencies=[may.root])
 def pack_update(body: PackIn):
     _m(lambda: manager.update_pack(body.url))
     return {"ok": True}
 
 
-@router.get("/api/manager/catalog", response_model=list[S.CatalogPack])
+@router.get("/api/manager/catalog", response_model=list[S.CatalogPack], dependencies=[may.root])
 def catalog(q: str = "", limit: int = 60):
     return _m(lambda: manager.search_packs(q, min(limit, 200)))
 
@@ -75,7 +75,7 @@ class TypesIn(BaseModel):
     types: list[str]
 
 
-@router.post("/api/manager/missing", response_model=dict[str, list[S.PackRef]])
+@router.post("/api/manager/missing", response_model=dict[str, list[S.PackRef]], dependencies=[may.root])
 def missing(body: TypesIn):
     """The packs that have these node types."""
     return _m(lambda: manager.packs_for(body.types[:200]))
@@ -85,12 +85,12 @@ class VersionIn(BaseModel):
     version: str
 
 
-@router.get("/api/manager/comfyui/releases", response_model=list[str])
+@router.get("/api/manager/comfyui/releases", response_model=list[str], dependencies=[may.root])
 def comfy_releases():
     return _m(manager.releases)
 
 
-@router.put("/api/manager/comfyui", response_model=S.Ok)
+@router.put("/api/manager/comfyui", response_model=S.Ok, dependencies=[may.root])
 def comfy_version(body: VersionIn):
     v = body.version.strip()
     if not v or any(c.isspace() for c in v) or len(v) > 64:
@@ -99,19 +99,19 @@ def comfy_version(body: VersionIn):
     return {"ok": True}
 
 
-@router.post("/api/manager/apply", response_model=S.Ok)
+@router.post("/api/manager/apply", response_model=S.Ok, dependencies=[may.root])
 def apply():
     """Rebuild the engine with its release and packs as set, and restart it."""
     _m(manager.apply)
     return {"ok": True}
 
 
-@router.get("/api/manager/build", response_model=S.BuildState)
+@router.get("/api/manager/build", response_model=S.BuildState, dependencies=[may.root])
 def build():
     return _m(manager.build_status)
 
 
-@router.get("/api/manager/queue-import", response_model=S.QueueCheck)
+@router.get("/api/manager/queue-import", response_model=S.QueueCheck, dependencies=[may.root])
 def queue_check(url: str = "http://127.0.0.1:8188"):
     """What waits in another ComfyUI's queue (its own, or its Queue Manager's)."""
     from .. import queue_import
@@ -126,7 +126,7 @@ class QueueImportIn(BaseModel):
     source: Literal["comfyui", "manager"]
 
 
-@router.post("/api/manager/queue-import", response_model=S.Ok)
+@router.post("/api/manager/queue-import", response_model=S.Ok, dependencies=[may.root])
 def queue_import_start(body: QueueImportIn):
     """Queue those jobs on the engine here, in their order (nothing changes there)."""
     from .. import queue_import
@@ -139,13 +139,13 @@ def queue_import_start(body: QueueImportIn):
     return {"ok": True}
 
 
-@router.get("/api/manager/queue-import/state", response_model=S.QueueImport)
+@router.get("/api/manager/queue-import/state", response_model=S.QueueImport, dependencies=[may.root])
 def queue_import_state():
     from .. import queue_import
     return queue_import.state
 
 
-@router.post("/api/manager/engine/{action}", response_model=S.Ok)
+@router.post("/api/manager/engine/{action}", response_model=S.Ok, dependencies=[may.root])
 def engine_action(action: Literal["start", "stop", "restart"]):
     """Start, stop or restart the engine (running jobs stop with it)."""
     _m(lambda: manager.engine(action))
@@ -155,8 +155,8 @@ def engine_action(action: Literal["start", "stop", "restart"]):
 @router.get("/api/manager/import/offer", response_model=S.ImportOffer)
 def import_offer():
     """On the first visits, until answered: the ComfyUI installs found here, to offer bringing one in."""
-    from .. import db
-    if db.get_setting(db.connect(), "import_offered"):
+    from .. import db, users
+    if not users.is_root() or db.get_setting(db.connect(), "import_offered"):  # bringing a ComfyUI in is root's to do
         return {"offer": False, "folders": []}
     try:
         folders = manager.import_found()
@@ -169,7 +169,7 @@ class OfferIn(BaseModel):
     offered: bool = True
 
 
-@router.post("/api/manager/import/offer", response_model=S.Ok)
+@router.post("/api/manager/import/offer", response_model=S.Ok, dependencies=[may.root])
 def import_offered(body: OfferIn):
     """Answered (brought in, or not now): not offered again; offered=false offers it again."""
     from .. import db
@@ -179,7 +179,7 @@ def import_offered(body: OfferIn):
     return {"ok": True}
 
 
-@router.get("/api/manager/import", response_model=S.ImportCheck)
+@router.get("/api/manager/import", response_model=S.ImportCheck, dependencies=[may.root])
 def import_check(folder: str):
     """What bringing in the ComfyUI install at FOLDER would do."""
     r = _m(lambda: manager.import_check(folder.strip()))
@@ -188,14 +188,14 @@ def import_check(folder: str):
     return {**r, "comfyui": True, "done": r.get("done") == "yes"}
 
 
-@router.post("/api/manager/import", response_model=S.Ok)
+@router.post("/api/manager/import", response_model=S.Ok, dependencies=[may.root])
 def import_start(body: S.ImportIn):
     """Bring in the ComfyUI install at FOLDER: models, images, workflows, inputs, node packs (the builder does it)."""
     _m(lambda: manager.start_import(body.folder.strip()))
     return {"ok": True}
 
 
-@router.get("/api/manager/models", response_model=S.ModelSearch)
+@router.get("/api/manager/models", response_model=S.ModelSearch, dependencies=[may.root])
 def models(q: str = "", limit: int = 80, source: list[str] | None = Query(None)):
     """Models to download, from each source enabled in the settings (or those asked for), merged."""
     enabled = [s for s in (source or prefs.now().comfy.tokens.sources) if s in sources.BY_ID]
@@ -212,7 +212,7 @@ def _token(url: str) -> str | None:
     return sources.token_for(url) or None
 
 
-@router.post("/api/manager/downloads", response_model=S.ModelDownload)
+@router.post("/api/manager/downloads", response_model=S.ModelDownload, dependencies=[may.root])
 def download(body: DownloadIn):
     d = _m(lambda: manager.start_download(body.url, body.folder, body.filename, _token(body.url)))
     return manager.shown(d)
@@ -220,16 +220,16 @@ def download(body: DownloadIn):
 
 @router.get("/api/manager/downloads", response_model=list[S.ModelDownload])
 def downloads():
-    return [manager.shown(d) for d in sorted(manager.downloads.values(), key=lambda d: -d.started)]
+    return [manager.shown(d) for d in manager.downloads_of()]
 
 
-@router.delete("/api/manager/downloads/{did}", response_model=S.Ok)
+@router.delete("/api/manager/downloads/{did}", response_model=S.Ok, dependencies=[may.root])
 def download_cancel(did: str):
     _m(lambda: manager.cancel_download(did))
     return {"ok": True}
 
 
-@router.get("/api/manager/engine-log", response_model=S.EngineLog)
+@router.get("/api/manager/engine-log", response_model=S.EngineLog, dependencies=[may.root])
 def engine_log():
     """What the engine has said lately (loading packs, errors)."""
     try:
@@ -239,7 +239,7 @@ def engine_log():
     return {"text": str(text)[-200_000:]}
 
 
-@router.post("/api/manager/free", response_model=S.Ok)
+@router.post("/api/manager/free", response_model=S.Ok, dependencies=[may.root])
 def free_memory():
     """The engine lets go of its loaded models and the memory they took."""
     try:

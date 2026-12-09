@@ -23,6 +23,7 @@ import secrets
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +33,7 @@ from . import db
 COOKIE = "comfyshelf_session"
 DAYS = 30
 ROOT, GUEST = "root", "guest"
+MIN_PASSWORD = 8
 ROOT_PROFILE = 0  # root's own space (output/:root:/)
 PERSONAL = re.compile(r"^:.+:$")  # a user's own space's folder
 _lock = threading.Lock()
@@ -95,6 +97,34 @@ def sees_job(c: sqlite3.Connection, prompt_id: str | None) -> bool:
     return bool(r) and r["profile"] == profile_id()
 
 
+@contextmanager
+def acting(c: sqlite3.Connection, profile: int):
+    """Work done for a space with no request behind it (the automatic enhancement of its new images): inside, the
+    space is this one and the user is its owner (root for a shared space), so what is queued lands where its images are."""
+    p = c.execute("SELECT * FROM profiles WHERE id = ?", (profile,)).fetchone()
+    if p is None:
+        raise ValueError(f"There is no space {profile}.")
+    u = c.execute("SELECT * FROM users WHERE id = ?", (p["owner"],)).fetchone() if p["owner"] is not None else None
+    token = who.set(Who(dict(u) if u else root(c), dict(p)))
+    try:
+        yield
+    finally:
+        who.reset(token)
+
+
+def own_jobs(c: sqlite3.Connection, ids: list[str]) -> list[str]:
+    """These job ids, as far as the request may touch them: root every one, others the jobs of the space they are in."""
+    w = who.get()
+    if not w or w.root or not ids:
+        return list(ids)
+    out: list[str] = []
+    for i in range(0, len(ids), 900):
+        chunk = ids[i:i + 900]
+        have = {r[0] for r in c.execute(f"SELECT id FROM queue WHERE profile = ? AND id IN ({','.join('?' * len(chunk))})", [w.profile["id"], *chunk])}
+        out += [x for x in chunk if x in have]
+    return out
+
+
 # ---------------------------------------------------------------- passwords and sessions
 def _hash(pw: str, salt: bytes) -> str:
     return hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1).hex()
@@ -120,6 +150,54 @@ def session(user: dict, profile: dict) -> str:
     return f"{msg}.{_sign(user['key'], msg)}"
 
 
+def end_session(c: sqlite3.Connection, token: str | None) -> None:
+    """Signing out ends this session for good: a copy of its cookie opens nothing."""
+    try:
+        _uid, _pid, until, sig = (token or "").split(".")
+        c.execute("DELETE FROM signed_out WHERE until < ?", (int(time.time()),))
+        c.execute("INSERT OR IGNORE INTO signed_out (sig, until) VALUES (?, ?)", (sig, int(until)))
+        c.commit()
+    except ValueError:
+        pass
+
+
+class Attempts:
+    """Wrong passwords, counted per name and per device: after a few in a row, sign-in waits, longer each time."""
+    FREE, WINDOW, LONGEST = 5, 900, 3600
+
+    def __init__(self) -> None:
+        self._failed: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def wait(self, *keys: str) -> int:
+        """Seconds until one of these may try again (0: now)."""
+        now, longest = time.time(), 0.0
+        with self._lock:
+            for k in keys:
+                times = [t for t in self._failed.get(k, []) if now - t < self.LONGEST]
+                over = len(times) - self.FREE
+                if over >= 0:
+                    longest = max(longest, times[-1] + min(self.LONGEST, 30 * 2 ** over) - now)
+        return max(0, int(longest + 0.999))
+
+    def failed(self, *keys: str) -> None:
+        now = time.time()
+        with self._lock:
+            for k in keys:
+                self._failed[k] = [t for t in self._failed.get(k, []) if now - t < self.LONGEST][-20:] + [now]
+            if len(self._failed) > 5000:  # a flood of made-up names: the oldest go
+                for k in sorted(self._failed, key=lambda k: self._failed[k][-1])[:1000]:
+                    del self._failed[k]
+
+    def ok(self, *keys: str) -> None:
+        with self._lock:
+            for k in keys:
+                self._failed.pop(k, None)
+
+
+attempts = Attempts()
+
+
 def resolve(token: str | None) -> Who | None:
     """The user and profile a session cookie stands for, if it is good and they may still be there."""
     try:
@@ -131,6 +209,8 @@ def resolve(token: str | None) -> Who | None:
         if not user or not hmac.compare_digest(_sign(user["key"], f"{uid}.{pid}.{until}"), sig):
             return None
         if user["role"] == GUEST and not guest_enabled():
+            return None
+        if c.execute("SELECT 1 FROM signed_out WHERE sig = ?", (sig,)).fetchone():
             return None
         profile = c.execute("SELECT * FROM profiles WHERE id = ?", (int(pid),)).fetchone()
         if not profile or not may_use(c, user, profile):
@@ -243,8 +323,8 @@ def create_user(c: sqlite3.Connection, name: str) -> tuple[dict, str]:
 
 def set_password(c: sqlite3.Connection, user: dict, pw: str | None, must_set: bool = False) -> None:
     """A new password (None: none, root only), and a new key: every session of this user ends."""
-    if pw is not None and len(pw) < 4:
-        raise ValueError("at least 4 characters")
+    if pw is not None and len(pw) < MIN_PASSWORD:
+        raise ValueError(f"A password needs at least {MIN_PASSWORD} characters.")
     if pw is None and user["role"] != ROOT:
         raise ValueError("a password is needed")
     with _lock:

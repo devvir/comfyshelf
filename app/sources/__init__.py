@@ -24,11 +24,27 @@ ALL: list[Source] = _load()
 BY_ID = {s.id: s for s in ALL}
 
 
+def host_of(url: str) -> str:
+    """The site an https address is at, as the request will reach it ('' when it is not one). Read the way the
+    download reads it: an address made to look like a site's (https://other.example?.civitai.com/) is the other's."""
+    import urllib.parse
+    try:
+        p = urllib.parse.urlsplit(url)
+        return (p.hostname or "").lower() if p.scheme == "https" else ""
+    except ValueError:
+        return ""
+
+
+def at(host: str, site: str) -> bool:
+    """Is host the site, or a part of it (cdn.site)?"""
+    return bool(host) and (host == site or host.endswith("." + site))
+
+
 def token_for(url: str) -> str:
     """The account key to send with a download from url (the settings' key of the source it's from), or ''."""
     from .. import prefs
-    host = url.split("/")[2] if url.count("/") >= 2 else ""
-    s = next((s for s in ALL if s.token and any(host == h or host.endswith("." + h) for h in s.hosts)), None)
+    host = host_of(url)
+    s = next((s for s in ALL if s.token and any(at(host, h) for h in s.hosts)), None)
     return (prefs.get(f"comfy.tokens.{s.token}") or "") if s else ""
 
 

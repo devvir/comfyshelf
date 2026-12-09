@@ -9,12 +9,12 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .. import attributes, comfymeta, db, events, jobqueue, users
+from .. import attributes, comfymeta, db, events, jobqueue, may, users
 from .. import schemas as S
 from ..attributes import DefinitionError, defined, installed, storage
 from .queue import _own as _jobs_here  # the job ids of the request's space (root: all)
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 def _root() -> None:
@@ -220,7 +220,7 @@ class DefineIn(BaseModel):
     max: float | None = None
 
 
-@router.post("/api/attributes", response_model=S.Defined)
+@router.post("/api/attributes", response_model=S.Defined, dependencies=[may.root])
 def define(body: DefineIn):
     """An attribute of one's own (root), on a built-in type: its id."""
     _root()
@@ -240,7 +240,7 @@ class ChangeIn(BaseModel):
     max: float | None = None
 
 
-@router.patch("/api/attributes/{id}", response_model=S.Ok)
+@router.patch("/api/attributes/{id}", response_model=S.Ok, dependencies=[may.root])
 def change(id: str, body: ChangeIn):
     """An attribute of one's own, changed (root): its name, on the prompt or not, its choices, its bounds."""
     _root()
@@ -254,7 +254,7 @@ def change(id: str, body: ChangeIn):
     return {"ok": True}
 
 
-@router.delete("/api/attributes/{id}", response_model=S.Ok)
+@router.delete("/api/attributes/{id}", response_model=S.Ok, dependencies=[may.root])
 def forget(id: str):
     """An attribute root defined, gone with every value given to it."""
     _root()
@@ -270,7 +270,7 @@ class ModuleIn(BaseModel):
     enabled: bool
 
 
-@router.put("/api/attributes/modules/{id}", response_model=S.Ok)
+@router.put("/api/attributes/modules/{id}", response_model=S.Ok, dependencies=[may.root])
 def switch(id: str, body: ModuleIn):
     """A module on or off (root); its attributes go with it, their values stay."""
     _root()
@@ -286,7 +286,7 @@ def switch(id: str, body: ModuleIn):
     return {"ok": True}
 
 
-@router.put("/api/attributes/{id}/enabled", response_model=S.Ok)
+@router.put("/api/attributes/{id}/enabled", response_model=S.Ok, dependencies=[may.root])
 def switch_attribute(id: str, body: ModuleIn):
     """A single attribute on or off for everyone (root), its module staying as it is; its values stay."""
     _root()
@@ -311,7 +311,7 @@ def _installed(data: bytes) -> dict:
     return {"id": id}
 
 
-@router.post("/api/attributes/modules/install", response_model=S.Defined)
+@router.post("/api/attributes/modules/install", response_model=S.Defined, dependencies=[may.root])
 async def install(request: Request):
     """A module from its .zip (the request's body), root's to install: its code runs in the app."""
     _root()
@@ -324,7 +324,7 @@ class FetchIn(BaseModel):
     url: str
 
 
-@router.post("/api/attributes/modules/fetch", response_model=S.Defined)
+@router.post("/api/attributes/modules/fetch", response_model=S.Defined, dependencies=[may.root])
 def fetch(body: FetchIn):
     """A module's .zip fetched from a link root gives (https only), then installed."""
     import urllib.error
@@ -340,7 +340,7 @@ def fetch(body: FetchIn):
     return _installed(data)
 
 
-@router.delete("/api/attributes/modules/{id}", response_model=S.Ok)
+@router.delete("/api/attributes/modules/{id}", response_model=S.Ok, dependencies=[may.root])
 def uninstall(id: str):
     """An installed module, removed (the values given to its attributes stay)."""
     _root()

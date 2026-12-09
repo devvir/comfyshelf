@@ -57,8 +57,6 @@ async def signed_in(request, call_next):
         return JSONResponse({"detail": "Open ComfyShelf at its own address, such as localhost or this machine's IP address."}, status_code=403)
     if not w and not access.open_path(request.url.path):
         return JSONResponse({"detail": "sign in"}, status_code=401)
-    if w and not w.root and request.url.path.startswith("/api/manager") and (request.method != "GET" or request.url.path.endswith("/engine-log")):
-        return JSONResponse({"detail": "The engine and its tools are root's."}, status_code=403)
     token, from_page = users.who.set(w), events.origin.set(request.headers.get("x-client"))
     try:
         return await call_next(request)

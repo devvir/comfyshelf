@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from .. import comfy, context, db, families, shelf, users
+from .. import comfy, context, db, families, may, shelf, users
 from ..explore import mine
 from ..comfymeta import strip_ext
 
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 OTHERS = {"vae": ("VAEs", (("VAELoader", "vae_name"),)),
           "text_encoder": ("Text encoders", (("CLIPLoader", "clip_name"), ("DualCLIPLoader", "clip_name1"), ("CLIPLoaderGGUF", "clip_name"),
                                              ("DualCLIPLoaderGGUF", "clip_name1")))}

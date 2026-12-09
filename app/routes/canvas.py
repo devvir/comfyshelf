@@ -9,12 +9,12 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from .. import canvas, comfy, comfymeta, context, db, jobqueue, users
+from .. import canvas, comfy, comfymeta, context, db, engine_files, jobqueue, may, users
 from .. import graph as graph_mod
 from ..attributes import creation
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 FOLDER = "workflows"  # in the engine's user folder, as ComfyUI keeps them
 
 
@@ -32,9 +32,27 @@ def _defs(fresh: bool = False) -> dict:
 @router.get("/api/canvas/nodes", response_model=S.CanvasNodes)
 def nodes(fresh: bool = False):
     """Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order)."""
-    defs = _defs(fresh)
+    defs = _own_files(_defs(fresh))
     return {"nodes": defs, "widgets": {k: [{x: w[x] for x in ("name", "input", "prompt", "control_of", "default", "page") if x in w}
                                             for w in canvas.widgets(d)] for k, d in defs.items()}}
+
+
+def _own_files(defs: dict) -> dict:
+    """The nodes as the request may see them: a node that loads an uploaded file lists the engine's whole input
+    folder, every space's files; anyone but root gets their own space's only."""
+    w = users.current()
+    if not w or w.root:
+        return defs
+    mine = engine_files.owned(db.connect(), "input", w.profile["id"])
+    out = {}
+    for k, d in defs.items():
+        req = ((d.get("input") or {}).get("required") or {}) if isinstance(d, dict) else {}
+        picks = [n for n, spec in req.items() if isinstance(spec, list) and len(spec) > 1 and isinstance(spec[0], list)
+                 and isinstance(spec[1], dict) and any(spec[1].get(u) for u in canvas.UPLOADS_OF)]
+        if picks:
+            d = {**d, "input": {**d["input"], "required": {**req, **{n: [[x for x in req[n][0] if x in mine], *req[n][1:]] for n in picks}}}}
+        out[k] = d
+    return out
 
 
 @router.get("/api/canvas/workflows", response_model=list[str])
@@ -56,7 +74,7 @@ class SaveIn(BaseModel):
     workflow: dict[str, Any]
 
 
-@router.put("/api/canvas/workflow", response_model=S.Ok)
+@router.put("/api/canvas/workflow", response_model=S.Ok, dependencies=[may.member])
 def workflow_save(body: SaveIn):
     path = body.path.strip().strip("/")
     if not path or ".." in path.split("/"):
@@ -79,7 +97,7 @@ class MoveIn(BaseModel):
     to: str
 
 
-@router.post("/api/canvas/workflow/move", response_model=S.Ok)
+@router.post("/api/canvas/workflow/move", response_model=S.Ok, dependencies=[may.member])
 def workflow_move(body: MoveIn):
     """A saved workflow renamed (or moved into a folder: "portraits/mine"); never over another."""
     src, dest = _name(body.path), _name(body.to)
@@ -89,7 +107,7 @@ def workflow_move(body: MoveIn):
     return {"ok": True}
 
 
-@router.delete("/api/canvas/workflow", response_model=S.Ok)
+@router.delete("/api/canvas/workflow", response_model=S.Ok, dependencies=[may.member])
 def workflow_delete(path: str):
     _comfy(lambda: context.comfy_client.delete_user_file(f"{FOLDER}/{_name(path)}"))
     return {"ok": True}
@@ -181,6 +199,8 @@ def run_state(prompt_id: str):
 @router.get("/api/canvas/view")
 def view(filename: str, type: str = "output", subfolder: str = ""):
     """An image a node made (outputs, temporary previews), from the engine."""
+    if not _may_view(filename, type, subfolder):
+        raise HTTPException(404, "not found")
     q = urllib.parse.urlencode({"filename": filename, "type": type, "subfolder": subfolder})
     code, body, headers = _comfy(lambda: context.comfy_client.get_raw("/view?" + q))
     if code == 404 and type == "output":
@@ -188,6 +208,24 @@ def view(filename: str, type: str = "output", subfolder: str = ""):
     if code != 200:
         raise HTTPException(code, "not found")
     return Response(body, media_type=headers.get("Content-Type", "image/png"), headers={"Cache-Control": "max-age=3600"})
+
+
+def _may_view(filename: str, type: str, subfolder: str) -> bool:
+    """root: any of the engine's files. Others: what their space put there or made (engine_files.py), the outputs under
+    their space's own folder, and what the job running in their space has made so far."""
+    w = users.current()
+    if not w or w.root:
+        return True
+    c, name = db.connect(), engine_files.path(filename, subfolder)
+    if type == "output" and (subfolder.strip("/") + "/").startswith(w.profile["slug"] + "/"):
+        return True
+    if engine_files.owns(c, type, name, w.profile["id"]):
+        return True
+    run = jobqueue.running(c)
+    if run and run["profile"] == w.profile["id"]:
+        made = engine_files.of_outputs((context.monitor.run(run["id"]) or {}).get("outputs") or {})
+        return name in made.get(type, set())
+    return False
 
 
 def _filed(subfolder: str, filename: str) -> FileResponse:
@@ -210,7 +248,11 @@ async def upload(request: Request, name: str):
         raise HTTPException(400, "an empty file")
     safe = name.replace("\\", "/").split("/")[-1].strip() or "upload.png"
     mime = request.headers.get("content-type") or "application/octet-stream"
-    return {"name": _comfy(lambda: context.comfy_client.upload(data, safe, mime, overwrite=False))}
+    stored = _comfy(lambda: context.comfy_client.upload(data, safe, mime, overwrite=False))
+    c = db.connect()
+    engine_files.record(c, "input", [stored], users.profile_id())
+    c.commit()
+    return {"name": stored}
 
 
 # ---------------------------------------------------------------- ComfyUI's workflow templates (the engine has them)
@@ -242,7 +284,7 @@ class TemplateIn(BaseModel):
     workflow: dict
 
 
-@router.post("/api/canvas/templates", response_model=S.Json)
+@router.post("/api/canvas/templates", response_model=S.Json, dependencies=[may.member])
 def template_save(body: TemplateIn):
     """The workflow kept as one of your templates."""
     from .. import templates as local

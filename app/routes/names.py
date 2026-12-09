@@ -4,11 +4,11 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import db, labels, naming, users
+from .. import db, labels, may, naming, users
 
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 class AliasIn(BaseModel):
@@ -103,7 +103,7 @@ def get_aliases():
     return [{"kind": k, "name": n, "alias": al.get((k, n), "")} for k, n in sorted(names, key=lambda kn: (kn[0], kn[1].casefold()))]
 
 
-@router.put("/api/aliases", response_model=S.Ok)
+@router.put("/api/aliases", response_model=S.Ok, dependencies=[may.member])
 def set_alias(body: ModelAliasIn):
     if body.kind not in ("model", "lora", "vae", "text_encoder"):
         raise HTTPException(400, "kind must be model, lora, vae or text_encoder")
@@ -117,7 +117,7 @@ def set_alias(body: ModelAliasIn):
     return {"ok": True}
 
 
-@router.put("/api/notes", response_model=S.Note)
+@router.put("/api/notes", response_model=S.Note, dependencies=[may.member])
 def set_note(body: NoteIn):
     if body.kind not in ("model", "lora", "vae", "text_encoder", "prompt"):
         raise HTTPException(400, "kind must be model, lora, vae, text_encoder or prompt")

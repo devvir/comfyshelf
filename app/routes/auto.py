@@ -5,12 +5,12 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import auto, comfy, context, db
+from .. import auto, comfy, context, db, may
 from ..generate import GenError
 
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 class IdsIn(BaseModel):

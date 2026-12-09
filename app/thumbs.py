@@ -3,6 +3,8 @@ never waits on a full-size decode; the ones the library had before are filled in
 from __future__ import annotations
 
 import logging
+import os
+import threading
 import time
 from pathlib import Path
 
@@ -23,10 +25,15 @@ def make(thumb_dir: Path, image: Path, sha: str) -> Path:
     t = path_of(thumb_dir, sha)
     if not t.exists():
         t.parent.mkdir(parents=True, exist_ok=True)
-        with Image.open(image) as im:
-            im.draft("RGB", (SIZE * 2, SIZE * 2))  # JPEGs decode small; PNGs are read whole
-            im.thumbnail((SIZE, SIZE))
-            im.convert("RGB").save(t, "WEBP", quality=82)
+        tmp = t.with_name(f".{t.name}.{os.getpid()}.{threading.get_ident()}.tmp")  # never a half-written file under the real name: it is cached for a year
+        try:
+            with Image.open(image) as im:
+                im.draft("RGB", (SIZE * 2, SIZE * 2))  # JPEGs decode small; PNGs are read whole
+                im.thumbnail((SIZE, SIZE))
+                im.convert("RGB").save(tmp, "WEBP", quality=82)
+            os.replace(tmp, t)
+        finally:
+            tmp.unlink(missing_ok=True)
     return t
 
 

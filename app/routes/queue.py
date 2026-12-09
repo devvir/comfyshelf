@@ -4,11 +4,11 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import comfy, context, db, jobqueue, queue, users
+from .. import comfy, context, db, jobqueue, may, queue, users
 
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 class MoveIn(BaseModel):
@@ -37,11 +37,7 @@ def _run(fn):
 
 def _own(ids: list[str]) -> list[str]:
     """These job ids, as far as they are in the request's space (root: all of them)."""
-    w = users.current()
-    if not w or w.root or not ids:
-        return ids
-    q = ",".join("?" * len(ids))
-    return [r[0] for r in db.connect().execute(f"SELECT id FROM queue WHERE profile = ? AND id IN ({q})", [w.profile["id"], *ids])]
+    return users.own_jobs(db.connect(), ids)
 
 
 def _root_only() -> None:
@@ -65,14 +61,14 @@ class PausedIn(BaseModel):
     paused: bool
 
 
-@router.put("/api/queue/paused", response_model=S.Paused)
+@router.put("/api/queue/paused", response_model=S.Paused, dependencies=[may.root])
 def paused(body: PausedIn):
     """Pause (after the running job) or resume the queue."""
     _root_only()
     return _run(lambda: {"paused": queue.set_paused(db.connect(), context.comfy_client, body.paused)})
 
 
-@router.post("/api/queue/stop", response_model=S.Stopped)
+@router.post("/api/queue/stop", response_model=S.Stopped, dependencies=[may.member])
 def stop():
     """Pause now: the running job stops and goes back to the top of the queue."""
     w, run = users.current(), jobqueue.running(db.connect())
@@ -81,7 +77,7 @@ def stop():
     return _run(lambda: queue.stop(db.connect(), context.comfy_client))
 
 
-@router.post("/api/queue/clear", response_model=S.Cleared)
+@router.post("/api/queue/clear", response_model=S.Cleared, dependencies=[may.root])
 def clear():
     """Every waiting job cancelled (the running one goes on)."""
     _root_only()

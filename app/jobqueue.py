@@ -61,7 +61,7 @@ def in_space(graph: dict, slug: str) -> dict:
     files go is ComfyShelf's to decide, and a file says which output node made it (labels.sent_with)."""
     out = {}
     for k, n in graph.items():
-        if isinstance(n, dict) and isinstance(n.get("inputs", {}).get("filename_prefix"), str):
+        if isinstance(n, dict) and "filename_prefix" in (n.get("inputs") or {}):  # a text, or a link to another node's: ours either way
             n = {**n, "inputs": {**n["inputs"], "filename_prefix": f"{slug}/cs-{mark(k)}"}}
         out[k] = n
     return out

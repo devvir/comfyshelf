@@ -90,7 +90,12 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
                 c.execute("UPDATE images SET missing=0 WHERE id=?", (row["id"],))
             stats["unchanged"] += 1
             continue
-        sha = sha256_file(p)
+        try:
+            sha = sha256_file(p)
+        except OSError as e:  # one file that cannot be read: said, and the scan goes on
+            log(f"scan: {p} cannot be read ({e.strerror or e})")
+            stats["errors"] += 1
+            continue
         now = time.time()
         if row:  # same path, different content: the file was overwritten
             if row["sha256"] == sha:
@@ -121,7 +126,14 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             told.add("image.arrived", src["profile"], id=cur.lastrowid, sha=sha, prompt_hash=src.get("prompt_hash"), gen_sig=src.get("gen_sig"))
             stats["copies"] += 1
         else:
+            # the slow part (reading the file, its thumbnail) first, with nothing written yet: the database is
+            # locked only for the few rows below, so the queue, ratings and labels never wait on a scan
             meta, graph_json, w, h, err, sig = parse_file(p)
+            if thumb_dir:
+                try:
+                    thumbs.make(thumb_dir, p, sha)
+                except Exception:  # a broken file: the page shows what it can
+                    pass
             vals = db.meta_values(meta)
             vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=sp, missing=0, width=w, height=h,
                         made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=space(p))
@@ -131,16 +143,12 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             db.remember_prompt(c, meta, vals["profile"])
             creation.arrived(c, sha, vals.get("prompt_hash"), sig, vals["profile"], labels.sent_with(p))
             creation.computed(c, sha, vals.get("prompt_hash"), vals["profile"], {**vals, "meta": meta})
-            if thumb_dir:
-                try:
-                    thumbs.make(thumb_dir, p, sha)
-                except Exception:  # a broken file: the page shows what it can
-                    pass
             stats["new"] += 1
             if err:
                 stats["errors"] += 1
-        if i % 200 == 0:
+        if c.in_transaction:  # each file's rows kept at once: the next file is read with the database free
             c.commit()
+        if i % 50 == 0:
             told.flush()
     # files that disappeared (only those under the scanned roots)
     root_strs = [str(r).rstrip("/") + "/" for r in roots]
@@ -150,11 +158,14 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             c.execute("UPDATE images SET missing=1 WHERE id=?", (r["id"],))
             gone_ids.setdefault(r["profile"], []).append(r["id"])
             stats["missing"] += 1
+            if stats["missing"] % 100 == 0:  # a whole folder gone: in short steps, not one long lock
+                c.commit()
     for profile, ids in gone_ids.items():
         told.add("image.gone", profile, ids=ids, how="missing")
     c.commit()
     told.flush()
     if not quick:
+        db.tune(c)
         stats["adopted"] = sum(adopt_trash(c, root / ".trash") for root in roots)
         c.execute("DELETE FROM settings WHERE key = 'thumbs_before'")  # the thumbnail backfill walks the library again (what changed outside)
         c.commit()
@@ -180,10 +191,13 @@ def adopt_trash(c, trash: Path) -> int:
                 continue
             try:
                 st = p.stat()
+                sha = sha256_file(p)
+            except OSError:  # gone since listed, or not readable: left where it is
+                continue
+            try:
                 when = time.mktime(time.strptime(p.parent.name, "%Y%m%d-%H%M%S")) if p.parent != trash else st.st_mtime
-            except (OSError, ValueError):
+            except ValueError:
                 when = st.st_mtime
-            sha = sha256_file(p)
             meta, graph_json, w, h, err, sig = parse_file(p)
             vals = db.meta_values(meta)
             vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(p), missing=2, trashed=when, width=w, height=h,
@@ -191,6 +205,6 @@ def adopt_trash(c, trash: Path) -> int:
             cols = ",".join(vals)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
             db.remember_prompt(c, meta, 0)
+            c.commit()
             n += 1
-    c.commit()
     return n

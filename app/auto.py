@@ -13,7 +13,7 @@ import logging
 import math
 import time
 
-from . import comfy, db, enhance, generate, jobqueue, prefs, queue, scores
+from . import comfy, db, enhance, generate, jobqueue, prefs, queue, scores, users
 from .generate import GenError
 
 log = logging.getLogger("comfyshelf.auto")
@@ -139,11 +139,24 @@ def send(c, ids: list[int], client: comfy.Client, by_hand: bool = False) -> dict
         c.commit()
         return {"sent": 0}
     out = {"sent": 0}
-    for i in range(0, len(ids), generate.MAX_JOBS):
-        chunk = ids[i:i + generate.MAX_JOBS]
+    chunks: list[tuple[int | None, list[int]]] = []
+    if by_hand:  # asked for in a request: in that request's space
+        chunks = [(None, ids[i:i + generate.MAX_JOBS]) for i in range(0, len(ids), generate.MAX_JOBS)]
+    else:  # on its own: each image enhanced in the space it is in
+        spaces: dict[int, list[int]] = {}
+        for i in range(0, len(ids), 900):
+            part = ids[i:i + 900]
+            for r in c.execute(f"SELECT id, profile FROM images WHERE id IN ({','.join('?' * len(part))})", part):
+                spaces.setdefault(r["profile"], []).append(r["id"])
+        chunks = [(p, of[i:i + generate.MAX_JOBS]) for p, of in spaces.items() for i in range(0, len(of), generate.MAX_JOBS)]
+    for space, chunk in chunks:
         try:
-            r = enhance.submit(c, chunk, order, {"front": prefs.now().auto.steps.front}, client, which="auto")
-        except (GenError, comfy.ComfyError) as e:  # ComfyUI lacks a node, or is away: try again later
+            if space is None:
+                r = enhance.submit(c, chunk, order, {"front": prefs.now().auto.steps.front}, client, which="auto")
+            else:
+                with users.acting(c, space):
+                    r = enhance.submit(c, chunk, order, {"front": prefs.now().auto.steps.front}, client, which="auto")
+        except (GenError, comfy.ComfyError, PermissionError) as e:  # ComfyUI lacks a node or is away, or the space is at its limit: try again later
             for iid in chunk:
                 _set(c, iid, "waiting" if not by_hand else "error", str(e))
             c.commit()

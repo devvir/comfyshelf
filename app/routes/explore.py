@@ -8,10 +8,10 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
-from .. import explore, manager, prefs, sources, users
+from .. import explore, manager, may, prefs, sources, users
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 def _allowed() -> bool:
@@ -241,12 +241,14 @@ def download(body: DownloadIn):
 @router.get("/api/explore/downloads", response_model=list[S.ModelDownload])
 def downloads():
     _may()
-    return [manager.shown(d) for d in sorted(manager.downloads.values(), key=lambda d: -d.started)]
+    return [manager.shown(d) for d in manager.downloads_of()]
 
 
 @router.delete("/api/explore/downloads/{did}", response_model=S.Ok)
 def cancel(did: str):
     _may()
+    if did not in {d.id for d in manager.downloads_of()}:
+        raise HTTPException(404, "There is no such download.")
     try:
         manager.cancel_download(did)
     except manager.ManagerError as e:

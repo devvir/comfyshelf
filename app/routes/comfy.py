@@ -10,11 +10,11 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from ..attributes import creation
-from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, shelf, users
+from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, may, shelf, users
 
 from .. import schemas as S
 
-router = APIRouter()
+router = APIRouter(dependencies=[may.anyone])
 
 
 class GenIn(BaseModel):
@@ -39,12 +39,22 @@ class GenIn(BaseModel):
     tags: list[str] | None = None
 
 
+def _seen(c, body: GenIn) -> dict:
+    """The request as the planner gets it, with the jobs of other spaces left out of a batch."""
+    req = body.model_dump()
+    if body.task_ids:
+        req["task_ids"] = users.own_jobs(c, body.task_ids)
+    return req
+
+
 class TaskIn(BaseModel):
     prompt_id: str
 
 
 def _template(c, image=None, prompt=None, task=None, blank=False):
     if task:
+        if not users.sees_job(c, task):  # another space's job: as if not there
+            raise generate.GenError("That job is no longer in the queue.")
         return generate.task_row(c, task)
     if blank and image is None and not prompt:
         return generate.blank_row(context.comfy_client)
@@ -79,13 +89,13 @@ def workflows_overview():
     return _errors(lambda: shelf.overview(db.connect(), context.comfy_client, context.shelf))
 
 
-@router.put("/api/workflows/file", response_model=S.Ok)
+@router.put("/api/workflows/file", response_model=S.Ok, dependencies=[may.root])
 def workflow_file(body: FileIn):
     """A workflow should use this file of yours (written into the workflow file)."""
     return _errors(lambda: (shelf.fix_file(context.shelf, body.family, body.name, body.node, body.key, body.use), {"ok": True})[1])
 
 
-@router.put("/api/workflows/lora", response_model=S.Ok)
+@router.put("/api/workflows/lora", response_model=S.Ok, dependencies=[may.root])
 def lora_file(body: LoraFileIn):
     """A family's optional LoRA is this file of yours."""
     shelf.set_lora_file(db.connect(), body.wanted, body.use)
@@ -108,13 +118,13 @@ def workflow_files():
     return shelf.user_workflows(context.shelf)
 
 
-@router.put("/api/workflows/shelve", response_model=S.Shelved)
+@router.put("/api/workflows/shelve", response_model=S.Shelved, dependencies=[may.root])
 def shelve(body: ShelveIn):
     """Copy an opened workflow into the shelf, as one of its family's workflows."""
     return _errors(lambda: {"name": shelf.add_to_shelf(context.shelf, body.path, body.family)})
 
 
-@router.put("/api/models/family", response_model=S.Ok)
+@router.put("/api/models/family", response_model=S.Ok, dependencies=[may.root])
 def model_family(body: FamilyIn):
     """Say which family a model or LoRA file is (or that it's not a model)."""
     shelf.set_family(db.connect(), body.file, body.family)
@@ -132,7 +142,7 @@ def comfy_task(prompt_id: str):
     """A ComfyUI task's settings and prompts (the side panel's view of the running task)."""
     def run():
         c = db.connect()
-        g = jobqueue.graph_of(c, prompt_id)
+        g = jobqueue.graph_of(c, prompt_id) if users.sees_job(c, prompt_id) else None  # another space's job: as if not there
         if not g:
             raise generate.GenError("That job is no longer in the queue.")
         m = comfymeta.parse_graph(g)
@@ -161,7 +171,7 @@ def gen_plan(body: GenIn):
     def run():
         c = db.connect()
         if body.image_ids or body.task_ids:
-            p = generate.plan_many(c, body.model_dump(), context.comfy_client, context.shelf)
+            p = generate.plan_many(c, _seen(c, body), context.comfy_client, context.shelf)
             return {"send": p["send"], "seeds": [], "exist": p["exist"], "exist_seeds": [], "queued": p["queued"], "edits": [],
                     "images": len(p["plans"]), "failed": p["failed"], "reasons": p["reasons"]}
         p = generate.plan(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
@@ -174,7 +184,7 @@ def gen_plan(body: GenIn):
 def gen_common(body: GenIn):
     """What a batch's images have in common (each field's value, or None where they differ), as they would be with
     the model and workflow given for all."""
-    return _errors(lambda: generate.common(db.connect(), body.model_dump(), context.comfy_client, context.shelf))
+    return _errors(lambda: generate.common(db.connect(), _seen(db.connect(), body), context.comfy_client, context.shelf))
 
 
 @router.post("/api/gen/submit", response_model=S.GenResult)
@@ -182,7 +192,7 @@ def gen_submit(body: GenIn):
     def run():
         c = db.connect()
         if body.image_ids or body.task_ids:
-            r = generate.submit_many(c, body.model_dump(), context.comfy_client, context.shelf)
+            r = generate.submit_many(c, _seen(c, body), context.comfy_client, context.shelf)
         else:
             r = generate.submit(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
         given = creation.clean({**{k: v for k, v in (("collection", body.collection), ("tags", body.tags)) if v is not None}, **(body.attributes or {})})
@@ -256,6 +266,8 @@ def comfy_preview(request: Request):
     if now and not users.sees_job(db.connect(), now):
         return Response(status_code=204, headers={"x-refresh-ms": "2000", "Cache-Control": "no-store"})
     code, body, mime, etag, refresh, job = _errors(lambda: live.preview(context.comfy_client, context.monitor))
+    if code == 200 and not users.sees_job(db.connect(), job):  # the last job's frame, kept while idle: its space's only
+        return Response(status_code=204, headers={"x-refresh-ms": "2000", "Cache-Control": "no-store"})
     h = {"x-refresh-ms": str(refresh), "Cache-Control": "no-store", **({"x-job": job} if job else {})}  # whose frame it is
     if code == 204:
         return Response(status_code=204, headers=h)

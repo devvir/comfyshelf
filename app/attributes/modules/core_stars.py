@@ -88,6 +88,7 @@ MODULE = Module("core_stars", "Stars", builtin=True, attributes=(
               hooks=Hooks(where=_where, facet=listed(), values=searched(_values), axis=lambda a: _sql().stars_sql(),
                           order=lambda a, f: f"{_sql().stars_sql(f.extra.get('starsby', ''))} DESC, made_at DESC, id DESC",
                           params=(Param("starsby"),), counts=_counts(),
-                          tables={"scores": ("I.sha256 = {r}.sha256", ("sha256", "model", "aesthetic")), "attribute_values": ("I.sha256 = {r}.target AND I.profile = {r}.profile AND {r}.attr = 'stars' AND {r}.kind = 'image'",
+                          tables={"scores": ("I.id IN (SELECT id FROM images WHERE sha256 = {r}.sha256)", ("sha256", "model", "aesthetic")),
+                                  "attribute_values": ("I.id IN (SELECT id FROM images WHERE sha256 = {r}.target) AND I.profile = {r}.profile AND {r}.attr = 'stars' AND {r}.kind = 'image'",
                                                                                                               ("profile", "attr", "kind", "target", "value"))})),
 ))
