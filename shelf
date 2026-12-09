@@ -174,8 +174,9 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
   say "The engine will use $(describe "$hw")$( [ "$hw" = cpu ] || echo ' (the first build downloads a few GB)')."
 }
 
-setenv() {  # KEY VALUE: set in .env (added if missing)
-  if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else printf '%s=%s\n' "$1" "$2" >> .env; fi
+setenv() {  # KEY VALUE: set in .env (added if missing). The value is written as is, never read as a command or a pattern
+  local kept; kept=$(grep -v "^$1=" .env || true)
+  { [ -n "$kept" ] && printf '%s\n' "$kept"; printf '%s=%s\n' "$1" "$2"; } > .env.new && cat .env.new > .env && rm -f .env.new
 }
 
 built() {  # what the engine was built from: what the Manager compares your changes with

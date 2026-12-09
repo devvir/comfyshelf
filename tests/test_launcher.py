@@ -297,3 +297,38 @@ def test_dev_mode_holds_for_later_commands(project):
     go("-d")
     go("remote", "off")
     assert "compose.dev.yml" not in last("--no-deps web")
+
+
+def test_the_builder_answers_the_app_only(monkeypatch, tmp_path):
+    """The builder (Docker, the host's folders) refuses a request a web page made, or one sent to another name of
+    its address (DNS rebinding); the app's own requests go through. And .env takes a value as is: a folder name is
+    never read as a command."""
+    import http.client
+    import importlib.util
+    import threading
+    from http.server import ThreadingHTTPServer
+    monkeypatch.setenv("ENGINE_CONFIG", str(tmp_path / "cfg"))
+    spec = importlib.util.spec_from_file_location("builder", ROOT / "builder" / "builder.py")
+    b = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(b)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), b.Handler)
+    b.LOCAL_HOSTS.add(f"127.0.0.1:{srv.server_port}")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        def send(method, path, headers, body=None):
+            h = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=5)
+            h.request(method, path, body=body, headers=headers)
+            r = h.getresponse()
+            return r.status
+        page = {"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site", "Content-Type": "text/plain"}
+        assert send("POST", "/remote", page, '{"on": true}') == 403
+        assert send("POST", "/build", {"Host": f"evil.example:{srv.server_port}"}) == 403  # rebinding
+        assert send("GET", "/import/find", {"Sec-Fetch-Site": "same-site"}) == 403
+        assert send("POST", "/engine/nope", {}) == 404  # the app's: no Origin, to 127.0.0.1
+    finally:
+        srv.shutdown()
+    fn = subprocess.run(["sed", "-n", "/^setenv()/,/^}/p", str(ROOT / "shelf")], capture_output=True, text=True, check=True).stdout
+    (tmp_path / ".env").write_text("A=1\nIMPORTED=/old\n")
+    bad = "/x|;1e touch " + str(tmp_path / "pwned") + ";#"
+    subprocess.run(["bash", "-c", fn + f'\nsetenv IMPORTED "$1"', "_", bad], cwd=tmp_path, check=True)
+    assert not (tmp_path / "pwned").exists() and f"IMPORTED={bad}" in (tmp_path / ".env").read_text().splitlines()

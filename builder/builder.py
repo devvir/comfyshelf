@@ -183,7 +183,17 @@ def bring_in(folder: str) -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
+LOCAL_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}", f"[::1]:{PORT}"}
+
+
 class Handler(BaseHTTPRequestHandler):
+    def _from_a_page(self) -> bool:
+        """A request a web page made (any site, in a browser on this machine), or one sent to another name of this
+        address (DNS rebinding): refused. Only the API and ./shelf talk to the builder, and they send neither an
+        Origin nor a browser's Sec-Fetch-Site, to 127.0.0.1."""
+        site = self.headers.get("sec-fetch-site")
+        return bool(self.headers.get("origin")) or (site is not None and site != "none") or (self.headers.get("host") or "") not in LOCAL_HOSTS
+
     def _json(self, code: int, body: dict) -> None:
         data = json.dumps(body).encode()
         self.send_response(code)
@@ -193,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self._from_a_page():
+            return self._json(403, {"error": "Only the app talks to the builder."})
         url = urlsplit(self.path)
         if url.path == "/import/find":
             p = subprocess.run(on_host("import", "--find"), capture_output=True, text=True, timeout=300, env=ENV)
@@ -221,6 +233,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(202, {"started": True})
 
     def do_POST(self):
+        if self._from_a_page():
+            return self._json(403, {"error": "Only the app talks to the builder."})
         if self.path == "/build":
             return self._start("build", build)
         if self.path.startswith("/engine/"):

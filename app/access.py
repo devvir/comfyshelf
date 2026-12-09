@@ -133,6 +133,26 @@ def reachable(ip: str) -> bool:
     return from_here(ip)
 
 
+def known_host(host: str) -> bool:
+    """An address the app is opened at: an IP address, localhost, this machine's name, a tailnet name, or one listed
+    in SHELF_HOSTS (comma-separated). Any other name could be a site's own name pointed at this machine (DNS
+    rebinding): a page of that site would be "same-origin" here."""
+    import socket
+    from urllib.parse import urlsplit
+    name = (urlsplit("//" + host).hostname or "").lower().rstrip(".")
+    if not name:
+        return False
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        pass
+    me = socket.gethostname().lower()
+    extra = {h.strip().lower() for h in os.environ.get("SHELF_HOSTS", "").split(",") if h.strip()}
+    return (name in extra or name == "localhost" or name.endswith(".localhost") or name.endswith(".ts.net")
+            or name == me or name.split(".")[0] == me and name.endswith((".local", ".lan", ".home", ".internal")))
+
+
 def resolve(token: str | None) -> users.Who | None:
     """Who a request is from: its session, or root signed in by default when root has no password."""
     w = users.resolve(token)

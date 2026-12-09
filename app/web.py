@@ -4,7 +4,6 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 from . import auto, context, db, events, jobqueue, jobs, notify, prefs, scores, thumbs, workers
 from . import routes
@@ -26,8 +25,18 @@ async def lifespan(_app):
 
 prefs.on(("gallery.scores.on", "gallery.scores.threads"), lambda _: workers.get("scores").restart())
 app = FastAPI(title="ComfyShelf", lifespan=lifespan)
-# ComfyUI's page downloads what's dragged from here onto its canvas (an image, a job's workflow)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
+@app.middleware("http")
+async def engine_page_reads(request, call_next):
+    """ComfyUI's page (this machine, another port) downloads what is dragged from here onto its canvas: an image, a
+    job's workflow. Only that page may read across: no other site gets Access-Control-Allow-Origin."""
+    from urllib.parse import urlsplit
+    r = await call_next(request)
+    origin = request.headers.get("origin") or ""
+    here = urlsplit("//" + (request.headers.get("x-forwarded-host") or request.headers.get("host") or "")).hostname
+    if request.method == "GET" and origin and here and urlsplit(origin).hostname == here:
+        r.headers["Access-Control-Allow-Origin"] = origin
+        r.headers["Vary"] = "Origin"
+    return r
 
 
 @app.middleware("http")
@@ -40,7 +49,11 @@ async def signed_in(request, call_next):
         return JSONResponse({"detail": "ComfyShelf is not open to this network"}, status_code=403)
     if access.from_elsewhere(request.method, request.headers):
         return JSONResponse({"detail": "Another site cannot make changes here."}, status_code=403)
-    w = access.resolve(request.cookies.get(access.COOKIE))
+    token = request.cookies.get(access.COOKIE)
+    w = access.resolve(token)
+    if w and not token and not access.known_host(request.headers.get("x-forwarded-host") or request.headers.get("host") or ""):
+        # root signed in by default (no password), asked for by another name: a site's own, maybe (DNS rebinding)
+        return JSONResponse({"detail": "Open ComfyShelf at its own address, such as localhost or this machine's IP address."}, status_code=403)
     if not w and not access.open_path(request.url.path):
         return JSONResponse({"detail": "sign in"}, status_code=401)
     if w and not w.root and request.url.path.startswith("/api/manager") and (request.method != "GET" or request.url.path.endswith("/engine-log")):

@@ -1661,6 +1661,13 @@ def test_modules_installed_by_root():
         # a page of another site cannot install one, nor send one as plain text
         evil = c.post("/api/attributes/modules/install", content=_module_zip("portrait"), headers={"content-type": "text/plain", "origin": "https://evil.example"})
         assert evil.status_code == 403
+        # nor by pointing its own name at this machine (DNS rebinding): root's no-password sign-in is not given there
+        rebound = {"host": "evil.example:8865", "x-forwarded-host": "evil.example:8865", "origin": "http://evil.example:8865", "sec-fetch-site": "same-origin"}
+        assert c.post("/api/attributes/modules/install", content=_module_zip("portrait"), headers={**rebound, "content-type": "application/zip"}).status_code == 403
+        assert c.get("/api/users", headers=rebound).status_code == 403
+        # another site cannot read either; ComfyUI's page (this machine, another port) can, to take what is dragged onto it
+        assert "access-control-allow-origin" not in c.get("/api/images", headers={"origin": "https://evil.example"}).headers
+        assert c.get("/api/images", headers={"origin": "http://testserver:8188"}).headers["access-control-allow-origin"] == "http://testserver:8188"
         assert c.post("/api/attributes/modules/install", content=_module_zip("portrait"), headers={"content-type": "text/plain"}).status_code == 415
         o = c.get("/api/attributes").json()
         mods = {m["id"]: m for m in o["modules"]}
