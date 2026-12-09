@@ -86,7 +86,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 | File | Holds |
 |---|---|
-| `app/routes/` | One FastAPI router per area; what each answers is declared in `app/schemas.py`, and the frontend's types are generated from it: after changing a route or a schema, `npm run api` in `web/` regenerates `web/src/api/schema.d.ts`, then `tsc` shows what the page must follow |
+| `app/routes/` | One FastAPI router per area; what each answers is declared in `app/schemas/` (one file per area), and the frontend's types are generated from it: after changing a route or a schema, `npm run api` in `web/` regenerates `web/src/api/schema.d.ts`, then `tsc` shows what the page must follow |
 | `app/db.py` | The schema; a change to it is a new numbered migration at the end of `MIGRATIONS` |
 | `app/prefs.py` | The settings: typed models, a page, a section and a field each; the settings window is drawn from them |
 | `app/workers.py` | Everything that runs in the background, started and stopped with the server; the scorer as its own process; `/api/workers` says how each is doing |

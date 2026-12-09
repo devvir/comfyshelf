@@ -1,4 +1,4 @@
-"""The API's description (OpenAPI), from the routes and app/schemas.py: python -m app.openapi FILE.
+"""The API's description (OpenAPI), from the routes and app/schemas/: python -m app.openapi FILE.
 The frontend's types are generated from it (web: npm run api); tests/test_contract.py checks it's current."""
 from __future__ import annotations
 

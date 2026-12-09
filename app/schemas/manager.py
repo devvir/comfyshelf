@@ -1,0 +1,185 @@
+"""The API's answers: the Manager."""
+from __future__ import annotations
+
+from pydantic import BaseModel
+
+from ._base import Out
+
+
+class EnginePack(Out):
+    url: str
+    commit: str
+    dir: str
+    notes: list[str]
+    loaded: bool  # the running engine has nodes from it
+
+
+class Pending(Out):
+    known: bool                       # what the engine was built from is known
+    comfyui: list[str | None] | None  # [built, set] when they differ
+    added: list[str]
+    removed: list[str]
+    changed: list[str]
+
+
+class Running(Out):
+    up: bool
+    version: str | None
+    dirs: list[str]
+
+
+class EngineState(Out):
+    comfyui: str | None
+    packs: list[EnginePack]
+    pending: Pending
+    running: Running
+    local: list[str] = []  # your own packs: folders in custom_nodes/ (built in at the next build)
+
+
+class CatalogPack(Out):
+    url: str
+    title: str
+    author: str
+    description: str
+    added: bool
+
+
+class PackRef(Out):
+    url: str
+    title: str
+    stars: int = 0
+
+
+class BuildState(Out):
+    running: bool
+    ok: bool | None
+    started: float | None
+    finished: float | None
+    step: str | None
+    task: str | None = None
+    log: list[str]
+
+
+class ProfileOut(Out):
+    id: int
+    name: str
+    own: bool                # a user's own space (the signed-in user's, or, for root, someone's)
+    owner: str | None        # whose, when a user's own
+    users: list[str] = []    # who may use it, when shared (root sees this)
+
+
+class UserOut(Out):
+    id: int
+    name: str
+    role: str                # root | user | guest
+    disabled: bool
+    must_set: bool           # still on the password root gave them
+    can_download: bool = False  # may download models (root always, the guest never)
+    profiles: list[str]      # the shared spaces given to them
+
+
+class Access(Out):
+    protected: bool          # root has a password: the page asks who you are
+    signed_in: bool          # this browser may use the page
+    asked: bool              # the first visit asked whether to set one
+    level: str               # local | lan | everywhere
+    guest: bool              # the guest may sign in (on, and the page open to everywhere)
+    user: UserOut | None     # who is signed in
+    profile: ProfileOut | None  # the space they are in
+    profiles: list[ProfileOut]  # the spaces they may switch to (one: no switching shown)
+    can_add: bool            # may put images in this space (not root in another user's own)
+
+
+class Reach(Out):
+    level: str               # local | lan | everywhere
+    address: str | None      # how other devices reach the page, when they may (this machine's name)
+    applying: bool           # the page's address is being changed
+    public: str | None = None  # the page's address from outside, when a tunnel to it runs on this machine (ngrok)
+    port: str = "8865"       # the page's port (for a tunnel or a router to point at)
+
+
+class NewUser(Out):
+    user: UserOut
+    password: str            # the one-time password root gives them; shown once
+
+
+class QueueCheck(Out):
+    comfyui: int          # jobs waiting in that ComfyUI's own queue
+    manager: bool         # it has the Queue Manager extension
+    manager_pending: int  # jobs the Queue Manager holds
+    running: bool
+
+
+class QueueImport(Out):
+    running: bool
+    done: int
+    total: int
+    added: int
+    skipped: int
+    failed: int          # refused by the engine
+    lacking: int         # need node types the engine lacks (not sent)
+    reasons: dict[str, int]  # why the engine refused jobs: how many each
+    missing: dict[str, int]  # node types the engine lacks: how many jobs need each (those weren't sent)
+    error: str | None
+    waiting: bool = False      # the engine is starting: waited for
+    url: str | None = None     # where the jobs come from (the page continues after a reload)
+    source: str | None = None  # comfyui or manager
+
+
+class ImportOffer(Out):
+    offer: bool          # ask whether to bring one in
+    folders: list[str]   # the installs found (a running one first)
+
+
+class ImportCheck(Out):
+    comfyui: bool
+    models: str  # link (the same disk: no space used twice), copy (another disk), none
+    models_size: str | None = None
+    models_files: int | None = None
+    images: str
+    images_size: str | None = None
+    images_files: int | None = None
+    free: str | None = None
+    workflows: int = 0
+    packs: int = 0
+    done: bool = False  # this install was brought in already
+
+
+class ImportIn(BaseModel):
+    folder: str
+
+
+class CatalogModel(Out):
+    name: str
+    type: str
+    base: str
+    filename: str
+    url: str
+    size: str
+    description: str
+    folder: str
+    source: str = ""
+    page: str = ""
+    downloads: int = 0
+
+
+class ModelSearch(Out):
+    found: list[CatalogModel]
+    failed: dict[str, str]  # a source that couldn't answer: why
+    labels: dict[str, str]  # each source's name
+
+
+class ModelDownload(Out):
+    id: str
+    url: str
+    folder: str
+    filename: str
+    total: int
+    done: int
+    state: str
+    error: str | None
+    started: float
+
+
+class EngineLog(Out):
+    text: str

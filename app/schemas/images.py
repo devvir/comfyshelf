@@ -1,0 +1,120 @@
+"""The API's answers: images."""
+from __future__ import annotations
+
+from typing import Any
+
+from ._base import Out
+
+
+class Lora(Out):
+    name: str
+    alias: str | None = None
+    strength: float | None = None
+
+
+class AttrValue(Out):
+    value: Any
+    own: bool = False             # its own, over its prompt's (an attribute set on the prompt)
+
+
+class Card(Out):
+    """An image as the gallery lists it."""
+    trashed: float | None = None  # when it was deleted (in the trash)
+    attrs: dict[str, AttrValue] = {}  # the values of attributes people give (app/attributes), by attribute id
+    id: int
+    v: str
+    thumb: str
+    file: str
+    path: str
+    width: int | None
+    height: int | None
+    model: str | None
+    model_alias: str | None
+    loras: list[Lora]
+    seed: int | None
+    steps: int | None
+    cfg: float | None
+    sampler: str | None
+    scheduler: str | None
+    prompt_hash: str | None
+    prompt_alias: str | None
+    has_meta: int
+    parse_error: str | None
+    stars: int
+    auto: int | None
+    auto_state: str | None
+    family: str | None
+    family_label: str | None
+    collection: str = "default"  # where it lives (its own, else its prompt's)
+    tags: list[str] = []         # its own, else its prompt's
+    own_collection: bool = False
+    own_tags: bool = False
+    making: str | None = None    # being made: its job's id (no file yet)
+
+
+class LabelCount(Out):
+    name: str
+    n: int
+    last: float | None = None
+
+
+class Labels(Out):
+    tags: list[LabelCount]         # newest use first
+    collections: list[LabelCount]
+
+
+class ImageDetail(Card):
+    """One image with everything (the side panel)."""
+    positive: str | None
+    positive_g: str | None
+    positive_l: str | None
+    negative: str | None
+    sha256: str
+    size: int
+    full_path: str
+    denoise: float | None
+    made_at: float | None
+    aesthetic: float | None
+    match: float | None
+    auto_reason: str | None
+    graph_nodes: int
+    guidance: float | None = None
+    shift: float | None = None
+    target: str | None = None
+
+
+class ImagesPage(Out):
+    total: int
+    items: list[Card]
+
+
+class ImagesStill(Out):
+    items: list[Card]        # the cards asked for, as they are now
+    out: list[int]           # those no longer matching the filters
+
+
+class ImageIds(Out):
+    ids: list[int]
+    usable: int
+
+
+class Rated(Out):
+    rated: int
+    stars: int
+
+
+class Deleted(Out):
+    trashed: int
+    already_gone: int
+    changed: int
+    read_only: int  # in a read-only folder (images made before): kept
+    trash: str
+
+
+class Restored(Out):
+    restored: int
+    gone: int  # the file was no longer in the trash: forgotten
+
+
+class Destroyed(Out):
+    destroyed: int

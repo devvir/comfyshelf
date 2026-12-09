@@ -1,0 +1,105 @@
+"""The API's answers: New task."""
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from ._base import Out
+from .tasks import ComfyConn
+
+
+class GenSetting(Out):
+    key: str
+    label: str
+    type: Literal["select", "int", "float"]
+    value: Any
+    options: list[str] | None = None
+
+
+class GenLora(Out):
+    key: str
+    label: str
+    on: bool
+    file: str | None
+
+
+class ModelFileChoice(Out):
+    file: str
+    label: str
+
+
+class ModelGroup(Out):
+    key: str
+    family: str
+    label: str
+    files: list[ModelFileChoice]
+
+
+class WorkflowChoice(Out):
+    name: str
+    error: str | None
+
+
+class MissingFile(Out):
+    file: str
+    kind: str | None = None
+    url: str | None = None
+    folder: str | None = None
+
+
+class GenPrompt(Out):
+    kind: Literal["gl", "text"]
+    editable: bool
+    negative_used: bool
+    positive: str
+    g: str
+    l: str
+    negative: str
+    hash: str
+
+
+class GenTemplate(Out):
+    image_id: int | None
+    thumb: str | None
+    task_id: str | None
+    source_family: str
+    family: str
+    family_label: str
+    model: str
+    models: list[ModelGroup]
+    workflow: str
+    workflows: list[WorkflowChoice]
+    missing: list[MissingFile]
+    problem: str | None
+    warning: str | None
+    prompt: GenPrompt
+    size: list[int]  # width, height
+    resizable: bool
+    settings: list[GenSetting]
+    loras: list[GenLora]
+    seed: int | None
+    seedable: bool
+    comfy: ComfyConn
+    attributes: dict[str, Any] = {}  # what its new images take from it, by attribute id (unless changed)
+
+
+class GenPlan(Out):
+    send: int
+    seeds: list[int]
+    exist: int
+    exist_seeds: list[int]
+    queued: int
+    edits: list[str]
+    images: int | None = None
+    failed: int | None = None
+    reasons: list[str] | None = None
+
+
+class GenResult(Out):
+    sent: int
+    skipped_existing: int
+    skipped_queued: int
+    not_sent: int
+    prompt_ids: list[str]
+    error: str | None
+    failed: int | None = None
+    reasons: list[str] | None = None

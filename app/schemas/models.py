@@ -1,0 +1,138 @@
+"""The API's answers: models, workflows, names."""
+from __future__ import annotations
+
+from ._base import Out
+
+
+class ModelFile(Out):
+    file: str
+    short: str
+    alias: str
+    note: str
+    kind: str | None = None
+    loader: str | None = None
+    family: str | None = None
+    source: str | None = None
+    images: int | None = None
+    used_by: list[str] | None = None
+    words: list[str] | None = None  # a LoRA's trigger words, once its file was identified (Explore > Installed)
+
+
+class FamilyFiles(Out):
+    key: str
+    family: str
+    label: str
+    files: list[ModelFile]
+
+
+class KindFiles(Out):
+    kind: str
+    label: str
+    files: list[ModelFile]
+
+
+class Models(Out):
+    denoisers: list[FamilyFiles]
+    loras: list[FamilyFiles]
+    others: list[KindFiles]
+    families: list[tuple[str, str]]
+
+
+class WorkflowMissing(Out):
+    kind: str
+    file: str
+    url: str | None
+    folder: str | None
+    node: str
+    key: str
+    have: list[str]
+
+
+class ShelfWorkflow(Out):
+    name: str
+    path: str
+    error: str | None
+    kind: str | None
+    models: int
+    missing: list[WorkflowMissing]
+
+
+class FamilyLora(Out):
+    key: str
+    label: str
+    wanted: str
+    file: str | None
+    url: str | None
+    have: list[str]
+
+
+class GetModel(Out):
+    file: str
+    folder: str
+    url: str | None
+
+
+class FamilyWorkflows(Out):
+    family: str
+    label: str
+    note: str
+    models: int
+    workflows: list[ShelfWorkflow] | None = None
+    loras: list[FamilyLora] | None = None
+    ready: bool | None = None
+    attention: bool | None = None
+    recipes: list[str] | None = None
+    get: GetModel | None = None
+
+
+class WorkflowsOverview(Out):
+    families: list[FamilyWorkflows]
+    folder: str | None
+
+
+class WorkflowFile(Out):
+    path: str
+    family: str | None
+    label: str | None
+    error: str | None
+
+
+class Shelved(Out):
+    name: str
+
+
+class PromptRow(Out):
+    hash: str
+    short: str
+    alias: str | None
+    text: str | None
+    negative: str | None
+    count: int
+    note: str
+
+
+class PromptAlias(Out):
+    hash: str
+    alias: str | None
+
+
+class PromptsNamed(Out):
+    updated: int
+    alias: str | None
+
+
+class CategoryRenamed(Out):
+    aliases: int
+    category: str | None
+
+
+class AliasRow(Out):
+    kind: str
+    name: str
+    alias: str
+
+
+class Note(Out):
+    kind: str
+    name: str
+    note: str
