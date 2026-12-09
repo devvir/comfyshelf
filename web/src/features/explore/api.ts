@@ -101,7 +101,7 @@ export async function openInCanvas(p: Picture, v: Version): Promise<boolean> {
   try {
     const r = await ok(client.POST('/api/explore/canvas', { body: { url: p.url, workflow: meta?.workflow ?? null, fill } }));
     showWorkflow(r.workflow);
-    if (!r.full) toast('Only the prompt and settings were shared. The rest of the workflow is a plain text-to-image one.');
+    if (!r.full) toast('The site shared only the prompt and settings. ComfyShelf built a basic text-to-image workflow from the prompt and settings.');
     return true;
   } catch (e) { toastError(e); return false; }
 }

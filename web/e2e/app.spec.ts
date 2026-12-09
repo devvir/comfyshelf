@@ -89,8 +89,8 @@ test('a deleted image is in the trash: restored from there, or deleted permanent
   await side.getByRole('button', { name: 'with metadata' }).click();
   await expect(page.getByText('28 images')).toBeVisible();
   // made between two days: the dates narrow the gallery; clear brings it back
-  await side.getByLabel('Made from').fill('2000-01-01');
-  await side.getByLabel('Made to').fill('2000-01-02');
+  await side.getByLabel('Generated from').fill('2000-01-01');
+  await side.getByLabel('Generated to').fill('2000-01-02');
   await expect(page.getByText('No images match these filters')).toBeVisible();
   await page.getByRole('button', { name: 'Clear all filters' }).click();
   await expect(page.getByText('28 images')).toBeVisible();
@@ -125,7 +125,7 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/new job/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Queue 10 jobs' }).click();
-  await expect(page.getByText('Queued 10 jobs')).toBeVisible();
+  await expect(page.getByText('10 jobs queued')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('tab', { name: /Queue/ }).click();
@@ -185,7 +185,7 @@ test('a new task for many images: what they share or Varies; a change goes to al
     const go = dialog.getByRole('button', { name: `Queue ${want.send} jobs` });
     await expect(go).toBeVisible();
     await go.click();
-    await expect(page.getByText(`Queued ${want.send} jobs`)).toBeVisible();
+    await expect(page.getByText(`${want.send} jobs queued`)).toBeVisible();
     const q = await (await request.get('/api/queue', { params: { limit: 500 } })).json();
     const mine = q.pending.slice(-want.send);
     expect(mine.every((j: { steps: number; positive: string }) => j.steps === 12 && j.positive.includes('golden hour'))).toBe(true);
@@ -263,7 +263,7 @@ test('an override: only from an image, marked as one, and removed with "Use the 
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Attributes...').click();
   const win = page.getByRole('dialog', { name: 'Attributes' });
-  await expect(win.getByText('Its prompt').first()).toBeVisible();  // a collection is the prompt's, unless overridden
+  await expect(win.getByText('The prompt').first()).toBeVisible();  // a collection is the prompt's, unless overridden
   await win.getByRole('button', { name: 'Override' }).first().click();
   await expect(win.getByText('This image only')).toBeVisible();
   await win.getByLabel('Collection').fill('solo/one');
@@ -273,8 +273,8 @@ test('an override: only from an image, marked as one, and removed with "Use the 
   await menu(page).getByText('Attributes...').click();
   await expect(win.getByLabel('Collection')).toHaveValue('solo/one');
   await expect(win.locator('[data-tone="warn"]', { hasText: 'Override' })).toBeVisible();
-  await win.getByRole('button', { name: "Use the prompt's" }).click();
-  await expect(win.getByText('Its prompt').first()).toBeVisible();
+  await win.getByRole('button', { name: 'Use prompt value' }).click();
+  await expect(win.getByText('The prompt').first()).toBeVisible();
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(win).toHaveCount(0);
   await cards(page).first().click({ button: 'right' });
@@ -307,11 +307,11 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     await expect(cards(page).first()).toHaveAttribute('data-making', /./);
     await making.click();  // the side panel shows the image being made
     const panel = page.getByRole('complementary', { name: 'Image details' });
-    await expect(panel.getByText('Being made')).toBeVisible();
+    await expect(panel.getByText('Generating')).toBeVisible();
     await page.keyboard.press('ArrowRight');  // a card like the others: the arrows go on from it, and back to it
     await expect(panel.getByText('Full size')).toBeVisible();
     await page.keyboard.press('ArrowLeft');
-    await expect(panel.getByText('Being made')).toBeVisible();
+    await expect(panel.getByText('Generating')).toBeVisible();
     const task = page.getByRole('dialog', { name: 'New task' });
     const opens = async (how: () => Promise<unknown>, what: RegExp) => {  // New task from it: its job's, alone or with others
       await how();
@@ -332,7 +332,7 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     await making.click();
     await panel.getByRole('group', { name: 'Stars' }).getByTitle(/\(3\)/).click();
     await expect(panel.getByText('Full size')).toBeVisible({ timeout: 30_000 });  // done: the image itself
-    await expect(panel.getByText('Being made')).toHaveCount(0);
+    await expect(panel.getByText('Generating')).toHaveCount(0);
     await expect(panel.getByRole('group', { name: 'Stars' }).locator('[data-on]')).toHaveCount(3);
     await expect(making).toHaveCount(0);  // in the gallery: the image itself, in the same place
     await expect(cards(page).first().getByText('★★★', { exact: true })).toBeVisible();
@@ -549,7 +549,7 @@ test('a collection given to a prompt from one of its images: every image of it s
     await win.getByLabel('Collection').fill('dim/after');
     await win.getByRole('button', { name: 'Save' }).click();
     await expect(win).toHaveCount(0);
-    await expect(cards(page).filter({ hasText: 'Not in this view' })).toHaveCount(n);  // all of the prompt's, in place
+    await expect(cards(page).filter({ hasText: 'Filtered out' })).toHaveCount(n);  // all of the prompt's, in place
     await expect(cards(page).filter({ hasText: 'after' })).toHaveCount(n);  // each with its collection as it is now
     await page.getByRole('button', { name: 'Not dim/before' }).click({ force: true });
   } finally {
@@ -568,16 +568,16 @@ test('a card changed out of the filters stays where it is, dimmed, until the gal
     await expect(cards(page)).toHaveCount(2);
     await cards(page).first().click();
     await page.keyboard.press('1');  // one star now: out of this view
-    await expect(cards(page).first().getByText('Not in this view')).toBeVisible();
+    await expect(cards(page).first().getByText('Filtered out')).toBeVisible();
     await expect(cards(page)).toHaveCount(2);  // still there: nothing moved
     await page.keyboard.press('4');  // back: in the view again
-    await expect(page.getByText('Not in this view')).toHaveCount(0);
+    await expect(page.getByText('Filtered out')).toHaveCount(0);
     await page.keyboard.press('2');
-    await expect(cards(page).first().getByText('Not in this view')).toBeVisible();
+    await expect(cards(page).first().getByText('Filtered out')).toBeVisible();
     await four.click();  // the filters change: the gallery as it is now
     await four.click();
     await expect(cards(page)).toHaveCount(1);
-    await expect(page.getByText('Not in this view')).toHaveCount(0);
+    await expect(page.getByText('Filtered out')).toHaveCount(0);
   } finally {
     await request.post('/api/images/rate', { data: { ids, stars: 0 } });
   }

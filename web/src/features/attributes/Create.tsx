@@ -8,7 +8,7 @@ import { EditorOf } from './ui';
 
 export type Values = Record<string, unknown>;
 
-export const VARIES = 'Varies', VARIES_TIP = 'The images have different values here';
+export const VARIES = 'Varies', VARIES_TIP = 'Values differ';
 
 export const useCreatable = () => (useAttributes() ?? []).filter(a => a.settable && a.show.create);
 

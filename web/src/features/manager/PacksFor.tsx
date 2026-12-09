@@ -69,13 +69,13 @@ export function PacksFor({ types, onClose }: { types: string[]; onClose: () => v
   };
   return <>
     {error && <Notice>{error}</Notice>}
-    {!found && !error && <Hint>Looking them up...</Hint>}
+    {!found && !error && <Hint>Finding node packs...</Hint>}
     <Table><tbody>{main.map(row)}</tbody></Table>
     {rest.length > 0 && <Group gap={4} mt="sm"><ExpandButton open={others} onToggle={() => setOthers(x => !x)} label="Other packs with these nodes" />
       <Hint>Other packs with these nodes ({rest.length})</Hint></Group>}
     {others && <Table><tbody>{rest.map(row)}</tbody></Table>}
     {none.length > 0 && <Hint mt="sm">No known pack provides: {none.join(', ')}</Hint>}
-    {phase === 'failed' && <Notice>The install failed. See the log for details.</Notice>}
+    {phase === 'failed' && <Notice>The install failed. The build log in Tools {'>'} Node packs shows the reason.</Notice>}
     {phase === 'done' && <Notice tone="warn">Some nodes are still missing after the install. See the engine log under Tools.</Notice>}
     <Group justify="flex-end" mt="md">
       {busy && <span className={s.installing}>{phase === 'starting' ? 'Starting the engine' : `Installing: ${build?.step ?? 'starting'}`}...<ProgressBar w={80} value={100} animated /></span>}

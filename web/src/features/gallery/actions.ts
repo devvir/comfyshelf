@@ -127,7 +127,7 @@ export async function deleteImages(all: Card[]) {
   try {
     // the server checks each file is still the version shown here
     const r = await ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } }));
-    toast(`${r.trashed} moved to ${r.trash}${r.changed ? `. ${r.changed} kept: changed since shown` : ''}${r.read_only ? `. ${r.read_only} kept: read-only` : ''}`);
+    toast(`${r.trashed} image${r.trashed === 1 ? '' : 's'} moved to the trash.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`);
   } catch (e) { return toastError(e); }
   session().set({ picked: new Set(), detail: null });
   refresh.images();
@@ -137,7 +137,7 @@ export async function deleteImages(all: Card[]) {
 export async function restoreImages(its: Card[]) {
   try {
     const r = await ok(client.POST('/api/images/restore', { body: { ids: its.map(x => x.id) } }));
-    toast(`${r.restored} restored${r.gone ? `. ${r.gone} no longer in the trash` : ''}`);
+    toast(`${r.restored} image${r.restored === 1 ? '' : 's'} restored.${r.gone ? ` ${r.gone} no longer in the trash.` : ''}`);
   } catch (e) { return toastError(e); }
   session().set({ picked: new Set(), detail: null });
   refresh.images();
@@ -149,7 +149,7 @@ export async function destroyImages(its: Card[], all = false) {
   if (!await ask({ title: `Delete ${n} permanently?`, message: `${all ? 'Everything in the trash' : its.length > 1 ? `The ${its.length} images` : 'The image'} will be deleted permanently. This cannot be undone.`, action: 'Delete permanently', danger: true })) return;
   try {
     const r = await ok(client.POST('/api/images/destroy', { body: all ? { all: true } : { ids: its.map(x => x.id) } }));
-    toast(`${r.destroyed} deleted permanently`);
+    toast(`${r.destroyed} image${r.destroyed === 1 ? '' : 's'} deleted permanently.`);
   } catch (e) { return toastError(e); }
   session().set({ picked: new Set(), detail: null });
   refresh.images();
@@ -178,7 +178,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
     const forAll = all.length > 1 && all.includes(it);
     E.push({ label: forAll ? `New task for ${all.length} images...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
       { label: many ? `Enhance ${n} images` : 'Enhance', sub: [
-        enhance('all', 'All...', 'Face, then textures'), '-', enhance('face', 'Face...'), enhance('textures', 'Textures...')] },
+        enhance('all', 'All...'), '-', enhance('face', 'Face...'), enhance('textures', 'Textures...')] },
       '-',
       { label: 'Show only', sub: [
         ...(cat ? [{ label: `Category “${cat}”`, run: only({ prompt: ['cat:' + cat] }) }] : []),
@@ -197,8 +197,8 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
       '-');
   }
   const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
-  E.push(other ? { label: 'Compare these 2', title: 'Side by side, slider, difference', run: () => compareWith(it, other) }
-    : { label: 'Compare with...', title: 'Pick the other: the same prompt first', run: () => compareWith(it) }, '-');
+  E.push(other ? { label: 'Compare these 2', run: () => compareWith(it, other) }
+    : { label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) }, '-');
   E.push(...imageEntries(many ? sel : [it]), '-');
   E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
     ...(it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),

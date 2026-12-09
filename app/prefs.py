@@ -163,9 +163,9 @@ class Comfy(Page):
 
 
 class Scan(Section):
-    every_minutes: int = S(10, "Rescan everything every", "int", "minutes; 0: never", ge=0, le=1440)
+    every_minutes: int = S(10, "Rescan everything every", "int", "minutes, 0 = never", ge=0, le=1440)
     min_age: int = S(1, "Leave files younger than", "int", "seconds", ge=0, le=3600)
-    skip: Names = S([], "Folders to skip", "names", "names, comma separated; hidden ones always")
+    skip: Names = S([], "Folders to skip", "names", "comma separated")
 
 
 
@@ -176,9 +176,9 @@ class Library(Page):
 
 class Scores(Section):
     on: Bool = S(False, "Automatic scores", "bool", "predicted stars for every image",
-                 ask="Automatic scores use the CLIP model: about 1 GB, downloaded once from Hugging Face into .shelf/app. Download it?")
+                 ask="Automatic scores need the CLIP model. The model is about 1 GB and is downloaded once from Hugging Face.")
     threads: int = S(4, "Threads", "int", ge=1, le=64)
-    star_cuts: Cuts = S([4.5, 5.2, 5.8, 6.4], "Star cuts", "cuts", "aesthetic score where 2, 3, 4, 5 stars start")
+    star_cuts: Cuts = S([4.5, 5.2, 5.8, 6.4], "Star cuts", "cuts", "score thresholds for 2 to 5 stars")
 
 
 class Gallery(Page):
@@ -187,7 +187,7 @@ class Gallery(Page):
 
 
 class SeedPrefs(Section):
-    random_count: int = S(10, "Random seeds", "int", "how many, to start with", ge=1, le=1000)
+    random_count: int = S(10, "Random seeds", "int", "default count", ge=1, le=1000)
     range: Seeds = S("1-100", "Seed range", "seeds", "to start with")
 
 
@@ -237,7 +237,7 @@ UpScale = Annotated[float, AfterValidator(lambda x: x if x in UPSCALES else _bad
 
 
 class AutoWhen(Section):
-    mode: Literal["", "dry", "on"] = S("", "Mode", "choice", options=(("", "Off"), ("dry", "Dry run: mark only"), ("on", "On")))
+    mode: Literal["", "dry", "on"] = S("", "Mode", "choice", options=(("", "Off"), ("dry", "Dry run"), ("on", "On")))
     source: Literal["tasks", "all"] = S("tasks", "Images", "choice", options=(("tasks", "From New task"), ("all", "Every new image")))
     preset: str = S("", "Preset", "preset", options=(("cpu", "CPU only"), ("balanced", "Balanced"), ("gpu_fast", "GPU fast"),
                                                     ("gpu_quality", "GPU quality (slow)")))  # not kept: see PRESETS
@@ -304,7 +304,7 @@ class Access(Page):  # drawn by its own page (web/src/features/access), not the 
 
 
 class Push(Section):
-    on: Bool = S(True, "Push services", "bool", "notifications reach devices through their browser's push service")
+    on: Bool = S(True, "Push services", "bool", "Delivered encrypted by Google, Apple or Mozilla")
 
 
 class Notify(Page):  # drawn by its own page (web/src/features/notify), not the generic one

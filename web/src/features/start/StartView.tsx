@@ -22,8 +22,8 @@ const TOUR: TourStep[] = [
   { target: '[data-tab="gallery"]', title: 'Gallery', text: 'Your images, searchable by prompt, model, seed...' },
   { target: '[data-tab="canvas"]', title: 'Canvas', text: "ComfyUI's full workflow editor, when you want it." },
   { target: '[data-tab="queue"]', title: 'Queue', text: "What's running and what's waiting." },
-  { target: '[data-tab="tools"]', title: 'Tools', text: 'Your models, workflows and prompts; node packs, downloads, the engine.' },
-  { target: '[aria-label="Settings"]', title: 'Settings', text: 'Everything that is a matter of taste.' },
+  { target: '[data-tab="tools"]', title: 'Tools', text: 'Models, workflows, node packs and the engine.' },
+  { target: '[aria-label="Settings"]', title: 'Settings', text: 'Preferences for the gallery, new tasks and access.' },
 ];
 
 const view = (i: { filename: string; subfolder?: string; type?: string }) =>
@@ -37,7 +37,7 @@ function NoModel() {
       : <Group gap="sm" mt={4}>
         <Button tone="primary" onClick={() => download(FIRST.url, 'checkpoints', FIRST.name)}>Download SDXL ({FIRST.size})</Button>
         <Button onClick={() => goTool('downloads')}>Find another...</Button>
-        <Button onClick={() => goTool('import')}>Bring in your ComfyUI...</Button>
+        <Button onClick={() => goTool('import')}>Import your ComfyUI...</Button>
       </Group>}
   </Notice>;
 }
@@ -87,7 +87,7 @@ function Create() {
     {image && <img className={s.result} src={view(image)} alt={prompt} />}
     {!!made && <Group gap="sm">
       {image && <Button onClick={() => ui().set({ tab: 'gallery' })}>To the gallery</Button>}
-      <Button onClick={() => openData(made)}>How it's made</Button>
+      <Button onClick={() => openData(made)}>How it's generated</Button>
     </Group>}
   </section>;
 }
@@ -109,10 +109,10 @@ export function StartView() {
   const [tour, setTour] = useState(false);
   return <div className={s.page}>
     <Group justify="space-between" align="flex-end">
-      <h1 className={s.title}>What will you make?</h1>
+      <h1 className={s.title}>What will you generate?</h1>
       <Group gap="sm">
         <Button onClick={() => setTour(true)}>Show me around</Button>
-        <Button onClick={() => ui().set({ tab: 'canvas' })}>I know ComfyUI: the canvas</Button>
+        <Button onClick={() => ui().set({ tab: 'canvas' })}>Open the canvas</Button>
       </Group>
     </Group>
     <EngineNotice conn={st} />

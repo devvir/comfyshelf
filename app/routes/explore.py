@@ -210,7 +210,7 @@ def picture_canvas(body: PictureIn):
         return {"workflow": _as_workflow(got), "full": True}
     if body.fill and body.fill.positive:
         return {"workflow": _as_workflow(_plain(body.fill)), "full": False}
-    raise HTTPException(404, "This picture does not say how it was made.")
+    raise HTTPException(404, "This picture does not say how it was generated.")
 
 
 class DownloadIn(BaseModel):

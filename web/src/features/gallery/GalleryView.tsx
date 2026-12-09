@@ -131,7 +131,7 @@ export function GalleryView() {
       <div className={s.gal} data-gallery data-slow={slow || undefined} inert={pinned} {...cardEvents}>
         {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
           : !g.loading && <div className={s.empty}>{filtered ? <>No images match these filters<br /><br />
-            <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : trash ? 'The trash is empty.' : 'No images yet. They appear here as the engine makes them.'}</div>}
+            <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : trash ? 'The trash is empty.' : 'No images yet. New images appear here as soon as they are generated.'}</div>}
       </div>
       {pinned && <Pinned view={view} />}
       <Clean items={g.items} more={(g.page + 1) * g.size < g.total} />

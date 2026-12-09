@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Group, Stack, Text } from '@mantine/core';
 import { useSession } from '../../store/session';
-import { Button, Dialog, Hint, Suggest, toast, toastError } from '../../ui';
+import { Button, Dialog, Suggest, toast, toastError } from '../../ui';
 import { useAliasOptions } from './useAliasOptions';
 
 export function AliasDialog() {
@@ -21,9 +21,8 @@ export function AliasDialog() {
     <Dialog opened={!!req} onClose={close} title={req && req.hashes.length > 1 ? `Name ${req.hashes.length} prompts` : 'Name prompt'} size="sm">
       <Stack gap="sm">
         <Text size="sm" c="dimmed">{req?.text}</Text>
-        <Suggest data-autofocus aria-label="Alias" value={value} onChange={setValue} data={options}
+        <Suggest data-autofocus aria-label="Alias" placeholder="Name, or empty to remove" value={value} onChange={setValue} data={options}
           onCommit={ok} />
-        <Hint>Existing alias: joins that group. Empty: removes it.</Hint>
         <Group justify="flex-end"><Button onClick={close}>Cancel</Button><Button tone="primary" onClick={() => ok()}>Save</Button></Group>
       </Stack>
     </Dialog>

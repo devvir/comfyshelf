@@ -34,7 +34,7 @@ export function Sidebar() {
       const keep = vals.filter(v => have.has(String(v).toLowerCase()));
       if (keep.length < vals.length) { pruned.push(labelOf(k)); if (keep.length) f[k] = keep; else delete f[k]; }
     }
-    if (pruned.length) { u.set({ f }); toast(`${pruned.join(', ')} filter updated: nothing left in it`); }
+    if (pruned.length) { u.set({ f }); toast(`The ${pruned.join(', ')} filter was cleared because no images match.`); }
   }, [F]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!F || !attrs) return <aside className={s.side} />;

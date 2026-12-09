@@ -39,7 +39,7 @@ test('root\'s password, other devices, a user with a space of their own, a share
   await expect(p2.getByText('The name or the password is wrong.')).toBeVisible();
   await p2.getByLabel('Password').fill(PW);
   await p2.getByRole('button', { name: 'Sign in' }).click();
-  await expect(p2.getByRole('heading', { name: 'What will you make?' })).toBeVisible();
+  await expect(p2.getByRole('heading', { name: 'What will you generate?' })).toBeVisible();
   await other.close();
 
   await settings.getByLabel('Reach').click();  // other devices
@@ -57,7 +57,7 @@ test('root\'s password, other devices, a user with a space of their own, a share
   const once = (await shown.textContent())!.match(/[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}/)![0];
   await shown.getByRole('button', { name: 'Done' }).click();
   const users = settings.getByRole('table').first();
-  await expect(users.getByRole('row', { name: new RegExp(BEA) })).toContainText('first sign-in pending');
+  await expect(users.getByRole('row', { name: new RegExp(BEA) })).toContainText('not signed in yet');
   const FAMILY = `Family${Date.now() % 10000}`;
   await settings.getByLabel("New space's name").fill(FAMILY);
   await settings.getByRole('button', { name: 'Add space' }).click();
@@ -74,7 +74,7 @@ test('root\'s password, other devices, a user with a space of their own, a share
   await p3.getByLabel('New password').fill('bea-is-me');
   await p3.getByLabel('Again').fill('bea-is-me');
   await p3.getByRole('button', { name: 'Set password' }).click();
-  await expect(p3.getByRole('heading', { name: 'What will you make?' })).toBeVisible();
+  await expect(p3.getByRole('heading', { name: 'What will you generate?' })).toBeVisible();
   await p3.getByRole('tab', { name: /Gallery/ }).click();
   await expect(p3.getByText('No images yet')).toBeVisible();  // her space, empty; root's images are not hers
   await p3.getByRole('button', { name: 'Switch space' }).click();

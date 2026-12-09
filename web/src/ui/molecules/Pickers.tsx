@@ -7,7 +7,7 @@ import s from './Pickers.module.css';
 
 /** One of ComfyUI's files or names, searchable; auto: the "each image's own" entry. */
 export function ComfySelect(p: DropdownProps) {
-  return <Dropdown searchable nothingFoundMessage="Not in ComfyUI" maxDropdownHeight={420} {...p} />;
+  return <Dropdown searchable nothingFoundMessage="No match" maxDropdownHeight={420} {...p} />;
 }
 
 export interface LoraValue { name: string; strength: number }
@@ -57,7 +57,7 @@ export function SeedsPicker({ value, onChange, onPick, same, each }: { value: Se
       <Group gap={8}><Radio value="list" aria-label="Seed range" />
         <TextField w={110} placeholder="1-100, 250" value={value.spec} onFocus={() => to('list')} onChange={v => onChange({ ...value, spec: v })} />
         <Text size="sm">range{each ? ', each' : ''}</Text></Group>
-      <Text size="xs" c="dimmed">Done tasks are skipped</Text>
+      <Text size="xs" c="dimmed">Finished images are skipped</Text>
     </Stack>
   </RadioGroup>;
 }

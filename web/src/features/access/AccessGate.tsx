@@ -50,11 +50,11 @@ function FirstVisit() {
   const open = async () => { try { await ok(client.POST('/api/access/open')); await again(); } catch (e) { setErr(errorText(e)); } };
   const same = pw === repeat;
   return <Card title="A password for ComfyShelf?">
-    <Hint>Optional while only this machine reaches the page. Settings can set one later, and add people.</Hint>
+    <Hint>A password is optional while ComfyShelf is only used on this machine. You can set a password later in Settings {'>'} Access.</Hint>
     <TextField type="password" label="Password" value={pw} onChange={setPw} autoFocus autoComplete="new-password" />
-    <TextField type="password" label="Again" value={repeat} onChange={setRepeat} autoComplete="new-password" error={repeat && !same ? 'Not the same' : err || undefined} />
+    <TextField type="password" label="Again" value={repeat} onChange={setRepeat} autoComplete="new-password" error={repeat && !same ? 'The passwords do not match.' : err || undefined} />
     <Group justify="space-between">
-      <Button onClick={open}>Leave it open</Button>
+      <Button onClick={open}>No password</Button>
       <Button type="submit" tone="primary" disabled={!pw || !same} onClick={set}>Set password</Button>
     </Group>
   </Card>;
@@ -68,9 +68,9 @@ function OwnPassword({ name }: { name: string }) {
   };
   const same = pw === repeat;
   return <Card title={`Welcome, ${name}`}>
-    <Hint>The password you were given is for this one time. Choose your own: what is made with it is yours.</Hint>
+    <Hint>The password you were given works only once. Choose a new password.</Hint>
     <TextField type="password" label="New password" value={pw} onChange={setPw} autoFocus autoComplete="new-password" />
-    <TextField type="password" label="Again" value={repeat} onChange={setRepeat} autoComplete="new-password" error={repeat && !same ? 'Not the same' : err || undefined} />
+    <TextField type="password" label="Again" value={repeat} onChange={setRepeat} autoComplete="new-password" error={repeat && !same ? 'The passwords do not match.' : err || undefined} />
     <Group justify="space-between">
       <Button onClick={async () => { await ok(client.POST('/api/access/sign-out')); await queryClient.invalidateQueries(); }}>Sign out</Button>
       <Button type="submit" tone="primary" disabled={!pw || !same} onClick={set}>Set password</Button>

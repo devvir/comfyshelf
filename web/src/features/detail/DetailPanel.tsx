@@ -47,7 +47,7 @@ const AUTO_LABELS: Record<string, string> = {
 function AutoLine({ d }: { d: ImageDetail }) {
   if (!d.auto_state) return null;
   const run = async () => {
-    try { const r = await ok(client.POST('/api/auto/run', { body: { image_ids: [d.id] } })); toast(r.sent ? 'Auto enhance: queued' : 'Done already'); refresh.queue(); refresh.images(); }
+    try { const r = await ok(client.POST('/api/auto/run', { body: { image_ids: [d.id] } })); toast(r.sent ? 'Enhancement queued.' : 'This image is already enhanced.'); refresh.queue(); refresh.images(); }
     catch (e) { toastError(e); }
   };
   return <Group gap={6} mb="xs" wrap="nowrap">
@@ -67,7 +67,7 @@ const Prompts = ({ positive, negative }: { positive: string; negative: string })
 function HashRow({ hash, alias }: { hash: string; alias?: string | null }) {
   const show = () => {
     const nav = useGalleryPage.getState().nav;
-    if (!nav.some(p => p.hash === hash)) return toast(ui().mode === 'compare' ? `Only one ${axisLabel(ui().x)} for this prompt` : 'Not in these filters');
+    if (!nav.some(p => p.hash === hash)) return toast(ui().mode === 'compare' ? `This prompt has only one ${axisLabel(ui().x)}, so there is nothing to compare.` : 'This prompt is hidden by the current filters.');
     focusOn({ focus: hash });
   };
   return <Group gap={6}>
@@ -93,7 +93,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     d.match != null ? `match ${d.match.toFixed(1)}` : null].filter(Boolean).join(' · ');
   return <>
     {shownIn('stars', 'panel') && <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} />}
-    <Text size="xs" c="dimmed" mb="sm" title="When it was made · aesthetic score (about 1-10) · prompt match">{facts}</Text>
+    <Text size="xs" c="dimmed" mb="sm" title="When it was generated · aesthetic score (about 1-10) · prompt match">{facts}</Text>
     <AutoLine d={d} />
     <AttributeRows d={d} onPrompt={false} />
     <Group gap={6} mb="xs">
@@ -120,7 +120,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
 }
 
 const TASK_STATE: Record<string, string> = {
-  waiting: 'Waiting in the queue', running: 'Being made', done: 'Done. The image is on its way.', failed: 'Failed', cancelled: 'Cancelled' };
+  waiting: 'Waiting in the queue', running: 'Generating', done: 'Done. The image will appear in the gallery shortly.', failed: 'Failed', cancelled: 'Cancelled' };
 
 /** An image being made (a queued job): its settings, and what its image will get (stars, attributes) as it arrives.
  *  Once its image is here, the panel shows that image. */
@@ -145,7 +145,7 @@ function TaskMeta({ id }: { id: string }) {
     <Text size="sm" mb="xs">{TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
     <JobAttributeRows id={id} />
     <Group gap={6} mb="xs" mt="xs"><Button tone="primary" onClick={() => set({ gen: { task: id } })}>New task...</Button>
-      {(t.state === 'running' || t.state === 'waiting') && <Button tone="danger" onClick={() => cancelTask(id)}>Cancel task</Button>}</Group>
+      {(t.state === 'running' || t.state === 'waiting') && <Button tone="danger" onClick={() => cancelTask(id)}>Cancel job</Button>}</Group>
     <Part id="prompt" title="Prompt">
       {t.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={t.prompt_hash} alias={t.prompt_alias ?? null} />]]} />}
       <Prompts positive={t.positive ?? ''} negative={t.negative || '—'} />

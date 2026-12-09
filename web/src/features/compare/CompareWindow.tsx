@@ -33,7 +33,7 @@ function Picker({ a, onPick }: { a: Card; onPick: (b: Card) => void }) {
       <img src={c.thumb} alt="" loading="lazy" />
       <Hint>{differences(a, c).slice(0, 2).map(d => `${d[0]} ${d[2]}`).join(' · ') || 'same settings'}</Hint>
     </Clickable>)}</div>
-    {!items.length && <Hint>{from === 'prompt' && same.isFetching ? 'Looking...' : 'No other image here'}</Hint>}
+    {!items.length && <Hint>{from === 'prompt' && same.isFetching ? 'Loading images...' : 'No other image here'}</Hint>}
   </div>;
 }
 

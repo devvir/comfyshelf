@@ -104,7 +104,7 @@ export function LivePreview() {
   if (t?.running && pr) line = [pr.node_title, steps, speed(pr.sec_per_step ?? undefined), pr.left != null ? `${clockDur(pr.left)} left` : ''].filter(Boolean).join(' · ');
   else if (t?.running) line = `Running ${clockDur(t.elapsed)}${t.ours ? '' : ' · queued in ComfyUI'}`;
   else if (st?.ok && st.elsewhere) line = 'Another space is working';
-  else if (t) line = 'Last task';
+  else if (t) line = 'Last job';
   const [maxH, setMaxH] = useState<number>();
   const box = useRef<HTMLDivElement>(null);
   // the whole box at most 80% of the window high: a taller frame shrinks to fit
@@ -127,14 +127,14 @@ export function LivePreview() {
           e.dataTransfer.effectAllowed = 'copy';
           dragGhost(e, { img: e.currentTarget.querySelector('img') });
         }}
-        onSingleClick={() => st?.running_id ? useSession.getState().set({ detail: { kind: 'task', id: st.running_id } }) : toast('Nothing running')}
-        onDoubleClick={() => st?.running_id ? useSession.getState().set({ gen: { task: st.running_id } }) : toast('Nothing running')}
+        onSingleClick={() => st?.running_id ? useSession.getState().set({ detail: { kind: 'task', id: st.running_id } }) : toast('No job is running.')}
+        onDoubleClick={() => st?.running_id ? useSession.getState().set({ gen: { task: st.running_id } }) : toast('No job is running.')}
         onContextMenu={e => { e.preventDefault(); taskMenu(st?.running_id || null, e.clientX, e.clientY); }}>
         {msg && <div className={s.msg}>{msg}</div>}
         <Info t={t} />
       </Zoomable>
       <div className={s.bar} style={{ '--p': pr && pr.max ? pr.value / pr.max : 0 } as React.CSSProperties} data-on={!!(t?.running && pr && pr.max) || undefined} />
-      <div className={s.foot} title={t?.running && t.ours && !st?.live?.connected ? 'No websocket connection to ComfyUI: no step progress' : line}>{line}</div>
+      <div className={s.foot} title={t?.running && t.ours && !st?.live?.connected ? 'Step progress is unavailable' : line}>{line}</div>
     </div>
   );
 }

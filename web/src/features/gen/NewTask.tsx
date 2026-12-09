@@ -76,7 +76,7 @@ function PlanLine({ plan, error, checking }: { plan: GenPlan | null; error: stri
   const parts = [`${plan.send} new job${plan.send === 1 ? '' : 's'}`];
   if (plan.exist) parts.push(`${plan.exist} already exist${plan.exist === 1 ? 's' : ''}`);
   if (plan.queued) parts.push(`${plan.queued} already queued`);
-  if (plan.failed) parts.push(`${plan.failed} can't`);
+  if (plan.failed) parts.push(`${plan.failed} cannot be generated`);
   const more = plan.reasons?.length ? plan.reasons.join('; ') : plan.seeds.length ? `seeds ${plan.seeds.join(', ')}` : '';
   return <><div><b>{parts[0]}</b>{parts.slice(1).map(p => ` · ${p}`)}</div><small title={more}>{more}</small></>;
 }
@@ -215,7 +215,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       if (r.error && !r.sent) throw new Error(r.error);
       sent.current = key;
       const skipped = r.skipped_existing + r.skipped_queued;
-      toast(`Queued ${r.sent} job${r.sent === 1 ? '' : 's'}${front ? ' at the top' : ''}${skipped ? `, skipped ${skipped}` : ''}${r.failed ? `, ${r.failed} can't` : ''}${r.error ? `. Stopped early: ${r.error}` : ''}`);
+      toast(`${r.sent} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} skipped as duplicates.` : ''}${r.failed ? ` ${r.failed} could not be queued.` : ''}`);
+      if (r.error) toast(`Queueing stopped: ${r.error}`);
       autoOpenPreview(); refresh.queue();
       setPlan(null); setNonce(n => n + 1);  // what's new now
     } catch (e) { setPlanError(errorText(e)); }
@@ -243,7 +244,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
 
   const tt = shown, p = tt.prompt;
   const n = batch ? (ids?.length ?? 0) + (scope === 'sel' ? withJobs.length : 0) : 1;
-  const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? 'a new image' : batch ? `${n} images` : `from image #${tt.image_id}${src.prompt ? ', the newest of this prompt' : ''}`;
+  const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? 'a new image' : batch ? `${n} images` : `From image #${tt.image_id}`;
   const prompt = (k: 'positive' | 'g' | 'l' | 'negative', label: string, rows: [number, number], gl = false) => <>
     <SectionTitle as="h4">{label}</SectionTitle>
     <TextArea minRows={rows[0]} maxRows={rows[1]} value={form.prompt[k]} onChange={v => {
@@ -296,12 +297,12 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     </Group>
     {batch ? (p.editable ? <>
         {p.kind === 'gl' ? <>{batchPrompt('g', 'Prompt G', [3, 8])}{batchPrompt('l', 'Prompt L', [2, 6])}</> : batchPrompt('positive', 'Prompt', [4, 10])}
-        {p.negative_used ? batchPrompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`not used by ${tt.family_label}`}>Negative</SectionTitle>}
-      </> : <Text size="sm" c="dimmed" mt="sm">Each {jobs ? 'job' : 'image'} keeps its own prompt: this workflow's can't be set.</Text>) : !p.editable
-      ? <><SectionTitle as="h4" aside="built from several nodes">Prompt</SectionTitle><TextBlock>{p.positive}</TextBlock></>
+        {p.negative_used ? batchPrompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
+      </> : <Text size="sm" c="dimmed" mt="sm">Each {jobs ? 'job' : 'image'} keeps its own prompt. The prompt of this workflow cannot be changed.</Text>) : !p.editable
+      ? <><SectionTitle as="h4" aside="Read-only in this workflow">Prompt</SectionTitle><TextBlock>{p.positive}</TextBlock></>
       : <>
         {p.kind === 'gl' ? <>{prompt('g', 'Prompt G', [3, 8], true)}{prompt('l', 'Prompt L', [2, 6], true)}</> : prompt('positive', 'Prompt', [4, 10])}
-        {p.negative_used ? prompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`not used by ${tt.family_label}`}>Negative</SectionTitle>}
+        {p.negative_used ? prompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
       </>}
     {tt.loras.length > 0 && <><SectionTitle as="h4">LoRAs</SectionTitle>
       <LoraToggles loras={tt.loras.map(l => ({ key: l.key, label: l.label, file: !!l.file }))} batch={batch}
@@ -339,9 +340,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
                 data={tt.workflows.map(w => ({ value: w.name, label: own && w.name === 'own' ? OWN : blank && w.name === 'own' ? 'Plain' : wfLabel(w), disabled: !!w.error && w.name !== tt.workflow }))}
                 onChange={v => reload({ model: pick.model || tt.model, workflow: v, shelfFirst: false, by: 'workflow' })} />
               {!batch && <OpenWorkflow onPick={path => reload({ model: pick.model || tt.model, workflow: 'file:' + path, by: 'workflow' })} />}
-              {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton title="Copy this workflow into ComfyShelf"
-                onClick={async () => { try { const r = await ok(client.PUT('/api/workflows/shelve', { body: { path: tt.workflow.slice(5), family: tt.family } })); toast(`Added to ${tt.family_label}`); refresh.workflows(); reload({ workflow: r.name }); } catch (e) { toastError(e); } }}>
-                Add to shelf</GhostButton>}
+              {tt.workflow.startsWith('file:') && !tt.problem && <GhostButton
+                onClick={async () => { try { const r = await ok(client.PUT('/api/workflows/shelve', { body: { path: tt.workflow.slice(5), family: tt.family } })); toast(`Workflow saved to ${tt.family_label}.`); refresh.workflows(); reload({ workflow: r.name }); } catch (e) { toastError(e); } }}>
+                Save to {tt.family_label} workflows</GhostButton>}
             </Group>
           </FormRow>
           {tt.resizable && (() => {
@@ -360,12 +361,12 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           <FormRow full>{tt.seedable
             ? <SeedsPicker value={form.seeds} each={batch} same={batch ? `This same seed (${common?.seed ?? 'various'})` : blank ? '' : `This same seed (${tt.seed})`}
                 onPick={() => { seedPicked.current = true; }} onChange={v => setF(f => ({ ...f, seeds: v }))} />
-            : <Text size="sm" c="dimmed">No seed in this workflow: one task</Text>}</FormRow>
+            : <Text size="sm" c="dimmed">This workflow has no seed. One job will be queued.</Text>}</FormRow>
         </FormGrid>
       </DialogLayout>
     </DialogBody>
     <QueueFooter onClose={close} onQueue={send} onEscape={() => { if (!useSession.getState().alias) close(); }} minWidth={150}
-      status={blocked && t ? <div>Can't queue this</div> : <PlanLine plan={plan} error={planError} checking={checking} />}
+      status={blocked && t ? <div>ComfyUI is missing files this job needs.</div> : <PlanLine plan={plan} error={planError} checking={checking} />}
       disabled={blocked || sending || (!!plan && !plan.send) || (!plan && !checking)}
       label={plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
   </>;
@@ -396,7 +397,7 @@ function OpenWorkflow({ onPick }: { onPick: (path: string) => void }) {
     if (!want || !files.data || !btn.current) return;
     setWant(false);
     showMenuAt(btn.current, files.data.length ? files.data.map(f => f.error ? { h: `${f.path}: ${f.error}` }
-      : { label: `${f.path}${f.label ? ' · ' + f.label : ''}`, run: () => onPick(f.path) }) : [{ h: 'No workflows in ComfyUI' }]);
+      : { label: `${f.path}${f.label ? ' · ' + f.label : ''}`, run: () => onPick(f.path) }) : [{ h: 'No saved workflows.' }]);
   }, [want, files.data]);  // eslint-disable-line react-hooks/exhaustive-deps
   return <IconButton ref={btn} icon="open" tone="default" size={36} label="Open workflow" onClick={() => { files.refetch(); setWant(true); }} />;
 }

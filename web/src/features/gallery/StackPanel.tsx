@@ -30,7 +30,7 @@ export function StackPanel({ st, z, zoom, pinned, draw, onPin, style, ...rest }:
       <span className={s.gap} />
       <IconButton icon="minus" label="Smaller" keys="Ctrl+wheel" size="sm" disabled={zoom <= ZOOM.min} onClick={() => setZoom(-ZOOM.step)} />
       <IconButton icon="plus" label="Larger" keys="Ctrl+wheel" size="sm" disabled={zoom >= ZOOM.max} onClick={() => setZoom(ZOOM.step)} />
-      <IconButton icon={pinned ? 'pinned' : 'pin'} label={pinned ? 'Unpin: back to the gallery' : 'Pin: work on these images'} keys={pinned ? 'Esc' : undefined}
+      <IconButton icon={pinned ? 'pinned' : 'pin'} label={pinned ? 'Unpin' : 'Pin'} keys={pinned ? 'Esc' : undefined}
         size="sm" className={s.pin} data-on={pinned || undefined} onClick={onPin} />
     </div>
     <div ref={body} className={s.body}

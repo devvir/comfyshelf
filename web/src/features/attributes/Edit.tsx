@@ -104,8 +104,7 @@ export function EditAttribute() {
     {shared.isError && <Group justify="flex-end" gap="sm" mt="md"><Button onClick={close}>Close</Button><Button onClick={() => void shared.refetch()}>Try again</Button></Group>}
   </Dialog>;
 
-  const these = n === 1 ? 'this image' : 'these images';
-  const promptWord = prompts.length > 1 ? `Their ${prompts.length} prompts` : 'Its prompt';
+  const promptWord = prompts.length > 1 ? `${prompts.length} prompts` : 'The prompt';
   const isOverride = (a: Attribute) => !jobs && a.on_prompt && !!override[a.id];
   const shown = (a: Attribute) => {
     const ch = changes[a.id];
@@ -147,8 +146,8 @@ export function EditAttribute() {
       {attrs.map(a => {
         const { value, placeholder } = shown(a), over = isOverride(a);
         const switcher = jobs || !a.on_prompt ? null : over
-          ? (prompts.length > 0 && <Button size="compact-sm" onClick={() => toPrompt(a)}>Use the prompt's</Button>)
-          : <Button size="compact-sm" title={`A value for ${these} alone`} onClick={() => toOverride(a)}>Override</Button>;
+          ? (prompts.length > 0 && <Button size="compact-sm" onClick={() => toPrompt(a)}>Use prompt value</Button>)
+          : <Button size="compact-sm" title="Set for these images only" onClick={() => toOverride(a)}>Override</Button>;
         return <FormRow key={a.id} label={over ? <Group gap={6} wrap="nowrap">{a.label}<Tag tone="warn">Override</Tag></Group> : a.label} hint={hint(a)} action={switcher || undefined}>
           <Field a={a} value={value} placeholder={placeholder} onChange={v => setChanges(c => ({ ...c, [a.id]: { ...c[a.id], value: v } }))} />
         </FormRow>;

@@ -7,18 +7,18 @@ import { openJob } from '../canvas/actions';
 import { jobEntries } from '../attributes/Edit';
 
 export async function cancelTask(id: string | null | undefined) {
-  if (!id) return toast('Nothing running');
-  if (!await ask({ title: 'Cancel the running task?', message: 'The task will be cancelled.', action: 'Cancel task', danger: true, cancel: 'Keep' })) return;
-  try { await ok(client.POST('/api/comfy/interrupt', { body: { prompt_id: id } })); toast('Task cancelled'); refresh.queue(); } catch (e) { toastError(e); }
+  if (!id) return toast('No job is running.');
+  if (!await ask({ title: 'Cancel the running job?', message: 'The job will be cancelled.', action: 'Cancel job', danger: true, cancel: 'Keep' })) return;
+  try { await ok(client.POST('/api/comfy/interrupt', { body: { prompt_id: id } })); toast('Job cancelled'); refresh.queue(); } catch (e) { toastError(e); }
 }
 
 /** The running task's menu; it acts on this task even if another starts meanwhile. */
 /** The running task's menu (inPanel: it's the side panel's already): what any job gets. */
 export function taskMenu(id: string | null, x: number, y: number, inPanel = false) {
-  if (!id) return showMenu(x, y, [{ h: 'Nothing running' }]);
+  if (!id) return showMenu(x, y, [{ h: 'No job is running.' }]);
   showMenu(x, y, [{ label: 'New task...', run: () => session().set({ gen: { task: id } }) },
     ...jobEntries([id]),
     { label: 'Open in canvas', run: () => openJob(id) },
     ...(inPanel ? [] : [{ label: 'Show in side panel', run: () => session().set({ detail: { kind: 'task', id } }) }]), '-',
-    { label: 'Cancel this task', danger: true, run: () => cancelTask(id) }]);
+    { label: 'Cancel this job', danger: true, run: () => cancelTask(id) }]);
 }

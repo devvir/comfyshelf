@@ -15,7 +15,7 @@ export function summary(j: JobState): string {
   const scan = !r ? null : 'scan' in r ? r.scan : 'files' in r ? r : null, move = !r ? null : 'move' in r ? r.move : 'planned' in r ? r : null;
   const n = (k: number, word: string) => k ? `${k} ${word}` : '';
   const parts = scan ? [n(scan.new, 'new'), n(scan.moved, 'found moved'), n(scan.missing, 'gone'), n(scan.changed, 'changed'), n(scan.errors, 'unreadable')] : [];
-  if (move?.dry_run) parts.push(`${move.planned} to move (see the log)`);
+  if (move?.dry_run) parts.push(`${move.planned} files would be moved. The log lists the files.`);
   else if (move) parts.push(n(move.moved, 'filed'), n(move.failed, 'not filed'));
   const said = parts.filter(Boolean).join(', ');
   return said && `${name}: ${said}`;

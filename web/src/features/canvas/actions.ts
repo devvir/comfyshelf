@@ -67,7 +67,7 @@ export async function saveAsTemplate() {
   try {
     await ok(client.POST('/api/canvas/templates', { body: { name, workflow: canvas().wf as unknown as Record<string, never> } }));
     queryClient.invalidateQueries({ queryKey: ['templates'] });
-    toast(`${name}: in Templates, under Yours`);
+    toast(`Template ${name} saved. Open it from Templates > Yours.`);
   } catch (e) { toastError(e); }
 }
 /** A workflow (as files have it) on the canvas. */
@@ -125,7 +125,7 @@ export async function rename() {
 /** The shown workflow's saved file deleted; the tab keeps the workflow, unsaved. */
 export async function deleteSaved() {
   const name = canvas().name;
-  if (!name || !await ask({ title: 'Delete the workflow?', message: `Deleting removes the saved workflow ${bare(name)}. The open tab keeps a copy until it is closed.`, action: 'Delete', danger: true })) return;
+  if (!name || !await ask({ title: 'Delete the workflow?', message: `The saved workflow ${bare(name)} will be deleted.`, action: 'Delete', danger: true })) return;
   try {
     await ok(client.DELETE('/api/canvas/workflow', { params: { query: { path: name } } }));
     canvas().set({ name: null, dirty: true });

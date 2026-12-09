@@ -42,7 +42,7 @@ function StepFields({ st, o, set, size, prefix }: { st: EnhanceStep; o: StepOpts
         data={(st.scales || []).map(k => ({ value: String(k), label: scaled(k) }))} /></FormRow>
       {o.scale !== '1' && <FormRow label={`${prefix}Upscaler`}>{st.upscalers?.length
         ? <Dropdown value={o.upscaler ?? null} onChange={v => set({ ...o, upscaler: v })} data={st.upscalers} />
-        : <Text size="sm" c="dimmed">none: plain resize</Text>}</FormRow>}
+        : <Text size="sm" c="dimmed">Plain resize</Text>}</FormRow>}
     </>}
     {st.step === 'face' && (st.detectors?.length || 0) > 1 && <FormRow label={`${prefix}Detector`}>
       <Dropdown value={o.detector ?? null} onChange={v => set({ ...o, detector: v })} data={st.detectors!} /></FormRow>}
@@ -82,15 +82,15 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
         {options.length > 1 && <FormRow full><ScopePicker value={scope} onChange={setScope} options={options} /></FormRow>}
         <FormRow label="Model">
           <ComfySelect value={model} onChange={setModel} auto={OWN} data={t.models} />
-          <Hint>{model ? sampled(t) : 'Its LoRAs and sampling'}</Hint>
+          <Hint>{model ? sampled(t) : "Uses the image's LoRAs and sampler"}</Hint>
         </FormRow>
         {t.steps.map(st => <StepFields key={st.step} st={st} o={opts[st.step]} set={o => setOpts({ ...opts, [st.step]: o })} size={[t.size[0], t.size[1]]}
           prefix={t.steps.length > 1 ? `${st.label}: ` : ''} />)}
-        <FormRow label="Seed">{scope === 'one' ? <NumberField kind="seed" value={seed} onChange={setSeed} /> : <Text size="sm" c="dimmed">each image's own</Text>}</FormRow>
+        <FormRow label="Seed">{scope === 'one' ? <NumberField kind="seed" value={seed} onChange={setSeed} /> : <Text size="sm" c="dimmed">Each image's own</Text>}</FormRow>
       </FormGrid>
     </DialogLayout></DialogBody>
     <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={blocked(t) || sending} onQueue={send} onClose={onClose}
-      status={blocked(t) ? "Can't queue this yet" : error ? <span className="bad">{error}</span> : n > 1 ? <small>Done ones are skipped</small> : ''} />
+      status={blocked(t) ? 'ComfyUI is missing files this job needs.' : error ? <span className="bad">{error}</span> : n > 1 ? <small>Finished images are skipped</small> : ''} />
   </>;
 }
 

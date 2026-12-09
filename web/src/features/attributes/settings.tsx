@@ -37,11 +37,11 @@ function Modules() {
   return <FormSection title="Modules"><FormRow full><Stack gap="sm"><Table>
     <thead><tr><th>Module</th><th>Attributes</th><th>On</th><th></th></tr></thead>
     <tbody>{all.modules.map(m => <tr key={m.id}>
-      <td>{m.label}{m.builtin && <Tag>built in</Tag>}{m.installed && <Tag title="Installed: its code runs in the app">{m.version ? `v${m.version}` : 'installed'}</Tag>}</td>
+      <td>{m.label}{m.builtin && <Tag>built in</Tag>}{m.installed && <Tag title="Installed module">{m.version ? `v${m.version}` : 'installed'}</Tag>}</td>
       <td>{m.attributes.length ? <Group gap="sm">{m.attributes.map(a => <Check key={a.id} size="xs" label={a.label} aria-label={`Use ${a.label}`}
-        title={a.required ? 'The app needs it' : undefined} checked={a.enabled} disabled={a.required || !m.enabled} onChange={v => turnOne(a.id, v)} />)}</Group>
+        title={a.required ? 'Required' : undefined} checked={a.enabled} disabled={a.required || !m.enabled} onChange={v => turnOne(a.id, v)} />)}</Group>
         : <Text size="sm" c="dimmed">none</Text>}</td>
-      <td>{m.required ? <Text size="sm" c="dimmed" title="The app needs it">always</Text> : <Toggle label={`Use ${m.label}`} checked={m.enabled} onChange={v => turn(m.id, v)} />}</td>
+      <td>{m.required ? <Text size="sm" c="dimmed" title="Required">always</Text> : <Toggle label={`Use ${m.label}`} checked={m.enabled} onChange={v => turn(m.id, v)} />}</td>
       <td>{m.installed && <Button size="compact-xs" tone="danger" onClick={() => remove(m.id, m.label)}>Remove</Button>}</td>
     </tr>)}</tbody>
   </Table><Install /></Stack></FormRow></FormSection>;
@@ -103,7 +103,7 @@ function Define({ all }: { all: All }) {
       <NumberField w={90} kind={type === 'rating' ? 'int' : 'float'} value={min} onChange={v => setMin(typeof v === 'number' ? v : '')} aria-label="Lowest" />
       <NumberField w={90} kind={type === 'rating' ? 'int' : 'float'} value={max} onChange={v => setMax(typeof v === 'number' ? v : '')} aria-label="Highest" />
     </Group></FormRow>}
-    <FormRow label="On the prompt" hint="Images can still have their own">
+    <FormRow label="On the prompt">
       <Check aria-label="Set on the prompt" checked={onPrompt} onChange={setOnPrompt} /></FormRow>
     <FormRow label=""><Group><Button tone="primary" disabled={!label.trim() || (type === 'choice' && !choices.length)} onClick={add}>Add attribute</Button></Group></FormRow>
   </>;
@@ -165,11 +165,11 @@ function Shown() {
   const side = order('sidebar'), menu = order('menu');
   const rows = [...attrs].sort((a, b) => (a.show.sidebar ?? 1e9) - (b.show.sidebar ?? 1e9));
   return <FormSection title="Where each shows"><FormRow full><Stack gap="sm">
-    <Hint>For you only</Hint>
+    <Hint>Your account only</Hint>
     <Table>
       <thead><tr><th>Attribute</th><th>Sidebar</th><th>Menu entry</th><th>Side panel, Attributes...</th><th>New task, canvas</th><th>Compare, group</th><th>Cards</th></tr></thead>
       <tbody>{rows.map(a => <tr key={a.id}>
-        <td>{a.label}{a.origin === 'generation' && <Tag title="Read from the image's file">from the file</Tag>}</td>
+        <td>{a.label}{a.origin === 'generation' && <Tag title="From the image file">from the file</Tag>}</td>
         <td>{a.filter ? <Ordered a={a} list={side} where="sidebar" label="in the sidebar" /> : null}</td>
         <td>{a.settable ? <Ordered a={a} list={menu} where="menu" label="as a menu entry" /> : null}</td>
         <td>{a.settable || a.id === 'stars' ? <Check aria-label={`${a.label} in the side panel and Attributes`} checked={a.show.panel} onChange={v => save(a, { ...a.show, panel: v })} /> : null}</td>

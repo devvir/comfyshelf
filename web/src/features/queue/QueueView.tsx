@@ -72,7 +72,7 @@ function Playback({ d }: { d: QueueData }) {
   return <Group gap={2} wrap="nowrap">
     <IconButton icon={d.paused ? 'play' : 'pause'} label={d.paused ? 'Resume' : 'Pause'} tip={d.paused ? 'Resume' : 'Pause after this job'}
       disabled={busy} onClick={() => run(() => ok(client.PUT('/api/queue/paused', { body: { paused: !d.paused } })))} />
-    <IconButton icon="stop" label="Stop" tip="Stop now, keep the job" disabled={busy || !d.running}
+    <IconButton icon="stop" label="Stop" tip="Stop now" disabled={busy || !d.running}
       onClick={() => run(() => ok(client.POST('/api/queue/stop')))} />
   </Group>;
 }
@@ -95,17 +95,17 @@ async function act<T>(fn: () => Promise<T>, done?: (r: T) => string) {
 function move(ids: string[], to: string, ref?: string) {
   if (!runsQueue()) return;
   if (!ids.length) return;
-  return act(() => ok(client.POST('/api/queue/move', { body: { ids, to, ref } })), r => r.skipped ? `${r.moved} moved, ${r.skipped} had started` : `${r.moved} moved`);
+  return act(() => ok(client.POST('/api/queue/move', { body: { ids, to, ref } })), r => `${r.moved} job${r.moved === 1 ? '' : 's'} moved.${r.skipped ? ` ${r.skipped} had already started.` : ''}`);
 }
 async function cancel(ids: string[]) {
   const n = `${ids.length} job${ids.length > 1 ? 's' : ''}`;
-  if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: 'Cancelled jobs are removed from the queue.', action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
+  if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: ids.length === 1 ? 'The job will be removed from the queue.' : `The ${ids.length} jobs will be removed from the queue.`, action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
   const sel = new Set(useSel.getState().sel); ids.forEach(i => sel.delete(i)); useSel.setState({ sel });
   return act(() => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${r.cancelled} cancelled`);
 }
 async function removeDups(d: QueueData) {
   const made = d.dups.length - d.repeats;
-  const why = [d.repeats && `${d.repeats} repeat a job ahead`, made && `${made} already in the gallery`].filter(Boolean).join(', ');
+  const why = [d.repeats && `${d.repeats} job${d.repeats === 1 ? ' repeats' : 's repeat'} a job ahead in the queue`, made && `the image${made === 1 ? '' : 's'} of ${made} job${made === 1 ? ' is' : 's are'} already in the gallery`].filter(Boolean).join('. ');
   const n = `${d.dups.length} duplicate job${d.dups.length > 1 ? 's' : ''}`;
   if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
   act(() => ok(client.POST('/api/queue/cancel', { body: { ids: d.dups } })), r => `${r.cancelled} removed`);
@@ -169,7 +169,7 @@ export function QueueView() {
     if (!k || u.qsort !== k) u.set({ qsort: k, qdesc: false }); else if (!u.qdesc) u.set({ qdesc: true }); else u.set({ qsort: '', qdesc: false });
     setOffset(0);
   };
-  const th = (k: string, label: string) => <th className={s.sortable} data-on={u.qsort === k || undefined} title="Sort the list (not the queue)" onClick={() => sortBy(k)}>
+  const th = (k: string, label: string) => <th className={s.sortable} data-on={u.qsort === k || undefined} title="Sort the list" onClick={() => sortBy(k)}>
     {label}{u.qsort === k ? (u.qdesc ? ' ▾' : ' ▴') : ''}</th>;
   const dropAt = (e: React.DragEvent) => {
     const tr = (e.target as Element).closest<HTMLElement>('tr[data-job]');
@@ -195,22 +195,22 @@ export function QueueView() {
         {runsQueue() && <Playback d={d} />}
         <Text size="sm" c="dimmed"><b className={s.ink}>{d.total}</b> waiting{d.paused ? <> · <span className="warn">paused</span></>
           : d.done_at ? <> · done ~{at(d.done_at)} <span className="muted">({dur(d.done_at - d.now)})</span></> : ''}
-          {d.unknown > 0 && <Tip label="No completed job with these models to estimate from"><span> · {d.unknown} not estimated</span></Tip>}
+          {d.unknown > 0 && <Tip label="No timing data yet"><span> · {d.unknown} not estimated</span></Tip>}
 </Text>
-        {d.dups.length > 0 && <Button size="compact-sm" tone="danger" title="Identical to a job ahead of it, or its image already exists in the gallery"
+        {d.dups.length > 0 && <Button size="compact-sm" tone="danger" title="Remove duplicate jobs"
           onClick={() => removeDups(d)}>Remove {d.dups.length} duplicate{d.dups.length > 1 ? 's' : ''}</Button>}
         <span style={{ flex: 1 }} />
         {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
           onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />}
         <TextField w={phone ? '100%' : 200} type="search" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
-        <ToolbarField label="Order" title="The list's order, not the queue's">
+        <ToolbarField label="Order" title="List order">
           <Dropdown size="xs" w={phone ? 88 : 100} value={u.qsort} data={SORTS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qsort: v, qdesc: false }); setOffset(0); }} />
           <IconButton icon={u.qdesc ? '▾' : '▴'} label="Direction" disabled={!u.qsort} onClick={() => { u.set({ qdesc: !u.qdesc }); setOffset(0); }} /></ToolbarField>
         <ToolbarField label="Group by">
           <Dropdown size="xs" w={phone ? 88 : 100} value={u.qgroup} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v }); setOffset(0); }} /></ToolbarField>
       </>}>
       <div ref={table}>
-        {d.running ? <Running j={d.running} /> : <p className="muted">Nothing running</p>}
+        {d.running ? <Running j={d.running} /> : <p className="muted">No job is running.</p>}
         {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}
           onDragOver={e => { if (!dragging || !runsQueue()) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
           onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>
@@ -241,13 +241,13 @@ export function QueueView() {
                 onDragEnd={() => { setDragging(false); setDrop(null); }}>
                 <td><ExpandButton open={open} label="Details" onToggle={() => { const o = new Set(st.open); if (open) o.delete(j.id); else o.add(j.id); useSel.setState({ open: o }); }} /></td>
                 <td className={`mono ${s.pos}`}>{j.pos}</td>
-                <Cells j={j} tags={<>{j.dup_of && <Tag title="Same job as one ahead">repeat</Tag>}{j.made && <Tag title="This image already exists in the gallery">made</Tag>}</>} />
+                <Cells j={j} tags={<>{j.dup_of && <Tag title="Duplicate of an earlier job">repeat</Tag>}{j.made && <Tag title="Image already generated">generated</Tag>}</>} />
                 <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused || !runsQueue() ? '' : j.starts ? at(j.starts) : '?'}</td>
               </tr>
               {open && <tr className={s.det}><td /><td /><td colSpan={phone ? 2 : 12}><Details j={j} /></td></tr>}
             </Fragment>;
           })}</tbody>
-        </Table> : <p className="muted">{d.total ? 'Nothing matches the filter' : 'Queue empty'}</p>}
+        </Table> : <p className="muted">{d.total ? 'No jobs match the filter.' : 'The queue is empty.'}</p>}
         {d.shown < d.total && d.pending.length > 0 && <p className="muted">{d.total - d.shown} hidden by the filter</p>}
 
         {d.finished.length > 0 && <>

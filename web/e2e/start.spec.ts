@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('a first visit starts on Start: a prompt makes an image, and shows how', async ({ page, request }) => {
-  await expect(page.getByRole('heading', { name: 'What will you make?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What will you generate?' })).toBeVisible();
   await page.getByLabel('Prompt').fill('a red bicycle');
   await expect(page.locator('input[aria-label="Model"]')).toHaveValue('juggernautXL_ragnarok.safetensors');
   await page.getByText('Landscape').click();
@@ -22,7 +22,7 @@ test('a first visit starts on Start: a prompt makes an image, and shows how', as
   const of = (type: string) => job.nodes.find((n: { type: string }) => n.type === type).widgets_values;
   expect([of('CheckpointLoaderSimple')[0], of('EmptyLatentImage').slice(0, 2)]).toEqual(['juggernautXL_ragnarok.safetensors', [1216, 832]]);
   await request.post('/api/queue/cancel', { data: { ids: [prompt_id] } });
-  await page.getByRole('button', { name: "How it's made" }).click();
+  await page.getByRole('button', { name: "How it's generated" }).click();
   await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.react-flow__node textarea').first()).toBeVisible();
   expect(await page.locator('.react-flow__node textarea').evaluateAll(t => t.map(x => (x as HTMLTextAreaElement).value))).toContain('a red bicycle');
@@ -36,7 +36,7 @@ test('the tour walks the tabs; the canvas for those who know ComfyUI', async ({ 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('button', { name: 'I know ComfyUI: the canvas' }).click();
+  await page.getByRole('button', { name: 'Open the canvas' }).click();
   await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
   await page.reload();  // where you were, next time
   await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
@@ -45,11 +45,11 @@ test('the tour walks the tabs; the canvas for those who know ComfyUI', async ({ 
 test('a ComfyUI found on the machine is offered once; brought in from there', async ({ page, request }) => {
   await request.post('/api/manager/import/offer', { data: { offered: false } });
   await page.reload();
-  const offer = page.getByRole('dialog', { name: 'Bring in your ComfyUI?' });
-  await expect(offer.getByText('340 files, 212G · copied (90G free here)')).toBeVisible();
-  await offer.getByRole('button', { name: 'Bring in' }).click();
+  const offer = page.getByRole('dialog', { name: 'Import your ComfyUI?' });
+  await expect(offer.getByText('340 files, 212G · copied, 90G free')).toBeVisible();
+  await offer.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Import' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText('Brought in')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Import finished')).toBeVisible({ timeout: 10_000 });
   await page.reload();
-  await expect(page.getByRole('dialog', { name: 'Bring in your ComfyUI?' })).toHaveCount(0);  // once
+  await expect(page.getByRole('dialog', { name: 'Import your ComfyUI?' })).toHaveCount(0);  // once
 });

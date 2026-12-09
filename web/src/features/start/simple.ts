@@ -13,7 +13,7 @@ type Wf = { nodes: Node[] };
 /** The template filled in: model, prompt, size, a new seed. */
 export async function simpleWorkflow(a: Ask): Promise<Wf> {
   const r = await fetch(`/api/canvas/template?${new URLSearchParams({ path: SIMPLE })}`);
-  if (!r.ok) throw new Error("ComfyShelf's Simple image template is missing");
+  if (!r.ok) throw new Error('The Simple image template is missing. Update ComfyShelf to restore it.');
   const wf = await r.json() as Wf;
   const set = (type: string, fn: (v: unknown[]) => unknown[], title?: string) => {
     for (const n of wf.nodes) if (n.type === type && (!title || (n as { title?: string }).title === title)) n.widgets_values = fn(n.widgets_values ?? []);

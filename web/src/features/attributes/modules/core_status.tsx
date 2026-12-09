@@ -14,7 +14,7 @@ function Images({ a, F }: FilterProps) {
         {l}{v === 'trash' && F.counts.trash ? ` ${F.counts.trash}` : ''}</button>)}
     </div>
     {meta === 'trash'
-      ? <p className={`${s.note} muted`}>{F.counts.trash || 0} in the trash{F.counts.trash ? <> · <button className={s.clear} onClick={() => destroyImages([], true)}>empty trash</button></> : null}</p>
+      ? <p className={`${s.note} muted`}>{F.counts.trash || 0} in the trash{F.counts.trash ? <> · <button className={s.clear} onClick={() => destroyImages([], true)}>Empty trash</button></> : null}</p>
       : <p className={`${s.note} muted`}>{F.counts.total || 0} images, {F.counts.with_meta || 0} with metadata{F.counts.missing ? `, ${F.counts.missing} missing` : ''}</p>}
   </>;
 }

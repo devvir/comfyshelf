@@ -421,7 +421,7 @@ def _auto(c, fc, it):
     assert c.get("/api/images", params={"auto": ["failed"]}).json()["total"] == 2
     _idle(c)
     auto.tick(con, context.comfy_client)
-    assert con.execute("SELECT COUNT(*) FROM auto WHERE state='skipped' AND reason='an enhancement'").fetchone()[0] == 1  # its result
+    assert con.execute("SELECT COUNT(*) FROM auto WHERE state='skipped' AND reason='already an enhanced image'").fetchone()[0] == 1  # its result
     pv = c.get("/api/auto/preview").json()
     assert pv["of"] > 3 and pv["passed"] + pv["unscored"] + sum(pv["failed"].values()) == pv["of"]
     # enhance anyway, held in the queue; then 1 star (below the minimum) takes it back
@@ -431,7 +431,7 @@ def _auto(c, fc, it):
         assert c.post("/api/auto/run", json={"image_ids": [new[0]["id"]]}).json()["sent"] == 1
         assert con.execute("SELECT state, reason FROM auto WHERE image_id=?", (new[0]["id"],)).fetchone()[:] == ("queued", "by hand")
         c.post("/api/images/rate", json={"ids": [new[0]["id"]], "stars": 1})
-        assert con.execute("SELECT state, reason FROM auto WHERE image_id=?", (new[0]["id"],)).fetchone()[:] == ("failed", "your 1★ < 3★")
+        assert con.execute("SELECT state, reason FROM auto WHERE image_id=?", (new[0]["id"],)).fetchone()[:] == ("failed", "1 stars, minimum is 3")
         assert not fc.pending
     finally:
         c.put("/api/queue/paused", json={"paused": False})

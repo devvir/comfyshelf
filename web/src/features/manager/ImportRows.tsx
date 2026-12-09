@@ -7,7 +7,7 @@ type Check = components['schemas']['ImportCheck'];
 const files = (n: number | null | undefined, size: string | null | undefined) => `${n ?? 0} files${size ? `, ${size}` : ''}`;
 
 /** How models or images come over: the same files (same disk), or copies. */
-const how = (mode: string, free?: string | null) => mode === 'link' ? 'linked (same disk)' : `copied${free ? ` (${free} free here)` : ''}`;
+const how = (mode: string, free?: string | null) => mode === 'link' ? 'linked, no extra space used' : `copied${free ? `, ${free} free` : ''}`;
 
 export function ImportRows({ c }: { c: Check }) {
   return <KeyValues rows={[

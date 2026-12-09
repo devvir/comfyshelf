@@ -53,7 +53,7 @@ export function PromptsView() {
     <Suggest size="xs" w={200} placeholder="alias" value={bulk} onChange={setBulk} data={list} />
     <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], bulk).then(() => setPicked(new Set())).catch(toastError)}>Set alias</Button>
     <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], '').then(() => setPicked(new Set())).catch(toastError)}>Remove alias</Button></>}>
-    <Text size="xs" c="dimmed" mb="sm">Alias = folder: "category/name" is a folder inside the category's. Run Move after changes.</Text>
+    <Text size="xs" c="dimmed" mb="sm">Use / for subfolders</Text>
     {acc(top.map(c => {
       const gs = cats.get(c)!;
       if (gs.length === 1 && gs[0][0] === c) return group(c, gs[0][1]);

@@ -60,10 +60,10 @@ const keyBytes = (b64: string) => {
 
 /** Notifications on for this device: the browser asks first. Returns what went wrong, or null. */
 export async function turnOn(key: string): Promise<string | null> {
-  if (!canPush()) return 'This browser cannot show notifications from ComfyShelf here.';
+  if (!canPush()) return 'This browser cannot show notifications from ComfyShelf.';
   if (await Notification.requestPermission() !== 'granted') return 'Notifications are blocked for ComfyShelf in this browser\'s site settings.';
   const r = await reg;
-  if (!r) return 'The browser did not start ComfyShelf\'s service worker.';
+  if (!r) return 'Notifications could not be turned on. Reload the page and try again.';
   let sub = await r.pushManager.getSubscription();
   if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
   const j = sub.toJSON();

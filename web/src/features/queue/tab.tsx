@@ -9,7 +9,7 @@ function QueueCount() {
   if (!st) return null;
   if (!st.ok) return <Tip label={st.error || 'ComfyUI offline'}><Count off>offline</Count></Tip>;
   const q = st.running + st.pending;
-  return q ? <Tip label={`${q} in ComfyUI's queue${st.ours ? `, ${st.ours} from here` : ''}${st.failed_24h ? ` · ${st.failed_24h} failed in 24 h` : ''}`}>
+  return q ? <Tip label={`${q} queued${st.failed_24h ? ` · ${st.failed_24h} failed today` : ''}`}>
     <Count>{q}</Count></Tip> : null;
 }
 

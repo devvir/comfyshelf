@@ -56,9 +56,9 @@ def judge(r) -> tuple[str, str | None, str | None]:
         return "waiting", "waiting for its score" if prefs.now().gallery.scores.on else "automatic scores are off", None
     got = _stars(r["mine"], r["aesthetic"])
     if stars and got < stars:
-        return "failed", f"{'your ' if r['mine'] else ''}{got}★ < {stars}★", "stars"
+        return "failed", f"{got} stars, minimum is {stars}", "stars"
     if aes and (r["aesthetic"] is None or r["aesthetic"] < aes):
-        return "failed", f"aesthetic {r['aesthetic'] or 0:.2f} < {aes:g}", "aesthetic"
+        return "failed", f"aesthetic {r['aesthetic'] or 0:.2f}, minimum is {aes:g}", "aesthetic"
     if match and (r["match"] is None or r["match"] < match):
         return "failed", f"match {r['match'] or 0:.1f} < {match:g}", "match"
     return "passed", None, None
@@ -110,7 +110,7 @@ def decide(c) -> list[int]:
     passed, batches = [], {}
     for r in rows:
         if r["kind"] in ("enhance", "auto"):
-            _set(c, r["id"], "skipped", "an enhancement")
+            _set(c, r["id"], "skipped", "already an enhanced image")
         elif source == "tasks" and r["kind"] != "task":
             _set(c, r["id"], "skipped", "not from New task")
         elif ranked and r["batch"] and r["kind"] == "task":
@@ -204,7 +204,7 @@ def rated(c, ids: list[int], stars: int, client: comfy.Client) -> None:
     if take:
         queue.cancel(c, client, [r["prompt_id"] for r in take])
     for r in take:
-        _set(c, r["image_id"], "failed", f"your {stars}★ < {need}★")
+        _set(c, r["image_id"], "failed", f"{stars} stars, minimum is {need}")
     c.commit()
 
 

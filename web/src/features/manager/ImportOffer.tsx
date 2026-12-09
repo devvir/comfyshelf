@@ -27,13 +27,13 @@ export function ImportOffer() {
     ok(client.GET('/api/manager/import', { params: { query: { folder: pick } } })).then(setC, () => setC(null));
   }, [data?.offer, pick]);
   if (!data?.offer || !pick) return null;
-  return <Dialog opened onClose={answered} title="Bring in your ComfyUI?" size={560}>
+  return <Dialog opened onClose={answered} title="Import your ComfyUI?" size={560}>
     {data.folders.length > 1 ? <Dropdown data={data.folders} value={pick} onChange={setFolder} aria-label="ComfyUI folder" />
       : <Code>{pick}</Code>}
-    {c?.comfyui ? <ImportRows c={c} /> : <Hint mt="sm">Looking...</Hint>}
+    {c?.comfyui ? <ImportRows c={c} /> : <Hint mt="sm">Checking the folder...</Hint>}
     <Group justify="flex-end" mt="md">
       <Button onClick={answered}>Not now</Button>
-      <Button tone="primary" disabled={!c?.comfyui} onClick={async () => { await answered(); await bringIn(pick); goTool('import'); }}>Bring in</Button>
+      <Button tone="primary" disabled={!c?.comfyui} onClick={async () => { await answered(); await bringIn(pick); goTool('import'); }}>Import</Button>
     </Group>
   </Dialog>;
 }

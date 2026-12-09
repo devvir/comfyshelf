@@ -11,7 +11,7 @@ import s from './Card.module.css';
 
 /** Where the image is: its own collection when it has one (marked, as in the side panel), else its prompt's name. */
 export const PromptTag = ({ it }: { it: CardT }) => it.own_collection && it.collection
-  ? <span className="alias" title="Override: this image's own collection, not its prompt's"><AliasText alias={it.collection} /> *</span>
+  ? <span className="alias" title="Image override"><AliasText alias={it.collection} /> *</span>
   : it.prompt_alias ? <AliasText alias={it.prompt_alias} className="alias" /> : <span className="hash">#{(it.prompt_hash || '').slice(0, 8)}</span>;
 
 /** The image being made: its job's latest frame, marked In progress. */
@@ -32,7 +32,7 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
       {it.making ? <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {shownIn('stars', 'card') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
       {tag && <span className={s.tag}>{tag}</span>}
-      {gone && <span className={s.gone}>Not in this view</span>}
+      {gone && <span className={s.gone}>Filtered out</span>}
       {(it.auto_state === 'queued' || it.auto_state === 'passed') && <span className={s.autoTag} title="Auto enhance">{it.auto_state === 'queued' ? 'enhanced' : 'would pass'}</span>}
       <div className={s.cap}>
         {it.has_meta ? <>

@@ -538,7 +538,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
             keys["loras"].add(lo["key"])
     n = len(vals.get("model", []))
     if not n:
-        raise GenError("None of these images can be made again.")
+        raise GenError("None of these images can be generated again.")
 
     def same(k: str):
         v = vals.get(k, [])

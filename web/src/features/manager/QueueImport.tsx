@@ -35,18 +35,18 @@ export function QueueImport() {
   };
   const [brought, setBrought] = useState(false);  // this check's jobs were brought in: no button until the next check
   return <>
-    <SectionTitle>Bring in a queue</SectionTitle>
+    <SectionTitle>Import a queue</SectionTitle>
     <Group gap="sm" align="flex-end">
       <TextField label="ComfyUI address" value={url} onChange={v => { setUrl(v); setC(null); }} onCommit={() => url && !busy && !c && check()} w={420} />
       <Button loading={busy} disabled={!url.trim()} onClick={check}>Check</Button>
     </Group>
-    {waiting && <Hint mt="sm">No answer from {url} yet. Trying again for a few seconds.</Hint>}
+    {waiting && <Hint mt="sm">{url} has not answered. Trying again for a few seconds.</Hint>}
     {err && <Notice tone="warn">{err}</Notice>}
     {c && <>
       <KeyValues rows={[['Queue', `${c.comfyui} waiting`], ...(c.manager ? [['Queue Manager', `${c.manager_pending} waiting`] as [string, string]] : [])]} />
       {!brought && <Group gap="sm" mt="md">
-        {c.comfyui > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('comfyui')}>Bring in {c.comfyui} jobs</Button>}
-        {c.manager_pending > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('manager')}>Bring in {c.manager_pending} from the Queue Manager</Button>}
+        {c.comfyui > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('comfyui')}>Import {c.comfyui} jobs</Button>}
+        {c.manager_pending > 0 && <Button tone="primary" disabled={!!st?.running} onClick={() => bring('manager')}>Import {c.manager_pending} from the Queue Manager</Button>}
         {!c.comfyui && !c.manager_pending && <Hint>The queue is empty.</Hint>}
       </Group>}
     </>}
@@ -58,7 +58,7 @@ export function QueueImport() {
     {st && !st.running && Object.keys(st.missing).length > 0 && <Notice tone="warn" title="Missing nodes">
       {Object.entries(st.missing).map(([t, n]) => <div key={t}>{t}: {n} job{n === 1 ? '' : 's'}</div>)}
       <Group gap="sm" mt={6}><Button size="xs" tone="primary" onClick={() => setPacks(true)}>Install...</Button>
-        {st.source && <Button size="xs" onClick={() => { if (st.url) setUrl(st.url); bring(st.source as 'comfyui' | 'manager', st.url ?? url); }}>Bring in the {st.lacking}</Button>}</Group>
+        {st.source && <Button size="xs" onClick={() => { if (st.url) setUrl(st.url); bring(st.source as 'comfyui' | 'manager', st.url ?? url); }}>Import the {st.lacking}</Button>}</Group>
     </Notice>}
     {st && Object.keys(st.reasons).length > 0 && <Notice tone="warn" title="Rejected by the engine">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
     <Dialog opened={packs} onClose={() => setPacks(false)} title="Missing nodes" subtitle={Object.keys(st?.missing ?? {}).join(', ')} size={760}>

@@ -21,11 +21,11 @@ function Space() {
   const several = data.profiles.length > 1;
   const entries: MenuEntry[] = [
     ...(several ? [{ h: 'Space' } as MenuEntry, ...data.profiles.map(p => ({
-      label: p.own && p.owner !== data.user!.name ? `${p.name} (${p.owner}'s own)` : p.name, on: p.id === data.profile?.id, run: () => void switchProfile(p.id) })), '-' as const] : []),
+      label: p.own && p.owner !== data.user!.name ? `${p.owner}'s space` : p.name, on: p.id === data.profile?.id, run: () => void switchProfile(p.id) })), '-' as const] : []),
     { label: 'Sign out', run: async () => { await ok(client.POST('/api/access/sign-out')); await queryClient.invalidateQueries(); } },
   ];
   return <button type="button" className={s.space} aria-label={several ? 'Switch space' : 'Signed in'} title={several ? 'Switch space' : 'Signed in'} onClick={e => showMenuAt(e.currentTarget, entries)}>
-    <span className={s.who}>{data.user.name}</span>{several && <span className={s.in}> · {data.profile?.name}{data.profile && !data.can_add ? ' (look only)' : ''}</span>} ▾
+    <span className={s.who}>{data.user.name}</span>{several && <span className={s.in}> · {data.profile?.name}{data.profile && !data.can_add ? ' (view only)' : ''}</span>} ▾
   </button>;
 }
 

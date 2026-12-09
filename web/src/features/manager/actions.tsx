@@ -16,7 +16,7 @@ async function tryIt(fn: () => Promise<unknown>, done?: string) {
 const short = (url: string) => url.replace(/^https?:\/\/(www\.)?github\.com\//, '');
 
 export const addPack = (url: string, note?: string) =>
-  tryIt(() => ok(client.POST('/api/manager/packs', { body: { url, note: note ?? null } })), `Added ${short(url)}: apply to load it`);
+  tryIt(() => ok(client.POST('/api/manager/packs', { body: { url, note: note ?? null } })), `${short(url)} added. Apply the changes to install ${short(url)}.`);
 
 export async function addPackByUrl() {
   const url = await askText({ title: 'Add a node pack', action: 'Add', input: { label: 'Git URL', value: 'https://github.com/' } });
@@ -29,10 +29,10 @@ export async function removePack(url: string) {
 }
 
 export const updatePack = (url: string) =>
-  tryIt(() => ok(client.POST('/api/manager/packs/update', { body: { url } })), `${short(url)} at its latest commit: apply to load it`);
+  tryIt(() => ok(client.POST('/api/manager/packs/update', { body: { url } })), `${short(url)} set to its latest version. Apply the changes to update ${short(url)}.`);
 
 export const setRelease = (version: string) =>
-  tryIt(() => ok(client.PUT('/api/manager/comfyui', { body: { version } })), `ComfyUI ${version}: apply to use it`);
+  tryIt(() => ok(client.PUT('/api/manager/comfyui', { body: { version } })), `ComfyUI ${version} selected. Apply the changes to switch.`);
 
 /** The engine rebuilt with the changes (listed in the question) and restarted. */
 export async function apply(list?: React.ReactNode) {
@@ -41,7 +41,7 @@ export async function apply(list?: React.ReactNode) {
 }
 
 export async function bringIn(folder: string) {
-  await tryIt(() => ok(client.POST('/api/manager/import', { body: { folder } })), 'Bringing in your ComfyUI');
+  await tryIt(() => ok(client.POST('/api/manager/import', { body: { folder } })), 'Importing ComfyUI');
 }
 
 /** Packs added to the engine (those it lacks) and the engine rebuilt with them: what installing them takes. */

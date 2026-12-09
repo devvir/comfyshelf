@@ -23,7 +23,7 @@ test('models browsed, one opened, its file downloaded', async ({ page }) => {
   await expect(model.getByText('cafe_style_v2.safetensors')).toBeVisible();
   await expect(model.getByText('By the author')).toBeVisible();
   await expect(model.getByText('By the community')).toBeVisible();
-  await model.getByTitle('How it was made').first().click();  // a picture, large, over the model, and what made it
+  await model.getByTitle('How it was generated').first().click();  // a picture, large, over the model, and what made it
   const shown = page.getByRole('dialog', { name: 'By the author' });
   await expect(shown.getByText('a quiet cafe, morning light')).toBeVisible();
   await expect(shown.getByText('1 of 5')).toBeVisible();  // the author's three, then the community's two
@@ -35,7 +35,7 @@ test('models browsed, one opened, its file downloaded', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await shown.getByRole('button', { name: 'Next' }).click();
   await expect(shown.getByText('2 of 5')).toBeVisible();
-  await expect(shown.getByText('The site has no details on how this picture was made.')).toBeVisible();
+  await expect(shown.getByText('The site has no details on how this picture was generated.')).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('dialog', { name: 'By the community' }).getByText('5 of 5')).toBeVisible();  // round to the last
@@ -60,10 +60,10 @@ test('models browsed, one opened, its file downloaded', async ({ page }) => {
 
 test("a picture's making on the canvas: a plain workflow from what was shared", async ({ page }) => {
   await page.getByTitle('Cafe Style').click();
-  await page.getByRole('dialog', { name: 'Cafe Style' }).getByTitle('How it was made').first().click();
+  await page.getByRole('dialog', { name: 'Cafe Style' }).getByTitle('How it was generated').first().click();
   await page.getByRole('dialog', { name: 'By the author' }).getByRole('button', { name: 'Open in canvas' }).click();
   await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText('Only the prompt and settings were shared.', { exact: false })).toBeVisible();
+  await expect(page.getByText('The site shared only the prompt and settings.', { exact: false })).toBeVisible();
   const nodes = page.locator('.react-flow__node-comfy');
   await expect(nodes.filter({ hasText: 'Load LoRA' })).toBeVisible();  // the model is a LoRA: on the way in
   await expect.poll(() => page.$$eval('.react-flow__node-comfy textarea', els => els.map(e => (e as HTMLTextAreaElement).value))).toContain('a quiet cafe, morning light');
@@ -72,7 +72,7 @@ test("a picture's making on the canvas: a plain workflow from what was shared", 
 test("a picture's making, into a new task", async ({ page }) => {
   await page.getByTitle('Cafe Style').click();
   const model = page.getByRole('dialog', { name: 'Cafe Style' });
-  await model.getByTitle('How it was made').first().click();
+  await model.getByTitle('How it was generated').first().click();
   await page.getByRole('dialog', { name: 'By the author' }).getByRole('button', { name: 'New task...' }).click();
   const task = page.getByRole('dialog').filter({ hasText: 'New task' });
   await expect(task.getByRole('textbox').first()).toHaveValue('a quiet cafe, morning light');

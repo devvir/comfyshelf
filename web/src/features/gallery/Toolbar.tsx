@@ -29,7 +29,7 @@ function AxisPicker({ isX }: { isX: boolean }) {
     if (isX) setAxes(next, y.filter(f => !next.includes(f))); else setAxes(x, next);
   };
   return <OrderedPicker options={options} value={cur} onToggle={toggle} label={cur.length ? axisLabel(cur) : 'none'}
-    tip={`Up to ${MAX_AXES} fields: every combination`} note={`Up to ${MAX_AXES}; ${isX ? 'at least one' : 'none'}`} />;
+    tip="Fields to compare" note={isX ? `1 to ${MAX_AXES} fields` : `Up to ${MAX_AXES} fields`} />;
 }
 
 /** Z: the fields that vary a picture; their images stack into one card. Not a compare axis. Two at most: a stack
@@ -43,7 +43,7 @@ function ZPicker() {
     setAxes(x, y, next);  // kept with the prompt's axes in Compare
   };
   return <OrderedPicker options={fields().filter(([v]) => !taken.includes(v))} value={z} onToggle={toggle} label={z.length ? axisLabel(z) : phone ? 'Stack by' : 'none'}
-    tip="Variations of one picture stack into one card" note={`Up to ${MAX_Z}: the first across, the second down`} />;
+    tip="Stack variations" note={`Up to ${MAX_Z} fields`} />;
 }
 
 /** The layer shown: one Z value of every stack, stepped through (PageUp / PageDown); none: the stacks as they are. */
@@ -53,9 +53,9 @@ function LayerBar() {
   const layers = useMemo(() => layersOf(items, z), [items, z]);
   if (!z.length || layers.length < 2) return null;
   const k = layer ? layers.indexOf(layer) : -1;
-  return <ToolbarField label="Layer" title="One value of every stack">
+  return <ToolbarField label="Layer" title="Show one layer">
     <IconButton icon="‹" label="Layer below" keys="PageDown" disabled={k === 0} onClick={() => set({ layer: k < 0 ? layers[layers.length - 1] : layers[k - 1] })} />
-    <Tip label="All the stacks as they are"><Button size="compact-xs" tone="quiet" aria-label={`Layer ${k < 0 ? 'all' : layer}: show all`} onClick={() => set({ layer: null })}>{k < 0 ? 'all' : layer}</Button></Tip>
+    <Tip label="Show all layers"><Button size="compact-xs" tone="quiet" aria-label={`Layer ${k < 0 ? 'all' : layer}: show all`} onClick={() => set({ layer: null })}>{k < 0 ? 'all' : layer}</Button></Tip>
     <IconButton icon="›" label="Layer above" keys="PageUp" disabled={k === layers.length - 1} onClick={() => set({ layer: layers[k + 1] })} />
     <small className="muted">{k < 0 ? layers.length : `${k + 1}/${layers.length}`}</small>
   </ToolbarField>;

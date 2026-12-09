@@ -186,7 +186,7 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
       const spec = w.spec, next = layout[i + 1];
       const control = !!w.input && next?.name === 'control_after_generate' && next.control_of === w.input && !linked.has(w.input);
       const field = (el: ReactNode) => control ? <Controlled value={values[i + 1]} onChange={set(n.id, i + 1)}>{el}</Controlled> : el;
-      if (w.page && !spec) return <div key={i} className={s.widget}><label>{w.name}</label><span className="muted">{w.page}: not shown here</span></div>;
+      if (w.page && !spec) return <div key={i} className={s.widget}><label>{w.name}</label><span className="muted">This field cannot be shown in ComfyShelf.</span></div>;
       return <div key={i} className={s.widget} data-linked={(w.input && linked.has(w.input)) || undefined}>
         {w.input && <Socket kind="in" id={`in:${w.input}`} type={spec ? specType(spec) : '*'} />}
         <label title={String((spec && specOpts(spec).tooltip) || w.name)}>{w.name.includes('.') ? w.name.split('.').pop() : w.name}</label>
@@ -195,7 +195,7 @@ function EngineNode({ n, def, base, selected }: { n: WfNode; def: NodeDef; base:
           : spec ? <SpecField name={w.name} spec={[(specOpts(spec).options ?? []).map((o: { key: string }) => o.key)]} value={values[i]} onChange={set(n.id, i)} />
           : <PlainField name={w.name} value={values[i]} onChange={set(n.id, i)} />)}
       </div>;
-    }) : n.widgets_values ? <div className={s.note}>Widgets of its pack's page: not editable here</div> : null}
+    }) : n.widgets_values ? <div className={s.note}>The fields of this node can only be edited in ComfyUI.</div> : null}
     {layout.some(w => w.input === FILE_PREFIX) && <Filing n={n} />}
     {upload && typeof values?.[file] === 'string' && values[file] && !linked.has(layout[file].input!) &&
       <div className={s.images}><img src={inputUrl(values[file] as string)} alt={values[file] as string} /></div>}

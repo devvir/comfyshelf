@@ -7,8 +7,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode; name: string
   static getDerivedStateFromError(error: Error) { return { error }; }
   render() {
     if (!this.state.error) return this.props.children;
-    return <div style={{ margin: 16 }}><Notice title={`${this.props.name} stopped working`}>
-      {this.state.error.message}<br />
+    return <div style={{ margin: 16 }}><Notice title={`${this.props.name} stopped working.`}>
+      Try again, or reload the page.<br />
       <Button size="compact-sm" mt="sm" onClick={() => this.setState({ error: null })}>Try again</Button>
     </Notice></div>;
   }

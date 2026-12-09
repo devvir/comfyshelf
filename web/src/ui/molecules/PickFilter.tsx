@@ -10,7 +10,7 @@ import s from './PickFilter.module.css';
 export interface PickOption { value: string; label?: string; count?: number }
 
 const SHOWN = 10;
-const TIP = 'Click replaces · Ctrl+click adds';
+const TIP = 'Ctrl+click adds';
 
 /** The options for a query: those starting with it first, then those containing it; SHOWN at most. */
 export function rankOptions(options: PickOption[], q: string): PickOption[] {

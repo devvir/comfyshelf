@@ -72,7 +72,7 @@ test('keys and the mouse stay in the app: Back goes to the tab before, never out
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('tab', { name: 'App and notifications' }).click();
-  await settings.getByLabel('Keys stay in the app').click();  // off: the browser keeps its keys
+  await settings.getByLabel('Keep browser shortcuts inside ComfyShelf').click();  // off: the browser keeps its keys
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
   await page.keyboard.press('Alt+1');

@@ -33,9 +33,9 @@ export function ModelsView() {
   const head = sub === 'others' ? ['File', 'Used by', 'Short name', 'Note'] : ['File', ...(den ? ['Kind'] : []), 'Family', 'Images', ...(den ? [] : ['Trigger words']), 'Short name', 'Note'];
   return <TabView tools={<>
     <Segmented size="sm" value={sub} onChange={v => set({ modelsTab: v })} data={[['denoisers', 'Denoisers'], ['loras', 'LoRAs'], ['others', 'Others']]} />
-    <Text size="sm">Short name: used in folder names</Text></>}>
+    <Text size="sm">Short name</Text></>}>
     {error && <Notice>{String((error as Error).message)}</Notice>}
-    {m && !groups.length && <Text c="dimmed">Nothing in ComfyUI</Text>}
+    {m && !groups.length && <Text c="dimmed">No models installed.</Text>}
     <Accordion value={open.filter(k => k.startsWith(sub + ':')).map(k => k.slice(sub.length + 1))}
       onChange={v => set({ openGroups: [...open.filter(k => !k.startsWith(sub + ':')), ...v.map(k => sub + ':' + k)] })}>
       {groups.map(g => <Accordion.Item key={g.key} value={g.key}>

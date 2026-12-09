@@ -26,7 +26,7 @@ function Password({ has, root }: { has: boolean; root: boolean }) {
     {has && <FormRow label="Current"><TextField type="password" value={current} onChange={setCurrent} aria-label="Current password" autoComplete="current-password" /></FormRow>}
     <FormRow label={has ? 'New' : 'Password'}>
       <TextField type="password" value={pw} onChange={setPw} aria-label="New password" autoComplete="new-password" /></FormRow>
-    <FormRow label="Again"><TextField type="password" value={repeat} onChange={setRepeat} aria-label="New password again" autoComplete="new-password" error={repeat && repeat !== pw ? 'Not the same' : undefined} /></FormRow>
+    <FormRow label="Again"><TextField type="password" value={repeat} onChange={setRepeat} aria-label="New password again" autoComplete="new-password" error={repeat && repeat !== pw ? 'The passwords do not match.' : undefined} /></FormRow>
     <FormRow label="">
       <Group gap="sm">
         <Button tone="primary" disabled={!pw || pw !== repeat || (has && !current)} onClick={() => save(pw)}>{has ? 'Change' : 'Set'}</Button>
@@ -61,13 +61,13 @@ function Reach({ has }: { has: boolean }) {
         <Dropdown w={220} value={data?.level || 'local'} onChange={set} data={LEVELS} disabled={!data} busy={busy} aria-label="Reach" /></FormRow>
       {data?.level !== 'local' && data?.address && <FormRow label="On your network"><Code>{data.address}</Code></FormRow>}
       {data?.level === 'everywhere' && <FormRow label="From outside">
-        {data.public ? <Code>{data.public}</Code> : <Hint>No tunnel running. Start one with <Code>ngrok http {data.port}</Code>, or forward port {data.port} on your router.</Hint>}
+        {data.public ? <Code>{data.public}</Code> : <Hint>No tunnel is running. Start a tunnel with <Code>ngrok http {data.port}</Code>, or forward port {data.port} on your router.</Hint>}
       </FormRow>}
-      {!has && <FormRow label=""><Hint>Other devices need root to have a password.</Hint></FormRow>}
+      {!has && <FormRow label=""><Hint>Set a password for root before allowing other devices.</Hint></FormRow>}
     </FormSection>
     {data?.level === 'everywhere' && <FormSection title="Guest" labelWidth={200}>
-      <FormRow label="Let the guest in" hint="Anyone reaching the page may use a shared space, without a password">
-        <Toggle checked={guestOn} label="Let the guest in" onChange={v => put('access.guest.on', v)} /></FormRow>
+      <FormRow label="Guest access" hint="No password needed">
+        <Toggle checked={guestOn} label="Guest access" onChange={v => put('access.guest.on', v)} /></FormRow>
       {guestOn && <>
         <FormRow label="Jobs waiting at once"><NumberField w={100} value={Number(pref('access.guest.max_waiting')?.value ?? 3)} min={1} max={100} onChange={v => put('access.guest.max_waiting', v)} /></FormRow>
         <FormRow label="Jobs per day"><NumberField w={100} value={Number(pref('access.guest.max_per_day')?.value ?? 50)} min={1} max={10000} onChange={v => put('access.guest.max_per_day', v)} /></FormRow>
@@ -88,9 +88,9 @@ function Tailscale({ has }: { has: boolean }) {
   };
   const on = data.state !== 'off';
   return <FormSection title="Tailscale" labelWidth={200}>
-    <FormRow label="On your tailnet" hint={busy ? 'Applying...' : 'HTTPS for your devices on Tailscale: needed to install the app and for notifications'}>
+    <FormRow label="Tailscale" hint={busy ? 'Applying...' : 'Secure address for your devices'}>
       <Toggle label="Tailscale" checked={on} disabled={!on && !has} busy={busy} onChange={turn} /></FormRow>
-    {!has && !on && <FormRow label=""><Hint>Other devices need root to have a password.</Hint></FormRow>}
+    {!has && !on && <FormRow label=""><Hint>Set a password for root before allowing other devices.</Hint></FormRow>}
     {data.state === 'starting' && <FormRow label="State"><Hint>Starting...</Hint></FormRow>}
     {data.state === 'login' && data.login && <FormRow label="Sign in"><Group gap="sm">
       <Button tone="primary" onClick={() => window.open(data.login!, '_blank', 'noopener')}>Sign this machine in to Tailscale</Button>
@@ -100,7 +100,7 @@ function Tailscale({ has }: { has: boolean }) {
     </Hint></FormRow>}
     {data.state === 'running' && data.address && <>
       <FormRow label="Address"><Code>{data.address}</Code></FormRow>
-      <FormRow label="Your devices" hint="The same Tailscale account, signed in">
+      <FormRow label="Your devices" hint="Signed in to the same account">
         <Button size="compact-sm" onClick={() => window.open('https://tailscale.com/download', '_blank', 'noopener')}>Get the Tailscale app</Button>
       </FormRow>
     </>}
@@ -146,11 +146,10 @@ function Users() {
     try { await ok(client.PUT('/api/users/{uid}', { params: { path: { uid: id } }, body })); refresh(); } catch (e) { toast(errorText(e)); }
   };
   return <FormSection title="Users"><FormRow full><Stack gap="sm">
-    <Hint>Each user has their own space</Hint>
     <Table>
       <thead><tr><th>Name</th><th>Shared spaces</th><th>Downloads</th><th></th></tr></thead>
       <tbody>{(users || []).filter(u => u.role !== 'guest').map(u => <tr key={u.id}>
-        <td>{u.name}{u.role === 'root' && <Tag>root</Tag>}{u.disabled && <Tag>disabled</Tag>}{u.must_set && <Tag title="Still on the password you gave them">first sign-in pending</Tag>}</td>
+        <td>{u.name}{u.role === 'root' && <Tag>root</Tag>}{u.disabled && <Tag>disabled</Tag>}{u.must_set && <Tag title="One-time password unused">not signed in yet</Tag>}</td>
         <td>{u.role === 'root' ? <Text size="sm" c="dimmed">all</Text> : u.profiles.join(', ') || <Text size="sm" c="dimmed">none</Text>}</td>
         <td>{u.role === 'root' ? <Text size="sm" c="dimmed">always</Text>
           : <Toggle label={`${u.name} may download models`} checked={!!u.can_download} onChange={v => change(u.id, { can_download: v })} />}</td>
@@ -181,7 +180,6 @@ function Spaces() {
   const people = (users || []).filter(u => u.role === 'user');
   const shared = (profiles || []).filter(p => !p.own);
   return <FormSection title="Shared spaces"><FormRow full><Stack gap="sm">
-    <Hint>Seen by the users you pick</Hint>
     {shared.length > 0 && <Table>
       <thead><tr><th>Space</th>{people.map(u => <th key={u.id}>{u.name}</th>)}</tr></thead>
       <tbody>{shared.map(p => <tr key={p.id}>

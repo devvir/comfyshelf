@@ -11,7 +11,7 @@ import s from './WorkflowsView.module.css';
 const Ok = () => <span className="ok">✓</span>, Warn = () => <span className="warn">⚠</span>;
 
 function UseMine({ have, onPick }: { have: string[]; onPick: (f: string) => void }) {
-  return <ComfySelect size="xs" w={260} placeholder="or use one of yours…" data={have} value={null} onChange={onPick} />;
+  return <ComfySelect size="xs" w={260} placeholder="Use an installed file" data={have} value={null} onChange={onPick} />;
 }
 
 const save = (fn: () => Promise<unknown>) => fn().then(() => refresh.workflows()).catch(toastError);
@@ -43,7 +43,7 @@ export function WorkflowsView() {
           <UseMine have={l.have} onPick={use => save(() => ok(client.PUT('/api/workflows/lora', { body: { wanted: l.wanted, use } })))} /></Group>)}</div>}
     </Paper>)}
     {unused.length > 0 && <>
-      <SectionTitle apart aside={<>· models go in a <Code>{'<Family>'}/</Code> subfolder</>}>Not installed</SectionTitle>
+      <SectionTitle apart>Not installed</SectionTitle>
       <Table><tbody>{unused.map(f => <tr key={f.family}>
         <td><b>{f.label}</b>{f.note && <Text span size="sm" c="dimmed"> {f.note}</Text>}</td>
         <td className="muted">{f.recipes?.join(', ')}</td>

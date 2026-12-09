@@ -270,7 +270,7 @@ builder's state and log, and Apply (its question lists the changes).
 ## Access
 
 You are root, the owner. A password is optional while only this machine reaches the page: the first visit asks
-(Leave it open is fine), and Settings > Access sets, changes or removes it (the current one first). With one, the
+(No password is fine), and Settings > Access sets, changes or removes it (the current one first). With one, the
 page asks to sign in, and the API answers nothing else without the session (30 days; a new password signs that
 user out everywhere). Forgot root's password: `./shelf password` removes it.
 

@@ -2,7 +2,7 @@
 import { useBuild } from '../../api/queries';
 import { Dialog, TextBlock } from '../../ui';
 
-const TASK: Record<string, [string, string]> = { build: ['Rebuilding the engine', 'Engine build'], import: ['Bringing in ComfyUI', 'Import'], engine: ['Engine', 'Engine'] };
+const TASK: Record<string, [string, string]> = { build: ['Rebuilding the engine', 'Engine build'], import: ['Importing ComfyUI', 'Import'], engine: ['Engine', 'Engine'] };
 export const task = (t: string | null | undefined) => TASK[t ?? 'build'] ?? TASK.build;
 
 export function BuildLog({ opened, onClose }: { opened: boolean; onClose: () => void }) {

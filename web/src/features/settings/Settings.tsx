@@ -69,7 +69,7 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
   useEffect(() => { setV(local(p, p.value)); }, [p.value]);  // eslint-disable-line react-hooks/exhaustive-deps
   const listed = useComfyOptions(p.kind in COMFY).data?.[COMFY[p.kind as keyof typeof COMFY]] || [];
   const save = async (value: unknown) => {
-    if (p.ask && value === true && !await ask({ title: p.label, message: p.ask, action: 'Yes' })) { setV(local(p, p.value)); return; }
+    if (p.ask && value === true && !await ask({ title: p.label, message: p.ask, action: 'Download' })) { setV(local(p, p.value)); return; }
     try {
       const r = await ok(client.PUT('/api/prefs', { body: { key: p.key, value } }));
       queryClient.setQueryData<Pref[]>(['prefs'], ps => ps?.map(x => x.key === p.key ? { ...x, value: r.value, set: r.set ?? x.set } : x));
@@ -97,7 +97,7 @@ function AutoPreviewLine({ all }: { all: Pref[] }) {
   if (!d || !d.of) return null;
   const why = [d.failed.stars && `${d.failed.stars} on stars`, d.failed.aesthetic && `${d.failed.aesthetic} on aesthetic`,
     d.failed.match && `${d.failed.match} on match`, d.unscored && `${d.unscored} unscored`].filter(Boolean).join(', ');
-  return <FormRow full><Hint>{d.passed} of your last {d.of} would pass{why ? ` · out: ${why}` : ''} · batches aside</Hint></FormRow>;
+  return <FormRow full><Hint>{d.passed} of your last {d.of} images would pass.{why ? ` Rejected: ${why}.` : ''} Batch limits are not counted.</Hint></FormRow>;
 }
 const EXTRA: Record<string, (all: Pref[]) => React.ReactNode> = { 'Auto enhance/Quality': all => <AutoPreviewLine all={all} /> };
 
@@ -114,7 +114,7 @@ function Page({ prefs, all }: { prefs: Pref[]; all: Pref[] }) {
 export function PrefsPage({ group }: { group: string }) {
   const { data } = usePrefs();
   const prefs = data?.filter(p => p.group === group) ?? [];
-  return <TabView tools={<Hint>Saved as you change them</Hint>}>{prefs.length > 0 && <Page prefs={prefs} all={data!} />}</TabView>;
+  return <TabView tools={<Hint>Changes are saved immediately</Hint>}>{prefs.length > 0 && <Page prefs={prefs} all={data!} />}</TabView>;
 }
 
 export function Settings() {

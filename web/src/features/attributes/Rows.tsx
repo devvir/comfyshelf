@@ -16,7 +16,7 @@ export function AttributeRows({ d, onPrompt }: { d: Card; onPrompt: boolean }) {
     const v = d.attrs![a.id];
     const over = a.on_prompt && v.own;
     return [a.label.toLowerCase(), <span key={a.id}><Clickable link onClick={() => session().set({ edit: { attr: a.id, images: [d] } })}
-      title={over ? "This image's own, over its prompt's" : undefined}>{textOf(a, v.value)}</Clickable>{over && <> <Tag tone="warn" title="This image's own, over its prompt's">Override</Tag></>}</span>];
+      title={over ? "Image override" : undefined}>{textOf(a, v.value)}</Clickable>{over && <> <Tag tone="warn" title="Image override">Override</Tag></>}</span>];
   })} />;
 }
 

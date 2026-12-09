@@ -15,7 +15,7 @@ const KEY = ['notify'];
 const useNotify = () => useQuery({ queryKey: KEY, queryFn: () => ok(client.GET('/api/notify')) });
 const again = () => queryClient.invalidateQueries({ queryKey: KEY });
 const when = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : 'not yet');
-const NEEDS_HTTPS = 'Needs HTTPS. Use the address Tailscale gives (Settings > Access).';
+const NEEDS_HTTPS = 'Notifications need a secure address. Turn on Tailscale in Settings > Access.';
 
 function InstallRow() {
   const [, redraw] = useState(0);
@@ -25,16 +25,16 @@ function InstallRow() {
     {installed() ? <Text size="sm">Installed</Text>
       : canInstall() ? <Button tone="primary" onClick={go}>Install</Button>
         : !secure() ? <Hint>{NEEDS_HTTPS}</Hint>
-          : ios() ? <Hint>In Safari: Share, then Add to Home Screen</Hint>
-            : <Hint>From the browser's menu: Install ComfyShelf</Hint>}
+          : ios() ? <Hint>In Safari, tap Share, then Add to Home Screen.</Hint>
+            : <Hint>Choose Install ComfyShelf in the browser menu.</Hint>}
   </FormRow>;
 }
 
 /** Keys and the mouse stay in ComfyShelf (features/shell/stay.ts): this browser's choice. */
 function StayRow() {
   const stay = useUi(s => s.stay), set = useUi(s => s.set);
-  return <FormRow label="Keys stay in the app">
-    <Toggle label="Keys stay in the app" checked={stay !== false} onChange={v => set({ stay: v })} /></FormRow>;
+  return <FormRow label="Keep browser shortcuts inside ComfyShelf">
+    <Toggle label="Keep browser shortcuts inside ComfyShelf" checked={stay !== false} onChange={v => set({ stay: v })} /></FormRow>;
 }
 
 function ThisDevice() {
@@ -106,7 +106,7 @@ function Push() {
     catch (e) { toast(errorText(e)); }
   };
   return <FormSection title="For everyone" labelWidth={200}>
-    <FormRow label="Push services" hint="Google, Apple or Mozilla deliver them, encrypted">
+    <FormRow label="Push services" hint="Delivered encrypted by Google, Apple or Mozilla">
       <Toggle label="Notifications through push services" checked={on} onChange={put} /></FormRow>
   </FormSection>;
 }

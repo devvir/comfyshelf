@@ -44,7 +44,7 @@ function Packs() {
         {e?.packs.map(p => <tr key={p.url}>
           <td><Link href={p.url}>{p.dir}</Link>{p.notes.length > 0 && <Hint>{p.notes.join(' · ')}</Hint>}</td>
           <td><Code>{p.commit.slice(0, 10)}</Code></td>
-          <td>{added.has(p.url) ? <Tag tone="info">to apply</Tag> : p.loaded ? <Tag>loaded</Tag> : e.running.up ? <Tag title="The engine loaded no nodes from this pack. See the engine log.">not loaded</Tag> : null}</td>
+          <td>{added.has(p.url) ? <Tag tone="info">to apply</Tag> : p.loaded ? <Tag>loaded</Tag> : e.running.up ? <Tag title="No nodes loaded">not loaded</Tag> : null}</td>
           <td className={s.actions}><Button size="xs" onClick={() => updatePack(p.url)}>Update</Button> <Button size="xs" tone="danger" onClick={() => removePack(p.url)}>Remove</Button></td>
         </tr>)}
         {e && !e.packs.length && <tr><td className="muted">None</td></tr>}
@@ -54,7 +54,7 @@ function Packs() {
       <SectionTitle>Yours (custom_nodes/)</SectionTitle>
       <Table><tbody>{(e.local ?? []).map(d => <tr key={d}>
         <td>{d}</td>
-        <td>{e.running.dirs.includes(d) ? <Tag>loaded</Tag> : <Tag tone="info" title="Added when you apply the changes">to build</Tag>}</td>
+        <td>{e.running.dirs.includes(d) ? <Tag>loaded</Tag> : <Tag tone="info">to apply</Tag>}</td>
       </tr>)}</tbody></Table>
     </>}
     <SectionTitle>Find packs</SectionTitle>
@@ -141,7 +141,7 @@ function Import() {
   const [started, setStarted] = useState(false);  // this check's import was started
   const importing = build?.running && build.task === 'import', imported = started && !build?.running && build?.ok;
   return <>
-    <SectionTitle>Bring in a ComfyUI</SectionTitle>
+    <SectionTitle>Import a ComfyUI install</SectionTitle>
     <Group gap="sm" align="flex-end">
       <TextField label="ComfyUI folder" placeholder="/home/you/ComfyUI" value={folder} onChange={v => { setFolder(v); setC(null); setStarted(false); }} onCommit={() => folder.startsWith('/') && !c && !checking && check()} w={420} />
       <Button loading={checking} disabled={!folder.trim()} onClick={check}>Check</Button>
@@ -151,11 +151,11 @@ function Import() {
     {c && !c.comfyui && <Notice tone="warn">This folder does not contain a ComfyUI install.</Notice>}
     {c?.comfyui && <>
       <ImportRows c={c} />
-      {c.done && !started ? <Notice tone="info">This ComfyUI was already brought in. Bringing it in again only adds what is new.</Notice> : null}
+      {c.done && !started ? <Notice tone="info">This ComfyUI was already imported. Importing again only adds what is new.</Notice> : null}
       <Group mt="md" gap="sm">
-        {imported ? <span className="ok">Brought in. Node packs from it are added when you apply the changes.</span>
-          : importing ? <span className={s.state}>Bringing in: {build.step}...<ProgressBar w={80} value={100} animated /></span>
-          : <Button tone={c.done ? 'default' : 'primary'} disabled={!!build?.running} onClick={() => { setStarted(true); bringIn(folder); }}>{c.done ? 'Bring in again' : 'Bring in'}</Button>}
+        {imported ? <span className="ok">Import finished. Node packs from the install are added when you apply the changes.</span>
+          : importing ? <span className={s.state}>Importing: {build.step}...<ProgressBar w={80} value={100} animated /></span>
+          : <Button tone={c.done ? 'default' : 'primary'} disabled={!!build?.running} onClick={() => { setStarted(true); bringIn(folder); }}>{c.done ? 'Import again' : 'Import'}</Button>}
       </Group>
     </>}
   </>;
@@ -180,10 +180,10 @@ export function EngineView({ children }: { children: React.ReactNode }) {
     <span style={{ flex: 1 }} />
     {build?.running ? <span className={s.state}>{task(build.task)[0]}: {build.step}...<ProgressBar w={80} value={100} animated /></span>
       : build?.ok === false ? <span className="bad">{build.task === 'import' ? 'The import failed' : 'The last build failed'}</span>
-      : build?.ok && build.task === 'import' ? <span className="ok">Brought in</span> : null}
+      : build?.ok && build.task === 'import' ? <span className="ok">Import finished</span> : null}
     {(build?.log.length ?? 0) > 0 && <Button onClick={() => setLog(true)}>{build?.task === 'import' ? 'Import log' : 'Build log'}</Button>}
     <Button tone="primary" disabled={!n || !!build?.running} onClick={() => e && apply(<Changes p={e.pending} />)}
-      title={n ? 'The engine is rebuilt with them' : undefined}>{n ? `Apply ${n} change${n === 1 ? '' : 's'}` : 'Apply'}</Button>
+      title={n ? 'Rebuilds the engine' : undefined}>{n ? `Apply ${n} change${n === 1 ? '' : 's'}` : 'Apply'}</Button>
   </>}>
     {children}
     <BuildLog opened={log} onClose={() => setLog(false)} />
