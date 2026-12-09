@@ -1,0 +1,40 @@
+# The PyTorch versions the engine is built with (engine/locks/), kept the same on every machine. Every week this
+# works out the newest versions for each kind of hardware. When they changed, it puts them on the branch
+# engine-locks, opens a pull request, and starts CI on that branch: the engine is built with them and runs a job.
+name: Engine versions
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 1"
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  locks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install --quiet --upgrade pip
+      - run: tools/torch_locks.sh
+      - name: A pull request when the versions changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add engine/locks
+          if git diff --cached --quiet; then echo "No newer versions."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B engine-locks
+          git commit -q -m "Engine: newer PyTorch versions"
+          git push -q --force origin engine-locks
+          body=$(for f in engine/locks/*.txt; do echo "**$(basename "$f" .txt)**: $(grep -v '^#' "$f" | tr '\n' ' ')"; echo; done)
+          gh pr view engine-locks --json state -q .state 2>/dev/null | grep -q OPEN \
+            || gh pr create --base main --head engine-locks --title "Engine: newer PyTorch versions" --body "$body" \
+            || echo "The branch engine-locks has the versions; the repository does not let Actions open pull requests."
+          gh workflow run CI --ref engine-locks

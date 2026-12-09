@@ -33,6 +33,12 @@ docker compose exec api python -m app undo 20261128-102006-6b5efd   # batch id f
 docker compose exec api python -m app reparse   # re-read metadata from the stored graphs after a parser update
 ```
 
+## The engine's PyTorch
+
+The engine is built with the PyTorch versions named in `engine/locks/`, one file per kind of hardware, so two
+machines with the same hardware run the same engine. The "Engine versions" workflow looks for newer versions every
+week and opens a pull request with them. CI builds the engine from that request and runs a job with it.
+
 ## Run without Docker
 
 ```bash

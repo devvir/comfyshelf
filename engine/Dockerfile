@@ -20,6 +20,11 @@ RUN v=$(grep -v '^\s*#' /opt/comfyui.txt | grep . | head -1) && git init -q /opt
  && git -C /opt/comfyui fetch -q --depth 1 https://github.com/Comfy-Org/ComfyUI "$v" && git -C /opt/comfyui checkout -q FETCH_HEAD \
  && rm -rf /opt/comfyui/.git
 WORKDIR /opt/comfyui
+# PyTorch at the versions named for this hardware (locks/, the same on every machine; no file: the newest). They
+# are constraints for every pip install in this image, so a node pack cannot replace PyTorch with another version.
+COPY locks/ /opt/locks/
+RUN cp "/opt/locks/$TORCH.txt" /opt/torch.lock 2>/dev/null || : > /opt/torch.lock
+ENV PIP_CONSTRAINT=/opt/torch.lock
 # downloads are kept between builds (cache mounts: outside the image), so a rebuild fetches only what's new
 RUN --mount=type=cache,target=/root/.cache/pip \
     if [ "$TORCH" != preinstalled ]; then \
