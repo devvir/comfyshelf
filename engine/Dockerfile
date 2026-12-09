@@ -3,7 +3,7 @@
 # folder's comfyui.txt and custom_nodes.txt, then changed by the Manager, which has the image rebuilt).
 # ComfyShelf is its only frontend; ComfyUI's own stays reachable on its port, for comparing.
 # For the machine's GPU (./shelf finds it and sets these): BASE, an image with the GPU's runtime (Intel's,
-# AMD's), and TORCH, PyTorch's build: cpu, xpu (Intel), cu128 (NVIDIA), or "preinstalled" (the base has it).
+# AMD's), and TORCH, PyTorch's build: cpu, xpu (Intel), cu132 or cu128 (NVIDIA), or "preinstalled" (the base has it).
 ARG BASE=python:3.12-slim
 FROM ${BASE}
 

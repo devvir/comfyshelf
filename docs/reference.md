@@ -711,6 +711,16 @@ Nothing in the ComfyUI folder changes.
 `./shelf` looks at the machine at each start: Intel Arc, NVIDIA, AMD, or no GPU. When the hardware changes, the
 engine is built again for it. Set `HARDWARE` in `.env` to choose yourself.
 
+NVIDIA cards get one of two PyTorch builds:
+
+| Build | Needs | Chosen when |
+|---|---|---|
+| Newer (`cu132`) | Driver 580 or later, and an RTX 20 series, GTX 16 series or later card | The driver is 590 or later, or the card's name says so |
+| Older (`cu128`) | Any supported card | The driver is older than 580, or the card is a GTX 10 series or earlier |
+
+When `./shelf` cannot tell, it asks once on the first run and keeps the answer in `NVIDIA_BUILD` in `.env`. The
+older build runs on every card. `./shelf hardware` says which build is in use.
+
 ### New images
 
 A new image shows in the gallery about a second after the engine saves it. The whole library is also rescanned
@@ -743,6 +753,7 @@ user. Short names and notes for models and LoRAs are also each user's own.
 | `PORT` | `8865` | The page |
 | `API_PORT`, `ENGINE_PORT`, `BUILDER_PORT` | `8864`, `8288`, `8866` | The API, the engine and the builder, on this machine only |
 | `HARDWARE` | `auto` | `auto` looks at the machine at each start; or `cpu`, `intel`, `nvidia`, `amd` |
+| `NVIDIA_BUILD` | empty | NVIDIA's PyTorch build: empty lets `./shelf` pick; or `cu132`, `cu128` |
 | `COMFY_ARGS` | preview and attention options | ComfyUI's own options |
 | `PUID`, `PGID` | your user | The containers write files as this user |
 

@@ -72,6 +72,47 @@ def test_an_old_intel_igpu_or_nvidia_without_dockers_toolkit_is_the_cpu(project)
     assert env["HW_USED"] == "cpu" and "NVIDIA Container Toolkit" in said
     said, env, compose = run(project, NVIDIA_DOCKER="1")
     assert (env["HW_USED"], env["TORCH"]) == ("nvidia", "cu128") and "driver: nvidia" in compose
+    assert "could not be read" in said  # no driver to ask: the build that runs on every card
+
+
+def _nvidia(project, tmp_path, driver: str, card: str = ""):
+    if not (project[1] / "class" / "drm" / "card0").exists():
+        gpu(project[1], "card0", "0x10de", "0x2684")
+    proc = tmp_path / "proc" / "driver" / "nvidia"
+    (proc / "gpus" / "0000:01:00.0").mkdir(parents=True, exist_ok=True)
+    (proc / "version").write_text(f"NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  {driver}  Release Build\nGCC version:  gcc version 13.3.0\n")
+    (proc / "gpus" / "0000:01:00.0" / "information").write_text(f"Model: \t\t {card}\nIRQ:   \t\t 150\n" if card else "IRQ: 1\n")
+    return {"NVIDIA_DOCKER": "1", "PROC_ROOT": str(tmp_path / "proc")}
+
+
+@pytest.mark.parametrize("driver, card, torch", [
+    ("595.45.04", "NVIDIA GeForce RTX 4070", "cu132"),   # this driver only works with the newer cards
+    ("590.44.01", "", "cu132"),
+    ("580.65.06", "NVIDIA GeForce RTX 3060", "cu132"),   # the card's name settles it
+    ("580.65.06", "NVIDIA GeForce GTX 1080 Ti", "cu128"),
+    ("580.126.20", "Tesla V100-PCIE-16GB", "cu128"),
+    ("580.65.06", "NVIDIA Something New", "cu128"),      # not known, nobody to ask: the build that runs on every card
+    ("570.144", "NVIDIA GeForce RTX 3060", "cu128"),     # the newer build needs driver 580
+])
+def test_nvidia_gets_the_pytorch_build_its_driver_and_card_can_run(project, tmp_path, driver, card, torch):
+    said, env, _ = run(project, **_nvidia(project, tmp_path, driver, card))
+    assert (env["HW_USED"], env["TORCH"]) == ("nvidia", torch), said
+    if card == "NVIDIA Something New":
+        assert "could not tell" in said and "NVIDIA_BUILD=cu132" in said
+    if driver.startswith("570"):
+        assert "needs driver 580" in said
+
+
+def test_nvidia_build_set_in_env_is_kept_and_a_new_driver_is_looked_at_again(project, tmp_path):
+    extra = _nvidia(project, tmp_path, "580.65.06", "NVIDIA GeForce GTX 1080")
+    assert run(project, **extra)[1]["TORCH"] == "cu128"
+    again, env, _ = run(project, **extra)
+    assert "Looking" not in again and env["TORCH"] == "cu128"  # nothing changed
+    p = project[0]
+    (p / ".env").write_text((p / ".env").read_text().replace("NVIDIA_BUILD=\n", "NVIDIA_BUILD=cu132\n"))
+    assert run(project, **extra)[1]["TORCH"] == "cu132"  # your word over what was found
+    (p / ".env").write_text((p / ".env").read_text().replace("NVIDIA_BUILD=cu132\n", "NVIDIA_BUILD=\n"))
+    assert run(project, **_nvidia(project, tmp_path, "595.45.04", "NVIDIA GeForce RTX 4070"))[1]["TORCH"] == "cu132"
 
 
 def test_a_hardware_set_in_env_is_kept(project):

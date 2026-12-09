@@ -109,6 +109,43 @@ gpus() {  # each display device: vendor:device (PCI ids), one per line
 
 nvidia_docker() { docker info 2>/dev/null | grep -qi 'runtimes:.*nvidia'; }
 
+# NVIDIA: PyTorch comes built for one CUDA version. The newer build (cu132) needs driver 580 or later and a card from
+# the RTX 20 or GTX 16 series on; the older one (cu128) runs on every card. Driver 590 and later only works with the
+# newer cards, so it settles the question by itself; with 580 the card's name does, or you are asked.
+PROC=${PROC_ROOT:-/proc}
+NVIDIA_NEW=cu132 NVIDIA_OLD=cu128
+nvidia_driver() { grep -o '[0-9]\{3\}\.[0-9][0-9.]*' "$PROC/driver/nvidia/version" 2>/dev/null | head -1 | cut -d. -f1; }
+nvidia_cards() { cat "$PROC"/driver/nvidia/gpus/*/information 2>/dev/null | sed -n 's/^Model:[[:space:]]*//p'; }
+torch_of() { sed -n 's/^torch==\([0-9.]*\).*/PyTorch \1/p' "engine/locks/$1.txt" 2>/dev/null || true; }
+
+nvidia_build() {  # cu132 or cu128 for this machine, and why (on stderr); NVIDIA_BUILD in .env decides when set
+  set=$(port NVIDIA_BUILD)
+  case $set in "$NVIDIA_NEW"|"$NVIDIA_OLD") echo "$set"; return ;; esac
+  driver=$(nvidia_driver) cards=$(nvidia_cards)
+  if [ -z "$driver" ]; then
+    say "The NVIDIA driver's version could not be read: the engine uses the older PyTorch build, which runs on every card." >&2; echo $NVIDIA_OLD
+  elif [ "$driver" -ge 590 ]; then echo $NVIDIA_NEW
+  elif [ "$driver" -lt 580 ]; then
+    say "NVIDIA driver $driver: the engine uses the older PyTorch build. The newer build needs driver 580 or later." >&2; echo $NVIDIA_OLD
+  elif printf '%s\n' "$cards" | grep -qiE 'GTX (7|9|10)[0-9]{2}|GT 10[0-9]{2}|TITAN X|Quadro [KMP][0-9]|Tesla [KMPV][0-9]|MX[1-3][0-9]{2}'; then echo $NVIDIA_OLD
+  elif [ -n "$cards" ] && ! printf '%s\n' "$cards" | grep -qviE 'RTX|GTX 16[0-9]{2}|Tesla T4| T[0-9]{3,4}| [AL][0-9]{1,4}|H[12]00'; then echo $NVIDIA_NEW
+  elif [ -t 0 ] && [ -t 2 ]; then
+    {
+      say "ComfyShelf could not tell which PyTorch build fits this NVIDIA card${cards:+ ($(printf '%s' "$cards" | head -1))}."
+      say "  1) The newer build$(v=$(torch_of $NVIDIA_NEW); [ -n "$v" ] && echo " ($v)"). For the RTX 20 series and later, and the GTX 16 series."
+      say "  2) The older build$(v=$(torch_of $NVIDIA_OLD); [ -n "$v" ] && echo " ($v)"). For the GTX 10 series and earlier, and Tesla V100, P and M cards."
+      say "Choose 2 when unsure: the older build runs on every card. NVIDIA_BUILD in .env changes the choice later."
+      printf 'Which build? [1/2] '
+    } >&2
+    read -r answer
+    case $answer in 1) pick=$NVIDIA_NEW ;; *) pick=$NVIDIA_OLD ;; esac
+    setenv NVIDIA_BUILD "$pick"; echo "$pick"
+  else
+    say "ComfyShelf could not tell which PyTorch build fits this NVIDIA card: the engine uses the older one, which runs on every card." \
+        "Set NVIDIA_BUILD=$NVIDIA_NEW in .env for the newer build (RTX 20 series and later, GTX 16 series)." >&2; echo $NVIDIA_OLD
+  fi
+}
+
 detect() {  # the hardware the engine can use here: intel, nvidia, amd or cpu (and why, on stderr)
   list=$(gpus)
   intel=$(printf '%s\n' "$list" | grep -ci '^0x8086:0x\(56\|e2\|64a0\|7d\|b0\)') || true   # Arc A, B; Core Ultra's Arc
@@ -128,7 +165,7 @@ detect() {  # the hardware the engine can use here: intel, nvidia, amd or cpu (a
 describe() {  # what a hardware choice means, in a few words
   case $1 in
     intel) echo "Intel GPU: Intel's GPU runtime and PyTorch for Intel GPUs" ;;
-    nvidia) echo "NVIDIA GPU: PyTorch with CUDA" ;;
+    nvidia) echo "NVIDIA GPU: $(v=$(torch_of "$(port TORCH)"); echo "${v:-PyTorch}") with CUDA$(case $(port TORCH) in $NVIDIA_NEW) echo ' 13' ;; $NVIDIA_OLD) echo ' 12.8' ;; esac)" ;;
     amd) echo "AMD GPU: AMD's ROCm runtime and PyTorch for it" ;;
     *) echo "the CPU" ;;
   esac
@@ -136,9 +173,13 @@ describe() {  # what a hardware choice means, in a few words
 
 gid() { stat -c %g "$1" 2>/dev/null; }
 
+seen_now() {  # what the choice of hardware rests on: looked at again when any of it changes
+  printf '%s' "$(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
+}
+
 hardware() {  # the engine's build and devices for this machine's GPU: .env and compose.hardware.yml (not kept in git)
   want=$(port HARDWARE)
-  seen="$(gpus | tr "\n" " ")$(nvidia_docker && echo nvidia-docker || true)"
+  seen=$(seen_now)
   if [ -z "$want" ] || [ "$want" = auto ]; then
     if [ "$seen" = "$(port HW_SEEN)" ] && [ -n "$(port HW_USED)" ] && [ -f compose.hardware.yml ]; then return; fi
     say "Looking at this machine's hardware..."
@@ -158,7 +199,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
         echo "    devices: [/dev/dri:/dev/dri]"
         echo "    group_add: [\"$(gid /dev/dri/renderD128 || echo 0)\", \"$(gid /dev/dri/card0 || gid /dev/dri/card1 || echo 0)\"]" ;;
       nvidia)
-        torch=cu128 args=
+        torch=$(nvidia_build) args=
         echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }" ;;
       amd)
         base=$AMD_BASE torch=preinstalled args=
@@ -168,7 +209,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
     esac
   } > compose.hardware.yml
   setenv ENGINE_BASE "$base"; setenv TORCH "$torch"; setenv HW_ARGS "$args"
-  setenv HW_USED "$hw"; setenv HW_SEEN "$seen"
+  setenv HW_USED "$hw"; setenv HW_SEEN "$(seen_now)"   # after a build was chosen (NVIDIA): what was seen includes it
   setenv COMPOSE_FILE docker-compose.yml:compose.hardware.yml
   setenv COMFY_ARGS "$(port COMFY_ARGS | sed -e 's/--cpu//g' -e 's/  */ /g' -e 's/^ //;s/ $//')"   # the hardware's own come with it
   say "The engine will use $(describe "$hw")$( [ "$hw" = cpu ] || echo ' (the first build downloads a few GB)')."
