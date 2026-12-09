@@ -298,3 +298,22 @@ def test_loras_of_a_new_task_added_to_its_own_or_in_their_place(env):
     assert set(names(add)) == {have, other} if other != have else names(add) == [have]
     with pytest.raises(generate.GenError, match="does not have this LoRA: nope.safetensors"):
         generate.plan(c, row, {"seed_mode": "list", "seed_spec": "41", "loras": [{"name": "nope.safetensors", "strength": 1}]}, client)
+
+
+def test_a_job_has_one_state_written_when_it_ends(env):
+    """What was sent takes its end in the same change as the queue's: no later look brings the two together."""
+    from app import jobqueue
+    root, fc, client = env
+    c = db.connect()
+    res = generate.submit(c, _template(), {"seed_mode": "list", "seed_spec": "501-503"}, client)
+    assert res["sent"] == 3
+    state = lambda: sorted(r[0] for r in c.execute(f"SELECT status FROM submissions WHERE prompt_id IN ({','.join('?' * 3)})", res["prompt_ids"]))
+    assert state() == ["queued"] * 3
+    assert jobqueue.clear(c) == 2  # the two waiting ones; the third is with the engine
+    assert state() == ["error", "error", "queued"]
+    for _ in range(100):
+        jobqueue.tick(c, client)
+        if not jobqueue.busy(c):
+            break
+        time.sleep(0.05)
+    assert state() == ["done", "error", "error"]

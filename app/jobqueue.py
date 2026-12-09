@@ -254,6 +254,9 @@ def workflow_of(c, pid: str) -> dict | None:
 IDLE = "notify.idle_at"  # when the queue was last empty (settings table): what ran since is what queue.empty counts
 
 
+done_count = 0  # jobs that ended well since the server started: whoever looks for their images compares it with what it saw last
+
+
 def _finish(c, pid: str, state: str, error: str | None = None) -> None:
     """A job ended: saved (committed), then said (job.ended; queue.empty, per space, when nothing is left)."""
     now = time.time()
@@ -262,11 +265,24 @@ def _finish(c, pid: str, state: str, error: str | None = None) -> None:
         from . import queue  # how long it took, for the estimates
         queue.learn(c, pid, json.loads(r["graph"]), now - r["started_at"])
     c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, error, now, pid))
+    _record(c, [pid], state, error)
     _trim(c)
     c.commit()
+    if state == "done":
+        global done_count
+        done_count += 1
     events.emit("job.ended", r["profile"] if r else None, id=pid, state=state, error=error)
     if not busy(c):
         _emptied(c)
+
+
+def _record(c, ids: list[str], state: str, error: str | None = None) -> None:
+    """How these jobs ended, written where what was sent is remembered (submissions), in the same change as the
+    queue's own: a job has one state, never two that a later look has to bring together."""
+    status, why = ("done", None) if state == "done" else ("error", error or state)
+    for i in range(0, len(ids), 900):
+        chunk = ids[i:i + 900]
+        c.execute(f"UPDATE submissions SET status=?, error=? WHERE status='queued' AND prompt_id IN ({','.join('?' * len(chunk))})", [status, why, *chunk])
 
 
 def _trim(c) -> None:
@@ -287,9 +303,7 @@ def _cancel_waiting(c, ids: list[str] | None) -> list:
         q = ",".join("?" * len(chunk))
         gone += c.execute(f"SELECT id, profile FROM queue WHERE state = 'waiting' AND id IN ({q})", chunk).fetchall()
         c.execute(f"UPDATE queue SET state='cancelled', error='cancelled', finished_at=? WHERE state='waiting' AND id IN ({q})", [time.time(), *chunk])
-    for i in range(0, len(gone), 900):
-        chunk = [r["id"] for r in gone[i:i + 900]]
-        c.execute(f"UPDATE submissions SET status='error', error='cancelled' WHERE status='queued' AND prompt_id IN ({','.join('?' * len(chunk))})", chunk)
+    _record(c, [r["id"] for r in gone], "cancelled", "cancelled")
     _trim(c)
     c.commit()
     for r in gone:
@@ -428,7 +442,7 @@ def cancel(c, client: comfy.Client, ids: list[str]) -> dict:
         interrupted = bool(run and run["id"] in wanted)
         gone = _cancel_waiting(c, [p for p in wanted if not (run and p == run["id"])])
         if interrupted:
-            c.execute("UPDATE submissions SET status='error', error='cancelled' WHERE status='queued' AND prompt_id = ?", (run["id"],))
+            _record(c, [run["id"]], "cancelled", "cancelled")
             c.commit()
     if interrupted:  # the engine is asked with the queue free for others
         client.interrupt(run["id"])

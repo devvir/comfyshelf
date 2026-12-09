@@ -578,23 +578,16 @@ def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict
             "prompt_ids": pids, "error": error, "failed": p["failed"], "reasons": p["reasons"]}
 
 
+_seen_done = 0
+
+
 def refresh(c, client: comfy.Client) -> dict:
-    """The queue moved along (jobqueue.tick), and our submissions updated from it. Returns queue sizes and how many
-    just finished."""
+    """The queue moved along (jobqueue.tick), and its sizes; finished_now: how many jobs ended well since the last
+    look (their images are there to index). How each job ended is written when it ends (jobqueue)."""
+    global _seen_done
     jobqueue.tick(c, client)
+    finished, _seen_done = jobqueue.done_count - _seen_done, jobqueue.done_count
     run = jobqueue.running(c)
-    running_id = run["id"] if run else None
-    pending = jobqueue.count_waiting(c)
-    finished = 0
-    for r in c.execute("SELECT s.id, q.state, q.error FROM submissions s LEFT JOIN queue q ON q.id = s.prompt_id WHERE s.status='queued'").fetchall():
-        if r["state"] in ("waiting", "running"):
-            continue
-        if r["state"] == "done":
-            c.execute("UPDATE submissions SET status='done' WHERE id=?", (r["id"],))
-            finished += 1
-        else:
-            c.execute("UPDATE submissions SET status='error', error=? WHERE id=?", (r["error"] or "removed from the queue", r["id"]))
-    c.commit()
     ours = c.execute("SELECT COUNT(*) FROM submissions WHERE status='queued'").fetchone()[0]
     failed = c.execute("SELECT COUNT(*) FROM submissions WHERE status='error' AND created > ?", (time.time() - 86400,)).fetchone()[0]
-    return {"running": 1 if run else 0, "pending": pending, "running_id": running_id, "ours": ours, "finished_now": finished, "failed_24h": failed}
+    return {"running": 1 if run else 0, "pending": jobqueue.count_waiting(c), "running_id": run["id"] if run else None, "ours": ours, "finished_now": finished, "failed_24h": failed}

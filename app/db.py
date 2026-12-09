@@ -530,10 +530,22 @@ def _m18_signed_out(c: sqlite3.Connection) -> None:
     run(c, SIGNED_OUT)
 
 
+def _m21_one_job_state(c: sqlite3.Connection) -> None:
+    """What was sent and is no longer waiting or running takes its end from the queue (or, when the queue has
+    forgotten it, is marked as removed): from here on both are written together when a job ends (jobqueue)."""
+    have = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if not {"submissions", "queue"} <= have:
+        return
+    c.execute("""UPDATE submissions SET status = 'done' WHERE status = 'queued'
+                 AND prompt_id IN (SELECT id FROM queue WHERE state = 'done')""")
+    c.execute("""UPDATE submissions SET status = 'error', error = coalesce((SELECT error FROM queue WHERE id = submissions.prompt_id), 'removed from the queue')
+                 WHERE status = 'queued' AND coalesce(prompt_id, '') NOT IN (SELECT id FROM queue WHERE state IN ('waiting', 'running'))""")
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
               _m13_collections, _m14_attribute_off, _m15_notifications,
-              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user]
+              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

@@ -815,7 +815,6 @@ export interface paths {
         /**
          * Comfy Status
          * @description ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview.
-         *     When some of ours finish, their images get scanned.
          */
         get: operations["comfy_status_api_comfy_status_get"];
         put?: never;

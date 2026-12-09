@@ -245,8 +245,7 @@ def enhance_submit(body: EnhanceIn):
 
 @router.get("/api/comfy/status", response_model=S.ComfyStatus)
 def comfy_status():
-    """ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview.
-    When some of ours finish, their images get scanned."""
+    """ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview."""
     client, c = context.comfy_client, db.connect()
     try:
         r = generate.refresh(c, client)
@@ -254,7 +253,7 @@ def comfy_status():
     except comfy.ComfyError as e:
         return {"ok": False, "error": str(e), "starting": e.starting, "url": client.url, "running": 0, "pending": 0, "running_id": None, "ours": 0,
                 "finished_now": 0, "failed_24h": 0, "task": None, "live": None}
-    if r["finished_now"] and not jobs.state["running"]:
+    if r["finished_now"] and not jobs.state["running"]:  # their images: indexed and filed now, not at the next look
         jobs.start(jobs.after_scan(), context.settings, auto=True)
     w = users.current()
     if w and not w.root:  # a user: their own space's jobs, and nothing of anyone else's (not even that the engine is busy)
