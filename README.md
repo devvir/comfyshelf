@@ -39,6 +39,7 @@ Everything is stored in this folder. `./shelf help` lists the other commands.
 ## Learn more
 
 - [Reference](docs/reference.md): every feature and setting, and the command line.
+- [Developing ComfyShelf](docs/development.md): how the code is laid out, and the tests.
 - [Using ComfyShelf from your phone](docs/reference.md#install-and-notifications)
 - [Users and spaces](docs/spaces.md)
 

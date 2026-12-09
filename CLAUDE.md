@@ -50,7 +50,7 @@ feature being built, rewrite it.
 ## Code: the rules
 
 - Open-closed. Adding a tab, tool, settings page, compare mode, API route, model source or template is one new
-  file; nothing existing changes. The registries are found by file name (see docs/reference.md, "Adding things").
+  file; nothing existing changes. The registries are found by file name (see docs/development.md, "Adding things").
 - Atomic design in `web/src/ui/`: atoms, molecules, organisms, templates. Features build pages from those and never
   use Mantine directly (lint enforces it). Behaviour is fixed once in the shared component, not per instance.
 - Nothing shifts under the cursor. A bar or panel that appears must not push content.

@@ -4,35 +4,136 @@ Everything the app does, in detail. For an overview, see the [README](../README.
 
 ## The gallery
 
-- **Scan** reads the metadata ComfyUI embeds in every PNG (the executed graph) and stores model, LoRAs, seed, steps, CFG, sampler, scheduler, denoise and prompts in SQLite, with each file's path, size and sha256.
-- **Gallery** filters by any of those. Two modes:
-  - **Gallery**: all matching images or one exact prompt, picked with the navigator (`‹ abcd1234 (4/18) ›`), optionally grouped by prompt, model, LoRA, CFG, steps, seed, sampler or scheduler.
-  - **Compare**: "Compare *X* across *Y*" (rows = X, e.g. model; columns = Y, e.g. seed), for all images or one exact prompt. X and Y each take up to 3 fields (e.g. model + sampler): every combination of their values is one row or column. The navigator lists the prompts with 2+ values of X, those you can actually compare. Arrow keys read the table like text: left/right go along each line of images (a row's first images across its cells, then its second ones...) and on to the next row; up/down go down each column (through a cell, then the next row) and on to the next column.
+ComfyUI writes the settings of every image into the image's file. ComfyShelf reads them when it scans the output
+folder, so each image can be found by its model, LoRAs, seed, steps, CFG, sampler, scheduler and prompt.
 
-  **Stack by** packs variations of one picture into one card. Pick up to two fields, such as CFG and seed: images that differ only in those stack, with the top image showing and the next two turned behind it. Hold the pointer on a stack for two seconds (or long-press it) for a preview: the images laid out on a grid, the first field across and the second down, which folds back when the pointer leaves. Click the stack to pin that grid open: it is then the gallery for a while, limited to the stack's images. Select, use the arrows, Ctrl+A, the side panel and the menus as usual; the panel has its own size (Ctrl+wheel, or − and + in its header) and scrolls or drags to pan. The pin in its header, Esc, or a click outside the panel return to the gallery. **Layer** steps through the stacks' values one at a time (PageUp / PageDown): every stack shows its image for that value, in place.
+### Two views
 
-  Each mode remembers its own prompt, and in Compare each prompt its own axes (All uses the general ones, also the start for a prompt not set yet). Next to the navigator: back to All, copy the hash, "Filter by this prompt". The side panel opens over the right side of the gallery or the queue, which keep their width. It shows the image's prompt hash: click it to show that prompt, or type a hash (6+ characters, `#` optional) in the search box. Its image and the live preview zoom and pan: wheel or pinch to zoom, drag to pan, −/+/Reset in the corner on hover (keys `+`, `-`, `0` in the side panel).
-  Filters select like a file manager: click selects one value, Ctrl+click adds or removes, Shift+click selects a range. Long lists (prompts, models, LoRAs, samplers, schedulers) show the most recently used few; "Show all" opens a list searched on the server. Seeds show the six most used, and a box takes any others as seeds and ranges (`2-8,100,2300-2400`), together with the picked ones. Double-click a prompt (or press F2 on it) to name it. Prompts without an alias are marked "unnamed" and counted at the top of the Prompt filter. The sidebar is resizable.
-  The gallery loads 200 images per page with only what the cards show; prompts and the full graph load when an image is opened. Cards select like files too (Ctrl+click, Shift+click), and right-click opens a menu, its groups in submenus beside it like a file manager's: New task, Enhance (All, Face, Textures), Show only (this prompt, model, LoRA, seed…), Prompt (name the selected images' prompts, copy), then open, copy the path, delete. Delete moves files to `.trash/` in the images folder (only files that are still the version shown on the page); the image keeps everything it had in ComfyShelf. The sidebar's Images filter has a **trash** view: there, right-click an image to **Restore** it (the file goes back where it was, the image back in the gallery with its settings, labels and stars) or **Delete permanently**; "empty trash" under the count deletes them all. **Made** filters by the day the images were made: today, the last 7 or 30 days, or any two days. Image ids are never reused and image URLs carry the file's hash, so a cached thumbnail can't show a different image.
-  **Collections and tags**: a prompt has a collection (`default` unless given; slashes make folders: `outdoors/park`) and tags, and every image of it has them too. An image can override them with values of its own (see Giving attributes below). Set them from the side panel, or with Attributes... in the right-click menu or the selection bar. The sidebar lists the collections (picking one shows it and everything under it) and the most recent tags, with a search for the rest; picked tags show in the top bar (× on hover takes one off) with All / Any once there are two. New task, opened while a collection or tags are picked, starts with them.
-  **New task keys**: Ctrl+Enter queues at the end, Shift+Enter at the top (like ComfyUI), focus staying where it is: pick the next model, queue again.
-  **Naming prompts ahead**: in the Queue, name a waiting job's prompt (right-click, the selection bar or the job's details): that's its collection, and its images arrive in it.
-  **To ComfyUI**: drag an image, a queue row (waiting, running or finished) or the live preview onto ComfyUI's canvas to open its workflow there, in a new tab named after it (the layout too when ComfyUI's editor queued it; ComfyUI lays out the rest). Hold Alt while dropping an image for a Load Image node instead (ComfyUI's own rule).
-  Keys in the gallery: arrows move the current card (outlined), Shift+arrows select, Enter opens the side panel (then arrows move it), Space opens New task, Delete deletes, 1–5 give stars (the same again: off) to the selection or the current card; the side panel has them to click too. Stars are kept by file content, in each space, so they survive moves and rescans; filter by them in the sidebar or sort by them.
-  **Automatic scores** (off until you turn them on in Settings > Gallery; the first time downloads the CLIP model, about 1 GB, from Hugging Face): every image also gets predicted stars, outlined until you give yours (the same number confirms them). They come from an aesthetic score (about 1 to 10) mapped by fixed cut points (a setting), so an image's predicted stars never depend on the rest of the library. The Stars filter counts yours where you gave them, else the predicted ones (all), or only yours (mine), or only the predicted (auto). The side panel shows the score and how well the image matches its prompt.
-- **Filing**: new images are moved into their space's folder (see Users and spaces), then their collection's folder, named by their content:
+- **Gallery** shows every image the filters pick, or the images of one prompt. The images can be grouped by
+  prompt, model, LoRA, CFG, steps, seed, sampler or scheduler.
+- **Compare** lays the images out as a table, such as models down and seeds across. Rows and columns each take up
+  to three fields. With two fields, every combination of their values is one row or column.
+
+The navigator in the toolbar steps through the prompts. In Compare it lists only the prompts that have something to
+compare. Beside it are buttons to go back to all images, to copy the prompt's hash and to filter by the prompt.
+Each view remembers its own prompt, and Compare remembers the rows and columns chosen for each prompt.
+
+### Filters
+
+The sidebar filters by any attribute. Filters select like a file manager:
+
+| Action | Result |
+|---|---|
+| Click | Picks that value alone |
+| Ctrl+click | Adds or removes a value |
+| Shift+click | Picks a range |
+
+Long lists show the values used most recently. **Show all** opens the full list, with a search. Seeds take a box
+for other seeds and ranges, such as `2-8,100,2300-2400`. **Generated** filters by day: today, the last 7 or 30
+days, or between two days. The sidebar can be resized.
+
+### Prompts
+
+Every prompt has a short hash. The side panel shows the hash of the image's prompt. Click the hash to see that
+prompt's images, or type a hash in the search box.
+
+A prompt can be given a name. Double-click the prompt in the sidebar, or press F2 on it. Prompts without a name
+are marked "unnamed" and counted at the top of the Prompt filter. In the Queue tab, a waiting job's prompt can be
+named before its images exist.
+
+### Collections and tags
+
+A prompt has a collection and tags, and every image of the prompt has them too. The collection is `default` unless
+another is given. A slash makes a folder, as in `outdoors/park`. An image can have values of its own, see
+[Image attributes](#image-attributes).
+
+Set them in the side panel, or with **Attributes...** in the image menu or the selection bar. The sidebar lists the
+collections and the most recent tags. Picking a collection shows it and everything under it. With two or more tags
+picked, the top bar offers All or Any. New task starts with the collection and tags that are picked.
+
+### Selecting and the image menu
+
+Images select like files: click, Ctrl+click and Shift+click. A right click opens the image menu:
+
+| Entry | What it does |
+|---|---|
+| New task | Generates new images from the selected ones |
+| Enhance | Face, Hands, People, Textures, Upscale or Everything |
+| Show only | Filters by this image's prompt, model, LoRA, seed and so on |
+| Prompt | Names or copies the prompt |
+| Open, Copy path, Delete | Act on the file |
+
+### Stacks
+
+**Stack by** puts the variations of one picture on one card. Pick up to two fields, such as CFG and seed. Images
+that differ only in those fields become one stack, with the first image on top.
+
+- Hold the pointer on a stack for two seconds, or long-press it, to preview its images on a grid.
+- Click the stack to pin the grid open. The grid then works like the gallery, limited to the stack's images. It has
+  its own zoom. The pin in its header, Esc or a click outside closes it.
+- **Layer** shows one value at a time in every stack, such as each CFG in turn.
+
+### The side panel
+
+Enter or a double click opens the side panel, over the right side of the page. It shows the image, its prompt and
+its settings. The image zooms with the wheel or a pinch and pans with a drag. The −, + and Reset buttons appear in
+its corner.
+
+### Stars
+
+Give an image one to five stars in the side panel or with the keys 1 to 5. The same number again removes them.
+Stars belong to the file's content, in each space, so they survive moving and rescanning the file. Filter or sort
+by them.
+
+**Automatic scores** are off until switched on in Settings > Gallery. The first time downloads a model of about
+1 GB from Hugging Face. Every image then gets predicted stars, drawn outlined until you give your own. Giving the
+same number confirms them. The Stars filter can count all stars, only yours or only the predicted ones. The side
+panel shows the score and how well the image matches its prompt.
+
+### Deleting and the trash
+
+Delete moves the files to the trash. Each image keeps its stars, tags and settings there. The **trash** view is in
+the sidebar's Images filter. A right click on an image there offers **Restore** and **Delete permanently**.
+**Empty trash** deletes everything in the trash.
+
+### Opening an image in ComfyUI
+
+Drag an image, a queue row or the live preview onto the canvas. The workflow opens in a new tab named after it.
+Hold Alt while dropping an image to get a Load Image node instead.
+
+### Keys
+
+Every key has a control on screen as well.
+
+| Key | Action |
+|---|---|
+| Arrows | Move the current card |
+| Shift+arrows | Select |
+| Enter | Open the side panel |
+| Space | Open New task |
+| Delete | Delete |
+| 1 to 5 | Give stars |
+| PageUp, PageDown | Next or previous layer of the stacks |
+| Ctrl+Enter, Shift+Enter in New task | Queue at the end, or at the top |
+
+### Where the files go
+
+New images are moved into their space's folder (see [Users and spaces](#users-and-spaces)), then into a folder
+named after their collection:
 
 ```
-output/:root:/images/<collection>/<hash>.png      (videos/ and 3d/ the same way; a shared space: output/<space>/...)
+output/:root:/images/<collection>/<hash>.png
 ```
 
-`<hash>` is the first 16 characters of the file's sha256 (`-2` after it in the rare case of a different file with the same start). No model, LoRA or settings in paths: those are in the database, and filters find them. A second copy of a file already there goes to `output/.trash/duplicates/`. Changing a collection moves its images at once. Only files outside a space's `images|videos|3d` folders are filed after a scan; filed ones stay where they are. A library from an earlier version, at `output/images/`, is filed into `output/:root:/` the same way (renames on the same disk; recorded like any move).
+Videos and 3D files go to `videos/` and `3d/` the same way, and a shared space uses `output/<space>/`. The file
+name comes from the file's content. The model and settings are not in the path, because the filters find them.
+Changing a collection moves its images at once. A second copy of a file goes to `output/.trash/duplicates/`.
 
 ## Image attributes
 
 Everything an image can be filtered by is an attribute. Some come from the image's file and never change: the model,
 LoRAs, seed, steps, CFG, sampler, scheduler and prompt. Others are given by people: the collection, tags and stars.
-The app also keeps a few of its own, such as when an image was made.
+The app also keeps a few of its own, such as when an image was generated.
 
 **Settings > Image attributes** has three parts:
 
@@ -70,7 +171,7 @@ keeps its own values. An image with an override shows an Override label in the s
 the override. Other attributes belong to each image, so they have no overrides.
 
 **Queued jobs.** Attributes... in the Queue tab gives a collection and tags to the jobs' prompts. A job cannot
-override its prompt. Other attributes go with the job to the images it makes.
+override its prompt. Other attributes go with the job to the images it generates.
 
 A value in the side panel opens the same window for that attribute alone, and so does its own menu entry. Attributes
 are also given at creation, in New task and on the canvas. Values belong to a space, like the images.
@@ -498,31 +599,6 @@ docker compose exec comfyshelf python -m app undo 20261128-102006-6b5efd   # bat
 docker compose exec comfyshelf python -m app reparse   # re-read metadata from the stored graphs after a parser update
 ```
 
-## Working on ComfyShelf
-
-`./shelf dev` starts the same containers with the code mounted live: a change in `app/` restarts the API, a change in `web/` shows in the open page without a reload (Vite's dev server stands in for nginx). `./shelf` afterwards puts the built images back. The engine and the builder run as always.
-
-## Run without Docker
-
-```bash
-python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-export COMFYUI_DIR=$HOME/ComfyUI APP_DATA_DIR=./data
-RELOAD=1 python -m app serve   # the API on 127.0.0.1:8764, restarting on code changes; or: scan, move --dry-run, move, undo BATCH
-cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot reload (Node 20+)
-```
-
-## How the pieces behave
-
-**Scanner** (`app/scanner.py`). Walks the folders recursively. A file whose path, size and mtime match the database is skipped without reading it. Anything else gets a sha256: a known hash at a path that no longer exists means the file moved (its row follows it), a known hash whose original still exists is a copy (metadata copied, not re-parsed), an unknown hash is parsed. Rows of files that disappeared are marked missing and found again if they come back.
-
-**Parser** (`app/comfymeta.py`). Assumes one KSampler (or KSamplerAdvanced). From it, follows `model` back through LoRA, IPAdapter and other patch nodes to the checkpoint or UNet loader, collecting LoRAs on the way (upstream first). Follows `positive` and `negative` back through ControlNet and conditioning nodes to the text encoder: `CLIPTextEncode`, or `CLIPTextEncodeSDXL` with `text_g` / `text_l`. Text that comes from other nodes (Concatenate Text, primitives) is resolved. Prompts are hashed after collapsing whitespace; an SDXL encoder with identical g and l hashes the same as the basic encoder, and an empty negative hashes like no negative.
-
-**Scores** (`app/scores.py`). A separate process (`python -m app.scores`, started by the server) at the lowest priority scores images newest first: CLIP ViT-L/14 (OpenAI's weights) turns each image into an embedding, the LAION aesthetic predictor (a small network trained on human ratings of photos and art) gives the aesthetic score, and the cosine with the prompt's embedding the match. It judges how pleasing an image looks, not whether the anatomy is right. The first time it downloads its weights (about 1 GB) into `DATA_DIR/models`; on CPU, roughly a second per image with free cores, much slower while ComfyUI keeps them busy. Scores, and the embedding (kept for a model of your own taste later), are stored by file content.
-
-**Upgrades.** The database stores each image's graph, so a parser or hash change only needs `reparse`, not a rescan of the files. It runs by itself when the hash format changes (aliases move to the new hashes).
-
-**Mover** (`app/mover.py`). Works only from the database, so scan first. Files only images outside their space's `images|videos|3d` folders (or the ones whose collection just changed), skipping files younger than the setting (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment) and hidden folders. Never overwrites: a different file with the same name gets `-2`; the same content already there sends the copy to `.trash/duplicates/`. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty; scan roots always stay).
-
 ## Settings
 
 The gear (top right) opens Settings, one page per part. Tools holds the settings of the tools (Enhance, Auto
@@ -558,69 +634,9 @@ user. Short names and notes for models and LoRAs are also each user's own.
 - PNG only (what ComfyUI's SaveImage writes).
 - One sampler per workflow. With more, the lowest node id is used and a warning is stored.
 
-## Code
-
-### Adding things (each is one new file, nothing else changes)
-
-| To add | Write |
-|---|---|
-| An API area | `app/routes/<name>.py` with `router = APIRouter(dependencies=[may.anyone])`; a route for members or root only adds `dependencies=[may.member]` or `[may.root]` (`app/may.py`) |
-| A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
-| A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
-| A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
-| A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
-| A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
-| A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours |
-| A type of image attribute | `app/attributes/types/<id>.py` with `TYPE = Type(...)`, and `web/src/features/attributes/types/<id>.tsx` exporting `ui: TypeUI` (its filter and editor) |
-| A module of image attributes (shipped with the app) | `app/attributes/modules/<id>.py` with `MODULE = Module(...)`; its own look, if any, in `web/src/features/attributes/modules/<id>.tsx` |
-| A module of image attributes (installed) | a .zip with `manifest.json`, `server.py`, optionally `page.js`: see [modules.md](modules.md) |
-| A kind of setting field | one entry in `FIELDS` (`web/src/features/settings/Settings.tsx`), named by `S(..., kind)` in `app/prefs.py` |
-| A reaction on the server to something that happens | `app/listeners/<name>.py` with functions decorated `@events.on("image.arrived")` (the events and what each carries: `EVENTS` in `app/events.py`) |
-| A reaction in the page to something that happens | `web/src/features/<name>/listeners.ts` calling `onEvent(...)` (`src/lib/events.ts`); in a component, `useEvent(...)` |
-| Something new that others may react to | its name and what it carries in `EVENTS` (`app/events.py`), and `events.emit(...)` where it happens, after the change is saved |
-
-Backend: `app/routes/` (one FastAPI router per area; what each answers is declared in `app/schemas.py`, and the frontend's types are generated from it: after changing a route or a schema, `npm run api` in `web/` regenerates `web/src/api/schema.d.ts`, then `tsc` shows what the page must follow), `app/db.py` (the schema; a change to it is a new numbered migration at the end of `MIGRATIONS`), `app/prefs.py` (the settings: typed models, a page, a section and a field each; the settings window is drawn from them), `app/workers.py` (everything that runs in the background, started and stopped with the server; the scorer as its own process; `/api/workers` says how each is doing), `app/graph.py` (ComfyUI graphs: built node by node, and checked against ComfyUI's node definitions before a job is sent), `app/pipeline.py` (the steps jobs are made of: a checkpoint with LoRAs, the prompt, face fix, resize, img2img pass...), `app/counts.py` (the sidebar's counts, kept by triggers), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, how they're told apart, optional LoRAs), `app/recipes/` (each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks), `app/queue.py` (the Queue tab: moving jobs, estimates), `app/scores.py` (automatic scores). Frontend (`web/`): React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). Components in `src/ui/`, by level (atomic design): `atoms/` (one control or piece of text each: Button, IconButton, Dropdown, NumberField with presets for denoise, CFG, steps, seed and size, TextField, Notice, Tag, SectionTitle...), `molecules/` (a few atoms as one unit: FormRow, ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, QueueButton, AutoButton, Pager, InlineEdit, KeyValues, MissingNotice...), `organisms/` (Dialog with its QueueFooter, FormSection, the context menu, the selection bar, the zoomable image), `templates/` (TabView, SidebarLayout, DialogLayout). The views, one folder per part in `src/features/` (gallery, detail, preview, gen, enhance, settings, queue, models, workflows, prompts, names, shell), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first. `src/lib/` holds formatting, compare-table values, seeds and which images a window acts on.
-
-### Events
-
-What happens is said once, by the code that makes it happen, and whatever reacts listens: nothing reaches into
-another part to be told. On the server, `events.emit("job.ended", profile, id=..., state=...)` after the commit; the
-listeners (`app/listeners/`) run on their own thread, so a slow or failing one never holds up or breaks the emitter.
-The page gets the events of the space it shows as a stream (`/api/events`); `src/lib/events.ts` hands each to its
-listeners, and marks the ones the page itself caused (it showed those already). When the stream drops and comes back,
-`stream.back` is said, and the listeners read again what they show.
-
-| Event | When |
-|---|---|
-| `image.arrived` | A new image is in the library |
-| `image.moved` | Images' files are somewhere else (filed, or found moved) |
-| `image.changed` | Images were given stars, a collection, tags or an attribute |
-| `image.gone` | Images were trashed, deleted, went missing, or their file holds another picture |
-| `image.restored` | Images came back from the trash |
-| `job.queued`, `job.started`, `job.ended` | A job was added, handed to the engine, or ended (done, failed, cancelled) |
-| `queue.empty` | The queue ran out of jobs (with how many were done and failed) |
-| `download.ended` | A model download ended |
-| `engine.stopped` | The engine stopped answering |
-
 ## Upgrades
 
 A new version changes the database by itself when it starts. Before it does, it keeps a copy of the database beside
 it, named `comfyshelf.sqlite.before-<version>-<date>` (the last three are kept). An upgrade that fails changes
 nothing. To go back to an older version, put the copy back first: an older ComfyShelf refuses a database that a
 newer one has changed.
-
-## Tests
-
-```bash
-pip install -r requirements-dev.txt && python -m pytest -q
-cd web && npm test && npm run typecheck && npm run lint
-cd web && npx playwright install chromium && npm run e2e   # the page in a browser, against a demo library and a stand-in ComfyUI
-python -m tests.samples demo_images   # a folder of fake ComfyUI PNGs to play with
-```
-
-The Python tests check every route's answer against what it declares, that every route says who may call it
-(`app/may.py`), and that the generated frontend types are current (`npm run api` after an API change). Every run
-uses its own temporary folders, and each test can run alone. The browser tests put the server back as it was before
-each test (`web/e2e/fixtures.ts`): import `test` and `expect` from there. `ruff check .` lints the Python code;
-`PW_BUNDLE=1 npx playwright test` runs the browser tests on the built page. The stand-in ComfyUI (`tests/fake_comfy.py`) serves node definitions from
-`tests/fixtures/object_info.json`; after adding a recipe or a node the app builds, `python -m tests.make_object_info`.

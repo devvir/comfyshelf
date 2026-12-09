@@ -1,0 +1,88 @@
+# Developing ComfyShelf
+
+For people who change the code. What the app does for its users is in the [reference](reference.md).
+
+## Working on ComfyShelf
+
+`./shelf dev` starts the same containers with the code mounted live: a change in `app/` restarts the API, a change in `web/` shows in the open page without a reload (Vite's dev server stands in for nginx). `./shelf` afterwards puts the built images back. The engine and the builder run as always.
+
+## Run without Docker
+
+```bash
+python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+export COMFYUI_DIR=$HOME/ComfyUI APP_DATA_DIR=./data
+RELOAD=1 python -m app serve   # the API on 127.0.0.1:8764, restarting on code changes; or: scan, move --dry-run, move, undo BATCH
+cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot reload (Node 20+)
+```
+
+## How the pieces behave
+
+**Scanner** (`app/scanner.py`). Walks the folders recursively. A file whose path, size and mtime match the database is skipped without reading it. Anything else gets a sha256: a known hash at a path that no longer exists means the file moved (its row follows it), a known hash whose original still exists is a copy (metadata copied, not re-parsed), an unknown hash is parsed. Rows of files that disappeared are marked missing and found again if they come back.
+
+**Parser** (`app/comfymeta.py`). Assumes one KSampler (or KSamplerAdvanced). From it, follows `model` back through LoRA, IPAdapter and other patch nodes to the checkpoint or UNet loader, collecting LoRAs on the way (upstream first). Follows `positive` and `negative` back through ControlNet and conditioning nodes to the text encoder: `CLIPTextEncode`, or `CLIPTextEncodeSDXL` with `text_g` / `text_l`. Text that comes from other nodes (Concatenate Text, primitives) is resolved. Prompts are hashed after collapsing whitespace; an SDXL encoder with identical g and l hashes the same as the basic encoder, and an empty negative hashes like no negative.
+
+**Scores** (`app/scores.py`). A separate process (`python -m app.scores`, started by the server) at the lowest priority scores images newest first: CLIP ViT-L/14 (OpenAI's weights) turns each image into an embedding, the LAION aesthetic predictor (a small network trained on human ratings of photos and art) gives the aesthetic score, and the cosine with the prompt's embedding the match. It judges how pleasing an image looks, not whether the anatomy is right. The first time it downloads its weights (about 1 GB) into `DATA_DIR/models`; on CPU, roughly a second per image with free cores, much slower while ComfyUI keeps them busy. Scores, and the embedding (kept for a model of your own taste later), are stored by file content.
+
+**Upgrades.** The database stores each image's graph, so a parser or hash change only needs `reparse`, not a rescan of the files. It runs by itself when the hash format changes (aliases move to the new hashes).
+
+**Mover** (`app/mover.py`). Works only from the database, so scan first. Files only images outside their space's `images|videos|3d` folders (or the ones whose collection just changed), skipping files younger than the setting (ComfyUI writes straight to the final file name, so a file can be incomplete for a moment) and hidden folders. Never overwrites: a different file with the same name gets `-2`; the same content already there sends the copy to `.trash/duplicates/`. Updates each image's path in the same step as the move, logs every move with a batch id (for `undo`), and removes the folders it emptied (only while empty; scan roots always stay).
+
+## Code
+
+### Adding things (each is one new file, nothing else changes)
+
+| To add | Write |
+|---|---|
+| An API area | `app/routes/<name>.py` with `router = APIRouter(dependencies=[may.anyone])`; a route for members or root only adds `dependencies=[may.member]` or `[may.root]` (`app/may.py`) |
+| A tab | `web/src/features/<name>/tab.tsx` exporting `tab: TabDef` (id, label, order, View, optional Badge); `web/src/app/tabs.ts` finds it |
+| A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
+| A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
+| A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
+| A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
+| A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours |
+| A type of image attribute | `app/attributes/types/<id>.py` with `TYPE = Type(...)`, and `web/src/features/attributes/types/<id>.tsx` exporting `ui: TypeUI` (its filter and editor) |
+| A module of image attributes (shipped with the app) | `app/attributes/modules/<id>.py` with `MODULE = Module(...)`; its own look, if any, in `web/src/features/attributes/modules/<id>.tsx` |
+| A module of image attributes (installed) | a .zip with `manifest.json`, `server.py`, optionally `page.js`: see [modules.md](modules.md) |
+| A kind of setting field | one entry in `FIELDS` (`web/src/features/settings/Settings.tsx`), named by `S(..., kind)` in `app/prefs.py` |
+| A reaction on the server to something that happens | `app/listeners/<name>.py` with functions decorated `@events.on("image.arrived")` (the events and what each carries: `EVENTS` in `app/events.py`) |
+| A reaction in the page to something that happens | `web/src/features/<name>/listeners.ts` calling `onEvent(...)` (`src/lib/events.ts`); in a component, `useEvent(...)` |
+| Something new that others may react to | its name and what it carries in `EVENTS` (`app/events.py`), and `events.emit(...)` where it happens, after the change is saved |
+
+Backend: `app/routes/` (one FastAPI router per area; what each answers is declared in `app/schemas.py`, and the frontend's types are generated from it: after changing a route or a schema, `npm run api` in `web/` regenerates `web/src/api/schema.d.ts`, then `tsc` shows what the page must follow), `app/db.py` (the schema; a change to it is a new numbered migration at the end of `MIGRATIONS`), `app/prefs.py` (the settings: typed models, a page, a section and a field each; the settings window is drawn from them), `app/workers.py` (everything that runs in the background, started and stopped with the server; the scorer as its own process; `/api/workers` says how each is doing), `app/graph.py` (ComfyUI graphs: built node by node, and checked against ComfyUI's node definitions before a job is sent), `app/pipeline.py` (the steps jobs are made of: a checkpoint with LoRAs, the prompt, face fix, resize, img2img pass...), `app/counts.py` (the sidebar's counts, kept by triggers), `app/query.py` (filters as SQL), `app/facets.py` (sidebar values, prompt navigator), `app/context.py` (settings, database, ComfyUI client), `app/anatomy.py` (where a workflow keeps each setting), `app/families.py` (families, how they're told apart, optional LoRAs), `app/recipes/` (each family's workflows, and the download links, from `python -m tools.recipes <workflow_templates>/templates --comfy <url> --check <ComfyUI>/models`, which converts ComfyUI's templates and has a ComfyUI validate each one), `app/shelf.py` (the shelf workflows), `app/generate.py` (new tasks), `app/queue.py` (the Queue tab: moving jobs, estimates), `app/scores.py` (automatic scores). Frontend (`web/`): React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). Components in `src/ui/`, by level (atomic design): `atoms/` (one control or piece of text each: Button, IconButton, Dropdown, NumberField with presets for denoise, CFG, steps, seed and size, TextField, Notice, Tag, SectionTitle...), `molecules/` (a few atoms as one unit: FormRow, ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, QueueButton, AutoButton, Pager, InlineEdit, KeyValues, MissingNotice...), `organisms/` (Dialog with its QueueFooter, FormSection, the context menu, the selection bar, the zoomable image), `templates/` (TabView, SidebarLayout, DialogLayout). The views, one folder per part in `src/features/` (gallery, detail, preview, gen, enhance, settings, queue, models, workflows, prompts, names, shell), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first. `src/lib/` holds formatting, compare-table values, seeds and which images a window acts on.
+
+### Events
+
+What happens is said once, by the code that makes it happen, and whatever reacts listens: nothing reaches into
+another part to be told. On the server, `events.emit("job.ended", profile, id=..., state=...)` after the commit; the
+listeners (`app/listeners/`) run on their own thread, so a slow or failing one never holds up or breaks the emitter.
+The page gets the events of the space it shows as a stream (`/api/events`); `src/lib/events.ts` hands each to its
+listeners, and marks the ones the page itself caused (it showed those already). When the stream drops and comes back,
+`stream.back` is said, and the listeners read again what they show.
+
+| Event | When |
+|---|---|
+| `image.arrived` | A new image is in the library |
+| `image.moved` | Images' files are somewhere else (filed, or found moved) |
+| `image.changed` | Images were given stars, a collection, tags or an attribute |
+| `image.gone` | Images were trashed, deleted, went missing, or their file holds another picture |
+| `image.restored` | Images came back from the trash |
+| `job.queued`, `job.started`, `job.ended` | A job was added, handed to the engine, or ended (done, failed, cancelled) |
+| `queue.empty` | The queue ran out of jobs (with how many were done and failed) |
+| `download.ended` | A model download ended |
+| `engine.stopped` | The engine stopped answering |
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt && python -m pytest -q
+cd web && npm test && npm run typecheck && npm run lint
+cd web && npx playwright install chromium && npm run e2e   # the page in a browser, against a demo library and a stand-in ComfyUI
+python -m tests.samples demo_images   # a folder of fake ComfyUI PNGs to play with
+```
+
+The Python tests check every route's answer against what it declares, that every route says who may call it
+(`app/may.py`), and that the generated frontend types are current (`npm run api` after an API change). Every run
+uses its own temporary folders, and each test can run alone. The browser tests put the server back as it was before
+each test (`web/e2e/fixtures.ts`): import `test` and `expect` from there. `ruff check .` lints the Python code;
+`PW_BUNDLE=1 npx playwright test` runs the browser tests on the built page. The stand-in ComfyUI (`tests/fake_comfy.py`) serves node definitions from
+`tests/fixtures/object_info.json`; after adding a recipe or a node the app builds, `python -m tests.make_object_info`.
