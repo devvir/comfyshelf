@@ -141,7 +141,8 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             cur = c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
             told.add("image.arrived", vals["profile"], id=cur.lastrowid, sha=sha, prompt_hash=vals.get("prompt_hash"), gen_sig=sig)
             db.remember_prompt(c, meta, vals["profile"])
-            creation.arrived(c, sha, vals.get("prompt_hash"), sig, vals["profile"], labels.sent_with(p))
+            found, now_given = labels.given_now(c, p, sig, vals["profile"])  # the job as it is now, else the file
+            creation.arrived(c, sha, vals.get("prompt_hash"), sig, vals["profile"], now_given if found else labels.sent_with(p))
             creation.computed(c, sha, vals.get("prompt_hash"), vals["profile"], {**vals, "meta": meta})
             stats["new"] += 1
             if err:

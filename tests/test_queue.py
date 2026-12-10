@@ -372,3 +372,31 @@ def test_cancelling_leaves_ended_jobs_as_they_ended_and_a_slow_page_is_told_to_r
     for n in range(5):
         events._offer(q, events.Event("job.ended", 0, {"id": str(n)}))
     assert [q.get_nowait().name for _ in range(q.qsize())] == [events.RESYNC, "job.ended"]
+
+
+def test_a_running_canvas_job_changed_in_the_attributes_window_gives_its_image_the_new_value(env, tmp_path):
+    """The engine was handed the job with collection Alpha, so the file says Alpha. Changed to Beta while it ran, the
+    image arrives with Beta: the job as it is now wins over the file. A file no job of this space made keeps its own."""
+    import json
+    from app import attributes, comfymeta, labels, workflow
+    from app.attributes import creation, storage
+    from tests.samples import graph as sample
+    c = env[0]
+    g = sample(seed=5)
+    save = next(k for k, n in g.items() if n["class_type"] == "SaveImage")
+    pid = jobqueue.add(c, g, labels={save: {"collection": "Alpha"}})
+    row = c.execute("SELECT * FROM queue WHERE id=?", (pid,)).fetchone()
+    c.execute("UPDATE queue SET state='running', started_at=? WHERE id=?", (time.time(), pid)); c.commit()
+    a = attributes.get("collection")
+    a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": [pid]}, "Beta", False)  # as PUT /api/attributes/collection/values does:
+    jobqueue.give(c, [pid], "collection", None)                                      # the prompt gets Beta, the job none of its own
+    h = comfymeta.parse_graph(json.loads(row["graph"]))["prompt_hash"]
+    sig = workflow.signature(json.loads(row["graph"]))
+    f = tmp_path / f"cs-{jobqueue.mark(save)}_00001_.png"  # the file as the engine names it, carrying what it was handed (Alpha)
+    found, now = labels.given_now(c, f, sig, 0)
+    assert found and not (now or {}).get("collection")  # the job gives no collection of its own now
+    creation.arrived(c, "sha-9", h, sig, 0, now)
+    c.commit()
+    assert storage.image_values(c, "collection", 0, "sha-9") in (None, [])  # nothing of its own: it has its prompt's
+    assert labels.prompt_collection(c, 0, h) == "Beta"
+    assert labels.given_now(c, f, "another-signature", 0) == (False, None)  # not a job of ours: the file says

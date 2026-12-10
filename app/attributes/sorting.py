@@ -32,5 +32,7 @@ def edge(values_from: str, value: str, numeric: bool) -> Callable:
 
 
 def order(key: str, desc: bool) -> str:
+    """NULLS LAST: images without a value last either way, the key worked out once per image (not once more to
+    test it for NULL)."""
     d = "DESC" if desc else "ASC"
-    return f"{key} IS NULL, {key} {d}, made_at DESC, id DESC"
+    return f"{key} {d} NULLS LAST, made_at DESC, id DESC"

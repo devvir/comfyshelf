@@ -49,7 +49,7 @@ def ranked(c, f, where: str, args: list, fields: list[str], sort: str, desc: boo
         return [(r[0], r[1]) for r in c.execute(
             f"""SELECT rk, n FROM (SELECT {row} AS rk, {_edge(f, sort, desc)} AS r, {tie.split(' ')[0]} AS t, count(*) AS n
                                    FROM images WHERE {where} GROUP BY rk)
-                ORDER BY r IS NULL, r {d}, t {tie.split(' ')[1]}, rk""", args)]
+                ORDER BY r {d} NULLS LAST, t {tie.split(' ')[1]}, rk""", args)]
     # kept until anything in the library changes: images, any attribute's values, new scores, the star cuts
     from .. import prefs
     now = None if c.in_transaction else (tuple(tuple(r) for r in c.execute("SELECT name, n FROM stamps")),

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import sqlite3
 
 from .attributes import storage
@@ -144,6 +145,28 @@ def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) 
     if p is not None and not prompt_collection(c, profile, h) and not storage.prompt_values(c, "tags", profile, h):
         set_prompts(c, [h], want["collection"] if want.get("collection") is not None else ..., want["tags"] if want.get("tags") is not None else ..., profile=profile)
     c.commit()
+
+
+def given_now(c, path, sig: str | None, profile: int) -> tuple[bool, dict | None]:
+    """The collection and tags the canvas's output node gives an arriving file as its job says now: a change made in
+    the Attributes window while the job ran is in the job, not in the file, which has what the engine was handed.
+    (found, what): found False when no job of this space made the file (one from elsewhere): the file then says."""
+    if not sig:
+        return False, None
+    from . import jobqueue, workflow
+    name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
+    m = re.match(r"cs-(.+)_\d+_\.", name)
+    for row in c.execute("""SELECT graph, extra FROM queue WHERE profile = ? AND (state = 'running' OR (state = 'done' AND finished_at > ?))
+                            ORDER BY started_at DESC LIMIT 50""", (profile, time.time() - 3600)):
+        try:
+            if workflow.signature(json.loads(row["graph"])) != sig:
+                continue
+            by_node = ((json.loads(row["extra"] or "{}").get("extra_pnginfo") or {}).get("comfyshelf") or {}).get("labels")
+        except (ValueError, TypeError, AttributeError):
+            continue
+        want = by_node.get(m.group(1)) if m and isinstance(by_node, dict) else jobqueue.own_labels(row)
+        return True, (want if isinstance(want, dict) and any(want.values()) else None)
+    return False, None
 
 
 def sent_with(path) -> dict | None:

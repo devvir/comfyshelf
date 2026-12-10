@@ -43,7 +43,7 @@ def _lora_values(attr, c, extra):
 
 def _prompt_key(attr, f, desc):
     """A prompt sorts by its text (the positive prompt), in natural order. Its name is the collection's to sort by."""
-    return sorting.text("images.positive")
+    return sorting.text("substr(images.positive, 1, 200)")  # enough to tell prompts apart, and quick to compare
 
 
 def _strength_where(attr, f):
