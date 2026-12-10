@@ -12239,6 +12239,18 @@
      },
      {
       "in": "query",
+      "name": "lora_strength",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora Strength",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "sampler",
       "required": false,
       "schema": {
@@ -12299,6 +12311,18 @@
      },
      {
       "in": "query",
+      "name": "dims",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Dims",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -12343,6 +12367,16 @@
        },
        "title": "Auto",
        "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lstr",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Lstr",
+       "type": "string"
       }
      },
      {
@@ -12848,6 +12882,18 @@
      },
      {
       "in": "query",
+      "name": "lora_strength",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora Strength",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "sampler",
       "required": false,
       "schema": {
@@ -12908,6 +12954,18 @@
      },
      {
       "in": "query",
+      "name": "dims",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Dims",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -12952,6 +13010,16 @@
        },
        "title": "Auto",
        "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lstr",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Lstr",
+       "type": "string"
       }
      },
      {
@@ -13201,6 +13269,18 @@
      },
      {
       "in": "query",
+      "name": "lora_strength",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora Strength",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "sampler",
       "required": false,
       "schema": {
@@ -13261,6 +13341,18 @@
      },
      {
       "in": "query",
+      "name": "dims",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Dims",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -13305,6 +13397,16 @@
        },
        "title": "Auto",
        "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lstr",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Lstr",
+       "type": "string"
       }
      },
      {
@@ -13533,6 +13635,18 @@
      },
      {
       "in": "query",
+      "name": "lora_strength",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora Strength",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "sampler",
       "required": false,
       "schema": {
@@ -13593,6 +13707,18 @@
      },
      {
       "in": "query",
+      "name": "dims",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Dims",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -13637,6 +13763,16 @@
        },
        "title": "Auto",
        "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lstr",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Lstr",
+       "type": "string"
       }
      },
      {
@@ -15292,6 +15428,18 @@
      },
      {
       "in": "query",
+      "name": "lora_strength",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Lora Strength",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "sampler",
       "required": false,
       "schema": {
@@ -15352,6 +15500,18 @@
      },
      {
       "in": "query",
+      "name": "dims",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Dims",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -15396,6 +15556,16 @@
        },
        "title": "Auto",
        "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lstr",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Lstr",
+       "type": "string"
       }
      },
      {

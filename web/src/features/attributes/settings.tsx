@@ -155,10 +155,11 @@ const PLACES = [
 ] as const;
 type Place = typeof PLACES[number][0];
 
-/** Whether an attribute can show in a place at all: a filter needs one, only what people give has a menu entry or a
- * card, and only what is given to a prompt can be given before there is an image. */
+/** Whether an attribute can show in a place at all. Everything that can, is a choice. What cannot: a filter needs a
+ * way to narrow by it, a menu entry and New task give a value (so only what people give, and before there is an
+ * image only what is given to a prompt), and a card or the Matrix needs a value it can read off the image. */
 const can = (a: Attribute, where: Place) => where === 'sidebar' ? a.filter : where === 'menu' ? a.settable : where === 'create' ? a.settable && a.on_prompt
-  : where === 'axis' ? a.settable || AXES.some(([v]) => v === a.id) : a.settable || a.id === 'stars';
+  : a.settable || a.id === 'stars' || AXES.some(([v]) => v === a.id);
 const isOn = (a: Attribute, where: Place) => where === 'sidebar' || where === 'menu' ? a.show[where] != null : a.show[where];
 
 function Shown() {

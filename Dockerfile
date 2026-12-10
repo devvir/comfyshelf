@@ -1,10 +1,11 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
-# PyTorch for the automatic scores: the CPU build (about 200 MB, instead of 2+ GB with CUDA)
-RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Every package at the exact version requirements.lock names (tools/locks.sh writes it from requirements.txt): the
+# image is the same whenever it is built. PyTorch is the CPU build, from its own index (about 200 MB, instead of
+# 2+ GB with CUDA). pip check: the versions fit together.
+COPY requirements.lock .
+RUN pip install --no-cache-dir --no-deps --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.lock && pip check
 COPY app ./app
 COPY templates ./templates
 EXPOSE 8764

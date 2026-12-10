@@ -7,7 +7,7 @@ import { useFacetValues } from '../../../api/queries';
 import { Suggest } from '../../../ui';
 import type { FacetItem } from '../../../api/types';
 import { num } from '../../../lib/format';
-import { seedsOk, tidySeeds } from '../../../lib/seeds';
+import { seedsOk, spansOk, tidySeeds } from '../../../lib/seeds';
 import { setParam, useParam, useUi } from '../../../store/ui';
 import { PickFilter, TextField, type PickOption } from '../../../ui';
 import { setSel } from '../../gallery/selection';
@@ -15,13 +15,16 @@ import type { EditorProps, FilterProps, TypeUI } from '../ui';
 
 const NONE: string[] = [];
 
-function Ranges({ name }: { name: string }) {
+/** Values and ranges typed into a filter, kept in the address under a name: whole numbers ("2-8,100": seeds) or,
+ * with decimal, any numbers ("0.2, 0-0.3"). */
+export function Ranges({ name, decimal, label }: { name: string; decimal?: boolean; label?: string }) {
   const saved = useParam(name);
   const [v, setV] = useState(saved);
   useEffect(() => setV(saved), [saved]);
+  const fine = decimal ? spansOk : seedsOk;
   const apply = useDebouncedCallback((x: string) => setParam(name, tidySeeds(x)), 300);
-  return <TextField size="xs" mt={6} placeholder="2-8,100,2300-2400" title="Values and ranges" value={v} error={!seedsOk(v)}
-    onChange={x => { setV(x); if (seedsOk(x)) apply(x); }} />;
+  return <TextField size="xs" mt={decimal ? 0 : 6} placeholder={decimal ? '0.2, 0-0.3' : '2-8,100,2300-2400'} title="Values and ranges" aria-label={label} value={v} error={!fine(v)}
+    onChange={x => { setV(x); if (fine(x)) apply(x); }} />;
 }
 
 export function Searched({ a, facet }: FilterProps) {

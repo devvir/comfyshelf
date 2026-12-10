@@ -475,6 +475,47 @@ test('in the Matrix, a field put on the grid (X or Y) leaves Stack by', async ({
   await expect(page.getByRole('button', { name: 'none ▾' })).toHaveCount(1);  // Stack by, empty again
 });
 
+test('Dimensions and LoRA strength as gallery filters, and what a card shows: each a choice in Settings', async ({ page }) => {
+  const total = await cards(page).count();
+  const cap = cards(page).first();
+  await expect(cap).toContainText('S=');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
+  const tick = async (label: string, on: boolean) => {  // the box follows the click a moment later (it is saved, then drawn)
+    const box = settings.getByLabel(label);
+    if (await box.isChecked() !== on) await box.click();
+    await (on ? expect(box).toBeChecked() : expect(box).not.toBeChecked());
+  };
+  await tick('Dimensions: Gallery filters', true);
+  await tick('LoRA strength: Gallery filters', true);
+  await tick('Dimensions: Cards', true);
+  await tick('Steps: Cards', false);
+  await page.keyboard.press('Escape');
+  const side = page.getByRole('complementary').first();
+  await expect(side.getByRole('heading', { name: 'Dimensions' })).toBeVisible();
+  await expect(cap).toContainText('448×576');   // on the card now
+  await expect(cap).not.toContainText('S=');     // and steps no longer
+  // a strength no image has: nothing; a range that holds them all: everything with a LoRA
+  const strength = side.getByLabel('LoRA strength');
+  await strength.fill('50-60');
+  await expect(cards(page)).toHaveCount(0);
+  await strength.fill('0-2');
+  await expect.poll(() => cards(page).count()).toBeGreaterThan(0);
+  expect(await cards(page).count()).toBeLessThanOrEqual(total);
+  await strength.fill('strong');   // not a number: left as it was, marked
+  await expect(strength).toHaveAttribute('aria-invalid', 'true');
+  await strength.fill('');
+  await expect(cards(page)).toHaveCount(total);
+  // back as it was, for the tests after this one
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
+  await tick('Dimensions: Gallery filters', false);
+  await tick('LoRA strength: Gallery filters', false);
+  await tick('Dimensions: Cards', false);
+  await tick('Steps: Cards', true);
+});
+
 test('an attribute of your own: defined in Settings, given from the image menu, filtered in the sidebar, then deleted', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });

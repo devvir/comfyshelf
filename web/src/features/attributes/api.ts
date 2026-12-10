@@ -38,3 +38,5 @@ export function narrowing(u: Pick<UiState, 'f' | 'q' | 'p'>, all: Attribute[] = 
 export const shownIn = (id: string, place: 'card' | 'panel' | 'create' | 'axis') => !!known().find(a => a.id === id)?.show[place];
 /** The attributes people give that this user shows on cards (stars have a place of their own there). */
 export const onCards = () => known().filter(a => a.settable && a.show.card && a.id !== 'stars');
+/** What this user shows on cards, as one text ("model,seed,..."): a card draws again only when that changes. */
+export const useOnCards = () => useQuery({ queryKey: KEY, queryFn: load, staleTime: Infinity, select: d => d.attributes.filter(a => a.show.card).map(a => a.id).join() }).data ?? '';

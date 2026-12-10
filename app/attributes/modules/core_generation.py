@@ -1,8 +1,10 @@
 """How an image was made, read from its file: fixed, never set by people. Shown or hidden, never redefined."""
 from __future__ import annotations
 
-from .. import Attribute, Hooks, Module, Show
-from ..columns import listed, rows, searched
+from dataclasses import replace
+
+from .. import Attribute, Hooks, Module, Param, Show
+from ..columns import listed, parse_spans, rows, searched
 from ..columns import column as col
 from . import _prompts
 
@@ -39,6 +41,16 @@ def _lora_values(attr, c, extra):
     return [{"value": k, "count": v[0], "label": "no LoRA" if k == "(none)" else al.get(("lora", k))} for k, v in sorted(per.items(), key=lambda x: -x[1][1])]
 
 
+def _strength_where(attr, f):
+    """Images with a LoRA at one of these strengths (the model's): values and ranges, "0.2, 0-0.3"."""
+    spans = parse_spans(f.extra.get("lstr", ""))
+    if not spans:
+        return None
+    one = "json_extract(l.value, '$.strength_model') BETWEEN ? AND ?"
+    return (f"EXISTS (SELECT 1 FROM json_each(coalesce(loras_json, '[]')) l WHERE {' OR '.join([one] * len(spans))})",
+            [x for lo, hi in spans for x in (lo - 1e-9, hi + 1e-9)])
+
+
 def _counted(col: str, value: str, when: str):
     from ...counts import Count
     return (Count(col, value, when, newest=True),)
@@ -46,20 +58,24 @@ def _counted(col: str, value: str, when: str):
 
 SHOWN = "I.missing = 0 AND I.has_meta = 1"
 MODULE = Module("core_generation", "Generation", builtin=True, required=True, attributes=(
-    Attribute("prompt", "Prompt", "prompt", G, required=True, show=Show(axis=True),
+    Attribute("prompt", "Prompt", "prompt", G, required=True, show=Show(axis=True, card=True),
               hooks=Hooks(where=_prompts.where, facet=_prompts.facet, values=_prompts.values, axis=lambda a: "prompt_hash",
                           counts=_counted("prompt", "I.prompt_hash", "I.missing = 0"))),
-    Attribute("model", "Model", "text", G, show=Show(sidebar=50, panel=True, axis=True), hooks=col("model", limit=6, label=_model_label)),
-    Attribute("lora", "LoRA", "text", G, many=True, show=Show(sidebar=60, panel=True, axis=True),
+    Attribute("model", "Model", "text", G, show=Show(sidebar=50, panel=True, axis=True, card=True), hooks=col("model", limit=6, label=_model_label)),
+    Attribute("lora", "LoRA", "text", G, many=True, show=Show(sidebar=60, panel=True, axis=True, card=True),
               hooks=Hooks(where=_lora_where, facet=listed(6), values=searched(_lora_values), axis=lambda a: "coalesce(lora_names, '')",
                           counts=_counted("lora_names", "I.lora_names", SHOWN), watch=("lora_names",))),
-    Attribute("lora_strength", "LoRA strength", "text", G, many=True, show=Show(axis=True), hooks=Hooks(axis=lambda a: "coalesce(loras_json, '')")),
-    Attribute("sampler", "Sampler", "text", G, show=Show(sidebar=70, panel=True, axis=True), hooks=col("sampler", limit=6)),
-    Attribute("scheduler", "Scheduler", "text", G, show=Show(sidebar=80, panel=True, axis=True), hooks=col("scheduler", limit=6)),
-    Attribute("steps", "Steps", "number", G, show=Show(sidebar=90, panel=True, axis=True), hooks=col("steps", int, order="value")),
-    Attribute("cfg", "CFG", "number", G, show=Show(sidebar=100, panel=True, axis=True), hooks=col("cfg", float, order="value")),
-    Attribute("seed", "Seed", "number", G, show=Show(sidebar=110, panel=True, axis=True),
+    Attribute("lora_strength", "LoRA strength", "text", G, many=True, show=Show(axis=True),
+              hooks=Hooks(where=_strength_where, facet=lambda attr, c, picked, f: {"items": [], "total": 0}, axis=lambda a: "coalesce(loras_json, '')",
+                          params=(Param("lstr", check=parse_spans, narrows=True),))),
+    Attribute("sampler", "Sampler", "text", G, show=Show(sidebar=70, panel=True, axis=True, card=True), hooks=col("sampler", limit=6)),
+    Attribute("scheduler", "Scheduler", "text", G, show=Show(sidebar=80, panel=True, axis=True, card=True), hooks=col("scheduler", limit=6)),
+    Attribute("steps", "Steps", "number", G, show=Show(sidebar=90, panel=True, axis=True, card=True), hooks=col("steps", int, order="value")),
+    Attribute("cfg", "CFG", "number", G, show=Show(sidebar=100, panel=True, axis=True, card=True), hooks=col("cfg", float, order="value")),
+    Attribute("seed", "Seed", "number", G, show=Show(sidebar=110, panel=True, axis=True, card=True),
               hooks=col("seed", int, limit=6, order="n DESC, last DESC", ranges="seeds")),
     Attribute("dims", "Dimensions", "text", G, show=Show(panel=True, axis=True),
-              hooks=Hooks(axis=lambda a: "coalesce(width, 0) || 'x' || coalesce(height, 0)")),
+              hooks=replace(col("dims", limit=10, order="n DESC, last DESC", watch=("width", "height"),
+                                value="CASE WHEN I.width IS NULL OR I.height IS NULL THEN NULL ELSE I.width || 'x' || I.height END"),
+                            axis=lambda a: "coalesce(width, 0) || 'x' || coalesce(height, 0)", order=lambda a, f: "width * height, width, made_at")),
 ))

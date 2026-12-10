@@ -2,7 +2,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { num, stars } from '../../lib/format';
-import { onCards, shownIn } from '../attributes/api';
+import { onCards, useOnCards } from '../attributes/api';
 import { textOf } from '../attributes/ui';
 import { useSession } from '../../store/session';
 import { useLiveFrame } from '../preview/LivePreview';
@@ -29,7 +29,12 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
   useEffect(() => {  // the keyboard's focus follows the current card while it is among the cards
     if (current && el.current && el.current !== document.activeElement && document.activeElement?.closest('[data-i]')) el.current.focus({ preventScroll: true });
   }, [current]);
-  const loras = it.loras.map(l => l.alias || l.name).join('+');
+  // the caption: each value the user shows on cards (Settings > Attributes), in the caption's own places
+  const shown = useOnCards(), on = (id: string) => (',' + shown + ',').includes(',' + id + ','), strength = on('lora_strength');
+  const loras = on('lora') || strength ? it.loras.map(l => `${l.alias || l.name}${strength && l.strength != null ? ' ' + num(l.strength) : ''}`).join('+') : '';
+  const head = [on('model') && (it.model_alias || it.model), loras].filter(Boolean).join(' | ');
+  const line = [on('steps') && `S=${num(it.steps)}`, on('seed') && `Z=${num(it.seed)}`, on('cfg') && `CFG=${num(it.cfg)}`, on('dims') && it.width && it.height && `${it.width}×${it.height}`].filter(Boolean).join(' ');
+  const how = [on('sampler') && it.sampler, on('scheduler') && it.scheduler].filter(Boolean).join(' | ');
   const extra = onCards().filter(a => it.attrs?.[a.id]).map(a => `${a.label}: ${textOf(a, it.attrs![a.id].value)}`).join(' · ');
   return (
     <div ref={el} className={s.card} role="option" aria-selected={picked} tabIndex={current || first ? 0 : -1}
@@ -37,14 +42,14 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
       data-i={i} data-making={it.making || undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
       style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
       {it.making ? <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
-      {shownIn('stars', 'card') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
+      {on('stars') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
       {tag && <span className={s.tag}>{tag}</span>}
       {gone && <span className={s.gone}>Filtered out</span>}
       {(it.auto_state === 'queued' || it.auto_state === 'passed') && <span className={s.autoTag} title="Auto enhance">{it.auto_state === 'queued' ? 'enhanced' : 'would pass'}</span>}
       <div className={s.cap}>
         {it.has_meta ? <>
-          <div className={s.p}><PromptTag it={it} /> · {it.model_alias || it.model}{loras ? ' | ' + loras : ''}</div>
-          S={num(it.steps)} Z={num(it.seed)} CFG={num(it.cfg)}<br />{it.sampler} | {it.scheduler}
+          {(on('prompt') || head) && <div className={s.p}>{on('prompt') && <PromptTag it={it} />}{on('prompt') && head ? ' · ' : ''}{head}</div>}
+          {line}{line && how ? <br /> : null}{how}
         </> : <><div className="bad">{it.parse_error || 'no metadata'}</div>{it.path}</>}
         {extra && <div className={s.attrs}>{extra}</div>}
       </div>

@@ -137,6 +137,8 @@ jobs:
           python -m tests.samples output
           sed -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
       - run: ./shelf up -d   # .env is there: nothing asked; -d: in the background
+      - name: The scorer's packages work together in the API's image
+        run: docker compose run --rm --no-deps --entrypoint python api -m app.scores --check
       - name: The engine runs a job (no model needed)
         run: |
           engine=http://127.0.0.1:8288

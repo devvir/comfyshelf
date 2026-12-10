@@ -2031,3 +2031,32 @@ def test_a_lighter_picture_for_a_phone():
         r = c.get(it["file"].replace("/file/", "/preview/"))
         assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and "immutable" in r.headers["cache-control"]
         assert c.get("/preview/99999999").status_code == 404
+
+
+def test_dimensions_and_lora_strength_narrow_the_gallery():
+    """Dimensions filter like any counted value (the sidebar lists the most used). LoRA strength takes values and
+    ranges of decimal numbers. Together they leave only the images of that size with a LoRA at that strength."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        items = c.get("/api/images", params={"limit": 200, "meta": "with"}).json()["items"]
+        dims = {}
+        for i in items:
+            dims.setdefault(f"{i['width']}x{i['height']}", []).append(i)
+        f = c.get("/api/facets").json()["values"]["dims"]
+        assert {str(o["value"]): o["count"] for o in f["items"]} == {k: len(v) for k, v in dims.items()} and f["total"] == len(dims)
+        size, those = max(dims.items(), key=lambda kv: len(kv[1]))
+        got = c.get("/api/images", params={"dims": [size], "limit": 200, "meta": "with"}).json()
+        assert got["total"] == len(those) and {i["id"] for i in got["items"]} == {i["id"] for i in those}
+        # strengths: one value, a range, several; an image counts when any of its LoRAs is in one of them
+        strengths = sorted({l["strength"] for i in items for l in i["loras"] if l["strength"] is not None})
+        assert strengths, "the demo library has LoRAs"
+        s = strengths[0]
+        with_s = {i["id"] for i in items if any(l["strength"] == s for l in i["loras"])}
+        ids = lambda **p: {i["id"] for i in c.get("/api/images", params={"limit": 200, "meta": "with", **p}).json()["items"]}
+        assert ids(lstr=f"{s:g}") == with_s
+        assert ids(lstr=f"0-{strengths[-1]:g}") == {i["id"] for i in items if i["loras"]}
+        assert ids(lstr="50..60") == set()
+        assert ids(lstr=f"{s:g}", dims=[size]) == with_s & {i["id"] for i in those}
+        assert c.get("/api/images", params={"lstr": "strong"}).status_code == 400
+        a = {x["id"]: x for x in c.get("/api/attributes").json()["attributes"]}
+        assert a["dims"]["filter"] and a["lora_strength"]["filter"] and a["lora_strength"]["params"][0]["name"] == "lstr"

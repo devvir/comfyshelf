@@ -139,6 +139,25 @@ def worker(settings):
                    enabled=lambda: prefs.now().gallery.scores.on)
 
 
+def check() -> None:
+    """The scorer's packages work together in this install: CLIP is put together (no weights: nothing downloaded)
+    and reads one picture and one prompt. CI runs this in the built image, where a package at a version that no
+    longer fits would otherwise only show as images without predicted stars."""
+    import open_clip
+    import torch
+    from PIL import Image
+
+    model, _, prep = open_clip.create_model_and_transforms("ViT-L-14")
+    with torch.no_grad():
+        e = model.encode_image(torch.stack([prep(Image.new("RGB", (64, 64)))]))
+        t = model.encode_text(open_clip.get_tokenizer("ViT-L-14")(["a picture"]))
+    assert e.shape == t.shape == (1, 768), (e.shape, t.shape)
+    print("The scorer works.")
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    work(sys.argv[1], sys.argv[2], int(sys.argv[3]))
+    if sys.argv[1:] == ["--check"]:
+        check()
+    else:
+        work(sys.argv[1], sys.argv[2], int(sys.argv[3]))

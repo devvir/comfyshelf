@@ -559,10 +559,25 @@ def _m22_whose_job(c: sqlite3.Connection) -> None:
                      WHERE source_id IN (SELECT id FROM images) AND coalesce(prompt_id, '') NOT IN (SELECT id FROM queue)""")
 
 
+def _m23_captions_on_cards(c: sqlite3.Connection) -> None:
+    """What a card's caption has always shown (prompt, model, LoRA, seed, steps, CFG, sampler, scheduler) became a
+    choice per user. A user who arranged their attributes before has them stored as not on cards, when that was
+    no choice at all: they are on, as the cards have shown them."""
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'attribute_show'").fetchone():
+        return
+    for user, attr, show in c.execute("SELECT user, attr, show FROM attribute_show WHERE attr IN ('prompt','model','lora','seed','steps','cfg','sampler','scheduler')").fetchall():
+        try:
+            s = json.loads(show)
+        except ValueError:
+            continue
+        if isinstance(s, dict) and "card" in s:
+            c.execute("UPDATE attribute_show SET show = ? WHERE user = ? AND attr = ?", (json.dumps({**s, "card": True}), user, attr))
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
               _m13_collections, _m14_attribute_off, _m15_notifications,
-              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state, _m22_whose_job]
+              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state, _m22_whose_job, _m23_captions_on_cards]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:
