@@ -131,15 +131,15 @@ export function GalleryView() {
   return (
     <section ref={view} className={s.view} data-scroll data-loading={g.loading || undefined} style={{ '--thumb': thumb + 'px' } as React.CSSProperties}>
       <div className={s.bar} />
-      <div ref={tools} className={s.tools}><Toolbar nav={g.navList} focus={g.focus} total={g.total} size={g.size} /></div>
+      <div ref={tools} className={s.tools}><Toolbar nav={g.navList} focus={g.focus} total={g.total} size={g.size} rows={g.rows} /></div>
       <div className={s.gal} role={g.items.length ? 'listbox' : undefined} aria-multiselectable={g.items.length ? true : undefined} aria-label="Images" data-gallery data-slow={slow || undefined} inert={pinned} {...cardEvents}>
         {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
           : !g.loading && <div className={s.empty}>{filtered ? <>No images match these filters<br /><br />
             <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : trash ? 'The trash is empty.' : 'No images yet. New images appear here as soon as they are generated.'}</div>}
       </div>
       {pinned && <Pinned view={view} />}
-      <Clean items={g.items} more={(g.page + 1) * g.size < g.total} />
-      {g.total > g.size && <div className={s.pager}><Pager total={g.total} size={g.size} /></div>}
+      <Clean items={g.items} more={g.page + 1 < g.pages} />
+      {g.pages > 1 && <div className={s.pager}><Pager total={g.total} size={g.size} rows={g.rows} /></div>}
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: () => newTask(sel[0], sel) }] : []),
         ...(made.length === 2 ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),

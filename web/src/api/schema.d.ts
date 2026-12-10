@@ -4720,6 +4720,11 @@ export interface components {
             needs: string;
             /** Options */
             options: unknown[];
+            /**
+             * Own
+             * @default false
+             */
+            own?: boolean;
             /** Place */
             place: string;
             /** Section */

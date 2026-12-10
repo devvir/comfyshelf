@@ -181,9 +181,16 @@ class Scores(Section):
     star_cuts: Cuts = S([4.5, 5.2, 5.8, 6.4], "Star cuts", "cuts", "score thresholds for 2 to 5 stars")
 
 
+class Pages(Section):
+    # in rows (a grouped Grid, the Matrix): a page is whole rows, added until it has both
+    min_rows: int = S(10, "Rows per page, at least", "int", "grouped or in a Matrix", ge=1, le=500)
+    min_images: int = S(200, "Images per page, at least", "int", "grouped or in a Matrix", ge=1, le=5000)
+
+
 class Gallery(Page):
     model_config = page("Gallery", "gallery")
     scores: Scores = section(Scores, "Scores")
+    pages: Pages = section(Pages, "Pages")
 
 
 class SeedPrefs(Section):
@@ -518,7 +525,7 @@ def put(path: str, value: Any) -> Any:
 
 
 # ---------------------------------------------------------------- a user's own settings
-USER = ("new_task.",)  # these belong to each user and affect only that user; every other setting is the system's (root's)
+USER = ("new_task.", "gallery.pages.")  # these belong to each user and affect only that user; every other setting is the system's (root's)
 
 
 def own(path: str) -> bool:
@@ -601,6 +608,6 @@ def listing() -> list[dict]:
             "default": _dump(default(path)), "options": x["options"], "needs": f"{pg}.{x['needs']}" if x["needs"] else "", "ask": x.get("ask", ""),
             "min": next((m.ge for m in f.metadata if isinstance(m, Ge)), None), "max": next((m.le for m in f.metadata if isinstance(m, Le)), None),
             "value": preset_in_use(path) if x["kind"] == "preset" else shown(path, mine(path)),
-            "set": bool(get(path)) if x["kind"] == "secret" else None,
+            "set": bool(get(path)) if x["kind"] == "secret" else None, "own": own(path),
         })
     return out

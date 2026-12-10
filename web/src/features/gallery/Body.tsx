@@ -39,16 +39,19 @@ function Grid({ items, index }: { items: CardT[]; index: Index }) {
   return <div className={s.grid} data-stacks={stacked || undefined}><Cards items={items} index={index} /></div>;
 }
 
+/** The rows' values: in the server's order when it ranked them (each card says its row), else by value. */
+const rowsOf = (items: CardT[], a: string | string[]) => items.length && items[0].row != null ? [...new Set(items.map(i => valueOf(i, a)))] : distinct(items, a);
+
 function Groups({ items, a, index }: { items: CardT[]; a: string | string[]; index: Index }) {
   const by = bucket(items, i => valueOf(i, a));
-  return <>{distinct(items, a).map(v => <section key={v}>
-    <div className={s.group}>{axisLabel(a)} {v} <small>{by.get(v)!.length}</small></div>
+  return <>{rowsOf(items, a).map(v => <section key={v}>
+    <div className={s.group} data-group={v}>{axisLabel(a)} {v} <small>{by.get(v)!.length}</small></div>
     <Grid items={by.get(v)!} index={index} />
   </section>)}</>;
 }
 
 function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string[]; index: Index }) {
-  const R = distinct(items, x), C = distinct(items, y), by = bucket(items, i => cellKey(i, x, y));
+  const R = rowsOf(items, x), C = distinct(items, y), by = bucket(items, i => cellKey(i, x, y));
   const except = useMemo(() => [...x, ...y], [x, y]);
   const phone = usePhone();  // no room for a column of row names: each row's name on a line above it
   const cells = (r: string) => C.map(c =>

@@ -498,6 +498,25 @@ test('the gallery sorts by any attribute that sorts, either way, with the direct
   await expect.poll(ids).toEqual(newest);
 });
 
+test('grouped, the rows follow the sort: each row placed by its edge image, a page whole rows', async ({ page, request }) => {
+  type Item = { id: number; prompt_hash: string; row: number };
+  const ask = async (desc: boolean) => (await (await request.get('/api/images', { params: { rows: 'prompt', sort: 'made', desc: String(desc), meta: 'with', min_rows: '1000', min_images: '1' } })).json()).items as Item[];
+  const firstRow = async (desc: boolean) => (await ask(desc))[0].prompt_hash.slice(0, 8);
+  const plain = (await (await request.get('/api/images', { params: { sort: 'made', desc: 'false', meta: 'with', limit: '1' } })).json()).items[0].prompt_hash.slice(0, 8);
+  expect(await firstRow(false)).toBe(plain);   // ascending: the row with the oldest image first
+  await page.getByLabel('Group by').first().click();
+  await page.getByRole('option', { name: 'prompt', exact: true }).click();
+  const heads = page.locator('[data-group]');
+  await expect(heads.first()).toContainText(await firstRow(true));   // descending: the row with the newest image first
+  await page.getByRole('button', { name: /^Sort direction/ }).click();
+  await expect(heads.first()).toContainText(plain);
+  const ids = (await ask(false)).map(i => i.id);   // every card, row after row, in the server's order
+  await expect.poll(() => cards(page).evaluateAll(cs => cs.length)).toBe(ids.length);
+  await page.getByRole('button', { name: /^Sort direction/ }).click();   // back as it was, for the tests after this one
+  await page.getByLabel('Group by').first().click();
+  await page.getByRole('option', { name: 'none', exact: true }).click();
+});
+
 test('Dimensions and LoRA strength as gallery filters, and what a card shows: each a choice in Settings', async ({ page }) => {
   const total = await cards(page).count();
   const cap = cards(page).first();

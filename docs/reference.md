@@ -27,6 +27,14 @@ by value. Text sorts in natural order, so `img2` comes before `img10` and `1.1` 
 come last either way, and images with the same value show the newest first. An attribute with several values per
 image, such as tags or LoRAs, sorts by its lowest value when ascending and its highest when descending.
 
+**Rows.** A grouped Grid and the Matrix sort their rows too. Each row takes its place from one of its images: the
+one at the edge the order starts from. With Generated descending, the row with the newest image comes first. With
+Generated ascending, the row with the oldest image comes first. Inside a row, the images follow the same order.
+Columns keep the order of their values.
+
+A page holds whole rows, never part of one. Rows are added until the page has at least 10 rows and at least 200
+images. Both numbers are your own settings, under Settings > Gallery > Pages.
+
 ### Filters
 
 The gallery filters, beside the images, filter by any attribute. Filters select like a file manager:

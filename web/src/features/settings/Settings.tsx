@@ -85,10 +85,12 @@ export function Settings() {
   const [page, setPage] = useState<string | null>(null);
   const { data: who } = useAccess();
   const root = who?.user?.role === 'root';
-  const pages = root ? [...new Set((data || []).filter(p => p.place === 'settings').map(p => p.group))] : [];  // the machine's settings: root's
+  // the machine's settings are root's; a user's own (New task's defaults, the gallery's pages) are everyone's to set
+  const mine = (data || []).filter(p => p.place === 'settings' && (root || p.own));
+  const pages = [...new Set(mine.map(p => p.group))];
   return <Dialog opened={open} onClose={() => set({ settings: false })} size={940} fullScreen={phone} flush title="Settings" subtitle="Changes are saved immediately">
     {data && <SidebarLayout value={page} onChange={setPage}
-      pages={[...pages.map(g => ({ key: g, label: g, icon: data.find(p => p.group === g)!.icon as IconName, content: <Page prefs={data.filter(p => p.group === g)} all={data} /> })),
+      pages={[...pages.map(g => ({ key: g, label: g, icon: data.find(p => p.group === g)!.icon as IconName, content: <Page prefs={mine.filter(p => p.group === g)} all={data} /> })),
         ...SETTINGS_PAGES.filter(x => root || !x.rootOnly).map(x => ({ key: x.key, label: x.label, icon: x.icon, content: <x.View /> }))]} />}
   </Dialog>;
 }

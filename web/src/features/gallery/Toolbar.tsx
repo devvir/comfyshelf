@@ -10,7 +10,7 @@ import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
 import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, SortControl, Tip, ToolbarField, copy, showMenuAt, usePhone } from '../../ui';
 import { useSession } from '../../store/session';
-import { pageSize, useGalleryPage } from './useGallery';
+import { useGalleryPage } from './useGallery';
 import { setFilters } from './actions';
 import s from './Toolbar.module.css';
 
@@ -89,19 +89,19 @@ function PromptNav({ nav, focus }: { nav: NavPrompt[]; focus: string | null }) {
 
 /** The next or previous page (Ctrl+← / →, the floating pager); the view back at the top. */
 export function turnPage(d: number) {
-  const { page, total } = useGalleryPage.getState(), size = pageSize(ui().mode), pages = Math.max(1, Math.ceil(total / size));
+  const { page, pages } = useGalleryPage.getState();
   const to = Math.max(0, Math.min(pages - 1, page + d));
   if (to === page) return;
   useGalleryPage.setState({ page: to });
   document.querySelector('[data-scroll]')?.scrollTo({ top: 0 });
 }
 
-export function Pager({ total, size }: { total: number; size: number }) {
-  const page = useGalleryPage(p => p.page);
-  const pages = Math.max(1, Math.ceil(total / size));
+/** rows: pages of whole rows, so of no fixed size: no range of images. */
+export function Pager({ total, size, rows }: { total: number; size: number; rows?: boolean }) {
+  const page = useGalleryPage(p => p.page), pages = useGalleryPage(p => p.pages);
   if (pages < 2) return null;
   const a = page * size + 1, b = Math.min(total, a + size - 1);
-  return <PagerUi label={<>page {page + 1} of {pages} <small>({a}–{b})</small></>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => turnPage(-1)} onNext={() => turnPage(1)} keys="Ctrl+← / →" />;
+  return <PagerUi label={<>page {page + 1} of {pages}{rows ? null : <> <small>({a}–{b})</small></>}</>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => turnPage(-1)} onNext={() => turnPage(1)} keys="Ctrl+← / →" />;
 }
 
 /** A phone: the filters (a sheet) and Select mode (a tap picks), in place of the sidebar and Ctrl+click. */
@@ -115,7 +115,7 @@ function PhoneTools() {
   </>;
 }
 
-export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: string | null; total: number; size: number }) {
+export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; focus: string | null; total: number; size: number; rows?: boolean }) {
   const mode = useUi(u => u.mode), group = useUi(u => u.group), sort = useUi(u => u.sort), desc = useUi(u => u.desc), thumb = useUi(u => u.thumb), set = useUi(u => u.set);
   const [t, setT] = useState(thumb);
   const phone = usePhone();
@@ -133,7 +133,7 @@ export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: 
     <div className={s.phone}>
       <Group gap={6} wrap="nowrap"><PhoneTools />{modeSeg}</Group>
       <Group gap={6} wrap="wrap">{axes}<ZPicker /><LayerBar />{sortBy}</Group>
-      <Group gap={6} wrap="wrap"><PromptNav nav={nav} focus={focus} /><ActiveLabels /><span className={s.sp} />{count}<Pager total={total} size={size} /></Group>
+      <Group gap={6} wrap="wrap"><PromptNav nav={nav} focus={focus} /><ActiveLabels /><span className={s.sp} />{count}<Pager total={total} size={size} rows={rows} /></Group>
     </div>
   );
   return (
@@ -146,7 +146,7 @@ export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: 
       <ActiveLabels />
       <span className={s.sp} />
       {count}
-      <Pager total={total} size={size} />
+      <Pager total={total} size={size} rows={rows} />
       <ToolbarField label="Sort">{sortBy}</ToolbarField>
       <ToolbarField label="Size"><Slider w={110} min={120} max={420} step={20} value={t} onChange={v => { setT(v); set({ thumb: v }); }} /></ToolbarField>
     </Group>

@@ -2,7 +2,8 @@
 
 A row is the images with the same values of its fields (a prompt; a prompt and a model). It takes its place from
 the image at the edge its order starts from: sorted by when generated and descending, its newest image; ascending,
-its oldest; by stars descending, its best. Ties go to the row with the newer images.
+its oldest; by stars descending, its best. Ties are broken as between images: by when generated, the edge image's id; otherwise the row with the newer images
+first.
 
 A page holds whole rows, added in order until it has at least min_rows rows and at least min_images images: never
 half a row, so a row's images are always side by side. The ranking is kept until the library changes."""
@@ -39,11 +40,16 @@ def ranked(c, f, where: str, args: list, fields: list[str], sort: str, desc: boo
         return []
     d = "DESC" if desc else "ASC"
 
+    # ties as images break them (filtering.order): by when generated, the edge image's id the same way; otherwise
+    # the row with the newer images first
+    by_time = _edge(f, sort, desc).endswith("(made_at)")
+    tie = f"{'max' if desc else 'min'}(id) {d}" if by_time else "max(made_at) DESC"
+
     def work():
         return [(r[0], r[1]) for r in c.execute(
-            f"""SELECT rk, n FROM (SELECT {row} AS rk, {_edge(f, sort, desc)} AS r, max(made_at) AS m, count(*) AS n
+            f"""SELECT rk, n FROM (SELECT {row} AS rk, {_edge(f, sort, desc)} AS r, {tie.split(' ')[0]} AS t, count(*) AS n
                                    FROM images WHERE {where} GROUP BY rk)
-                ORDER BY r IS NULL, r {d}, m DESC, rk""", args)]
+                ORDER BY r IS NULL, r {d}, t {tie.split(' ')[1]}, rk""", args)]
     # kept until anything in the library changes: images, any attribute's values, new scores, the star cuts
     from .. import prefs
     now = None if c.in_transaction else (tuple(tuple(r) for r in c.execute("SELECT name, n FROM stamps")),

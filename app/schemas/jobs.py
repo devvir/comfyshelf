@@ -101,6 +101,7 @@ class Pref(Out):
     max: float | None
     value: Any                      # a secret's: always "" (never sent back)
     set: bool | None = None         # a secret: whether it has a value
+    own: bool = False               # each user's own (prefs.USER): every user sees and sets it; the rest is root's
 
 
 class PrefValue(Out):

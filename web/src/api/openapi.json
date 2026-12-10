@@ -7134,6 +7134,11 @@
       "title": "Options",
       "type": "array"
      },
+     "own": {
+      "default": false,
+      "title": "Own",
+      "type": "boolean"
+     },
      "place": {
       "title": "Place",
       "type": "string"
