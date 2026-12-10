@@ -2101,11 +2101,13 @@ def test_the_gallery_sorts_by_any_attribute_that_can_in_both_directions():
         attrs = {a["id"]: a for a in c.get("/api/attributes").json()["attributes"]}
         assert {"made", "stars", "prompt", "model", "lora", "lora_strength", "seed", "steps", "cfg", "dims", "sampler", "collection"} <= {k for k, a in attrs.items() if a["sorts"]}
         page = lambda **p: c.get("/api/images", params={"limit": 200, "meta": "with", **p}).json()["items"]
+        text = {r["id"]: r["positive"] for r in db.connect().execute("SELECT id, positive FROM images")}  # a prompt sorts by its text
         made = [i["id"] for i in page(sort="made")]
         assert made == [i["id"] for i in page(sort="new")] == [i["id"] for i in page(sort="made", desc=True)]
         assert [i["id"] for i in page(sort="old")] == [i["id"] for i in page(sort="made", desc=False)]
         for key, value in (("seed", lambda i: i["seed"]), ("steps", lambda i: i["steps"]), ("cfg", lambda i: i["cfg"]),
-                           ("dims", lambda i: i["width"] * i["height"]), ("sampler", lambda i: natkey(i["sampler"]))):
+                           ("dims", lambda i: i["width"] * i["height"]), ("sampler", lambda i: natkey(i["sampler"])),
+                           ("prompt", lambda i: natkey(text[i["id"]]))):
             for desc in (False, True):
                 got = [value(i) for i in page(sort=key, desc=desc)]
                 assert got == sorted(got, reverse=desc), (key, desc)

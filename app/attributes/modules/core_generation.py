@@ -42,10 +42,8 @@ def _lora_values(attr, c, extra):
 
 
 def _prompt_key(attr, f, desc):
-    """A prompt sorts by its name (its collection), else by its hash."""
-    named = ("(SELECT p.value FROM attribute_values p WHERE p.profile = images.profile AND p.attr = 'collection'"
-             " AND p.kind = 'prompt' AND p.target = images.prompt_hash LIMIT 1)")
-    return sorting.text(f"coalesce({named}, images.prompt_hash)")
+    """A prompt sorts by its text (the positive prompt), in natural order. Its name is the collection's to sort by."""
+    return sorting.text("images.positive")
 
 
 def _strength_where(attr, f):
