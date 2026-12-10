@@ -1075,6 +1075,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/picture/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture Details
+         * @description One picture with how it was generated, as the site keeps it beside the picture (a list of pictures often
+         *     leaves that out).
+         */
+        get: operations["picture_details_api_explore_picture_details_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/facets": {
         parameters: {
             query?: never;
@@ -3359,6 +3380,10 @@ export interface components {
         ExploreMeta: {
             /** Cfg */
             cfg?: number | string | null;
+            /** Clip Skip */
+            clip_skip?: number | null;
+            /** Hires */
+            hires?: string | null;
             /** Model */
             model?: string | null;
             /** Negative */
@@ -3367,6 +3392,8 @@ export interface components {
             prompt?: string | null;
             /** Sampler */
             sampler?: string | null;
+            /** Scheduler */
+            scheduler?: string | null;
             /** Seed */
             seed?: number | string | null;
             /** Size */
@@ -3444,7 +3471,14 @@ export interface components {
             adult: boolean;
             /** Height */
             height: number | null;
+            /** Id */
+            id?: string | null;
             meta: components["schemas"]["ExploreMeta"] | null;
+            /**
+             * More
+             * @default false
+             */
+            more?: boolean;
             /** Thumb */
             thumb: string | null;
             /** Url */
@@ -7377,6 +7411,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_details_api_explore_picture_details_get: {
+        parameters: {
+            query: {
+                source: string;
+                id: string;
+                nsfw?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplorePicture"];
                 };
             };
             /** @description Validation Error */

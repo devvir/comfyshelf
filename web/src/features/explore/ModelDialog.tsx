@@ -4,10 +4,10 @@
 // from it, or its workflow on the canvas (the whole one where the site or the file kept it, else a plain one
 // made from the prompt and settings).
 import { useEffect, useState } from 'react';
-import { Group, Text } from '../../ui';
+import { Group, Loader, Text } from '../../ui';
 import { errorText } from '../../api/client';
 import { Button, CopyWords, Dialog, Dropdown, Hint, Lightbox, Link, Notice, ProgressBar, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
-import { count, download, fillFrom, openInCanvas, size, useExamples, useModel, type Card, type Download, type ModelFile, type Picture, type Version } from './api';
+import { count, download, fillFrom, openInCanvas, size, useExamples, useModel, usePicture, type Card, type Download, type ModelFile, type Picture, type Version } from './api';
 import { active } from './Downloads';
 import { session } from '../../store/session';
 import s from './Explore.module.css';
@@ -32,18 +32,22 @@ function FileRow({ f, canDownload, downloads }: { f: ModelFile; canDownload: boo
 }
 
 function Pictures({ list, from, onOpen }: { list: Picture[]; from: number; onOpen: (i: number) => void }) {
-  return <div className={s.pics}>{list.map((p, i) => <button key={p.url} type="button" className={s.shot} data-meta={!!p.meta || undefined}
-    title={p.meta ? 'How it was generated' : undefined} onClick={() => onOpen(from + i)}>
+  return <div className={s.pics}>{list.map((p, i) => <button key={p.url} type="button" className={s.shot} data-meta={!!p.meta || p.more || undefined}
+    title={p.meta || p.more ? 'How it was generated' : undefined} onClick={() => onOpen(from + i)}>
     <img src={p.thumb || p.url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.parentElement!.hidden = true; }} />
   </button>)}</div>;
 }
 
-/** How a picture was made, beside it: the prompts, the settings, and what to do with them. */
-function HowMade({ p, version, onDone }: { p: Picture; version: Version; onDone: () => void }) {
-  const meta = p.meta;
-  const settings = meta ? [meta.sampler, meta.steps != null && `${meta.steps} steps`, meta.cfg != null && `CFG ${meta.cfg}`, meta.seed != null && `seed ${meta.seed}`, meta.size].filter(Boolean).join(' · ') : '';
+/** How a picture was generated, beside it: the prompts, the settings, and what to do with them. A list of pictures
+ * often comes without that: the site is then asked about this picture when it is opened. */
+function HowMade({ p: listed, source, nsfw, version, onDone }: { p: Picture; source: string; nsfw: boolean; version: Version; onDone: () => void }) {
+  const asked = usePicture(source, listed, nsfw);
+  const p = asked.data?.meta ? { ...listed, meta: asked.data.meta } : listed, meta = p.meta;
+  const settings = meta ? [meta.model, [meta.sampler, meta.scheduler].filter(Boolean).join(' '), meta.steps != null && `${meta.steps} steps`, meta.cfg != null && `CFG ${meta.cfg}`,
+    meta.seed != null && `seed ${meta.seed}`, meta.size, meta.clip_skip != null && `clip skip ${meta.clip_skip}`, meta.hires && `hires ${meta.hires}`].filter(Boolean).join(' · ') : '';
   const [busy, setBusy] = useState(false);
   const canvas = async () => { setBusy(true); try { if (await openInCanvas(p, version)) onDone(); } finally { setBusy(false); } };
+  if (asked.isLoading) return <Group gap="sm"><Loader size="xs" /><Text size="sm" c="dimmed">Asking the site how this picture was generated...</Text></Group>;
   return <>
     {meta?.prompt ? <>
       <Text size="xs" c="dimmed">Prompt</Text><TextBlock maxHeight={220}>{meta.prompt}</TextBlock>
@@ -93,7 +97,7 @@ export function ModelDialog({ card, nsfw, site, canDownload, downloads, examples
       {theirs.length > 0 && <><SectionTitle>By the community</SectionTitle><Pictures list={theirs} from={mine.length} onOpen={setShot} /></>}
 
       {open && <Lightbox title={shot! < mine.length ? 'By the author' : 'By the community'} count={all.length} index={shot!} onIndex={setShot}
-        onClose={() => setShot(null)} src={open.url} thumb={open.thumb} side={<HowMade p={open} version={v} onDone={onClose} />} />}
+        onClose={() => setShot(null)} src={open.url} thumb={open.thumb} side={<HowMade key={open.url} p={open} source={card.source} nsfw={nsfw} version={v} onDone={onClose} />} />}
 
       {m.description && <><SectionTitle>About</SectionTitle><Text size="sm" className={s.about}>{m.description}</Text></>}
     </div>}

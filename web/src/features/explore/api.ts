@@ -35,6 +35,12 @@ export const useExamples = (source: string, version: string | null, on: boolean,
   queryFn: () => ok(client.GET('/api/explore/examples', { params: { query: { source, version: version!, nsfw } } })),
 });
 
+/** One picture with how it was generated, asked of the site when a list of pictures came without that. */
+export const usePicture = (source: string, p: Picture, nsfw: boolean) => useQuery({
+  queryKey: ['explore-picture', source, p.id, nsfw], enabled: !p.meta && !!p.more && !!p.id, staleTime: 3_600_000, retry: false,
+  queryFn: () => ok(client.GET('/api/explore/picture/details', { params: { query: { source, id: p.id!, nsfw } } })),
+});
+
 /** The NSFW switch, kept in this browser (shown only where the setting allows adult content). */
 const NSFW = 'comfyshelf-explore-nsfw';
 export const savedNsfw = () => { try { return localStorage.getItem(NSFW) === '1'; } catch { return false; } };
@@ -75,17 +81,23 @@ const SAMPLERS: Record<string, [string, string?]> = {
   'dpm++ 3m sde': ['dpmpp_3m_sde'], 'dpm++ 3m sde karras': ['dpmpp_3m_sde', 'karras'], 'dpm2': ['dpm_2'], 'dpm2 a': ['dpm_2_ancestral'],
 };
 
+// the schedules as A1111 names them ("Schedule type"), in ComfyUI's words; Automatic is the sampler's own
+const SCHEDULES: Record<string, string> = { karras: 'karras', exponential: 'exponential', 'sgm uniform': 'sgm_uniform', simple: 'simple', normal: 'normal',
+  'ddim': 'ddim_uniform', beta: 'beta', uniform: 'normal', 'align your steps': 'normal', 'kl optimal': 'kl_optimal', 'linear quadratic': 'linear_quadratic' };
+
 /** A picture's making, as a new task takes it. */
 export function fillFrom(meta: NonNullable<Picture['meta']>): GenFill {
   const settings: Record<string, string | number> = {};
   const name = String(meta.sampler || '').trim().toLowerCase(), known = SAMPLERS[name];
   if (known) { settings.sampler = known[0]; if (known[1]) settings.scheduler = known[1]; }
   else if (name) settings.sampler = name.replace(/ /g, '_');  // ComfyUI's own name, as some pictures have it
+  const plan = String(meta.scheduler || '').trim().toLowerCase(), schedule = SCHEDULES[plan] ?? (plan && plan !== 'automatic' ? plan.replace(/ /g, '_') : '');
+  if (schedule) settings.scheduler = schedule;  // said apart from the sampler: it wins over the one in the sampler's name
   if (typeof meta.steps === 'number') settings.steps = meta.steps;
   if (typeof meta.cfg === 'number') settings.cfg = meta.cfg;
   const wh = /^(\d+)\s*x\s*(\d+)$/.exec(String(meta.size || ''));
   return { positive: meta.prompt || '', negative: meta.negative || undefined, settings, size: wh ? [Number(wh[1]), Number(wh[2])] : undefined,
-    seed: typeof meta.seed === 'number' ? meta.seed : undefined };
+    seed: typeof meta.seed === 'number' ? meta.seed : undefined, model: meta.model || undefined };
 }
 
 /** A picture's workflow on the canvas: the whole one where the site or the picture's file kept it, else a plain

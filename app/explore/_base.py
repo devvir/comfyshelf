@@ -22,6 +22,7 @@ class Site:
     identify: Callable[[], dict] | None = None                    # it knows the models here by asking a site: starts that (root's to start)
     progress: Callable[[], dict] | None = None                    # and how far that is
     picture: Callable[[str], str | None] | None = None            # a model's picture, for a card whose page of models did not say
+    details: Callable[..., dict | None] | None = None             # one picture by its number, with how it was generated (asked when a list left that out)
 
 
 # ---------------------------------------------------------------- what is in the models folder already

@@ -129,7 +129,7 @@ def model(id: str, adult: bool = False) -> dict:
               "sha256": ((s.get("lfs") or {}).get("sha256") or "").lower(), "folder": guess_folder(s["rfilename"], rid, " ".join(tags))}
              for s in data.get("siblings") or [] if MODEL_FILE.search(s.get("rfilename", "")) and not SHARD.search(s["rfilename"])]
     words = [w for w in [card.get("instance_prompt")] if isinstance(w, str) and w.strip()]
-    pictures = [{"url": u, "thumb": u, "width": None, "height": None, "adult": False, "meta": None} for u in _pictures(rid, data)[:12]]
+    pictures = [{"url": u, "thumb": u, "width": None, "height": None, "adult": False, "meta": None, "id": None, "more": False} for u in _pictures(rid, data)[:12]]
     prompts = [w.get("text") for w in card.get("widget") or [] if isinstance(w, dict) and isinstance(w.get("output"), dict) and w["output"].get("url")]
     for pic, text in zip(pictures, prompts):  # a card's example: the prompt it was made from
         if text:

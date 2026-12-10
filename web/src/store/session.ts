@@ -7,7 +7,8 @@ import { overlayOpen } from '../ui/organisms/overlay';
 export type DetailTarget = { kind: 'image'; id: number } | { kind: 'task'; id: string } | null;
 /** What a new task starts with when it comes from elsewhere (a picture seen in Explore): the prompt and what the
  * workflow has a place for. */
-export type GenFill = { positive: string; negative?: string; settings?: Record<string, string | number>; size?: [number, number]; seed?: number };
+export type GenFill = { positive: string; negative?: string; settings?: Record<string, string | number>; size?: [number, number]; seed?: number;
+  model?: string };  // model: its name as the picture says it; taken when a model here has that name
 export type GenSource = { image?: number; prompt?: string; task?: string; images?: number[]; tasks?: string[]; fill?: GenFill };  // images/tasks: a batch
 export interface EnhanceRequest { kind: 'face' | 'hands' | 'people' | 'textures' | 'upscale' | 'all'; it: Card; sel: Card[]; now: 'end' | 'top' | null }
 export interface AliasRequest { hashes: string[]; current: string; text: string; save: (alias: string) => Promise<{ alias: string | null }> }

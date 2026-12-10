@@ -89,6 +89,19 @@ def picture(source: str, id: str):
     return RedirectResponse(url, headers={"Cache-Control": "max-age=86400"})
 
 
+@router.get("/api/explore/picture/details", response_model=S.ExplorePicture)
+def picture_details(source: str, id: str, nsfw: bool = False):
+    """One picture with how it was generated, as the site keeps it beside the picture (a list of pictures often
+    leaves that out)."""
+    s = _site(source)
+    if not s.details:
+        raise HTTPException(404, "This site keeps no details of its pictures.")
+    got = _ask(lambda: s.details(id, adult=_adult(nsfw)))
+    if not got:
+        raise HTTPException(404, "The site has no details of this picture.")
+    return got
+
+
 @router.get("/api/explore/examples", response_model=list[S.ExplorePicture])
 def examples(source: str, version: str, nsfw: bool = False):
     s = _site(source)

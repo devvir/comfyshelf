@@ -79,6 +79,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       base.current = f; baseT.current = t;
       if (blank) seedPicked.current = true;  // no seed to keep: random ones, or the one that came along
       setForm(src.fill ? filled(t, f, src.fill, touched.current) : f);
+      // the model a picture names, when a model here has that name (with or without its folder and extension)
+      const named = src.fill?.model?.toLowerCase(), here = named ? t.models.flatMap(g => g.files).find(m => shortName(m.file).toLowerCase() === named || m.file.toLowerCase() === named) : null;
+      if (here && here.file !== t.model) setPick(p => ({ ...p, model: here.file, by: 'model' }));
     } else {
       const was = family.current;  // read now: by the time the form is worked out, it already names the new family
       setForm(f => f && carry(t, f, was, pick.by === 'model', touched.current));

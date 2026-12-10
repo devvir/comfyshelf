@@ -164,6 +164,13 @@ def explorer_world() -> None:
         return json.loads(re.sub(r"/thumb/@(\d+)", lambda m: f"/thumb/{ids[int(m.group(1)) % len(ids)]}", json.dumps(answer)))
 
     def fake_civitai(url: str) -> dict:
+        if "imageId=" in url:  # one picture, with what the site keeps beside it (a list of a model's pictures leaves it out)
+            assert "withMeta=true" in url
+            pid = int(url.split("imageId=")[1].split("&")[0])
+            return {"items": [{"id": pid, "url": f"/thumb/{pid}", "type": "image", "nsfwLevel": 1, "width": 896, "height": 1152,
+                               "meta": {"prompt": "a girl reading by a window", "negativePrompt": "lowres, bad hands", "steps": 8, "cfgScale": 1.5, "sampler": "LCM", "seed": 124428233,
+                                        "Size": "896x1152", "Model": "CyberRealisticXL_V2", "Schedule type": "Exponential", "Hires upscale": 1.5, "Hires steps": 8,
+                                        "Denoising strength": 0.15, "Hires upscaler": "4x_NickelbackFS"}}]}
         if "/api/v1/images" in url:
             return real_pictures({"items": [pic(7), pic(8)]})
         if "/enums" in url:

@@ -70,6 +70,9 @@ class ExploreMeta(Out):
     seed: int | str | None = None
     size: str | None = None
     model: str | None = None
+    scheduler: str | None = None
+    clip_skip: float | None = None
+    hires: str | None = None      # a second pass at a larger size, in a few words (shown, not applied)
     workflow: dict[str, Any] | None = None  # the ComfyUI workflow, where the site kept it
 
 
@@ -79,7 +82,9 @@ class ExplorePicture(Out):
     width: int | None
     height: int | None
     adult: bool
-    meta: ExploreMeta | None  # how it was made, when its maker shared it
+    meta: ExploreMeta | None  # how it was generated, when its maker shared it
+    id: str | None = None     # its number at the site
+    more: bool = False        # the site may say how it was generated when asked for this picture alone
 
 
 class PictureCanvas(Out):

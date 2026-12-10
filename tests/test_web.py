@@ -1472,6 +1472,15 @@ def test_explorer(monkeypatch):
 
     def fake_civitai(url):
         asked.append(url)
+        if "imageId=100515350" in url:  # one picture, with what the site keeps beside it (A1111's words, as its page shows them)
+            return {"items": [{"id": 100515350, "url": "https://image.civitai.com/x/0a1b2c3d-0000-4000-8000-00000000abcd/original=true/pic.jpeg", "type": "image", "nsfwLevel": "None",
+                               "width": 896, "height": 1152, "meta": {"prompt": "beautiful girl", "negativePrompt": "lowres, bad anatomy, bad hands", "steps": 8, "cfgScale": 1.5,
+                                                                      "sampler": "LCM", "seed": 124428233, "Size": "896x1152", "Model": "CyberRealisticXL_CatalystXL_V2.0_FP16_DMD2",
+                                                                      "Schedule type": "Exponential", "Hires steps": 8, "Hires upscale": 1.5, "Hires upscaler": "4x_NickelbackFS_72000_G",
+                                                                      "Denoising strength": 0.15}}]}
+        if "modelVersionId=111" in url and "limit=200" in url:  # a version's pictures, to find one the site gave no number for
+            return {"items": [{"id": 5, "url": "https://image.civitai.com/x/0a1b2c3d-0000-4000-8000-00000000abcd/width=450/5.jpeg", "type": "image", "nsfwLevel": 1,
+                               "meta": {"id": 5, "meta": {"prompt": "found by its address", "steps": 4}}}]}
         if "/api/v1/images" in url:
             return {"items": CIVITAI_MODELS["items"][0]["modelVersions"][0]["images"]}
         if "/model-versions/by-hash/" in url:  # the file here is the model's older version
@@ -1520,7 +1529,24 @@ def test_explorer(monkeypatch):
             assert m["description"] == "A style.\nUse it well." and v["words"] == ["cafestyle"] and len(v["pictures"]) == 1
             assert [(f["name"], f["folder"], f["installed"], f["size"]) for f in v["files"]] == [("cafe_style_v2.safetensors", "loras", "loras", 2048 * 1024)]  # here already, by name
             ex = c.get("/api/explore/examples", params={"source": "civitai", "version": "111"}).json()
-            assert ex[0]["meta"] == {"prompt": "a cafe", "negative": "blurry", "sampler": "Euler a", "steps": 28, "cfg": 5, "seed": 7, "size": None, "model": None, "workflow": None}
+            assert "withMeta=true" in asked[-1]  # the site leaves out how pictures were generated unless asked
+            assert {k: v for k, v in ex[0]["meta"].items() if v is not None} == {"prompt": "a cafe", "negative": "blurry", "sampler": "Euler a", "steps": 28, "cfg": 5, "seed": 7}
+            # a picture a list came without details for: asked of the site by its number, where it keeps them beside the picture
+            bare = civitai._own(111, civitai._pictures([{"url": "https://image.civitai.com/x/abc/original=true/31.jpeg", "type": "image", "nsfwLevel": 1},
+                                                        {"url": "https://image.civitai.com/x/0a1b2c3d-0000-4000-8000-00000000abcd/original=true/pic.jpeg", "type": "image", "nsfwLevel": 1},
+                                                        {"id": 9, "url": "https://image.civitai.com/x/abc/original=true/a.jpeg", "type": "image", "nsfwLevel": 1, "hasMeta": False}], False))
+            assert [(p["id"], p["more"]) for p in bare] == [("31", True), ("111/0a1b2c3d-0000-4000-8000-00000000abcd", True), ("9", False)]  # its number, its address, nothing to ask
+            one = c.get("/api/explore/picture/details", params={"source": "civitai", "id": "100515350"}).json()
+            assert "imageId=100515350" in asked[-1] and "withMeta=true" in asked[-1] and not one["more"]
+            assert {k: v for k, v in one["meta"].items() if v is not None} == {
+                "prompt": "beautiful girl", "negative": "lowres, bad anatomy, bad hands", "sampler": "LCM", "scheduler": "Exponential", "steps": 8, "cfg": 1.5,
+                "seed": 124428233, "size": "896x1152", "model": "CyberRealisticXL_CatalystXL_V2.0_FP16_DMD2", "hires": "1.5×, 8 steps, denoise 0.15, 4x_NickelbackFS_72000_G"}
+            # ...or, with no number, among its version's pictures, by its address
+            by = c.get("/api/explore/picture/details", params={"source": "civitai", "id": "111/0a1b2c3d-0000-4000-8000-00000000abcd"}).json()
+            assert by["meta"]["prompt"] == "found by its address" and by["meta"]["steps"] == 4
+            assert c.get("/api/explore/picture/details", params={"source": "civitai", "id": "7"}).status_code == 404  # the site has none
+            assert c.get("/api/explore/picture/details", params={"source": "civitai", "id": "../x"}).status_code == 400
+            assert c.get("/api/explore/picture/details", params={"source": "huggingface", "id": "1"}).status_code == 404
             hf = c.get("/api/explore/models", params={"source": "huggingface"}).json()
             assert hf["items"][0]["name"] == "flux-dev" and "filter=text-to-image" in asked[-1]
             # its picture, asked when the card shows: one kept in the repository

@@ -46,6 +46,33 @@ def _still(url: str, width: int = 450) -> str:
     return f"{head}/anim=false,transcode=true,width={width}/{re.sub(r'[.][^.]+$', '.jpeg', name)}"
 
 
+def _id(i: dict) -> str | None:
+    """A picture's number at the site: said outright, else its file's name (a model's own pictures are named by it)."""
+    if isinstance(i.get("id"), int):
+        return str(i["id"])
+    stem = (i.get("url") or "").rsplit("/", 1)[-1].split(".")[0]
+    return stem if stem.isdigit() else None
+
+
+def _meta(raw) -> dict | None:
+    """How a picture was generated, as the site keeps it beside the picture: the prompt, the settings, the model
+    (the words of the program it was made with, A1111's mostly), and its ComfyUI workflow when it has one."""
+    m = raw if isinstance(raw, dict) else {}
+    if isinstance(m.get("meta"), dict):  # some answers wrap it once more
+        m = m["meta"]
+    if not (m.get("prompt") or m.get("comfy")):
+        return None
+    num = lambda *keys: next((m[k] for k in keys if isinstance(m.get(k), (int, float)) and not isinstance(m.get(k), bool)), None)
+    text = lambda *keys: next((str(m[k]) for k in keys if m.get(k) not in (None, "")), None)
+    model = text("Model") or next((r.get("name") for r in m.get("resources") or [] if isinstance(r, dict) and r.get("type") in ("model", "checkpoint") and r.get("name")), None)
+    hires = [f"{num('Hires upscale'):g}×" if num("Hires upscale") else "", f"{num('Hires steps'):g} steps" if num("Hires steps") else "",
+             f"denoise {num('Denoising strength'):g}" if num("Denoising strength") is not None else "", text("Hires upscaler") or ""]
+    return {"prompt": m.get("prompt") if isinstance(m.get("prompt"), str) else None, "negative": m.get("negativePrompt") if isinstance(m.get("negativePrompt"), str) else None,
+            "sampler": text("sampler", "Sampler"), "scheduler": text("Schedule type", "scheduler"), "steps": m.get("steps"), "cfg": m.get("cfgScale"), "seed": m.get("seed"),
+            "size": text("Size"), "model": model, "clip_skip": num("clipSkip", "Clip skip"),
+            "hires": ", ".join(x for x in hires if x) if num("Hires upscale") else None, "workflow": _comfy(m.get("comfy"))}
+
+
 def _pictures(images: list | None, adult: bool) -> list[dict]:
     out = []
     for i in images or []:
@@ -57,13 +84,13 @@ def _pictures(images: list | None, adult: bool) -> list[dict]:
         if grown and not adult:
             continue
         if kind == "video":
-            out.append({"url": _still(i["url"], 1200), "thumb": _still(i["url"]), "width": i.get("width"), "height": i.get("height"), "adult": grown, "meta": None})
+            out.append({"url": _still(i["url"], 1200), "thumb": _still(i["url"]), "width": i.get("width"), "height": i.get("height"), "adult": grown, "meta": None, "id": None, "more": False})
             continue
-        m = i.get("meta") or {}
+        meta, pid = _meta(i.get("meta")), _id(i)
+        # the site keeps how a picture was generated beside it, and a list of pictures often leaves it out: it can
+        # be asked for by the picture's number (details), unless the site says there is nothing to tell
         out.append({"url": i["url"], "thumb": _small(i["url"]), "width": i.get("width"), "height": i.get("height"), "adult": grown,
-                    "meta": {"prompt": m.get("prompt"), "negative": m.get("negativePrompt"), "sampler": m.get("sampler"), "steps": m.get("steps"),
-                             "cfg": m.get("cfgScale"), "seed": m.get("seed"), "size": m.get("Size"), "model": m.get("Model"),
-                             "workflow": _comfy(m.get("comfy"))} if m.get("prompt") or m.get("comfy") else None})
+                    "meta": meta, "id": pid, "more": meta is None and pid is not None and i.get("hasMeta") is not False})
     return out
 
 
@@ -97,7 +124,15 @@ def _file(f: dict, kind: str) -> dict:
 def _version(v: dict, kind: str, adult: bool) -> dict:
     files = [_file(f, kind) for f in v.get("files") or [] if f.get("downloadUrl") and f.get("type") in (None, "Model", "Pruned Model", "VAE", "Text Encoder")]
     return {"id": str(v.get("id")), "name": v.get("name") or "", "base": v.get("baseModel") or "", "words": [w for w in v.get("trainedWords") or [] if w],
-            "published": v.get("publishedAt") or v.get("createdAt"), "files": mark(files), "pictures": _pictures(v.get("images"), adult)}
+            "published": v.get("publishedAt") or v.get("createdAt"), "files": mark(files), "pictures": _own(v.get("id"), _pictures(v.get("images"), adult))}
+
+
+def _own(version, pictures: list[dict]) -> list[dict]:
+    """A version's own pictures: one the site gave no number for can still be asked about, among its version's."""
+    for p in pictures:
+        if p["meta"] is None and p["id"] is None and version and _key(p["url"]):
+            p["id"], p["more"] = f"{version}/{_key(p['url'])}", True
+    return pictures
 
 
 def _card(m: dict, adult: bool) -> dict:
@@ -145,9 +180,38 @@ def model(id: str, adult: bool = False) -> dict:
 
 def examples(version: str, adult: bool = False) -> list[dict]:
     """Pictures people made with a version, with the prompt and settings where they shared them."""
-    p = {"modelVersionId": version, "limit": 30, "sort": "Most Reactions", "nsfw": "X" if adult else "None"}
+    p = {"modelVersionId": version, "limit": 30, "sort": "Most Reactions", "nsfw": "X" if adult else "None", "withMeta": "true"}
     data = _get(f"https://{site(adult)}/api/v1/images?{urllib.parse.urlencode(p)}")
     return _pictures(data.get("items"), adult)
+
+
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+
+
+def _key(url: str | None) -> str | None:
+    """The part of a picture's address that names the picture, whatever size is asked for."""
+    m = re.search(UUID, url or "")
+    return m.group(0) if m else None
+
+
+def details(id: str, adult: bool = False) -> dict | None:
+    """One picture with how it was generated, asked of the site: by the picture's number, or (a model's own
+    picture whose number the site did not give) among its version's pictures, as "version/key"."""
+    level = "X" if adult else "Soft"
+    version, _, key = str(id).partition("/")
+    if key:
+        if not version.isdigit() or not re.fullmatch(UUID, key):
+            raise ValueError("not a picture of the site")
+        p = {"modelVersionId": version, "withMeta": "true", "nsfw": level, "limit": 200, "sort": "Oldest"}  # a model's own pictures came first
+        match = lambda i: _key(i.get("url")) == key
+    elif str(id).isdigit():
+        p = {"imageId": id, "withMeta": "true", "nsfw": level}
+        match = lambda i: str(i.get("id")) == str(id)
+    else:
+        raise ValueError("not a picture of the site")
+    data = _get(f"https://{site(adult)}/api/v1/images?{urllib.parse.urlencode(p)}")
+    found = _pictures([i for i in data.get("items") or [] if match(i)], adult)
+    return {**found[0], "more": False} if found else None
 
 
 _bases: tuple[float, list[str]] = (0.0, [])
@@ -167,4 +231,4 @@ def bases() -> list[str]:
 
 
 SITE = Site("civitai", "Civitai", browse, model, examples, TYPES, SORTS, PERIODS, bases,
-            hosts=lambda adult: ("civitai.com", "civitai.red") if adult else ("civitai.com",), rank=10)
+            hosts=lambda adult: ("civitai.com", "civitai.red") if adult else ("civitai.com",), rank=10, details=details)

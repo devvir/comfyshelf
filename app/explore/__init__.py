@@ -5,6 +5,7 @@ A site answers three things, all in the same shapes whatever the site calls them
   browse(q, type, base, sort, period, after, adult) -> {"items": [card], "next": where to go on, or None}
   model(id, adult)                                  -> a model: its versions, each with files, trigger words, pictures
   examples(version, adult)                          -> pictures made with a version, with their prompt and settings
+  details(id, adult)                                -> one picture with its prompt and settings (optional: where lists leave them out)
 
 Files know where they would go in the models folder and whether they are there already (by name)."""
 from __future__ import annotations

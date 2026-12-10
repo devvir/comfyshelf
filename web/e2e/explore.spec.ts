@@ -35,7 +35,7 @@ test('models browsed, one opened, its file downloaded', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await shown.getByRole('button', { name: 'Next' }).click();
   await expect(shown.getByText('2 of 5')).toBeVisible();
-  await expect(shown.getByText('The site has no details on how this picture was generated.')).toBeVisible();
+  await expect(shown.getByText('a girl reading by a window')).toBeVisible();  // nothing came with it in the list: the site was asked about this picture
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('dialog', { name: 'By the community' }).getByText('5 of 5')).toBeVisible();  // round to the last
@@ -86,6 +86,25 @@ test("a picture's making, into a new task", async ({ page }) => {
   await task.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('tab', { name: /Queue/ }).click();
   await expect(page.getByText('a quiet cafe, morning light').first()).toBeVisible();
+});
+
+test('a picture whose list came without details: the site is asked about that picture, and a new task takes what it says', async ({ page }) => {
+  await page.getByTitle('Cafe Style').click();
+  const model = page.getByRole('dialog', { name: 'Cafe Style' });
+  await model.getByTitle('How it was generated').nth(1).click();  // the second picture: nothing came with it in the model's list
+  const shot = page.getByRole('dialog', { name: 'By the author' });
+  await expect(shot.getByText('a girl reading by a window')).toBeVisible();
+  await expect(shot.getByText('CyberRealisticXL_V2 · LCM Exponential · 8 steps · CFG 1.5 · seed 124428233 · 896x1152 · hires 1.5×, 8 steps, denoise 0.15, 4x_NickelbackFS')).toBeVisible();
+  await shot.getByRole('button', { name: 'New task...' }).click();
+  const task = page.getByRole('dialog').filter({ hasText: 'New task' });
+  await expect(task.getByRole('textbox').first()).toHaveValue('a girl reading by a window');
+  await expect(task.getByRole('textbox').nth(1)).toHaveValue('lowres, bad hands');
+  const row = (label: string) => task.locator('label', { hasText: label }).locator('xpath=following::input[1]');
+  await expect(row('Steps')).toHaveValue('8');
+  await expect(row('CFG')).toHaveValue('1.5');
+  await expect(row('Sampler')).toHaveValue('lcm');
+  await expect(row('Scheduler')).toHaveValue('exponential');
+  await expect(task.getByPlaceholder('1-100, 250')).toHaveValue('124428233');
 });
 
 test('the models here, identified', async ({ page }) => {

@@ -639,8 +639,10 @@ A card opens the model. Its window shows the versions, the trigger words (click 
 them are the pictures: those the author published, and at Civitai those other people generated with the model.
 
 A picture opens large. Step through the pictures with the arrows beside it or the arrow keys. A picture with a dot
-knows how it was generated, and its prompt and settings show beside it. Copy them, or press New task to start a job with
-that prompt, sampler, steps and seed already filled in.
+may say how it was generated. Its prompt and settings show beside it. Civitai keeps them beside the picture, and
+ComfyShelf asks for them when the picture opens. Copy them, or press New task to start a job with that prompt,
+sampler, scheduler, steps, CFG, size and seed already filled in. The model the picture names is chosen too when a
+model with that name is installed. A second pass at a larger size ("hires") is shown but not applied.
 
 Open in canvas puts the picture's workflow on the canvas. When the site kept the whole ComfyUI workflow, or the
 picture's file carries it, that workflow opens as it was. Otherwise ComfyShelf builds a plain text-to-image workflow
