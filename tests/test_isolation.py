@@ -231,8 +231,8 @@ def test_a_new_image_takes_the_values_of_its_own_space_s_job_only(world):
     import time
     from app.attributes import creation
     c = db.connect()
-    a = c.execute("SELECT id FROM profiles WHERE slug = 'alice'").fetchone()[0]
-    b = c.execute("SELECT id FROM profiles WHERE slug = 'bob'").fetchone()[0]
+    a = c.execute("SELECT id FROM profiles WHERE slug = ':alice:'").fetchone()[0]
+    b = c.execute("SELECT id FROM profiles WHERE slug = ':bob:'").fetchone()[0]
     sig = "s" * 64
     for pid, profile, coll in (("ja", a, "A-private"), ("jb", b, "B-secret")):  # bob's is the newer
         c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind, labels, profile) VALUES (?, ?, ?, 'task', ?, ?)",
