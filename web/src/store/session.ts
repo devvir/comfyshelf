@@ -43,7 +43,7 @@ export const useSession = create<Session>()(set => ({
 export const session = () => useSession.getState();
 
 /** Something is open over the page (any window, question or full-screen view: ui's overlayOpen): the page's own keys stay quiet. */
-export const windowOpen = (s = session()) => !!(s.gen || s.enhance || s.settings || s.alias) || overlayOpen();
+export const windowOpen = () => overlayOpen();  // every window counts itself there (ui's Dialog)
 
 export function openPreview() { session().set({ preview: { open: true, closedByUser: false } }); }
 export function closePreview() { session().set({ preview: { open: false, closedByUser: true } }); }

@@ -15,6 +15,6 @@ const ICONS = {
 };
 export type IconName = keyof typeof ICONS;
 export function Icon({ name, ...p }: { name: IconName } & IconProps) {
-  const C = ICONS[name];
+  const C = ICONS[name] ?? ICONS.more;  // a name this build does not draw (a page added by a newer server): a plain mark, not a crash
   return <C size={18} stroke={1.8} {...p} />;
 }

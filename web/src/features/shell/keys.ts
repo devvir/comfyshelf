@@ -28,7 +28,7 @@ export function stepLayer(dir: 1 | -1) {
 
 function onKey(e: KeyboardEvent) {
   const s = session();
-  if (windowOpen(s) || menuOpen() || dropdownOpen()) return;
+  if (windowOpen() || menuOpen() || dropdownOpen()) return;
   if (typing(e.target)) return;
   if (e.key === 'Escape') {
     if (s.detail) return closeDetail();

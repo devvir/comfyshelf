@@ -9352,11 +9352,6 @@
       "title": "Error"
      },
      "kind": {
-      "enum": [
-       "loop",
-       "process",
-       "connection"
-      ],
       "title": "Kind",
       "type": "string"
      },

@@ -1,6 +1,7 @@
 // A row of document tabs (open workflows, say): one active, each closable, a + at the end. A dot marks one with
 // unsaved changes. Every action is a control; middle-click closes too, and a right click opens the tab's menu (onMenu).
-// Tab reaches the active one; the arrows, Home and End move to the others, and Delete closes.
+// Tab reaches the active one; the arrows, Home and End move to the others. Delete stays the canvas's (it deletes
+// the selected nodes), so a tab is closed with its own button.
 import s from './TabStrip.module.css';
 
 export interface StripTab { id: number; label: string; dirty?: boolean }
@@ -11,7 +12,6 @@ export function TabStrip({ tabs, active, onPick, onClose, onNew, onMenu }: {
   const onKey = (e: React.KeyboardEvent, k: number) => {
     if (e.target !== e.currentTarget) return;  // the close button's keys are its own
     const to = e.key === 'ArrowRight' ? k + 1 : e.key === 'ArrowLeft' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
-    if (e.key === 'Delete') { e.preventDefault(); e.stopPropagation(); return onClose(tabs[k].id); }
     if (to < 0 || to >= tabs.length || to === k) return;
     e.preventDefault(); e.stopPropagation();
     onPick(tabs[to].id);

@@ -28,7 +28,7 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
   const [status, setStatus] = useState<{ ok?: boolean; error?: string }>({});
   useEffect(() => { setV(local(p, p.value)); }, [p.value]);  // eslint-disable-line react-hooks/exhaustive-deps
   const kind = kindOf(p), list = kind.lists?.(p);
-  const listed = useComfyOptions(!!list).data?.[list!] || [];
+  const listed = (useComfyOptions(!!list).data as Record<string, string[]> | undefined)?.[list ?? ''] || [];
   const save = async (value: unknown) => {
     if (p.ask && value === true && !await ask({ title: p.label, message: p.ask, action: 'Download' })) { setV(local(p, p.value)); return; }
     try {

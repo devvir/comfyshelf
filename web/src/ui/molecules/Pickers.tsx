@@ -1,13 +1,17 @@
 // Picking from ComfyUI's lists and the app's own choices: ComfySelect (a model, sampler, scheduler or LoRA),
 // LoraList (LoRAs with a strength each), SeedsPicker,
 // ScopePicker (which images), StarRating, and OrderedPicker (up to N fields, in order).
+import { useState } from 'react';
 import { Group, Popover, Stack, Text, UnstyledButton } from '@mantine/core';
 import { Button, Dropdown, GhostButton, Icon, IconButton, NumberField, Radio, RadioGroup, TextField, Tip, type DropdownProps } from '../atoms';
 import s from './Pickers.module.css';
 
 /** One of ComfyUI's files or names, searchable; auto: the "each image's own" entry. */
 export function ComfySelect(p: DropdownProps) {
-  return <Dropdown searchable nothingFoundMessage="No match" maxDropdownHeight={420} {...p} data={plainNames(p.data)} />;
+  // a value the list no longer has (a file since removed) is shown like the others, without its extension
+  const flat = (items: readonly any[]): string[] => items.flatMap(o => typeof o === 'string' ? [o] : 'group' in o ? flat(o.items) : [o.value]);
+  const data = typeof p.value === 'string' && p.value && !flat(p.data as any[]).includes(p.value) ? [p.value, ...(p.data as any[])] : p.data;
+  return <Dropdown searchable nothingFoundMessage="No match" maxDropdownHeight={420} {...p} data={plainNames(data as DropdownProps['data'])} />;
 }
 
 const EXT = /\.(safetensors|ckpt|pt|pth|bin|gguf|sft)$/i;
@@ -23,6 +27,15 @@ function plainNames(data: DropdownProps['data']): DropdownProps['data'] {
     const plain = value.replace(EXT, '');
     return { value, label: label !== undefined && label !== value ? label : twice.has(plain) ? value : plain };
   });
+}
+
+/** A strength being typed: what is typed shows as typed ("-", "0.", nothing yet), and the list hears of it only
+ * once it is a number; left unfinished, the field goes back to the strength it had. */
+function Strength({ value, label, disabled, onChange, onCommit }: { value: number | ''; label: string; disabled?: boolean; onChange: (v: number) => void; onCommit: () => void }) {
+  const [typed, setTyped] = useState<string | number | null>(null);
+  return <NumberField kind="strength" w={84} value={typed ?? value} disabled={disabled} aria-label={label}
+    onChange={x => { setTyped(x); if (typeof x === 'number' && !Number.isNaN(x)) onChange(x); }}
+    onCommit={() => { setTyped(null); onCommit(); }} />;
 }
 
 export interface LoraValue { name: string; strength: number; clip?: number | null }
@@ -45,10 +58,10 @@ export function LoraList({ value, names, onChange, onCommit, disabled, clip, qui
     {value.map((l, i) => <Group key={i} gap={6} wrap="nowrap">
       <ComfySelect style={{ flex: 1 }} value={l.name || null} placeholder="LoRA" data={l.name && !names.includes(l.name) ? [l.name, ...names] : names} disabled={disabled} aria-label="LoRA"
         onChange={x => onCommit(edit(i, { name: x }))} />
-      <NumberField kind="strength" w={84} value={l.strength} disabled={disabled} aria-label={clip ? 'Model strength' : 'Strength'}
-        onChange={x => onChange(edit(i, { strength: Number(x) }))} onCommit={() => onCommit(value)} />
-      {clip && <NumberField kind="strength" w={84} value={l.clip ?? ''} disabled={disabled || l.clip == null} aria-label="CLIP strength"
-        onChange={x => onChange(edit(i, { clip: Number(x) }))} onCommit={() => onCommit(value)} />}
+      <Strength value={l.strength} disabled={disabled} label={clip ? 'Model strength' : 'Strength'}
+        onChange={x => onChange(edit(i, { strength: x }))} onCommit={() => onCommit(value)} />
+      {clip && <Strength value={l.clip ?? ''} disabled={disabled || l.clip == null} label="CLIP strength"
+        onChange={x => onChange(edit(i, { clip: x }))} onCommit={() => onCommit(value)} />}
       <IconButton icon="close" iconSize={16} label="Remove" tip={false} disabled={disabled} onClick={() => onCommit(value.filter((_, j) => j !== i))} />
     </Group>)}
     <Group gap="sm">

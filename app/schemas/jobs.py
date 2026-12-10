@@ -1,7 +1,7 @@
 """The API's answers: jobs, workers, settings."""
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from ._base import Out
 
@@ -73,7 +73,7 @@ class JobStarted(Out):
 
 class WorkerState(Out):
     name: str
-    kind: Literal["loop", "process", "connection"]
+    kind: str  # loop, process, connection, or a worker's own
     alive: bool
     error: str | None
     rounds: int | None = None

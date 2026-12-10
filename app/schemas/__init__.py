@@ -10,4 +10,9 @@ import importlib
 import pkgutil
 
 for _m in pkgutil.iter_modules(__path__):
-    globals().update({k: v for k, v in vars(importlib.import_module(f"{__name__}.{_m.name}")).items() if not k.startswith("_")})
+    for _k, _v in vars(importlib.import_module(f"{__name__}.{_m.name}")).items():
+        if _k.startswith("_"):
+            continue
+        if _k in globals() and globals()[_k] is not _v and isinstance(_v, type):
+            raise NameError(f"app/schemas/{_m.name}.py defines {_k}, which another file here already does: every name is one answer")
+        globals()[_k] = _v

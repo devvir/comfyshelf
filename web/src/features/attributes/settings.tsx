@@ -140,6 +140,8 @@ function Mine() {
 
 type Show = Attribute['show'];
 const save = async (a: Attribute, show: Show) => {
+  // shown at once: a second tick in the same row starts from this one, not from what the server last said
+  queryClient.setQueriesData<{ attributes: Attribute[] }>({ queryKey: ['attributes'] }, d => d && { ...d, attributes: d.attributes.map(x => x.id === a.id ? { ...x, show } : x) });
   try { await ok(client.PUT('/api/attributes/{id}/show', { params: { path: { id: a.id } }, body: show })); changed(); } catch (e) { fail(e); }
 };
 
@@ -163,7 +165,7 @@ function Shown() {
   const all = useAll();
   const rows = (all?.attributes ?? []).filter(a => !a.fixed);  // those the app places itself are not arranged here
   const sort = useSortable(rows.map(a => a.id), async ids => {
-    try { await ok(client.PUT('/api/attributes/order', { body: { ids } })); changed(); } catch (e) { fail(e); }
+    try { await ok(client.PUT('/api/attributes/order', { body: { ids } })); changed(); } catch (e) { fail(e); throw e; }
   });
   if (!all) return null;
   const set = (a: Attribute, where: Place, on: boolean) => save(a, { ...a.show, [where]: where === 'sidebar' || where === 'menu' ? (on ? a.show.order : null) : on });
@@ -171,7 +173,7 @@ function Shown() {
     <Hint>Your account only. Drag a row to reorder.</Hint>
     <Table>
       <thead><tr><th /><th>Attribute</th>{PLACES.map(([id, label, tip]) => <th key={id}><Tip label={tip}><span className={s.place}>{label}</span></Tip></th>)}</tr></thead>
-      <tbody>{rows.map(a => <tr key={a.id} {...sort.row(a.id)}>
+      <tbody>{sort.ids.map(id => rows.find(a => a.id === id)).filter((a): a is Attribute => !!a).map(a => <tr key={a.id} {...sort.row(a.id)}>
         <td className={s.grip}><SortHandle {...sort.handle(a.id, `Move ${a.label}`)} /></td>
         <td>{a.label}{a.origin === 'generation' && <Tag title="From the image file">from the file</Tag>}</td>
         {PLACES.map(([id, label]) => <td key={id}>{can(a, id) && <Check aria-label={`${a.label}: ${label}`} checked={isOn(a, id)} onChange={v => set(a, id, v)} />}</td>)}

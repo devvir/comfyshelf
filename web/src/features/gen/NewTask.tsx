@@ -79,7 +79,10 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       base.current = f; baseT.current = t;
       if (blank) seedPicked.current = true;  // no seed to keep: random ones, or the one that came along
       setForm(src.fill ? filled(t, f, src.fill, touched.current) : f);
-    } else setForm(f => f && carry(t, f, family.current, pick.by === 'model', touched.current));
+    } else {
+      const was = family.current;  // read now: by the time the form is worked out, it already names the new family
+      setForm(f => f && carry(t, f, was, pick.by === 'model', touched.current));
+    }
     family.current = t.family;
     setFormOf(t);
   }, [t]);  // eslint-disable-line react-hooks/exhaustive-deps
@@ -112,7 +115,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   // anything changed from the image: "this same seed" is for comparing. Unchanged, it would be the image itself: other seeds then.
   const changed = useMemo(() => {
     if (!t || !form || !base.current || !baseT.current) return false;
-    if (batch) return batchModel || Object.keys((req as any)?.settings || {}).length > 0 || (req as any)?.loras != null
+    if (batch) return batchModel || Object.keys((req as any)?.settings || {}).length > 0 || (req as any)?.loras?.length > 0
       || !!(req as any)?.prompt || !!(req as any)?.prompt_add || !!(req as any)?.size;
     const b = base.current, bt = baseT.current, p = bt.prompt;
     const promptChanged = t.prompt.editable && (t.prompt.kind === 'gl' ? form.prompt.g !== p.g || form.prompt.l !== p.l : form.prompt.positive !== p.positive)
@@ -123,7 +126,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   useEffect(() => {
     if (!form || seedPicked.current || !t?.seedable) return;
     const mode = changed ? 'same' : 'random';
-    if (form.seeds.mode !== mode) setForm({ ...form, seeds: { ...form.seeds, mode } });
+    if (form.seeds.mode !== mode) setForm(f => f && { ...f, seeds: { ...f.seeds, mode } });  // over the form as it stands then (a new model's settings may just have arrived)
   }, [changed]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // the plan, a moment after the last change (Queue stays usable: the server checks again)
@@ -258,7 +261,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       data={[{ value: 'own', label: `Each ${jobs ? "job's" : "image's"} own` }, { value: 'add', label: 'Add to each' }, { value: 'set', label: 'Same for all' }]}
       onChange={m => {
         touch('loras');
-        setF(f => ({ ...f, lorasMode: m as Form['lorasMode'], loras: m === 'set' ? (common?.loras ?? []).map(l => ({ ...l })) : [] }));
+        setF(f => ({ ...f, lorasMode: m as Form['lorasMode'], loras: m === 'set' ? (common?.loras ?? tt.loras).map(l => ({ ...l })) : [] }));  // the same for all: starts from what they share, else from this image's
       }} />}
     {batch && form.lorasMode === 'own'
       ? <Text size="sm" c="dimmed">{common?.loras ? (common.loras.length ? common.loras.map(l => `${shortName(l.name)} ×${l.strength}`).join(', ') : 'None') : 'Varies'}</Text>

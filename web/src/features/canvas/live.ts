@@ -20,7 +20,7 @@ export const boxOf = (rf: ReturnType<typeof useReactFlow>) => (id: number): [num
   const n = rf.getNode(String(id));
   return n ? [n.position.x, n.position.y, n.measured?.width ?? 300, n.measured?.height ?? 100] : null;
 };
-export const reloadNodes = () => { void queryClient.fetchQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })) }).then(() => toast('Nodes reloaded'), toastError); };
+export const reloadNodes = () => { void queryClient.fetchQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes', { params: { query: { fresh: true } } })), staleTime: 0 }).then(() => toast('Nodes reloaded'), toastError); };
 /** The canvas toolbar's switches (ComfyUI's): hand or select, the minimap, the links. */
 export const setView = (p: Partial<ReturnType<typeof canvas>['view']>) => canvas().set({ view: { ...canvas().view, ...p } });  // Ctrl+G, set by the toolbar (which knows the boxes)
 

@@ -127,7 +127,8 @@ export function QueueView() {
   const params = useMemo(() => ({ q: u.qq, group: u.qgroup, offset, limit: PAGE, sort: u.qsort, desc: u.qdesc }), [u.qq, u.qgroup, offset, u.qsort, u.qdesc]);
   const { data: d, error } = useQueue(params, !dragging);
   const { data: engine } = useStatus();
-  useEffect(() => { qState.data = d || null; return () => { qState.data = null; }; }, [d]);  // what the keys and the menus act on: the list as shown
+  qState.data = d || null;  // what the keys, the menus and this very render's selection bar act on: the list as shown
+  useEffect(() => () => { qState.data = null; }, []);
   const [q, setQ] = useState(u.qq);
   const applyQ = useDebouncedCallback((v: string) => { u.set({ qq: v }); setOffset(0); }, 250);
   const [drop, setDrop] = useState<{ id: string; to: 'before' | 'after' } | null>(null);

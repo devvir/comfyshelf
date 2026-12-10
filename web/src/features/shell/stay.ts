@@ -5,7 +5,7 @@
 // app (a window of its own, where the browser lets a page have them): Ctrl+W and Ctrl+T do the same, Ctrl+Tab and
 // Ctrl+Shift+Tab move between tabs, and Ctrl+N does nothing. Alt+Tab and the system's keys are never the page's.
 import { TABS } from '../../app/tabs';
-import { windowOpen, session } from '../../store/session';
+import { windowOpen } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
 
 const on = () => ui().stay !== false;
@@ -71,7 +71,7 @@ function onKey(e: KeyboardEvent) {
   if (!on()) return;
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (e.altKey && !ctrl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return go(e.key === 'ArrowLeft' ? -1 : 1); }
-  if (windowOpen(session())) return;
+  if (windowOpen()) return;
   const typing = e.target instanceof Element && !!e.target.closest('input, textarea, select, [contenteditable]');  // Option+key types a letter on a Mac
   if (e.altKey && !ctrl && !typing && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); return tabAt(Number(e.code.slice(5)) - 1); }
   if (e.altKey && !ctrl && !typing && (e.code === 'KeyW' || e.code === 'KeyT')) { e.preventDefault(); void canvasTab(e.code === 'KeyW' ? 'close' : 'new'); return; }

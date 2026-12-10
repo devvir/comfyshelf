@@ -16,7 +16,7 @@ export interface KindDef {
   /** May be left empty when its default is none: each image's own then. */
   own?: boolean;
   /** Which of ComfyUI's lists the field offers (its `listed`). */
-  lists?: (p: Pref) => 'checkpoints' | 'samplers' | 'schedulers' | 'loras' | 'upscalers';
+  lists?: (p: Pref) => string;
   /** The button that puts the default back: false for none; else when it is lit and what it says. */
   auto?: false | { active: (p: Pref) => boolean; title: string };
 }

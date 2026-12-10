@@ -5372,11 +5372,8 @@ export interface components {
             enabled?: boolean | null;
             /** Error */
             error: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "loop" | "process" | "connection";
+            /** Kind */
+            kind: string;
             /** Last */
             last?: number | null;
             /** Name */

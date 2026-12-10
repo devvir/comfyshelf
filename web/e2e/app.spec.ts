@@ -533,6 +533,18 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await settings.getByRole('button', { name: 'Move Style' }).focus();
   await page.keyboard.press('ArrowUp');
   await expect.poll(async () => (await names()).indexOf('style')).toBe(at - 1);
+  await expect(settings.getByRole('button', { name: 'Move Style' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');  // twice quickly: the handle keeps the focus through each move, and both are kept
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(async () => (await names()).indexOf('style')).toBe(at - 3);
+  await page.reload();  // saved in that order, not only shown
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
+  await expect.poll(async () => (await names()).indexOf('style')).toBe(at - 3);
+  await settings.getByRole('button', { name: 'Move Style' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await names()).indexOf('style')).toBe(at - 2);
+  await expect(settings.getByRole('button', { name: 'Move Style' })).toBeFocused();
   await page.screenshot({ path: 'test-results/attributes-settings.png', fullPage: false });
   await settings.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('dialog', { name: 'Delete Style?' }).getByRole('button', { name: 'Delete' }).click();

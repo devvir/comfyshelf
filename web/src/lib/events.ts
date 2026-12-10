@@ -77,14 +77,16 @@ export function reconnect(): void {
   clearTimeout(again);
   source?.close();
   source = null;
+  seen = false;  // someone else's stream now: its first hello is a first one
   connect();
 }
+
+let seen = false;  // the stream has said hello before: the next hello means it was away (a drop, or a refusal tried again)
 
 /** The page's stream (once). The browser reconnects by itself after a drop; after a refusal (the server restarting,
  * a session that ended) it does not, so that is tried again here. */
 export function connect(): void {
   if (source || typeof EventSource === 'undefined') return;
-  let seen = false;
   const mine = source = new EventSource('/api/events');
   mine.onerror = () => {
     if (mine.readyState !== EventSource.CLOSED || source !== mine) return;  // the browser is retrying, or another stream took over

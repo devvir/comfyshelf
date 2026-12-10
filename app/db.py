@@ -202,6 +202,7 @@ CREATE TABLE IF NOT EXISTS model_info (   -- what a model site said about a file
 MORE_INDEXES = """
 CREATE INDEX IF NOT EXISTS ix_durations_finished ON durations(finished);   -- the newest ones, for estimates
 CREATE INDEX IF NOT EXISTS ix_moves_batch ON moves(batch);                 -- a move undone
+CREATE INDEX IF NOT EXISTS ix_moves_image ON moves(image_id);            -- an image deleted for good: its moves with it
 CREATE INDEX IF NOT EXISTS ix_moves_src ON moves(src);                     -- an output looked up by where the engine saved it
 """
 SCHEMA += MORE_INDEXES
