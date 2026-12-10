@@ -1,4 +1,4 @@
-# The PyTorch versions the engine is built with (engine/locks/), kept the same on every machine. Every week this
+# The versions of every Python package of the engine (engine/locks/) and of the API (requirements.lock). Every week this
 # works out the newest versions for each kind of hardware. When they changed, it puts them on the branch
 # engine-locks, opens a pull request, and starts CI on that branch: an engine is built with each of them.
 name: Engine versions
@@ -21,23 +21,24 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install --quiet --upgrade pip
-      - run: tools/torch_locks.sh
+      - run: tools/locks.sh
       - name: A pull request when the versions changed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add engine/locks
+          git add engine/locks requirements.lock
           if git diff --cached --quiet; then echo "No newer versions."; exit 0; fi
           # the same versions wait on the branch already (a request not merged yet): nothing new to say
-          if git fetch -q origin engine-locks 2>/dev/null && git diff --cached --quiet FETCH_HEAD -- engine/locks; then echo "The branch engine-locks has these versions already."; exit 0; fi
+          if git fetch -q origin engine-locks 2>/dev/null && git diff --cached --quiet FETCH_HEAD -- engine/locks requirements.lock; then echo "The branch engine-locks has these versions already."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -B engine-locks
-          git commit -q -m "Engine: newer PyTorch versions"
+          git commit -q -m "Newer versions of the Python packages"
           git push -q --force origin engine-locks
-          body=$(for f in engine/locks/*.txt; do echo "**$(basename "$f" .txt)**: $(grep -v '^#' "$f" | tr '\n' ' ')"; echo; done)
+          body=$(echo "Every Python package of the engine and of the API, at the versions pip works out today. \`git diff main\` shows what moved."; echo
+                 for f in engine/locks/*.txt; do echo "**$(basename "$f" .txt)**: $(grep -E '^(torch|torchvision|torchaudio)==' "$f" | tr '\n' ' ')"; echo; done)
           gh workflow run CI --ref engine-locks
           if gh pr view engine-locks --json state -q .state 2>/dev/null | grep -q OPEN; then gh pr edit engine-locks --body "$body"
-          elif ! gh pr create --base main --head engine-locks --title "Engine: newer PyTorch versions" --body "$body"; then
-            echo "::warning::Newer PyTorch versions wait on the branch engine-locks. This repository does not let Actions open pull requests."
+          elif ! gh pr create --base main --head engine-locks --title "Newer versions of the Python packages" --body "$body"; then
+            echo "::warning::Newer package versions wait on the branch engine-locks. This repository does not let Actions open pull requests."
           fi

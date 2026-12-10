@@ -1,3 +1,5 @@
+# What the API needs, each at a version. requirements.lock holds these and everything they need in turn, at exact
+# versions (tools/locks.sh writes it): the image is built from that file.
 fastapi==0.115.6
 uvicorn==0.34.0
 pillow==11.1.0
@@ -5,5 +7,7 @@ watchfiles==1.0.4
 websockets==14.1
 # notifications on devices (Web Push: encrypted, signed)
 pywebpush==2.5.0
-# automatic scores (torch itself: see Dockerfile)
+# automatic scores. PyTorch's CPU build (the Dockerfile names its index): about 200 MB, instead of 2+ GB with CUDA
+torch==2.15.0
+torchvision==0.29.2
 open_clip_torch==4.2.2

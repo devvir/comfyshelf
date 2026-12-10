@@ -20,34 +20,48 @@ RUN v=$(grep -v '^\s*#' /opt/comfyui.txt | grep . | head -1) && git init -q /opt
  && git -C /opt/comfyui fetch -q --depth 1 https://github.com/Comfy-Org/ComfyUI "$v" && git -C /opt/comfyui checkout -q FETCH_HEAD \
  && rm -rf /opt/comfyui/.git
 WORKDIR /opt/comfyui
-# PyTorch at the versions named for this hardware (locks/, the same on every machine; no file: the newest). They
-# are constraints for every pip install in this image, so a node pack cannot replace PyTorch with another version.
+# Every Python package at the version named for this hardware (locks/, written by tools/locks.sh: the same on every
+# machine, whenever it is built). The file is a constraint for every pip install in this image, so nothing here is
+# "the newest that day", and a node pack cannot replace PyTorch or anything else with another version.
+# The file was worked out for one ComfyUI release (its second line). With another release chosen in the Manager,
+# only its PyTorch lines hold: that release's own requirements decide the rest.
+# A base that brings its own PyTorch (AMD's): the versions it has, and preinstalled.txt for the rest.
+# pinned.sh keeps what a build installed beyond the file (a pack you added, another release), on this machine: a
+# rebuild with nothing changed installs the same again.
 COPY locks/ /opt/locks/
-# (a base that brings its own PyTorch, AMD's: the versions it has, so no pack replaces them with another build)
-RUN cp "/opt/locks/$TORCH.txt" /opt/torch.lock 2>/dev/null \
- || python3 -c "import torch, torchvision; print('torch==' + torch.__version__); print('torchvision==' + torchvision.__version__)" > /opt/torch.lock 2>/dev/null \
- || : > /opt/torch.lock
-ENV PIP_CONSTRAINT=/opt/torch.lock
+COPY pinned.sh /opt/pinned.sh
+RUN release=$(grep -v '^\s*#' /opt/comfyui.txt | grep . | head -1); lock=/opt/locks/$TORCH.txt; \
+    if [ "$TORCH" = preinstalled ]; then \
+      python3 -c "import torch, torchvision; print('torch==' + torch.__version__); print('torchvision==' + torchvision.__version__)" > /opt/engine.lock 2>/dev/null || : > /opt/engine.lock; fi; \
+    if [ ! -f "$lock" ]; then touch /opt/engine.lock; \
+    elif grep -qx "# for ComfyUI $release" "$lock" || ! grep -q '^# for ComfyUI ' "$lock"; then grep -v '^#' "$lock" >> /opt/engine.lock; \
+    else echo "ComfyUI $release is not the release these versions were worked out for: only PyTorch is held."; \
+      grep -E '^(torch|torchvision|torchaudio)==' "$lock" >> /opt/engine.lock || true; fi
+ENV PIP_CONSTRAINT=/opt/engine.lock
+# PyTorch comes from its own index for this hardware, beside PyPI (every pip install in this image)
+RUN [ "$TORCH" = preinstalled ] || pip config --global set global.extra-index-url "https://download.pytorch.org/whl/$TORCH"
 # downloads are kept between builds (cache mounts: outside the image), so a rebuild fetches only what's new
-RUN --mount=type=cache,target=/root/.cache/pip \
-    if [ "$TORCH" != preinstalled ]; then \
-      pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/${TORCH}; fi \
- && pip install -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/cache/pinned \
+    sh /opt/pinned.sh comfyui /opt/engine.lock /opt/comfyui.txt -- sh -c '\
+      if [ "$TORCH" != preinstalled ]; then pip install torch torchvision torchaudio; fi && pip install -r requirements.txt'
 
 COPY install_nodes.sh /opt/
 COPY --from=config packs.txt /opt/packs.txt
-RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/cache/packs \
+RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/cache/packs --mount=type=cache,target=/var/cache/pinned \
+    sh /opt/pinned.sh packs /opt/engine.lock /opt/comfyui.txt /opt/packs.txt -- \
     sh /opt/install_nodes.sh /opt/packs.txt /opt/comfyui/custom_nodes /var/cache/packs
 
 # your own packs (custom_nodes/ here, as in ComfyUI: copied or cloned in by you), built in like the others; one the
 # list above has already is left as listed
 COPY --from=local . /opt/local_nodes/
-RUN --mount=type=cache,target=/root/.cache/pip \
+RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/cache/pinned \
+    cat /opt/local_nodes/*/requirements.txt > /tmp/local.txt 2>/dev/null; \
+    sh /opt/pinned.sh local /opt/engine.lock /opt/comfyui.txt /opt/packs.txt /tmp/local.txt -- sh -c '\
     for d in /opt/local_nodes/*/; do [ -d "$d" ] || continue; n=$(basename "$d"); t=/opt/comfyui/custom_nodes/$n; \
       if [ -e "$t" ]; then echo "custom_nodes/$n: in the list already"; continue; fi; \
       cp -r "$d" "$t" && rm -rf "$t/.git" && if [ -f "$t/requirements.txt" ] && ! pip install -r "$t/requirements.txt"; then \
-        echo "NOT INSTALLED: custom_nodes/$n. Its requirements cannot be met with this engine's PyTorch."; \
-        printf '%s\t\n' "custom_nodes/$n" >> /opt/comfyui/packs_failed.txt; rm -rf "$t"; fi; done; \
+        echo "NOT INSTALLED: custom_nodes/$n. Its requirements do not fit the versions this engine is built with."; \
+        printf "%s\t\n" "custom_nodes/$n" >> /opt/comfyui/packs_failed.txt; rm -rf "$t"; fi; done'; \
     rm -rf /opt/local_nodes
 # ComfyShelf's part: every task's progress and previews to ComfyShelf too, wherever it was queued
 COPY comfyshelf_live /opt/comfyui/custom_nodes/comfyshelf_live

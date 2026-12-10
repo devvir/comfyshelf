@@ -23,3 +23,31 @@ def also_to_shelf(prompt_server) -> None:
 
 
 also_to_shelf(server.PromptServer.instance)
+
+
+def tidy_after_a_stopped_job() -> None:
+    """A job that was stopped or failed leaves its half-done work in memory (the error keeps hold of it) until
+    ComfyUI's next tidy-up, up to ten seconds later. A job that starts before then finds the GPU's memory short
+    and makes room by unloading the models, only to load them again. So the memory is given back at once."""
+    import gc
+
+    import comfy.model_management
+    import execution
+
+    run = execution.PromptExecutor.execute
+
+    def execute(self, *args, **kwargs):
+        try:
+            return run(self, *args, **kwargs)
+        finally:
+            if not getattr(self, "success", True):
+                gc.collect()
+                comfy.model_management.soft_empty_cache()
+
+    execution.PromptExecutor.execute = execute
+
+
+try:
+    tidy_after_a_stopped_job()
+except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
+    print(f"comfyshelf_live: not tidying after stopped jobs ({e})")
