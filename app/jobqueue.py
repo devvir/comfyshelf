@@ -140,8 +140,8 @@ def give(c, ids: list[str], attr: str, value, done: bool = False) -> int:
         if c.execute("SELECT 1 FROM submissions WHERE prompt_id = ?", (pid,)).fetchone():
             c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(want), pid))
         else:
-            c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind, labels) VALUES (?, ?, ?, 'queue', ?)",
-                      (pid, workflow.signature(json.loads(row["graph"])), time.time(), json.dumps(want)))
+            c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind, labels, profile) VALUES (?, ?, ?, 'queue', ?, ?)",
+                      (pid, workflow.signature(json.loads(row["graph"])), time.time(), json.dumps(want), row["profile"]))
         n += 1
     c.commit()
     return n

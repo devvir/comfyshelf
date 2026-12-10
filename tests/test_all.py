@@ -229,7 +229,7 @@ def _legacy(path):
     sql = re.sub(r"(graph_json  TEXT),(.*\n)  gen_sig .*\n  family .*\n  profile .*\n", r"\1\2", sql)
     sql = re.sub(r"(error       TEXT),\n  profile .*\n  user .*\n", r"\1\n", sql)  # the queue before spaces
     sql = sql[:sql.index("CREATE TABLE IF NOT EXISTS users (")]  # no users or spaces yet
-    sql = re.sub(r"(error      TEXT),\n  kind .*\n  batch .*\n  labels .*\n", r"\1\n", sql)
+    sql = re.sub(r"(error      TEXT),\n  kind .*\n  batch .*\n  labels .*\n  profile .*\n", r"\1\n", sql)
     a, b = sql.index("CREATE TABLE IF NOT EXISTS prompts ("), sql.index("CREATE TABLE IF NOT EXISTS aliases (")  # prompts before spaces and tags
     sql = sql[:a] + ("CREATE TABLE IF NOT EXISTS prompts (\n  hash TEXT PRIMARY KEY,\n  text TEXT,\n  negative TEXT,\n  alias TEXT,\n  first_seen REAL\n);\n"
                      "CREATE INDEX IF NOT EXISTS ix_prompts_alias ON prompts(alias);\n\n") + sql[b:]

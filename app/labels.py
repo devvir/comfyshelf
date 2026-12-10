@@ -166,7 +166,7 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
     """A new image of a job sent with a collection or tags (the New task's, by its job; the canvas's, given as
     want): its prompt gets them when it has none yet; else the image keeps them as its own, where they differ."""
     if want is None:
-        row = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig,)).fetchone() if sig else None
+        row = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND profile = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig, profile)).fetchone() if sig else None
         if not row:
             return
         want = json.loads(row[0])

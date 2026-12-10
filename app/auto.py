@@ -69,7 +69,7 @@ _ROW = f"""SELECT i.id, i.made_at, s.aesthetic, s.match, s.sha256 IS NOT NULL AS
            FROM images i
            LEFT JOIN scores s ON s.sha256 = i.sha256 AND s.model = '{scores.MODEL}'
            LEFT JOIN attribute_values r ON r.profile = i.profile AND r.attr = 'stars' AND r.kind = 'image' AND r.target = i.sha256
-           LEFT JOIN submissions sub ON sub.id = (SELECT id FROM submissions WHERE gen_sig = i.gen_sig ORDER BY id DESC LIMIT 1)"""
+           LEFT JOIN submissions sub ON sub.id = (SELECT id FROM submissions WHERE gen_sig = i.gen_sig AND profile = i.profile ORDER BY id DESC LIMIT 1)"""
 
 
 def _set(c, iid: int, state: str, reason: str | None = None, prompt_id: str | None = None) -> None:
@@ -84,7 +84,7 @@ def _rank(c, batch: str, open_ids: set[int]) -> dict[int, tuple[str, str | None]
     subs = c.execute("SELECT status, gen_sig FROM submissions WHERE batch=?", (batch,)).fetchall()
     if any(s["status"] == "queued" for s in subs):
         return wait("waiting for its batch")
-    rows = c.execute(_ROW + " WHERE i.missing=0 AND i.gen_sig IN (SELECT gen_sig FROM submissions WHERE batch=?)", (batch,)).fetchall()
+    rows = c.execute(_ROW + " WHERE i.missing=0 AND EXISTS (SELECT 1 FROM submissions b WHERE b.batch = ? AND b.gen_sig = i.gen_sig AND b.profile = i.profile)", (batch,)).fetchall()
     done = sum(s["status"] == "done" for s in subs)
     if len(rows) < done and time.time() - max((r["made_at"] or 0) for r in rows) < SETTLE:
         return wait("waiting for the rest of its batch")

@@ -223,3 +223,25 @@ def test_wrong_passwords_from_one_device_do_not_lock_the_owner_out(world):
     finally:
         users.attempts._failed.clear()
         users.attempts_by_name._failed.clear()
+
+
+def test_a_new_image_takes_the_values_of_its_own_space_s_job_only(world):
+    """Two spaces send the same graph: each image gets what its own space's job gave, never the other's."""
+    import json
+    import time
+    from app.attributes import creation
+    c = db.connect()
+    a = c.execute("SELECT id FROM profiles WHERE slug = 'alice'").fetchone()[0]
+    b = c.execute("SELECT id FROM profiles WHERE slug = 'bob'").fetchone()[0]
+    sig = "s" * 64
+    for pid, profile, coll in (("ja", a, "A-private"), ("jb", b, "B-secret")):  # bob's is the newer
+        c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind, labels, profile) VALUES (?, ?, ?, 'task', ?, ?)",
+                  (pid, sig, time.time(), json.dumps({"collection": coll}), profile))
+        c.execute("INSERT OR IGNORE INTO prompts (profile, hash, text) VALUES (?, 'ph-shared', 'x')", (profile,))
+    creation.arrived(c, "sha-a", "ph-shared", sig, a)
+    c.commit()
+    got = {(r[0], r[1]) for r in c.execute("SELECT profile, value FROM attribute_values WHERE attr = 'collection' AND target = 'ph-shared'")}
+    assert got == {(a, "A-private")}, got
+    c.execute("DELETE FROM submissions WHERE gen_sig = ?", (sig,))
+    c.execute("DELETE FROM attribute_values WHERE target = 'ph-shared'")
+    c.commit()

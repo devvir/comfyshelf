@@ -120,7 +120,8 @@ CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   error      TEXT,
   kind       TEXT,                         -- what sent it: task | enhance | auto
   batch      TEXT,                         -- the submit it was part of
-  labels     TEXT                          -- {"collection", "tags"} its images get (theirs, over the prompt's)
+  labels     TEXT,                         -- {"collection", "tags"} its images get (theirs, over the prompt's)
+  profile    INTEGER NOT NULL DEFAULT 0    -- the space it was sent from: its images are found among that space's only
 );
 CREATE TABLE IF NOT EXISTS auto (   -- automatic enhancement: what was decided for each new image (see auto.py)
   image_id   INTEGER PRIMARY KEY,
@@ -542,10 +543,25 @@ def _m21_one_job_state(c: sqlite3.Connection) -> None:
                  WHERE status = 'queued' AND coalesce(prompt_id, '') NOT IN (SELECT id FROM queue WHERE state IN ('waiting', 'running'))""")
 
 
+def _m22_whose_job(c: sqlite3.Connection) -> None:
+    """Each job sent remembers its space (taken from the queue for those still there), so an image is never matched
+    with a job of another space that happened to send the same graph."""
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'submissions'").fetchone():
+        return
+    if "profile" not in {r[1] for r in c.execute("PRAGMA table_info(submissions)")}:
+        c.execute("ALTER TABLE submissions ADD COLUMN profile INTEGER NOT NULL DEFAULT 0")
+    cols = lambda t: {r[1] for r in c.execute(f"PRAGMA table_info({t})")}
+    if "profile" in cols("queue"):
+        c.execute("UPDATE submissions SET profile = (SELECT profile FROM queue WHERE id = submissions.prompt_id) WHERE prompt_id IN (SELECT id FROM queue)")
+    if "profile" in cols("images") and "profile" in cols("queue"):
+        c.execute("""UPDATE submissions SET profile = (SELECT profile FROM images WHERE id = submissions.source_id)
+                     WHERE source_id IN (SELECT id FROM images) AND coalesce(prompt_id, '') NOT IN (SELECT id FROM queue)""")
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
               _m13_collections, _m14_attribute_off, _m15_notifications,
-              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state]
+              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state, _m22_whose_job]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

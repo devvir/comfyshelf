@@ -292,8 +292,8 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         from .attributes import creation
         given = creation.of_image(c, r["id"], users.profile_id())
         given["tags"] = [*[t for t in given.get("tags") or [] if not str(t).startswith(creation.DONE_TO)], tag]
-        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels) VALUES (?,?,?,?,?,?,?,?)",
-                  (pid, workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, json.dumps(given)))
+        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,?,?,?,?)",
+                  (pid, workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, json.dumps(given), users.profile_id()))
         c.commit()
         sent[r["id"]] = pid
         out["sent"] += 1

@@ -87,7 +87,7 @@ def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) 
 def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0, want: dict | None = None) -> None:
     """A new image of a job sent with values (the New task's, by its job; the canvas's, given as want)."""
     from .. import labels
-    sub = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig,)).fetchone() if sig else None
+    sub = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND profile = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig, profile)).fetchone() if sig else None
     try:
         sent = json.loads(sub[0]) if sub else {}
     except ValueError:
