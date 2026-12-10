@@ -36,8 +36,9 @@ docker compose exec api python -m app reparse   # re-read metadata from the stor
 ## The engine's PyTorch
 
 The engine is built with the PyTorch versions named in `engine/locks/`, one file per kind of hardware, so two
-machines with the same hardware run the same engine. The "Engine versions" workflow looks for newer versions every
-week and opens a pull request with them. CI builds the engine from that request and runs a job with it.
+machines with the same hardware run the same PyTorch. Other Python packages are the newest that fit at build time.
+The "Engine versions" workflow looks for newer versions every week and opens a pull request with them. CI builds an
+engine with each file from that request and checks that PyTorch loads.
 
 ## Run without Docker
 

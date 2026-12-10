@@ -317,3 +317,20 @@ def test_a_job_has_one_state_written_when_it_ends(env):
             break
         time.sleep(0.05)
     assert state() == ["done", "error", "error"]
+
+
+def test_a_lora_follows_a_link_written_with_a_number_and_reads_a_wired_strength():
+    """A graph from another tool may name a link's node by number, and wire a LoRA's strength from a node that holds it."""
+    from app import workflow
+    from app.anatomy import Anatomy
+    from app.graph import Graph
+    g = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "m.safetensors"}},
+         "2": {"class_type": "KSampler", "inputs": {"model": [1, 0], "seed": 1, "steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}}}
+    graph = Graph(g)
+    new = workflow.add_lora(graph, "1", "detail.safetensors", 0.6)
+    assert graph.nodes["2"]["inputs"]["model"] == [new, 0]  # the sampler reads the LoRA, not the loader past it
+    g = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "m.safetensors"}},
+         "5": {"class_type": "PrimitiveFloat", "inputs": {"value": 0.4}},
+         "3": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": "detail.safetensors", "strength_model": ["5", 0]}},
+         "2": {"class_type": "KSampler", "inputs": {"model": ["3", 0], "seed": 1, "steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}}}
+    assert [l["strength"] for l in workflow.loras_of(Anatomy(g))] == [0.4]

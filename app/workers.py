@@ -5,8 +5,8 @@
   server and can't slow it; started again if it dies, and only while its setting is on.
 - anything else with start(), stop() and status() (the ComfyUI monitor).
 
-The server registers them (web.py), starts them all with it and stops them all when it ends; /api/workers
-says how each is doing."""
+Each is a file in app/background/, found by name. The server starts them all with it and stops them all when it
+ends; /api/workers says how each is doing."""
 from __future__ import annotations
 
 import logging

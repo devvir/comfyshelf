@@ -52,7 +52,7 @@ def add_lora(g: Graph, after: str, lora_name: str, strength: float = 1.0, clip: 
         if other is g.nodes[n.id]:
             continue
         for k, v in other.get("inputs", {}).items():
-            if k == "model" and v == [after, 0]:
+            if k == "model" and is_link(v) and str(v[0]) == str(after) and v[1] == 0:  # a link may name its node by number
                 other["inputs"][k] = n[0].link()
             elif beside is not None and is_link(v) and str(v[0]) == beside.node and v[1] == beside.index:
                 other["inputs"][k] = n[1].link()
@@ -63,6 +63,15 @@ def _num(v, default):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else default
 
 
+def _wired(a: Anatomy, v):
+    """A value, or the number it comes from when it is wired from a node that only holds one (a primitive)."""
+    if not is_link(v):
+        return v
+    src = a.nodes.get(str(v[0]), {}).get("inputs", {})
+    held = [x for x in src.values() if isinstance(x, (int, float)) and not isinstance(x, bool)]
+    return held[0] if len(src) == 1 and held else v
+
+
 def loras_of(a: Anatomy) -> list[dict]:
     """The LoRAs in a workflow's model chain, the one next to the model first: node, name, strength (the model's)
     and clip (the text encoder's; None where the loader has none)."""
@@ -70,8 +79,8 @@ def loras_of(a: Anatomy) -> list[dict]:
     for nid in reversed(a.chain):
         inp = a.nodes[nid].get("inputs", {})
         if isinstance(inp.get("lora_name"), str) and inp["lora_name"]:
-            out.append({"node": nid, "name": inp["lora_name"], "strength": _num(inp.get("strength_model"), 1.0),
-                        "clip": _num(inp.get("strength_clip"), None)})
+            out.append({"node": nid, "name": inp["lora_name"], "strength": _num(_wired(a, inp.get("strength_model")), 1.0),
+                        "clip": _num(_wired(a, inp.get("strength_clip")), None)})
     return out
 
 

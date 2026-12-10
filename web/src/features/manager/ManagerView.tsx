@@ -45,7 +45,7 @@ function Packs() {
         {e?.packs.map(p => <tr key={p.url}>
           <td><Link href={p.url}>{p.dir}</Link>{p.notes.length > 0 && <Hint>{p.notes.join(' · ')}</Hint>}</td>
           <td><Code>{p.commit.slice(0, 10)}</Code></td>
-          <td>{added.has(p.url) ? <Tag tone="info">to apply</Tag> : p.loaded ? <Tag>loaded</Tag> : e.running.up ? <Tag title="No nodes loaded">not loaded</Tag> : null}</td>
+          <td>{added.has(p.url) ? <Tag tone="info">to apply</Tag> : p.loaded ? <Tag>loaded</Tag> : e.running.up ? <Tag title="No nodes loaded. See the build log.">not loaded</Tag> : null}</td>
           <td className={s.actions}><Button size="xs" onClick={() => updatePack(p.url)}>Update</Button> <Button size="xs" tone="danger" onClick={() => removePack(p.url)}>Remove</Button></td>
         </tr>)}
         {e && !e.packs.length && <tr><td className="muted">None</td></tr>}

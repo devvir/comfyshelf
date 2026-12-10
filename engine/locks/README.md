@@ -1,7 +1,7 @@
 # PyTorch versions, one file per kind of hardware
 
 `cpu.txt`, `xpu.txt` (Intel), `cu132.txt` and `cu128.txt` (NVIDIA) name the PyTorch versions the engine is built with, so every
-machine with the same hardware gets the same engine. The files are pip constraints. They hold for the whole build:
+machine with the same hardware gets the same PyTorch. The files are pip constraints. They hold for the whole build:
 a node pack cannot replace PyTorch with another version.
 
 NVIDIA has two builds. `cu132` needs driver 580 or later and a card from the RTX 20 or GTX 16 series on. `cu128`
