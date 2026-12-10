@@ -3,6 +3,7 @@ import { Text } from '../../ui';
 import { errorText } from '../../api/client';
 import { Icon, IconButton, PopoverButton, ProgressBar, toast } from '../../ui';
 import { cancelDownload, size, type Download } from './api';
+import { DownloadEnd } from '../downloads/DownloadEnd';
 import s from './Explore.module.css';
 
 export const active = (d: Download) => d.state === 'queued' || d.state === 'downloading';
@@ -16,7 +17,7 @@ export function Downloads({ list }: { list: Download[] }) {
             {active(d) && <IconButton icon="close" size="sm" label="Cancel" onClick={() => cancelDownload(d.id).catch(e => toast(errorText(e)))} />}</div>
           {active(d) ? <><ProgressBar value={d.total ? d.done / d.total * 100 : 0} animated={!d.total} />
             <Text size="xs" c="dimmed">{d.total ? `${size(d.done)} of ${size(d.total)}` : 'Starting…'} · {d.folder}</Text></>
-            : <Text size="xs" c={d.state === 'failed' ? 'red' : 'dimmed'}>{d.state === 'done' ? `In ${d.folder}` : d.state === 'failed' ? d.error || 'Failed' : 'Cancelled'}</Text>}
+            : d.state === 'done' ? <Text size="xs" c="dimmed">In {d.folder}</Text> : <DownloadEnd d={d} compact />}
         </div>)}
       </div>}
   </PopoverButton>;

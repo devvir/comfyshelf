@@ -167,3 +167,39 @@ test('the NSFW switch: in the Explorer where the setting allows adult content, o
     await request.put('/api/prefs', { data: { key: 'comfy.explore.adult', value: null } });
   }
 });
+
+test('a version for the base model filtered by opens first', async ({ page }) => {
+  await page.getByRole('combobox', { name: 'Base model' }).click();
+  await page.getByRole('option', { name: 'SD 1.5', exact: true }).click();
+  await page.getByTitle('Cafe Style').click();
+  const model = page.getByRole('dialog', { name: 'Cafe Style' });
+  await expect(model.getByLabel('Version')).toHaveValue(/v1/);   // not the newest (SDXL): the one for SD 1.5
+  await expect(model.getByText('cafe_style_v1.safetensors')).toBeVisible();
+});
+
+test('a download a site refuses without a key: where to make one, where it goes, then Retry; a failed one can be removed', async ({ page, request }) => {
+  await page.getByTitle('Street Realism XL').click();
+  const model = page.getByRole('dialog', { name: 'Street Realism XL' });
+  await model.getByRole('button', { name: 'Download', exact: true }).click();
+  await expect(model.getByText('Civitai asks for an API key to download this file.')).toBeVisible();
+  await expect(model.getByRole('link', { name: 'account page' })).toHaveAttribute('href', 'https://civitai.com/user/account');
+  // removed: off the list, and the file can be downloaded again
+  await model.getByRole('button', { name: 'Remove' }).click();
+  await expect(model.getByText('Civitai asks for an API key')).toHaveCount(0);
+  await model.getByRole('button', { name: 'Download', exact: true }).click();
+  await expect(model.getByText('Civitai asks for an API key to download this file.')).toBeVisible();
+  // Settings opens where the key goes
+  await model.getByRole('button', { name: 'Open Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByText('Civitai API key')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await expect(model).toBeVisible();   // Settings closed: back where the notice was
+  expect((await request.put('/api/prefs', { data: { key: 'comfy.tokens.civitai', value: 'right-key' } })).ok()).toBeTruthy();
+  try {
+    await model.getByRole('button', { name: 'Retry' }).click();
+    await expect(model.getByText('Installed')).toBeVisible({ timeout: 10_000 });
+  } finally {
+    await request.put('/api/prefs', { data: { key: 'comfy.tokens.civitai', value: null } });
+  }
+});

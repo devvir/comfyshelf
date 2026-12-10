@@ -26,6 +26,7 @@ interface Session {
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)
   edit: { attr?: string; images?: Card[]; jobs?: string[] } | null;  // attributes being given to images, or to queued jobs' prompts (features/attributes/Edit); attr: that one alone
   settings: boolean;
+  settingsPage: string | null;   // the page Settings opens on, once (a notice's button sends you to it)
   alias: AliasRequest | null;
   log: boolean;
   filters: boolean;          // a phone: the gallery's filters, shown as a sheet
@@ -37,7 +38,7 @@ interface Session {
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), stale: new Set(), anchor: null, current: null, detail: null, stack: null, stackZoom: null,
-  gen: null, enhance: null, compare: null, edit: null, settings: false, filters: false, selecting: false, clean: false, alias: null, log: false,
+  gen: null, enhance: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, log: false,
   preview: { open: false, closedByUser: false },
   set: p => set(p),
 }));

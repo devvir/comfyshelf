@@ -3,10 +3,11 @@
 // A picture opens large over the window (Lightbox), with how it was made where that was shared: a new task
 // from it, or its workflow on the canvas (the whole one where the site or the file kept it, else a plain one
 // made from the prompt and settings).
+import { DownloadEnd } from '../downloads/DownloadEnd';
 import { useEffect, useState } from 'react';
 import { Group, Loader, Text } from '../../ui';
 import { errorText } from '../../api/client';
-import { Button, CopyWords, Dialog, Dropdown, Hint, Lightbox, Link, Notice, ProgressBar, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
+import { Button, CopyWords, Dialog, Dropdown, Lightbox, Link, Notice, ProgressBar, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
 import { count, download, fillFrom, openInCanvas, size, useExamples, useModel, usePicture, type Card, type Download, type ModelFile, type Picture, type Version } from './api';
 import { active } from './Downloads';
 import { session } from '../../store/session';
@@ -27,7 +28,7 @@ function FileRow({ f, canDownload, downloads }: { f: ModelFile; canDownload: boo
             data={[...new Set([f.folder, 'checkpoints', 'diffusion_models', 'loras', 'vae', 'text_encoders', 'controlnet', 'embeddings', 'upscale_models'])]} />
           <Button size="compact-sm" tone="primary" onClick={() => download(f, folder).then(() => toast(`Downloading ${f.name}`), e => toast(errorText(e)))}>Download</Button>
         </> : null}
-    {d?.state === 'failed' && <Hint tone="error">{d.error || 'Failed'}</Hint>}
+    {d && (d.state === 'failed' || d.state === 'cancelled') && <div className={s.fileEnd}><DownloadEnd d={d} /></div>}
   </div>;
 }
 
@@ -63,12 +64,13 @@ function HowMade({ p: listed, source, nsfw, version, onDone }: { p: Picture; sou
   </>;
 }
 
-export function ModelDialog({ card, nsfw, site, canDownload, downloads, examples, onClose }: { card: Card; nsfw: boolean; site: string; canDownload: boolean; downloads: Download[]; examples: boolean; onClose: () => void }) {
+export function ModelDialog({ card, nsfw, site, canDownload, downloads, examples, base, onClose }: { card: Card; nsfw: boolean; site: string; canDownload: boolean; downloads: Download[]; examples: boolean; base?: string; onClose: () => void }) {
   const { data: m, error } = useModel(card.source, card.id, nsfw);
   const [vid, setVid] = useState<string | null>(null);
   const [shot, setShot] = useState<number | null>(null);  // the picture open large: its place in all of them
   useEffect(() => { setVid(null); setShot(null); }, [card.id]);
-  const v = m?.versions.find(x => x.id === vid) ?? m?.versions[0];
+  // the version picked; at first, one for the base model the list is filtered by (the newest one, else the newest of all)
+  const v = m?.versions.find(x => x.id === vid) ?? (base ? m?.versions.find(x => x.base.toLowerCase() === base.toLowerCase()) : undefined) ?? m?.versions[0];
   const made = useExamples(card.source, v?.id ?? null, examples, nsfw);
   const mine = v?.pictures ?? [], theirs = examples ? made.data ?? [] : [], all = [...mine, ...theirs];
   const open = shot != null ? all[shot] : null;

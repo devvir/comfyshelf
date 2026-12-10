@@ -956,8 +956,31 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Cancel */
+        /**
+         * Cancel
+         * @description A download on its way stops; one that ended leaves the list.
+         */
         delete: operations["cancel_api_explore_downloads__did__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/downloads/{did}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry
+         * @description A failed or cancelled download started again, with the account key in Settings now.
+         */
+        post: operations["retry_api_explore_downloads__did__retry_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1566,6 +1589,23 @@ export interface paths {
         post?: never;
         /** Download Cancel */
         delete: operations["download_cancel_api_manager_downloads__did__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/manager/downloads/{did}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download Retry */
+        post: operations["download_retry_api_manager_downloads__did__retry_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4382,6 +4422,12 @@ export interface components {
             folder: string;
             /** Id */
             id: string;
+            /** Key */
+            key?: string | null;
+            /** Key Page */
+            key_page?: string | null;
+            /** Site */
+            site?: string | null;
             /** Started */
             started: number;
             /** State */
@@ -7226,6 +7272,37 @@ export interface operations {
             };
         };
     };
+    retry_api_explore_downloads__did__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                did: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     examples_api_explore_examples_get: {
         parameters: {
             query: {
@@ -8375,6 +8452,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_retry_api_manager_downloads__did__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                did: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownload"];
                 };
             };
             /** @description Validation Error */

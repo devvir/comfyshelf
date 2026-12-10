@@ -257,8 +257,22 @@ def downloads():
     return [manager.shown(d) for d in manager.downloads_of()]
 
 
+@router.post("/api/explore/downloads/{did}/retry", response_model=S.ModelDownload)
+def retry(did: str):
+    """A failed or cancelled download started again, with the account key in Settings now."""
+    _may()
+    mine = {d.id: d for d in manager.downloads_of()}
+    if did not in mine:
+        raise HTTPException(404, "There is no such download.")
+    try:
+        return manager.shown(manager.retry_download(did, sources.token_for(mine[did].url) or None))
+    except manager.ManagerError as e:
+        raise HTTPException(400, str(e)) from None
+
+
 @router.delete("/api/explore/downloads/{did}", response_model=S.Ok)
 def cancel(did: str):
+    """A download on its way stops; one that ended leaves the list."""
     _may()
     if did not in {d.id for d in manager.downloads_of()}:
         raise HTTPException(404, "There is no such download.")

@@ -37,4 +37,5 @@ def search(q: str, limit: int, site: str = "civitai.com") -> list[Found]:
     return out[:limit]
 
 
-SOURCE = Source("civitai", "Civitai", searcher("civitai.com"), note="some need an API key (below)", hosts=("civitai.com",), token="civitai", rank=20)
+SOURCE = Source("civitai", "Civitai", searcher("civitai.com"), note="some need an API key (below)", hosts=("civitai.com",), token="civitai", rank=20,
+                key_page="https://civitai.com/user/account")

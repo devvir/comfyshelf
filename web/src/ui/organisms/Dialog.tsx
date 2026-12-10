@@ -24,11 +24,34 @@ export interface DialogProps {
   children: React.ReactNode;
 }
 
+// the windows open, in the order they opened: Esc closes the last one only (one window opened from another, such as
+// Settings from a notice, leaves the first one where it was)
+const stack: symbol[] = [];
+const listOpen = () => [...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility());
+
+function useEscape(opened: boolean, enabled: boolean, onClose: () => void) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!opened) return;
+    const me = Symbol('window');
+    stack.push(me);
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || stack[stack.length - 1] !== me || !enabled || listOpen()) return;  // a question asked from a window is the last one opened
+      e.preventDefault();
+      close.current();
+    };
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('keydown', key); stack.splice(stack.indexOf(me), 1); };
+  }, [opened, enabled]);
+}
+
 export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, onTop, children }: DialogProps) {
   useOverlay(opened);
+  useEscape(opened, closeOnEscape, onClose);
   const phone = usePhone();  // a phone: every window fills the screen
   fullScreen = fullScreen || phone;
-  return <Modal.Root opened={opened} onClose={onClose} size={size} centered fullScreen={fullScreen} closeOnEscape={closeOnEscape} zIndex={onTop ? 400 : undefined}>
+  return <Modal.Root opened={opened} onClose={onClose} size={size} centered fullScreen={fullScreen} closeOnEscape={false} zIndex={onTop ? 400 : undefined}>
     <Modal.Overlay backgroundOpacity={0.55} blur={6} />
     <Modal.Content radius={fullScreen ? 0 : 'lg'}>
       {title != null ? <><DialogHeader title={title} subtitle={subtitle} onClose={onClose} />{flush ? children : <DialogBody>{children}</DialogBody>}</> : children}

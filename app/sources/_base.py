@@ -37,6 +37,7 @@ class Source:
     token: str = ""  # its account key in the settings (comfy.tokens.<token>), sent with searches and downloads
     default: bool = True  # searched unless the settings say otherwise
     covers: tuple[str, ...] = ()  # sources whose finds it has too: not asked when it is
+    key_page: str = ""  # where an account makes its key (shown when a download asks for one)
 
 
 UA = {"User-Agent": "ComfyShelf"}

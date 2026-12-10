@@ -416,6 +416,9 @@ class Download:
     error: str | None = None
     started: float = field(default_factory=time.time)
     user: int | None = None  # who started it: told when it ends (notify.py)
+    key: str | None = None   # refused for want of an account key: the setting it goes in (comfy.tokens.<name>)
+    site: str | None = None  # ...the site's name
+    key_page: str | None = None  # ...and where an account makes its key
 
 
 downloads: dict[str, Download] = {}
@@ -499,12 +502,28 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
         d.state, d.error = "failed", "The download stopped before the file was complete."
     except urllib.error.HTTPError as e:
         part.unlink(missing_ok=True)
-        d.state, d.error = "failed", f"{e.code} {e.reason}" + (" (a token may be needed: Settings)" if e.code in (401, 403) else "")
+        d.state, d.error = "failed", _refused(d, e.code, e.reason, bool(token))
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         part.unlink(missing_ok=True)
         d.state, d.error = "failed", str(getattr(e, "reason", e))
     from . import events
     events.emit("download.ended", None, name=d.filename, state=d.state, error=d.error, user=d.user)
+
+
+def _refused(d: Download, code: int, reason: str, had_key: bool) -> str:
+    """Why a site refused a download, in a sentence; a refusal for want of a key also names the setting it goes in."""
+    from . import sources
+    s = sources.keyed(d.url)
+    if code in (401, 403) and s:
+        d.key, d.site = s.token, s.label.split(" (")[0]
+        d.key_page = getattr(s, "key_page", "") or next((x.key_page for x in sources.ALL if x.token == s.token and x.key_page), None)
+        if not had_key:
+            return f"{s.label} asks for an API key to download this file."
+        return (f"{s.label} refused the API key in Settings. The key may be wrong or expired." if code == 401
+                else f"{s.label} refused the download with this API key. The file may need early access or a paid membership.")
+    if code == 404:
+        return "The file is no longer on the site."
+    return f"The site answered {code} {reason}."
 
 
 def downloads_of() -> list[Download]:
@@ -515,8 +534,29 @@ def downloads_of() -> list[Download]:
 
 
 def cancel_download(did: str) -> None:
+    """A download on its way stops; one that ended leaves the list."""
     d = downloads.get(did)
     if d is None:
         raise ManagerError("That download no longer exists.")
     if d.state in ("queued", "downloading"):
         d.state = "cancelled"
+    else:
+        with _dl_lock:
+            downloads.pop(did, None)
+
+
+def retry_download(did: str, token: str | None) -> Download:
+    """A download that failed or was cancelled, started again (with the key in Settings now) in its place."""
+    d = downloads.get(did)
+    if d is None:
+        raise ManagerError("That download no longer exists.")
+    if d.state not in ("failed", "cancelled"):
+        raise ManagerError("Only a failed or cancelled download can be tried again.")
+    with _dl_lock:
+        downloads.pop(did, None)
+    try:
+        return start_download(d.url, d.folder, d.filename, token)
+    except ManagerError:
+        with _dl_lock:
+            downloads[did] = d  # not started: it stays as it was
+        raise

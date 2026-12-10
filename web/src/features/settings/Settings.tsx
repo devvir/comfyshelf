@@ -83,6 +83,8 @@ export function Settings() {
   const { data } = usePrefs();
   useEffect(() => { if (open) refresh.prefs(); }, [open]);
   const [page, setPage] = useState<string | null>(null);
+  const want = useSession(x => x.settingsPage);
+  useEffect(() => { if (open && want) { setPage(want); set({ settingsPage: null }); } }, [open, want, set]);
   const { data: who } = useAccess();
   const root = who?.user?.role === 'root';
   // the machine's settings are root's; a user's own (New task's defaults, the gallery's pages) are everyone's to set

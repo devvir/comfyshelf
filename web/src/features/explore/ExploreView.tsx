@@ -93,6 +93,6 @@ export function ExploreView() {
             <div className={s.grid}>{items.map(m => <ModelCard key={`${m.source}:${m.id}:${m.file ?? ""}`} m={m} onOpen={() => setOpen(m)} />)}</div>
             {models.hasNextPage && <Group justify="center" my="lg"><MoreButton more={() => models.fetchNextPage()} busy={models.isFetchingNextPage} /></Group>}
           </>}
-    {open && <ModelDialog card={open} nsfw={nsfw} site={opt?.sites.find(x => x.id === open.source)?.label ?? ''} canDownload={!!opt?.can_download} downloads={downloads.data ?? []} examples={!!opt?.sites.find(x => x.id === open.source)?.examples} onClose={() => setOpen(null)} />}
+    {open && <ModelDialog card={open} base={ask.base} nsfw={nsfw} site={opt?.sites.find(x => x.id === open.source)?.label ?? ''} canDownload={!!opt?.can_download} downloads={downloads.data ?? []} examples={!!opt?.sites.find(x => x.id === open.source)?.examples} onClose={() => setOpen(null)} />}
   </TabView>;
 }

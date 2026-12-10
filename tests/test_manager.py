@@ -132,11 +132,63 @@ def test_model_downloads_into_the_models_folder(cfg, tmp_path):
             if bad.state == "failed":
                 break
             time.sleep(0.02)
-        assert bad.error.startswith("404") and not list((tmp_path / "models" / "loras").glob("*.part"))
+        assert bad.error == "The file is no longer on the site." and not list((tmp_path / "models" / "loras").glob("*.part"))
         for folder in ("../x", "", "loras/../.."):
             with pytest.raises(manager.ManagerError):
                 manager.start_download(url, folder)
         with pytest.raises(manager.ManagerError, match="https"):
             manager.start_download("http://example.com/x.safetensors", "loras")
+    finally:
+        srv.shutdown()
+
+
+def test_a_download_refused_for_want_of_a_key_says_where_the_key_goes_and_can_be_retried_or_removed(cfg, tmp_path, monkeypatch):
+    """A site that asks for an account key: the download says which site and which setting, in a sentence. Once the
+    key is there, Retry starts it again; a download that ended can be taken off the list."""
+    from app import sources
+    asked: list = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.headers.get("Authorization"))
+            ok = self.headers.get("Authorization") == "Bearer right"
+            self.send_response(200 if ok else 401)
+            self.send_header("content-length", "3" if ok else "0")
+            self.end_headers()
+            if ok:
+                self.wfile.write(b"abc")
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    site = type("Site", (), {"token": "civitai", "label": "Civitai", "key_page": ""})()  # a site that takes a key, at the test's address
+    monkeypatch.setattr(sources, "keyed", lambda url: site)
+    monkeypatch.setattr(sources, "token_for", lambda url: key["now"])
+    key = {"now": ""}
+
+    def ended(d):
+        for _ in range(200):
+            if d.state not in ("queued", "downloading"):
+                return d
+            time.sleep(0.02)
+        raise AssertionError("still downloading")
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/m/lora.safetensors"
+        d = ended(manager.start_download(url, "loras"))
+        assert (d.state, d.key, d.site, d.error) == ("failed", "civitai", "Civitai", "Civitai asks for an API key to download this file.")
+        assert d.key_page == "https://civitai.com/user/account"  # where to make one
+        key["now"] = "wrong"
+        d = ended(manager.retry_download(d.id, "wrong"))
+        assert d.error == "Civitai refused the API key in Settings. The key may be wrong or expired."
+        key["now"] = "right"
+        old = d.id
+        d = ended(manager.retry_download(d.id, "right"))
+        assert d.state == "done" and old not in manager.downloads and (tmp_path / "models" / "loras" / "lora.safetensors").read_bytes() == b"abc"
+        with pytest.raises(manager.ManagerError, match="Only a failed or cancelled"):
+            manager.retry_download(d.id, "right")
+        manager.cancel_download(d.id)  # ended: off the list
+        assert d.id not in manager.downloads
     finally:
         srv.shutdown()

@@ -6110,6 +6110,39 @@
       "title": "Id",
       "type": "string"
      },
+     "key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Key"
+     },
+     "key_page": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Key Page"
+     },
+     "site": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Site"
+     },
      "started": {
       "title": "Started",
       "type": "number"
@@ -11782,6 +11815,7 @@
   },
   "/api/explore/downloads/{did}": {
    "delete": {
+    "description": "A download on its way stops; one that ended leaves the list.",
     "operationId": "cancel_api_explore_downloads__did__delete",
     "parameters": [
      {
@@ -11817,6 +11851,46 @@
      }
     },
     "summary": "Cancel"
+   }
+  },
+  "/api/explore/downloads/{did}/retry": {
+   "post": {
+    "description": "A failed or cancelled download started again, with the account key in Settings now.",
+    "operationId": "retry_api_explore_downloads__did__retry_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "did",
+      "required": true,
+      "schema": {
+       "title": "Did",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelDownload"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Retry"
    }
   },
   "/api/explore/examples": {
@@ -14473,6 +14547,45 @@
      }
     },
     "summary": "Download Cancel"
+   }
+  },
+  "/api/manager/downloads/{did}/retry": {
+   "post": {
+    "operationId": "download_retry_api_manager_downloads__did__retry_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "did",
+      "required": true,
+      "schema": {
+       "title": "Did",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelDownload"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download Retry"
    }
   },
   "/api/manager/engine": {

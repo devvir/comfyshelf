@@ -179,6 +179,9 @@ class ModelDownload(Out):
     state: str
     error: str | None
     started: float
+    key: str | None = None    # refused for want of an account key: its setting (comfy.tokens.<key>)
+    site: str | None = None   # the site that asked for it
+    key_page: str | None = None  # where an account on that site makes its key
 
 
 class EngineLog(Out):

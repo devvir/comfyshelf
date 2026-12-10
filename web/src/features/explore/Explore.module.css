@@ -32,3 +32,4 @@
   }
 .note { position: absolute; right: 6px; top: 6px; }
 .card:disabled { cursor: default; }
+.fileEnd { flex-basis: 100%; }  /* how a download ended, under the file's row */

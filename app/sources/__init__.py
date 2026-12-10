@@ -40,6 +40,12 @@ def at(host: str, site: str) -> bool:
     return bool(host) and (host == site or host.endswith("." + site))
 
 
+def keyed(url: str) -> Source | None:
+    """The source a download comes from, when it is one that takes an account key (its setting: comfy.tokens.<token>)."""
+    host = host_of(url)
+    return next((s for s in ALL if s.token and any(at(host, h) for h in s.hosts)), None)
+
+
 def token_for(url: str) -> str:
     """The account key to send with a download from url (the settings' key of the source it's from), or ''."""
     from .. import prefs

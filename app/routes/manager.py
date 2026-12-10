@@ -229,6 +229,12 @@ def download_cancel(did: str):
     return {"ok": True}
 
 
+@router.post("/api/manager/downloads/{did}/retry", response_model=S.ModelDownload, dependencies=[may.root])
+def download_retry(did: str):
+    d = manager.downloads.get(did)
+    return manager.shown(_m(lambda: manager.retry_download(did, _token(d.url) if d else None)))
+
+
 @router.get("/api/manager/engine-log", response_model=S.EngineLog, dependencies=[may.root])
 def engine_log():
     """What the engine has said lately (loading packs, errors)."""

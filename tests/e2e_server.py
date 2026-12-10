@@ -192,6 +192,9 @@ def explorer_world() -> None:
         return (repo, None) if "/api/models/black" in url else ([repo], None)
 
     def arrive(d: manager.Download, dest: Path, token: str | None) -> None:
+        if d.url.endswith("/121") and token != "right-key":  # this one's creator asks downloaders to sign in
+            d.state, d.error = "failed", manager._refused(d, 401, "Unauthorized", bool(token))
+            return
         d.state, d.total = "downloading", 100
         for done in (30, 60, 100):
             time.sleep(0.4)

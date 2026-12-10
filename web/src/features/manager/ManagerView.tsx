@@ -1,6 +1,7 @@
 // The Manager tab: the engine's node packs (added, updated, removed, found in ComfyUI-Manager's list), models
 // (found and downloaded into your models folder), ComfyUI's release; changes are applied by rebuilding the engine.
 // Import brings in a ComfyUI install (models, images, workflows, inputs, node packs): the builder runs ./shelf import.
+import { DownloadEnd } from '../downloads/DownloadEnd';
 import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
@@ -94,7 +95,7 @@ function Models() {
         {dl?.map(d => <tr key={d.id}>
           <td><Code>{d.folder}/{d.filename}</Code></td>
           <td className={s.progress}>{d.state === 'downloading' ? <><ProgressBar value={d.total ? 100 * d.done / d.total : 0} />
-            <Hint>{size(d.done)}{d.total ? ` of ${size(d.total)}` : ''}</Hint></> : <span className={d.state === 'failed' ? 'bad' : d.state === 'done' ? 'ok' : 'muted'}>{d.state}{d.error ? `: ${d.error}` : ''}</span>}</td>
+            <Hint>{size(d.done)}{d.total ? ` of ${size(d.total)}` : ''}</Hint></> : d.state === 'done' ? <span className="ok">done</span> : <DownloadEnd d={d} />}</td>
           <td className={s.actions}>{(d.state === 'downloading' || d.state === 'queued') && <Button size="xs" onClick={() => cancelDownload(d.id)}>Cancel</Button>}</td>
         </tr>)}
         {!dl?.length && <tr><td className="muted">None yet</td></tr>}
