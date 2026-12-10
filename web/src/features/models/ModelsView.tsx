@@ -8,6 +8,7 @@ import { baseName } from '../../lib/format';
 import { useUi } from '../../store/ui';
 import { Accordion, CopyWords, Dropdown, InlineEdit, Notice, Segmented, TabView, Table, tableText, toast, toastError } from '../../ui';
 import { NoteInput } from '../names/NoteInput';
+import { matches, useToolSearch } from '../../app/tools';
 
 function Alias({ kind, r }: { kind: string; r: ModelFile }) {
   return <InlineEdit value={r.alias} placeholder={r.short} save={alias => ok(client.PUT('/api/aliases', { body: { kind, name: r.short, alias } })).then(refresh.names)} />;
@@ -27,17 +28,20 @@ export function ModelsView() {
   const { data: m, error } = useModels();
   const fams = Object.fromEntries(m?.families || []);
   const den = sub === 'denoisers';
-  const groups = !m ? [] : sub === 'others'
+  const q = useToolSearch();
+  const all = !m ? [] : sub === 'others'
     ? m.others.map(g => ({ key: g.kind, label: g.label, files: g.files, kind: g.kind }))
     : (den ? m.denoisers : m.loras).map(g => ({ key: g.key || '?', label: g.label, files: g.files, kind: den ? 'model' : 'lora' }));
+  // searched: the files that match, their groups open
+  const groups = q ? all.map(g => ({ ...g, files: g.files.filter(r => matches(q, r.file, r.alias, r.note, r.words?.join(' '), g.label)) })).filter(g => g.files.length) : all;
   const head = sub === 'others' ? ['File', 'Used by', 'Short name', 'Note'] : ['File', ...(den ? ['Kind'] : []), 'Family', 'Images', ...(den ? [] : ['Trigger words']), 'Short name', 'Note'];
   return <TabView tools={<>
     <Segmented size="sm" value={sub} onChange={v => set({ modelsTab: v })} data={[['denoisers', 'Denoisers'], ['loras', 'LoRAs'], ['others', 'Others']]} />
     <Text size="sm">Short name</Text></>}>
     {error && <Notice>{String((error as Error).message)}</Notice>}
-    {m && !groups.length && <Text c="dimmed">No models installed.</Text>}
-    <Accordion value={open.filter(k => k.startsWith(sub + ':')).map(k => k.slice(sub.length + 1))}
-      onChange={v => set({ openGroups: [...open.filter(k => !k.startsWith(sub + ':')), ...v.map(k => sub + ':' + k)] })}>
+    {m && !groups.length && <Text c="dimmed">{q ? 'No model here matches the search.' : 'No models installed.'}</Text>}
+    <Accordion value={q ? groups.map(g => g.key) : open.filter(k => k.startsWith(sub + ':')).map(k => k.slice(sub.length + 1))}
+      onChange={v => { if (!q) set({ openGroups: [...open.filter(k => !k.startsWith(sub + ':')), ...v.map(k => sub + ':' + k)] }); }}>
       {groups.map(g => <Accordion.Item key={g.key} value={g.key}>
         <Accordion.Control>{g.label} <Text span size="sm" c="dimmed">{g.files.length}</Text></Accordion.Control>
         <Accordion.Panel>

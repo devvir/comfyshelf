@@ -517,6 +517,30 @@ test('grouped, the rows follow the sort: each row placed by its edge image, a pa
   await page.getByRole('option', { name: 'none', exact: true }).click();
 });
 
+test('Ctrl+F goes to the open tab\'s own search; Tools has one that narrows the open tool', async ({ page }) => {
+  await page.keyboard.press('Control+f');
+  await expect(page.getByPlaceholder('Search prompt, path or #hash')).toBeFocused();
+  await page.getByRole('tab', { name: /^Queue/ }).click();
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('Control+f');
+  await expect(page.getByPlaceholder('Filter: text, seed or #hash')).toBeFocused();
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  await page.getByRole('button', { name: 'Models' }).click();
+  await page.keyboard.press('Control+f');
+  const search = page.getByLabel('Search tools');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveAttribute('placeholder', 'Search models');
+  await search.fill('juggernaut');
+  await expect(page.getByRole('cell', { name: /juggernaut/i }).first()).toBeVisible();
+  await expect(page.getByRole('cell', { name: /cyberrealistic/i })).toHaveCount(0);
+  await search.fill('nothing like this');
+  await expect(page.getByText('No model here matches the search.')).toBeVisible();
+  await page.getByRole('button', { name: 'Import' }).click();  // a tool without a list: nothing to search
+  await expect(search).toBeDisabled();
+  await page.getByRole('button', { name: 'Models' }).click();
+  await search.fill('');
+});
+
 test('Dimensions and LoRA strength as gallery filters, and what a card shows: each a choice in Settings', async ({ page }) => {
   const total = await cards(page).count();
   const cap = cards(page).first();

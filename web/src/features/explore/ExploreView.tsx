@@ -77,7 +77,7 @@ export function ExploreView() {
     {opt && opt.sites.length > 1 && <Segmented size={phone ? 'xs' : 'sm'} value={site?.id ?? ''} onChange={v => set({ source: v, type: '', base: '', sort: '', period: '' })}
       data={opt.sites.map(x => [x.id, x.label] as [string, string])} />}
     <form onSubmit={e => { e.preventDefault(); set({ q: typed.trim() }); }} className={s.search}>
-      <TextField size="xs" type="search" placeholder="Search models" aria-label="Search models" value={typed} onChange={v => { setTyped(v); if (!v) set({ q: '' }); }} />
+      <TextField size="xs" type="search" data-find="explore" placeholder="Search models" aria-label="Search models" value={typed} onChange={v => { setTyped(v); if (!v) set({ q: '' }); }} />
     </form>
     {site && pick(site.types, ask.type, v => set({ type: v }), 'Kind', 140)}
     {site && site.bases.length > 0 && <Dropdown size="xs" w={150} aria-label="Base model" searchable value={ask.base} onChange={v => set({ base: v ?? '' })}

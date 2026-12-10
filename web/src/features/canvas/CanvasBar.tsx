@@ -1,4 +1,5 @@
 // The canvas's toolbar, its menus, its tabs and its keys.
+import { useFind } from '../shell/find';
 import { K } from '../../api/keys';
 import { useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
@@ -140,6 +141,7 @@ export function Tools() {
   const canUndo = useCanvas(c => c.past.length > 0), canRedo = useCanvas(c => c.future.length > 0);
   const rf = useReactFlow();
   const at = (): [number, number] => { const p = rf.screenToFlowPosition(viewCenter()); return [p.x, p.y]; };
+  useFind('canvas', () => { const [x, y] = at(); addNodeAt({ x, y }); });  // Ctrl+F: the node search, where the view is
   const box = boxOf(rf);
   useEffect(() => { live.groupKey = () => groupNodes(targets(), box); drawn.box = box; return () => { live.groupKey = null; drawn.box = null; }; });
   return <>

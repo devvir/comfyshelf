@@ -3,6 +3,7 @@
 // Tools work on your things (models, workflows, prompts, the engine); settings (the gear) are taste, and don't
 // depend on what you have.
 import type { ComponentType } from 'react';
+import { useUi } from '../store/ui';
 
 export interface ToolDef {
   id: string;
@@ -14,6 +15,17 @@ export interface ToolDef {
   View: ComponentType;
   /** Something to look at: shown beside it, and on the Tools tab. Renders nothing when all is well. */
   Alert?: ComponentType;
+  /** What the Tools search looks through in it ("models"): its view narrows its list to useToolSearch(). None: no
+   * search in this tool. */
+  search?: string;
+}
+
+/** The Tools search as typed, and whether some words match it (every word typed, in any of them, any case). */
+export const useToolSearch = () => useUi(u => u.toolq.trim());
+export function matches(q: string, ...texts: (string | null | undefined)[]): boolean {
+  if (!q) return true;
+  const all = texts.filter(Boolean).join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).every(w => all.includes(w));
 }
 
 const found = import.meta.glob<{ tools: ToolDef[] }>('../features/*/tool.tsx', { eager: true });

@@ -3,6 +3,7 @@
 // shown. Whatever the settings (Tools > Enhance) say is only what the window starts with: the model, the sampling, each
 // step and the upscaling on top are all set here. Ctrl+click in the menu queues at once (Shift+click: at
 // the top), unless ComfyUI lacks something: then the window opens to say what, with links.
+import { num } from '../../lib/format';
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
@@ -77,6 +78,9 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
   const [upscale, setUpscale] = useState(false), [up, setUp] = useState<StepOpts | null>(() => t.upscale ? stepOpts(t.upscale) : null);
   const [seed, setSeed] = useState<number | string>(t.seed ?? ''), [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
   const n = options.find(o => o[0] === scope)?.[2] ?? 1;
+  // left as it is: each image's own, or, for one image, what that image has
+  const it = req.it, one = scope === 'one';
+  const own = (v: unknown) => one ? (v == null || v === '' ? "The image's own" : `The image's own: ${typeof v === 'number' ? num(v) : v}`) : OWN;
   const send = async (front: boolean) => {
     if (sending || blocked(t)) return;
     setSending(true); setError(null);
@@ -98,13 +102,13 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
         {t.missing.length > 0 && <FormRow full><MissingNotice items={t.missing} blocking={blocked(t)} /></FormRow>}
         {options.length > 1 && <FormRow full><ScopePicker value={scope} onChange={setScope} options={options} /></FormRow>}
         <FormRow label="Model">
-          <ComfySelect value={model} onChange={setModel} auto={OWN} data={t.models} aria-label="Model" />
+          <ComfySelect value={model} onChange={setModel} auto={own(it.model_alias || it.model)} data={t.models} aria-label="Model" />
           {model && withLoras(t) && <Hint>{withLoras(t)}</Hint>}
         </FormRow>
-        <FormRow label="Sampler"><ComfySelect value={sampling.sampler_name} onChange={v => setSampling({ ...sampling, sampler_name: v ?? '' })} auto={OWN} data={t.samplers} aria-label="Sampler" /></FormRow>
-        <FormRow label="Scheduler"><ComfySelect value={sampling.scheduler} onChange={v => setSampling({ ...sampling, scheduler: v ?? '' })} auto={OWN} data={t.schedulers} aria-label="Scheduler" /></FormRow>
-        <FormRow label="Steps"><NumberField kind="steps" value={sampling.steps} onChange={v => setSampling({ ...sampling, steps: v })} placeholder={OWN} aria-label="Steps" /></FormRow>
-        <FormRow label="CFG"><NumberField kind="cfg" value={sampling.cfg} onChange={v => setSampling({ ...sampling, cfg: v })} placeholder={OWN} aria-label="CFG" /></FormRow>
+        <FormRow label="Sampler"><ComfySelect value={sampling.sampler_name} onChange={v => setSampling({ ...sampling, sampler_name: v ?? '' })} auto={own(it.sampler)} data={t.samplers} aria-label="Sampler" /></FormRow>
+        <FormRow label="Scheduler"><ComfySelect value={sampling.scheduler} onChange={v => setSampling({ ...sampling, scheduler: v ?? '' })} auto={own(it.scheduler)} data={t.schedulers} aria-label="Scheduler" /></FormRow>
+        <FormRow label="Steps"><NumberField kind="steps" value={sampling.steps} onChange={v => setSampling({ ...sampling, steps: v })} placeholder={own(it.steps)} aria-label="Steps" /></FormRow>
+        <FormRow label="CFG"><NumberField kind="cfg" value={sampling.cfg} onChange={v => setSampling({ ...sampling, cfg: v })} placeholder={own(it.cfg)} aria-label="CFG" /></FormRow>
         {t.steps.map(st => <StepFields key={st.step} st={st} o={opts[st.step]} set={o => setOpts({ ...opts, [st.step]: o })} size={[t.size[0], t.size[1]]}
           prefix={t.steps.length > 1 ? `${st.label}: ` : ''} />)}
         {t.upscale && up && <>

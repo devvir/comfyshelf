@@ -1,6 +1,6 @@
 // Keys for the page (windows and menus handle their own). Gallery: arrows move between cards (Shift: select),
 // Ctrl+A selects every card shown, Enter opens the side panel, Space a new task, Delete deletes, 1-5 give stars; + − 0 zoom the side panel's
-// image; Esc closes the side panel, then clears the selection.
+// image; Esc closes the side panel, then clears the selection. Ctrl+F: the tab's own search (find.ts).
 import { known } from '../attributes/api';
 import { session, windowOpen } from '../../store/session';
 import { ui } from '../../store/ui';
@@ -10,6 +10,7 @@ import { layersOf } from '../../lib/stack';
 import { galleryItems } from '../gallery/useGallery';
 import { turnPage } from '../gallery/Toolbar';
 import { detailZoom } from '../detail/zoomRef';
+import { findInTab } from './find';
 
 const ARROWS: Record<string, 'left' | 'right' | 'up' | 'down'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable]');
@@ -29,6 +30,7 @@ export function stepLayer(dir: 1 | -1) {
 function onKey(e: KeyboardEvent) {
   const s = session();
   if (windowOpen() || menuOpen() || dropdownOpen()) return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && findInTab()) { e.preventDefault(); return; }  // even while typing elsewhere
   if (typing(e.target)) return;
   if (e.key === 'Escape') {
     if (s.detail) return closeDetail();

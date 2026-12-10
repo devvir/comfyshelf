@@ -1,5 +1,6 @@
 // The Prompts tab: alias groups (each one folder), inside their category when they have one
 // ("category/name"), to open and move their prompts; then the unnamed ones.
+import { matches, useToolSearch } from '../../app/tools';
 import { useState } from 'react';
 import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
@@ -27,7 +28,9 @@ function PromptTable({ rows, picked, setPicked, list }: { rows: PromptRow[]; pic
 }
 
 export function PromptsView() {
-  const { data: ps } = usePrompts();
+  const { data: every } = usePrompts();
+  const q = useToolSearch();
+  const ps = every && q ? every.filter(p => matches(q, p.alias, p.text, p.negative, p.note, p.hash)) : every;  // searched: the prompts that match, their groups open
   const open = useUi(u => u.openPromptGroups), set = useUi(u => u.set);
   const list = useAliasOptions();
   const [picked, setPicked] = useState(new Set<string>());
@@ -47,7 +50,8 @@ export function PromptsView() {
       <PromptTable rows={members} picked={picked} setPicked={setPicked} list={list} />
     </Accordion.Panel>
   </Accordion.Item>;
-  const acc = (children: React.ReactNode) => <Accordion value={open} onChange={v => set({ openPromptGroups: v })}>{children}</Accordion>;
+  const searched = q ? [...groups.keys(), ...[...cats.keys()].map(c => 'cat:' + c)] : null;
+  const acc = (children: React.ReactNode) => <Accordion value={searched ?? open} onChange={v => { if (!searched) set({ openPromptGroups: v }); }}>{children}</Accordion>;
   return <TabView tools={<>
     <Text size="sm"><b style={{ color: 'var(--cs-ink)' }}>{groups.size}</b> names, {ps.length - un.length} prompts in them{un.length > 0 && <>, <span className="acc">{un.length} unnamed</span></>}</Text>
     <span style={{ flex: 1 }} /><Text size="sm">{picked.size} selected</Text>

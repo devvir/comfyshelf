@@ -1,5 +1,6 @@
 // The Workflows tab: ComfyShelf's workflows per model family, what each needs that ComfyUI doesn't have
 // (download link, or pick which of your files it is), the optional LoRAs, and the families not installed.
+import { matches, useToolSearch } from '../../app/tools';
 import { Group, Paper, Text, Title } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useWorkflows } from '../../api/queries';
@@ -29,7 +30,9 @@ export function WorkflowsView() {
   const { data: o, error, refetch, isFetching } = useWorkflows();
   const key = (f: FamilyWorkflows) => f.label.replace(/[.\-_]/g, ' ');  // A-Z, numbers as numbers: Flux, Flux.2, Flux.2 Klein, Flux 3
   const az = (o?.families || []).slice().sort((a, b) => natural(key(a), key(b)));
-  const used = az.filter(f => f.models), unused = az.filter(f => !f.models);
+  const q = useToolSearch();  // searched: the families whose name, workflows or LoRAs match
+  const hit = (f: FamilyWorkflows) => matches(q, f.label, ...(f.workflows ?? []).map(w => w.name), ...(f.loras ?? []).map(l => l.label));
+  const used = az.filter(f => f.models && hit(f)), unused = az.filter(f => !f.models && hit(f));
   return <TabView tools={<>
     {o && (o.folder ? <Text size="sm">Workflows folder <Code>{o.folder}</Code></Text> : <span className="warn">The workflows folder was not found.</span>)}
     <span style={{ flex: 1 }} /><Button size="compact-sm" loading={isFetching} onClick={() => refetch()}>Reload</Button></>}>

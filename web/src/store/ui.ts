@@ -33,6 +33,7 @@ export interface UiState {
   modelsTab: 'denoisers' | 'loras' | 'others';
   tool: string;                                   // the Tools tab's tool
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
+  toolq: string;                                  // the Tools tab's search: the open tool's list narrowed to it
   stay: boolean;                                  // keys and the mouse stay in ComfyShelf (features/shell/stay.ts)
   set: (p: Partial<UiState>) => void;
 }
@@ -52,7 +53,7 @@ export const useUi = create<UiState>()(persist(set => ({
   side: 300, dw: 980, mw: 340, pvw: 300, dh: 50,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
   modelsTab: 'denoisers', tool: '',
-  qq: '', qgroup: '', qsort: '', qdesc: false,
+  qq: '', qgroup: '', qsort: '', qdesc: false, toolq: '',
   stay: true,
   set: p => set(p),
 }), {

@@ -517,6 +517,9 @@ Tools work on your own models, workflows, prompts and engine. Preferences are in
 | Image tools | Enhance, Auto enhance |
 | The engine | Node packs, Model downloads, ComfyUI (Start, Stop, Restart), Import |
 
+The search above the tools narrows the open tool's list: models, workflows, prompts, node packs, downloads, or the
+settings of Enhance and Auto enhance. Every word typed must appear. The search stays as you move between tools.
+
 The engine's tools share a bar. It shows the state of the build and its log, and has the Apply button.
 
 ## Access
@@ -596,6 +599,8 @@ this off for everyone: For everyone, Push services.
 While you work, the browser's own keys and gestures should not take you out of ComfyShelf. Settings > App and
 notifications, **Keep browser shortcuts inside ComfyShelf**, is on unless you turn it off. It is kept per browser.
 
+- **Ctrl+F** (Cmd+F on a Mac) goes to the open tab's own search: the gallery's search, the queue's filter, the canvas's
+  node search, Explore's search, or the Tools search. On the Start tab it is the browser's search.
 - **Back and forward** move between ComfyShelf's tabs: the browser's buttons, the mouse's side buttons and
   Alt+Left or Alt+Right. Back stops at the first tab you opened; only the browser's own Back button can still
   leave from there.

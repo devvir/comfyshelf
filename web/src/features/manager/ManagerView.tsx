@@ -1,6 +1,7 @@
 // The Manager tab: the engine's node packs (added, updated, removed, found in ComfyUI-Manager's list), models
 // (found and downloaded into your models folder), ComfyUI's release; changes are applied by rebuilding the engine.
 // Import brings in a ComfyUI install (models, images, workflows, inputs, node packs): the builder runs ./shelf import.
+import { matches, useToolSearch } from '../../app/tools';
 import { DownloadEnd } from '../downloads/DownloadEnd';
 import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
@@ -39,22 +40,24 @@ function Packs() {
   const [q, setQ] = useState('');
   const { data: found, error, isFetching } = usePackCatalog(q);
   const added = new Set(e?.pending.added ?? []);
+  const tq = useToolSearch();  // the Tools search narrows the packs in the engine; Find packs searches ComfyUI-Manager's list
+  const packs = e?.packs.filter(p => matches(tq, p.dir, p.url, p.notes.join(' '))), local = (e?.local ?? []).filter(d => matches(tq, d));
   return <>
     <SectionTitle apart extra={<Button size="xs" onClick={addPackByUrl}>Add by URL...</Button>}>In the engine</SectionTitle>
     <Table>
       <tbody>
-        {e?.packs.map(p => <tr key={p.url}>
+        {packs?.map(p => <tr key={p.url}>
           <td><Link href={p.url}>{p.dir}</Link>{p.notes.length > 0 && <Hint>{p.notes.join(' · ')}</Hint>}</td>
           <td><Code>{p.commit.slice(0, 10)}</Code></td>
-          <td>{added.has(p.url) ? <Tag tone="info">to apply</Tag> : p.loaded ? <Tag>loaded</Tag> : e.running.up ? <Tag title="No nodes loaded. See the build log.">not loaded</Tag> : null}</td>
+          <td>{added.has(p.url) ? <Tag tone="info">to apply</Tag> : p.loaded ? <Tag>loaded</Tag> : e?.running.up ? <Tag title="No nodes loaded. See the build log.">not loaded</Tag> : null}</td>
           <td className={s.actions}><Button size="xs" onClick={() => updatePack(p.url)}>Update</Button> <Button size="xs" tone="danger" onClick={() => removePack(p.url)}>Remove</Button></td>
         </tr>)}
-        {e && !e.packs.length && <tr><td className="muted">None</td></tr>}
+        {e && !packs?.length && <tr><td className="muted">{tq && e.packs.length ? 'No pack matches the search.' : 'None'}</td></tr>}
       </tbody>
     </Table>
-    {!!e?.local?.length && <>
+    {!!local.length && e && <>
       <SectionTitle>Yours (custom_nodes/)</SectionTitle>
-      <Table><tbody>{(e.local ?? []).map(d => <tr key={d}>
+      <Table><tbody>{local.map(d => <tr key={d}>
         <td>{d}</td>
         <td>{e.running.dirs.includes(d) ? <Tag>loaded</Tag> : <Tag tone="info">to apply</Tag>}</td>
       </tr>)}</tbody></Table>
@@ -87,7 +90,8 @@ function FromUrl({ opened, onClose }: { opened: boolean; onClose: () => void }) 
 
 function Models() {
   const [q, setQ] = useState(''), [byUrl, setByUrl] = useState(false);
-  const { data: dl } = useDownloads();
+  const { data: every } = useDownloads();
+  const tq = useToolSearch(), dl = every?.filter(d => matches(tq, d.filename, d.folder));  // the Tools search narrows the downloads
   return <>
     <SectionTitle apart extra={<Button size="xs" onClick={() => setByUrl(true)}>Download from URL...</Button>}>Downloads</SectionTitle>
     <Table>
@@ -98,7 +102,7 @@ function Models() {
             <Hint>{size(d.done)}{d.total ? ` of ${size(d.total)}` : ''}</Hint></> : d.state === 'done' ? <span className="ok">done</span> : <DownloadEnd d={d} />}</td>
           <td className={s.actions}>{(d.state === 'downloading' || d.state === 'queued') && <Button size="xs" onClick={() => cancelDownload(d.id)}>Cancel</Button>}</td>
         </tr>)}
-        {!dl?.length && <tr><td className="muted">None yet</td></tr>}
+        {!dl?.length && <tr><td className="muted">{tq && every?.length ? 'No download matches the search.' : 'None yet'}</td></tr>}
       </tbody>
     </Table>
     <SectionTitle>Find models</SectionTitle>

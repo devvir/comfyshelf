@@ -1,11 +1,12 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
+import { useFind } from '../shell/find';
 import { compareWith } from '../compare/CompareWindow';
 import { imageEntries } from '../attributes/Edit';
 import { useEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { narrowing } from '../attributes/api';
 import { useUi } from '../../store/ui';
-import { useSession } from '../../store/session';
+import { session, useSession } from '../../store/session';
 import { dragToComfy, imageUrl } from '../../lib/comfy';
 import { stacks } from '../../lib/stack';
 import { Body } from './Body';
@@ -96,6 +97,7 @@ function useSlow(on: boolean, ms = 120) {
 
 export function GalleryView() {
   const g = useGallery();
+  useFind('gallery', () => session().set({ filters: true }));  // Ctrl+F on a phone: the filters, where the search is
   const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => u.p.meta === 'trash');
   const filtered = useUi(u => narrowing(u) > 0);
   const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);

@@ -203,7 +203,7 @@ export function QueueView() {
         <span style={{ flex: 1 }} />
         {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
           onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />}
-        <TextField w={phone ? '100%' : 200} type="search" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
+        <TextField w={phone ? '100%' : 200} type="search" data-find="queue" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
         <ToolbarField label="Order" title="List order">
           <SortControl width={phone ? 88 : 100} value={u.qsort} options={SORTS.map(([value, label]) => ({ value, label }))} desc={u.qdesc} directionless={!u.qsort}
             onChange={v => { u.set({ qsort: v, qdesc: false }); setOffset(0); }} onDirection={d => { u.set({ qdesc: d }); setOffset(0); }} /></ToolbarField>

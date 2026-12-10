@@ -15,3 +15,5 @@
   .heading { display: none; }
   .item { width: auto; white-space: nowrap; padding: 6px 10px; font-size: 13px; }
 }
+
+.top { padding: 0 0 10px; }  /* above the sections: a search */

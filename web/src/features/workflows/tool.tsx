@@ -7,4 +7,4 @@ function Attention() {
   return useWorkflows().data?.families.some(f => f.attention) ? <Tip label="Needs attention"><span className="warn">⚠</span></Tip> : null;
 }
 
-export const tools: ToolDef[] = [{ id: 'workflows', label: 'Workflows', group: 'Your library', order: 20, View: WorkflowsView, Alert: Attention }];
+export const tools: ToolDef[] = [{ id: 'workflows', label: 'Workflows', group: 'Your library', order: 20, View: WorkflowsView, Alert: Attention, search: 'workflows' }];

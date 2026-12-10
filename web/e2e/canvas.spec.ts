@@ -32,6 +32,14 @@ const JOB = {
   '9': { class_type: 'SaveImage', inputs: { filename_prefix: 'canvas', images: ['8', 0] } },
 };
 
+test('Ctrl+F on the canvas opens the node search', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.keyboard.press('Control+f');
+  await expect(page.getByPlaceholder('Search nodes')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByPlaceholder('Search nodes')).toHaveCount(0);
+});
+
 test('an image opens in the canvas; a node is added and the workflow saved', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
   await page.getByRole('menu').getByText('Open in canvas').click();

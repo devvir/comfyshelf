@@ -1,5 +1,6 @@
 // The settings window (the gear): a page per part of the app, its settings under headings. A change is saved
 // and applies at once.
+import { matches, useToolSearch } from '../../app/tools';
 import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { client, errorText, ok } from '../../api/client';
@@ -10,7 +11,7 @@ import { useAccess } from '../access/AccessGate';
 import { SETTINGS_PAGES } from '../../app/settingsPages';
 import { kindOf, local, shown } from './kinds';
 import {
-  ask, AutoButton, Dialog, TabView, FormRow, FormSection, Hint, SidebarLayout, usePhone, type IconName,
+  ask, AutoButton, Dialog, TabView, FormRow, FormSection, Hint, SidebarLayout, Text, usePhone, type IconName,
 } from '../../ui';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -73,8 +74,10 @@ function Page({ prefs, all }: { prefs: Pref[]; all: Pref[] }) {
 /** A page of settings shown by a tool (place="tools" in prefs.py): Enhance, Auto enhance. */
 export function PrefsPage({ group }: { group: string }) {
   const { data } = usePrefs();
-  const prefs = data?.filter(p => p.group === group) ?? [];
-  return <TabView tools={<Hint>Changes are saved immediately</Hint>}>{prefs.length > 0 && <Page prefs={prefs} all={data!} />}</TabView>;
+  const q = useToolSearch();  // the Tools search narrows the settings shown
+  const prefs = data?.filter(p => p.group === group && matches(q, p.label, p.section, p.hint)) ?? [];
+  return <TabView tools={<Hint>Changes are saved immediately</Hint>}>
+    {prefs.length > 0 ? <Page prefs={prefs} all={data!} /> : q && data ? <Text c="dimmed">No setting matches the search.</Text> : null}</TabView>;
 }
 
 export function Settings() {

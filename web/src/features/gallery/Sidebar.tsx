@@ -14,7 +14,7 @@ function Search() {
   const [v, setV] = useState(q);
   useEffect(() => setV(q), [q]);
   const apply = useDebouncedCallback((x: string) => set({ q: x.trim() }), 300);
-  return <TextField placeholder="Search prompt, path or #hash" value={v} onChange={x => { setV(x); apply(x); }} />;
+  return <TextField data-find="gallery" placeholder="Search prompt, path or #hash" value={v} onChange={x => { setV(x); apply(x); }} />;
 }
 
 export function Sidebar() {
