@@ -203,3 +203,21 @@ test('a download a site refuses without a key: where to make one, where it goes,
     await request.put('/api/prefs', { data: { key: 'comfy.tokens.civitai', value: null } });
   }
 });
+
+test('Explore keeps its search, filters and results when another tab is visited', async ({ page }) => {
+  await page.getByLabel('Search models').fill('street');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTitle('Street Realism XL')).toBeVisible();
+  await expect(page.getByTitle('Cafe Style')).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Base model' }).click();
+  await page.getByRole('option', { name: 'SDXL 1.0', exact: true }).click();
+  await page.getByRole('tab', { name: 'Gallery' }).click();
+  await page.getByRole('tab', { name: 'Explore' }).click();
+  await expect(page.getByLabel('Search models')).toHaveValue('street');
+  await expect(page.getByRole('combobox', { name: 'Base model' })).toHaveValue('SDXL 1.0');
+  await expect(page.getByTitle('Street Realism XL')).toBeVisible();
+  await expect(page.getByTitle('Cafe Style')).toHaveCount(0);
+  await page.reload();   // the search and filters are kept across visits too
+  await page.getByRole('tab', { name: 'Explore' }).click();
+  await expect(page.getByLabel('Search models')).toHaveValue('street');
+});

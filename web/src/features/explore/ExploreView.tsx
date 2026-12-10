@@ -6,7 +6,7 @@ import { errorText } from '../../api/client';
 import { ask as confirm, Button, Dropdown, Notice, Segmented, Tag, TextField, Toggle, ToolbarField, toast, usePhone } from '../../ui';
 import { TabView } from '../../ui/templates';
 import { queryClient } from '../../api/queries';
-import { count, identify, saveNsfw, savedNsfw, useDownloads, useIdentify, useModels, useOptions, type Ask, type Card } from './api';
+import { count, identify, saveNsfw, useDownloads, useExploreState, useIdentify, useModels, useOptions, type Ask, type Card } from './api';
 import { Downloads } from './Downloads';
 import { ModelDialog } from './ModelDialog';
 import s from './Explore.module.css';
@@ -57,11 +57,14 @@ function MoreButton({ more, busy }: { more: () => void; busy: boolean }) {
 export function ExploreView() {
   const { data: opt, error: optError } = useOptions();
   const phone = usePhone();
-  const [ask, setAsk] = useState<Ask>({ source: '', q: '', type: '', base: '', sort: '', period: '', nsfw: savedNsfw() });
-  const [typed, setTyped] = useState('');
-  const [open, setOpen] = useState<Card | null>(null);
+  // kept while the app is open (and the search and filters across visits): another tab and back finds it all as it was
+  const { ask, typed, open } = useExploreState(), keep = useExploreState(x => x.set);
+  const setAsk = (f: (a: Ask) => Ask) => keep({ ask: f(useExploreState.getState().ask) });
+  const setTyped = (v: string) => keep({ typed: v }), setOpen = (c: Card | null) => keep({ open: c });
   const site = opt?.sites.find(x => x.id === ask.source) ?? opt?.sites[0];
-  useEffect(() => { if (opt && !ask.source && opt.sites[0]) setAsk(a => ({ ...a, source: opt.sites[0].id })); }, [opt, ask.source]);
+  useEffect(() => {  // the first site, at first, or when the one kept is no longer offered (its filters with it)
+    if (opt?.sites[0] && !opt.sites.some(x => x.id === ask.source)) keep({ ask: { ...useExploreState.getState().ask, source: opt.sites[0].id, type: '', base: '', sort: '', period: '' } });
+  }, [opt, ask.source, keep]);
   const nsfw = !!opt?.adult && ask.nsfw;  // the switch counts only where the setting allows it
   const models = useModels({ ...ask, nsfw }, !!ask.source);
   const downloads = useDownloads(!!opt?.can_download);
@@ -70,7 +73,7 @@ export function ExploreView() {
   const pick = (data: { value: string; label: string }[], value: string, onChange: (v: string) => void, label: string, w = 150) =>
     data.length > 0 && <Dropdown size="xs" w={w} aria-label={label} value={value || data[0].value} onChange={v => onChange(v ?? '')} data={data} />;
   if (optError) return <TabView tools={<Text size="sm">Explore</Text>}><Notice>{errorText(optError)}</Notice></TabView>;
-  return <TabView tools={<>
+  return <TabView keep="explore" tools={<>
     {opt && opt.sites.length > 1 && <Segmented size={phone ? 'xs' : 'sm'} value={site?.id ?? ''} onChange={v => set({ source: v, type: '', base: '', sort: '', period: '' })}
       data={opt.sites.map(x => [x.id, x.label] as [string, string])} />}
     <form onSubmit={e => { e.preventDefault(); set({ q: typed.trim() }); }} className={s.search}>

@@ -1,3 +1,5 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 // The Explorer's data: the sites and their filters, a page of models, a model, examples, downloads.
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
@@ -19,7 +21,7 @@ export const useOptions = () => useQuery({ queryKey: ['explore-options'], queryF
 
 /** Pages of models for what is asked, one after the other (each says where the next is). */
 export const useModels = (ask: Ask, on: boolean) => useInfiniteQuery({
-  queryKey: ['explore-models', ask], enabled: on, staleTime: 120_000, retry: false,
+  queryKey: ['explore-models', ask], enabled: on, staleTime: 600_000, gcTime: 3_600_000, retry: false,  // kept a while: back from another tab, the same pages
   initialPageParam: '',
   queryFn: ({ pageParam }) => ok(client.GET('/api/explore/models', { params: { query: { ...ask, after: pageParam } } })),
   getNextPageParam: last => last.next || undefined,
@@ -117,3 +119,9 @@ export async function openInCanvas(p: Picture, v: Version): Promise<boolean> {
     return true;
   } catch (e) { toastError(e); return false; }
 }
+
+/** What Explore shows, kept while the app is open: going to another tab and back finds the same search, filters
+ * and open model. The search and filters are kept across visits too. */
+export const useExploreState = create<{ ask: Ask; typed: string; open: Card | null; set: (p: Partial<{ ask: Ask; typed: string; open: Card | null }>) => void }>()(
+  persist(set => ({ ask: { source: '', q: '', type: '', base: '', sort: '', period: '', nsfw: savedNsfw() }, typed: '', open: null, set: p => set(p) }),
+    { name: 'comfyshelf-explore', partialize: ({ ask, typed }) => ({ ask, typed }) }));
