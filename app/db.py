@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS scores (    -- automatic scores, by content (see scor
   at        REAL
 );
 CREATE INDEX IF NOT EXISTS ix_scores_aes ON scores(model, aesthetic, sha256);  -- star filters: without reading the embeddings
+CREATE INDEX IF NOT EXISTS ix_scores_at ON scores(at);  -- what was scored lately, for the pages (background/scored.py)
 
 CREATE TABLE IF NOT EXISTS notes (     -- a few words of your own about a model, LoRA, VAE, text encoder or prompt: each user's own
   kind TEXT NOT NULL,                  -- model | lora | vae | text_encoder | prompt
@@ -574,10 +575,20 @@ def _m23_captions_on_cards(c: sqlite3.Connection) -> None:
             c.execute("UPDATE attribute_show SET show = ? WHERE user = ? AND attr = ?", (json.dumps({**s, "card": True}), user, attr))
 
 
+def _m24_indexes(c: sqlite3.Connection) -> None:
+    """Two indexes added to the schema after databases were made with it: an image deleted for good finds its
+    moves, and the pages hear of new scores, without reading a whole table."""
+    have = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if "moves" in have:
+        c.execute("CREATE INDEX IF NOT EXISTS ix_moves_image ON moves(image_id)")
+    if "scores" in have:
+        c.execute("CREATE INDEX IF NOT EXISTS ix_scores_at ON scores(at)")
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
               _m13_collections, _m14_attribute_off, _m15_notifications,
-              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state, _m22_whose_job, _m23_captions_on_cards]
+              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state, _m22_whose_job, _m23_captions_on_cards, _m24_indexes]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

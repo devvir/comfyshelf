@@ -156,6 +156,12 @@ The app also keeps a few of its own, such as when an image was generated.
   | Matrix, group | A row or column of the Matrix, and a field to group or stack by |
   | Cards | Shown on the gallery's cards |
 
+  Every place an attribute can work in is a choice, even when it starts off. A card's caption shows the prompt,
+  model, LoRAs, seed, steps, CFG, sampler and scheduler at first. Dimensions and LoRA strength can be added, and
+  any of them taken away. Dimensions and LoRA strength can also be gallery filters. Dimensions lists the ten most
+  used sizes and finds the others by searching. LoRA strength takes values and ranges, such as `0.2` or `0-0.3`,
+  and shows the images with a LoRA at one of those strengths.
+
   The side panel shows every attribute. The Auto enhance filter cannot be moved or hidden. It appears last among the
   filters once Auto enhance has decided on at least one image.
 

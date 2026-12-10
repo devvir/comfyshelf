@@ -2060,3 +2060,33 @@ def test_dimensions_and_lora_strength_narrow_the_gallery():
         assert c.get("/api/images", params={"lstr": "strong"}).status_code == 400
         a = {x["id"]: x for x in c.get("/api/attributes").json()["attributes"]}
         assert a["dims"]["filter"] and a["lora_strength"]["filter"] and a["lora_strength"]["params"][0]["name"] == "lstr"
+
+
+def test_new_scores_reach_the_pages_of_the_images_space():
+    """The scorer writes in its own process: the server notices new scores and says which images changed, so an
+    open gallery shows the predicted stars without being reloaded."""
+    from app import events
+    from app.background import scored
+    import app.web as web
+    with TestClient(web.app):
+        heard: list = []
+        listen = events.on("image.changed")(lambda e: heard.append(e))
+        try:
+            prefs.put("gallery.scores.on", True)
+            scored._since["at"] = None
+            scored._tell()  # the first look: from now on
+            con = db.connect()
+            img = con.execute("SELECT id, sha256, profile FROM images WHERE missing = 0 LIMIT 1").fetchone()
+            con.execute("DELETE FROM scores WHERE sha256 = ?", (img["sha256"],))
+            con.execute("INSERT INTO scores (sha256, model, aesthetic, match, emb, at) VALUES (?, 'x', 6.0, NULL, NULL, ?)", (img["sha256"], time.time() + 1))
+            con.commit()
+            scored._tell()
+            events.drain()
+            said = [e for e in heard if e.data.get("what") == "stars"]
+            assert said and img["id"] in said[0].data["ids"] and said[0].profile == img["profile"]
+            heard.clear(); scored._tell(); events.drain()
+            assert not heard  # said once
+        finally:
+            events._listeners["image.changed"].remove(listen)
+            prefs.put("gallery.scores.on", False)
+            db.connect().execute("DELETE FROM scores WHERE model = 'x'"); db.connect().commit()
