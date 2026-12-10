@@ -3,7 +3,7 @@
 import { K } from '../../api/keys';
 import { compareWith } from '../compare/CompareWindow';
 import { client, ok } from '../../api/client';
-import { queryClient, refresh } from '../../api/queries';
+import { lookOnly, queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { num, shortHash, stars } from '../../lib/format';
@@ -170,6 +170,7 @@ const only = (f: Filters) => () => setFilters({ ...ui().f, ...f });
 export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
   const all = picked, sel = picked.filter(c => !c.making);  // New task takes an image being made too (its job); the rest act on files
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
+  const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
     const enhance = (kind: 'all' | 'face' | 'hands' | 'people' | 'textures' | 'upscale', label: string, title?: string) => ({
@@ -177,11 +178,12 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
       run: (ev: MenuEvent) => session().set({ enhance: { kind, it, sel, now: ev.shiftKey ? 'top' : ev.ctrlKey || ev.metaKey ? 'end' : null } }),
     });
     const forAll = all.length > 1 && all.includes(it);
-    E.push({ label: forAll ? `New task for ${all.length} images...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
+    if (!look) E.push({ label: forAll ? `New task for ${all.length} images...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
       { label: many ? `Enhance ${n} images` : 'Enhance', sub: [
         enhance('face', 'Face...'), enhance('hands', 'Hands...'), enhance('people', 'People...'), enhance('textures', 'Textures...'), enhance('upscale', 'Upscale...'), '-',
         enhance('all', 'Everything...')] },
-      '-',
+      '-');
+    E.push(
       { label: 'Show only', sub: [
         ...(cat ? [{ label: `Category “${cat}”`, run: only({ prompt: ['cat:' + cat] }) }] : []),
         ...(it.prompt_alias ? [{ label: `Prompt group “${it.prompt_alias}”`, run: only({ prompt: ['alias:' + it.prompt_alias] }) }] : []),
@@ -201,7 +203,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
   const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
   E.push(other ? { label: 'Compare these 2', run: () => compareWith(it, other) }
     : { label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) }, '-');
-  E.push(...imageEntries(many ? sel : [it]), '-');
+  if (!look) E.push(...imageEntries(many ? sel : [it]), '-');
   E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
     ...(it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },

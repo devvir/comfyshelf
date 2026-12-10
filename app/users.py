@@ -112,15 +112,19 @@ def acting(c: sqlite3.Connection, profile: int):
         who.reset(token)
 
 
-def own_jobs(c: sqlite3.Connection, ids: list[str]) -> list[str]:
-    """These job ids, as far as the request may touch them: root every one, others the jobs of the space they are in."""
+def own_jobs(c: sqlite3.Connection, ids: list[str], change: bool = False) -> list[str]:
+    """These job ids, as far as the request may touch them: root every one, others the jobs of the space they are in.
+    change: to give them something (stars, a name, an attribute). Root gives nothing to a job of another user's own
+    space: there root looks and cancels, as with images."""
     w = who.get()
-    if not w or w.root or not ids:
+    if not w or not ids or (w.root and not change):
         return list(ids)
+    mine = "q.profile = ?" if not w.root else "(p.owner IS NULL OR p.owner = ?)"
     out: list[str] = []
     for i in range(0, len(ids), 900):
         chunk = ids[i:i + 900]
-        have = {r[0] for r in c.execute(f"SELECT id FROM queue WHERE profile = ? AND id IN ({','.join('?' * len(chunk))})", [w.profile["id"], *chunk])}
+        have = {r[0] for r in c.execute(f"SELECT q.id FROM queue q JOIN profiles p ON p.id = q.profile WHERE {mine} AND q.id IN ({','.join('?' * len(chunk))})",
+                                        [w.user["id"] if w.root else w.profile["id"], *chunk])}
         out += [x for x in chunk if x in have]
     return out
 

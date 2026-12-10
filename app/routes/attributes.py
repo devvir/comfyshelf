@@ -82,7 +82,7 @@ class ValuesIn(BaseModel):
     inherit: bool = False       # images: their override removed, their prompt's again
 
 
-@router.put("/api/attributes/{id}/values", response_model=S.Ok)
+@router.put("/api/attributes/{id}/values", response_model=S.Ok, dependencies=[may.adds])
 def set_values(id: str, body: ValuesIn):
     """An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the
     prompt is given to the jobs' prompts, and a value a job carried of its own is dropped: what is set is what its
@@ -96,7 +96,7 @@ def set_values(id: str, body: ValuesIn):
     if body.prompts and not a.on_prompt:
         raise HTTPException(400, f"{a.label} is given to images, not to prompts.")
     c = db.connect()
-    jobs = _jobs_here(body.jobs) if body.jobs else []
+    jobs = _jobs_here(body.jobs, change=True) if body.jobs else []
     if jobs and a.on_prompt:
         a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": jobs}, body.value, False)
         jobqueue.give(c, jobs, a.id, None)

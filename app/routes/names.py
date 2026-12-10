@@ -51,7 +51,7 @@ def prompts():
              "note": notes.get(("prompt", r["hash"]), "")} for r in rows]
 
 
-@router.put("/api/prompts/{h}", response_model=S.PromptAlias)
+@router.put("/api/prompts/{h}", response_model=S.PromptAlias, dependencies=[may.adds])
 def set_prompt_alias(h: str, body: AliasIn):
     c = db.connect()
     alias = _clean(body.alias)
@@ -63,7 +63,7 @@ def set_prompt_alias(h: str, body: AliasIn):
     return {"hash": h, "alias": alias}
 
 
-@router.put("/api/prompts", response_model=S.PromptsNamed)
+@router.put("/api/prompts", response_model=S.PromptsNamed, dependencies=[may.adds])
 def set_prompt_alias_bulk(body: BulkAliasIn):
     """Give several prompts one alias, so they share a folder (their file names keep their own hashes)."""
     c = db.connect()
@@ -79,7 +79,7 @@ class CategoryIn(BaseModel):
     new: str = ""  # nothing: the names lose their category (its main name, its alias)
 
 
-@router.put("/api/prompt-categories", response_model=S.CategoryRenamed)
+@router.put("/api/prompt-categories", response_model=S.CategoryRenamed, dependencies=[may.adds])
 def rename_category(body: CategoryIn):
     """Every alias in a category at once: "old/name" -> "new/name", "old" -> "new"."""
     c = db.connect()
@@ -105,7 +105,7 @@ def get_aliases():
     return [{"kind": k, "name": n, "alias": al.get((k, n), "")} for k, n in sorted(names, key=lambda kn: (kn[0], kn[1].casefold()))]
 
 
-@router.put("/api/aliases", response_model=S.Ok, dependencies=[may.member])
+@router.put("/api/aliases", response_model=S.Ok, dependencies=[may.adds, may.member])
 def set_alias(body: ModelAliasIn):
     if body.kind not in ("model", "lora", "vae", "text_encoder"):
         raise HTTPException(400, "kind must be model, lora, vae or text_encoder")
@@ -113,7 +113,7 @@ def set_alias(body: ModelAliasIn):
     return {"ok": True}
 
 
-@router.put("/api/notes", response_model=S.Note, dependencies=[may.member])
+@router.put("/api/notes", response_model=S.Note, dependencies=[may.adds, may.member])
 def set_note(body: NoteIn):
     if body.kind not in ("model", "lora", "vae", "text_encoder", "prompt"):
         raise HTTPException(400, "kind must be model, lora, vae, text_encoder or prompt")

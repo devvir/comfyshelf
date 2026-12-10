@@ -35,9 +35,10 @@ def _run(fn):
         raise HTTPException(502, str(e))
 
 
-def _own(ids: list[str]) -> list[str]:
-    """These job ids, as far as they are in the request's space (root: all of them)."""
-    return users.own_jobs(db.connect(), ids)
+def _own(ids: list[str], change: bool = False) -> list[str]:
+    """These job ids, as far as they are in the request's space (root: all of them; to change them, not those of
+    another user's own space)."""
+    return users.own_jobs(db.connect(), ids, change)
 
 
 def _root_only() -> None:
@@ -108,7 +109,7 @@ class RateJobsIn(BaseModel):
 def rate_jobs(body: RateJobsIn):
     """Your stars for the images jobs will make, given as each arrives (an image being made can be rated already)."""
     from ..attributes import storage
-    c, ids = db.connect(), _own(body.ids)
+    c, ids = db.connect(), _own(body.ids, change=True)
     for pid in ids:
         row = c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone()
         iid = jobqueue.image_of(c, row) if row else None
@@ -125,7 +126,7 @@ def rate_jobs(body: RateJobsIn):
 
 @router.post("/api/queue/name", response_model=S.Named)
 def name_prompts(body: NameIn):
-    r = _run(lambda: queue.name_prompts(db.connect(), _own(body.ids), body.alias))
+    r = _run(lambda: queue.name_prompts(db.connect(), _own(body.ids, change=True), body.alias))
     if not r["prompts"]:
         raise HTTPException(400, "These jobs have no prompt to name.")
     return r

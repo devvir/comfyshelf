@@ -108,3 +108,6 @@ export const refresh = {
   workflows: () => inv(K.workflows, K.genTemplate),
   models: () => inv(K.models, K.facets, K.images),
 };
+
+/** Root in another user's own space: looking and deleting only (the server refuses the rest; menus leave it out). */
+export const lookOnly = () => queryClient.getQueryData<{ can_add?: boolean }>(['access'])?.can_add === false;

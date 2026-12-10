@@ -150,7 +150,7 @@ class RateIn(BaseModel):
     stars: int = Field(ge=0, le=5)  # 0: no rating
 
 
-@router.post("/api/images/rate", response_model=S.Rated)
+@router.post("/api/images/rate", response_model=S.Rated, dependencies=[may.adds])
 def rate_images(body: RateIn):
     c = db.connect()
     ids = own_ids(c, body.ids)

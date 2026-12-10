@@ -196,7 +196,7 @@ def gen_common(body: GenIn):
     return _errors(lambda: generate.common(db.connect(), _seen(db.connect(), body), context.comfy_client, context.shelf))
 
 
-@router.post("/api/gen/submit", response_model=S.GenResult)
+@router.post("/api/gen/submit", response_model=S.GenResult, dependencies=[may.adds])
 def gen_submit(body: GenIn):
     def run():
         c = db.connect()
@@ -236,7 +236,7 @@ def enhance_info(kind: str, image: int):
     return _errors(run)
 
 
-@router.post("/api/enhance", response_model=S.EnhanceResult)
+@router.post("/api/enhance", response_model=S.EnhanceResult, dependencies=[may.adds])
 def enhance_submit(body: EnhanceIn):
     def run():
         c = db.connect()

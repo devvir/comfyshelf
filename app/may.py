@@ -8,6 +8,9 @@ a route that asks for more adds it:
 anyone: whoever is signed in, the guest too (signing in itself is the middleware's, app/web.py).
 member: a user with a name: not the guest.
 root:   the owner: what is the machine's, or everyone's.
+adds:   beside one of those, on a route that changes what a space holds (stars, labels, names, new jobs, uploads).
+        In another user's own space root looks and deletes (the machine and what is on it are root's to answer
+        for), and changes nothing else.
 
 tests/test_web.py walks every route and fails on one that says nothing. What a user may see inside a route
 (their space's images and jobs) is the route's own to check (users.py: sees_job, profile_id, can_add)."""
@@ -34,7 +37,14 @@ async def _root() -> None:
         raise HTTPException(403, "Only root can do this.")
 
 
+async def _adds() -> None:
+    w = users.current()
+    if w and not w.can_add:
+        raise HTTPException(403, f"This space belongs to {w.profile['name']}. Root can look at its images and delete them, and change nothing else in it.")
+
+
 anyone, member, root = Depends(_anyone), Depends(_member), Depends(_root)
+adds = Depends(_adds)  # beside one of the three: the route changes what is in the space (not root in another user's own)
 LEVELS = {_anyone: "anyone", _member: "member", _root: "root"}
 ORDER = ["anyone", "member", "root"]
 

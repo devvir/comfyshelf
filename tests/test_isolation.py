@@ -258,3 +258,36 @@ def test_only_the_engines_page_reads_across(world):
     assert allowed(f"http://testserver:{port}") == f"http://testserver:{port}"
     assert allowed(f"http://testserver:{port + 1}") is None and allowed("http://testserver") is None
     assert allowed(f"http://evil.example:{port}") is None and allowed("null") is None
+
+
+def test_root_looks_and_deletes_in_another_users_own_space_and_changes_nothing_else(world):
+    """In alice's own space root sees her images and may delete them (the machine and what is on it are root's to
+    answer for). Root rates, labels, names, uploads and queues nothing there. In root's own space all of it works."""
+    root, alice = world["root"], world["alice"]
+    spaces = {p["name"]: p["id"] for p in root.get("/api/access").json()["profiles"]}
+    assert root.put("/api/access/profile", json={"id": spaces["alice"]}).status_code == 200
+    try:
+        assert not root.get("/api/access").json()["can_add"]
+        it = root.get("/api/images", params={"limit": 5}).json()["items"][0]
+        assert it["id"] == world["img"]["alice"]["id"]  # looking works
+        refused = [root.post("/api/images/rate", json={"ids": [it["id"]], "stars": 2}),
+                   root.put("/api/labels", json={"images": [it["id"]], "collection": "root-was-here"}),
+                   root.put("/api/attributes/tags/values", json={"images": [it["id"]], "value": ["x"]}),
+                   root.put(f"/api/prompts/{it['prompt_hash']}", json={"alias": "named by root"}),
+                   root.post("/api/canvas/upload", params={"name": "r.png"}, content=b"x", headers={"content-type": "image/png"}),
+                   root.post("/api/auto/run", json={"ids": [it["id"]]})]
+        assert [r.status_code for r in refused] == [403] * len(refused), [r.status_code for r in refused]
+        assert "delete" in refused[0].json()["detail"]
+        seen = alice.get("/api/images", params={"limit": 5}).json()["items"][0]
+        assert not seen["stars"] and seen["id"] == it["id"]  # nothing of it reached her image
+        # deleting is root's to do: to the trash, back, and (below, in the trash) for good
+        v = it["sha256"][:12] if "sha256" in it else it["v"]
+        assert root.post("/api/images/delete", json={"items": [{"id": it["id"], "v": v}]}).json()["trashed"] == 1
+        assert alice.get("/api/images").json()["total"] == 0
+        assert root.post("/api/images/restore", json={"ids": [it["id"]]}).status_code == 200
+        assert alice.get("/api/images").json()["total"] == 1
+    finally:
+        assert root.put("/api/access/profile", json={"id": spaces["root"]}).status_code == 200
+    mine = world["img"]["root"]
+    assert root.post("/api/images/rate", json={"ids": [mine["id"]], "stars": 3}).status_code == 200
+    assert root.post("/api/images/rate", json={"ids": [mine["id"]], "stars": 0}).status_code == 200

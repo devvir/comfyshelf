@@ -14,7 +14,7 @@ label, a job or a preview that belongs to a space they have no access to.
 
 | Who | Spaces | Can |
 | --- | --- | --- |
-| root | every space | create users and shared spaces, link them, look into any space; add to its own and to shared spaces, not to another user's own |
+| root | every space | create users and shared spaces, link them; everything in its own and in shared spaces; in another user's own space, look and delete only |
 | user | their own, plus the shared spaces root gave them | work in those spaces, switch between them |
 | guest | the guest's own | work there within limits, only when the reach is Everywhere and root allows it |
 
@@ -56,8 +56,6 @@ This is not privacy from the owner. Root has the server and the files; the app s
 
 1. **Enhance and Auto enhance use the system's settings** in every space. This is intended for now: the minimums
    and the steps are root's choice. A user cannot have Enhance defaults of their own.
-2. **Root in another user's own space** cannot generate there, but can still rate, label, upload and move to the
-   trash. Whether root should be limited to looking is an open question below.
 
 ## Open questions
 
@@ -77,10 +75,9 @@ This is not privacy from the owner. Root has the server and the files; the app s
   space that root empties.
 
 **Root.**
-- Root looks into another user's own space but cannot generate in it. Should rating, labelling, uploading and
-  the trash be refused there too? Should the page mark that state more strongly
-  than "(look only)" in the header? Should the user be able to see that root looked? (Decided for now: no; the
-  owner has the files anyway.)
+- Decided: in another user's own space root looks and deletes, and changes nothing else. Root answers for what
+  is stored on the machine, so deletion stays. In shared spaces root does everything a member does.
+- Should the user be able to see that root looked? Decided for now: no. The owner has the files anyway.
 
 **Guest.**
 - Content control: the guest is anonymous. Ideas: a prompt filter (blocked words), SFW-only models and LoRAs,

@@ -608,7 +608,9 @@ user.
 **Shared spaces.** Add a shared space and give it to any users. Those users all see the same images there.
 
 **Switching.** A user with more than one space switches between them from the header. Root can switch to any
-space. In another user's own space root can look but cannot generate.
+space. In another user's own space root can look at the images and delete them, and can change nothing else: no
+stars, labels, names, uploads or new jobs. Root keeps deletion because root answers for what is stored on the
+machine.
 
 **The guest** (Settings > Access, root) exists only while the reach is Everywhere. Anyone who opens the page can
 continue as guest without a password. The guest has a space of its own and two limits, both settings: how many

@@ -26,7 +26,7 @@ function Space() {
     { label: 'Sign out', run: async () => { await ok(client.POST('/api/access/sign-out')); await queryClient.invalidateQueries(); } },
   ];
   return <button type="button" className={s.space} aria-label={several ? 'Switch space' : 'Signed in'} title={several ? 'Switch space' : 'Signed in'} onClick={e => showMenuAt(e.currentTarget, entries)}>
-    <span className={s.who}>{data.user.name}</span>{several && <span className={s.in}> · {data.profile?.name}{data.profile && !data.can_add ? ' (view only)' : ''}</span>} ▾
+    <span className={s.who}>{data.user.name}</span>{several && <span className={s.in}> · {data.profile?.name}{data.profile && !data.can_add ? ' (view and delete)' : ''}</span>} ▾
   </button>;
 }
 

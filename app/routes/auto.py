@@ -24,7 +24,7 @@ def preview():
     return auto.preview(db.connect())
 
 
-@router.post("/api/auto/run", response_model=S.AutoSent)
+@router.post("/api/auto/run", response_model=S.AutoSent, dependencies=[may.adds])
 def run(body: IdsIn):
     """Queue these images' automatic enhancement now, whatever was decided."""
     try:

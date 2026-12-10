@@ -25,7 +25,7 @@ class LabelsIn(BaseModel):
     inherit: list[str] = []     # images: "collection", "tags": back to their prompt's
 
 
-@router.put("/api/labels", response_model=S.Ok)
+@router.put("/api/labels", response_model=S.Ok, dependencies=[may.adds])
 def set_labels(body: LabelsIn):
     """Set what's given (a field left out stays as it is)."""
     given = body.model_fields_set

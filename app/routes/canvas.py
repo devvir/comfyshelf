@@ -173,7 +173,7 @@ class RunIn(BaseModel):
     outputs: list[str] = []   # run only these output nodes (and what they need): the selected ones
 
 
-@router.post("/api/canvas/run", response_model=S.CanvasStarted)
+@router.post("/api/canvas/run", response_model=S.CanvasStarted, dependencies=[may.adds])
 def run(body: RunIn):
     """The workflow as a job on the engine: converted as ComfyUI's page would, checked, then queued (the
     workflow saved in the images it makes)."""
@@ -276,7 +276,7 @@ def _filed(subfolder: str, filename: str) -> FileResponse:
     return FileResponse(_file(r["image_id"])[0], headers={"Cache-Control": "max-age=3600"})
 
 
-@router.post("/api/canvas/upload", response_model=S.CanvasUploaded)
+@router.post("/api/canvas/upload", response_model=S.CanvasUploaded, dependencies=[may.adds])
 async def upload(request: Request, name: str):
     """A file (the request's body) into the engine's input folder, for a node that loads one; a name taken
     by another file gets a new one."""
