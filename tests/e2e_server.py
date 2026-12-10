@@ -267,12 +267,13 @@ def main(port: int) -> None:
     db.set_setting(db.connect(), "import_offered", "1")  # answered (start.spec.ts offers it again)
     db.connect().commit()
     kept = {t: [tuple(r) for r in db.connect().execute(f"SELECT * FROM {t}")] for t in ("settings", "attribute_values", "attribute_defs", "attribute_show", "attribute_modules", "attribute_off")}
+    models_at_start = {p for p in (TMP / "models").rglob("*") if p.is_file()}
 
     def reset():
         """The server as each test expects to find it, whatever the test before left behind (a failed test tidies
-        nothing): the stand-in engine holding an empty queue, no jobs, the settings, labels and attributes of the start, and
-        no image made since."""
-        from app import jobqueue, queue as queue_view
+        nothing): the stand-in engine holding an empty queue, no jobs, the settings, labels and attributes of the start, the
+        models folder as it was, and no image made since."""
+        from app import explore, jobqueue, manager, queue as queue_view
         with fc.lock:
             fc.pending.clear()
             fc.reject, fc.impact = None, True
@@ -293,6 +294,10 @@ def main(port: int) -> None:
             c.commit()
         queue_view._info.clear()
         prefs.forget()
+        for f in [p for p in (TMP / "models").rglob("*") if p.is_file() and p not in models_at_start]:
+            f.unlink()  # a model a test downloaded: not there for the next one
+        manager.downloads.clear()
+        explore._base._have = (0.0, {})
         from app import attributes, counts
         attributes.reload()  # the attributes and modules of the start, whatever a failed test left defined
         counts.setup(c)
