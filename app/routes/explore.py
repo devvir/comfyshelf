@@ -229,7 +229,7 @@ def download(body: DownloadIn):
     """A model file fetched into the models folder: one of a site's own files, by a user who may."""
     _may()
     if not explore.may_fetch(body.url, _allowed()):
-        raise HTTPException(400, "Only files of the sites in the Explorer are downloaded here.")
+        raise HTTPException(400, "Only files from the sites in Explore can be downloaded.")
     try:
         d = manager.start_download(body.url, body.folder, body.filename, sources.token_for(body.url) or None)
     except manager.ManagerError as e:

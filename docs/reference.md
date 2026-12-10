@@ -327,7 +327,7 @@ Under the minimums, a line says how many of the last 200 images would pass, and 
 images that arrive after Auto enhance is switched on are judged. An enhanced image is never judged again.
 
 Each decision is kept with its reason. The **Auto enhance** filter lists the images by decision:
-enhanced, failed, waiting, would pass, couldn't queue or skipped. The side panel shows the decision and offers **Enhance anyway**.
+enhanced, below the minimums, waiting, would pass, not queued or skipped. The side panel shows the decision and offers **Enhance anyway**.
 Giving an image fewer stars than the minimum cancels its enhancement while the job is still waiting.
 
 ### Model families and the Workflows tab

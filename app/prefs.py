@@ -152,14 +152,14 @@ class Tokens(Section):  # finding models, and downloads that need an account
 
 
 class Explore(Section):  # the Explorer (app/explore)
-    adult: Bool = S(False, "Adult content", "bool", "NSFW switch in the Explorer")
+    adult: Bool = S(False, "Adult content", "bool", "NSFW switch in Explore")
 
 
 class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
     tokens: Tokens = section(Tokens, "Downloads")
-    explore: Explore = section(Explore, "Explorer")
+    explore: Explore = section(Explore, "Explore")
 
 
 class Scan(Section):

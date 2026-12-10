@@ -256,7 +256,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         {p.kind === 'gl' ? <>{prompt('g', 'Prompt G', [3, 8], true)}{prompt('l', 'Prompt L', [2, 6], true)}</> : prompt('positive', 'Prompt', [4, 10])}
         {p.negative_used ? prompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
       </>}
-    <SectionTitle as="h4" aside={!tt.lora_clip && form.loras.length > 0 ? 'Model strength only in this workflow' : undefined}>LoRAs</SectionTitle>
+    <SectionTitle as="h4" aside={!tt.lora_clip && form.loras.length > 0 ? 'This workflow has no CLIP strength' : undefined}>LoRAs</SectionTitle>
     {batch && <Segmented size="xs" aria-label="LoRAs for these images" value={form.lorasMode}
       data={[{ value: 'own', label: `Each ${jobs ? "job's" : "image's"} own` }, { value: 'add', label: 'Add to each' }, { value: 'set', label: 'Same for all' }]}
       onChange={m => {
@@ -279,8 +279,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           {!tt.comfy.ok && <FormRow full><EngineNotice conn={tt.comfy} /></FormRow>}
           {tt.problem && <FormRow full><Notice>{tt.problem}</Notice></FormRow>}
           {tt.warning && <FormRow full><Notice tone="warn">{tt.warning}</Notice></FormRow>}
-          {tt.missing.length > 0 && <FormRow full><Notice>Missing: {tt.missing.map(m => m.file).join(', ')} · <Clickable link
-            onClick={() => { set({ gen: null }); goTool('workflows'); }}>Workflows</Clickable></Notice></FormRow>}
+          {tt.missing.length > 0 && <FormRow full><Notice>ComfyUI is missing files this workflow needs: {tt.missing.map(m => shortName(m.file)).join(', ')}. <Clickable link
+            onClick={() => { set({ gen: null }); goTool('workflows'); }}>The Workflows tool has the download links.</Clickable></Notice></FormRow>}
           <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} />
           <FormRow label="Model">
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch ? OWN : undefined}

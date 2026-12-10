@@ -41,7 +41,7 @@ function Part({ id, title, aside, children }: { id: string; title: string; aside
 }
 
 const AUTO_LABELS: Record<string, string> = {
-  waiting: 'waiting', passed: 'would pass', failed: 'failed', queued: 'enhanced', error: "couldn't queue", skipped: 'skipped' };
+  waiting: 'waiting', passed: 'would pass', failed: 'below the minimums', queued: 'enhanced', error: 'not queued', skipped: 'skipped' };
 
 /** What automatic enhancement decided for this image, and why; Enhance anyway when it wasn't. */
 function AutoLine({ d }: { d: ImageDetail }) {
@@ -67,7 +67,7 @@ const Prompts = ({ positive, negative }: { positive: string; negative: string })
 function HashRow({ hash, alias }: { hash: string; alias?: string | null }) {
   const show = () => {
     const nav = useGalleryPage.getState().nav;
-    if (!nav.some(p => p.hash === hash)) return toast(ui().mode === 'compare' ? `This prompt has only one ${axisLabel(ui().x)}, so there is nothing to compare.` : 'This prompt is hidden by the current filters.');
+    if (!nav.some(p => p.hash === hash)) return toast(ui().mode === 'compare' ? `This prompt has only one ${axisLabel(ui().x)}, so the Matrix has nothing to show.` : 'This prompt is hidden by the current filters.');
     focusOn({ focus: hash });
   };
   return <Group gap={6}>
@@ -97,7 +97,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     <AutoLine d={d} />
     <AttributeRows d={d} onPrompt={false} />
     <Group gap={6} mb="xs">
-      <Button tone="primary" disabled={!d.has_meta} title="Double-click the image also opens this" onClick={() => set({ gen: { image: d.id } })}>New task...</Button>
+      <Button tone="primary" disabled={!d.has_meta} title="Double-click the image" onClick={() => set({ gen: { image: d.id } })}>New task...</Button>
       <Link href={d.file} size="sm">Full size</Link>
     </Group>
     <Part id="prompt" title="Prompt" aside={d.prompt_alias || (d.prompt_hash ? '#' + d.prompt_hash.slice(0, 8) : '')}>

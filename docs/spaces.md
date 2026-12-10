@@ -6,7 +6,7 @@ missing, and what has to be decided before the app is opened to anyone else. The
 
 ## The idea
 
-A profile is a **space**: an independent container. What a person makes, names and organises in a space stays in
+A profile is a **space**: an independent container. What a person generates, names and organises in a space stays in
 that space. A user holds keys to one or more spaces; root holds every key.
 
 The rule for every feature is one word: **isolation**. A user must never see, by any route, an image, a name, a
@@ -31,32 +31,33 @@ This is not privacy from the owner. Root has the server and the files; the app s
   image files and thumbnails only answer within the space of the request. An id from another space is "not found".
 - **Routing.** A job carries the space it was queued from and saves under `.staging/<space>/`; the watcher files
   its images into that space.
-- **Queue list.** A user sees the jobs of the space they are in. Jobs of other spaces are hidden but still count
-  in the estimated start times. Root sees all jobs, with the space named. Moving, cancelling and naming act on
-  one's own jobs only; pause, stop and clear are root's.
+- **Queue.** A user sees, cancels and clears their own jobs only. Jobs of other users do not show at all, and a
+  user is not told their place in the line. Root sees every job, with the space named. Only root reorders,
+  pauses and stops the queue.
 - **Names, collections and tags.** Each space names and files its own prompts and images. The same prompt in two
   spaces has two independent names, collections and sets of tags.
 - **Live preview and status.** A running job shows only to its own space; others see that the engine is working
   for another space. Stopping a job and following a canvas run check the job's space.
 - **The log and the engine's tools** (packs, builds, imports, start and stop) are root's.
-- **Settings.** The machine's settings are root's. A user may change only their New task and Enhance defaults.
+- **Settings.** System settings are the same for everyone and only root changes them. User settings (New task
+  defaults, where attributes show, notifications) belong to each user and affect only that user.
+- **Workflows.** Each user's saved canvas workflows are private. Templates are shared by everyone.
+- **Stars** are kept per space, like names, collections and tags.
+- **Sign-in.** After five wrong passwords in a row, signing in waits before the next try, and waits longer each
+  time.
+- **A test in CI** signs in as two users and a guest and fails if anything of one space reaches another: images,
+  names, counts, previews, files, jobs and labels.
 - **Reach.** This machine, the local network, or everywhere. A tunnel's visitors count as outside.
 - **Guest limits.** Jobs waiting at once, jobs per day.
 - **Model downloads.** Root always may. A user may when root turned it on for them. The guest never may.
   Everyone may browse the model sites.
 
-## Known gaps (isolation is not complete)
+## Known gaps
 
-These are real leaks or shared state. Each must be closed before sharing the app.
-
-4. **Settings that are personal are stored once.** New task and Enhance defaults are one value for the machine;
-   one user changing theirs changes everyone's. *Fix:* per-user values over the machine's defaults.
-6. **Workflows and templates** (`user/`) are shared by everyone. Decide whether that is wanted (a shared
-   library) or whether each user needs their own, with shared ones read-only.
-8. **Auto-enhance** uses root's settings for every space (it now queues each image's enhancement in the image's
-   own space).
-10. **Stars are kept by file content.** The same file in two spaces shares its stars. Rare (a file copied between
-    spaces), but stars should be per space like the other labels.
+1. **Enhance and Auto enhance use the system's settings** in every space. This is intended for now: the minimums
+   and the steps are root's choice. A user cannot have Enhance defaults of their own.
+2. **Root in another user's own space** cannot generate there, but can still rate, label, upload and move to the
+   trash. Whether root should be limited to looking is an open question below.
 
 ## Open questions
 
@@ -64,21 +65,20 @@ These are real leaks or shared state. Each must be closed before sharing the app
 - Who goes first? Today "queue at the top" puts a job ahead of everyone, and the last person to do it wins.
   Options: no "top" across spaces (top of *your* jobs only); round-robin between users, so one user's hundred
   jobs do not starve another's one; a share per user; root always first.
-- What does a waiting user see when nothing of theirs is running? Proposal: their place in line and an estimated
-  start ("3 jobs ahead, about 4 minutes"), without what the other jobs are.
-- Can a user pause or stop? Today only root. A user should be able to stop their own running job.
+- Decided: a waiting user is not told their place in the line, nor anything about other users' jobs.
 - Limits for regular users? Today none, by decision: they answer to root. Revisit if abused.
 
 **Several spaces per user.**
 - Does a user see the jobs and results of their other spaces while in one? Today no: one space at a time, and
   switching is explicit. Alternative: a combined queue view with the space named, as root has.
-- In a shared space, who made an image? Today nothing records the author. Proposal: store the user on the image,
-  show it in the side panel in shared spaces, filter by it.
+- In a shared space, who generated an image? A job records its space, not its user. Proposal: store the user on
+  the image, show it in the side panel in shared spaces, filter by it.
 - Who may delete in a shared space? Today anyone with access. Options: only the author and root; or a trash per
   space that root empties.
 
 **Root.**
-- Root looks into another user's own space but cannot add to it. Should the page mark that state more strongly
+- Root looks into another user's own space but cannot generate in it. Should rating, labelling, uploading and
+  the trash be refused there too? Should the page mark that state more strongly
   than "(look only)" in the header? Should the user be able to see that root looked? (Decided for now: no; the
   owner has the files anyway.)
 
@@ -89,7 +89,6 @@ These are real leaks or shared state. Each must be closed before sharing the app
 - Abuse: rate limit by address as well as by the guest account; a way for root to end all guest sessions at once.
 
 **Accounts.**
-- No sign-in attempt limit beyond a one-second delay. Add a lockout or a growing delay per account and address.
 - No way to delete a user or a space, only to disable. Deleting must say what happens to the folder.
 - A user cannot recover a forgotten password alone; root resets it. Acceptable.
 - Renaming a user or a space would rename its folder; not possible today.
@@ -97,25 +96,19 @@ These are real leaks or shared state. Each must be closed before sharing the app
 **Disk and cost.**
 - No quota per space. One user can fill the disk. Idea: a size per space shown to root, an optional cap.
 
-Closed since: the canvas serves an engine file only to the space that put it there or made it; a job of another
+Closed since: the canvas serves an engine file only to the space that put it there or generated it; a job of another
 space cannot be read, copied or labelled by its id; what the browser remembers (filters, sizes, open workflows) is
 kept per user; every route says who may call it, and a test fails on one that does not.
 
 ## Things to verify before sharing
 
-- A test that walks every API route as a user of space A and asserts nothing of space B comes back: ids, names,
-  counts, previews, files, thumbnails, job details, log lines.
-- The same through the page's push channels (job status, live preview).
-- Direct file URLs (`/file/…`, `/thumb/…`) with an id from another space.
+- The page's push channels (job status, live preview) with two users generating at once.
 - A session of a disabled user, of a user whose space was unlinked, and of the guest after the guest is turned
   off, on an already open page.
-- The reach check behind nginx, behind a tunnel, and with forged forwarding headers.
-- Two users queueing at once: order, estimates, what each sees.
+- The reach check behind a tunnel, and with forged forwarding headers.
 
 ## Order of work, when the time comes
 
-1. Per-user settings (gaps 4, 8).
-3. The isolation test over every route, kept in CI.
-4. Queue fairness and what a waiting user sees.
-5. Per-user settings, authorship in shared spaces, quotas.
-6. Guest content control.
+1. Queue fairness between users.
+2. Authorship in shared spaces, and quotas.
+3. Guest content control.

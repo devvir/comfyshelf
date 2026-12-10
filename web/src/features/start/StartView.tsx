@@ -15,7 +15,7 @@ import { runState, simpleWorkflow, startSimple, type Size } from './simple';
 import s from './StartView.module.css';
 
 // a model to start with when there is none: SDXL base, the one ComfyShelf's Simple image template names
-const FIRST = { name: 'sd_xl_base_1.0.safetensors', size: '6.9 GB',
+const FIRST = { name: 'sd_xl_base_1.0.safetensors', label: 'SDXL', size: '6.9 GB',
   url: 'https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors' };
 
 const TOUR: TourStep[] = [
@@ -23,7 +23,7 @@ const TOUR: TourStep[] = [
   { target: '[data-tab="canvas"]', title: 'Canvas', text: "ComfyUI's full workflow editor, when you want it." },
   { target: '[data-tab="queue"]', title: 'Queue', text: "What's running and what's waiting." },
   { target: '[data-tab="tools"]', title: 'Tools', text: 'Models, workflows, node packs and the engine.' },
-  { target: '[aria-label="Settings"]', title: 'Settings', text: 'Preferences for the gallery, new tasks and access.' },
+  { target: '[aria-label="Settings"]', title: 'Settings', text: 'Preferences for the gallery, New task and access.' },
 ];
 
 const view = (i: { filename: string; subfolder?: string; type?: string }) =>
@@ -33,7 +33,7 @@ function NoModel() {
   const { data: dl } = useDownloads();
   const going = dl?.find(d => d.filename === FIRST.name && (d.state === 'downloading' || d.state === 'queued'));
   return <Notice tone="info" title="No model yet">
-    {going ? <Group gap="sm">Downloading {FIRST.name}<ProgressBar w={160} value={going.total ? 100 * going.done / going.total : 0} /></Group>
+    {going ? <Group gap="sm">Downloading {FIRST.label}<ProgressBar w={160} value={going.total ? 100 * going.done / going.total : 0} /></Group>
       : <Group gap="sm" mt={4}>
         <Button tone="primary" onClick={() => download(FIRST.url, 'checkpoints', FIRST.name)}>Download SDXL ({FIRST.size})</Button>
         <Button onClick={() => goTool('downloads')}>Find another...</Button>

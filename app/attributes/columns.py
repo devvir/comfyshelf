@@ -85,4 +85,4 @@ def parse_ranges(spec: str) -> list[tuple[int, int]]:
     try:
         return parse_seeds(spec)
     except ValueError as e:
-        raise HTTPException(400, f"seeds: {e}") from None
+        raise HTTPException(400, str(e)) from None

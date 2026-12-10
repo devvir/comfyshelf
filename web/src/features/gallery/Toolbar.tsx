@@ -29,7 +29,7 @@ function AxisPicker({ isX }: { isX: boolean }) {
     if (isX) setAxes(next, y.filter(f => !next.includes(f))); else setAxes(x, next);
   };
   return <OrderedPicker options={options} value={cur} onToggle={toggle} label={cur.length ? axisLabel(cur) : 'none'}
-    tip="Fields to compare" note={isX ? `1 to ${MAX_AXES} fields` : `Up to ${MAX_AXES} fields`} />;
+    tip={isX ? 'Fields for the rows' : 'Fields for the columns'} note={isX ? `1 to ${MAX_AXES} fields` : `Up to ${MAX_AXES} fields`} />;
 }
 
 /** Z: the fields that vary a picture; their images stack into one card. Not a compare axis. Two at most: a stack

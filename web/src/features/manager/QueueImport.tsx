@@ -58,7 +58,7 @@ export function QueueImport() {
     {st && !st.running && Object.keys(st.missing).length > 0 && <Notice tone="warn" title="Missing nodes">
       {Object.entries(st.missing).map(([t, n]) => <div key={t}>{t}: {n} job{n === 1 ? '' : 's'}</div>)}
       <Group gap="sm" mt={6}><Button size="xs" tone="primary" onClick={() => setPacks(true)}>Install...</Button>
-        {st.source && <Button size="xs" onClick={() => { if (st.url) setUrl(st.url); bring(st.source as 'comfyui' | 'manager', st.url ?? url); }}>Import the {st.lacking}</Button>}</Group>
+        {st.source && <Button size="xs" onClick={() => { if (st.url) setUrl(st.url); bring(st.source as 'comfyui' | 'manager', st.url ?? url); }}>Import the {st.lacking} remaining job{st.lacking === 1 ? '' : 's'}</Button>}</Group>
     </Notice>}
     {st && Object.keys(st.reasons).length > 0 && <Notice tone="warn" title="Rejected by the engine">{Object.entries(st.reasons).map(([r, n]) => <div key={r}>{n} × {r}</div>)}</Notice>}
     <Dialog opened={packs} onClose={() => setPacks(false)} title="Missing nodes" subtitle={Object.keys(st?.missing ?? {}).join(', ')} size={760}>

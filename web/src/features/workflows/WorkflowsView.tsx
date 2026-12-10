@@ -31,7 +31,7 @@ export function WorkflowsView() {
   const az = (o?.families || []).slice().sort((a, b) => natural(key(a), key(b)));
   const used = az.filter(f => f.models), unused = az.filter(f => !f.models);
   return <TabView tools={<>
-    {o && (o.folder ? <Text size="sm">In <Code>{o.folder}</Code>: edit one in ComfyUI and export (API) over it</Text> : <span className="warn">Set COMFYUI_DIR</span>)}
+    {o && (o.folder ? <Text size="sm">Workflows folder <Code>{o.folder}</Code></Text> : <span className="warn">The workflows folder was not found.</span>)}
     <span style={{ flex: 1 }} /><Button size="compact-sm" loading={isFetching} onClick={() => refetch()}>Reload</Button></>}>
     {error && <Notice>{String((error as Error).message)}</Notice>}
     {used.map(f => <Paper key={f.family} className={s.family} withBorder>

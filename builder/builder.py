@@ -174,7 +174,7 @@ def check(folder: str) -> dict:
 
 def bring_in(folder: str) -> None:
     try:
-        state["step"] = "bringing in"
+        state["step"] = "importing"
         state["ok"] = stream(on_host("import", folder))
     except Exception as e:  # noqa: BLE001
         log.append(f"builder: {e}")

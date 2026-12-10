@@ -19,7 +19,7 @@ router = APIRouter(dependencies=[may.anyone])
 
 def _root() -> None:
     if not users.is_root():
-        raise HTTPException(403, "Only root can change which image attributes there are.")
+        raise HTTPException(403, "Only root can add or remove attributes.")
 
 
 def _changed() -> None:

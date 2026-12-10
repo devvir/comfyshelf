@@ -6,7 +6,7 @@ from .. import Attribute, Hooks, Module, Param, Show
 from ..columns import entries, listed, searched
 
 S = "system"
-AUTO = {"waiting": "waiting", "passed": "would pass (dry run)", "failed": "failed", "queued": "enhanced", "error": "couldn't queue", "skipped": "skipped"}
+AUTO = {"waiting": "waiting", "passed": "would pass", "failed": "below the minimums", "queued": "enhanced", "error": "not queued", "skipped": "skipped"}
 AUTO_STATE = "(SELECT state FROM auto WHERE auto.image_id = images.id)"  # automatic enhancement's decision (auto.py)
 
 

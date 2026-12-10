@@ -309,7 +309,7 @@ class Anatomy:
         n = graph[self.loader.node]
         if loader_class and loader_class != n["class_type"]:
             if loader_kind(loader_class) != loader_kind(n["class_type"]) or loader_kind(loader_class) != DIFFUSION:
-                raise ValueError(f"this workflow loads {loader_kind(n['class_type'])} models, not {loader_kind(loader_class)} ones")
+                raise ValueError(f"This workflow loads {loader_kind(n['class_type'])} models. The chosen model is a {loader_kind(loader_class)} model.")
             n["class_type"] = loader_class
             n["inputs"] = {"unet_name": file} | ({"weight_dtype": "default"} if loader_class == "UNETLoader" else {})
             return

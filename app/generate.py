@@ -49,6 +49,11 @@ def template_row(c, image_id: int | None = None, prompt: str | None = None):
     return r
 
 
+def _plain(file: str) -> str:
+    """A model file as the pickers show it: without its extension (detail.safetensors is "detail")."""
+    return re.sub(r"\.(safetensors|ckpt|pt|pth|bin|gguf|sft)$", "", file, flags=re.I)
+
+
 def task_row(c, prompt_id: str) -> dict:
     """A queued job (waiting, running or finished) as a template, like an image row."""
     graph = jobqueue.graph_of(c, prompt_id)
@@ -144,9 +149,9 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
         if w["graph"]:
             wf = Anatomy(w["graph"]).family
             if wf in families.FAMILIES and wf != family:
-                w["error"] = f"this workflow is for {families.label(wf)}, the model is {families.label(family)}"
+                w["error"] = f"This workflow is for {families.label(wf)}. The model is {families.label(family)}."
             elif wf not in families.FAMILIES:
-                warning = f"can't tell this workflow's family: make sure it's for {families.label(family)}"
+                warning = f"ComfyShelf could not tell which family this workflow is for. Check that the workflow is for {families.label(family)}."
         flows.append({"name": name, "graph": w["graph"], "error": w["error"]})
     for w in flows:  # a workflow loads either all-in-one checkpoints or diffusion models
         wk = Anatomy(w["graph"]).loader_kind if w["graph"] else None
@@ -308,8 +313,8 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
     if ch["problem"]:
         raise GenError(ch["problem"])
     if ch["missing"]:
-        raise GenError(f"{families.label(ch['family'])}/{ch['name']} needs files ComfyUI doesn't have (Workflows tab): "
-                       + ", ".join(m["file"] for m in ch["missing"]))
+        raise GenError(f"The workflow {families.label(ch['family'])}/{ch['name']} needs files that ComfyUI does not have: "
+                       + ", ".join(_plain(m["file"]) for m in ch["missing"]) + ". The Workflows tool has the download links.")
     graph = ch["graph"]
     a = Anatomy(graph)
     edits: dict = {}
@@ -344,7 +349,7 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
             new = [w["name"] for w in want if w["name"] not in {h["name"] for h in have}]
             gone = [n for n in new if client is not None and n not in client.options()["loras"]]
             if gone:
-                raise GenError("ComfyUI does not have " + ("this LoRA: " if len(gone) == 1 else "these LoRAs: ") + ", ".join(gone) + ".")
+                raise GenError("ComfyUI does not have " + ("this LoRA: " if len(gone) == 1 else "these LoRAs: ") + ", ".join(map(_plain, gone)) + ".")
             edits["loras"] = want
     if "seed" not in a.slots:  # no seed to change (DisableNoise...): one job
         req = {**req, "seed_mode": "same"}

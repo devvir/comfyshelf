@@ -407,7 +407,7 @@ def widget_values(n: dict, d: dict) -> dict[str, Any]:
     vals = vals or []
     if len(vals) != len(ws):
         # a pack's page code made other widgets: reading them by position would send wrong values
-        raise CanvasError(f"{n['type']} ({n['id']}): {len(vals)} widget values for {len(ws)} widgets: its node pack's page code makes others")
+        raise CanvasError(f"The node {n['type']} ({n['id']}) has {len(vals)} values for {len(ws)} fields. ComfyShelf cannot run this node. Open the workflow in ComfyUI.")
     return {w["input"]: v for w, v in zip(ws, vals) if w["prompt"]}
 
 

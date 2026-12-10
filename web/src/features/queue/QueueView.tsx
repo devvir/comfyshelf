@@ -101,14 +101,14 @@ async function cancel(ids: string[]) {
   const n = `${ids.length} job${ids.length > 1 ? 's' : ''}`;
   if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: ids.length === 1 ? 'The job will be removed from the queue.' : `The ${ids.length} jobs will be removed from the queue.`, action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
   const sel = new Set(useSel.getState().sel); ids.forEach(i => sel.delete(i)); useSel.setState({ sel });
-  return act(() => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${r.cancelled} cancelled`);
+  return act(() => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${r.cancelled} job${r.cancelled === 1 ? '' : 's'} cancelled.`);
 }
 async function removeDups(d: QueueData) {
   const made = d.dups.length - d.repeats;
   const why = [d.repeats && `${d.repeats} job${d.repeats === 1 ? ' repeats' : 's repeat'} a job ahead in the queue`, made && `the image${made === 1 ? '' : 's'} of ${made} job${made === 1 ? ' is' : 's are'} already in the gallery`].filter(Boolean).join('. ');
   const n = `${d.dups.length} duplicate job${d.dups.length > 1 ? 's' : ''}`;
   if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
-  act(() => ok(client.POST('/api/queue/cancel', { body: { ids: d.dups } })), r => `${r.cancelled} removed`);
+  act(() => ok(client.POST('/api/queue/cancel', { body: { ids: d.dups } })), r => `${r.cancelled} duplicate job${r.cancelled === 1 ? '' : 's'} removed.`);
 }
 function pick(id: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
   const all = order(), st = useSel.getState();

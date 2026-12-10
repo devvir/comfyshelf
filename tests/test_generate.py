@@ -296,7 +296,7 @@ def test_loras_of_a_new_task_added_to_its_own_or_in_their_place(env):
     other = client.options()["loras"][0]
     add = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "41", "loras": [{"name": other, "strength": 0.7}], "loras_mode": "add"}, client)
     assert set(names(add)) == {have, other} if other != have else names(add) == [have]
-    with pytest.raises(generate.GenError, match="does not have this LoRA: nope.safetensors"):
+    with pytest.raises(generate.GenError, match="does not have this LoRA: nope"):
         generate.plan(c, row, {"seed_mode": "list", "seed_spec": "41", "loras": [{"name": "nope.safetensors", "strength": 1}]}, client)
 
 

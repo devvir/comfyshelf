@@ -70,7 +70,7 @@ def manager_world(on_built=lambda packs: None) -> None:
                 self.wfile.write(b"{}")
                 return
             if self.path == "/import":  # brings in a pack, as ./shelf import does
-                state.update(running=True, ok=None, step="bringing in", task="import", log=["Bringing in ComfyUI from /srv/ComfyUI"])
+                state.update(running=True, ok=None, step="importing", task="import", log=["Importing ComfyUI from /srv/ComfyUI"])
 
                 def imported():
                     with open(cfg / "packs.txt", "a") as f:

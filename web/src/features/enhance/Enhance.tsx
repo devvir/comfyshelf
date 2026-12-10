@@ -24,7 +24,7 @@ async function submit(t: EnhanceInfo, ids: number[], body: Record<string, unknow
   const r = await ok(client.POST('/api/enhance', { body: { image_ids: ids, kind: t.kind, front, ...body } }));
   if (r.error && !r.sent) throw new Error(r.error);
   const skipped = r.exists + r.queued + r.failed;
-  toast(`${t.label}: ${r.sent} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} skipped.` : ''}`);
+  toast(`${r.sent} ${t.label} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} image${skipped === 1 ? '' : 's'} skipped.` : ''}`);
   if (r.error) toast(`Queueing stopped: ${r.error}`);
   if (r.sent) { autoOpenPreview(); refresh.queue(); }
   return r.sent > 0;
@@ -56,7 +56,7 @@ function StepFields({ st, o, set, size, prefix }: { st: EnhanceStep; o: StepOpts
     <FormRow label={`${prefix}Denoise`}><NumberField kind="denoise" value={o.denoise} onChange={v => set({ ...o, denoise: v })} aria-label={`${prefix}Denoise`} /></FormRow>
     {st.step === 'textures' && <Upscaling st={st} o={o} set={set} size={size} prefix={prefix} />}
     {DETAIL.includes(st.step) && (st.detectors?.length || 0) > 1 && <FormRow label={`${prefix}Detector`}>
-      <Dropdown value={o.detector ?? null} onChange={v => set({ ...o, detector: v })} data={st.detectors!} /></FormRow>}
+      <ComfySelect value={o.detector ?? null} onChange={v => set({ ...o, detector: v })} data={st.detectors!} aria-label={`${prefix}Detector`} /></FormRow>}
     <FormRow label={`${prefix}Add to prompt`}><TextField value={o.add} onChange={v => set({ ...o, add: v })} placeholder="words" aria-label={`${prefix}Add to prompt`} /></FormRow>
   </>;
 }

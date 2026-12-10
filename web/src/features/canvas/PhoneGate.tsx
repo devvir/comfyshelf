@@ -11,7 +11,7 @@ export function PhoneGate({ children }: { children: React.ReactNode }) {
   return <div className={s.gate}>
     <h2>The canvas needs a large screen</h2>
     <p>A workflow is a page of nodes and wires. Editing one takes a mouse or a trackpad and room to see it.</p>
-    <p>The gallery, the queue and new tasks work here. Open ComfyShelf on a computer for the canvas.</p>
+    <p>The gallery, the queue and New task work on a phone. Open ComfyShelf on a computer for the canvas.</p>
     <Button onClick={() => setAnyway(true)}>Open the canvas anyway</Button>
   </div>;
 }

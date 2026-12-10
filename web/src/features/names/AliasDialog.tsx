@@ -15,13 +15,13 @@ export function AliasDialog() {
   const ok = async (v = value) => {
     if (!req) return;
     close();
-    try { const r = await req.save(v.trim()); toast(r.alias ? `Named “${r.alias}”` : 'Alias removed'); } catch (e) { toastError(e); }
+    try { const r = await req.save(v.trim()); toast(r.alias ? `Named “${r.alias}”` : 'Name removed'); } catch (e) { toastError(e); }
   };
   return (
     <Dialog opened={!!req} onClose={close} title={req && req.hashes.length > 1 ? `Name ${req.hashes.length} prompts` : 'Name prompt'} size="sm">
       <Stack gap="sm">
         <Text size="sm" c="dimmed">{req?.text}</Text>
-        <Suggest data-autofocus aria-label="Alias" placeholder="Name, or empty to remove" value={value} onChange={setValue} data={options}
+        <Suggest data-autofocus aria-label="Name" placeholder="Name, or empty to remove" value={value} onChange={setValue} data={options}
           onCommit={ok} />
         <Group justify="flex-end"><Button onClick={close}>Cancel</Button><Button tone="primary" onClick={() => ok()}>Save</Button></Group>
       </Stack>

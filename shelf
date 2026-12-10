@@ -2,7 +2,7 @@
 # ComfyShelf: start, stop, update and use it. It runs in containers (Docker); this is all you need to know of them.
 #
 #   ./shelf            start it, and stay: what it does shows here; Ctrl+C stops it (the first time: builds
-#                      everything; the page then offers to bring in a ComfyUI it finds)
+#                      everything; the page then offers to import a ComfyUI install it finds)
 #   ./shelf -d         start it and leave it running in the background (./shelf stop stops it)
 #   ./shelf update     get the latest version and start it
 #   ./shelf stop       stop it
@@ -15,7 +15,7 @@
 #   ./shelf status     what's running
 #   ./shelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
 #   ./shelf hardware   what it found here, and what the engine uses (it looks again each time it starts)
-#   ./shelf import [COMFYUI_FOLDER] (or Tools > Import)    bring in a ComfyUI install (found, or this one): its models and images (linked
+#   ./shelf import [COMFYUI_FOLDER] (or Tools > Import)    import a ComfyUI install (found, or this one): its models and images (linked
 #                           when on the same disk, else copied), workflows, inputs, and
 #                           node packs (added to the engine's list: the Manager's Apply builds them in)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
@@ -54,7 +54,7 @@ setup() {  # .env the first time (nothing to answer), the folders (an older inst
   # packs ComfyShelf once built in and retired since (engine/retired.txt): out of your list
   grep -v '^#' engine/retired.txt | awk 'NF {print $1}' | while read -r url; do
     if grep -qi "^$url" .shelf/engine/packs.txt 2>/dev/null; then
-      sed -i "\|^$url|Id" .shelf/engine/packs.txt && echo "$(basename "$url"): no longer needed, taken out of your packs"
+      sed -i "\|^$url|Id" .shelf/engine/packs.txt && echo "ComfyShelf no longer needs $(basename "$url"). $(basename "$url") was removed from your node packs."
     fi
   done
   setenv PROJECT_DIR "$(pwd)"
@@ -79,7 +79,7 @@ relayout() {  # an install from before: its data/ folder (and settings pointing 
   put "$old/models" models
   models=$(port MODELS_DIR)   # models read from elsewhere (an older choice): yours to bring in
   if [ -n "$models" ] && [ -d "$models" ] && [ "$(cd "$models" && pwd -P)" != "$(cd models 2>/dev/null && pwd -P)" ]; then
-    say "  your models were read from $models: ./shelf import brings a ComfyUI's in (or copy them into models/)"; fi
+    say "  Your models were read from $models. Run ./shelf import to import that ComfyUI, or copy the models into models/."; fi
   put "$old/comfy/output" output
   put "$old/comfy/input" input
   put "$old/comfy/user" user
@@ -116,6 +116,10 @@ nvidia_docker() { docker info 2>/dev/null | grep -qi 'runtimes:.*nvidia'; }
 PROC=${PROC_ROOT:-/proc}
 NVIDIA_NEW=cu132 NVIDIA_OLD=cu128
 nvidia_driver() { grep -o '[0-9]\{3\}\.[0-9][0-9.]*' "$PROC/driver/nvidia/version" 2>/dev/null | head -1 | cut -d. -f1; }
+gpu_names() {  # the vendors of the GPUs found, by name: "NVIDIA, Intel" (or "none")
+  out=$(gpus | while IFS=: read -r v _; do case $v in 0x10de) echo NVIDIA ;; 0x8086) echo Intel ;; 0x1002) echo AMD ;; *) echo "another vendor ($v)" ;; esac; done | sort -u | paste -sd, - | sed 's/,/, /g')
+  echo "${out:-none}"
+}
 nvidia_cards() { cat "$PROC"/driver/nvidia/gpus/*/information 2>/dev/null | sed -n 's/^Model:[[:space:]]*//p'; }
 torch_of() { sed -n 's/^torch==\([0-9.]*\).*/PyTorch \1/p' "engine/locks/$1.txt" 2>/dev/null || true; }
 
@@ -124,10 +128,10 @@ nvidia_build() {  # cu132 or cu128 for this machine, and why (on stderr); NVIDIA
   case $set in "$NVIDIA_NEW"|"$NVIDIA_OLD") echo "$set"; return ;; esac
   driver=$(nvidia_driver) cards=$(nvidia_cards)
   if [ -z "$driver" ]; then
-    say "The NVIDIA driver's version could not be read: the engine uses the older PyTorch build, which runs on every card." >&2; echo $NVIDIA_OLD
+    say "The NVIDIA driver's version could not be read. The engine uses the older PyTorch build, which runs on every card." >&2; echo $NVIDIA_OLD
   elif [ "$driver" -ge 590 ]; then echo $NVIDIA_NEW
   elif [ "$driver" -lt 580 ]; then
-    say "NVIDIA driver $driver: the engine uses the older PyTorch build. The newer build needs driver 580 or later." >&2; echo $NVIDIA_OLD
+    say "The NVIDIA driver is version $driver. The newer PyTorch build needs driver 580 or later, so the engine uses the older build." >&2; echo $NVIDIA_OLD
   elif printf '%s\n' "$cards" | grep -qiE 'GTX (7|9|10)[0-9]{2}|GT 10[0-9]{2}|TITAN X|Quadro [KMP][0-9]|Tesla [KMPV][0-9]|MX[1-3][0-9]{2}'; then echo $NVIDIA_OLD
   elif [ -n "$cards" ] && ! printf '%s\n' "$cards" | grep -qviE 'RTX|GTX 16[0-9]{2}|Tesla T4| T[0-9]{3,4}| [AL][0-9]{1,4}|H[12]00'; then echo $NVIDIA_NEW
   elif [ -t 0 ] && [ -t 2 ]; then
@@ -135,15 +139,15 @@ nvidia_build() {  # cu132 or cu128 for this machine, and why (on stderr); NVIDIA
       say "ComfyShelf could not tell which PyTorch build fits this NVIDIA card${cards:+ ($(printf '%s' "$cards" | head -1))}."
       say "  1) The newer build$(v=$(torch_of $NVIDIA_NEW); [ -n "$v" ] && echo " ($v)"). For the RTX 20 series and later, and the GTX 16 series."
       say "  2) The older build$(v=$(torch_of $NVIDIA_OLD); [ -n "$v" ] && echo " ($v)"). For the GTX 10 series and earlier, and Tesla V100, P and M cards."
-      say "Choose 2 when unsure: the older build runs on every card. NVIDIA_BUILD in .env changes the choice later."
+      say "Choose 2 when unsure. The older build runs on every card. To change the choice later, set NVIDIA_BUILD in .env."
       printf 'Which build? [1/2] '
     } >&2
     read -r answer || answer=
     case $answer in 1) pick=$NVIDIA_NEW ;; *) pick=$NVIDIA_OLD ;; esac
     setenv NVIDIA_BUILD "$pick"; echo "$pick"
   else
-    say "ComfyShelf could not tell which PyTorch build fits this NVIDIA card: the engine uses the older one, which runs on every card." \
-        "Set NVIDIA_BUILD=$NVIDIA_NEW in .env for the newer build (RTX 20 series and later, GTX 16 series)." >&2; echo $NVIDIA_OLD
+    say "ComfyShelf could not tell which PyTorch build fits this NVIDIA card. The engine uses the older build, which runs on every card." \
+        "The newer build is for the RTX 20 series and later, and the GTX 16 series. To use the newer build, set NVIDIA_BUILD=$NVIDIA_NEW in .env." >&2; echo $NVIDIA_OLD
   fi
 }
 
@@ -303,9 +307,9 @@ bring_big() {  # NAME FROM TO: models or images: hard-linked when on the same di
   [ -d "$2" ] || return 0
   if can_link "$2" "$3"; then how=link; else how=copy
     need=$(du -skL "$2" 2>/dev/null | cut -f1); free=$(df -k --output=avail "$3" 2>/dev/null | tail -1 | tr -d ' ')
-    [ -z "$need" ] || [ -z "$free" ] || [ "$need" -lt "$free" ] || die "Your ComfyUI's $1 need $((need / 1048576)) GB here, $((free / 1048576)) GB free: make room, then again."
+    [ -z "$need" ] || [ -z "$free" ] || [ "$need" -lt "$free" ] || die "Your ComfyUI's $1 need $((need / 1048576)) GB and this disk has $((free / 1048576)) GB free. Free some space, then run ./shelf import again."
   fi
-  say "Bringing in your ComfyUI's $1 ($( [ $how = link ] && echo 'linked: the same files, no space used twice' || echo 'copied: another disk'))..."
+  say "Importing your ComfyUI's $1. $( [ $how = link ] && echo 'The files are linked and use no extra space.' || echo 'The files are copied because they are on another disk.')"
   n=$(bring "$2" "$3" $how); l=${n% *}; c=${n#* }
   say "  $1: $l linked, $c copied"
 }
@@ -334,8 +338,8 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
   setup
   src=$1
   [ -n "$src" ] || src=$(find_comfyui | head -1)
-  [ -n "$src" ] && is_comfyui "$src" || die "No ComfyUI found${src:+ in $src}: ./shelf import /path/to/ComfyUI"
-  say "Bringing in ComfyUI from $src (nothing there is changed)"
+  [ -n "$src" ] && is_comfyui "$src" || die "No ComfyUI install was found${src:+ in $src}. Run ./shelf import /path/to/ComfyUI."
+  say "Importing ComfyUI from $src. Nothing in that folder is changed."
   bring_big models "$src/models" models
   bring_big images "$src/output" output
   for d in user/default/workflows input; do
@@ -431,8 +435,8 @@ case "$cmd" in
   status) dc ps ;;
   logs) dc logs -f --tail 200 "$@" ;;
   import) import_comfyui "$@" ;;
-  hardware) setup; say "Found: $(gpus | tr '\n' ' ')"; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)." ;;
+  hardware) setup; say "GPUs found: $(gpu_names)."; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)." ;;
   scan|move|undo|reparse|canvas-check) dc exec api python -m app "$cmd" "$@" ;;
   help|-h|--help) sed -n '2,/^set -e/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//' ;;
-  *) die "Unknown: $cmd (./shelf help)" ;;
+  *) die "Unknown command $cmd. Run ./shelf help for the list." ;;
 esac

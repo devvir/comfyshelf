@@ -130,7 +130,7 @@ def test_primitive_and_set_get():
 def test_what_it_wont_guess():
     wf = default_workflow()
     next(n for n in wf["nodes"] if n["id"] == 3)["widgets_values"].append("extra")  # a pack's own widget
-    with pytest.raises(CanvasError, match="widget values for 7 widgets"):
+    with pytest.raises(CanvasError, match="values for 7 fields"):
         to_api(wf, defs)
     wf = default_workflow()
     wf["nodes"][0]["type"] = "NoSuchNode"

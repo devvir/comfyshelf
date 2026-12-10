@@ -105,7 +105,7 @@ function Define({ all }: { all: All }) {
       <NumberField w={90} kind={type === 'rating' ? 'int' : 'float'} value={min} onChange={v => setMin(typeof v === 'number' ? v : '')} aria-label="Lowest" />
       <NumberField w={90} kind={type === 'rating' ? 'int' : 'float'} value={max} onChange={v => setMax(typeof v === 'number' ? v : '')} aria-label="Highest" />
     </Group></FormRow>}
-    <FormRow label="On the prompt">
+    <FormRow label="Set per prompt">
       <Check aria-label="Set on the prompt" checked={onPrompt} onChange={setOnPrompt} /></FormRow>
     <FormRow label=""><Group><Button tone="primary" disabled={!label.trim() || (type === 'choice' && !choices.length)} onClick={add}>Add attribute</Button></Group></FormRow>
   </>;
@@ -130,7 +130,7 @@ function Mine() {
       {settingsOf(all, a.type).includes('choices')
         ? <TagsField size="xs" value={Object.keys(a.options.choices ?? {})} onChange={v => v.length && change(a, { choices: v })} aria-label={`${a.label}: choices`} />
         : <Text size="sm" c="dimmed">{a.options.min != null || a.options.max != null ? `${a.options.min ?? ''} to ${a.options.max ?? ''}` : 'Any value'}</Text>}
-      <span className={s.k}>On the prompt</span>
+      <span className={s.k}>Set per prompt</span>
       <Check aria-label={`${a.label}: on the prompt`} checked={a.on_prompt} onChange={v => change(a, { on_prompt: v })} />
       <div className={s.end}><Button size="compact-xs" tone="danger" onClick={() => drop(a)}>Delete</Button></div>
     </div>)}</div></FormRow>}
@@ -148,9 +148,9 @@ const save = async (a: Attribute, show: Show) => {
 // each place attributes can show, and what it means
 const PLACES = [
   ['sidebar', 'Gallery filters', 'A filter beside the gallery'],
-  ['menu', 'Menu entry', 'Its own entry in the image menu, to set it at a click'],
-  ['create', 'New task, canvas', 'Given before generating: in New task and on the canvas'],
-  ['axis', 'Matrix, group', 'A row or column of the gallery\'s Matrix, and a field to group or stack by'],
+  ['menu', 'Menu entry', 'An entry in the image menu'],
+  ['create', 'New task, canvas', 'A field in New task and on the canvas'],
+  ['axis', 'Matrix, group', 'A Matrix row or column, and a grouping field'],
   ['card', 'Cards', 'Shown on the gallery\'s cards'],
 ] as const;
 type Place = typeof PLACES[number][0];
@@ -170,7 +170,7 @@ function Shown() {
   if (!all) return null;
   const set = (a: Attribute, where: Place, on: boolean) => save(a, { ...a.show, [where]: where === 'sidebar' || where === 'menu' ? (on ? a.show.order : null) : on });
   return <FormSection title="Where each shows"><FormRow full><Stack gap="sm">
-    <Hint>Your account only. Drag a row to reorder.</Hint>
+    <Hint>These choices apply to your account only. Drag a row to reorder.</Hint>
     <Table>
       <thead><tr><th /><th>Attribute</th>{PLACES.map(([id, label, tip]) => <th key={id}><Tip label={tip}><span className={s.place}>{label}</span></Tip></th>)}</tr></thead>
       <tbody>{sort.ids.map(id => rows.find(a => a.id === id)).filter((a): a is Attribute => !!a).map(a => <tr key={a.id} {...sort.row(a.id)}>

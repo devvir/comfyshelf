@@ -10,7 +10,7 @@ export function LogDrawer() {
   const plan = j && !j.running && j.result && 'plan_preview' in j.result ? j.result.plan_preview : undefined;
   if (plan) text += '\n\nPLAN (first 300):\n' + plan.map(m => `${m.src}\n   -> ${m.dst}`).join('\n');
   return (
-    <Drawer opened={open} onClose={() => set({ log: false })} title="Job log">
+    <Drawer opened={open} onClose={() => set({ log: false })} title="Library log">
       <TextBlock maxHeight="calc(100vh - 90px)" follow>{text}</TextBlock>
     </Drawer>
   );

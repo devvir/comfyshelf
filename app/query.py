@@ -48,7 +48,7 @@ def parse_seeds(spec: str) -> list[tuple[int, int]]:
     out = []
     for part in filter(str.strip, spec.split(",")):
         if not SEEDS_RE.fullmatch(part):
-            raise ValueError(f"not a seed or a range: {part.strip()!r}")
+            raise ValueError(f'"{part.strip()}" is not a seed or a range.')
         lo, _, hi = part.partition("-")
         lo, hi = int(lo), int(hi or lo)
         out.append((min(lo, hi), max(lo, hi)))

@@ -56,10 +56,10 @@ def parts_of(graph: dict) -> Parts:
     a = Anatomy(graph)
     for link, what in ((a.model_link, "model"), (a.positive_link, "prompt")):
         if not is_link(link):
-            raise StepError(f"can't find this image's {what} in its workflow")
+            raise StepError(f"The image's workflow has no {what} that ComfyShelf can find.")
     vae = _vae(a)
     if vae is None:
-        raise StepError("can't find this image's VAE in its workflow")
+        raise StepError("The image's workflow has no VAE that ComfyShelf can find.")
     num = lambda v, d, t: t(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else d  # noqa: E731
     sampler, scheduler = a.value("sampler"), a.value("scheduler")
     return Parts(model=Out.of(a.model_link), clip=_clip(a), vae=vae, positive=Out.of(a.positive_link),
@@ -107,7 +107,7 @@ def conditioning(g: Graph, p: Parts, add: str) -> tuple[Out, Out]:
     neg = p.negative or g.add("ConditioningZeroOut", conditioning=pos)[0]
     if add.strip():
         if p.clip is None:
-            raise StepError("can't add words to this image's prompt")
+            raise StepError("Words cannot be added to this image's prompt.")
         words = g.add("CLIPTextEncode", text=add.strip(), clip=p.clip)
         pos = g.add("ConditioningConcat", conditioning_to=pos, conditioning_from=words)[0]
     return pos, neg
@@ -122,7 +122,7 @@ def face(g: Graph, p: Parts, img: Out, sampling: dict, add: str, detector: str, 
     """FaceDetailer: each face found redrawn larger, then pasted back. spec: its definition, for the inputs
     left at ComfyUI's defaults."""
     if p.clip is None:
-        raise StepError("can't find this image's text encoder in its workflow")
+        raise StepError("The image's workflow has no text encoder that ComfyShelf can find.")
     pos, neg = conditioning(g, p, add)
     det = g.add("UltralyticsDetectorProvider", model_name=detector)
     side = max(512, round(families.native_area(p.family) ** 0.5 / 8) * 8) if p.family in families.FAMILIES else 1024
@@ -173,5 +173,5 @@ def defaults(spec: dict, given: dict) -> dict:
         elif typ == "STRING":
             out[k] = ""
         else:
-            raise StepError(f"{spec.get('name', 'the node')} needs a {typ} input ({k}): update ComfyShelf for this version")
+            raise StepError(f"The node {spec.get('name', 'used here')} needs an input named {k}. Update ComfyShelf for this ComfyUI version.")
     return out | given

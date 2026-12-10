@@ -296,7 +296,7 @@ def apply() -> None:
     if code == 409:
         raise ManagerError("A build is already running.")
     if code >= 300:
-        raise ManagerError(body.get("error") or f"the builder answered {code}")
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
 
 
 def build_status() -> dict:
@@ -313,7 +313,7 @@ def set_remote(on: bool) -> None:
     if code == 409:
         raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:
-        raise ManagerError(body.get("error") or f"the builder answered {code}")
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
 
 
 def tailscale() -> dict:
@@ -329,7 +329,7 @@ def set_tailscale(on: bool) -> None:
     if code == 409:
         raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:
-        raise ManagerError(body.get("error") or f"the builder answered {code}")
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
 
 
 def local_packs() -> list[str]:
@@ -344,7 +344,7 @@ def engine(action: str) -> None:
     if code == 409:
         raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:
-        raise ManagerError(body.get("error") or f"the builder answered {code}")
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
 
 
 # ---------------------------------------------------------------- bringing in a ComfyUI install (./shelf import)
@@ -353,7 +353,7 @@ def import_check(folder: str) -> dict:
     whether they can be hard-linked here (link) or must be copied (another disk), workflows, packs."""
     code, body = _builder("GET", "/import?" + urllib.parse.urlencode({"folder": folder}), timeout=600)
     if code >= 300 or "error" in body:
-        raise ManagerError(body.get("error") or f"the builder answered {code}")
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
     return body
 
 
@@ -368,7 +368,7 @@ def start_import(folder: str) -> None:
     if code == 409:
         raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:
-        raise ManagerError(body.get("error") or f"the builder answered {code}")
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
 
 
 # ---------------------------------------------------------------- models: the catalogue, downloads

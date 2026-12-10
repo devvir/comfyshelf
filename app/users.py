@@ -305,12 +305,12 @@ def create_user(c: sqlite3.Connection, name: str) -> tuple[dict, str]:
     """A user with their own space, and the password root gives them (to be replaced on their first sign-in)."""
     name = name.strip()
     if not name or len(name) > 40:
-        raise ValueError("a name of 1 to 40 characters")
+        raise ValueError("A name has 1 to 40 characters.")
     if name.lower() in (ROOT, GUEST) or user_by_name(c, name) or PERSONAL.match(name):
         raise ValueError("That name is already in use.")
     slug = own_slug(name)
     if c.execute("SELECT 1 FROM profiles WHERE slug = ?", (slug,)).fetchone():
-        raise ValueError(f"the folder {slug} is taken")
+        raise ValueError(f"A folder named {slug} already exists in output.")
     pw = new_password()
     now = time.time()
     with _lock:
@@ -347,7 +347,7 @@ def create_profile(c: sqlite3.Connection, name: str) -> dict:
     """A shared space: a folder of its own; root gives it to users (link)."""
     name = name.strip()
     if not name or len(name) > 40:
-        raise ValueError("a name of 1 to 40 characters")
+        raise ValueError("A name has 1 to 40 characters.")
     slug = slug_of(name)
     if c.execute("SELECT 1 FROM profiles WHERE slug = ? OR lower(name) = lower(?)", (slug, name)).fetchone():
         raise ValueError("That name is already in use.")
@@ -364,7 +364,7 @@ def link(c: sqlite3.Connection, profile: dict, user: dict, on: bool) -> None:
     if profile["owner"] is not None:
         raise ValueError("A user's own space cannot be shared.")
     if user["role"] in (ROOT, GUEST):
-        raise ValueError(f"{user['name']} cannot be given spaces")
+        raise ValueError(f"{user['name']} cannot use shared spaces.")
     if on:
         c.execute("INSERT OR IGNORE INTO user_profiles (user_id, profile_id) VALUES (?, ?)", (user["id"], profile["id"]))
     else:

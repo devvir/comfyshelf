@@ -16,7 +16,7 @@ const setAlias = (hashes: string[], alias: string) => ok(client.PUT('/api/prompt
 
 function PromptTable({ rows, picked, setPicked, list }: { rows: PromptRow[]; picked: Set<string>; setPicked: (s: Set<string>) => void; list: string[] }) {
   const { shown, more } = useGrown(rows.length);  // thousands of prompts: the first hundred, then more as they are reached
-  return <Table><thead><tr><th /><th>Hash</th><th>Images</th><th>Prompt</th><th>Alias</th><th>Note</th></tr></thead>
+  return <Table><thead><tr><th /><th>Hash</th><th>Images</th><th>Prompt</th><th>Name</th><th>Note</th></tr></thead>
     <tbody>{rows.slice(0, shown).map(p => <tr key={p.hash}>
       <td><Check size="xs" checked={picked.has(p.hash)} onChange={on => { const n = new Set(picked); if (on) n.add(p.hash); else n.delete(p.hash); setPicked(n); }} /></td>
       <td className="mono">#{p.short}</td><td className="mono">{p.count}</td>
@@ -43,17 +43,17 @@ export function PromptsView() {
   const group = (alias: string, members: PromptRow[], name = alias) => <Accordion.Item key={alias} value={alias}>
     <Accordion.Control><b>{name}</b> <Text span size="sm" c="dimmed">{members.length} prompt{members.length > 1 ? 's' : ''} · {imgs(members)} images</Text></Accordion.Control>
     <Accordion.Panel>
-      <Group mb={6}><InlineEdit label="Alias" value={alias} suggestions={list} save={a => setAlias(members.map(p => p.hash), a)} /></Group>
+      <Group mb={6}><InlineEdit label="Name" value={alias} suggestions={list} save={a => setAlias(members.map(p => p.hash), a)} /></Group>
       <PromptTable rows={members} picked={picked} setPicked={setPicked} list={list} />
     </Accordion.Panel>
   </Accordion.Item>;
   const acc = (children: React.ReactNode) => <Accordion value={open} onChange={v => set({ openPromptGroups: v })}>{children}</Accordion>;
   return <TabView tools={<>
-    <Text size="sm"><b style={{ color: 'var(--cs-ink)' }}>{groups.size}</b> aliases, {ps.length - un.length} prompts in them{un.length > 0 && <>, <span className="acc">{un.length} unnamed</span></>}</Text>
+    <Text size="sm"><b style={{ color: 'var(--cs-ink)' }}>{groups.size}</b> names, {ps.length - un.length} prompts in them{un.length > 0 && <>, <span className="acc">{un.length} unnamed</span></>}</Text>
     <span style={{ flex: 1 }} /><Text size="sm">{picked.size} selected</Text>
-    <Suggest size="xs" w={200} placeholder="alias" value={bulk} onChange={setBulk} data={list} />
-    <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], bulk).then(() => setPicked(new Set())).catch(toastError)}>Set alias</Button>
-    <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], '').then(() => setPicked(new Set())).catch(toastError)}>Remove alias</Button></>}>
+    <Suggest size="xs" w={200} placeholder="name" value={bulk} onChange={setBulk} data={list} />
+    <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], bulk).then(() => setPicked(new Set())).catch(toastError)}>Set name</Button>
+    <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], '').then(() => setPicked(new Set())).catch(toastError)}>Remove name</Button></>}>
     <Text size="xs" c="dimmed" mb="sm">Use / for subfolders</Text>
     {acc(top.map(c => {
       const gs = cats.get(c)!;
