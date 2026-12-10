@@ -578,7 +578,11 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await page.keyboard.press('ArrowUp');  // twice quickly: the handle keeps the focus through each move, and both are kept
   await page.keyboard.press('ArrowUp');
   await expect.poll(async () => (await names()).indexOf('style')).toBe(at - 3);
-  await page.reload();  // saved in that order, not only shown
+  // saved in that order, not only shown: the server has it before the page is read again
+  const saved = async () => ((await (await page.request.get('/api/attributes')).json()).attributes as { id: string; fixed: boolean }[])
+    .filter(x => !x.fixed).map(x => x.id).indexOf('style');
+  await expect.poll(saved).toBe(at - 3);
+  await page.reload();
   await page.getByRole('button', { name: 'Settings' }).click();
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
   await expect.poll(async () => (await names()).indexOf('style')).toBe(at - 3);
