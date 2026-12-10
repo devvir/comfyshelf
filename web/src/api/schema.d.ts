@@ -1221,8 +1221,10 @@ export interface paths {
         };
         /**
          * Images
-         * @description A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job whose image is being made: listed too, where it will be once it arrives
-         *     (app/making.py), marked with the job's id.
+         * @description A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job
+         *     whose image is being made: listed too, where it will be once it arrives (app/making.py), marked with the job's id.
+         *     rows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole
+         *     rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.
          */
         get: operations["images_api_images_get"];
         put?: never;
@@ -2898,6 +2900,8 @@ export interface components {
             prompt_alias: string | null;
             /** Prompt Hash */
             prompt_hash: string | null;
+            /** Row */
+            row?: number | null;
             /** Sampler */
             sampler: string | null;
             /** Scheduler */
@@ -4031,6 +4035,8 @@ export interface components {
             prompt_alias: string | null;
             /** Prompt Hash */
             prompt_hash: string | null;
+            /** Row */
+            row?: number | null;
             /** Sampler */
             sampler: string | null;
             /** Scheduler */
@@ -4074,6 +4080,10 @@ export interface components {
         ImagesPage: {
             /** Items */
             items: components["schemas"]["Card"][];
+            /** Page */
+            page?: number | null;
+            /** Pages */
+            pages?: number | null;
             /** Total */
             total: number;
         };
@@ -7695,6 +7705,10 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 making?: string;
+                rows?: string;
+                page?: number;
+                min_rows?: number;
+                min_images?: number;
                 prompt?: string[];
                 model?: string[];
                 lora?: string[];

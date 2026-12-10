@@ -2116,3 +2116,38 @@ def test_the_gallery_sorts_by_any_attribute_that_can_in_both_directions():
             have = [e for e in edge if e is not None]
             assert have == sorted(have, reverse=desc) and edge[len(have):] == [None] * (len(edge) - len(have))
         assert c.get("/api/images", params={"sort": "nothing"}).status_code == 200  # an unknown one: the newest first
+
+
+def test_rows_take_their_place_from_their_edge_image_and_pages_hold_whole_rows():
+    """In rows (a grouped Grid, the Matrix's rows) a row's place comes from the image at the edge its order starts
+    from, and a page takes whole rows until it has both minimums."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        everything = c.get("/api/images", params={"limit": 200, "meta": "with"}).json()["items"]
+        made = {r["id"]: r["made_at"] for r in db.connect().execute("SELECT id, made_at FROM images")}
+        by = {}
+        for i in everything:
+            by.setdefault(i["prompt_hash"], []).append(i)
+        # one big page: every row, in order of each row's newest image (descending), then oldest (ascending)
+        for desc, edge in ((True, max), (False, min)):
+            got = c.get("/api/images", params={"rows": "prompt", "min_rows": 1000, "min_images": 1, "sort": "made", "desc": desc, "meta": "with"}).json()
+            assert got["pages"] == 1 and got["total"] == len(everything) and len(got["items"]) == len(everything)
+            order = list(dict.fromkeys(i["prompt_hash"] for i in got["items"]))
+            assert len(order) == len(by)
+            places = [edge(made[x["id"]] for x in by[h]) for h in order]
+            assert places == sorted(places, reverse=desc)
+            assert [i["row"] for i in got["items"]] == sorted(i["row"] for i in got["items"])  # a row's images side by side
+        # whole rows per page, until both minimums are met
+        seen, pages, p = [], None, 0
+        while pages is None or p < pages:
+            got = c.get("/api/images", params={"rows": "prompt", "page": p, "min_rows": 2, "min_images": 3, "meta": "with"}).json()
+            pages = got["pages"]
+            hashes = list(dict.fromkeys(i["prompt_hash"] for i in got["items"]))
+            assert all(len([i for i in got["items"] if i["prompt_hash"] == h]) == len(by[h]) for h in hashes)  # never half a row
+            if p < pages - 1:
+                assert len(hashes) >= 2 and len(got["items"]) >= 3
+            seen += hashes
+            p += 1
+        assert sorted(seen) == sorted(by) and len(seen) == len(set(seen))  # every row once
+        assert c.get("/api/images", params={"rows": "prompt", "page": 999}).json()["page"] == pages - 1
+        assert c.get("/api/images", params={"rows": "nothing"}).status_code == 400

@@ -20,6 +20,7 @@ class AttrValue(Out):
 class Card(Out):
     """An image as the gallery lists it."""
     trashed: float | None = None  # when it was deleted (in the trash)
+    row: int | None = None        # in rows: its row's place on the page, from 0
     attrs: dict[str, AttrValue] = {}  # the values of attributes people give (app/attributes), by attribute id
     id: int
     v: str
@@ -86,6 +87,8 @@ class ImageDetail(Card):
 class ImagesPage(Out):
     total: int
     items: list[Card]
+    pages: int | None = None   # in rows: how many pages of whole rows
+    page: int | None = None    # in rows: the page given (the last one, when one past it was asked for)
 
 
 class ImagesStill(Out):

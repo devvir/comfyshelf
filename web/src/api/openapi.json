@@ -1082,6 +1082,17 @@
       ],
       "title": "Prompt Hash"
      },
+     "row": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Row"
+     },
      "sampler": {
       "anyOf": [
        {
@@ -4846,6 +4857,17 @@
       ],
       "title": "Prompt Hash"
      },
+     "row": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Row"
+     },
      "sampler": {
       "anyOf": [
        {
@@ -5036,6 +5058,28 @@
       },
       "title": "Items",
       "type": "array"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
+     "pages": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pages"
      },
      "total": {
       "title": "Total",
@@ -12806,7 +12850,7 @@
   },
   "/api/images": {
    "get": {
-    "description": "A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job whose image is being made: listed too, where it will be once it arrives\n(app/making.py), marked with the job's id.",
+    "description": "A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job\nwhose image is being made: listed too, where it will be once it arrives (app/making.py), marked with the job's id.\nrows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole\nrows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.",
     "operationId": "images_api_images_get",
     "parameters": [
      {
@@ -12863,6 +12907,46 @@
        "default": "",
        "title": "Making",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "rows",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Rows",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "page",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Page",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "min_rows",
+      "required": false,
+      "schema": {
+       "default": 10,
+       "title": "Min Rows",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "min_images",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "title": "Min Images",
+       "type": "integer"
       }
      },
      {

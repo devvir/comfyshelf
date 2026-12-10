@@ -157,6 +157,21 @@ def kept(c: sqlite3.Connection, attr: str, key: tuple, work):
     return out
 
 
+def kept_as(now, key: tuple, work):
+    """work()'s answer, worked out again only when now (what the answer depends on, compared as it is) changed.
+    now None: not kept (this connection has changes of its own not saved yet)."""
+    hit = _kept.get(key)
+    if now is not None and hit and hit[0] == now:
+        return hit[1]
+    out = work()
+    if now is not None:
+        if len(_kept) > 2000:  # a long session's filters: the oldest go
+            for k in list(_kept)[:1000]:
+                _kept.pop(k)
+        _kept[key] = (now, out)
+    return out
+
+
 def setup(c: sqlite3.Connection) -> None:
     """The triggers as this version writes them; everything counted again when they (or the table) changed. Nothing
     is touched when they are already these (every start, and the scorer's own start, while others write); a change

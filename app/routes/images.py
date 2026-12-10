@@ -36,9 +36,53 @@ def own_ids(c, ids: list[int]) -> list[int]:
 
 
 @router.get("/api/images", response_model=S.ImagesPage)
-def images(f: ImageFilter = Depends(image_filter), sort: str = "made", desc: bool | None = None, limit: int = 200, offset: int = 0, making: str = ""):
-    """A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job whose image is being made: listed too, where it will be once it arrives
-    (app/making.py), marked with the job's id."""
+def images(f: ImageFilter = Depends(image_filter), sort: str = "made", desc: bool | None = None, limit: int = 200, offset: int = 0, making: str = "",
+           rows: str = "", page: int = 0, min_rows: int = 10, min_images: int = 200):
+    """A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job
+    whose image is being made: listed too, where it will be once it arrives (app/making.py), marked with the job's id.
+    rows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole
+    rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used."""
+    if rows:
+        return _in_rows(f, sort, desc, [k for k in rows.split(",") if k][:3], max(0, page), max(1, min_rows), max(1, min_images), making)
+    return _in_images(f, sort, desc, limit, offset, making)
+
+
+def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_rows: int, min_images: int, making: str) -> dict:
+    from ..attributes import rows as rows_mod
+    if desc is None:
+        desc = sort != "old"
+    c = db.connect()
+    w, a = f.where()
+    row = rows_mod.row_sql(fields)
+    if row is None:
+        raise HTTPException(400, "The gallery cannot be arranged in rows by those fields.")
+    ranked = rows_mod.ranked(c, f, w, a, fields, sort, desc)
+    cuts = rows_mod.pages(ranked, min_rows, min_images)
+    page = min(page, len(cuts) - 1)
+    keys = [k for k, _ in ranked[cuts[page][0]:cuts[page][1]]]
+    total = sum(n for _, n in ranked)
+    if not keys:
+        return {"total": total, "items": [], "pages": len(cuts), "page": page}
+    at = {k: i for i, k in enumerate(keys)}
+    out, made = [], None
+    for i in range(0, len(keys), 500):  # SQLite's limit on parameters
+        part = keys[i:i + 500]
+        q = f"SELECT {card_cols()}, {row} AS rk_ FROM images WHERE {w} AND {row} IN ({','.join('?' * len(part))}) ORDER BY {f.order(sort, desc)}"
+        if making:
+            with making_mod.as_if_made(making, users.profile_id()) as (h, fake):
+                got = h.execute(q, a + part).fetchall()
+                al, pal = db.aliases(h), db.prompt_aliases(h)
+                made = fake
+        else:
+            got = c.execute(q, a + part).fetchall()
+            al, pal = db.aliases(c), db.prompt_aliases(c)
+        out += [(at[r["rk_"]], card(r, al, pal) | {"row": at[r["rk_"]]} | ({"making": making} if made is not None and r["id"] == made else {})) for r in got]
+    out.sort(key=lambda x: x[0])  # by row; within one, as the query gave them (the gallery's order)
+    return {"total": total + (1 if made is not None and any(x[1]["id"] == made for x in out) else 0), "items": [x[1] for x in out], "pages": len(cuts), "page": page}
+
+
+def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int, making: str) -> dict:
+    """A page of images, the next limit after offset."""
     c, limit = db.connect(), min(limit, 1000)
     w, a = f.where()
     total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
