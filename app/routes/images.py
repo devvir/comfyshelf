@@ -36,15 +36,15 @@ def own_ids(c, ids: list[int]) -> list[int]:
 
 
 @router.get("/api/images", response_model=S.ImagesPage)
-def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int = 200, offset: int = 0, making: str = ""):
-    """A page of the gallery. making: the job whose image is being made: listed too, where it will be once it arrives
+def images(f: ImageFilter = Depends(image_filter), sort: str = "made", desc: bool | None = None, limit: int = 200, offset: int = 0, making: str = ""):
+    """A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job whose image is being made: listed too, where it will be once it arrives
     (app/making.py), marked with the job's id."""
     c, limit = db.connect(), min(limit, 1000)
     w, a = f.where()
     total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
     # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
-    rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort)} LIMIT ? OFFSET ?)
-                         ORDER BY {f.order(sort)}""", a + [limit, offset]).fetchall()
+    rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort, desc)} LIMIT ? OFFSET ?)
+                         ORDER BY {f.order(sort, desc)}""", a + [limit, offset]).fetchall()
     al, pal = db.aliases(c), db.prompt_aliases(c)
     items = [card(r, al, pal) for r in rows]
     if making:
@@ -53,7 +53,7 @@ def images(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int
         with making_mod.as_if_made(making, users.profile_id()) as (h, fake):
             if fake is not None and h.execute(f"SELECT 1 FROM images WHERE ({w}) AND id = ?", [*a, fake]).fetchone():
                 ids = [r["id"] for r in rows]
-                among = [r[0] for r in h.execute(f"SELECT id FROM images WHERE id IN ({','.join('?' * (len(ids) + 1))}) ORDER BY {f.order(sort)}", [*ids, fake])]
+                among = [r[0] for r in h.execute(f"SELECT id FROM images WHERE id IN ({','.join('?' * (len(ids) + 1))}) ORDER BY {f.order(sort, desc)}", [*ids, fake])]
                 at = among.index(fake)
                 total += 1
                 if (at > 0 or offset == 0) and (at < len(ids) or len(ids) < limit):  # not an earlier page's, nor a later one's
@@ -85,12 +85,12 @@ def images_still(body: StillIn, f: ImageFilter = Depends(image_filter)):
 
 
 @router.get("/api/images/ids", response_model=S.ImageIds)
-def image_ids(f: ImageFilter = Depends(image_filter), sort: str = "new", limit: int = 1000):
+def image_ids(f: ImageFilter = Depends(image_filter), sort: str = "made", desc: bool | None = None, limit: int = 1000):
     """Every image shown (not just a page) that has a ComfyUI workflow, for a batch: {ids (the first limit), usable}."""
     c = db.connect()
     w, a = f.where()
     usable = c.execute(f"SELECT COUNT(*) FROM images WHERE {w} AND graph_json IS NOT NULL", a).fetchone()[0]
-    ids = [r[0] for r in c.execute(f"SELECT id FROM images WHERE {w} AND graph_json IS NOT NULL ORDER BY {f.order(sort)} LIMIT ?",
+    ids = [r[0] for r in c.execute(f"SELECT id FROM images WHERE {w} AND graph_json IS NOT NULL ORDER BY {f.order(sort, desc)} LIMIT ?",
                                    a + [min(limit, 1000)])]
     return {"ids": ids, "usable": usable}
 

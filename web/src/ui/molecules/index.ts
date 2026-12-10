@@ -9,6 +9,7 @@ export { ComfySelect, LoraList, SeedsPicker, ScopePicker, StarRating, OrderedPic
 export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, DownloadLink, MissingNotice, KeyValues,
   type Needed, type KeyValue } from './Actions';
 export { PopoverButton } from './PopoverButton';
+export { SortControl, type SortControlProps } from './SortControl';
 export { CopyWords } from './CopyWords';
 export { ScrubNumber, type ScrubNumberProps } from './ScrubNumber';
 export { evaluate } from './math';

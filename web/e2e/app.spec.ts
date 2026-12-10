@@ -475,6 +475,29 @@ test('in the Matrix, a field put on the grid (X or Y) leaves Stack by', async ({
   await expect(page.getByRole('button', { name: 'none ▾' })).toHaveCount(1);  // Stack by, empty again
 });
 
+test('the gallery sorts by any attribute that sorts, either way, with the direction its own button', async ({ page, request }) => {
+  const ids = async () => cards(page).evaluateAll(cs => cs.map(c => (c as HTMLElement).getAttribute('aria-label')));
+  const api = async (p: Record<string, string>) => (await (await request.get('/api/images', { params: { limit: 200, ...p } })).json()).items as { seed: number }[];
+  const sortBy = page.getByRole('combobox', { name: 'Sort by' });
+  await expect(sortBy).toHaveValue('Generated');
+  const direction = page.getByRole('button', { name: /^Sort direction/ });
+  await expect(direction).toHaveAccessibleName('Sort direction: Descending');
+  const newest = await ids();
+  await direction.click();
+  await expect(direction).toHaveAccessibleName('Sort direction: Ascending');
+  await expect.poll(ids).toEqual([...newest].reverse());   // the oldest first: the same images the other way round
+  await sortBy.click();
+  await page.getByRole('option', { name: 'Seed', exact: true }).click();
+  const rising = (await api({ sort: 'seed', desc: 'false', meta: 'with' })).map(i => i.seed);
+  expect(rising).toEqual([...rising].sort((a, b) => a - b));
+  await expect(cards(page).first()).toContainText(`Z=${rising[0]}`);
+  await direction.click();
+  await expect(cards(page).first()).toContainText(`Z=${rising[rising.length - 1]}`);
+  await sortBy.click();
+  await page.getByRole('option', { name: 'Generated', exact: true }).click();   // back as it was, for the tests after this one
+  await expect.poll(ids).toEqual(newest);
+});
+
 test('Dimensions and LoRA strength as gallery filters, and what a card shows: each a choice in Settings', async ({ page }) => {
   const total = await cards(page).count();
   const cap = cards(page).first();

@@ -5,16 +5,15 @@ import { Group, Text } from '../../ui';
 import type { NavPrompt } from '../../api/types';
 import { MAX_AXES, axes as fields, axisLabel } from '../../lib/compare';
 import { shortHash } from '../../lib/format';
-import { known, narrowing } from '../attributes/api';
+import { narrowing, useAttributes } from '../attributes/api';
 import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
-import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, Tip, ToolbarField, copy, showMenuAt, usePhone } from '../../ui';
+import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, SortControl, Tip, ToolbarField, copy, showMenuAt, usePhone } from '../../ui';
 import { useSession } from '../../store/session';
 import { pageSize, useGalleryPage } from './useGallery';
 import { setFilters } from './actions';
 import s from './Toolbar.module.css';
 
-export const SORTS = [['new', 'newest'], ['stars', 'stars'], ['old', 'oldest'], ['seed', 'seed'], ['cfg', 'CFG'], ['steps', 'steps']];
 
 /** Up to MAX_AXES fields, in order (the first sorts first). */
 function AxisPicker({ isX }: { isX: boolean }) {
@@ -117,12 +116,14 @@ function PhoneTools() {
 }
 
 export function Toolbar({ nav, focus, total, size }: { nav: NavPrompt[]; focus: string | null; total: number; size: number }) {
-  const mode = useUi(u => u.mode), group = useUi(u => u.group), sort = useUi(u => u.sort), thumb = useUi(u => u.thumb), set = useUi(u => u.set);
+  const mode = useUi(u => u.mode), group = useUi(u => u.group), sort = useUi(u => u.sort), desc = useUi(u => u.desc), thumb = useUi(u => u.thumb), set = useUi(u => u.set);
   const [t, setT] = useState(thumb);
   const phone = usePhone();
   const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} aria-label="Group by" value={group} onChange={v => set({ group: v })}
     data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
-  const sortBy = <Dropdown size="xs" w={phone ? 92 : 100} value={sort} onChange={v => set({ sort: v || 'new' })} data={SORTS.filter(([v]) => v !== 'stars' || known().some(a => a.id === 'stars')).map(([value, label]) => ({ value, label }))} />;
+  const sorts = (useAttributes() ?? []).filter(a => a.sorts).map(a => ({ value: a.key, label: a.label }));
+  const sortBy = <SortControl width={phone ? 96 : 120} value={sorts.some(o => o.value === sort) ? sort : 'made'} options={sorts} desc={desc}
+    onChange={v => set({ sort: v })} onDirection={d => set({ desc: d })} />;
   const modeSeg = <Segmented size={phone ? 'xs' : 'sm'} value={mode} onChange={v => focusOn({ mode: v })} data={[['gallery', 'Grid'], ['compare', 'Matrix']]} />;
   const axes = mode === 'compare'
     ? <Group gap={6}><Text size="sm">Rows</Text><AxisPicker isX /><Text size="sm">Columns</Text><AxisPicker isX={false} /></Group>

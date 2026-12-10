@@ -42,6 +42,7 @@ class Attribute(Out):
     picks: bool              # its filter's picked values are a list under key in the address
     values: bool             # its values are listed (/api/facets), with their counts
     settable: bool           # people can give it (PUT /api/attributes/{id}/values)
+    sorts: bool = False  # the gallery can be sorted by it
     custom: bool = False     # root defined it (Settings), not a module
     params: list[AttributeParam]  # the other values its filter reads from the address
 

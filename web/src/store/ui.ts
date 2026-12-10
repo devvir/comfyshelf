@@ -24,7 +24,7 @@ export interface UiState {
   axes: Record<string, Axes>;                     // compare axes per prompt hash; '' for All and prompts never set
   group: string;                                  // gallery: group by this field ('' none)
   focus: { gallery: string; compare: string | null }; // one exact prompt per mode ('' all; null: not picked yet)
-  sort: string; thumb: number;
+  sort: string; desc: boolean; thumb: number;   // sort: an attribute's key (made: when generated); desc: falling
   // panels
   side: number; dw: number; mw: number; pvw: number;
   dh: number;  // a phone: the side panel's picture, in % of the screen's height
@@ -48,7 +48,7 @@ export const useUi = create<UiState>()(persist(set => ({
   tab: 'start',
   f: {}, p: { meta: 'with', tagmode: 'all' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
-  sort: 'new', thumb: 200,
+  sort: 'made', desc: true, thumb: 200,
   side: 300, dw: 980, mw: 340, pvw: 300, dh: 50,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
   modelsTab: 'denoisers', tool: '',
@@ -65,6 +65,7 @@ export const useUi = create<UiState>()(persist(set => ({
     for (const k of LEGACY) if (typeof old[k] === 'string') { s.p = { ...s.p, [k]: old[k] as string }; delete (s as Record<string, unknown>)[k]; }  // kept by an earlier version, beside f
     s.x = axList(s.x); if (!s.x.length) s.x = ['model'];
     s.y = axList(s.y).filter(a => !s.x.includes(a));
+    if (s.sort === 'new' || s.sort === 'old') { s.desc = s.sort === 'new'; s.sort = 'made'; }  // newest and oldest, before the direction was its own
     return s;
   },
 }));

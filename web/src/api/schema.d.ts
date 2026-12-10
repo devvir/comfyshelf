@@ -1221,7 +1221,7 @@ export interface paths {
         };
         /**
          * Images
-         * @description A page of the gallery. making: the job whose image is being made: listed too, where it will be once it arrives
+         * @description A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job whose image is being made: listed too, where it will be once it arrives
          *     (app/making.py), marked with the job's id.
          */
         get: operations["images_api_images_get"];
@@ -2614,6 +2614,11 @@ export interface components {
             /** Settable */
             settable: boolean;
             show: components["schemas"]["AttributeShow"];
+            /**
+             * Sorts
+             * @default false
+             */
+            sorts?: boolean;
             /** Type */
             type: string;
             /** Values */
@@ -7686,6 +7691,7 @@ export interface operations {
         parameters: {
             query?: {
                 sort?: string;
+                desc?: boolean | null;
                 limit?: number;
                 offset?: number;
                 making?: string;
@@ -7809,6 +7815,7 @@ export interface operations {
         parameters: {
             query?: {
                 sort?: string;
+                desc?: boolean | null;
                 limit?: number;
                 prompt?: string[];
                 model?: string[];

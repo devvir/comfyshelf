@@ -54,7 +54,8 @@ class Hooks:
     values(attr, c, q, unnamed, extra) -> items  every value, searched ("show all")
     sort(items) -> items                       values as read (A-Z, numbers by value...)
     axis(attr) -> sql                          its value over images, for compare axes and groups
-    order(attr, f) -> sql                      the gallery sorted by it
+    key(attr, f, desc) -> sql                  its value over an image, to sort the gallery by (desc: the direction,
+                                               so an image with several values gives the one at that edge)
     counts, tables, watch                      what counts.py keeps for it (Count entries, the other tables they
                                                read with how a row finds its images, the images columns they read)"""
     where: Callable | None = None
@@ -62,7 +63,7 @@ class Hooks:
     values: Callable | None = None
     sort: Callable | None = None
     axis: Callable | None = None
-    order: Callable | None = None   # order(attr, f) -> sql: the gallery sorted by it
+    key: Callable | None = None     # key(attr, f, desc) -> sql: the image's value to sort by (sorting.py)
     read: Callable | None = None    # read(attr, row) -> {value, own} | None: an image's value, from its card's row
     set: Callable | None = None     # set(attr, c, to, value, inherit): to = {prompts, images, jobs}; inherit: back to the prompt's
     params: tuple[Param, ...] = ()
@@ -101,7 +102,7 @@ class Attribute:
         d = asdict(self)
         d.pop("hooks")
         return {**d, "key": self.key, "filter": self.hooks.where is not None, "picks": self.hooks.picks, "values": self.hooks.facet is not None,
-                "settable": self.hooks.set is not None,
+                "settable": self.hooks.set is not None, "sorts": self.hooks.key is not None,
                 "params": [{"name": p.name, "default": p.default, "narrows": p.narrows} for p in self.hooks.params]}
 
 

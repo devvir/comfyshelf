@@ -15,7 +15,7 @@ import { taskMenu } from '../preview/comfy';
 import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
-  AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField, usePhone } from '../../ui';
+  AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, SortControl, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField, usePhone } from '../../ui';
 import s from './QueueView.module.css';
 
 const PAGE = 100;
@@ -205,8 +205,8 @@ export function QueueView() {
           onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />}
         <TextField w={phone ? '100%' : 200} type="search" placeholder="Filter: text, seed or #hash" value={q} onChange={v => { setQ(v); applyQ(v); }} />
         <ToolbarField label="Order" title="List order">
-          <Dropdown size="xs" w={phone ? 88 : 100} value={u.qsort} data={SORTS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qsort: v, qdesc: false }); setOffset(0); }} />
-          <IconButton icon={u.qdesc ? '▾' : '▴'} label="Direction" disabled={!u.qsort} onClick={() => { u.set({ qdesc: !u.qdesc }); setOffset(0); }} /></ToolbarField>
+          <SortControl width={phone ? 88 : 100} value={u.qsort} options={SORTS.map(([value, label]) => ({ value, label }))} desc={u.qdesc} directionless={!u.qsort}
+            onChange={v => { u.set({ qsort: v, qdesc: false }); setOffset(0); }} onDirection={d => { u.set({ qdesc: d }); setOffset(0); }} /></ToolbarField>
         <ToolbarField label="Group by">
           <Dropdown size="xs" w={phone ? 88 : 100} value={u.qgroup} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v }); setOffset(0); }} /></ToolbarField>
       </>}>

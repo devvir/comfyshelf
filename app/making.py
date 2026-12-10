@@ -50,6 +50,7 @@ def as_if_made(prompt_id: str | None, profile: int) -> Iterator[tuple[sqlite3.Co
         return
     h = sqlite3.connect(db._path, timeout=30, factory=_Held, isolation_level=None)
     h.row_factory = sqlite3.Row
+    h.create_function("natkey", 1, db.natkey, deterministic=True)  # the gallery's orders use it
     try:
         h.execute("BEGIN")
         fake = _insert(h, row, profile)

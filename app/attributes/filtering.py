@@ -45,12 +45,20 @@ class Filter:
     def starsby(self) -> str:
         return self.extra.get("starsby", "")
 
-    def order(self, sort: str) -> str:
-        """The gallery's order: newest (new), oldest (old), or by an attribute (its order hook)."""
-        if sort == "old":
-            return "made_at ASC, id ASC"
+    def order(self, sort: str, desc: bool | None = None) -> str:
+        """The gallery's order: by an attribute (its key hook, sorting.py), rising or falling. "new" and "old" are
+        the generated time, falling and rising (the names of before). An attribute that cannot sort: the newest
+        first."""
+        from . import sorting
+        if sort in ("new", "old", ""):
+            sort, desc = sorting.DEFAULT, sort != "old" if desc is None else desc
         a = attributes.by_key(sort)
-        return a.hooks.order(a, self) if a and a.hooks.order else "made_at DESC, id DESC"
+        if not a or not a.hooks.key:
+            return "made_at DESC, id DESC"
+        desc = True if desc is None else desc
+        if a.id == sorting.DEFAULT:  # its own index, both ways
+            return f"made_at {'DESC' if desc else 'ASC'}, id {'DESC' if desc else 'ASC'}"
+        return sorting.order(a.hooks.key(a, self, desc), desc)
 
     def where(self) -> tuple[str, list]:
         from .. import users

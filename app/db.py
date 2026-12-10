@@ -2,7 +2,9 @@
 stars, users, settings and the queue live only here. Before an upgrade changes the file, a copy is kept beside it."""
 from __future__ import annotations
 
+import functools
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -664,6 +666,18 @@ def set_setting(c: sqlite3.Connection, key: str, value) -> None:
     c.execute("INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, str(value)))
 
 
+_DIGITS = re.compile(r"\d+")
+
+
+@functools.lru_cache(maxsize=65536)  # a library has few distinct names (models, samplers...), each sorted many times
+def natkey(text):
+    """A text's key for natural order: letters without case, and each run of digits by its value, so "img2" comes
+    before "img10" and "1.1" before "2". NULL stays NULL (last, wherever it is sorted)."""
+    if text is None:
+        return None
+    return _DIGITS.sub(lambda m: f"{len(m.group().lstrip('0')) or 1:02d}{m.group().lstrip('0') or '0'}", str(text).casefold())
+
+
 def connect() -> sqlite3.Connection:
     """One connection per thread."""
     c = getattr(_local, "conn", None)
@@ -677,6 +691,7 @@ def connect() -> sqlite3.Connection:
         c.execute("PRAGMA cache_size=-65536")     # 64 MB of pages kept per connection (the default is 2 MB)
         c.execute("PRAGMA mmap_size=1073741824")  # the file read through the system's own cache
         c.execute("PRAGMA temp_store=MEMORY")
+        c.create_function("natkey", 1, natkey, deterministic=True)  # text in natural order (sorting.py)
         _local.conn = c
     return c
 

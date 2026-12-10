@@ -18,6 +18,15 @@ The navigator in the toolbar steps through the prompts. In the Matrix it lists o
 one value to set side by side. Beside it are buttons to go back to all images, to copy the prompt's hash and to filter by the prompt.
 Each view remembers its own prompt, and the Matrix remembers the rows and columns chosen for each prompt.
 
+### Sorting
+
+**Sort** picks the attribute the images are sorted by, and the arrow button beside it the direction. The solid
+arrow is the direction in use. **Generated**, descending, shows the newest first. Any attribute that has a value per
+image can sort, your own attributes included. Numbers sort by value. Text sorts in natural order, so `img2` comes
+before `img10` and `1.1` before `2`. Images without a value come last either way, and images with the same value
+show the newest first. An attribute with several values per image, such as tags or LoRAs, sorts by its lowest
+value when ascending and its highest when descending.
+
 ### Filters
 
 The gallery filters, beside the images, filter by any attribute. Filters select like a file manager:

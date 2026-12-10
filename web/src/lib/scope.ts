@@ -17,7 +17,7 @@ export async function scopeIds(scope: Scope, one: number, sel: number[]): Promis
   if (scope === 'one') return [one];
   if (scope === 'sel') return sel;
   const u = ui(), focus = focusOf(u);
-  const r = await ok(client.GET('/api/images/ids', { params: { query: { ...filterQuery(u), focus: focus || '', sort: u.sort } } }));
+  const r = await ok(client.GET('/api/images/ids', { params: { query: { ...filterQuery(u), focus: focus || '', sort: u.sort, desc: u.desc } } }));
   if (r.usable > r.ids.length) toast(`Only the first ${r.ids.length} of ${r.usable} images are included.`);
   return r.ids;
 }

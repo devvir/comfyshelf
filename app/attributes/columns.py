@@ -78,7 +78,8 @@ def column(col: str, conv: Callable = str, limit: int | None = None, order: str 
         total = c.execute("SELECT COUNT(*) FROM counts WHERE profile = ? AND key = ?", (users.profile_id(), key)).fetchone()[0]
         return {"items": attr.hooks.sort(items), "total": total}
 
-    return Hooks(where=where, facet=facet, values=searched(values), axis=lambda a: col, order=lambda a, f: f"{col}, made_at",
+    from . import sorting
+    return Hooks(where=where, facet=facet, values=searched(values), axis=lambda a: col, key=sorting.column(col, conv in (int, float)),
                  params=(Param(ranges, check=parse_ranges, narrows=True),) if ranges else (), counts=(Count(key, counted, SHOWN, newest=True),), watch=watch or (key,))
 
 

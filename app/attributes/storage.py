@@ -203,8 +203,10 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
 
     params = (Param(mode, "all"),) if mode else ()
     params += (Param(ranges, check=parse_ranges, narrows=True),) if ranges else ()
+    from . import sorting
     return Hooks(where=where, facet=listed(), values=searched(values), read=read, set=set_, stored=True, clean=keep,
-                 axis=lambda _a: as_json(attr_id, on_prompt), params=params)
+                 axis=lambda _a: as_json(attr_id, on_prompt), params=params,
+                 key=sorting.edge(effective(attr_id, on_prompt) + " WHERE v.value IS NOT NULL", "v.value", match == "number"))
 
 
 def card_columns(attrs) -> str:

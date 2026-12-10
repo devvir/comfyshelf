@@ -41,6 +41,13 @@ def labels_clean(v):
     return labels.clean_collection(v if isinstance(v, str) else None)
 
 
+def _coll_key(attr, f, desc):
+    """An image's collection: its own, else its prompt's (the default collection when neither has one)."""
+    from .. import sorting
+    from ..storage import first
+    return sorting.text(f"coalesce({first('collection', True)}, 'default')")
+
+
 def _tags(a: Attribute) -> Attribute:
     """Kept like any attribute people give (storage.py); set through labels.py (the prompt's, an image's own)."""
     from ... import labels
@@ -56,7 +63,7 @@ def _as_given(items: list[dict]) -> list[dict]:
 MODULE = Module("core_labels", "Collection and tags", builtin=True, required=True, attributes=(
     Attribute("collection", "Collection", "path", "user", on_prompt=True, role="folder", required=True, param="coll", options={"default": "default", "open": True},
               show=Show(sidebar=10, panel=True, create=True), hooks=Hooks(where=_coll_where, facet=listed(), values=searched(_collections), read=_read_coll, set=_setter("collection"),
-                          clean=lambda v: [x for x in [labels_clean(v)] if x])),
+                          clean=lambda v: [x for x in [labels_clean(v)] if x], key=_coll_key)),
     _tags(Attribute("tags", "Tags", "labels", "user", many=True, on_prompt=True, param="tag", options={"open": True},
                     show=Show(sidebar=20, panel=True, create=True))),
 ))

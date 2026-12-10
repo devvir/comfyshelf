@@ -216,6 +216,11 @@
      "show": {
       "$ref": "#/components/schemas/AttributeShow"
      },
+     "sorts": {
+      "default": false,
+      "title": "Sorts",
+      "type": "boolean"
+     },
      "type": {
       "title": "Type",
       "type": "string"
@@ -12801,7 +12806,7 @@
   },
   "/api/images": {
    "get": {
-    "description": "A page of the gallery. making: the job whose image is being made: listed too, where it will be once it arrives\n(app/making.py), marked with the job's id.",
+    "description": "A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job whose image is being made: listed too, where it will be once it arrives\n(app/making.py), marked with the job's id.",
     "operationId": "images_api_images_get",
     "parameters": [
      {
@@ -12809,9 +12814,25 @@
       "name": "sort",
       "required": false,
       "schema": {
-       "default": "new",
+       "default": "made",
        "title": "Sort",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "desc",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Desc"
       }
      },
      {
@@ -13216,9 +13237,25 @@
       "name": "sort",
       "required": false,
       "schema": {
-       "default": "new",
+       "default": "made",
        "title": "Sort",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "desc",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Desc"
       }
      },
      {

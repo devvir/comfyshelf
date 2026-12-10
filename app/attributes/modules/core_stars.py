@@ -86,7 +86,7 @@ def _counts():
 MODULE = Module("core_stars", "Stars", builtin=True, attributes=(
     Attribute("stars", "Stars", "rating", "user", options={"min": 1, "max": 5, "predicted": True}, show=Show(sidebar=30, panel=True, card=True),
               hooks=Hooks(where=_where, facet=listed(), values=searched(_values), axis=lambda a: _sql().stars_sql(),
-                          order=lambda a, f: f"{_sql().stars_sql(f.extra.get('starsby', ''))} DESC, made_at DESC, id DESC",
+                          key=lambda a, f, desc: f"nullif({_sql().stars_sql(f.extra.get('starsby', ''))}, 0)",
                           params=(Param("starsby"),), counts=_counts(),
                           tables={"scores": ("I.id IN (SELECT id FROM images WHERE sha256 = {r}.sha256)", ("sha256", "model", "aesthetic")),
                                   "attribute_values": ("I.id IN (SELECT id FROM images WHERE sha256 = {r}.target) AND I.profile = {r}.profile AND {r}.attr = 'stars' AND {r}.kind = 'image'",

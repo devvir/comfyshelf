@@ -61,6 +61,9 @@ the module loads.
 
 An attribute whose values live elsewhere, such as a column of its own or another table, gives its own `Hooks`
 instead. See `app/attributes/__init__.py` for each hook, and the built-in modules for examples.
+Its `key` hook makes the gallery sortable by it: the SQL value of one image. `app/attributes/sorting.py` has
+helpers for a column (`column`) and for several values per image (`edge`). An attribute made with `kit.attribute`
+sorts without one.
 
 ### A new type
 

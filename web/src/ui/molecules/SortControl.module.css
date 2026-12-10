@@ -1,0 +1,7 @@
+.dir { display: inline-flex; align-items: center; gap: 0; height: 26px; padding: 0 3px; border: 1px solid var(--cs-line);
+  border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.dir:hover:not(:disabled) { background: var(--mantine-color-default-hover); }
+.dir:disabled { cursor: default; opacity: .5; }
+.dir:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 1px; }
+.on { opacity: 1; color: var(--cs-acc); }
+.off { opacity: .3; }

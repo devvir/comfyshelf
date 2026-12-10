@@ -40,7 +40,7 @@ export function useGallery() {
   const size = pageSize(u.mode);
   // the image being made (the running job's, or the last one's until it arrives): listed where it will be
   const st = useStatus().data, making = st?.task?.ours ? st.task.prompt_id : '';
-  const params = useMemo(() => ({ ...filters, focus: focus || '', sort: u.sort, limit: size, offset: page * size, making }), [filters, focus, u.sort, size, page, making]);
+  const params = useMemo(() => ({ ...filters, focus: focus || '', sort: u.sort, desc: u.desc, limit: size, offset: page * size, making }), [filters, focus, u.sort, u.desc, size, page, making]);
   const images = useImages(params, valid);
   // the image being made shows once this job has a frame of its own (not before, nor with the previous job's), and
   // while the engine works on it; then the image itself takes its place
@@ -48,7 +48,7 @@ export function useGallery() {
   const hidden = !framed && !!images.data?.items.some(x => x.making) ? 1 : 0;
 
   // new filters, focus, order: the first page, nothing selected
-  const key = JSON.stringify([filters, focus, u.sort, u.mode]);
+  const key = JSON.stringify([filters, focus, u.sort, u.desc, u.mode]);
   const lastKey = useRef(key);
   useEffect(() => {
     if (lastKey.current === key) return;

@@ -2090,3 +2090,29 @@ def test_new_scores_reach_the_pages_of_the_images_space():
             events._listeners["image.changed"].remove(listen)
             prefs.put("gallery.scores.on", False)
             db.connect().execute("DELETE FROM scores WHERE model = 'x'"); db.connect().commit()
+
+
+def test_the_gallery_sorts_by_any_attribute_that_can_in_both_directions():
+    """Each attribute that sorts gives an order, rising and falling. Text is in natural order, numbers by value, and
+    images without a value come last either way. "new" and "old" still mean the generated time."""
+    from app.db import natkey
+    import app.web as web
+    with TestClient(web.app) as c:
+        attrs = {a["id"]: a for a in c.get("/api/attributes").json()["attributes"]}
+        assert {"made", "stars", "prompt", "model", "lora", "lora_strength", "seed", "steps", "cfg", "dims", "sampler", "collection"} <= {k for k, a in attrs.items() if a["sorts"]}
+        page = lambda **p: c.get("/api/images", params={"limit": 200, "meta": "with", **p}).json()["items"]
+        made = [i["id"] for i in page(sort="made")]
+        assert made == [i["id"] for i in page(sort="new")] == [i["id"] for i in page(sort="made", desc=True)]
+        assert [i["id"] for i in page(sort="old")] == [i["id"] for i in page(sort="made", desc=False)]
+        for key, value in (("seed", lambda i: i["seed"]), ("steps", lambda i: i["steps"]), ("cfg", lambda i: i["cfg"]),
+                           ("dims", lambda i: i["width"] * i["height"]), ("sampler", lambda i: natkey(i["sampler"]))):
+            for desc in (False, True):
+                got = [value(i) for i in page(sort=key, desc=desc)]
+                assert got == sorted(got, reverse=desc), (key, desc)
+        # several values: the edge the order starts from (rising: the lowest, falling: the highest); none: last
+        for desc in (False, True):
+            got = [i["loras"] for i in page(sort="lora_strength", desc=desc)]
+            edge = [(max if desc else min)(l["strength"] for l in ls) if ls else None for ls in got]
+            have = [e for e in edge if e is not None]
+            assert have == sorted(have, reverse=desc) and edge[len(have):] == [None] * (len(edge) - len(have))
+        assert c.get("/api/images", params={"sort": "nothing"}).status_code == 200  # an unknown one: the newest first
