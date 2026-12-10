@@ -19,6 +19,7 @@ def _wait(c):
         if not j["running"]:
             return j
         time.sleep(0.05)
+    raise AssertionError("the scan did not finish")
 
 
 LIBRARY: dict = {}
@@ -227,10 +228,7 @@ def test_generate_and_preview_endpoints():
                     break
                 time.sleep(0.05)
             assert s["ok"]
-            for _ in range(100):  # the watch (silent, every second) indexes and files what the jobs made
-                if c.post("/api/gen/plan", json=body).json()["exist"] == 3:
-                    break
-                time.sleep(0.1)
+            c.post("/api/jobs/watch"); _wait(c)  # what the jobs made, indexed and filed now (not whenever the watch comes by)
             assert c.post("/api/gen/plan", json=body).json()["exist"] == 3
             pv = c.get("/api/comfy/preview")
             assert pv.status_code == 200 and pv.headers["content-type"] == "image/png" and pv.headers["x-refresh-ms"] == "1000"
@@ -1612,7 +1610,18 @@ def test_explorer(monkeypatch):
         prefs.put("comfy.explore.adult", None)
 
 
-def test_attributes_of_ones_own():
+@pytest.fixture
+def own_attributes_gone():
+    """The attributes a test defines are gone after it, passed or not: left behind, they fail the tests after it."""
+    yield
+    import app.web as web
+    with TestClient(web.app) as c:
+        for a in c.get("/api/attributes").json()["attributes"]:
+            if a["custom"]:
+                c.delete(f"/api/attributes/{a['id']}")
+
+
+def test_attributes_of_ones_own(own_attributes_gone):
     """Root defines an attribute (Settings > Image attributes): it filters, lists its values, is given to images or
     their prompts, travels with a job, shows where each user puts it, and goes with its values. A module off leaves."""
     import app.web as web
@@ -1632,7 +1641,9 @@ def test_attributes_of_ones_own():
         style = next(a for a in o["attributes"] if a["id"] == "style")
         assert style["custom"] and style["settable"] and style["filter"] and style["show"]["sidebar"] is not None
         items = c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"]
-        one, other = items[0], next(i for i in items if i["prompt_hash"] != items[0]["prompt_hash"])
+        # a second prompt with several images, picked on purpose: one of them gets a value of its own below
+        one = items[0]
+        other = next(i for i in items if i["prompt_hash"] != one["prompt_hash"] and sum(j["prompt_hash"] == i["prompt_hash"] for j in items) > 1)
         assert c.put("/api/attributes/style/values", json={"prompts": [one["prompt_hash"]], "value": "anime"}).status_code == 200
         assert c.put("/api/attributes/style/values", json={"images": [other["id"]], "value": "cubist"}).status_code == 400  # not a choice
         assert c.put("/api/attributes/style/values", json={"images": [other["id"]], "value": "photo"}).status_code == 200

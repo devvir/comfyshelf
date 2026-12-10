@@ -8,6 +8,7 @@ const API = 8774, WEB = 8775;
 export default defineConfig({
   testDir: 'e2e',
   timeout: 30_000,
+  forbidOnly: !!process.env.CI,  // a test.only left in a spec must not turn the nightly run into one test
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],

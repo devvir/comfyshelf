@@ -256,11 +256,11 @@ def main(port: int) -> None:
     web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     db.set_setting(db.connect(), "import_offered", "1")  # answered (start.spec.ts offers it again)
     db.connect().commit()
-    kept = {t: [tuple(r) for r in db.connect().execute(f"SELECT * FROM {t}")] for t in ("settings", "attribute_values")}
+    kept = {t: [tuple(r) for r in db.connect().execute(f"SELECT * FROM {t}")] for t in ("settings", "attribute_values", "attribute_defs", "attribute_show", "attribute_modules", "attribute_off")}
 
     def reset():
         """The server as each test expects to find it, whatever the test before left behind (a failed test tidies
-        nothing): the stand-in engine holding an empty queue, no jobs, the settings and labels of the start, and
+        nothing): the stand-in engine holding an empty queue, no jobs, the settings, labels and attributes of the start, and
         no image made since."""
         from app import jobqueue, queue as queue_view
         with fc.lock:
@@ -283,6 +283,9 @@ def main(port: int) -> None:
             c.commit()
         queue_view._info.clear()
         prefs.forget()
+        from app import attributes, counts
+        attributes.reload()  # the attributes and modules of the start, whatever a failed test left defined
+        counts.setup(c)
         return unmake()
     web_app.app.add_api_route("/api/test/reset", reset, methods=["POST"])
     web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())

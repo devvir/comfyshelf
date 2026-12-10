@@ -10,7 +10,7 @@ all=0; specs=()
 for a in "$@"; do if [ "$a" = --all ]; then all=1; else specs+=("e2e/${a%.spec.ts}.spec.ts"); fi; done
 files=$( { git diff --name-only origin/main...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u)
 has() { [ $all = 1 ] || echo "$files" | grep -qE "$1"; }
-if has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff'; then
+if has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^web/src/api/openapi\.json$'; then
   echo "== server: lint, tests"
   ruff check .
   python -m pytest tests -q -x
@@ -19,8 +19,13 @@ if has '^web/'; then
   echo "== page: types, lint, unit tests"
   (cd web && npx tsc --noEmit -p . && npm run -s lint && npm test --silent)
 fi
-if has '^(web|app|tests)/'; then
+# the browser tests: for the page, the server, and what feeds them (not for a server test alone). When browser
+# specs are all that changed in web/, only those run.
+if has '^(web|app)/|^tests/(e2e_server|fake_comfy|samples)\.py$|^tests/fixtures/'; then
+  if [ ${#specs[@]} = 0 ] && [ $all = 0 ] && ! echo "$files" | grep -E '^(web|app|tests)/' | grep -qvE '^web/e2e/[^/]*\.spec\.ts$'; then
+    while read -r f; do specs+=("${f#web/}"); done < <(echo "$files" | grep -E '^web/e2e/[^/]*\.spec\.ts$')
+  fi
   echo "== browser tests ${specs[*]:-(all)}"
-  (cd web && npx playwright test "${specs[@]}")
+  (cd web && npx playwright test ${specs[@]+"${specs[@]}"})
 fi
 echo "== ok"

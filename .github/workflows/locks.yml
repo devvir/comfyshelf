@@ -1,6 +1,6 @@
 # The PyTorch versions the engine is built with (engine/locks/), kept the same on every machine. Every week this
 # works out the newest versions for each kind of hardware. When they changed, it puts them on the branch
-# engine-locks, opens a pull request, and starts CI on that branch: the engine is built with them and runs a job.
+# engine-locks, opens a pull request, and starts CI on that branch: an engine is built with each of them.
 name: Engine versions
 
 on:
@@ -28,13 +28,16 @@ jobs:
         run: |
           git add engine/locks
           if git diff --cached --quiet; then echo "No newer versions."; exit 0; fi
+          # the same versions wait on the branch already (a request not merged yet): nothing new to say
+          if git fetch -q origin engine-locks 2>/dev/null && git diff --cached --quiet FETCH_HEAD -- engine/locks; then echo "The branch engine-locks has these versions already."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -B engine-locks
           git commit -q -m "Engine: newer PyTorch versions"
           git push -q --force origin engine-locks
           body=$(for f in engine/locks/*.txt; do echo "**$(basename "$f" .txt)**: $(grep -v '^#' "$f" | tr '\n' ' ')"; echo; done)
-          gh pr view engine-locks --json state -q .state 2>/dev/null | grep -q OPEN \
-            || gh pr create --base main --head engine-locks --title "Engine: newer PyTorch versions" --body "$body" \
-            || echo "The branch engine-locks has the versions; the repository does not let Actions open pull requests."
           gh workflow run CI --ref engine-locks
+          if gh pr view engine-locks --json state -q .state 2>/dev/null | grep -q OPEN; then gh pr edit engine-locks --body "$body"
+          elif ! gh pr create --base main --head engine-locks --title "Engine: newer PyTorch versions" --body "$body"; then
+            echo "::warning::Newer PyTorch versions wait on the branch engine-locks. This repository does not let Actions open pull requests."
+          fi

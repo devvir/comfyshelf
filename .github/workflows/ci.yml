@@ -12,10 +12,9 @@ on:
   schedule:
     - cron: "17 3 * * *"
 
-concurrency:  # a push replaces the push before it; it never cancels a full run (nightly or started by hand)
-  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && 'quick' || github.run_id }}
-  cancel-in-progress: true
-
+# A push that runs a job replaces an earlier push's run of the same job, and only that: the later run tests a tree
+# that holds the earlier change too. A job the later push does not call for leaves the earlier one running. A full
+# run (nightly, or started by hand) is never cancelled.
 jobs:
   changes:
     # what this run covers: everything (not a push, or nothing to compare with), else by the files the push changed
@@ -25,6 +24,7 @@ jobs:
       page: ${{ steps.what.outputs.page }}
       browser: ${{ steps.what.outputs.browser }}
       images: ${{ steps.what.outputs.images }}
+      locks: ${{ steps.what.outputs.locks }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -33,19 +33,21 @@ jobs:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
-          all() { for j in server page browser images; do echo "$j=true" >> "$GITHUB_OUTPUT"; done; }
+          all() { for j in server page browser images; do echo "$j=true" >> "$GITHUB_OUTPUT"; done; echo "locks=$([ "$EVENT" = schedule ] && echo false || echo true)" >> "$GITHUB_OUTPUT"; }
           if [ "$EVENT" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then all; exit 0; fi
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           echo "$files"
           has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
-          echo "server=$(has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "server=$(has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^web/src/api/openapi\.json$|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "page=$(has '^web/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "browser=$(has '^\.github/')" >> "$GITHUB_OUTPUT"
-          echo "images=$(has '(^|/)Dockerfile|^docker-compose|^compose\.|^shelf$|^engine/|^builder/|^web/docker/|^requirements|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "images=$(has '(^|/)Dockerfile|(^|/)\.dockerignore$|^docker-compose|^compose\.|^shelf$|^engine/|^builder/|^web/docker/|^requirements|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "locks=$(has '^engine/locks/|^engine/Dockerfile$')" >> "$GITHUB_OUTPUT"
 
   server:
     needs: changes
     if: needs.changes.outputs.server == 'true'
+    concurrency: { group: "ci-server-${{ github.ref }}-${{ needs.changes.outputs.server == 'true' && github.event_name == 'push' && 'push' || github.run_id }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +70,7 @@ jobs:
   page:
     needs: changes
     if: needs.changes.outputs.page == 'true'
+    concurrency: { group: "ci-page-${{ github.ref }}-${{ needs.changes.outputs.page == 'true' && github.event_name == 'push' && 'push' || github.run_id }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
@@ -83,6 +86,7 @@ jobs:
   browser:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
+    concurrency: { group: "ci-browser-${{ github.ref }}-${{ needs.changes.outputs.browser == 'true' && github.event_name == 'push' && 'push' || github.run_id }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
@@ -101,10 +105,28 @@ jobs:
         if: failure()
         with: { name: browser-test-results, path: web/test-results, retention-days: 7 }
 
+  locks:
+    # each NVIDIA and Intel PyTorch lock (engine/locks/) builds an engine that imports PyTorch: the images job below
+    # only builds the CPU one. Run when the locks changed, on a pull request, and when started by hand.
+    needs: changes
+    if: needs.changes.outputs.locks == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { torch: [xpu, cu128, cu132] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room for a GPU build of PyTorch
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - run: ./shelf hardware   # the engine's release and pack lists, where the build reads them
+      - run: docker build engine --build-context config=.shelf/engine --build-context local=custom_nodes --build-arg TORCH=${{ matrix.torch }} -t engine-${{ matrix.torch }}
+      - run: docker run --rm --entrypoint /opt/venv/bin/python engine-${{ matrix.torch }} -c "import torch, torchvision, torchaudio; print(torch.__version__, torchvision.__version__, torchaudio.__version__)"
+
   images:
     # the stack as it runs on your machine: all three images built, started with docker compose, and used
     needs: changes
     if: needs.changes.outputs.images == 'true'
+    concurrency: { group: "ci-images-${{ github.ref }}-${{ needs.changes.outputs.images == 'true' && github.event_name == 'push' && 'push' || github.run_id }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -170,7 +192,8 @@ jobs:
           # text travels compressed: the page's script and the API's lists; the event stream does not
           curl -sfI -H 'Accept-Encoding: gzip' "$web$(curl -sf $web/ | grep -o '/assets/[^"]*\.js' | head -1)" | grep -qi '^content-encoding: gzip'
           curl -sf -o /dev/null -D - -H 'Accept-Encoding: gzip' "$web/api/images?limit=200" | grep -qi '^content-encoding: gzip'
-          ! curl -s -m 3 -o /dev/null -D - -H 'Accept-Encoding: gzip' "$web/api/events" | grep -qi '^content-encoding: gzip'
+          curl -s -m 3 -o /dev/null -D /tmp/events.txt -H 'Accept-Encoding: gzip' "$web/api/events" || true   # it never ends: cut after 3 s
+          grep -qi '^content-type: text/event-stream' /tmp/events.txt && ! grep -qi '^content-encoding: gzip' /tmp/events.txt
       - name: The Manager adds a node pack, the builder rebuilds the engine with it
         run: |
           web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288

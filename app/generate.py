@@ -191,9 +191,13 @@ def _lora_offer(c, client: comfy.Client, family: str, a: Anatomy) -> dict:
 
 
 def _same_loras(want: list[dict], have: list[dict]) -> bool:
-    return len(want) == len(have) and all(
-        w["name"] == h["name"] and float(w.get("strength", 1.0)) == h["strength"]
-        and (w.get("clip") is None or h["clip"] is None or float(w["clip"]) == h["clip"]) for w, h in zip(want, have))
+    """The same LoRAs at the same strengths, in any order: the order they are listed in changes no job (set_loras
+    keeps those kept where they are)."""
+    if len(want) != len(have) or {w["name"] for w in want} != {h["name"] for h in have}:
+        return False
+    by = {h["name"]: h for h in have}
+    return all(float(w.get("strength", 1.0)) == by[w["name"]]["strength"]
+               and (w.get("clip") is None or by[w["name"]]["clip"] is None or float(w["clip"]) == by[w["name"]]["clip"]) for w in want)
 
 
 def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, model: str | None = None, workflow: str | None = None,

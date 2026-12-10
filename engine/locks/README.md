@@ -12,4 +12,4 @@ A missing file means the newest versions at build time. AMD has no file: its PyT
 (`AMD_BASE` in `shelf`).
 
 The files are written by `tools/torch_locks.sh`. The "Engine versions" workflow runs it every week, and opens a
-pull request when newer versions exist. CI builds the engine with them and runs a job before the request is merged.
+pull request when newer versions exist. CI then builds an engine with each file and checks that PyTorch loads, before the request is merged.
