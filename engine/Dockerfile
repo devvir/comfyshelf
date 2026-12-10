@@ -23,7 +23,10 @@ WORKDIR /opt/comfyui
 # PyTorch at the versions named for this hardware (locks/, the same on every machine; no file: the newest). They
 # are constraints for every pip install in this image, so a node pack cannot replace PyTorch with another version.
 COPY locks/ /opt/locks/
-RUN cp "/opt/locks/$TORCH.txt" /opt/torch.lock 2>/dev/null || : > /opt/torch.lock
+# (a base that brings its own PyTorch, AMD's: the versions it has, so no pack replaces them with another build)
+RUN cp "/opt/locks/$TORCH.txt" /opt/torch.lock 2>/dev/null \
+ || python3 -c "import torch, torchvision; print('torch==' + torch.__version__); print('torchvision==' + torchvision.__version__)" > /opt/torch.lock 2>/dev/null \
+ || : > /opt/torch.lock
 ENV PIP_CONSTRAINT=/opt/torch.lock
 # downloads are kept between builds (cache mounts: outside the image), so a rebuild fetches only what's new
 RUN --mount=type=cache,target=/root/.cache/pip \
@@ -42,7 +45,9 @@ COPY --from=local . /opt/local_nodes/
 RUN --mount=type=cache,target=/root/.cache/pip \
     for d in /opt/local_nodes/*/; do [ -d "$d" ] || continue; n=$(basename "$d"); t=/opt/comfyui/custom_nodes/$n; \
       if [ -e "$t" ]; then echo "custom_nodes/$n: in the list already"; continue; fi; \
-      cp -r "$d" "$t" && rm -rf "$t/.git" && if [ -f "$t/requirements.txt" ]; then pip install -r "$t/requirements.txt"; fi; done; \
+      cp -r "$d" "$t" && rm -rf "$t/.git" && if [ -f "$t/requirements.txt" ] && ! pip install -r "$t/requirements.txt"; then \
+        echo "NOT INSTALLED: custom_nodes/$n. Its requirements cannot be met with this engine's PyTorch."; \
+        printf '%s\t\n' "custom_nodes/$n" >> /opt/comfyui/packs_failed.txt; rm -rf "$t"; fi; done; \
     rm -rf /opt/local_nodes
 # ComfyShelf's part: every task's progress and previews to ComfyShelf too, wherever it was queued
 COPY comfyshelf_live /opt/comfyui/custom_nodes/comfyshelf_live

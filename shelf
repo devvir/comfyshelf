@@ -138,7 +138,7 @@ nvidia_build() {  # cu132 or cu128 for this machine, and why (on stderr); NVIDIA
       say "Choose 2 when unsure: the older build runs on every card. NVIDIA_BUILD in .env changes the choice later."
       printf 'Which build? [1/2] '
     } >&2
-    read -r answer
+    read -r answer || answer=
     case $answer in 1) pick=$NVIDIA_NEW ;; *) pick=$NVIDIA_OLD ;; esac
     setenv NVIDIA_BUILD "$pick"; echo "$pick"
   else
@@ -187,11 +187,11 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
     hw=$(detect)
   else
     hw=$want
-    if [ "$hw" = "$(port HW_USED)" ] && [ -f compose.hardware.yml ]; then return; fi
+    if [ "$hw" = "$(port HW_USED)" ] && [ "$seen" = "$(port HW_SEEN)" ] && [ -f compose.hardware.yml ]; then return; fi
   fi
   base=python:3.12-slim torch=cpu args=--cpu
   {
-    echo "# Made by ./shelf for this machine ($(describe "$hw")): not kept in git, made again when the GPUs change"
+    echo "# Made by ./shelf for this machine ($hw): not kept in git, made again when the GPUs change"
     echo "services:"
     echo "  engine:"
     case $hw in
@@ -208,7 +208,8 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
         echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
       *) echo "    {}" ;;
     esac
-  } > compose.hardware.yml
+  } > compose.hardware.yml.new   # whole or not at all: a question left unanswered leaves the file as it was
+  mv compose.hardware.yml.new compose.hardware.yml
   setenv ENGINE_BASE "$base"; setenv TORCH "$torch"; setenv HW_ARGS "$args"
   setenv HW_USED "$hw"; setenv HW_SEEN "$(seen_now)"   # after a build was chosen (NVIDIA): what was seen includes it
   setenv COMPOSE_FILE docker-compose.yml:compose.hardware.yml
@@ -408,7 +409,7 @@ case "$cmd" in
   up|start) up "$@" ;;
   -d) up -d ;;
   dev) DEV=1 up "$@" ;;
-  update) git pull --ff-only && up "$@" ;;
+  update) git pull --ff-only && exec ./shelf up "$@" ;;   # the launcher just fetched does the work, not this one
   remote) case $1 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
           dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")."
           # other devices reach it now: said plainly when anyone among them would be root

@@ -373,3 +373,14 @@ def test_the_builder_answers_the_app_only(monkeypatch, tmp_path):
     bad = "/x|;1e touch " + str(tmp_path / "pwned") + ";#"
     subprocess.run(["bash", "-c", fn + '\nsetenv IMPORTED "$1"', "_", bad], cwd=tmp_path, check=True)
     assert not (tmp_path / "pwned").exists() and f"IMPORTED={bad}" in (tmp_path / ".env").read_text().splitlines()
+
+
+def test_nvidia_named_by_hand_still_follows_its_build_and_driver(project, tmp_path):
+    """HARDWARE=nvidia: NVIDIA_BUILD set afterwards, or a newer driver, is looked at again (it used to be skipped)."""
+    p = project[0]
+    extra = _nvidia(project, tmp_path, "580.65.06", "NVIDIA Something New")
+    (p / ".env").write_text((p / ".env").read_text().replace("HARDWARE=auto\n", "HARDWARE=nvidia\n"))
+    assert run(project, **extra)[1]["TORCH"] == "cu128"
+    (p / ".env").write_text((p / ".env").read_text().replace("NVIDIA_BUILD=\n", "NVIDIA_BUILD=cu132\n"))
+    assert run(project, **extra)[1]["TORCH"] == "cu132"
+    assert "services:" in (p / "compose.hardware.yml").read_text() and not (p / "compose.hardware.yml.new").exists()

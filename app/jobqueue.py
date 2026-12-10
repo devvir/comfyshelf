@@ -286,9 +286,10 @@ def _record(c, ids: list[str], state: str, error: str | None = None) -> None:
 
 
 def _trim(c) -> None:
-    """Only the last finished jobs are kept."""
-    c.execute("DELETE FROM queue WHERE state IN ('done','failed','cancelled') AND id NOT IN "
-              "(SELECT id FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?)", (KEEP_FINISHED,))
+    """Only the last finished jobs are kept, and those of the run still going (counted when the queue runs empty)."""
+    c.execute("DELETE FROM queue WHERE state IN ('done','failed','cancelled') AND finished_at <= ? AND id NOT IN "
+              "(SELECT id FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?)",
+              (float(db.get_setting(c, IDLE) or 0), KEEP_FINISHED))
 
 
 def _cancel_waiting(c, ids: list[str] | None) -> list:
