@@ -2153,3 +2153,30 @@ def test_rows_take_their_place_from_their_edge_image_and_pages_hold_whole_rows()
         assert sorted(seen) == sorted(by) and len(seen) == len(set(seen))  # every row once
         assert c.get("/api/images", params={"rows": "prompt", "page": 999, "min_rows": 2, "min_images": 3, "meta": "with"}).json()["page"] == pages - 1  # past the end: the last
         assert c.get("/api/images", params={"rows": "nothing"}).status_code == 400
+
+
+def test_the_image_being_made_counts_as_the_newest_its_row_first():
+    """By when generated, the image in progress is the newest of all: its row comes first (last, ascending), with it
+    counted in. By another attribute, a row it joins keeps its place."""
+    from app.attributes import filtering, rows as rows_mod
+    from app.routes.images import _with_making
+    import app.web as web
+    with TestClient(web.app):
+        c = db.connect()
+        f = filtering.Filter({}, {"meta": "with"}, "", "", 0)
+        w, a = f.where()
+        row = rows_mod.row_sql(["prompt"])
+        ranked = rows_mod.ranked(c, f, w, a, ["prompt"], "made", True)
+        last = ranked[-1][0]  # the row whose newest image is oldest: the image being made joins it
+        cols = [r[1] for r in c.execute("PRAGMA table_info(images)") if r[1] != "id"]
+        c.execute("BEGIN")
+        try:
+            c.execute(f"INSERT INTO images ({','.join(cols)}) SELECT {','.join('sha256 || \"-making\"' if x == 'sha256' else 'path || \".making\"' if x == 'path' else x for x in cols)} FROM images WHERE prompt_hash = ? AND missing = 0 AND has_meta = 1 LIMIT 1", (last,))
+            fake = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+            for desc, place in ((True, 0), (False, -1)):
+                got = _with_making(c, fake, ranked if desc else list(reversed(ranked)), f, w, a, row, ["prompt"], "made", desc)
+                assert got[place][0] == last and got[place][1] == dict(ranked)[last] + 1 and len(got) == len(ranked)
+            got = _with_making(c, fake, ranked, f, w, a, row, ["prompt"], "seed", True)  # another order: where its row was
+            assert [k for k, _ in got] == [k for k, _ in ranked]
+        finally:
+            c.rollback()

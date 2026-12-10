@@ -57,6 +57,36 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
     if row is None:
         raise HTTPException(400, "The gallery cannot be arranged in rows by those fields.")
     ranked = rows_mod.ranked(c, f, w, a, fields, sort, desc)
+    if making:
+        # the image being made is listed as if it were there; by when generated it is the newest of all, so its
+        # row is first (last, ascending). The database is held only while this page is read.
+        with making_mod.as_if_made(making, users.profile_id()) as (h, fake):
+            if fake is not None:
+                ranked = _with_making(h, fake, ranked, f, w, a, row, fields, sort, desc)
+            return _rows_page(h, fake, making, ranked, f, w, a, row, sort, desc, page, min_rows, min_images)
+    return _rows_page(c, None, "", ranked, f, w, a, row, sort, desc, page, min_rows, min_images)
+
+
+def _with_making(h, fake: int, ranked: list, f, w: str, a: list, row: str, fields: list[str], sort: str, desc: bool) -> list:
+    from ..attributes import rows as rows_mod
+    got = h.execute(f"SELECT {row} FROM images WHERE ({w}) AND id = ?", [*a, fake]).fetchone()
+    if got is None:  # not among the images the filters show
+        return ranked
+    key, had = got[0], dict(ranked)
+    rest = [(k, n) for k, n in ranked if k != key]
+    if sort in ("new", "old", "", "made"):
+        at = 0 if desc else len(rest)
+    elif key in had:
+        at = [k for k, _ in ranked].index(key)
+    else:  # a row of its own, placed by its value: the rows worked out again with it (this once, not kept)
+        order = [k for k, _ in rows_mod.ranked(h, f, w, a, fields, sort, desc)]
+        at = sum(1 for k in order[:order.index(key)] if k in had) if key in order else len(rest)
+    return rest[:at] + [(key, had.get(key, 0) + 1)] + rest[at:]
+
+
+def _rows_page(c, fake: int | None, making: str, ranked: list, f, w: str, a: list, row: str, sort: str, desc: bool,
+               page: int, min_rows: int, min_images: int) -> dict:
+    from ..attributes import rows as rows_mod
     cuts = rows_mod.pages(ranked, min_rows, min_images)
     page = min(page, len(cuts) - 1)
     keys = [k for k, _ in ranked[cuts[page][0]:cuts[page][1]]]
@@ -64,21 +94,15 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
     if not keys:
         return {"total": total, "items": [], "pages": len(cuts), "page": page}
     at = {k: i for i, k in enumerate(keys)}
-    out, made = [], None
+    al, pal = db.aliases(c), db.prompt_aliases(c)
+    out = []
     for i in range(0, len(keys), 500):  # SQLite's limit on parameters
         part = keys[i:i + 500]
         q = f"SELECT {card_cols()}, {row} AS rk_ FROM images WHERE {w} AND {row} IN ({','.join('?' * len(part))}) ORDER BY {f.order(sort, desc)}"
-        if making:
-            with making_mod.as_if_made(making, users.profile_id()) as (h, fake):
-                got = h.execute(q, a + part).fetchall()
-                al, pal = db.aliases(h), db.prompt_aliases(h)
-                made = fake
-        else:
-            got = c.execute(q, a + part).fetchall()
-            al, pal = db.aliases(c), db.prompt_aliases(c)
-        out += [(at[r["rk_"]], card(r, al, pal) | {"row": at[r["rk_"]]} | ({"making": making} if made is not None and r["id"] == made else {})) for r in got]
+        out += [(at[r["rk_"]], card(r, al, pal) | {"row": at[r["rk_"]]} | ({"making": making} if fake is not None and r["id"] == fake else {}))
+                for r in c.execute(q, a + part).fetchall()]
     out.sort(key=lambda x: x[0])  # by row; within one, as the query gave them (the gallery's order)
-    return {"total": total + (1 if made is not None and any(x[1]["id"] == made for x in out) else 0), "items": [x[1] for x in out], "pages": len(cuts), "page": page}
+    return {"total": total, "items": [x[1] for x in out], "pages": len(cuts), "page": page}
 
 
 def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int, making: str) -> dict:

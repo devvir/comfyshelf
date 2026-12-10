@@ -13,3 +13,4 @@ export { Lightbox } from './Lightbox';
 export { ErrorBoundary } from './ErrorBoundary';
 export { Tour, type TourStep } from './Tour';
 export { useSortable, SortHandle, type Sorting } from './Sortable';
+export { useFlip } from './flip';

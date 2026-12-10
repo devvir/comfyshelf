@@ -1,12 +1,12 @@
 // The gallery's images: a grid, groups by a field, or the compare table (X values as rows, Y as columns). With Z
 // fields picked, variations of one picture stack into one card (Stack.tsx).
-import { Fragment, memo, useMemo } from 'react';
+import { Fragment, memo, useMemo, useRef } from 'react';
 import type { Card as CardT } from '../../api/types';
 import { axisLabel, bucket, cellKey, distinct, valueOf } from '../../lib/compare';
 import { layersOf, stacks } from '../../lib/stack';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
-import { usePhone } from '../../ui';
+import { useFlip, usePhone } from '../../ui';
 import { Card } from './Card';
 import { Stack } from './Stack';
 import { useGalleryPage } from './useGallery';
@@ -44,23 +44,27 @@ const rowsOf = (items: CardT[], a: string | string[]) => items.length && items[0
 
 function Groups({ items, a, index }: { items: CardT[]; a: string | string[]; index: Index }) {
   const by = bucket(items, i => valueOf(i, a));
-  return <>{rowsOf(items, a).map(v => <section key={v}>
+  const box = useRef<HTMLDivElement>(null);
+  useFlip(box);  // a group that changes place (a new image puts it first) slides there
+  return <div ref={box}>{rowsOf(items, a).map(v => <section key={v} data-flip={v}>
     <div className={s.group} data-group={v}>{axisLabel(a)} {v} <small>{by.get(v)!.length}</small></div>
     <Grid items={by.get(v)!} index={index} />
-  </section>)}</>;
+  </section>)}</div>;
 }
 
 function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string[]; index: Index }) {
   const R = rowsOf(items, x), C = distinct(items, y), by = bucket(items, i => cellKey(i, x, y));
   const except = useMemo(() => [...x, ...y], [x, y]);
   const phone = usePhone();  // no room for a column of row names: each row's name on a line above it
+  const box = useRef<HTMLTableElement>(null);
+  useFlip(box);  // a row that changes place (a new image puts it first) slides there
   const cells = (r: string) => C.map(c =>
     <td key={c}><div className={s.cell}><Cards items={by.get(r + '\u0000' + c) || EMPTY} index={index} except={except} /></div></td>);
-  return <table className={s.matrix} data-phone={phone || undefined}>
+  return <table ref={box} className={s.matrix} data-phone={phone || undefined}>
     <thead><tr>{!phone && <th>{axisLabel(x)} \ {axisLabel(y)}</th>}{C.map(c => <th key={c}>{c}</th>)}</tr></thead>
     <tbody>{R.map(r => phone
-      ? <Fragment key={r}><tr className={s.named}><th colSpan={C.length}><span>{r}</span></th></tr><tr>{cells(r)}</tr></Fragment>
-      : <tr key={r}><th className={s.r}>{r}</th>{cells(r)}</tr>)}</tbody>
+      ? <Fragment key={r}><tr className={s.named} data-flip={r + '\u0000name'}><th colSpan={C.length}><span>{r}</span></th></tr><tr data-flip={r}>{cells(r)}</tr></Fragment>
+      : <tr key={r} data-flip={r}><th className={s.r}>{r}</th>{cells(r)}</tr>)}</tbody>
   </table>;
 }
 

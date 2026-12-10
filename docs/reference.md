@@ -30,7 +30,9 @@ image, such as tags or LoRAs, sorts by its lowest value when ascending and its h
 **Rows.** A grouped Grid and the Matrix sort their rows too. Each row takes its place from one of its images: the
 one at the edge the order starts from. With Generated descending, the row with the newest image comes first. With
 Generated ascending, the row with the oldest image comes first. Inside a row, the images follow the same order.
-Columns keep the order of their values.
+Columns keep the order of their values. An image still being generated counts as the newest, so its row moves to
+the top as soon as the job starts. Rows that change places slide to their new place, and the one that rose glows
+briefly.
 
 A page holds whole rows, never part of one. Rows are added until the page has at least 10 rows and at least 200
 images. Both numbers are your own settings, under Settings > Gallery > Pages.
