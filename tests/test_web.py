@@ -1835,13 +1835,14 @@ def test_notifications(monkeypatch):
         assert len(base64.urlsafe_b64decode(s["key"] + "==")) == 65 and s["allowed"]
         assert {e["id"]: e["on"] for e in s["events"]} == {"job_done": False, "queue_done": True, "job_failed": True, "download_done": True, "engine_stopped": True}
         keys = {"p256dh": "k", "auth": "a"}
-        assert c.post("/api/notify/devices", json={"endpoint": "http://push.example/x", "keys": keys}).status_code == 400
-        assert c.post("/api/notify/devices", json={"endpoint": "https://push.example/root", "keys": keys, "name": "Chrome on Linux"}).status_code == 200
+        assert c.post("/api/notify/devices", json={"endpoint": "http://fcm.googleapis.com/x", "keys": keys}).status_code == 400
+        assert c.post("/api/notify/devices", json={"endpoint": "https://push.example/x", "keys": keys}).status_code == 400  # not a browser's push service
+        assert c.post("/api/notify/devices", json={"endpoint": "https://fcm.googleapis.com/root", "keys": keys, "name": "Chrome on Linux"}).status_code == 200
         assert c.put("/api/notify/events/job_done", json={"on": True}).status_code == 200
         assert c.put("/api/notify/events/nope", json={"on": True}).status_code == 404
         alice, _ = U.create_user(con, "notify-alice")
-        notify.add_device(con, alice["id"], "https://push.example/alice", "k", "a", "phone")
-        notify.add_device(con, alice["id"], "https://push.example/gone", "k", "a", "old phone")
+        notify.add_device(con, alice["id"], "https://fcm.googleapis.com/alice", "k", "a", "phone")
+        notify.add_device(con, alice["id"], "https://fcm.googleapis.com/gone", "k", "a", "old phone")
         notify.choose(con, alice["id"], "job_done", True)
 
         job(U.ROOT_PROFILE)  # root's space: root hears, alice does not
@@ -1872,7 +1873,7 @@ def test_notifications(monkeypatch):
         got.clear()
         prefs.put("notify.push.on", False)  # root's switch: nothing goes out
         job(U.ROOT_PROFILE)
-        assert notify.test(con, alice["id"]) == 0 and c.post("/api/notify/devices", json={"endpoint": "https://push.example/b", "keys": keys}).status_code == 403
+        assert notify.test(con, alice["id"]) == 0 and c.post("/api/notify/devices", json={"endpoint": "https://fcm.googleapis.com/b", "keys": keys}).status_code == 403
         time.sleep(0.2)
         assert got == []
         prefs.put("notify.push.on", True)

@@ -17,13 +17,23 @@ async def lifespan(_app):
 
 
 async def engine_page_reads(request, call_next):
-    """ComfyUI's page (this machine, another port) downloads what is dragged from here onto its canvas: an image, a
-    job's workflow. Only that page may read across: no other site gets Access-Control-Allow-Origin."""
+    """ComfyUI's page (this machine, the engine's port) downloads what is dragged from here onto its canvas: an image,
+    a job's workflow. Only that page may read across: no other site gets Access-Control-Allow-Origin, nor another
+    page of this machine on some other port."""
     from urllib.parse import urlsplit
     r = await call_next(request)
     origin = request.headers.get("origin") or ""
+    if request.method != "GET" or not origin:
+        return r
     here = urlsplit("//" + (request.headers.get("x-forwarded-host") or request.headers.get("host") or "")).hostname
-    if request.method == "GET" and origin and here and urlsplit(origin).hostname == here:
+    try:
+        from . import prefs
+        engine = urlsplit(prefs.now().comfy.server.url).port
+        o = urlsplit(origin)
+        same = bool(here) and o.hostname == here and o.port == engine
+    except Exception:  # noqa: BLE001 - an Origin that is no address, settings not loaded: not the engine's page
+        same = False
+    if same:
         r.headers["Access-Control-Allow-Origin"] = origin
         r.headers["Vary"] = "Origin"
     return r

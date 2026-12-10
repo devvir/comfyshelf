@@ -19,6 +19,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;   # the API checks where a request comes from (access level)
         proxy_buffering off;          # previews and job states as they come
         proxy_read_timeout 300s;      # a long scan or move
+        client_max_body_size 64m;     # an image put on the canvas, a module's zip (the API has its own limits)
     }
     location /assets/ {               # named by their content: kept for good
         add_header Cache-Control "public, max-age=31536000, immutable";

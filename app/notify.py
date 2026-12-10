@@ -19,6 +19,7 @@ import re
 import sqlite3
 import threading
 import time
+from urllib.parse import urlsplit
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -107,6 +108,11 @@ def allowed() -> bool:
 
 
 # ---------------------------------------------------------------- devices and choices
+# the push services browsers use (Chrome and Android, Safari, Firefox, Edge): the server sends to no other address,
+# so a device cannot be made up to have it call somewhere else
+PUSH_HOSTS = re.compile(r"(^|\.)(googleapis\.com|push\.apple\.com|mozilla\.com|notify\.windows\.com)$", re.I)
+
+
 def sender(site: str | None) -> str:
     """Who sends, as push services want it in the signature: the site's https address (Apple refuses made-up ones)."""
     host = (site or "").split(":")[0].lower()
@@ -117,6 +123,8 @@ def add_device(c: sqlite3.Connection, user: int, endpoint: str, p256dh: str, aut
     """A device of this user's (the same address again: its keys and owner as now); site: the address it is on."""
     if not endpoint.startswith("https://"):
         raise ValueError("The push address must start with https://.")
+    if not PUSH_HOSTS.search(urlsplit(endpoint).hostname or ""):
+        raise ValueError("This push address is not one of a browser's push services.")
     c.execute("""INSERT INTO push_devices (user, endpoint, p256dh, auth, name, site, at) VALUES (?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (endpoint) DO UPDATE SET user = excluded.user, p256dh = excluded.p256dh, auth = excluded.auth,
                  name = excluded.name, site = excluded.site""", (user, endpoint, p256dh, auth, name[:80], site[:200], time.time()))

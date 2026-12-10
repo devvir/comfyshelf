@@ -245,3 +245,16 @@ def test_a_new_image_takes_the_values_of_its_own_space_s_job_only(world):
     c.execute("DELETE FROM submissions WHERE gen_sig = ?", (sig,))
     c.execute("DELETE FROM attribute_values WHERE target = 'ph-shared'")
     c.commit()
+
+
+def test_only_the_engines_page_reads_across(world):
+    """ComfyUI's page (the engine's port on this machine) may read what is dragged onto its canvas. A page on any
+    other port of this machine may not, nor another site's."""
+    from urllib.parse import urlsplit
+    from app import prefs
+    c = world["root"]
+    port = urlsplit(prefs.now().comfy.server.url).port
+    allowed = lambda origin: c.get("/api/access", headers={"Origin": origin}).headers.get("access-control-allow-origin")
+    assert allowed(f"http://testserver:{port}") == f"http://testserver:{port}"
+    assert allowed(f"http://testserver:{port + 1}") is None and allowed("http://testserver") is None
+    assert allowed(f"http://evil.example:{port}") is None and allowed("null") is None
