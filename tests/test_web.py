@@ -1648,7 +1648,8 @@ def test_attributes_of_ones_own():
         # values a job carries are cleaned as given by hand: what cannot be is left out
         from app.attributes import creation
         assert creation.clean({"style": "cubist", "age": 99, "weight": "abc", "tags": "a, b"}) == {"tags": ["a", "b"]}
-        assert creation.clean({"style": "anime", "age": 2}) == {"style": "anime"}  # a rating belongs to one image: given once it is there
+        assert creation.clean({"style": "anime", "age": 2}) == {"style": "anime", "age": 2}  # a job may carry both (given to it in the queue)
+        assert [a.id for a in creation.creatable() if a.id in ("style", "age")] == ["style"]  # New task offers what goes on the prompt
         # a definition changed: renamed, a choice added; its values stay
         assert c.patch("/api/attributes/style", json={"label": "Look", "choices": ["anime", "photo", "ink"]}).status_code == 200
         assert c.put("/api/attributes/style/values", json={"images": [other["id"]], "value": "ink"}).status_code == 200

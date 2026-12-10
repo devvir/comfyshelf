@@ -589,5 +589,5 @@ def refresh(c, client: comfy.Client) -> dict:
     finished, _seen_done = jobqueue.done_count - _seen_done, jobqueue.done_count
     run = jobqueue.running(c)
     ours = c.execute("SELECT COUNT(*) FROM submissions WHERE status='queued'").fetchone()[0]
-    failed = c.execute("SELECT COUNT(*) FROM submissions WHERE status='error' AND created > ?", (time.time() - 86400,)).fetchone()[0]
+    failed = c.execute("SELECT COUNT(*) FROM queue WHERE state = 'failed' AND finished_at > ?", (time.time() - 86400,)).fetchone()[0]
     return {"running": 1 if run else 0, "pending": jobqueue.count_waiting(c), "running_id": run["id"] if run else None, "ours": ours, "finished_now": finished, "failed_24h": failed}

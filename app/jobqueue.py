@@ -434,16 +434,13 @@ def move(c, ids: list[str], to: str, ref: str | None = None) -> dict:
 
 
 def cancel(c, client: comfy.Client, ids: list[str]) -> dict:
-    """Take waiting jobs out of the line; interrupt the running one if it's among them (the engine's history then
-    ends it as cancelled). A job that already ended stays as it ended."""
+    """Take waiting jobs out of the line; interrupt the running one if it's among them. The engine's history then
+    ends that one, as cancelled or, when it finished first, as done: its end is written once, when it has ended."""
     with _lock:
         run = running(c)
         wanted = list(dict.fromkeys(ids))
         interrupted = bool(run and run["id"] in wanted)
         gone = _cancel_waiting(c, [p for p in wanted if not (run and p == run["id"])])
-        if interrupted:
-            _record(c, [run["id"]], "cancelled", "cancelled")
-            c.commit()
     if interrupted:  # the engine is asked with the queue free for others
         client.interrupt(run["id"])
     return {"cancelled": len(gone) + interrupted}

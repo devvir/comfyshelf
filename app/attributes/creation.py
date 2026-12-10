@@ -20,9 +20,16 @@ DONE_TO = "enhanced-"  # tags saying what was done to an image (enhance.tag_of):
 
 
 def creatable() -> list:
-    """The attributes a job may carry: those people give to a prompt (each user chooses which New task and the canvas
-    show). What belongs to one image (a rating of it, say) is given once the image is there to look at."""
+    """The attributes New task and the canvas offer, and a new job takes from its source: those people give to a
+    prompt (each user chooses which are shown). What belongs to one image (a rating of it, say) is given once the
+    image is there to look at, or to a job already queued (carried)."""
     return [a for a in attributes.all() if a.hooks.set and a.on_prompt]
+
+
+def carried() -> list:
+    """The attributes a job may carry to its images: any that people give. A queued job can be given a value in the
+    Attributes window, an image being generated can be given stars, and an enhanced image takes its source's."""
+    return [a for a in attributes.all() if a.hooks.set]
 
 
 def clean(want: Any) -> dict:
@@ -31,7 +38,7 @@ def clean(want: Any) -> dict:
     if not isinstance(want, dict):
         return {}
     out = {}
-    for a in creatable():
+    for a in carried():
         if a.id not in want or a.hooks.clean is None:
             continue
         v = want[a.id]
@@ -45,7 +52,7 @@ def clean(want: Any) -> dict:
 
 
 def _others(want: dict) -> list:
-    return [(a, want[a.id]) for a in creatable() if a.id in want and a.id not in CORE and a.hooks.stored]
+    return [(a, want[a.id]) for a in carried() if a.id in want and a.id not in CORE and a.hooks.stored]
 
 
 def _as_list(v) -> list:
@@ -118,7 +125,7 @@ def of_image(c: sqlite3.Connection, iid: int, profile: int) -> dict:
     from ..query import card_cols
     r = c.execute(f"SELECT {card_cols()} FROM images WHERE id = ? AND profile = ?", (iid, profile)).fetchone()
     out = {}
-    for a in creatable():
+    for a in carried():
         got = a.hooks.read(a, r) if r is not None and a.hooks.read else None
         v = got and got.get("value")
         if v not in (None, "", []) and v != a.options.get("default"):
@@ -138,7 +145,7 @@ def of_job(c: sqlite3.Connection, prompt_id: str, profile: int) -> dict:
     except Exception:  # noqa: BLE001 - not a workflow we understand: only what the job gives
         h = None
     out = {}
-    for a in creatable():
+    for a in carried():
         vals = storage.prompt_values(c, a.id, profile, h) if h and a.on_prompt and a.hooks.stored else []
         v = vals if a.many else (vals[0] if vals else None)
         if v not in (None, "", []) and v != a.options.get("default"):
@@ -154,6 +161,8 @@ def inherited(c: sqlite3.Connection, row: dict, profile: int) -> dict:
         got = clean(of_image(c, row["id"], profile))
     elif "prompt_id" in keys and row["prompt_id"]:
         got = of_job(c, row["prompt_id"], profile)
+    offered = {a.id for a in creatable()}
+    got = {k: v for k, v in got.items() if k in offered}  # what belongs to the source image alone (a rating of it) stays with it
     if isinstance(got.get("tags"), list):  # what was done to the source (enhanced-face...) is not true of what is generated from it
         got["tags"] = [t for t in got["tags"] if not str(t).startswith(DONE_TO)]
         if not got["tags"]:
