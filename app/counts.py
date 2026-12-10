@@ -116,67 +116,81 @@ def triggers() -> list[str]:
 # A number that grows with every change to the images or to what they were given, by whoever made it (any thread,
 # any process). What is costly to work out from them (every tag with its count) is kept until the number moves.
 STAMPS = "CREATE TABLE IF NOT EXISTS stamps (name TEXT PRIMARY KEY, n INTEGER NOT NULL)"
-_STAMPED = {"attribute_values": None, "images": ("missing", "profile", "prompt_hash", "sha256", "made_at", "trashed")}
+_WATCHED = ("missing", "profile", "prompt_hash", "sha256", "made_at", "trashed")  # the columns of an image a listing depends on
 
 
 def _stamp_triggers(c: sqlite3.Connection) -> list[str]:
-    bump = "UPDATE stamps SET n = n + 1 WHERE name = 'library';"
-    out = []
-    for t, watched in _STAMPED.items():
-        have = {r[1] for r in c.execute(f"PRAGMA table_info({t})")}
-        when = " WHEN " + " OR ".join(f"OLD.{x} IS NOT NEW.{x}" for x in watched if x in have) if watched else ""
-        out += [f"CREATE TRIGGER st_{t}_ins AFTER INSERT ON {t} BEGIN {bump} END",
-                f"CREATE TRIGGER st_{t}_del AFTER DELETE ON {t} BEGIN {bump} END",
-                f"CREATE TRIGGER st_{t}_upd AFTER UPDATE ON {t}{when} BEGIN {bump} END"]
-    return out
+    """One number for the images, and one for each attribute's values: giving stars does not undo what is kept
+    about tags."""
+    images = "UPDATE stamps SET n = n + 1 WHERE name = 'images';"
+    attr = "INSERT INTO stamps (name, n) VALUES ('attr:' || {0}.attr, 1) ON CONFLICT (name) DO UPDATE SET n = n + 1;"
+    have = {r[1] for r in c.execute("PRAGMA table_info(images)")}
+    when = " OR ".join(f"OLD.{x} IS NOT NEW.{x}" for x in _WATCHED if x in have)
+    return [f"CREATE TRIGGER st_images_ins AFTER INSERT ON images BEGIN {images} END",
+            f"CREATE TRIGGER st_images_del AFTER DELETE ON images BEGIN {images} END",
+            f"CREATE TRIGGER st_images_upd AFTER UPDATE ON images WHEN {when} BEGIN {images} END",
+            f"CREATE TRIGGER st_values_ins AFTER INSERT ON attribute_values BEGIN {attr.format('NEW')} END",
+            f"CREATE TRIGGER st_values_del AFTER DELETE ON attribute_values BEGIN {attr.format('OLD')} END",
+            f"CREATE TRIGGER st_values_upd AFTER UPDATE ON attribute_values BEGIN {attr.format('OLD')} {attr.format('NEW')} END"]
 
 
-def stamp(c: sqlite3.Connection) -> tuple | None:
-    """What the library is now, to compare with later: the same until an image or a value changes. None while this
-    connection has changes of its own not saved yet (what it sees may never be)."""
+def stamp(c: sqlite3.Connection, attr: str) -> tuple | None:
+    """What the images and one attribute's values are now, to compare with later: the same until one of them changes.
+    None while this connection has changes of its own not saved yet (what it sees may never be)."""
     if c.in_transaction:
         return None
-    return tuple(r[0] for r in c.execute("SELECT n FROM stamps ORDER BY name"))
+    return tuple(tuple(r) for r in c.execute("SELECT name, n FROM stamps WHERE name IN ('database', 'images', ?) ORDER BY name", ("attr:" + attr,)))
 
 
 _kept: dict[tuple, tuple] = {}
 
 
-def kept(c: sqlite3.Connection, key: tuple, work):
-    """work()'s answer, worked out again only when the library changed since it was kept."""
-    now = stamp(c)
-    hit = _kept.get(key)
+def kept(c: sqlite3.Connection, attr: str, key: tuple, work):
+    """work()'s answer about one attribute, worked out again only when the images or its values changed since."""
+    now = stamp(c, attr)
+    hit = _kept.get((attr, *key))
     if now is not None and hit and hit[0] == now:
         return hit[1]
     out = work()
     if now is not None:
-        _kept[key] = (now, out)
+        _kept[(attr, *key)] = (now, out)
     return out
 
 
 def setup(c: sqlite3.Connection) -> None:
-    """The triggers as this version writes them; everything counted again when they (or the table) changed."""
-    if "profile" not in {r[1] for r in c.execute("PRAGMA table_info(counts)")}:  # counted per space now
-        c.execute("DROP TABLE IF EXISTS counts")
-    c.executescript(TABLE)
-    for (name,) in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'cnt\_%' ESCAPE '\' OR name LIKE 'ch\_%' ESCAPE '\')").fetchall():
-        c.execute(f"DROP TRIGGER {name}")
-    c.execute("DROP TABLE IF EXISTS changed")
-    made = triggers()
-    for t in made:
-        c.execute(t)
+    """The triggers as this version writes them; everything counted again when they (or the table) changed. Nothing
+    is touched when they are already these (every start, and the scorer's own start, while others write); a change
+    is made in one transaction, so no write can fall between the old triggers and the new."""
     c.execute(STAMPS)
-    for (name,) in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'st\_%' ESCAPE '\'").fetchall():
-        c.execute(f"DROP TRIGGER {name}")
-    c.execute("INSERT OR IGNORE INTO stamps (name, n) VALUES ('database', abs(random()))")  # which database: two never look alike
-    c.execute("INSERT INTO stamps (name, n) VALUES ('library', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1")  # changed while no trigger watched, for all we know
-    for t in _stamp_triggers(c):
-        c.execute(t)
-    version = hashlib.sha1("\n".join([TABLE, *made]).encode()).hexdigest()
-    if db.get_setting(c, "counts_version") != version:
+    made, stamped = triggers(), _stamp_triggers(c)
+    version = hashlib.sha1("\n".join([TABLE, *made, *stamped]).encode()).hexdigest()
+    there = {r[0] for r in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'cnt\_%' ESCAPE '\' OR name LIKE 'st\_%' ESCAPE '\')")}
+    wanted = {t.split()[2] for t in [*made, *stamped]}
+    counted = "profile" in {r[1] for r in c.execute("PRAGMA table_info(counts)")}
+    if counted and there == wanted and db.get_setting(c, "counts_version") == version:
+        return
+    c.commit()
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        if not counted:  # counted per space now
+            c.execute("DROP TABLE IF EXISTS counts")
+        for stmt in (x.strip() for x in TABLE.split(";")):
+            if stmt:
+                c.execute(stmt)
+        for (name,) in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'cnt\_%' ESCAPE '\' OR name LIKE 'ch\_%' ESCAPE '\' OR name LIKE 'st\_%' ESCAPE '\')").fetchall():
+            c.execute(f"DROP TRIGGER {name}")
+        c.execute("DROP TABLE IF EXISTS changed")
+        for t in [*made, *stamped]:
+            c.execute(t)
+        c.execute("INSERT OR IGNORE INTO stamps (name, n) VALUES ('database', abs(random()))")  # which database: two never look alike
+        c.execute("DELETE FROM stamps WHERE name != 'database'")
+        c.execute("INSERT INTO stamps (name, n) VALUES ('images', abs(random()) % 1000000000)")  # nothing kept before this is believed
         rebuild(c)
         db.set_setting(c, "counts_version", version)
-    c.commit()
+        c.commit()
+    except BaseException:
+        c.rollback()
+        raise
 
 
 def rebuild(c: sqlite3.Connection) -> None:

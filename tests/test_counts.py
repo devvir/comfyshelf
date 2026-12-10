@@ -77,18 +77,21 @@ def test_what_is_kept_is_worked_out_again_after_any_change(tmp_path):
     c = db.connect()
     calls = []
     work = lambda: calls.append(1) or len(calls)
-    assert counts.kept(c, ("t",), work) == 1 and counts.kept(c, ("t",), work) == 1
+    assert counts.kept(c, "tags", ("t",), work) == 1 and counts.kept(c, "tags", ("t",), work) == 1
     c.execute("INSERT INTO attribute_values (profile, attr, kind, target, value, at) VALUES (1, 'tags', 'image', 'x', 'a', 0)")
-    assert counts.kept(c, ("t",), work) == 2 and counts.kept(c, ("t",), work) == 3  # not saved yet: nothing kept
+    assert counts.kept(c, "tags", ("t",), work) == 2 and counts.kept(c, "tags", ("t",), work) == 3  # not saved yet: nothing kept
     c.commit()
-    assert counts.kept(c, ("t",), work) == 4 and counts.kept(c, ("t",), work) == 4
+    assert counts.kept(c, "tags", ("t",), work) == 4 and counts.kept(c, "tags", ("t",), work) == 4
     other = sqlite3.connect(tmp_path / "t.sqlite")
     other.execute("DELETE FROM attribute_values")
     other.commit()
-    assert counts.kept(c, ("t",), work) == 5 and counts.kept(c, ("t",), work) == 5
+    assert counts.kept(c, "tags", ("t",), work) == 5 and counts.kept(c, "tags", ("t",), work) == 5
+    c.execute("INSERT INTO attribute_values (profile, attr, kind, target, value, at) VALUES (1, 'stars', 'image', 'x', 4, 0)")
+    c.commit()
+    assert counts.kept(c, "tags", ("t",), work) == 5  # another attribute's values: what is kept about this one stands
     c.execute("INSERT INTO images (path, sha256, size, mtime_ns, made_at, missing) VALUES ('p', 's', 1, 1, 1, 0)")
     c.commit()
-    assert counts.kept(c, ("t",), work) == 6
+    assert counts.kept(c, "tags", ("t",), work) == 6
     c.execute("UPDATE images SET missing = 1")
     c.commit()
-    assert counts.kept(c, ("t",), work) == 7
+    assert counts.kept(c, "tags", ("t",), work) == 7

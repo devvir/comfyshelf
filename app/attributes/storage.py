@@ -92,7 +92,7 @@ def listing(c: sqlite3.Connection, attr: str, on_prompt: bool, profile: int, lim
                                              {theirs})
                                            GROUP BY lower(value) ORDER BY last DESC LIMIT :n""", {"p": profile, "a": attr, "n": -1 if limit is None else limit})]
     # a library of 100,000 images takes most of a second to count: kept until an image or a value changes
-    return [dict(r) for r in counts.kept(c, ("listing", attr, on_prompt, profile, limit), work)]
+    return [dict(r) for r in counts.kept(c, attr, ("listing", on_prompt, profile, limit), work)]
 
 
 def _having(attr: str, on_prompt: bool, cond: str, args: list) -> tuple[str, list]:

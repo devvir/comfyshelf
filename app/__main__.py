@@ -57,7 +57,7 @@ def main(argv=None):
         move(prefs.sorted_dir(s), s.move_dirs, prefs.now().library.scan.min_age, dry_run=a.dry_run)
     elif cmd == "password" and a.set:
         import sys
-        from . import db, users
+        from . import users
         try:
             c = db.connect()
             users.set_password(c, users.root(c), sys.stdin.readline().rstrip("\n"))
