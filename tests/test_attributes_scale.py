@@ -7,7 +7,7 @@ import time
 
 
 def test_ten_thousand_images_stay_fast(tmp_path):
-    from app import db
+    from app import counts, db
     from app.attributes import storage
     db._local.__dict__.clear()
     db.init(tmp_path / "big.sqlite")
@@ -38,6 +38,7 @@ def test_ten_thousand_images_stay_fast(tmp_path):
     assert took < 0.5, took
     took = 9.0
     for _ in range(3):
+        counts._kept.clear()  # the count itself, not the answer kept from the last one
         t = time.perf_counter()
         listed = storage.listing(c, "tags", True, 0)
         took = min(took, time.perf_counter() - t)
