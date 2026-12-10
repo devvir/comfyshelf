@@ -3,7 +3,7 @@
 // server decides (app/access.py, app/users.py); a "sign in" answer to any request brings the sign-in back.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Group } from '../../ui';
+import { Code, Group, Text } from '../../ui';
 import { client, errorText, ok, signedOut } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import { Button, Hint, TextField } from '../../ui';
@@ -19,7 +19,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   </form></div>;
 }
 
-function SignIn({ guest }: { guest: boolean }) {
+function SignIn({ guest, open }: { guest: boolean; open: boolean }) {
   const [name, setName] = useState('root'), [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true); setErr('');
@@ -31,6 +31,10 @@ function SignIn({ guest }: { guest: boolean }) {
     try { await ok(client.POST('/api/access/sign-in/guest')); await queryClient.invalidateQueries(); }
     catch (e) { setErr(errorText(e)); setBusy(false); }
   };
+  if (open) return <Card title="Sign in">
+    <Text size="sm">Root has no password yet, so only the machine ComfyShelf runs on can use ComfyShelf.</Text>
+    <Text size="sm">Set root's password on that machine, in Settings &gt; Access, or by running <Code>./shelf password set</Code>. Then sign in here.</Text>
+  </Card>;
   return <Card title="Sign in">
     <TextField label="Name" value={name} onChange={setName} autoComplete="username" />
     <TextField type="password" label="Password" value={pw} onChange={setPw} onCommit={() => pw && !busy && void go()} data-autofocus autoFocus
@@ -90,7 +94,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
   useEffect(() => { if (known) identity({ user: uid, root, space }); }, [known, uid, root, space]);
   if (error) return <Card title="Can't reach ComfyShelf"><Hint>{errorText(error)}</Hint><Button onClick={() => again()}>Try again</Button></Card>;
   if (!data) return null;
-  if (!data.signed_in) return <SignIn guest={data.guest} />;
+  if (!data.signed_in) return <SignIn guest={data.guest} open={!data.protected} />;
   if (!data.protected && !data.asked) return <FirstVisit />;
   if (data.user?.must_set) return <OwnPassword name={data.user.name} />;
   return <>{children}</>;

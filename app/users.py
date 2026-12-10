@@ -165,7 +165,9 @@ class Attempts:
     """Wrong passwords, counted per name and per device: after a few in a row, sign-in waits, longer each time."""
     FREE, WINDOW, LONGEST = 5, 900, 3600
 
-    def __init__(self) -> None:
+    def __init__(self, free: int | None = None) -> None:
+        if free is not None:
+            self.FREE = free
         self._failed: dict[str, list[float]] = {}
         self._lock = threading.Lock()
 
@@ -196,6 +198,8 @@ class Attempts:
 
 
 attempts = Attempts()
+# a name tried from many devices: bounded too, but far above what one stranger needs to keep its owner out
+attempts_by_name = Attempts(free=100)
 
 
 def resolve(token: str | None) -> Who | None:

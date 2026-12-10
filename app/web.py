@@ -50,6 +50,8 @@ async def signed_in(request, call_next):
         return JSONResponse({"detail": "Another site cannot make changes here."}, status_code=403)
     token = request.cookies.get(access.COOKIE)
     w = access.resolve(token)
+    if w and not token and not access.on_this_machine(access.client_ip(request.headers, request.client.host if request.client else None)):
+        w = None  # root without a password is signed in by default on this machine only: another device signs in, once root has a password
     if w and not token and not access.known_host(request.headers.get("x-forwarded-host") or request.headers.get("host") or ""):
         # root signed in by default (no password), asked for by another name: a site's own, maybe (DNS rebinding)
         return JSONResponse({"detail": "Open ComfyShelf at its own address, such as localhost or this machine's IP address."}, status_code=403)

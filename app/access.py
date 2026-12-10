@@ -98,6 +98,15 @@ def _loopback(ip: str | None) -> bool:
         return False
 
 
+def on_this_machine(ip: str | None) -> bool:
+    """A request made on the machine ComfyShelf runs on: a loopback address, or a peer with no address at all (a
+    socket, a test)."""
+    try:
+        return ipaddress.ip_address((ip or "").split("%")[0]).is_loopback
+    except ValueError:
+        return True
+
+
 def client_ip(headers, peer: str | None) -> str:
     """The address a request came from: what nginx saw (X-Real-IP), else the peer's. A tunnel on this machine
     (ngrok, Tailscale) reaches nginx from this machine itself and names the real visitor in X-Forwarded-For, the

@@ -18,9 +18,11 @@ def _slow() -> None:
 
 
 def _guessing(request: Request, name: str) -> tuple[str, str]:
-    """Who is trying a password: the account, and the device. Too many wrong ones in a row: told to wait."""
-    keys = (f"name:{name.strip().lower()}", f"ip:{access.client_ip(request.headers, request.client.host if request.client else None)}")
-    wait = users.attempts.wait(*keys)
+    """Who is trying a password: the account from this device, and the device. Too many wrong ones in a row: told
+    to wait. Wrong guesses from one device never keep the account's owner, on another, from signing in."""
+    ip, who = access.client_ip(request.headers, request.client.host if request.client else None), name.strip().lower()
+    keys = (f"name:{who}|ip:{ip}", f"ip:{ip}")
+    wait = max(users.attempts.wait(*keys), users.attempts_by_name.wait(f"name:{who}"))
     if wait:
         mins = -(-wait // 60)
         raise HTTPException(429, f"Too many wrong passwords. Try again in {mins} minute{'s' if mins != 1 else ''}.")
@@ -83,6 +85,7 @@ def sign_in(body: SignIn, request: Request, response: Response):
     u = users.user_by_name(c, body.name)
     if not u or u["disabled"] or u["role"] == users.GUEST or not users.check_hash(u["pw_hash"], body.password):
         users.attempts.failed(*keys)
+        users.attempts_by_name.failed(f"name:{body.name.strip().lower()}")
         _slow()
         raise HTTPException(401, "The name or the password is wrong.")
     users.attempts.ok(*keys)

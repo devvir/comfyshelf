@@ -29,7 +29,8 @@ def main(argv=None):
     u.add_argument("batch")
     sub.add_parser("reparse")
     pw = sub.add_parser("password", help="remove the page's password (forgotten): the page asks for a new one")
-    pw.add_argument("--clear", action="store_true", required=True)
+    pw.add_argument("--clear", action="store_true")
+    pw.add_argument("--set", action="store_true", help="root's new password, read from the input")
     sub.add_parser("protected", help="says whether root has a password: protected, or open")
     k = sub.add_parser("canvas-check")
     k.add_argument("--limit", type=int, default=0, help="only the newest N images")
@@ -54,6 +55,14 @@ def main(argv=None):
         if a.scan:
             scan(s.scan_dirs, prefs.now().library.scan.skip)
         move(prefs.sorted_dir(s), s.move_dirs, prefs.now().library.scan.min_age, dry_run=a.dry_run)
+    elif cmd == "password" and a.set:
+        import sys
+        from . import db, users
+        try:
+            c = db.connect()
+            users.set_password(c, users.root(c), sys.stdin.readline().rstrip("\n"))
+        except ValueError as e:
+            sys.exit(str(e))
     elif cmd == "password":
         from .access import forget
         forget()

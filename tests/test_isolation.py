@@ -188,3 +188,38 @@ def test_the_session_cookie_stays_secure_over_https(world):
     with TestClient(web.app) as g:
         r = g.post("/api/access/sign-in/guest", headers={"x-forwarded-proto": "https"})
         assert "secure" in r.headers["set-cookie"].lower()
+
+
+def test_root_without_a_password_is_signed_in_on_this_machine_only(world):
+    import app.web as web
+    c = db.connect()
+    root = users.root(c)
+    was = (root["pw_hash"], root["key"])
+    c.execute("UPDATE users SET pw_hash = NULL WHERE id = ?", (root["id"],))
+    c.commit()
+    try:
+        with TestClient(web.app) as here:
+            assert here.get("/api/users").status_code == 200                                   # on the machine: root, as before
+            lan = {"x-real-ip": "192.168.1.77"}
+            assert here.get("/api/users", headers=lan).status_code == 401                      # another device: nobody
+            assert here.post("/api/users", json={"name": "mallory"}, headers=lan).status_code == 401
+            state = here.get("/api/access", headers=lan).json()
+            assert (state["signed_in"], state["protected"]) == (False, False)                  # the page says to set a password on the machine
+    finally:
+        c.execute("UPDATE users SET pw_hash = ?, key = ? WHERE id = ?", (*was, root["id"]))
+        c.commit()
+
+
+def test_wrong_passwords_from_one_device_do_not_lock_the_owner_out(world):
+    import app.web as web
+    users.attempts._failed.clear()
+    users.attempts_by_name._failed.clear()
+    try:
+        with TestClient(web.app) as stranger, TestClient(web.app) as owner:
+            for _ in range(7):
+                stranger.post("/api/access/sign-in", json={"name": "alice", "password": "nope-nope"}, headers={"x-real-ip": "203.0.113.9"})
+            assert stranger.post("/api/access/sign-in", json={"name": "alice", "password": "alice-password"}, headers={"x-real-ip": "203.0.113.9"}).status_code == 429
+            assert owner.post("/api/access/sign-in", json={"name": "alice", "password": "alice-password"}, headers={"x-real-ip": "198.51.100.4"}).status_code == 200
+    finally:
+        users.attempts._failed.clear()
+        users.attempts_by_name._failed.clear()

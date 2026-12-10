@@ -6,7 +6,8 @@
 #   ./shelf -d         start it and leave it running in the background (./shelf stop stops it)
 #   ./shelf update     get the latest version and start it
 #   ./shelf stop       stop it
-#   ./shelf password   remove the page's password (forgotten): the page asks for a new one
+#   ./shelf password   remove root's password (forgotten): the page asks for a new one
+#   ./shelf password set   set root's password from here (a machine with no screen)
 #   ./shelf remote on|off   let other devices reach the page, or this machine only (or the page's settings)
 #   ./shelf tailscale on|off|status   the page on your Tailscale network, over HTTPS (or Settings > Access):
 #                      installing the app and notifications need HTTPS
@@ -412,10 +413,18 @@ case "$cmd" in
           dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")."
           # other devices reach it now: said plainly when anyone among them would be root
           if [ "$1" = on ] && [ "$(dc exec -T api python -m app protected 2>/dev/null | tail -1)" = open ]; then
-            say "Root has no password: anyone on your network can use ComfyShelf as root. Set a password in Settings > Access."
+            say "Root has no password yet. Other devices can open the page, but can only sign in once root has a password. Run ./shelf password set."
           fi ;;
   tailscale) case ${1:-status} in on) setup; tailscale_on ;; off) tailscale_off ;; status) ts_say $(ts_state) ;; *) die "./shelf tailscale on|off|status" ;; esac ;;
-  password) dc exec api python -m app password --clear && say "The page's password is removed: the page asks for a new one." ;;
+  password)
+    case ${1:-} in
+      set)  # root's password from the terminal: for a machine with no screen, where the page cannot be opened to set it
+        printf "Root's new password (at least 8 characters): " >&2
+        stty -echo 2>/dev/null || true; IFS= read -r pw || pw=; stty echo 2>/dev/null || true; say >&2
+        printf '%s\n' "$pw" | dc exec -T api python -m app password --set && say "Root's password is set. Sign in as root with the new password." ;;
+      "") dc exec api python -m app password --clear && say "Root's password is removed. The page asks for a new password at the next visit." ;;
+      *) die "./shelf password, or ./shelf password set" ;;
+    esac ;;
   stop|down) dc down ;;
   restart) dc down && up ;;
   status) dc ps ;;
