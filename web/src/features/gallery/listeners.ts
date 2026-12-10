@@ -11,5 +11,6 @@ import { gathered, onEvent, spaced } from '../../lib/events';
 const again = gathered(() => void refresh.images());  // a scan says many at once: read once
 const page = gathered(() => void refresh.arrived());
 const around = spaced(() => void refresh.counts(), 8000);
-onEvent(['image.moved', 'image.gone', 'image.restored', 'image.changed', 'stream.back'], e => { if (!e.mine) again(); });
-onEvent('image.arrived', e => { if (!e.mine) { page(); around(); } });
+onEvent(['image.gone', 'image.restored', 'image.changed', 'stream.back'], e => { if (!e.mine) again(); });
+// a filed image follows each arriving one (the same image, moved into its folder): the same light read
+onEvent(['image.arrived', 'image.moved'], e => { if (!e.mine) { page(); around(); } });

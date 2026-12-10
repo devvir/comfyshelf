@@ -97,6 +97,28 @@ def given(c, row) -> dict:
     return got if isinstance(got, dict) else {}
 
 
+def given_many(c, rows) -> dict[str, dict]:
+    """given() for many jobs at once, by id: the submissions read in a few queries instead of one per job."""
+    out, ask = {}, []
+    for row in rows:
+        pid = row["id"]
+        if pid not in _labels:
+            out[pid] = given(c, row)  # its workflow read once; the next call finds it kept
+        elif _labels[pid]:
+            out[pid] = dict(_labels[pid])
+        else:
+            ask.append(pid)
+    for i in range(0, len(ask), 500):
+        chunk = ask[i:i + 500]
+        for r in c.execute(f"SELECT prompt_id, labels FROM submissions WHERE labels IS NOT NULL AND prompt_id IN ({','.join('?' * len(chunk))}) ORDER BY id", chunk):
+            try:
+                got = json.loads(r[1])
+            except ValueError:
+                got = {}
+            out[r[0]] = got if isinstance(got, dict) else {}  # the latest wins, as in given()
+    return {pid: out.get(pid, {}) for pid in (row["id"] for row in rows)}
+
+
 def image_of(c, row, graph: dict | None = None) -> int | None:
     """A finished job's image, once it has arrived (the first, when it made several)."""
     from . import workflow
@@ -290,6 +312,8 @@ def _trim(c) -> None:
     c.execute("DELETE FROM queue WHERE state IN ('done','failed','cancelled') AND finished_at <= ? AND id NOT IN "
               "(SELECT id FROM queue WHERE state IN ('done','failed','cancelled') ORDER BY finished_at DESC LIMIT ?)",
               (float(db.get_setting(c, IDLE) or 0), KEEP_FINISHED))
+    # how long jobs took: the estimates read the newest 2000 (queue.Estimator), so older ones only take room
+    c.execute("DELETE FROM durations WHERE finished < (SELECT finished FROM durations ORDER BY finished DESC LIMIT 1 OFFSET 5000)")
 
 
 def _cancel_waiting(c, ids: list[str] | None) -> list:

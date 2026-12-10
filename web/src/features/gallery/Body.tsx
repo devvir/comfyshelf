@@ -14,14 +14,24 @@ import s from './Body.module.css';
 
 type Index = Map<CardT, number>;
 
-function Cards({ items, index, except = [] }: { items: CardT[]; index: Index; except?: string[] }) {
+function Cards({ items, index, except }: { items: CardT[]; index: Index; except?: string[] }) {
+  const stacked = useUi(u => u.z.length > 0);
+  return stacked ? <Stacks items={items} index={index} except={except} /> : <Plain items={items} index={index} />;
+}
+
+function Plain({ items, index }: { items: CardT[]; index: Index }) {
   const current = useSession(x => x.current), picked = useSession(x => x.picked);
-  const z = useUi(u => u.z), layer = useUi(u => u.layer), all = useGalleryPage(p => p.items);
-  if (z.length) {  // the layers are the whole page's, so every stack reads the same layer
-    const layers = layersOf(all, z);
-    return <>{stacks(items, z, except).map(st => <Stack key={st.key} st={st} layers={layers} layer={layer && layers.includes(layer) ? layer : null} index={index} />)}</>;
-  }
   return <>{items.map(it => <Card key={it.id} it={it} i={index.get(it)!} current={it.id === current} picked={picked.has(it.id)} />)}</>;
+}
+
+const NONE: string[] = [], EMPTY: CardT[] = [];
+/** Variations of one picture as one card. The layers are the whole page's, so every stack reads the same layer; they
+ * are worked out once for the page (lib/stack.ts keeps the last answer), and a cell's stacks once per page too. */
+function Stacks({ items, index, except = NONE }: { items: CardT[]; index: Index; except?: string[] }) {
+  const z = useUi(u => u.z), layer = useUi(u => u.layer), all = useGalleryPage(p => p.items);
+  const layers = layersOf(all, z);
+  const list = useMemo(() => stacks(items, z, except), [items, z, except]);
+  return <>{list.map(st => <Stack key={st.key} st={st} layers={layers} layer={layer && layers.includes(layer) ? layer : null} index={index} />)}</>;
 }
 
 function Grid({ items, index }: { items: CardT[]; index: Index }) {
@@ -39,9 +49,10 @@ function Groups({ items, a, index }: { items: CardT[]; a: string | string[]; ind
 
 function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string[]; index: Index }) {
   const R = distinct(items, x), C = distinct(items, y), by = bucket(items, i => cellKey(i, x, y));
+  const except = useMemo(() => [...x, ...y], [x, y]);
   const phone = usePhone();  // no room for a column of row names: each row's name on a line above it
   const cells = (r: string) => C.map(c =>
-    <td key={c}><div className={s.cell}><Cards items={by.get(r + '\u0000' + c) || []} index={index} except={[...x, ...y]} /></div></td>);
+    <td key={c}><div className={s.cell}><Cards items={by.get(r + '\u0000' + c) || EMPTY} index={index} except={except} /></div></td>);
   return <table className={s.matrix} data-phone={phone || undefined}>
     <thead><tr>{!phone && <th>{axisLabel(x)} \ {axisLabel(y)}</th>}{C.map(c => <th key={c}>{c}</th>)}</tr></thead>
     <tbody>{R.map(r => phone

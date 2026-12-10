@@ -22,7 +22,12 @@ export function stacks(items: Card[], z: string[], except: string[] = []): Stack
 }
 
 /** Every Z value present, in order (the gallery's layers). */
-export const layersOf = (items: Card[], z: string[]) => distinct(items, z);
+let last: { items: Card[]; z: string[]; out: string[] } | null = null;
+/** The last answer is kept: every cell of a Matrix asks for the same page's layers. */
+export function layersOf(items: Card[], z: string[]): string[] {
+  if (!last || last.items !== items || last.z !== z) last = { items, z, out: distinct(items, z) };
+  return last.out;
+}
 
 /** What a stack shows for one layer: its card there, or the nearest below (blurred) or above (faded). */
 export function atLayer(st: Stack, layers: string[], layer: string): { card: Card; where: 'here' | 'below' | 'above' } | null {

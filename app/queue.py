@@ -15,7 +15,8 @@ from .anatomy import Anatomy
 _info: dict[str, dict] = {}  # prompt_id -> what a job is (parsing graphs on every poll is wasteful)
 
 
-KEPT = 20000  # jobs whose summary is kept: more than any queue holds (fewer, and a long queue was parsed again on every poll)
+KEPT = 20000  # jobs whose summary is kept: more than most queues hold (fewer, and a long queue was parsed again on every poll)
+_waiting = 0  # the jobs waiting at the last look: a queue longer than KEPT keeps all of its own
 
 
 def _what(c, pid: str, graph: dict | None = None) -> dict:
@@ -37,8 +38,8 @@ def _what(c, pid: str, graph: dict | None = None) -> dict:
     s["family_label"] = families.label(s["family"]) if s.get("family") else None
     s["sig"] = workflow.signature(graph)  # the same job: same output
     _info[pid] = s
-    if len(_info) > KEPT:
-        for k in list(_info)[:-KEPT // 2]:
+    if len(_info) > max(KEPT, 2 * _waiting):  # the oldest half goes; never a job still in the queue's list
+        for k in list(_info)[:len(_info) // 2]:
             _info.pop(k)
     return s
 
@@ -78,12 +79,19 @@ class Estimator:
             if work:
                 self.rate.setdefault(r["model"], []).append(r["seconds"] / work)
                 self.all.append(r["seconds"] / work)
+        self._said: dict[tuple, float | None] = {}  # a key's answer, worked out once: a long queue asks the same few thousands of times
 
     @staticmethod
     def _work(w, h, steps) -> float | None:
         return (w * h / 1e6) * steps if w and h and steps else None
 
     def seconds(self, key: dict) -> float | None:
+        k = (key["model"], key["w"], key["h"], key["steps"])
+        if k not in self._said:
+            self._said[k] = self._seconds(key)
+        return self._said[k]
+
+    def _seconds(self, key: dict) -> float | None:
         same = self.exact.get((key["model"], key["w"], key["h"], key["steps"]))
         if same:
             return statistics.median(same)
@@ -93,10 +101,10 @@ class Estimator:
 
 
 # ---------------------------------------------------------------- the queue
-def _own(r) -> dict:
+def _own(r, given: dict[str, dict] | None = None) -> dict:
     """A job with its own collection (the canvas's output node, New task, the Attributes window): that names it, over
-    its prompt's."""
-    own = jobqueue.given(db.connect(), r)
+    its prompt's. given: what the jobs listed give, read for all of them at once."""
+    own = given[r["id"]] if given is not None and r["id"] in given else jobqueue.given(db.connect(), r)
     return {"prompt_alias": own["collection"]} if own.get("collection") else {}
 
 
@@ -163,6 +171,8 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     only = None if (w0 is None or w0.root) else users.profile_id()
     run_row, pending = next(iter(jobqueue.listed(c, ("running",), only)), None), jobqueue.listed(c, ("waiting",), only)
     est = Estimator(c)
+    global _waiting
+    _waiting = len(pending)
     nm = live.names(c)  # read once per refresh, so a new name shows at once
     now = time.time()
     clock = now
@@ -171,6 +181,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     P, root = users.profile_id(), (w.root if w else True)
     spaces = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM profiles")}
     mine = lambda r: root or r["profile"] == P
+    given = jobqueue.given_many(c, [r for r in ([run_row] if run_row else []) + pending if mine(r)])
 
     def job(r, state):
         s = _what(c, r["id"])
@@ -178,7 +189,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
                 "estimate": est.seconds(s["key"]), "space": spaces.get(r["profile"])}
         if not mine(r):  # another space's job: its place in line, and nothing that names it
             return base | {"id": "other", "other": True}
-        return base | _public(s, nm) | _own(r)
+        return base | _public(s, nm) | _own(r, given)
 
     run = None
     if run_row:

@@ -4,7 +4,7 @@
 // the top card, on the count, or on the preview's pin pins it: the panel then stands over the gallery as the
 // gallery itself (GalleryView.tsx). With a layer picked in the toolbar, the stack shows its card of that layer, or
 // the nearest below (blurred) or above (faded).
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Card as CardT } from '../../api/types';
 import { atLayer, type Stack as StackT } from '../../lib/stack';
@@ -36,7 +36,11 @@ function Preview({ st, at, draw, onEnter, onLeave, onPin }: { st: StackT; at: DO
 }
 
 export const Stack = memo(function Stack({ st, layers, layer, index }: { st: StackT; layers: string[]; layer: string | null; index: Index }) {
-  const current = useSession(x => x.current), picked = useSession(x => x.picked), anyPinned = useSession(x => !!x.stack);
+  // only what concerns this stack's own cards: a stack elsewhere does not draw again when the selection moves
+  const current = useSession(x => st.cards.some(c => c.id === x.current) ? x.current : null);
+  const pickedIds = useSession(x => st.cards.filter(c => x.picked.has(c.id)).map(c => c.id).join());
+  const picked = useMemo(() => new Set(pickedIds ? pickedIds.split(',').map(Number) : []), [pickedIds]);
+  const anyPinned = useSession(x => !!x.stack);
   const [at, setAt] = useState<DOMRect | null>(null);
   const timer = useRef<number | undefined>(undefined), root = useRef<HTMLDivElement>(null);
   useEffect(() => () => window.clearTimeout(timer.current), []);

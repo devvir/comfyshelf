@@ -158,6 +158,7 @@ def label(family: str | None) -> str:
     return f.label if f else OTHER_LABELS.get(family or "other", family or "Other")
 
 
+@functools.lru_cache(maxsize=8192)  # the same few names, asked thousands of times while a batch is planned
 def match(text: str) -> str | None:
     """The family a folder or file name says, if any."""
     t = text.lower()
