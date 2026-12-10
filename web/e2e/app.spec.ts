@@ -651,7 +651,7 @@ test('enhance: people, with the sampling and the upscaling set in the window; ha
   await win.getByText('Upscale', { exact: true }).last().click();
   await expect(win.getByLabel('Scale')).toBeVisible();
   await win.getByRole('button', { name: 'Queue', exact: true }).click();
-  await expect(page.getByText('People: 1 job queued.')).toBeVisible();
+  await expect(page.getByText('1 People job queued.')).toBeVisible();
   const q = await (await request.get('/api/queue')).json();
   expect((q.running ? 1 : 0) + q.pending.length).toBe(1);
   await cards(page).nth(3).click({ button: 'right' });
