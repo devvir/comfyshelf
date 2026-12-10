@@ -2149,5 +2149,5 @@ def test_rows_take_their_place_from_their_edge_image_and_pages_hold_whole_rows()
             seen += hashes
             p += 1
         assert sorted(seen) == sorted(by) and len(seen) == len(set(seen))  # every row once
-        assert c.get("/api/images", params={"rows": "prompt", "page": 999}).json()["page"] == pages - 1
+        assert c.get("/api/images", params={"rows": "prompt", "page": 999, "min_rows": 2, "min_images": 3, "meta": "with"}).json()["page"] == pages - 1  # past the end: the last
         assert c.get("/api/images", params={"rows": "nothing"}).status_code == 400
