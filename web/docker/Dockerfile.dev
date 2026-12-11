@@ -1,6 +1,6 @@
 # The page for development (compose.dev.yml): Vite's dev server over the source mounted at /web, with hot
 # reload. The packages are installed here, in a volume of their own, so the host's node_modules stay out.
-FROM node:22.24.0-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
