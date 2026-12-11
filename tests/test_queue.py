@@ -467,3 +467,10 @@ def test_a_job_and_what_was_sent_are_written_together(env):
     pid = jobqueue.add(c, graph(3), also=also)
     assert seen == [None]
     assert c.execute("SELECT 1 FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()
+
+
+def test_by_size_each_size_is_one_run_of_rows():
+    """Two sizes with the same number of pixels (832×1216 and 1216×832) are not mixed: smaller first, then by width."""
+    from app.queue import SORTS
+    jobs = [{"size": s} for s in ("1216×832", "832×1216", "1024×1024", "1216×832", "512×512", "832×1216", None)]
+    assert [j["size"] for j in sorted(jobs, key=SORTS["size"])] == [None, "512×512", "832×1216", "832×1216", "1216×832", "1216×832", "1024×1024"]

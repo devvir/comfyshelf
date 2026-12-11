@@ -121,9 +121,11 @@ GROUPS = {
 }
 
 
-def _area(j: dict) -> int:
+def _area(j: dict) -> tuple[int, int]:
+    """Smaller images first; at the same number of pixels, by width (832×1216 before 1216×832), so each size is
+    one run of rows rather than mixed with its turned twin."""
     w, _, h = str(j.get("size") or "").partition("×")
-    return int(w) * int(h) if w.isdigit() and h.isdigit() else 0
+    return (int(w) * int(h), int(w)) if w.isdigit() and h.isdigit() else (0, 0)
 
 
 # the list's order when sorted (the queue's own order doesn't change): None sorts last
