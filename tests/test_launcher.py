@@ -48,7 +48,7 @@ def run(project, **env):
 def test_no_gpu_runs_on_the_cpu(project):
     (project[1] / "class" / "drm").mkdir(parents=True)
     said, env, compose = run(project)
-    assert (env["HW_USED"], env["TORCH"], env["HW_ARGS"], env["ENGINE_BASE"]) == ("cpu", "cpu", "--cpu", "python:3.12-slim")
+    assert (env["HW_USED"], env["TORCH"], env["HW_ARGS"], env["ENGINE_BASE"]) == ("cpu", "cpu", "--cpu", "python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016")
     assert "--cpu" not in env["COMFY_ARGS"] and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml"
     assert "engine:\n    {}" in compose and "the CPU" in said
 

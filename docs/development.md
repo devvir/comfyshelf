@@ -37,7 +37,9 @@ docker compose exec api python -m app reparse   # re-read metadata from the stor
 
 Every Python package is held at an exact version. `engine/locks/` has one file per kind of hardware for the
 engine, and `requirements.lock` is the API's. The images are built from those files, so an install is the same on
-every machine and on every day. The page's packages are held by `web/package-lock.json`. Versions change only
+every machine and on every day. The page's packages are held at exact versions in `web/package.json`, and
+`web/.npmrc` keeps new ones exact. The base images are named by version and digest, and the CI actions by commit.
+The test tools are pinned in `requirements-dev.txt`. Versions change only
 through a pull request: the "Engine versions" workflow looks for newer ones every week, and CI builds an engine
 with each file before the request is merged. `engine/locks/README.md` has the details.
 
