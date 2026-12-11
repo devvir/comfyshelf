@@ -8,13 +8,14 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+API_PYTHON = (ROOT / "Dockerfile").read_text().split("\n", 1)[0].removeprefix("FROM ").split()[0]  # the engine's base without a GPU
 
 
 @pytest.fixture
 def project(tmp_path):
     p = tmp_path / "shelf"
     p.mkdir()
-    for f in ("shelf", ".env.example", "docker-compose.yml"):
+    for f in ("shelf", ".env.example", "docker-compose.yml", "Dockerfile"):
         shutil.copy(ROOT / f, p / f)
     shutil.copytree(ROOT / "engine", p / "engine")
     models = tmp_path / "models"
@@ -48,9 +49,19 @@ def run(project, **env):
 def test_no_gpu_runs_on_the_cpu(project):
     (project[1] / "class" / "drm").mkdir(parents=True)
     said, env, compose = run(project)
-    assert (env["HW_USED"], env["TORCH"], env["HW_ARGS"], env["ENGINE_BASE"]) == ("cpu", "cpu", "--cpu", "python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016")
+    assert (env["HW_USED"], env["TORCH"], env["HW_ARGS"], env["ENGINE_BASE"]) == ("cpu", "cpu", "--cpu", API_PYTHON)
     assert "--cpu" not in env["COMFY_ARGS"] and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml"
     assert "engine:\n    {}" in compose and "the CPU" in said
+
+
+def test_a_base_updated_in_the_code_reaches_a_machine_set_up_before(project):
+    """The hardware is looked at again only when it changes, but the base image is the code's on every run."""
+    (project[1] / "class" / "drm").mkdir(parents=True)
+    run(project)
+    env_file = project[0] / ".env"
+    env_file.write_text(env_file.read_text().replace(f"ENGINE_BASE={API_PYTHON}", "ENGINE_BASE=python:3.12.0-slim"))
+    said, env, _ = run(project)
+    assert env["ENGINE_BASE"] == API_PYTHON and "Looking at this machine's hardware" not in said
 
 
 def test_two_intel_arc_cards_build_the_engine_for_intel(project):

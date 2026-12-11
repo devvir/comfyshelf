@@ -98,7 +98,7 @@ unset_old() {  # settings older versions had: the folders are fixed now
 
 # ---------------------------------------------------------------- the machine's GPU: what the engine is built for
 SYS=${SYS_ROOT:-/sys}
-CPU_BASE=python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016   # plain Python: the engine on the processor, and on NVIDIA (PyTorch brings CUDA)
+CPU_BASE=$(sed -n 's/^FROM \(python:[^ ]*\).*/\1/p' Dockerfile | head -1)   # the API's Python (one place to update): the engine on the processor, and on NVIDIA (PyTorch brings CUDA)
 INTEL_BASE=intel/compute-runtime:26.35.39758.21-runtime-ubuntu24.04   # Intel's GPU runtime (Arc A, B and Pro B series)
 AMD_BASE=rocm/pytorch:rocm10.2.0_ubuntu24.04_py3.12_pytorch_release_2.15.0   # AMD's runtime, with PyTorch for it (a named release: the same on every machine)
 
@@ -183,32 +183,37 @@ seen_now() {  # what the choice of hardware rests on: looked at again when any o
   printf '%s' "$(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
 }
 
+# The base image as this version of ComfyShelf names it, written again on every run: a base updated in the code
+# reaches a machine set up before (the hardware itself is looked at again only when it changes).
+base_now() { setenv ENGINE_BASE "$(base_of "$(port HW_USED)")"; }
+base_of() { case $1 in intel) echo "$INTEL_BASE" ;; amd) echo "$AMD_BASE" ;; *) echo "$CPU_BASE" ;; esac; }
+
 hardware() {  # the engine's build and devices for this machine's GPU: .env and compose.hardware.yml (not kept in git)
   want=$(port HARDWARE)
   seen=$(seen_now)
   if [ -z "$want" ] || [ "$want" = auto ]; then
-    if [ "$seen" = "$(port HW_SEEN)" ] && [ -n "$(port HW_USED)" ] && [ -f compose.hardware.yml ]; then return; fi
+    if [ "$seen" = "$(port HW_SEEN)" ] && [ -n "$(port HW_USED)" ] && [ -f compose.hardware.yml ]; then base_now; return; fi
     say "Looking at this machine's hardware..."
     hw=$(detect)
   else
     hw=$want
-    if [ "$hw" = "$(port HW_USED)" ] && [ "$seen" = "$(port HW_SEEN)" ] && [ -f compose.hardware.yml ]; then return; fi
+    if [ "$hw" = "$(port HW_USED)" ] && [ "$seen" = "$(port HW_SEEN)" ] && [ -f compose.hardware.yml ]; then base_now; return; fi
   fi
-  base=$CPU_BASE torch=cpu args=--cpu
+  base=$(base_of "$hw") torch=cpu args=--cpu
   {
     echo "# Made by ./shelf for this machine ($hw): not kept in git, made again when the GPUs change"
     echo "services:"
     echo "  engine:"
     case $hw in
       intel)
-        base=$INTEL_BASE torch=xpu args=
+        torch=xpu args=
         echo "    devices: [/dev/dri:/dev/dri]"
         echo "    group_add: [\"$(gid /dev/dri/renderD128 || echo 0)\", \"$(gid /dev/dri/card0 || gid /dev/dri/card1 || echo 0)\"]" ;;
       nvidia)
         torch=$(nvidia_build) args=
         echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }" ;;
       amd)
-        base=$AMD_BASE torch=preinstalled args=
+        torch=preinstalled args=
         echo "    devices: [/dev/kfd:/dev/kfd, /dev/dri:/dev/dri]"
         echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
       *) echo "    {}" ;;

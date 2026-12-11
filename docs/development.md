@@ -33,15 +33,20 @@ docker compose exec api python -m app undo 20261128-102006-6b5efd   # batch id f
 docker compose exec api python -m app reparse   # re-read metadata from the stored graphs after a parser update
 ```
 
-## The engine's PyTorch
+## Versions
 
-Every Python package is held at an exact version. `engine/locks/` has one file per kind of hardware for the
-engine, and `requirements.lock` is the API's. The images are built from those files, so an install is the same on
-every machine and on every day. The page's packages are held at exact versions in `web/package.json`, and
-`web/.npmrc` keeps new ones exact. The base images are named by version and digest, and the CI actions by commit.
-The test tools are pinned in `requirements-dev.txt`. Versions change only
-through a pull request: the "Engine versions" workflow looks for newer ones every week, and CI builds an engine
-with each file before the request is merged. `engine/locks/README.md` has the details.
+Every dependency is held at an exact version, so an install is the same on every machine and on every day.
+
+- Python packages: `engine/locks/` has one file per kind of hardware for the engine, and `requirements.lock` is the
+  API's. `engine/locks/README.md` has the details.
+- The page's packages: exact versions in `web/package.json`; `web/.npmrc` keeps new ones exact.
+- Base images: named by version and digest. The engine's base is the API's Python image, named once in
+  `Dockerfile`; `./shelf` reads it from there on every run. Intel's and AMD's runtimes are named in `./shelf`.
+- CI actions: named by commit. Test tools: pinned in `requirements-dev.txt`.
+
+Versions change only through a pull request, tested by CI before it is merged. Dependabot proposes newer page
+packages, base images and actions every week (`.github/dependabot.yml`). The "Engine versions" workflow does the
+same for Python packages, and CI builds an engine with each lock file.
 
 ## Run without Docker
 

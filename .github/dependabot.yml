@@ -1,0 +1,22 @@
+# Newer versions, proposed once a week as pull requests: nothing moves until one is merged, after CI has tested it.
+# Python packages have their own weekly workflow ("Engine versions", locks.yml): Dependabot cannot resolve one lock
+# per kind of hardware. The engine's base image is the API's Python (./shelf reads it from Dockerfile); Intel's and
+# AMD's runtimes are named in ./shelf and are updated by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    versioning-strategy: increase
+    groups:
+      patches-and-minor: { update-types: [patch, minor] }   # one pull request for these; each major on its own
+  - package-ecosystem: docker
+    directories: [/, /web, /web/docker, /builder]
+    schedule: { interval: weekly }
+    groups:
+      base-images: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
