@@ -1,6 +1,6 @@
 // A date: today, the last 7 or 30 days, or any two days (its filter's narrowing value: 'YYYY-MM-DD..YYYY-MM-DD').
 import { setParam, useParam } from '../../../store/ui';
-import s from '../../gallery/Sidebar.module.css';
+import s from '../Filters.module.css';
 import type { FilterProps, TypeUI } from '../ui';
 
 const day = (d: Date) => d.toISOString().slice(0, 10);

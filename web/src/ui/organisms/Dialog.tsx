@@ -5,8 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Modal, Text } from '@mantine/core';
 import { Button } from '../atoms';
 import { QueueButton } from '../molecules';
-import { asking } from './Confirm';
-import { useOverlay } from './overlay';
+import { asking, useOverlay } from './overlay';
 import { usePhone } from '../phone';
 import s from './Dialog.module.css';
 

@@ -1,5 +1,5 @@
 // The canvas's toolbar, its menus, its tabs and its keys.
-import { useFind } from '../shell/find';
+import { useFind } from '../../app/find';
 import { K } from '../../api/keys';
 import { useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';

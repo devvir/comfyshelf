@@ -5,6 +5,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { Group, Text } from '@mantine/core';
 import { Button, TextArea, TextField } from '../atoms';
 import { Dialog } from './Dialog';
+import { asking, setAsking } from './overlay';
 
 export interface Ask {
   title: string;
@@ -20,7 +21,7 @@ type Answer = boolean | 'other';
 let open: (Ask & { done: (ok: Answer) => void }) | null = null;
 let text = '';
 const subs = new Set<() => void>();
-const emit = () => subs.forEach(f => f());
+const emit = () => { setAsking(!!open); subs.forEach(f => f()); };
 
 /** Resolves true when the action is chosen. A second question waits for the first. */
 export function ask(q: Ask): Promise<boolean> {
@@ -48,8 +49,7 @@ export async function askText(q: Ask & { input: { label: string; value: string; 
   return ok && text.trim() ? text.trim() : null;
 }
 
-/** A question is open (keys elsewhere leave Esc and Enter to it). */
-export const asking = () => !!open;
+export { asking };
 
 export function ConfirmHost() {
   const q = useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => open);

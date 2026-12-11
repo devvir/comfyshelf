@@ -2,7 +2,7 @@
 // data-find="<tab>" (focused and selected), or registers what to do when the field is not on the page (a phone's
 // filters behind a button, the canvas's node search). A tab with neither (Start) keeps the browser's.
 import { useEffect, useRef } from 'react';
-import { ui } from '../../store/ui';
+import { ui } from '../store/ui';
 
 const finders = new Map<string, () => void>();
 

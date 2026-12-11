@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Group } from '../../ui';
 import { useImages } from '../../api/queries';
 import type { Card } from '../../api/types';
-import { useSession } from '../../store/session';
+import { compareWith, useSession } from '../../store/session';
 import { Button, Clickable, Dialog, Hint, IconButton, Segmented, Tag } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { differences } from './diff';
@@ -15,7 +15,6 @@ import s from './Compare.module.css';
 
 const src = (c: Card) => c.file;
 const close = () => useSession.getState().set({ compare: null });
-export const compareWith = (a: Card, b: Card | null = null) => useSession.getState().set({ compare: { a, b } });
 
 type From = 'prompt' | 'gallery';
 

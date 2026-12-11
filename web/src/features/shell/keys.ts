@@ -10,7 +10,7 @@ import { layersOf } from '../../lib/stack';
 import { galleryItems } from '../gallery/useGallery';
 import { turnPage } from '../gallery/Toolbar';
 import { detailZoom } from '../detail/zoomRef';
-import { findInTab } from './find';
+import { findInTab } from '../../app/find';
 
 const ARROWS: Record<string, 'left' | 'right' | 'up' | 'down'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable]');

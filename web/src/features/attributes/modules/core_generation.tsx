@@ -1,6 +1,6 @@
 // LoRA strength in the sidebar: a value or a range ("0.2", "0-0.3"), typed. Its values are not listed: any number is one.
 import { Ranges } from '../types/text';
-import s from '../../gallery/Sidebar.module.css';
+import s from '../Filters.module.css';
 import type { FilterProps, ModuleUI } from '../ui';
 
 function Strength({ a }: FilterProps) {

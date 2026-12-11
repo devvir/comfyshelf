@@ -1,7 +1,7 @@
 // Which images the gallery shows: with metadata, without, all, or the trash (with how many, and emptying it).
 import { setParam, useParam } from '../../../store/ui';
-import { destroyImages } from '../../gallery/actions';
-import s from '../../gallery/Sidebar.module.css';
+import { destroyImages } from '../../../app/destroy';
+import s from '../Filters.module.css';
 import type { FilterProps, ModuleUI } from '../ui';
 
 function Images({ a, F }: FilterProps) {

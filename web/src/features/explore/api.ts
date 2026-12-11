@@ -8,6 +8,7 @@ import { showWorkflow } from '../canvas/actions';
 import { queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
 import type { GenFill } from '../../store/session';
+import { perUser } from '../../store/kept';
 
 export type Card = components['schemas']['ExploreCard'];
 export type Model = components['schemas']['ExploreModel'];
@@ -125,3 +126,4 @@ export async function openInCanvas(p: Picture, v: Version): Promise<boolean> {
 export const useExploreState = create<{ ask: Ask; typed: string; open: Card | null; set: (p: Partial<{ ask: Ask; typed: string; open: Card | null }>) => void }>()(
   persist(set => ({ ask: { source: '', q: '', type: '', base: '', sort: '', period: '', nsfw: savedNsfw() }, typed: '', open: null, set: p => set(p) }),
     { name: 'comfyshelf-explore', partialize: ({ ask, typed }) => ({ ask, typed }) }));
+perUser(useExploreState, 'comfyshelf-explore');  // each user's own on a shared browser

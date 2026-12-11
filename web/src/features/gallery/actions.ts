@@ -1,7 +1,7 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
 import { K } from '../../api/keys';
-import { compareWith } from '../compare/CompareWindow';
+import { compareWith } from '../../store/session';
 import { client, ok } from '../../api/client';
 import { lookOnly, queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
@@ -12,7 +12,8 @@ import { imageEntries } from '../attributes/Edit';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
 import { galleryItems } from './useGallery';
-import { settle } from './settle';
+import { settle } from '../../app/settle';
+import { destroyImages } from '../../app/destroy';
 import { openImage } from '../canvas/actions';
 import { taskMenu } from '../preview/comfy';
 import { neighbour, range, scrollToCard } from './nav';
@@ -145,17 +146,6 @@ export async function restoreImages(its: Card[]) {
 }
 
 /** Trashed images deleted for good. all: the whole trash. */
-export async function destroyImages(its: Card[], all = false) {
-  const n = all ? 'everything in the trash' : `${its.length} image${its.length > 1 ? 's' : ''}`;
-  if (!await ask({ title: `Delete ${n} permanently?`, message: `${all ? 'Everything in the trash' : its.length > 1 ? `The ${its.length} images` : 'The image'} will be deleted permanently. This cannot be undone.`, action: 'Delete permanently', danger: true })) return;
-  try {
-    const r = await ok(client.POST('/api/images/destroy', { body: all ? { all: true } : { ids: its.map(x => x.id) } }));
-    toast(`${r.destroyed} image${r.destroyed === 1 ? '' : 's'} deleted permanently.`);
-  } catch (e) { return toastError(e); }
-  session().set({ picked: new Set(), detail: null });
-  refresh.images();
-}
-
 // ------------------------------------------------ filters from an image
 /** The picked values and the search; clearing them all also clears the values that narrow by themselves (days, seed ranges). */
 export function setFilters(f: Filters, q = ui().q) {

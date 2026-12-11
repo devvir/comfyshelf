@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { calmStorage } from '../lib/storage';
 import { AXES, MAX_AXES } from '../lib/compare';
+import { perUser } from './kept';
 
 /** A tab's id (app/tabs.ts has them). */
 export type Tab = string;
@@ -70,6 +71,7 @@ export const useUi = create<UiState>()(persist(set => ({
     return s;
   },
 }));
+perUser(useUi, 'comfyshelf');  // each user's own on a shared browser
 
 export const ui = () => useUi.getState();
 export const focusOf = (s: Pick<UiState, 'focus' | 'mode'>) => s.focus[s.mode];

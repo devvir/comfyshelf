@@ -1,7 +1,7 @@
 // Stars in the sidebar: whose to count (all: yours, else predicted; mine; auto), and how far the scorer is.
 import { setParam, useParam } from '../../../store/ui';
 import { Segmented, Tip } from '../../../ui';
-import s from '../../gallery/Sidebar.module.css';
+import s from '../Filters.module.css';
 import { Chips } from '../types/choice';
 import type { FilterProps, ModuleUI } from '../ui';
 

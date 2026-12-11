@@ -1,9 +1,9 @@
 // A choice: a short list of chips. Picked values (click, Ctrl, Shift, as files), each with its image count; or,
 // for an attribute whose filter reads one value instead (picks: false), one of its choices.
 import { setParam, useParam } from '../../../store/ui';
-import { Chip } from '../../gallery/FilterItems';
-import { clearSel } from '../../gallery/selection';
-import s from '../../gallery/Sidebar.module.css';
+import { Chip } from '../FilterItems';
+import { clearSel } from '../selection';
+import s from '../Filters.module.css';
 import { Dropdown } from '../../../ui';
 import type { EditorProps, FilterProps, TypeUI } from '../ui';
 

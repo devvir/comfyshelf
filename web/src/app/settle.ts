@@ -1,10 +1,10 @@
 // After images change in place (stars, a collection, any attribute): the gallery's cards as they are now.
-import { K } from '../../api/keys';
-import { client, ok } from '../../api/client';
-import { queryClient, refresh } from '../../api/queries';
-import type { ImagesPage } from '../../api/types';
-import { session } from '../../store/session';
-import { filterQuery, ui } from '../../store/ui';
+import { K } from '../api/keys';
+import { client, ok } from '../api/client';
+import { queryClient, refresh } from '../api/queries';
+import type { ImagesPage } from '../api/types';
+import { session } from '../store/session';
+import { filterQuery, ui } from '../store/ui';
 
 /** Images just changed (stars, a collection, any attribute), or prompts (every image of each): their cards as they
  *  are now, the counts and lists that show them. A card no longer matching the filters stays where it is, dimmed

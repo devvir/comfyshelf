@@ -5,8 +5,8 @@ import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import * as ui from '../../ui';
 import { useUi } from '../../store/ui';
-import { setSel } from '../gallery/selection';
-import css from '../gallery/Sidebar.module.css';
+import { setSel } from './selection';
+import css from './Filters.module.css';
 import { register, type ModuleUI, type TypeUI } from './ui';
 
 declare global { interface Window { ComfyShelf?: unknown } }

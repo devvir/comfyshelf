@@ -2,9 +2,12 @@
 // own keys stay quiet: Delete, the stars, Space and Esc belong to what is on top. Each of them says so while it
 // is open (useOverlay); the key that closes one is still that one's, not also the page's.
 import { useEffect } from 'react';
-import { asking } from './Confirm';
-
 let open = 0;
+let question = false;
+
+/** A question is open (Confirm says so): keys elsewhere leave Esc and Enter to it. */
+export const asking = (): boolean => question;
+export function setAsking(v: boolean): void { question = v; }
 
 /** Counted as open over the page while `opened` (Dialog, Drawer and SideSheet do; a view of its own calls it). */
 export function useOverlay(opened = true): void {

@@ -10,7 +10,7 @@ import { num } from '../../../lib/format';
 import { seedsOk, spansOk, tidySeeds } from '../../../lib/seeds';
 import { setParam, useParam, useUi } from '../../../store/ui';
 import { PickFilter, TextField, type PickOption } from '../../../ui';
-import { setSel } from '../../gallery/selection';
+import { setSel } from '../selection';
 import type { EditorProps, FilterProps, TypeUI } from '../ui';
 
 const NONE: string[] = [];

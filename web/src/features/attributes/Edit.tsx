@@ -11,7 +11,7 @@ import { client, errorText, ok } from '../../api/client';
 import { queryClient, refresh, useFacetValues } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { session, useSession } from '../../store/session';
-import { settle } from '../gallery/settle';
+import { settle } from '../../app/settle';
 import { Button, Dialog, FormGrid, FormRow, Notice, Tag, toast, toastError } from '../../ui';
 import { known, useAttributes, type Attribute } from './api';
 import { EditorOf, hintOf } from './ui';

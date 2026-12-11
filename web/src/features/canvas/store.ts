@@ -10,6 +10,7 @@ import type { components } from '../../api/schema';
 import { empty, floor, type Workflow } from './doc';
 import { graphAt, highest, withGraph } from './subgraph';
 import type { From, To } from './adding';
+import { perUser } from '../../store/kept';
 
 export type CanvasRun = components['schemas']['CanvasRun'];
 
@@ -56,6 +57,7 @@ export const useCanvas = create<CanvasState>()(persist(set => ({
   partialize: ({ id, others, order, wf, name, dirty, path, count, view }) => ({ id, others: others.map(t => ({ ...t, past: [], future: [], run: null })), order, wf, name, dirty, path, count, view }),
   migrate: (st: unknown) => ({ id: 1, others: [] as TabState[], order: [1], ...(st as object) }) as Partial<CanvasState>,
 }));
+perUser(useCanvas, 'comfyshelf-canvas');  // each user's own on a shared browser
 
 export const canvas = () => useCanvas.getState();
 

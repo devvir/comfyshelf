@@ -109,10 +109,11 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 **Frontend** (`web/`)
 
-- React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`).
+- React + TypeScript with Mantine (components, theme in `src/theme.ts`), TanStack Query for everything read from the server (`src/api/queries.ts`: polling, caching, and `refresh.*` after a change, so whatever shows a name or an image updates by itself), Zustand for what the page remembers (`src/store/ui.ts`, kept in the browser) and what lives while it's open (`src/store/session.ts`). A store the browser keeps is kept per user: it calls `perUser` (`src/store/kept.ts`), so another user signing in on the same browser starts with their own.
 - Components in `src/ui/`, by level (atomic design): `atoms/` (one control or piece of text each: Button, IconButton, Dropdown, NumberField with presets for denoise, CFG, steps, seed and size, TextField, Notice, Tag, SectionTitle...), `molecules/` (a few atoms as one unit: FormRow, ComfySelect, LoraList, LoraToggles, SeedsPicker, ScopePicker, QueueButton, AutoButton, Pager, InlineEdit, KeyValues, MissingNotice...), `organisms/` (Dialog with its QueueFooter, FormSection, the context menu, the selection bar, the zoomable image), `templates/` (TabView, SidebarLayout, DialogLayout).
 - The views, one folder per part in `src/features/` (gallery, detail, canvas, queue, gen, enhance, settings, attributes, access and the rest), are the pages: data and wiring built from `src/ui`, never from Mantine's controls directly (`npm run lint` fails on that); a new kind of control goes into `src/ui` first.
 - `src/lib/` holds formatting, compare-table values, seeds and which images a window acts on.
+- Features may use each other in one direction only, never in a circle. What two features both need goes to `src/app/` (the page's own wiring, such as Ctrl+F and deleting images for good) or `src/store/`.
 
 ### Events
 

@@ -1,6 +1,6 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
-import { useFind } from '../shell/find';
-import { compareWith } from '../compare/CompareWindow';
+import { useFind } from '../../app/find';
+import { compareWith } from '../../store/session';
 import { imageEntries } from '../attributes/Edit';
 import { useEffect, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
@@ -15,7 +15,8 @@ import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, SelectionBar, dragGhost, usePhone } from '../../ui';
-import { cardMenu, clickCard, deleteImages, destroyImages, doubleClickCard, newTask, restoreImages, selectAll, setFilters } from './actions';
+import { destroyImages } from '../../app/destroy';
+import { cardMenu, clickCard, deleteImages, doubleClickCard, newTask, restoreImages, selectAll, setFilters } from './actions';
 import { galleryItems, useGallery, useGalleryItems } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';

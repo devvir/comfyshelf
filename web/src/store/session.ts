@@ -50,3 +50,6 @@ export const windowOpen = () => overlayOpen();  // every window counts itself th
 export function openPreview() { session().set({ preview: { open: true, closedByUser: false } }); }
 export function closePreview() { session().set({ preview: { open: false, closedByUser: true } }); }
 export function autoOpenPreview() { const p = session().preview; if (!p.open && !p.closedByUser) openPreview(); }
+
+/** The Compare window open on image a, and b beside it (null: b still to pick). */
+export const compareWith = (a: Card, b: Card | null = null) => session().set({ compare: { a, b } });
