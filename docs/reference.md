@@ -814,6 +814,28 @@ folder, or `./shelf import [FOLDER]`.
 
 Nothing in the ComfyUI folder changes.
 
+### Moving to another machine
+
+Install ComfyShelf on the new machine, then run this there:
+
+```bash
+./shelf import user@old-machine:/path/to/comfyshelf    # over SSH
+./shelf import /path/to/comfyshelf                     # a folder this machine can read
+```
+
+Everything comes across: users and their spaces, settings, collections, tags, stars, the queue, images, models,
+workflows, input files, your node packs and thumbnails. The old install can keep running while you import. Nothing
+in it changes.
+
+- The new machine keeps its own ports and hardware settings. Remote access follows the old machine's setting.
+- HADM is built again on the new machine if it was on. Tailscale needs `./shelf tailscale on` there.
+- The engine is built with your node packs at the next start.
+- Importing over an install that has images of its own asks first, because its database is replaced. The replaced
+  database is kept as `.shelf/app/comfyshelf.sqlite.before-import`.
+
+Over SSH, files are copied with rsync when both machines have it, so an interrupted import resumes where it stopped.
+Reading the database there needs Python 3 on that machine, or ComfyShelf running there.
+
 ### Commands
 
 `./shelf help` lists every command:
@@ -828,6 +850,7 @@ Nothing in the ComfyUI folder changes.
 | `hadm on`, `off`, `status` | Installs HADM, a checker of Inspect, or stops it |
 | `hardware` | Says which GPUs were found and what the engine uses |
 | `import [FOLDER]` | Imports a ComfyUI install |
+| `import [HOST:]FOLDER` | Moves another ComfyShelf here. See [Moving to another machine](#moving-to-another-machine) |
 | `scan` | Rescans the library now |
 | `move --dry-run`, `move`, `undo BATCH` | Files the images into their folders, and undoes one batch of moves |
 | `reparse` | Reads the images' settings again after an update |

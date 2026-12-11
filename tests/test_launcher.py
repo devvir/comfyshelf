@@ -395,3 +395,104 @@ def test_nvidia_named_by_hand_still_follows_its_build_and_driver(project, tmp_pa
     (p / ".env").write_text((p / ".env").read_text().replace("NVIDIA_BUILD=\n", "NVIDIA_BUILD=cu132\n"))
     assert run(project, **extra)[1]["TORCH"] == "cu132"
     assert "services:" in (p / "compose.hardware.yml").read_text() and not (p / "compose.hardware.yml.new").exists()
+
+
+def a_shelf(tmp_path, version=3):
+    """Another ComfyShelf (the laptop's): its folders, a database of the given version, its settings."""
+    import sqlite3
+    s = tmp_path / "laptop"
+    for d in ("models/checkpoints", "output/2026-12-01", "input", "user/default/workflows", "custom_nodes/mine",
+              ".shelf/app/thumbs", ".shelf/engine/built"):
+        (s / d).mkdir(parents=True)
+    (s / "shelf").write_text("")
+    k = sqlite3.connect(s / ".shelf/app/comfyshelf.sqlite")
+    k.execute("PRAGMA journal_mode = WAL")
+    k.execute("CREATE TABLE images (path TEXT)")
+    k.execute("INSERT INTO images VALUES ('/comfyui/output/2026-12-01/a.png')")
+    k.execute(f"PRAGMA user_version = {version}")
+    k.commit()   # left open: a ComfyShelf that is running
+    (s / "models/checkpoints/big.safetensors").write_bytes(b"x" * 1000)
+    (s / "output/2026-12-01/a.png").write_bytes(b"png")
+    (s / "input/face.png").write_bytes(b"in")
+    (s / "user/default/workflows/mine.json").write_text("{}")
+    (s / "custom_nodes/mine/__init__.py").write_text("")
+    (s / ".shelf/app/thumbs/a.webp").write_bytes(b"t")
+    (s / ".shelf/app/access.json").write_text('{"asked": true}')
+    (s / ".shelf/engine/packs.txt").write_text("https://github.com/someone/Pack abc\n")
+    (s / ".shelf/engine/built/packs.txt").write_text("old\n")
+    (s / ".env").write_text("WEB_HOST=0.0.0.0\nPORT=9999\nCOMPOSE_PROFILES=hadm,tailscale\n")
+    return s, k
+
+
+def shelf_import(project, src, **env):
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    out = subprocess.run(["sh", "shelf", "import", src], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys), **env},
+                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    vals = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+    return out, vals
+
+
+def moved_in(p):
+    import sqlite3
+    assert not (p / ".shelf/app/comfyshelf.sqlite-wal").exists() and not list((p / ".shelf/app").glob("*.import"))
+    assert sqlite3.connect(p / ".shelf/app/comfyshelf.sqlite").execute("SELECT path FROM images").fetchall() == [("/comfyui/output/2026-12-01/a.png",)]
+    for f in ("output/2026-12-01/a.png", "input/face.png", "user/default/workflows/mine.json", "custom_nodes/mine/__init__.py", ".shelf/app/thumbs/a.webp"):
+        assert (p / f).exists(), f
+    assert (p / ".shelf/app/access.json").read_text() == '{"asked": true}'   # its own over this one's
+    assert "someone/Pack" in (p / ".shelf/engine/packs.txt").read_text() and not (p / ".shelf/engine/built").exists()
+
+
+def test_another_comfyshelf_moves_in_whole(project, tmp_path):
+    """Its database (read while in use), images, models, workflows, packs and thumbnails replace this one's; this
+    machine keeps its ports, and where the page answers follows the access settings the database brings."""
+    p = project[0]
+    (p / ".shelf/app").mkdir(parents=True)
+    (p / ".shelf/app/comfyshelf.sqlite").write_bytes(b"this one's")
+    (p / ".shelf/app/comfyshelf.sqlite-wal").write_bytes(b"its journal")
+    src, k = a_shelf(tmp_path)
+    out, env = shelf_import(project, str(src))
+    assert out.returncode == 0, out.stdout + out.stderr
+    moved_in(p)
+    assert (p / ".shelf/app/comfyshelf.sqlite.before-import").read_bytes() == b"this one's"
+    assert (p / "models/checkpoints/big.safetensors").stat().st_ino == (src / "models/checkpoints/big.safetensors").stat().st_ino  # one disk: linked
+    assert env["WEB_HOST"] == "0.0.0.0" and env["PORT"] != "9999" and env["COMPOSE_PROFILES"] == "hadm"
+    assert "./shelf tailscale on" in out.stdout and "Run ./shelf to start it." in out.stdout
+    k.close()
+
+
+def test_over_ssh_from_another_machine(project, tmp_path):
+    """HOST:FOLDER: the same, over SSH (a stand-in that runs the command here), with the files copied."""
+    bin_ = Path(project[2].split(":")[0])
+    (bin_ / "ssh").write_text('#!/bin/sh\nwhile [ "$1" = -o ]; do shift 2; done\nshift\nexec sh -c "$*"\n')
+    (bin_ / "ssh").chmod(0o755)
+    src, k = a_shelf(tmp_path)
+    out, env = shelf_import(project, f"laptop:{src}")
+    assert out.returncode == 0, out.stdout + out.stderr
+    moved_in(project[0])
+    big = project[0] / "models/checkpoints/big.safetensors"
+    assert big.read_bytes() == b"x" * 1000 and big.stat().st_ino != (src / "models/checkpoints/big.safetensors").stat().st_ino
+    assert "laptop:" in out.stdout
+    k.close()
+
+
+def test_a_comfyshelf_with_images_or_a_newer_one_is_left_as_it_is(project, tmp_path):
+    p = project[0]
+    (p / "output").mkdir()
+    (p / "output/mine.png").write_bytes(b"mine")
+    src, k = a_shelf(tmp_path)
+    out, _ = shelf_import(project, str(src))
+    assert out.returncode != 0 and "has images already" in out.stderr and "Nothing was imported." in out.stderr
+    assert not (p / ".shelf/app/comfyshelf.sqlite").exists() and not (p / "models/checkpoints/big.safetensors").exists()
+    (p / ".shelf/app/comfyshelf.sqlite.import").write_bytes(b"")   # an import interrupted: run again, it goes on
+    out, _ = shelf_import(project, str(src))
+    assert out.returncode == 0, out.stdout + out.stderr
+    moved_in(p)
+    shutil.rmtree(p / ".shelf/app"); shutil.rmtree(p / "output")
+    (p / "app").mkdir()
+    shutil.copy(ROOT / "app/db.py", p / "app/db.py")
+    k.execute("PRAGMA user_version = 999"); k.commit()
+    out, _ = shelf_import(project, str(src))
+    assert out.returncode != 0 and "newer than this one" in out.stderr and not (p / ".shelf/app/comfyshelf.sqlite").exists()
+    assert not list(Path(os.environ.get("TMPDIR", "/tmp")).glob("tmp*/db"))
+    k.close()
