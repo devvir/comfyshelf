@@ -775,6 +775,14 @@ def test_every_route_answers_as_declared():
             sub = db.connect().execute("SELECT labels, gen_sig FROM submissions WHERE prompt_id = ?", (pids[2],)).fetchone()
             assert not json.loads(sub[0] or "{}") and sub[1] == wfm.signature(graph(3))  # nothing of its own left
             assert ok(c.post("/api/attributes/prompts/values", json={"ids": [h]}))["attrs"]["collection"] == {"value": "outdoors/market", "mixed": False}
+            # jobs of one prompt that look the same (each carrying the same collection, as New task copies it): one
+            # changed changes them all; one carrying another collection keeps it
+            alias = lambda pid: next(j for j in ok(c.get("/api/queue"))["pending"] if j["id"] == pid)["prompt_alias"]  # noqa: E731
+            jobqueue.give(db.connect(), [pids[0], pids[2]], "collection", "ten/alike")
+            jobqueue.give(db.connect(), [pids[1]], "collection", "other/own")
+            ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[0]], "value": "ten/renamed"}))
+            assert [alias(p) for p in pids] == ["ten/renamed", "other/own", "ten/renamed"]
+            ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[2]], "value": "outdoors/market"}))  # as it was
             assert ok(c.get(f"/api/queue/{pids[0]}/workflow/x.json"))
             ok(c.get(f"/api/comfy/task/{pids[0]}"))
             ok(c.get("/api/comfy/status"))

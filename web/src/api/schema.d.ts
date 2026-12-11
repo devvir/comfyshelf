@@ -454,7 +454,8 @@ export interface paths {
          * Set Values
          * @description An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the
          *     prompt is given to the jobs' prompts, and a value a job carried of its own is dropped: what is set is what its
-         *     images get, and nothing in the queue overrides a prompt. Any other attribute goes with the job to its images
+         *     images get, and nothing in the queue overrides a prompt. The other jobs of those prompts that showed the same
+         *     value through one of their own drop it too (_alike): the change reaches every job that looked the same. Any other attribute goes with the job to its images
          *     (jobqueue.give; an empty value: none).
          */
         put: operations["set_values_api_attributes__id__values_put"];
