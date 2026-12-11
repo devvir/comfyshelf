@@ -25,6 +25,7 @@ jobs:
       browser: ${{ steps.what.outputs.browser }}
       images: ${{ steps.what.outputs.images }}
       locks: ${{ steps.what.outputs.locks }}
+      checkers: ${{ steps.what.outputs.checkers }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with: { fetch-depth: 0 }
@@ -33,7 +34,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
-          all() { for j in server page browser images; do echo "$j=true" >> "$GITHUB_OUTPUT"; done; echo "locks=$([ "$EVENT" = schedule ] && echo false || echo true)" >> "$GITHUB_OUTPUT"; }
+          all() { for j in server page browser images checkers; do echo "$j=true" >> "$GITHUB_OUTPUT"; done; echo "locks=$([ "$EVENT" = schedule ] && echo false || echo true)" >> "$GITHUB_OUTPUT"; }
           if [ "$EVENT" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then all; exit 0; fi
           files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           echo "$files"
@@ -42,6 +43,7 @@ jobs:
           echo "page=$(has '^web/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "browser=$(has '^\.github/')" >> "$GITHUB_OUTPUT"
           echo "images=$(has '(^|/)Dockerfile|(^|/)\.dockerignore$|^docker-compose|^compose\.|^shelf$|^engine/|^builder/|^web/docker/|^requirements|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "checkers=$(has '^checkers/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "locks=$(has '^engine/locks/|^engine/Dockerfile$|^engine/pinned\.sh$|^engine/(comfyui|custom_nodes)\.txt$')" >> "$GITHUB_OUTPUT"
 
   server:
@@ -123,6 +125,17 @@ jobs:
       - run: docker run --rm --entrypoint /opt/venv/bin/python engine-${{ matrix.torch }} -c "import torch, torchvision, torchaudio; print(torch.__version__, torchvision.__version__, torchaudio.__version__)"
       - run: docker run --rm --entrypoint /opt/venv/bin/pip engine-${{ matrix.torch }} check
 
+  checkers:
+    # each checker with an image of its own (checkers/: HADM) builds from its pinned packages, and finds boxes with
+    # random weights in place of its real ones (not downloaded here)
+    needs: changes
+    if: needs.changes.outputs.checkers == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - run: docker build checkers/hadm -t comfyshelf-hadm
+      - run: docker run --rm comfyshelf-hadm python /opt/serve.py --random --check
+
   images:
     # the stack as it runs on your machine: all three images built, started with docker compose, and used
     needs: changes
@@ -155,7 +168,7 @@ jobs:
           curl -sf $engine/history/$pid | grep -q '"filename": *"ci_'
       - name: Inspect's checkers run in the engine (tiny stand-in models; engine/comfyshelf_inspect)
         run: |
-          python3 -c "import json; d = json.load(open('object_info.json')); assert {'ShelfAsk', 'ShelfCount'} <= set(d)"
+          python3 -c "import json; d = json.load(open('object_info.json')); assert {'ShelfAsk', 'ShelfCount', 'ShelfHADM'} <= set(d)"
           docker compose exec -T engine python - < tools/inspect_engine_check.py
       - name: The queue is ComfyShelf's own (no Queue Manager pack in the engine)
         run: |

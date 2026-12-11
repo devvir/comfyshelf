@@ -324,6 +324,15 @@ def tailscale() -> dict:
     return body
 
 
+def set_hadm(on: bool) -> None:
+    """HADM's container (Inspect's checker) built and started, or stopped (the builder runs ./shelf hadm)."""
+    code, body = _builder("POST", "/hadm", {"on": on})
+    if code == 409:
+        raise ManagerError("A build is running. Try again when the build has finished.")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
+
+
 def set_tailscale(on: bool) -> None:
     code, body = _builder("POST", "/tailscale", {"on": on})
     if code == 409:

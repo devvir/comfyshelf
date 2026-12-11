@@ -73,7 +73,8 @@ class FakeComfy:
             "counts": {"people": 1, "hands": 2, "faces": 1, "boxes": {}},
             "magicassessor": {"text": "<think>The hand on the left has six fingers.</think>\\boxed{{'Whether Normal': False, 'Type of Abnormality': "
                                       "{'L2: Abnormal Human Anatomy': ['L3: Hand Structure Deformity']}}}"},
-            "vision": {"text": '{"flawed": false, "flaws": [], "why": "Nothing looks wrong."}'}}
+            "vision": {"text": '{"flawed": false, "flaws": [], "why": "Nothing looks wrong."}'},
+            "hadm": {"boxes": {"local": [{"label": "hand", "score": 0.91, "box": [10, 20, 40, 60]}], "global": []}}}
         self.upscalers = ["4x-UltraSharp.safetensors"]
         self.uploads: dict[str, bytes] = {}  # ComfyUI's input folder
         self.user: dict[str, object] = {}     # ComfyUI's user folder (user/default): path -> JSON
@@ -131,7 +132,7 @@ class FakeComfy:
                                              ["execution_interrupted", {"prompt_id": pid, "timestamp": int(time.time() * 1000)}]]}}
                     self.running = None
                 continue
-            checks = {k: n for k, n in graph.items() if n.get("class_type") in ("ShelfAsk", "ShelfCount")}
+            checks = {k: n for k, n in graph.items() if n.get("class_type") in ("ShelfAsk", "ShelfCount", "ShelfHADM")}
             if checks and not any(n.get("class_type") == "SaveImage" for n in graph.values()):  # Inspect: answers, no image
                 outputs = {}
                 for k, n in checks.items():
@@ -383,7 +384,7 @@ class FakeComfy:
         """A node's definition, None when this ComfyUI lacks it (the Impact Pack switched off)."""
         if node in self.installed:
             return self.installed[node]
-        if node in ("ShelfAsk", "ShelfCount"):
+        if node in ("ShelfAsk", "ShelfCount", "ShelfHADM"):
             return {"name": node, "input": {"required": {"image": ["IMAGE"], "checker": ["STRING", {}]}}, "output": ["SHELF_INSPECTION"]} if self.inspect_nodes else None
         if node in ("FaceDetailer", "UltralyticsDetectorProvider") and not self.impact:
             return None

@@ -5,6 +5,7 @@ What a successful build used is copied to DATA_DIR/engine/built/: what the engin
 POST /engine/start|stop|restart does that to the engine. GET /remote says whether other devices can reach the page;
 POST /remote {on} changes it (./shelf remote on|off: WEB_HOST, and the page restarted). GET /tailscale says how
 the page's Tailscale node is (off, signing in, running at an address); POST /tailscale {on} starts or stops it.
+GET /hadm says whether HADM's container runs (Inspect's checker); POST /hadm {on} builds and starts it, or stops it.
 
 It also brings in a ComfyUI install (the Manager's Import): GET /import?folder= says what that would do, POST /import
 does it. Both run ./shelf import on this machine itself (in a container that sees its whole disk, as you), so paths
@@ -160,6 +161,23 @@ def set_tailscale(on: bool) -> None:
         state.update(running=False, finished=time.time(), step=None)
 
 
+def hadm_state() -> dict:
+    """HADM's container (./shelf hadm): on or off."""
+    p = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "comfyshelf-hadm"], capture_output=True, text=True, env=ENV)
+    return {"state": "on" if p.stdout.strip() == "true" else "off"}
+
+
+def set_hadm(on: bool) -> None:
+    try:
+        state["step"] = "building HADM" if on else "stopping HADM"
+        state["ok"] = stream(on_host("hadm", "on" if on else "off"))
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
 def folder_ok(f: str) -> bool:
     return f.startswith("/") and "\0" not in f and "\n" not in f and not re.search(r"(^|/)\.\.(/|$)", f)
 
@@ -218,6 +236,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, remote_state())
         if url.path == "/tailscale":
             return self._json(200, tailscale_state())
+        if url.path == "/hadm":
+            return self._json(200, hadm_state())
         if url.path != "/status":
             return self._json(404, {"error": "not found"})
         with lock:
@@ -256,6 +276,13 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self._json(400, {"error": "{on: true|false}"})
             return self._start("tailscale", set_tailscale, on)
+        if self.path == "/hadm":
+            n = int(self.headers.get("content-length") or 0)
+            try:
+                on = bool(json.loads(self.rfile.read(n) or b"{}").get("on"))
+            except ValueError:
+                return self._json(400, {"error": "{on: true|false}"})
+            return self._start("hadm", set_hadm, on)
         if self.path == "/import":
             n = int(self.headers.get("content-length") or 0)
             try:

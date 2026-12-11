@@ -91,6 +91,11 @@ class Checker:
     # read(answer, options) -> Result, from what its output node answered
     read: Callable | None = field(default=None, compare=False)
     gates: bool = False          # it can skip images without people (needs the counts checker's detector)
+    # a checker with hardware of its own (a container of its own): fits(hw, slow_ok) -> {ok, device, slow, why}, in place
+    # of needs; install() -> {state: off, installing, on, failed; error}, and switch(on) installs or stops it (root)
+    fits: Callable | None = field(default=None, compare=False)
+    install: Callable | None = field(default=None, compare=False)
+    switch: Callable | None = field(default=None, compare=False)
 
 
 def _load() -> list[Checker]:

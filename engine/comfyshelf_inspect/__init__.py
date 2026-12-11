@@ -2,6 +2,7 @@
 
 ShelfAsk shows an image to a vision model (a folder in models/LLM, run with transformers) with a question, and
 answers what the model said. ShelfCount counts people, hands and faces with small detectors (models/ultralytics).
+ShelfHADM sends the image to HADM's own container (ComfyShelf's checkers/hadm, at HADM_URL) and answers its boxes.
 Both answer in their output's "inspection", which ComfyShelf reads from the job's history; ComfyShelf makes sense of
 the answers, so these stay plain.
 
@@ -22,7 +23,7 @@ import comfy.model_management as mm
 import comfy.utils
 import folder_paths
 
-NODES = ("ShelfAsk", "ShelfCount")
+NODES = ("ShelfAsk", "ShelfCount", "ShelfHADM")
 _lock = threading.Lock()
 _loaded: dict = {}  # the vision model in memory: {key: (model, processor)}
 _detectors: dict = {}
@@ -163,6 +164,44 @@ class ShelfCount:
         return {"ui": {"inspection": [out]}, "result": (out,)}
 
 
+class ShelfHADM:
+    CATEGORY = "ComfyShelf"
+    FUNCTION = "detect"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ("SHELF_INSPECTION",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image": ("IMAGE",), "parts": ("BOOLEAN", {"default": True}), "limbs": ("BOOLEAN", {"default": True}),
+            "threshold": ("FLOAT", {"default": 0.5, "min": 0.05, "max": 0.95, "step": 0.05}),
+            "checker": ("STRING", {"default": "hadm"}),
+        }}
+
+    def detect(self, image, parts, limbs, threshold, checker):
+        import io
+        import json
+        import urllib.error
+        import urllib.request
+        buf = io.BytesIO()
+        _pil(image).save(buf, "PNG")
+        url = os.environ.get("HADM_URL", "http://127.0.0.1:8290")
+        out = {"checker": checker, "boxes": {}}
+        for kind, on in (("local", parts), ("global", limbs)):
+            if not on:
+                continue
+            req = urllib.request.Request(f"{url}/detect?kind={kind}&threshold={threshold}", data=buf.getvalue(), method="POST",
+                                         headers={"content-type": "application/octet-stream"})
+            try:
+                with urllib.request.urlopen(req, timeout=600) as r:
+                    out["boxes"][kind] = json.loads(r.read())["boxes"]
+            except urllib.error.HTTPError as e:
+                raise RuntimeError(json.loads(e.read() or b"{}").get("error") or f"HADM answered {e.code}.") from None
+            except (urllib.error.URLError, OSError):
+                raise RuntimeError("HADM is not running. Root installs it in Tools > Inspect.") from None
+        return {"ui": {"inspection": [out]}, "result": (out,)}
+
+
 def _let_go_between_inspections() -> None:
     """The vision model let go when the engine runs a job without a checker in it."""
     import execution
@@ -196,5 +235,6 @@ try:
 except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the model stays until the next checker
     print(f"comfyshelf_inspect: not letting the vision model go between jobs ({e})")
 
-NODE_CLASS_MAPPINGS = {"ShelfAsk": ShelfAsk, "ShelfCount": ShelfCount}
-NODE_DISPLAY_NAME_MAPPINGS = {"ShelfAsk": "Ask a vision model (ComfyShelf)", "ShelfCount": "Count people, hands, faces (ComfyShelf)"}
+NODE_CLASS_MAPPINGS = {"ShelfAsk": ShelfAsk, "ShelfCount": ShelfCount, "ShelfHADM": ShelfHADM}
+NODE_DISPLAY_NAME_MAPPINGS = {"ShelfAsk": "Ask a vision model (ComfyShelf)", "ShelfCount": "Count people, hands, faces (ComfyShelf)",
+                              "ShelfHADM": "Find malformed body parts with HADM (ComfyShelf)"}

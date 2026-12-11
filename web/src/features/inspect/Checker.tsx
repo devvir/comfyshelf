@@ -3,8 +3,8 @@
 // caller's: a tick in the window, Auto / Always / Never in Tools.
 import { useState } from 'react';
 import type { InspectChecker, InspectOption } from '../../api/types';
-import { Button, Collapsible, Dropdown, FormGrid, FormRow, Hint, NumberField, ProgressBar, TextArea, Toggle, toastError } from '../../ui';
-import { download, gb } from './api';
+import { Button, Collapsible, GhostButton, Dropdown, FormGrid, FormRow, Hint, NumberField, ProgressBar, TextArea, Toggle, toastError } from '../../ui';
+import { download, gb, install } from './api';
 import s from './Inspect.module.css';
 
 export type Values = Record<string, unknown>;
@@ -33,6 +33,21 @@ function Get({ c, model, mayDownload }: { c: InspectChecker; model: string; mayD
   </div>;
 }
 
+/** A checker in a container of its own: Install (root), its progress, or why it failed. */
+function Install({ c, root }: { c: InspectChecker; root: boolean }) {
+  const [asking, setAsking] = useState(false);
+  const st = c.install;
+  if (!st) return null;
+  const go = async (on: boolean) => { setAsking(true); try { await install(c, on); } catch (e) { toastError(e); } finally { setAsking(false); } };
+  if (st.state === 'on') return root ? <div className={s.get}><Hint>Installed.</Hint>
+    <GhostButton loading={asking} onClick={() => go(false)}>Turn off</GhostButton></div> : null;
+  if (st.state === 'installing') return <div className={s.get}><ProgressBar value={100} animated striped aria-label={`Installing ${c.label}`} /><Hint>Building</Hint></div>;
+  return <div className={s.get}>
+    <Hint tone={st.state === 'failed' ? 'error' : undefined}>{st.state === 'failed' ? st.error : 'Built here from its authors\' repository.'}</Hint>
+    {root ? <Button size="compact-sm" loading={asking} onClick={() => go(true)}>{st.state === 'failed' ? 'Retry' : 'Install'}</Button> : <Hint>Root can install it.</Hint>}
+  </div>;
+}
+
 function Field({ o, value, set }: { o: InspectOption; value: unknown; set: (v: unknown) => void }) {
   if (o.kind === 'toggle') return <Toggle checked={!!value} label={o.label} onChange={set} />;
   if (o.kind === 'choice') return <Dropdown value={String(value ?? '')} onChange={set} aria-label={o.label}
@@ -43,9 +58,9 @@ function Field({ o, value, set }: { o: InspectOption; value: unknown; set: (v: u
     step={o.step ?? undefined} onChange={v => set(v === '' ? o.default : Number(v))} aria-label={o.label} />;
 }
 
-export function Checker({ c, head, model, setModel, values, setValue, mayDownload }: {
+export function Checker({ c, head, model, setModel, values, setValue, mayDownload, root }: {
   c: InspectChecker; head: React.ReactNode; model: string | null; setModel: (v: string) => void;
-  values: Values; setValue: (id: string, v: unknown) => void; mayDownload: boolean }) {
+  values: Values; setValue: (id: string, v: unknown) => void; mayDownload: boolean; root: boolean }) {
   const [open, setOpen] = useState(false);
   const f = fitOf(c, model);
   const runs = c.models.some(m => m.ok) || (!c.models.length && c.ok);
@@ -53,6 +68,7 @@ export function Checker({ c, head, model, setModel, values, setValue, mayDownloa
     <div className={s.head}>{head}<span className={s.name}>{c.label}</span><span className={s.finds}>{c.finds}</span></div>
     {!f.ok && <Hint>{f.why} {c.lost}</Hint>}
     {f.ok && f.slow && <Hint>{f.why}</Hint>}
+    <Install c={c} root={root} />
     {c.engine_lacks.length > 0 && <Hint tone="error">The engine is older than ComfyShelf. Run ./shelf up to rebuild it.</Hint>}
     {runs && <>
       {c.models.length > 1 && <FormGrid><FormRow label="Model">

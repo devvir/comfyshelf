@@ -146,7 +146,7 @@ def test_the_window_offers_what_runs_here_and_says_why_the_rest_does_not(app):
     ma = _checker(t, "magicassessor")
     assert not ma["ok"] and ma["why"] == "Needs a GPU. On the processor it takes minutes per image." and ma["lost"]
     assert ma["models"][0]["size"] > 16e9 and not ma["models"][0]["installed"]
-    assert _checker(t, "hadm")["unavailable"]
+    assert not _checker(t, "hadm")["ok"] and _checker(t, "hadm")["why"].startswith("Not installed.")
     prefs.put("inspect.engine.slow", True)
     try:
         ma = _checker(c.get("/api/inspect").json(), "magicassessor")
@@ -220,3 +220,48 @@ def test_a_run_sets_checked_flaws_and_what_was_said(app, monkeypatch):
     finally:
         _gpu(fc, [])
         fc.inspect_answers["counts"] = {"people": 1, "hands": 2, "faces": 1, "boxes": {}}
+
+
+# ---------------------------------------------------------------- HADM, in a container of its own
+def test_hadm_reads_its_boxes_and_runs_only_once_installed(monkeypatch):
+    from app.inspection.checkers import hadm
+    r = hadm.read({"boxes": {"local": [{"label": "hand", "score": 0.91, "box": [1, 2, 3, 4]}, {"label": "torso", "score": 0.6, "box": [0, 0, 1, 1]}],
+                             "global": [{"label": "human with extra arm", "score": 0.72, "box": [0, 0, 9, 9]}]}}, {})
+    assert (r.verdict, r.flaws) == ("flagged", ("hands", "limbs", "body"))
+    assert r.text == "Malformed: hand (0.91), torso (0.60). Extra arm (0.72)."
+    assert hadm.read({"boxes": {"local": [], "global": []}}, {}).verdict == "clean"
+    monkeypatch.setattr(hadm, "health", lambda: None)
+    off = fit(BY_ID["hadm"], None, B70, False)
+    assert not off["ok"] and off["why"].startswith("Not installed.")
+    monkeypatch.setattr(hadm, "health", lambda: {"ok": True, "device": "cpu", "weights": {"local": True, "global": True}})
+    on = fit(BY_ID["hadm"], None, CPU, False)
+    assert on["ok"] and on["slow"]  # its container's processor: allowed, as root installed it, but never picked by itself
+    assert "hadm" not in best(CPU, False)
+    monkeypatch.setattr(hadm, "health", lambda: {"ok": True, "device": "cuda", "weights": {}})
+    assert best(B70, False)["hadm"] == "hadm-weights"
+
+
+def test_hadm_is_installed_by_root_and_answers_through_the_queue(app, monkeypatch):
+    c, fc = app
+    from app import manager
+    from app.inspection import jobs
+    from app.inspection.checkers import hadm
+    asked = []
+    monkeypatch.setattr(manager, "set_hadm", lambda on: asked.append(on))
+    monkeypatch.setattr(manager, "build_status", lambda: {"task": None, "running": False})
+    monkeypatch.setattr(hadm, "health", lambda: None)
+    t = c.get("/api/inspect").json()
+    assert _checker(t, "hadm")["install"] == {"state": "off", "error": None}
+    assert _checker(t, "counts")["install"] is None
+    c.post("/api/inspect/install", json={"checker": "hadm", "on": True})
+    assert asked == [True]
+    assert c.post("/api/inspect/install", json={"checker": "counts", "on": True}).status_code == 400
+    monkeypatch.setattr(hadm, "health", lambda: {"ok": True, "device": "cuda", "weights": {}})
+    monkeypatch.setattr(jobs, "installed", lambda m: True)
+    it = c.get("/api/images", params={"meta": "with", "limit": 1}).json()["items"][0]
+    r = c.post("/api/inspect", json={"image_ids": [it["id"]], "checkers": [{"id": "hadm", "options": {"limbs": False}}]}).json()
+    assert r["sent"] == 1, r
+    _done(c)
+    got = c.get(f"/api/images/{it['id']}").json()
+    assert got["attrs"]["checked"]["value"] == "flagged" and "hands" in got["attrs"]["flaws"]["value"]
+    assert next(x for x in got["inspections"] if x["checker"] == "hadm")["said"] == "Malformed: hand (0.91)."

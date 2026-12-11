@@ -133,6 +133,14 @@ def download(cid: str, mid: str) -> dict:
     return progress(m) or {"done": m.size, "total": m.size, "state": "done", "error": None}
 
 
+def switch(cid: str, on: bool) -> None:
+    """A checker with a container of its own installed and started, or stopped (root)."""
+    c = BY_ID.get(cid)
+    if not c or not c.switch:
+        raise GenError("This checker is not installed separately.")
+    c.switch(on)
+
+
 # ---------------------------------------------------------------- the window
 def _slow_ok() -> bool:
     return bool(prefs.get("inspect.engine.slow"))
@@ -164,7 +172,8 @@ def info(client: comfy.Client) -> dict:
                     "options": [{"id": o.id, "label": o.label, "kind": o.kind, "default": o.default, "value": d["options"][o.id],
                                  "choices": [{"value": v, "label": lab} for v, lab in o.choices], "min": o.min, "max": o.max, "step": o.step,
                                  "hint": o.hint} for o in c.options if not (o.id == "model")],
-                    "gates": c.gates, "engine_lacks": sorted(n for n in c.nodes if n in lacking)})
+                    "gates": c.gates, "engine_lacks": sorted(n for n in c.nodes if n in lacking),
+                    "install": c.install() if c.install else None})
     w = users.current()
     return {"hardware": hw, "slow": slow, "root": w is None or w.root, "may_download": users.may_download(),
             "engine": engine, "rule": mine["rule"], "checkers": out}

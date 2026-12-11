@@ -56,7 +56,7 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
       <Hint mt={8}>{hardwareText(t)}</Hint>
       <div className={s.list}>{t.checkers.map(c => {
         const f = fitOf(c, models[c.id]);
-        return <Checker key={c.id} c={c} mayDownload={t.may_download} model={models[c.id]} setModel={v => setModels({ ...models, [c.id]: v })}
+        return <Checker key={c.id} c={c} mayDownload={t.may_download} root={t.root} model={models[c.id]} setModel={v => setModels({ ...models, [c.id]: v })}
           values={values[c.id]} setValue={(k, v) => setValues({ ...values, [c.id]: { ...values[c.id], [k]: v } })}
           head={<Check checked={!!picked[c.id] && f.ok} disabled={!f.ok} aria-label={c.label} onChange={v => setPicked({ ...picked, [c.id]: v })} />} />;
       })}</div>

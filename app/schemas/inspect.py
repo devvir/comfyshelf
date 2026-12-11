@@ -50,6 +50,11 @@ class InspectOption(Out):
     hint: str
 
 
+class InspectInstall(Out):
+    state: Literal["off", "installing", "on", "failed"]
+    error: str | None
+
+
 class InspectChecker(Out):
     id: str
     label: str
@@ -67,6 +72,7 @@ class InspectChecker(Out):
     options: list[InspectOption]
     gates: bool
     engine_lacks: list[str]
+    install: InspectInstall | None   # a checker with a container of its own: whether it is installed
 
 
 class InspectEngine(Out):

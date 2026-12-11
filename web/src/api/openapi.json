@@ -5308,6 +5308,16 @@
       "title": "Id",
       "type": "string"
      },
+     "install": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InspectInstall"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "label": {
       "title": "Label",
       "type": "string"
@@ -5387,7 +5397,8 @@
      "models",
      "options",
      "gates",
-     "engine_lacks"
+     "engine_lacks",
+     "install"
     ],
     "title": "InspectChecker",
     "type": "object"
@@ -5590,6 +5601,38 @@
      "checkers"
     ],
     "title": "InspectInfo",
+    "type": "object"
+   },
+   "InspectInstall": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "state": {
+      "enum": [
+       "off",
+       "installing",
+       "on",
+       "failed"
+      ],
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "state",
+     "error"
+    ],
+    "title": "InspectInstall",
     "type": "object"
    },
    "InspectModel": {
@@ -5886,6 +5929,24 @@
      "at"
     ],
     "title": "Inspection",
+    "type": "object"
+   },
+   "InstallIn": {
+    "properties": {
+     "checker": {
+      "title": "Checker",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "checker",
+     "on"
+    ],
+    "title": "InstallIn",
     "type": "object"
    },
    "JobStarted": {
@@ -15159,6 +15220,45 @@
      }
     },
     "summary": "Download"
+   }
+  },
+  "/api/inspect/install": {
+   "post": {
+    "description": "A checker with a container of its own (HADM) built and started, or stopped.",
+    "operationId": "install_api_inspect_install_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InstallIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InspectInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Install"
    }
   },
   "/api/jobs": {

@@ -30,6 +30,11 @@ class DefaultsIn(BaseModel):
     checkers: dict[str, dict] = {}
 
 
+class InstallIn(BaseModel):
+    checker: str
+    on: bool
+
+
 class DownloadIn(BaseModel):
     checker: str
     model: str
@@ -43,6 +48,17 @@ def info():
 @router.put("/api/inspect/defaults", response_model=S.InspectInfo, dependencies=[may.member])
 def defaults(body: DefaultsIn):
     jobs.save_defaults(body.model_dump())
+    return jobs.info(context.comfy_client)
+
+
+@router.post("/api/inspect/install", response_model=S.InspectInfo, dependencies=[may.root])
+def install(body: InstallIn):
+    """A checker with a container of its own (HADM) built and started, or stopped."""
+    from .. import manager
+    try:
+        jobs.switch(body.checker, body.on)
+    except (GenError, manager.ManagerError) as e:
+        raise HTTPException(400, str(e)) from None
     return jobs.info(context.comfy_client)
 
 

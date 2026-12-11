@@ -11,6 +11,8 @@
 #   ./shelf remote on|off   let other devices reach the page, or this machine only (or the page's settings)
 #   ./shelf tailscale on|off|status   the page on your Tailscale network, over HTTPS (or Settings > Access):
 #                      installing the app and notifications need HTTPS
+#   ./shelf hadm on|off|status   HADM, a checker of Inspect, in a container of its own (or Tools > Inspect): it
+#                      is fetched from its authors and built here; it has no licence
 #   ./shelf restart    stop and start it
 #   ./shelf status     what's running
 #   ./shelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
@@ -394,11 +396,35 @@ ts_say() {
   esac
 }
 
+profile_on() {  # NAME: a service compose starts only when asked (COMPOSE_PROFILES in .env, a list)
+  cur=$(port COMPOSE_PROFILES)
+  case ",$cur," in *",$1,"*) ;; *) setenv COMPOSE_PROFILES "${cur:+$cur,}$1" ;; esac
+}
+
+profile_off() {
+  setenv COMPOSE_PROFILES "$(printf ',%s,' "$(port COMPOSE_PROFILES)" | sed "s/,$1,/,/g; s/^,*//; s/,*$//")"
+}
+
+hadm_state() { docker inspect -f '{{.State.Running}}' comfyshelf-hadm 2>/dev/null | grep -q true && echo on || echo off; }
+
+hadm_on() {
+  profile_on hadm
+  say "Building HADM (fetched from its authors; the first build takes a few minutes)..."
+  dc up -d --build --no-deps hadm
+  say "HADM runs. Its weights are downloaded in Tools > Inspect."
+}
+
+hadm_off() {
+  profile_off hadm
+  docker rm -f comfyshelf-hadm > /dev/null 2>&1 || true
+  say "HADM is off. Its weights stay in the models folder."
+}
+
 tailscale_on() {
   mkdir -p .shelf/tailscale/state .shelf/tailscale/config
   printf '{"TCP":{"443":{"HTTPS":true}},"Web":{"${TS_CERT_DOMAIN}:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:%s"}}}}}\n' \
     "$(port PORT)" > .shelf/tailscale/config/serve.json
-  setenv COMPOSE_PROFILES tailscale
+  profile_on tailscale
   dc up -d --no-deps tailscale
   i=0
   while [ $i -lt 30 ]; do  # until it is signed in, or asks to be
@@ -408,7 +434,7 @@ tailscale_on() {
 }
 
 tailscale_off() {
-  setenv COMPOSE_PROFILES ""
+  profile_off tailscale
   docker rm -f comfyshelf-tailscale > /dev/null 2>&1 || true
   say "Tailscale is off. Its sign-in is kept for the next time."
 }
@@ -426,6 +452,7 @@ case "$cmd" in
           if [ "$1" = on ] && [ "$(dc exec -T api python -m app protected 2>/dev/null | tail -1)" = open ]; then
             say "Root has no password yet. Other devices can open the page, but can only sign in once root has a password. Run ./shelf password set."
           fi ;;
+  hadm) case ${1:-status} in on) setup; hadm_on ;; off) hadm_off ;; status) say "HADM is $(hadm_state)." ;; *) die "./shelf hadm on|off|status" ;; esac ;;
   tailscale) case ${1:-status} in on) setup; tailscale_on ;; off) tailscale_off ;; status) ts_say $(ts_state) ;; *) die "./shelf tailscale on|off|status" ;; esac ;;
   password)
     case ${1:-} in

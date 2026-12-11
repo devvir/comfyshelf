@@ -525,7 +525,7 @@ Each checker is a different way of looking. You can run one or several.
 | MagicAssessor | Every kind of flaw, with its reasoning | A GPU with 20 GB | 15.5 GB |
 | Vision model | Whatever you ask about, in words | A GPU with 20 GB (8B) or 11 GB (4B) | 16.3 GB or 8.3 GB |
 | Counts | Extra hands and faces | Nothing special | 123 MB |
-| HADM | Boxes around malformed body parts | Not available yet | |
+| HADM | Where body parts are malformed, missing or extra | Installing first; runs on the processor | 2 weight files |
 
 **MagicAssessor** is a vision model trained on 340,000 generated images that people labelled. It reads the image's
 prompt too, so a six-armed goddess you asked for is not a flaw. It says what is wrong, but not where. MIT licence.
@@ -539,8 +539,13 @@ answers as suggestions. Apache 2.0 licence.
 more faces than people, is flagged. It takes a fraction of a second, even without a GPU. It cannot see a twisted
 wrist, and a hand hidden behind someone changes the count.
 
-**HADM** would draw a box around each malformed body part, so a fix could redraw just that part. It needs its own
-build, which is not ready yet.
+**HADM** draws a box around each malformed face, torso, arm, leg, hand or foot, and around people with a part missing
+or one too many. It looks only at people. It runs in a container of its own, because it needs an older detection
+stack than the engine. Root installs it in Tools > Inspect (or `./shelf hadm on`): it is built on your machine from
+its authors' repository. It runs on the processor, which takes tens of seconds per image.
+
+HADM's project has no licence. ComfyShelf does not host or copy it: your machine fetches the code and the weights
+from its authors' own links, and uses them as their README describes.
 
 ### What is picked
 
@@ -820,6 +825,7 @@ Nothing in the ComfyUI folder changes.
 | `password` | Removes a forgotten root password |
 | `remote on`, `remote off` | Lets other devices reach the page, or not |
 | `tailscale on`, `off`, `status` | A secure address for your own devices |
+| `hadm on`, `off`, `status` | Installs HADM, a checker of Inspect, or stops it |
 | `hardware` | Says which GPUs were found and what the engine uses |
 | `import [FOLDER]` | Imports a ComfyUI install |
 | `scan` | Rescans the library now |

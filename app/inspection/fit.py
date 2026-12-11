@@ -30,6 +30,8 @@ def fit(c: Checker, m: Model | None, hw: dict, slow_ok: bool) -> dict:
     no = lambda why: {"ok": False, "device": None, "slow": False, "why": why}  # noqa: E731
     if c.unavailable:
         return no(c.unavailable)
+    if c.fits:
+        return c.fits(hw, slow_ok)
     if hw["kind"] is None:
         return no("The engine did not say what hardware it has.")
     gb = need(c, m)

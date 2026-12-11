@@ -96,6 +96,20 @@ services:
   # https://comfyshelf.<your tailnet>.ts.net for your devices on Tailscale, with a real certificate (installing the
   # app and notifications need HTTPS). Its own node, beside any Tailscale this machine runs: userspace networking,
   # its own state, socket and port. Tailscale's own image, at a fixed version.
+  # HADM, a checker of Inspect, in its own image (checkers/hadm): only when root turns it on (./shelf hadm on)
+  hadm:
+    build: ./checkers/hadm
+    image: comfyshelf-hadm:latest
+    container_name: comfyshelf-hadm
+    profiles: [hadm]
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    environment:
+      PORT: ${HADM_PORT:-8290}
+    volumes:
+      - ./models:/models:ro
+    restart: unless-stopped
+
   tailscale:
     image: tailscale/tailscale:v1.104.7
     container_name: comfyshelf-tailscale

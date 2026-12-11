@@ -1465,6 +1465,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inspect/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install
+         * @description A checker with a container of its own (HADM) built and started, or stopped.
+         */
+        post: operations["install_api_inspect_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -4268,6 +4288,7 @@ export interface components {
             gates: boolean;
             /** Id */
             id: string;
+            install: components["schemas"]["InspectInstall"] | null;
             /** Label */
             label: string;
             /** Lost */
@@ -4366,6 +4387,16 @@ export interface components {
             /** Slow */
             slow: boolean;
         };
+        /** InspectInstall */
+        InspectInstall: {
+            /** Error */
+            error: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "off" | "installing" | "on" | "failed";
+        };
         /** InspectModel */
         InspectModel: {
             download: components["schemas"]["InspectDownload"] | null;
@@ -4450,6 +4481,13 @@ export interface components {
             said: string;
             /** Verdict */
             verdict: string;
+        };
+        /** InstallIn */
+        InstallIn: {
+            /** Checker */
+            checker: string;
+            /** On */
+            on: boolean;
         };
         /** JobStarted */
         JobStarted: {
@@ -8564,6 +8602,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InspectDownload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_api_inspect_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectInfo"];
                 };
             };
             /** @description Validation Error */
