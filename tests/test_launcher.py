@@ -496,3 +496,27 @@ def test_a_comfyshelf_with_images_or_a_newer_one_is_left_as_it_is(project, tmp_p
     assert out.returncode != 0 and "newer than this one" in out.stderr and not (p / ".shelf/app/comfyshelf.sqlite").exists()
     assert not list(Path(os.environ.get("TMPDIR", "/tmp")).glob("tmp*/db"))
     k.close()
+
+
+@pytest.mark.parametrize("hw, cache, comfy, want", [
+    ("--cpu", "", "", "--cache-classic"),                       # auto on the CPU: a model is never loaded twice
+    ("", "auto", "", None),                                     # a GPU: ComfyUI's own default
+    ("--cpu", "ram", "", None),
+    ("", "lru:20", "", "--cache-lru 20"),
+    ("--cpu", "none", "", "--cache-none"),
+    ("--cpu", "auto", "--cache-ram 4", None),                   # named in COMFY_ARGS: that one
+    ("--cpu", "nonsense", "", "--cache-classic"),
+])
+def test_the_engines_cache_follows_the_hardware_and_the_setting(tmp_path, hw, cache, comfy, want):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "python").write_text('#!/bin/sh\necho "$*"\n')
+    (bin_ / "python").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "DATA": str(tmp_path / "data"), "HOST": "127.0.0.1",
+           "PORT": "1", "MODELS": "/models", "HW_ARGS": hw, "ENGINE_CACHE": cache, "COMFY_ARGS": comfy}
+    out = subprocess.run(["sh", str(ROOT / "engine/start.sh")], env=env, capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    args = out.stdout.split()
+    got = [" ".join(args[i:i + (2 if a in ("--cache-lru", "--cache-ram") else 1)]) for i, a in enumerate(args) if a.startswith("--cache")]
+    assert got == [x for x in (want, comfy) if x]
+    assert ("not one of" in out.stderr) == (cache == "nonsense")

@@ -905,8 +905,22 @@ user. Short names and notes for models and LoRAs are also each user's own.
 | `API_PORT`, `ENGINE_PORT`, `BUILDER_PORT` | `8864`, `8288`, `8866` | The API, the engine and the builder, on this machine only |
 | `HARDWARE` | `auto` | `auto` looks at the machine at each start; or `cpu`, `intel`, `nvidia`, `amd` |
 | `NVIDIA_BUILD` | empty | NVIDIA's PyTorch build: empty lets `./shelf` pick; or `cu132`, `cu128` |
+| `ENGINE_CACHE` | `auto` | What the engine keeps between jobs. See below |
 | `COMFY_ARGS` | preview and attention options | ComfyUI's own options |
 | `PUID`, `PGID` | your user | The containers write files as this user |
+
+`ENGINE_CACHE` decides what the engine keeps from one job for the next:
+
+| Value | Keeps |
+|---|---|
+| `auto` | `classic` when the engine runs on the CPU, `ram` on a GPU |
+| `classic` | The last job's results. A model stays loaded while jobs use it |
+| `ram` | ComfyUI's default: results of earlier jobs too, until memory runs short |
+| `lru:N` | The last N results |
+| `none` | Nothing. Every job loads its models again |
+
+On the CPU, models live in the computer's memory. There, `ram` can load a model a second time next to the first copy,
+and the computer starts swapping. A `--cache-...` option in `COMFY_ARGS` takes the place of this setting.
 
 ## Limits
 

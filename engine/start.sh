@@ -3,6 +3,20 @@
 set -e
 # new images go to output/.staging: ComfyShelf watches that one folder and files them into their space's images/<collection>/
 mkdir -p "$DATA/output/.staging" "$DATA/input" "$DATA/user" /tmp/comfy
+# what the engine keeps of a job for the next one (ENGINE_CACHE in .env). auto: on the CPU, the last job's results
+# (--cache-classic). Models live in RAM there, and ComfyUI's own default (a cache that gives up results when RAM runs
+# short) can drop a model a job is using and load it again beside the old copy: twice the RAM, then swapping. On a
+# GPU, ComfyUI's default. A --cache-... option in COMFY_ARGS wins.
+case ${ENGINE_CACHE:-auto} in
+  auto) case " $HW_ARGS " in *" --cpu "*) cache=--cache-classic ;; *) cache= ;; esac ;;
+  classic) cache=--cache-classic ;;
+  ram) cache= ;;
+  none) cache=--cache-none ;;
+  lru:*) cache="--cache-lru ${ENGINE_CACHE#lru:}" ;;
+  *) echo "ENGINE_CACHE=$ENGINE_CACHE is not one of auto, classic, ram, lru:N or none. The engine uses auto." >&2
+     case " $HW_ARGS " in *" --cpu "*) cache=--cache-classic ;; *) cache= ;; esac ;;
+esac
+case " $COMFY_ARGS " in *" --cache-"*|*" --high-ram "*) cache= ;; esac
 exec python /opt/comfyui/main.py --listen "$HOST" --port "$PORT" --disable-auto-launch \
   --models-directory "$MODELS" --output-directory "$DATA/output/.staging" --input-directory "$DATA/input" \
-  --user-directory "$DATA/user" --temp-directory /tmp/comfy $HW_ARGS $COMFY_ARGS
+  --user-directory "$DATA/user" --temp-directory /tmp/comfy $HW_ARGS $cache $COMFY_ARGS

@@ -19,6 +19,7 @@ services:
       PORT: ${ENGINE_PORT:-8288}
       HW_ARGS: ${HW_ARGS---cpu}   # set (maybe empty) by ./shelf for the hardware
       COMFY_ARGS: ${COMFY_ARGS:---preview-method taesd --use-pytorch-cross-attention}
+      ENGINE_CACHE: ${ENGINE_CACHE:-auto}
     volumes:
       - ./models:/models:ro
       - ./output:/comfy/output
