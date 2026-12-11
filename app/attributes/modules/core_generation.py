@@ -84,5 +84,5 @@ MODULE = Module("core_generation", "Generation", builtin=True, required=True, at
     Attribute("dims", "Dimensions", "text", G, show=Show(panel=True, axis=True),
               hooks=replace(col("dims", limit=10, order="n DESC, last DESC", watch=("width", "height"),
                                 value="CASE WHEN I.width IS NULL OR I.height IS NULL THEN NULL ELSE I.width || 'x' || I.height END"),
-                            axis=lambda a: "coalesce(width, 0) || 'x' || coalesce(height, 0)", key=lambda a, f, desc: "width * height")),
+                            axis=lambda a: "coalesce(width, 0) || 'x' || coalesce(height, 0)", key=lambda a, f, desc: "width * height * 65536 + width")),  # by pixels, then width: each size together
 ))

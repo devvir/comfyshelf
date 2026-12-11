@@ -2058,6 +2058,9 @@ def test_dimensions_and_lora_strength_narrow_the_gallery():
         assert ids(lstr="50..60") == set()
         assert ids(lstr=f"{s:g}", dims=[size]) == with_s & {i["id"] for i in those}
         assert c.get("/api/images", params={"lstr": "strong"}).status_code == 400
+        # by dimensions: fewer pixels first, and at the same number of pixels by width, so each size is one run
+        by = [(i["width"] * i["height"], i["width"]) for i in c.get("/api/images", params={"limit": 200, "meta": "with", "sort": "dims", "desc": False}).json()["items"]]
+        assert by == sorted(by)
         a = {x["id"]: x for x in c.get("/api/attributes").json()["attributes"]}
         assert a["dims"]["filter"] and a["lora_strength"]["filter"] and a["lora_strength"]["params"][0]["name"] == "lstr"
 
