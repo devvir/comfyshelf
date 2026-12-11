@@ -430,11 +430,10 @@ def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -
     (queued, prompt ids, error)"""
     sent, ids, batch = 0, [], uuid.uuid4().hex
     for row, job in (reversed(jobs) if front else jobs):
-        pid = jobqueue.add(c, job["graph"], front=front)
         takes = creation.inherited(c, row, users.profile_id())  # its source's values; what New task changed goes over them
-        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,'task',?,?,?)",
-                  (pid, job["sig"], row["id"], job["seed"], time.time(), batch, json.dumps(takes) if takes else None, users.profile_id()))
-        c.commit()
+        pid = jobqueue.add(c, job["graph"], front=front, also=lambda pid, row=row, job=job, takes=takes: c.execute(
+            "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,'task',?,?,?)",
+            (pid, job["sig"], row["id"], job["seed"], time.time(), batch, json.dumps(takes) if takes else None, users.profile_id())))
         sent += 1
         ids.append(pid)
     jobqueue.tick(c, client)

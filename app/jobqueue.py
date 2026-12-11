@@ -14,6 +14,7 @@ import re
 import threading
 import time
 import uuid
+from collections.abc import Callable
 
 from . import comfy, db, events
 
@@ -170,11 +171,13 @@ def give(c, ids: list[str], attr: str, value, done: bool = False) -> int:
 
 
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
-        labels: dict[str, dict] | None = None, after: str | None = None) -> str:
+        labels: dict[str, dict] | None = None, after: str | None = None, also: Callable[[str], None] | None = None) -> str:
     """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one), or right after
     another job (the next of a batch sent to the front: the batch stays in its order). Its id.
     The job belongs to the request's user and space (users.py): its images go there. labels: the collection and
-    tags of its output nodes, by node id (the canvas's); they travel in the images, and are theirs on arrival."""
+    tags of its output nodes, by node id (the canvas's); they travel in the images, and are theirs on arrival.
+    also: writes that belong with the job (what was sent, in submissions), given its id and made in the same
+    transaction, so no tick can hand the engine a job whose submission isn't written yet."""
     from . import users
     w = users.current()
     if w and not w.can_add:
@@ -200,6 +203,8 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
         c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user) VALUES (?,?,?,?,?,?,?,?,?)",
                   (pid, (_behind(c, after) if after else None) or (_top(c) if front else _bottom(c)), "waiting", json.dumps(graph), json.dumps(ex),
                    time.time(), source, profile, user))
+        if also:
+            also(pid)
         c.commit()
     events.emit("job.queued", profile, ids=[pid])
     if labels:

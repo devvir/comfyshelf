@@ -286,15 +286,14 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         except comfy.ComfyError as e:
             out["error"] = str(e)
             break
-        pid = jobqueue.add(c, graph, front=front)
         seed = next((n["inputs"]["seed"] for n in graph.values() if n["class_type"] in ("FaceDetailer", "KSampler")), None)
         # the enhanced image keeps what its source has (collection, tags, the rest), and is tagged with what was done to it
         from .attributes import creation
         given = creation.of_image(c, r["id"], users.profile_id())
         given["tags"] = [*[t for t in given.get("tags") or [] if not str(t).startswith(creation.DONE_TO)], tag]
-        c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,?,?,?,?)",
-                  (pid, workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, json.dumps(given), users.profile_id()))
-        c.commit()
+        sub = (workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, json.dumps(given), users.profile_id())
+        pid = jobqueue.add(c, graph, front=front, also=lambda pid, sub=sub: c.execute(
+            "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,?,?,?,?)", (pid, *sub)))
         sent[r["id"]] = pid
         out["sent"] += 1
     out["items"] += [{"id": r["id"], "status": "sent", "reason": None, "prompt_id": sent[r["id"]]} if r["id"] in sent

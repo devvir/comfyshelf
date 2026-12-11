@@ -450,3 +450,20 @@ def test_an_engine_that_does_not_answer_holds_up_the_tick_not_new_jobs(env, monk
     finally:
         hang.set()
         t.join()
+
+
+def test_a_job_and_what_was_sent_are_written_together(env):
+    """No moment exists where the job is in the queue and its submission is not: a tick on another connection could
+    hand the engine the job, and its images arrive with nothing to say where they came from."""
+    c, fc, client = env
+    seen = []
+
+    def also(pid):
+        import sqlite3
+        other = sqlite3.connect(db._path)  # another connection, as a tick's thread has
+        seen.append(other.execute("SELECT 1 FROM queue WHERE id = ?", (pid,)).fetchone())
+        other.close()
+        c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind) VALUES (?, 'x', 0, 'task')", (pid,))
+    pid = jobqueue.add(c, graph(3), also=also)
+    assert seen == [None]
+    assert c.execute("SELECT 1 FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()
