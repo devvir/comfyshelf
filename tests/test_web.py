@@ -240,6 +240,7 @@ def test_generate_and_preview_endpoints():
             _enhance(c, fc, it)
             _auto(c, fc, it)
             _inherit(c, c.get("/api/images/ids", params={"meta": "with"}).json()["ids"][:2])  # moves files: last
+            _follow(c, fc, c.get("/api/images/ids", params={"meta": "with"}).json()["ids"][0])
     finally:
         srv.shutdown()
 
@@ -330,6 +331,44 @@ def _inherit(c, two):
     finally:
         live.running_now = real
     assert c.put("/api/labels", json={"images": two, "collection": None, "inherit": ["collection", "tags"]}).status_code < 300
+
+
+def _follow(c, fc, iid):
+    """A New task's job that keeps its source's prompt carries none of what the source has from that prompt: a
+    collection the prompt is given later names the job in the queue, and its image. A collection a job carries of
+    its own follows when the collection is renamed."""
+    h = c.get(f"/api/images/{iid}").json()["prompt_hash"]
+    labels = lambda pid: json.loads(db.connect().execute("SELECT labels FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()[0] or "{}")  # noqa: E731
+    found = lambda q: {j["id"] for j in c.get("/api/queue", params={"q": q}).json()["pending"]} | (  # noqa: E731
+        {r["id"]} if (r := c.get("/api/queue", params={"q": q}).json()["running"]) else set())
+    assert c.put("/api/prompts", json={"hashes": [h], "alias": "follow/old"}).status_code < 300
+    fc.paused = True
+    try:
+        pid = c.post("/api/gen/submit", json={"image_id": iid, "seed_mode": "list", "seed_spec": "4246"}).json()["prompt_ids"][0]
+        assert "collection" not in labels(pid)
+        assert c.put("/api/prompts", json={"hashes": [h], "alias": "moved/new"}).status_code < 300
+        assert pid in found("moved/new") and pid not in found("follow/old")
+        other = next(x for x in c.get("/api/prompts").json() if x["hash"] != h)["hash"]
+        assert c.put("/api/prompts", json={"hashes": [other], "alias": "mine/own"}).status_code < 300  # a collection that exists, picked in New task
+        mine = c.post("/api/gen/submit", json={"image_id": iid, "seed_mode": "list", "seed_spec": "4247", "attributes": {"collection": "mine/own"}}).json()["prompt_ids"][0]
+        assert labels(mine)["collection"] == "mine/own"
+        assert c.put("/api/prompt-categories", json={"old": "mine", "new": "yours"}).status_code < 300
+        assert labels(mine)["collection"] == "yours/own" and mine in found("yours/own")
+        # a job queued before this rule carries the prompt's old name: the upgrade lets it follow the prompt again
+        k = db.connect()
+        k.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps({"collection": "follow/old"}), pid)); k.commit()
+        assert pid not in found("moved/new")
+        db._m26_jobs_follow_their_prompt(k); k.commit()
+        assert labels(pid) == {} and pid in found("moved/new")
+        assert labels(mine) == {"collection": "yours/own"}  # another prompt is named that: picked in New task, it stays
+    finally:
+        fc.paused = False
+    for _ in range(200):
+        if c.get("/api/comfy/status").json()["ours"] == 0:
+            break
+        time.sleep(0.05)
+    c.post("/api/jobs/watch"); _wait(c)
+    assert c.get("/api/images", params={"coll": "moved/new", "limit": 200}).json()["total"] >= 2  # the source and the new image
 
 
 def _enhance(c, fc, it):
@@ -1423,7 +1462,7 @@ def test_collections_and_tags_on_prompts_and_images():
         assert got[a[1]["id"]]["tags"] == ["outdoors", "Town"] and not got[a[1]["id"]]["own_tags"]
         ids = lambda **q: {i["id"] for i in c.get("/api/images", params={"limit": 1000, **q}).json()["items"]}
         both, any_ = ids(tag=["outdoors", "town"]), ids(tag=["outdoors", "favourite"], tagmode="any")
-        assert both == {i["id"] for i in a[1:]} and a[0]["id"] in any_ and both <= any_
+        assert both - mine == {i["id"] for i in a[1:]} and a[0]["id"] in any_ and both <= any_  # mine: an own collection still takes the prompt's tags
         assert ids(coll=["outdoors"]) - mine == {i["id"] for i in a} and ids(coll=["outdoors/old"]) == set()
         ov = c.get("/api/labels").json()
         assert {t["name"].lower() for t in ov["tags"]} >= {"outdoors", "town", "favourite"}

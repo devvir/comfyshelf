@@ -430,7 +430,7 @@ def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -
     (queued, prompt ids, error)"""
     sent, ids, batch = 0, [], uuid.uuid4().hex
     for row, job in (reversed(jobs) if front else jobs):
-        takes = creation.inherited(c, row, users.profile_id())  # its source's values; what New task changed goes over them
+        takes = creation.prompt_left_out(c, creation.inherited(c, row, users.profile_id()), row, job["graph"], users.profile_id())  # its source's values; what New task changed goes over them
         pid = jobqueue.add(c, job["graph"], front=front, also=lambda pid, row=row, job=job, takes=takes: c.execute(
             "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,'task',?,?,?)",
             (pid, job["sig"], row["id"], job["seed"], time.time(), batch, json.dumps(takes) if takes else None, users.profile_id())))

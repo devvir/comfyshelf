@@ -170,6 +170,25 @@ def inherited(c: sqlite3.Connection, row: dict, profile: int) -> dict:
     return got
 
 
+def prompt_left_out(c: sqlite3.Connection, takes: dict, source, graph: dict, profile: int) -> dict:
+    """What a new job takes from its source image, without the values that image has from its prompt when the job
+    keeps that prompt: its images take those from the prompt as it is when they arrive, so a prompt moved to another
+    collection meanwhile (or its collection renamed) names the job and its images too. An image's own values, and
+    every value when the prompt changed, are carried as they were."""
+    keys = source.keys() if source is not None else ()
+    if not takes or "sha256" not in keys or not source["prompt_hash"]:
+        return takes
+    from .. import comfymeta
+    try:
+        h = comfymeta.parse_graph(graph).get("prompt_hash")
+    except Exception:  # noqa: BLE001 - not a workflow we understand: the job carries what it took
+        return takes
+    if h != source["prompt_hash"]:
+        return takes
+    on_prompt = {a.id for a in carried() if a.on_prompt}
+    return {k: v for k, v in takes.items() if not (k in on_prompt and storage.image_values(c, k, profile, source["sha256"]) is None)}
+
+
 def computed(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: int, image: dict) -> None:
     """A new image's values that modules work out (their compute hook: from its prompt, its size...), for each
     attribute it has no value of yet (its own, or its prompt's). A module's mistake leaves its value out."""

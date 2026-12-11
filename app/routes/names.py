@@ -85,9 +85,10 @@ def rename_category(body: CategoryIn):
     c = db.connect()
     new = naming.safe(body.new.replace("/", "-")) if body.new.strip() else None
     P = users.profile_id()
-    rows = c.execute("""SELECT DISTINCT value FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt'
-                     AND (value = ? OR (value >= ? || '/' AND value < ? || '0'))""", (P, *(body.old,) * 3)).fetchall()
-    for (a,) in rows:
+    rows = {r[0] for r in c.execute("""SELECT DISTINCT value FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt'
+                     AND (value = ? OR (value >= ? || '/' AND value < ? || '0'))""", (P, *(body.old,) * 3))}
+    rows |= {a for a in labels.queued_collections(c, P) if a == body.old or a.startswith(body.old + "/")}  # jobs' own, too
+    for a in sorted(rows):
         rest = a[len(body.old) + 1:]  # "" for the main name
         labels.rename_prompts(c, P, a, f"{new}/{rest}".rstrip("/") if new else (rest or None))
     c.commit()

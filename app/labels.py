@@ -85,12 +85,41 @@ def name_prompts(c: sqlite3.Connection, profile: int, hashes: list[str], name: s
     return len(known)
 
 
+def _waiting_jobs(c: sqlite3.Connection, profile: int) -> list[tuple[str, dict]]:
+    """Jobs waiting to run (or running) that carry a collection of their own: (id, what they carry)."""
+    import json
+    out = []
+    for pid, given in c.execute("""SELECT s.prompt_id, s.labels FROM submissions s JOIN queue q ON q.id = s.prompt_id
+                                   WHERE q.state IN ('waiting', 'running') AND s.profile = ? AND s.labels LIKE '%"collection"%'""", (profile,)).fetchall():
+        try:
+            got = json.loads(given)
+        except ValueError:
+            continue
+        if isinstance(got, dict) and got.get("collection"):
+            out.append((pid, got))
+    return out
+
+
+def queued_collections(c: sqlite3.Connection, profile: int) -> set[str]:
+    """The collections jobs waiting to run carry of their own."""
+    return {got["collection"] for _, got in _waiting_jobs(c, profile)}
+
+
 def rename_prompts(c: sqlite3.Connection, profile: int, old: str, new: str | None) -> None:
-    """Every prompt of a space named old is named new (None: no name)."""
+    """Every prompt of a space named old is named new (None: no name), and so is every job waiting to run that
+    carries that collection of its own (New task's, the Attributes window's): its images arrive named new."""
     if new:
         c.execute("UPDATE attribute_values SET value = ? WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value = ?", (new, profile, old))
     else:
         c.execute("DELETE FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value = ?", (profile, old))
+    import json
+    for pid, got in _waiting_jobs(c, profile):
+        if got.get("collection") == old:
+            if new:
+                got["collection"] = new
+            else:
+                del got["collection"]
+            c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(got) if got else None, pid))
 
 
 def _space(profile: int | None) -> int:

@@ -595,11 +595,41 @@ def _m25_inspections(c: sqlite3.Connection) -> None:
     c.executescript(store.TABLE)
 
 
+def _m26_jobs_follow_their_prompt(c: sqlite3.Connection) -> None:
+    """Jobs waiting to run no longer carry what their source image had from its prompt, when they keep that prompt
+    (creation.prompt_left_out): they and their images follow the prompt as it is now (a collection renamed since).
+    What a job carried then is not recorded, so a value counts as its prompt's when the job's prompt has a value of
+    that attribute, the source image has none of its own, and the value is the prompt's now or no prompt's at all
+    (a name since renamed). A value some other prompt has was picked in New task: it stays."""
+    import json
+    from . import comfymeta
+    rows = c.execute("""SELECT s.prompt_id, s.labels, s.profile, q.graph, i.sha256, i.prompt_hash FROM submissions s
+                        JOIN queue q ON q.id = s.prompt_id JOIN images i ON i.id = s.source_id
+                        WHERE q.state IN ('waiting', 'running') AND s.labels IS NOT NULL""").fetchall()
+    for pid, given, profile, graph, sha, source_hash in rows:
+        try:
+            got, h = json.loads(given), comfymeta.parse_graph(json.loads(graph)).get("prompt_hash")
+        except Exception:  # noqa: BLE001 - a job we cannot read is left as it is
+            continue
+        if not isinstance(got, dict) or not source_hash or h != source_hash:
+            continue
+        def from_prompt(k, v, profile=profile, h=h, sha=sha) -> bool:
+            now = [r[0] for r in c.execute("SELECT value FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'prompt' AND target = ? AND value IS NOT NULL", (profile, k, h))]
+            if not now or c.execute("SELECT 1 FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'image' AND target = ?", (profile, k, sha)).fetchone():
+                return False
+            vals = v if isinstance(v, list) else [v]
+            return sorted(map(str, vals)) == sorted(now) or not any(c.execute(
+                "SELECT 1 FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'prompt' AND value = ? LIMIT 1", (profile, k, str(x))).fetchone() for x in vals)
+        keep = {k: v for k, v in got.items() if not from_prompt(k, v)}
+        if keep != got:
+            c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(keep) if keep else None, pid))
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
               _m13_collections, _m14_attribute_off, _m15_notifications,
               _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state, _m22_whose_job, _m23_captions_on_cards, _m24_indexes,
-              _m25_inspections]
+              _m25_inspections, _m26_jobs_follow_their_prompt]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:
