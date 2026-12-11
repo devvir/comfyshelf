@@ -206,10 +206,18 @@ def gen_submit(body: GenIn):
             r = generate.submit(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
         given = creation.clean({**{k: v for k, v in (("collection", body.collection), ("tags", body.tags)) if v is not None}, **(body.attributes or {})})
         cleared = [k for k, v in (body.attributes or {}).items() if v in (None, "", [])]  # set to none: not carried from the source
-        if given or cleared:  # over what each job took from its source; applied as its images arrive (scanner: creation.arrived)
+        if given or cleared:  # what was chosen here is the jobs' prompts' (each once); what stays with a job, its own
+            done: set[str] = set()
+            on_prompt = {a.id for a in creation.carried() if a.on_prompt}
             for pid in r["prompt_ids"]:
+                g = jobqueue.graph_of(c, pid) or {}
+                h = generate.prompt_hash_of(g)
+                keep = {k: v for k, v in given.items() if k not in on_prompt} if h in done else \
+                    creation.to_prompt(c, g, given, users.profile_id(), cleared=tuple(cleared))
+                if h:
+                    done.add(h)
                 had = c.execute("SELECT labels FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()
-                got = {k: v for k, v in {**json.loads(had[0] if had and had[0] else "{}"), **given}.items() if k not in cleared}
+                got = {k: v for k, v in {**json.loads(had[0] if had and had[0] else "{}"), **keep}.items() if k not in cleared}
                 c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(got) if got else None, pid))
             c.commit()
         return r

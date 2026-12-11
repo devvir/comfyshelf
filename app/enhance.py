@@ -291,7 +291,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         from .attributes import creation
         given = creation.of_image(c, r["id"], users.profile_id())
         tags = [*[t for t in given.get("tags") or [] if not str(t).startswith(creation.DONE_TO)], tag]
-        given = {**creation.prompt_left_out(c, {k: v for k, v in given.items() if k != "tags"}, r, graph, users.profile_id()), "tags": tags}
+        given = {**creation.to_prompt(c, graph, {k: v for k, v in given.items() if k != "tags"}, users.profile_id(), fill=True), "tags": tags}
         sub = (workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, json.dumps(given), users.profile_id())
         pid = jobqueue.add(c, graph, front=front, also=lambda pid, sub=sub: c.execute(
             "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,?,?,?,?)", (pid, *sub)))

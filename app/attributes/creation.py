@@ -60,28 +60,12 @@ def _as_list(v) -> list:
 
 
 def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) -> None:
-    """A job queued with values (the canvas's output node): its prompt gets those set on the prompt now, when it has
-    none yet, so the queue names the job at once."""
-    from .. import comfymeta, db, labels
+    """A job queued with values (the canvas's output node): those set on the prompt are its prompt's now, so the
+    queue, the gallery and the images all show them at once."""
     want = clean(want)
-    if not want:
-        return
-    labels.queued(c, graph, {k: want.get(k) for k in CORE}, profile)
-    others = [(a, v) for a, v in _others(want) if a.on_prompt]
-    if not others:
-        return
-    try:
-        meta = comfymeta.parse_graph(graph)
-    except Exception:  # noqa: BLE001 - not a workflow we understand: its images get them on arrival
-        return
-    h = meta.get("prompt_hash")
-    if not h:
-        return
-    db.remember_prompt(c, meta, profile)
-    for a, v in others:
-        if not storage.prompt_values(c, a.id, profile, h):
-            storage.put(c, a.id, profile, "prompt", [h], _as_list(v))
-    c.commit()
+    if want:
+        to_prompt(c, graph, want, profile)
+        c.commit()
 
 
 def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0, want: dict | None = None) -> None:
@@ -104,14 +88,11 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
         labels.arrived(c, sha, prompt_hash, sig, profile, {k: want.get(k) for k in CORE})
     for a, v in _others(want):
         vals = _as_list(v)
-        if a.on_prompt and prompt_hash and not storage.prompt_values(c, a.id, profile, prompt_hash):
-            storage.put(c, a.id, profile, "prompt", [prompt_hash], vals)
-            continue
-        have = storage.image_values(c, a.id, profile, sha)
-        if have is None and a.on_prompt and prompt_hash:
-            have = storage.prompt_values(c, a.id, profile, prompt_hash)
-        if [str(x).lower() for x in have or []] != [str(x).lower() for x in vals]:
-            storage.put(c, a.id, profile, "image", [sha], vals)
+        if a.on_prompt and prompt_hash:
+            if not storage.prompt_values(c, a.id, profile, prompt_hash):
+                storage.put(c, a.id, profile, "prompt", [prompt_hash], vals)
+            continue  # the prompt's: what the job carried does not override it
+        storage.put(c, a.id, profile, "image", [sha], vals)
 
 
 def _rated(c: sqlite3.Connection, sha: str, profile: int, stars) -> None:
@@ -170,23 +151,52 @@ def inherited(c: sqlite3.Connection, row: dict, profile: int) -> dict:
     return got
 
 
-def prompt_left_out(c: sqlite3.Connection, takes: dict, source, graph: dict, profile: int) -> dict:
-    """What a new job takes from its source image, without the values that image has from its prompt when the job
-    keeps that prompt: its images take those from the prompt as it is when they arrive, so a prompt moved to another
-    collection meanwhile (or its collection renamed) names the job and its images too. An image's own values, and
-    every value when the prompt changed, are carried as they were."""
-    keys = source.keys() if source is not None else ()
-    if not takes or "sha256" not in keys or not source["prompt_hash"]:
-        return takes
-    from .. import comfymeta
+def done_to(tags) -> bool:
+    """Tags saying what was done to an image (enhanced-face...): they belong to that image alone."""
+    return isinstance(tags, list) and any(str(t).startswith(DONE_TO) for t in tags)
+
+
+def to_prompt(c: sqlite3.Connection, graph: dict, want: dict, profile: int, fill: bool = False, cleared: tuple = ()) -> dict:
+    """A job's values of the attributes set on the prompt, given to its prompt now (recorded if new): the prompt is
+    the one place they live, so the job, the queue and the images all show them at once. fill: only where the prompt
+    has none (what a new job takes from its source); else they replace the prompt's (what was chosen for it).
+    cleared: the prompt's own taken away. What stays with the job (returned): what belongs to its images alone
+    (stars; tags saying what was done to them, with the rest of their tags), and everything when the workflow has
+    no prompt we can name."""
+    from .. import comfymeta, db, labels
     try:
-        h = comfymeta.parse_graph(graph).get("prompt_hash")
-    except Exception:  # noqa: BLE001 - not a workflow we understand: the job carries what it took
-        return takes
-    if h != source["prompt_hash"]:
-        return takes
-    on_prompt = {a.id for a in carried() if a.on_prompt}
-    return {k: v for k, v in takes.items() if not (k in on_prompt and storage.image_values(c, k, profile, source["sha256"]) is None)}
+        meta = comfymeta.parse_graph(graph)
+    except Exception:  # noqa: BLE001 - not a workflow we understand: its images get them as their own
+        return want
+    h = meta.get("prompt_hash")
+    if not h:
+        return want
+    db.remember_prompt(c, meta, profile)
+    on_prompt = {a.id: a for a in carried() if a.on_prompt}
+    keep, core = {}, {}
+    for k, v in want.items():
+        if k not in on_prompt:
+            keep[k] = v
+            continue
+        if k == "tags" and done_to(v):
+            keep[k] = v  # the image's own, whole; the prompt gets the rest of them
+            v = [t for t in v if not str(t).startswith(DONE_TO)]
+        has = labels.prompt_collection(c, profile, h) if k == "collection" else storage.prompt_values(c, k, profile, h)
+        if fill and has:
+            continue
+        if k in CORE:
+            core[k] = v
+        elif v not in (None, "", []):
+            storage.put(c, k, profile, "prompt", [h], _as_list(v))
+    for k in cleared:
+        if k in on_prompt and k not in want:
+            if k in CORE:
+                core[k] = None if k == "collection" else []
+            else:
+                storage.put(c, k, profile, "prompt", [h], [])
+    if core:
+        labels.apply_prompts(c, profile, [h], core.get("collection", ...), core.get("tags", ...))
+    return keep
 
 
 def computed(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: int, image: dict) -> None:

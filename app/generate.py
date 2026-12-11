@@ -423,6 +423,24 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
     return {"send": send, "exist": exist, "queued": queued, "edits": sorted(edits)}
 
 
+def prompt_hash_of(graph: dict) -> str | None:
+    """A workflow's prompt's hash; None when it has none we can name."""
+    try:
+        return comfymeta.parse_graph(graph).get("prompt_hash")
+    except Exception:  # noqa: BLE001 - not a workflow we understand
+        return None
+
+
+def _takes(c, row, graph: dict) -> dict:
+    """A new job's prompt takes its source's values when it is a new prompt (edited, or a job's): kept, the prompt is
+    the source's own and has its values already (an image's override belongs to that image alone). What the job
+    carries of its own (nothing set on the prompt)."""
+    keys = row.keys() if row is not None else ()
+    if "prompt_hash" in keys and row["prompt_hash"] and prompt_hash_of(graph) == row["prompt_hash"]:
+        return {}
+    return creation.to_prompt(c, graph, creation.inherited(c, row, users.profile_id()), users.profile_id(), fill=True)
+
+
 def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -> tuple[int, list[str], str | None]:
     """Queue (row, job) pairs, as one batch (automatic enhancement ranks within it): each at the end, or at the
     front (sent in reverse there, so they keep their order). Then the engine is handed the next job at once; if it
@@ -430,7 +448,7 @@ def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -
     (queued, prompt ids, error)"""
     sent, ids, batch = 0, [], uuid.uuid4().hex
     for row, job in (reversed(jobs) if front else jobs):
-        takes = creation.prompt_left_out(c, creation.inherited(c, row, users.profile_id()), row, job["graph"], users.profile_id())  # its source's values; what New task changed goes over them
+        takes = _takes(c, row, job["graph"])
         pid = jobqueue.add(c, job["graph"], front=front, also=lambda pid, row=row, job=job, takes=takes: c.execute(
             "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,'task',?,?,?)",
             (pid, job["sig"], row["id"], job["seed"], time.time(), batch, json.dumps(takes) if takes else None, users.profile_id())))

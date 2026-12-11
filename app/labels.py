@@ -155,27 +155,6 @@ def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=...,
         storage.drop_own(c, "tags", P, shas)
 
 
-def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) -> None:
-    """A job queued with a collection or tags (the canvas's output node): its prompt gets them now when it has none
-    yet, so the queue names the job at once. A prompt that has its own keeps them: the job's go to its images, as
-    they arrive (arrived), and the queue shows the job's own (jobqueue.own_labels)."""
-    from . import comfymeta, db
-    if not want or not (want.get("collection") or want.get("tags")):
-        return
-    try:
-        meta = comfymeta.parse_graph(graph)
-    except Exception:  # noqa: BLE001 - not a workflow we understand: its images get them on arrival
-        return
-    h = meta.get("prompt_hash")
-    if not h:
-        return
-    db.remember_prompt(c, meta, profile)
-    p = c.execute("SELECT 1 FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).fetchone()
-    if p is not None and not prompt_collection(c, profile, h) and not storage.prompt_values(c, "tags", profile, h):
-        set_prompts(c, [h], want["collection"] if want.get("collection") is not None else ..., want["tags"] if want.get("tags") is not None else ..., profile=profile)
-    c.commit()
-
-
 def given_now(c, path, sig: str | None, profile: int) -> tuple[bool, dict | None]:
     """The collection and tags the canvas's output node gives an arriving file as its job says now: a change made in
     the Attributes window while the job ran is in the job, not in the file, which has what the engine was handed.
@@ -215,8 +194,11 @@ def sent_with(path) -> dict | None:
 
 
 def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0, want: dict | None = None) -> None:
-    """A new image of a job sent with a collection or tags (the New task's, by its job; the canvas's, given as
-    want): its prompt gets them when it has none yet; else the image keeps them as its own, where they differ."""
+    """A new image of a job sent with a collection or tags (by its job; the canvas's, given as want). They are its
+    prompt's: given to it where it has none, never set over it (the prompt is the one place they live). The image
+    keeps as its own only what was done to it (tags such as enhanced-face, with the rest of its tags), and all of
+    them when it has no prompt we know."""
+    from .attributes.creation import DONE_TO, done_to
     if want is None:
         row = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND profile = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig, profile)).fetchone() if sig else None
         if not row:
@@ -224,14 +206,16 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
         want = json.loads(row[0])
     p = c.execute("SELECT 1 FROM prompts WHERE profile = ? AND hash = ?", (profile, prompt_hash)).fetchone() if prompt_hash else None
     coll, tags = want.get("collection"), want.get("tags")
-    prompt_tags = storage.prompt_values(c, "tags", profile, prompt_hash) if p is not None else []
-    named_as = prompt_collection(c, profile, prompt_hash) if p is not None else None
-    if p is not None and not named_as and not prompt_tags:
-        set_prompts(c, [prompt_hash], coll if coll is not None else ..., tags if tags is not None else ..., profile=profile)
+    if p is None:
+        set_images(c, [sha], coll if coll is not None else ..., tags if tags is not None else ..., profile=profile)
         return
-    have_coll, have_tags = named_as or DEFAULT, prompt_tags
-    set_images(c, [sha], coll if coll is not None and (clean_collection(coll) or DEFAULT) != have_coll else ...,
-               tags if tags is not None and [t.lower() for t in clean_tags(tags)] != [t.lower() for t in have_tags] else ..., profile=profile)
+    plain = [t for t in tags if not str(t).startswith(DONE_TO)] if isinstance(tags, list) else tags
+    fill_coll = coll if coll and not prompt_collection(c, profile, prompt_hash) else ...
+    fill_tags = plain if plain and not storage.prompt_values(c, "tags", profile, prompt_hash) else ...
+    if fill_coll is not ... or fill_tags is not ...:
+        set_prompts(c, [prompt_hash], fill_coll, fill_tags, profile=profile)
+    if done_to(tags):
+        set_images(c, [sha], ..., tags, profile=profile)
 
 
 def collections(c: sqlite3.Connection) -> list[dict]:
@@ -265,10 +249,7 @@ def apply(c: sqlite3.Connection, prompts: list[str], images: list[int], jobs: li
         prompts = sorted({*prompts, *queue.prompts_of(c, jobs)})
     moved: list[int] = []
     if prompts:
-        set_prompts(c, prompts, collection, tags)
-        if collection is not ...:
-            moved += [r[0] for r in c.execute(f"""SELECT id FROM images WHERE profile = ? AND prompt_hash IN ({','.join('?' * len(prompts))})
-                                                 AND {OWN_COLL} IS NULL""", [users.profile_id(), *prompts])]
+        moved += _prompts_set(c, users.profile_id(), prompts, collection, tags)
     if images:
         inherit = tuple(x for x in inherit if x in ("collection", "tags"))
         if collection is not ... and not clean_collection(collection):  # its own collection cleared: its prompt's again
@@ -278,6 +259,27 @@ def apply(c: sqlite3.Connection, prompts: list[str], images: list[int], jobs: li
         if collection is not ... or "collection" in inherit:
             moved += images
     c.commit()
-    if moved:
+    _move(moved)
+
+
+def _prompts_set(c: sqlite3.Connection, profile: int, prompts: list[str], collection, tags) -> list[int]:
+    """Collection and/or tags of prompts in a space; the images that follow their prompt's collection (to move)."""
+    set_prompts(c, prompts, collection, tags, profile=profile)
+    if collection is ...:
+        return []
+    return [r[0] for r in c.execute(f"""SELECT id FROM images WHERE profile = ? AND prompt_hash IN ({','.join('?' * len(prompts))})
+                                        AND {OWN_COLL} IS NULL AND missing = 0""", [profile, *prompts])]
+
+
+def _move(ids: list[int]) -> None:
+    if ids:
         from . import context, mover, prefs
-        mover.move(prefs.sorted_dir(context.settings), context.settings.move_dirs, 0, log=lambda *_: None, ids=moved)
+        mover.move(prefs.sorted_dir(context.settings), context.settings.move_dirs, 0, log=lambda *_: None, ids=ids)
+
+
+def apply_prompts(c: sqlite3.Connection, profile: int, prompts: list[str], collection=..., tags=...) -> None:
+    """Collection and/or tags of prompts in a space (... leaves one as it is); their images whose collection changes
+    move to it now."""
+    moved = _prompts_set(c, profile, prompts, collection, tags)
+    c.commit()
+    _move(moved)

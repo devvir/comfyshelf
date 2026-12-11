@@ -86,8 +86,7 @@ class ValuesIn(BaseModel):
 def set_values(id: str, body: ValuesIn):
     """An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the
     prompt is given to the jobs' prompts, and a value a job carried of its own is dropped: what is set is what its
-    images get, and nothing in the queue overrides a prompt. The other jobs of those prompts that showed the same
-    value through one of their own drop it too (_alike): the change reaches every job that looked the same. Any other attribute goes with the job to its images
+    images get, and nothing in the queue overrides a prompt. Any other attribute goes with the job to its images
     (jobqueue.give; an empty value: none)."""
     a = attributes.get(id)
     if not a or not a.hooks.set:
@@ -99,9 +98,8 @@ def set_values(id: str, body: ValuesIn):
     c = db.connect()
     jobs = _jobs_here(body.jobs, change=True) if body.jobs else []
     if jobs and a.on_prompt:
-        alike = _alike(c, a, jobs)
         a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": jobs}, body.value, False)
-        jobqueue.give(c, [*jobs, *alike], a.id, None)
+        jobqueue.give(c, jobs, a.id, None)
     elif jobs:
         try:
             vals = attributes.clean_value(a, body.value)
@@ -178,21 +176,6 @@ def _job_values(c, rows: list, attrs: list) -> list[tuple[Any, str | None, dict,
                 vals[a.id] = by_prompt[k]
         out.append((row, h, vals, own))
     return out
-
-
-def _alike(c, a, jobs: list[str]) -> list[str]:
-    """The other jobs waiting with the same prompts that show what these jobs show of an attribute set on the
-    prompt, through a value they carry of their own (New task copied it, or gave it). Given to the prompt from one
-    job, the value reaches them all: in the queue they looked the same, and nothing there marks one as different."""
-    mine = _job_values(c, _rows(c, jobs), [a])
-    before = {json.dumps(v.get(a.id), sort_keys=True) for _r, _h, v, _o in mine}
-    prompts = {h for _r, h, _v, _o in mine if h}
-    if not prompts:
-        return []
-    picked = set(jobs)
-    others = [i for (i,) in c.execute("SELECT id FROM queue WHERE state IN ('waiting', 'running')") if i not in picked]
-    return [r["id"] for r, h, v, own in _job_values(c, _rows(c, _jobs_here(others, change=True)), [a])
-            if h in prompts and a.id in own and json.dumps(v.get(a.id), sort_keys=True) in before]
 
 
 @router.post("/api/attributes/jobs/values", response_model=S.SharedAttrs)

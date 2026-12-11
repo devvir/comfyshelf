@@ -302,25 +302,39 @@ def comfymeta_hash(g: dict) -> str:
     return comfymeta.parse_graph(g)["prompt_hash"]
 
 
+def _prompt_of(pid):
+    """A queued job's prompt's collection and tags."""
+    from app import generate, jobqueue, labels as labels_mod, users as users_mod
+    from app.attributes import storage
+    k = db.connect()
+    h = generate.prompt_hash_of(jobqueue.graph_of(k, pid) or {})
+    return labels_mod.prompt_collection(k, users_mod.ROOT_PROFILE, h), storage.prompt_values(k, "tags", users_mod.ROOT_PROFILE, h)
+
+
+def _carried(pids):
+    """What queued jobs carry of their own (nothing set on the prompt: that is the prompt's)."""
+    return [json.loads(db.connect().execute("SELECT labels FROM submissions WHERE prompt_id = ?", (p,)).fetchone()[0] or "null") for p in pids]
+
+
 def _inherit(c, two):
-    """A New task's jobs carry their source image's values (each its own in a batch), prompt edited or not; a value
-    changed applies to all; one set to none is not carried."""
+    """A New task's jobs carry nothing set on the prompt: a new prompt (edited) takes its source image's values (each
+    its own in a batch); a value chosen in New task is the jobs' prompts'; one set to none takes the prompt's away."""
     a, b = two
     assert c.put("/api/labels", json={"images": [a], "collection": "inherit/one", "tags": ["red"]}).status_code < 300
     assert c.put("/api/labels", json={"images": [b], "collection": "inherit/two"}).status_code < 300
     assert c.get("/api/gen/template", params={"image": a}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}
     assert c.post("/api/gen/common", json={"image_ids": two}).json()["attributes"] == {"collection": None, "tags": None}  # they differ
     assert c.post("/api/gen/common", json={"image_ids": [a, a]}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}
-    labels = lambda pids: [json.loads(db.connect().execute("SELECT labels FROM submissions WHERE prompt_id = ?", (p,)).fetchone()[0] or "null") for p in pids]  # noqa: E731
     edit = lambda w: {"seed_mode": "same", "prompt_add": {"positive": {"after": w}}}  # noqa: E731 - each its own seed: two jobs
     r = c.post("/api/gen/submit", json={"image_ids": two, **edit("inherited")}).json()
-    got = labels(r["prompt_ids"])
-    assert got[0]["collection"] == "inherit/one" and got[0]["tags"] == ["red"] and got[1]["collection"] == "inherit/two" and "tags" not in got[1], got
+    assert _carried(r["prompt_ids"]) == [None, None]
+    same = len({c.get(f"/api/images/{x}").json()["prompt_hash"] for x in two}) == 1  # one prompt: one new prompt, the first source's values
+    assert [_prompt_of(p) for p in r["prompt_ids"]] == [("inherit/one", ["red"]), ("inherit/one", ["red"]) if same else ("inherit/two", [])]
     r = c.post("/api/gen/submit", json={"image_ids": two, **edit("changed"), "attributes": {"tags": ["blue"], "collection": ""}}).json()
-    assert labels(r["prompt_ids"]) == [{"tags": ["blue"]}, {"tags": ["blue"]}]
-    r = c.post("/api/gen/submit", json={"image_id": a, "seed_mode": "list", "seed_spec": "4244"}).json()
-    assert labels(r["prompt_ids"])[0]["collection"] == "inherit/one"
-    # that job, being made: in a gallery filtered by its collection, as it will be (a new prompt of its own)
+    assert [_prompt_of(p) for p in r["prompt_ids"]] == [(None, ["blue"]), (None, ["blue"])] and _carried(r["prompt_ids"]) == [None, None]
+    r = c.post("/api/gen/submit", json={"image_id": a, "seed_mode": "list", "seed_spec": "4244", "attributes": {"collection": "inherit/one"}}).json()
+    assert _prompt_of(r["prompt_ids"][0])[0] == "inherit/one" and _carried(r["prompt_ids"]) == [None]
+    # that job, being made: in a gallery filtered by its collection, as it will be
     from app import live
     pid = r["prompt_ids"][0]
     db.connect().execute("UPDATE queue SET state = 'running' WHERE id = ?", (pid,)); db.connect().commit()
@@ -334,33 +348,29 @@ def _inherit(c, two):
 
 
 def _follow(c, fc, iid):
-    """A New task's job that keeps its source's prompt carries none of what the source has from that prompt: a
-    collection the prompt is given later names the job in the queue, and its image. A collection a job carries of
-    its own follows when the collection is renamed."""
+    """A job's collection is its prompt's: renamed, moved or changed in New task, the queue and the images follow.
+    A job queued before this carries its own: the upgrade gives it to the prompt (when it has none) and drops it."""
     h = c.get(f"/api/images/{iid}").json()["prompt_hash"]
-    labels = lambda pid: json.loads(db.connect().execute("SELECT labels FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()[0] or "{}")  # noqa: E731
     found = lambda q: {j["id"] for j in c.get("/api/queue", params={"q": q}).json()["pending"]} | (  # noqa: E731
         {r["id"]} if (r := c.get("/api/queue", params={"q": q}).json()["running"]) else set())
     assert c.put("/api/prompts", json={"hashes": [h], "alias": "follow/old"}).status_code < 300
     fc.paused = True
     try:
         pid = c.post("/api/gen/submit", json={"image_id": iid, "seed_mode": "list", "seed_spec": "4246"}).json()["prompt_ids"][0]
-        assert "collection" not in labels(pid)
+        assert _carried([pid]) == [None]
         assert c.put("/api/prompts", json={"hashes": [h], "alias": "moved/new"}).status_code < 300
         assert pid in found("moved/new") and pid not in found("follow/old")
-        other = next(x for x in c.get("/api/prompts").json() if x["hash"] != h)["hash"]
-        assert c.put("/api/prompts", json={"hashes": [other], "alias": "mine/own"}).status_code < 300  # a collection that exists, picked in New task
         mine = c.post("/api/gen/submit", json={"image_id": iid, "seed_mode": "list", "seed_spec": "4247", "attributes": {"collection": "mine/own"}}).json()["prompt_ids"][0]
-        assert labels(mine)["collection"] == "mine/own"
+        assert _carried([mine]) == [None] and {pid, mine} <= found("mine/own")  # chosen in New task: the prompt's, for every job of it
+        assert c.get(f"/api/images/{iid}").json()["collection"] == "mine/own"  # and its images
         assert c.put("/api/prompt-categories", json={"old": "mine", "new": "yours"}).status_code < 300
-        assert labels(mine)["collection"] == "yours/own" and mine in found("yours/own")
-        # a job queued before this rule carries the prompt's old name: the upgrade lets it follow the prompt again
+        assert {pid, mine} <= found("yours/own")
+        # a job queued before this rule carries its own: the upgrade drops it (the prompt has one), keeping what was done to an image
         k = db.connect()
-        k.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps({"collection": "follow/old"}), pid)); k.commit()
-        assert pid not in found("moved/new")
-        db._m26_jobs_follow_their_prompt(k); k.commit()
-        assert labels(pid) == {} and pid in found("moved/new")
-        assert labels(mine) == {"collection": "yours/own"}  # another prompt is named that: picked in New task, it stays
+        k.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps({"collection": "follow/old", "tags": ["enhanced-face", "x"], "stars": 3}), pid)); k.commit()
+        db._m27_attributes_on_the_prompt(k); k.commit()
+        assert _carried([pid]) == [{"tags": ["enhanced-face", "x"], "stars": 3}] and _prompt_of(pid)[0] == "yours/own"
+        assert pid in found("yours/own")
     finally:
         fc.paused = False
     for _ in range(200):
@@ -368,7 +378,7 @@ def _follow(c, fc, iid):
             break
         time.sleep(0.05)
     c.post("/api/jobs/watch"); _wait(c)
-    assert c.get("/api/images", params={"coll": "moved/new", "limit": 200}).json()["total"] >= 2  # the source and the new image
+    assert c.get("/api/images", params={"coll": "yours/own", "limit": 200}).json()["total"] >= 2  # the source and the new images
 
 
 def _enhance(c, fc, it):
@@ -775,14 +785,6 @@ def test_every_route_answers_as_declared():
             sub = db.connect().execute("SELECT labels, gen_sig FROM submissions WHERE prompt_id = ?", (pids[2],)).fetchone()
             assert not json.loads(sub[0] or "{}") and sub[1] == wfm.signature(graph(3))  # nothing of its own left
             assert ok(c.post("/api/attributes/prompts/values", json={"ids": [h]}))["attrs"]["collection"] == {"value": "outdoors/market", "mixed": False}
-            # jobs of one prompt that look the same (each carrying the same collection, as New task copies it): one
-            # changed changes them all; one carrying another collection keeps it
-            alias = lambda pid: next(j for j in ok(c.get("/api/queue"))["pending"] if j["id"] == pid)["prompt_alias"]  # noqa: E731
-            jobqueue.give(db.connect(), [pids[0], pids[2]], "collection", "ten/alike")
-            jobqueue.give(db.connect(), [pids[1]], "collection", "other/own")
-            ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[0]], "value": "ten/renamed"}))
-            assert [alias(p) for p in pids] == ["ten/renamed", "other/own", "ten/renamed"]
-            ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[2]], "value": "outdoors/market"}))  # as it was
             assert ok(c.get(f"/api/queue/{pids[0]}/workflow/x.json"))
             ok(c.get(f"/api/comfy/task/{pids[0]}"))
             ok(c.get("/api/comfy/status"))
@@ -928,12 +930,13 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 if isinstance(n["inputs"].get("string_a"), str):
                     n["inputs"]["string_a"] = "a prompt nobody has seen, " + n["inputs"]["string_a"]
             h = comfymeta.parse_graph(job)["prompt_hash"]
-            labels_mod.queued(db.connect(), job, {"collection": "canvas/new", "tags": ["fresh"]}, users_mod.ROOT_PROFILE)
+            from app.attributes import creation
+            creation.queued(db.connect(), job, {"collection": "canvas/new", "tags": ["fresh"]}, users_mod.ROOT_PROFILE)
             from app.attributes import storage
             assert labels_mod.prompt_collection(db.connect(), users_mod.ROOT_PROFILE, h) == "canvas/new"
             assert storage.prompt_values(db.connect(), "tags", users_mod.ROOT_PROFILE, h) == ["fresh"]
-            labels_mod.queued(db.connect(), job, {"collection": "elsewhere", "tags": None}, users_mod.ROOT_PROFILE)  # it has its own now: kept
-            assert labels_mod.prompt_collection(db.connect(), users_mod.ROOT_PROFILE, h) == "canvas/new"
+            creation.queued(db.connect(), job, {"collection": "elsewhere", "tags": None}, users_mod.ROOT_PROFILE)  # chosen again: the prompt's
+            assert labels_mod.prompt_collection(db.connect(), users_mod.ROOT_PROFILE, h) == "elsewhere"
             db.connect().execute("DELETE FROM prompts WHERE hash = ?", (h,))
             db.connect().execute("DELETE FROM attribute_values WHERE kind = 'prompt' AND target = ?", (h,)); db.connect().commit()
             jobs_mod.run_now("watch", context.settings)

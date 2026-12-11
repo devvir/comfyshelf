@@ -213,6 +213,12 @@ is given once the image exists.
 A value in the side panel opens the same window for that attribute alone, and so does its own menu entry. Attributes
 are also given at creation, in New task and on the canvas. Values belong to a space, like the images.
 
+**At creation.** A collection, tags and the other attributes set on the prompt are given to the prompt as soon as
+the job is queued. The queue, the gallery filters and the images all show them at once. A value chosen in New task,
+or in the canvas's output node, changes the prompt's, so every image and job of that prompt changes with it. A new
+prompt, made by editing the source image's prompt, starts with the source image's values. Overrides are given only
+to finished images.
+
 **Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Attributes. A
 module runs its own code in ComfyShelf, on the server and in the page, so install only modules from people you trust.
 Removing a module removes its attributes. Values already given to them stay, and come back if it is installed again.
@@ -289,8 +295,9 @@ for selected jobs. The result is the same as opening each image alone and making
   model, settings and LoRAs.
 - LoRAs offer three choices: each image's own, the listed LoRAs added to each image's own, or the same list for
   all.
-- Collection, tags and other attributes work the same way. Each new image gets its source image's values, unless a
-  value is given here for all. Emptying a field that shows Varies goes back to each image's own.
+- Collection, tags and other attributes work the same way. A value given here for all goes to every job's prompt.
+  A prompt that is new because its text was edited starts with its source image's values. Emptying a field that
+  shows Varies goes back to each prompt's own.
 - A prompt field that varies has Prepend and Append. The text goes before or after each image's own prompt.
 - The seed options work per image. This same seed keeps each image's own seed. A range like 1-10 gives every image
   those seeds. Seeds already generated or queued are skipped, as for one image.
