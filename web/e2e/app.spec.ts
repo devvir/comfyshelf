@@ -553,10 +553,18 @@ test('grouped, the rows follow the sort: each row placed by its edge image, a pa
   await page.getByRole('option', { name: 'prompt', exact: true }).click();
   const heads = page.locator('[data-group]');
   await expect(heads.first()).toContainText(await firstRow(true));   // descending: the row with the newest image first
+  await page.evaluate(() => {  // the rows' animations counted as they start (they may be over before they are looked at)
+    const w = window as unknown as { flips: number }, animate = Element.prototype.animate;
+    w.flips = 0;
+    Element.prototype.animate = function (this: Element, ...a: Parameters<Element['animate']>) {
+      if (this.matches('[data-flip]')) w.flips++;
+      return animate.apply(this, a);
+    };
+  });
   await page.getByRole('button', { name: /^Sort direction/ }).click();
   await expect(heads.first()).toContainText(plain);
   // the rows that changed places slide there, and the one that rose most glows: seen as it happens
-  expect(await page.locator('[data-flip]').evaluateAll(rows => rows.some(r => r.getAnimations().length > 0))).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { flips: number }).flips)).toBeGreaterThan(0);
   const ids = (await ask(false)).map(i => i.id);   // every card, row after row, in the server's order
   await expect.poll(() => cards(page).evaluateAll(cs => cs.length)).toBe(ids.length);
   await page.getByRole('button', { name: /^Sort direction/ }).click();   // back as it was, for the tests after this one
