@@ -42,7 +42,7 @@ jobs:
           echo "server=$(has '^(app|tests|tools|templates|builder|engine)/|^shelf$|^requirements|^ruff|^\.env\.example$|^docker-compose|^web/src/api/openapi\.json$|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "page=$(has '^web/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "browser=$(has '^\.github/')" >> "$GITHUB_OUTPUT"
-          echo "images=$(has '(^|/)Dockerfile|(^|/)\.dockerignore$|^docker-compose|^compose\.|^shelf$|^engine/|^builder/|^web/docker/|^requirements|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
+          echo "images=$(has '(^|/)Dockerfile|(^|/)\.dockerignore$|^docker-compose|^compose\.|^shelf$|^engine/|^tools/(inspect_)?engine_check\.py$|^builder/|^web/docker/|^requirements|^\.env\.example|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "checkers=$(has '^checkers/|^\.github/')" >> "$GITHUB_OUTPUT"
           echo "locks=$(has '^engine/locks/|^engine/Dockerfile$|^engine/pinned\.sh$|^engine/(comfyui|custom_nodes)\.txt$')" >> "$GITHUB_OUTPUT"
 
@@ -170,6 +170,8 @@ jobs:
         run: |
           python3 -c "import json; d = json.load(open('object_info.json')); assert {'ShelfAsk', 'ShelfCount', 'ShelfHADM'} <= set(d)"
           docker compose exec -T engine python - < tools/inspect_engine_check.py
+      - name: On the CPU, a model keeps its file's precision in memory (engine/comfyshelf_live/precision.py)
+        run: docker compose exec -T engine python - < tools/engine_check.py
       - name: The queue is ComfyShelf's own (no Queue Manager pack in the engine)
         run: |
           web=http://127.0.0.1:8865

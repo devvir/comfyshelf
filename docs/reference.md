@@ -906,6 +906,7 @@ user. Short names and notes for models and LoRAs are also each user's own.
 | `HARDWARE` | `auto` | `auto` looks at the machine at each start; or `cpu`, `intel`, `nvidia`, `amd` |
 | `NVIDIA_BUILD` | empty | NVIDIA's PyTorch build: empty lets `./shelf` pick; or `cu132`, `cu128` |
 | `ENGINE_CACHE` | `auto` | What the engine keeps between jobs. See below |
+| `CPU_PRECISION` | `auto` | On the CPU, models stay at the precision their files store, often half: half the memory. `full` widens them, as ComfyUI does |
 | `COMFY_ARGS` | preview and attention options | ComfyUI's own options |
 | `PUID`, `PGID` | your user | The containers write files as this user |
 

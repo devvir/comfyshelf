@@ -20,6 +20,7 @@ services:
       HW_ARGS: ${HW_ARGS---cpu}   # set (maybe empty) by ./shelf for the hardware
       COMFY_ARGS: ${COMFY_ARGS:---preview-method taesd --use-pytorch-cross-attention}
       ENGINE_CACHE: ${ENGINE_CACHE:-auto}
+      CPU_PRECISION: ${CPU_PRECISION:-auto}
     volumes:
       - ./models:/models:ro
       - ./output:/comfy/output

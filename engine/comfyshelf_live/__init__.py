@@ -22,7 +22,8 @@ def also_to_shelf(prompt_server) -> None:
     prompt_server.send_sync = send_sync
 
 
-also_to_shelf(server.PromptServer.instance)
+if getattr(server.PromptServer, "instance", None) is not None:  # not when a script imports this (the engine checks)
+    also_to_shelf(server.PromptServer.instance)
 
 
 def tidy_after_a_stopped_job() -> None:
@@ -66,3 +67,11 @@ try:
     tidy_after_a_stopped_job()
 except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the engine runs as before
     print(f"comfyshelf_live: not tidying after stopped jobs ({e})")
+
+
+try:
+    from .precision import keep_the_files_precision
+    if keep_the_files_precision():
+        print("comfyshelf_live: on the CPU, models keep the precision their files store (CPU_PRECISION=full turns this off)")
+except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: models load as ComfyUI chooses
+    print(f"comfyshelf_live: models load at ComfyUI's precision ({e})")
