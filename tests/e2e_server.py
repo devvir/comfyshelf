@@ -207,6 +207,8 @@ def explorer_world() -> None:
         explore._base._have = (0.0, {})
 
     civitai._get, huggingface._get, manager._download = fake_civitai, fake_hf, arrive
+    from app.inspection import jobs as inspect_jobs  # a stand-in download is a byte, not the model's size: there is enough
+    inspect_jobs.installed = lambda m: all(inspect_jobs._dest(m, f.name).is_file() for f in m.files)
     huggingface._raw = lambda url: ""  # a model's README (its pictures): none here, and the real site is never asked
     (TMP / "models" / "loras").mkdir(parents=True)
     (TMP / "models" / "loras" / "cafe_style_v1.safetensors").write_bytes(b"x")  # one file is here already
@@ -286,7 +288,8 @@ def main(port: int) -> None:
     web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     db.set_setting(db.connect(), "import_offered", "1")  # answered (start.spec.ts offers it again)
     db.connect().commit()
-    kept = {t: [tuple(r) for r in db.connect().execute(f"SELECT * FROM {t}")] for t in ("settings", "attribute_values", "attribute_defs", "attribute_show", "attribute_modules", "attribute_off")}
+    kept = {t: [tuple(r) for r in db.connect().execute(f"SELECT * FROM {t}")] for t in ("settings", "attribute_values", "attribute_defs", "attribute_show", "attribute_modules", "attribute_off",
+                                                                                         "inspections", "inspect_jobs")}
     models_at_start = {p for p in (TMP / "models").rglob("*") if p.is_file()}
 
     def reset():

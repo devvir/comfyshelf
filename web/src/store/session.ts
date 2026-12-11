@@ -24,6 +24,7 @@ interface Session {
   stackZoom: number | null;  // the pinned stack's card width, once changed (else the gallery's, scaled up)
   gen: GenSource | null;
   enhance: EnhanceRequest | null;
+  inspect: { it: Card; sel: Card[] } | null;  // the Inspect window: on this image, or the selection it is in
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)
   edit: { attr?: string; images?: Card[]; jobs?: string[] } | null;  // attributes being given to images, or to queued jobs' prompts (features/attributes/Edit); attr: that one alone
   settings: boolean;
@@ -39,7 +40,7 @@ interface Session {
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), stale: new Set(), anchor: null, current: null, detail: null, stack: null, stackZoom: null,
-  gen: null, enhance: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, log: false,
+  gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, log: false,
   preview: { open: false, closedByUser: false },
   set: p => set(p),
 }));

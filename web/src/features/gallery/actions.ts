@@ -191,6 +191,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
       '-');
   }
   const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
+  if (!look) E.push({ label: many ? `Inspect ${n} images...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
   E.push(other ? { label: 'Compare these 2', run: () => compareWith(it, other) }
     : { label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) }, '-');
   if (!look) E.push(...imageEntries(many ? sel : [it]), '-');

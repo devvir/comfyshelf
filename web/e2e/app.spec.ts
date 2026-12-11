@@ -804,6 +804,50 @@ test('a card changed out of the filters stays where it is, dimmed, until the gal
   }
 });
 
+test('inspect: what runs on this hardware is picked, the rest says why; a run sets Checked and shows what was found', async ({ page, request }) => {
+  test.setTimeout(60_000);
+  await cards(page).first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Inspect...' }).click();
+  const win = page.getByRole('dialog', { name: 'Inspect' });
+  await expect(win.getByText('Engine on the processor, no GPU')).toBeVisible();
+  await expect(win.getByRole('checkbox', { name: 'Counts' })).toBeChecked();   // cheap: fine here, so picked
+  await expect(win.getByRole('checkbox', { name: 'MagicAssessor' })).toBeDisabled();
+  await expect(win.locator('[data-checker="magicassessor"]').getByText(/Needs a GPU\. On the processor it takes minutes per image\./)).toBeVisible();
+  await expect(win.locator('[data-checker="hadm"]').getByText(/no licence/)).toBeVisible();
+  const queue = win.getByRole('button', { name: 'Queue', exact: true });
+  await expect(queue).toBeDisabled();   // its detectors are not downloaded yet
+  await win.locator('[data-checker="counts"]').getByRole('button', { name: 'Download' }).click();
+  await expect(win.locator('[data-checker="counts"]').getByRole('button', { name: 'Download' })).toHaveCount(0, { timeout: 15_000 });
+  await expect(queue).toBeEnabled();
+  await request.post('/api/test/engine?paused=false&seconds=0.2');
+  try {
+    await queue.click();
+    await expect(page.getByText('1 Inspect job queued.')).toBeVisible();
+    await expect.poll(async () => (await (await request.get('/api/images', { params: { checked: ['clean'] } })).json()).total, { timeout: 15_000 }).toBe(1);
+    await cards(page).first().click();
+    const panel = page.locator('[data-checker="counts"]').filter({ hasText: 'No flaws found' });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText('1 person, 2 hands, 1 face.')).toBeVisible();
+  } finally {
+    await request.post('/api/test/engine?paused=true');
+  }
+});
+
+test('Tools > Inspect: each checker by default, its options kept per user', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Inspect', { exact: true }).click();
+  const counts = page.locator('[data-checker="counts"]');
+  await expect(counts.getByLabel('Counts by default')).toHaveValue('Auto: on');
+  await expect(page.locator('[data-checker="magicassessor"]').getByLabel('MagicAssessor by default')).toHaveValue('Auto: off');
+  await counts.getByLabel('Counts by default').click();
+  await page.getByRole('option', { name: 'Never' }).click();
+  await expect(counts.getByLabel('Counts by default')).toHaveValue('Never');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Inspect', { exact: true }).click();
+  await expect(page.locator('[data-checker="counts"]').getByLabel('Counts by default')).toHaveValue('Never');
+});
+
 test('enhance: people, with the sampling and the upscaling set in the window; hands say what is missing', async ({ page, request }) => {
   await cards(page).nth(3).click({ button: 'right' });
   await menu(page).getByText('Enhance', { exact: true }).hover();

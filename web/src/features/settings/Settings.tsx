@@ -72,6 +72,13 @@ function Page({ prefs, all }: { prefs: Pref[]; all: Pref[] }) {
 }
 
 /** A page of settings shown by a tool (place="tools" in prefs.py): Enhance, Auto enhance. */
+/** One group's settings, to show inside another view (Tools > Inspect has its engine setting). */
+export function PrefsGroup({ group }: { group: string }) {
+  const { data } = usePrefs();
+  const prefs = data?.filter(p => p.group === group) ?? [];
+  return prefs.length ? <Page prefs={prefs} all={data!} /> : null;
+}
+
 export function PrefsPage({ group }: { group: string }) {
   const { data } = usePrefs();
   const q = useToolSearch();  // the Tools search narrows the settings shown

@@ -54,3 +54,7 @@ export type FamilyWorkflows = S['FamilyWorkflows'];
 export type WorkflowsOverview = S['WorkflowsOverview'];
 export type WorkflowFile = S['WorkflowFile'];
 export type PromptRow = S['PromptRow'];
+export type InspectInfo = S['InspectInfo'];
+export type InspectChecker = S['InspectChecker'];
+export type InspectOption = S['InspectOption'];
+export type Inspection = S['Inspection'];

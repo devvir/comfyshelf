@@ -16,6 +16,8 @@ The ComfyUI canvas stays one click away for when you want it.
   and the app offers to fetch any node pack or model a workflow needs. Nothing is downloaded without your OK.
 - **A real gallery.** Every image is indexed by its generation settings, so you can filter by prompt, model, LoRA,
   seed, or anything else. Organize with collections and tags, rate with stars, compare images side by side.
+- **Find flawed images.** Inspect looks for extra fingers, bad anatomy and other flaws, with the best checkers your
+  hardware can run, and marks the images so you can filter them out.
 - **Queue control.** See every job waiting in ComfyUI, reorder them by dragging, pause, stop, or cancel.
 - **The full canvas when you want it.** Open any image's workflow in the ComfyUI editor, built into the app.
 - **An app on your phone and desktop.** Install it from the browser, and get notified when the queue is done, a job

@@ -1,0 +1,78 @@
+// The Inspect window: checkers look for flaws in one image, the selection, or everything shown, as jobs in the queue.
+// It starts with what Tools > Inspect says (Auto: the best checkers for the engine's hardware); everything can be
+// changed here for this run. What was found shows on the images (Checked, Flaws) and in the side panel.
+import { useState } from 'react';
+import { client, errorText, ok } from '../../api/client';
+import { refresh } from '../../api/queries';
+import type { InspectInfo } from '../../api/types';
+import { scopeIds, scopes, type Scope } from '../../lib/scope';
+import { autoOpenPreview, useSession } from '../../store/session';
+import { ui } from '../../store/ui';
+import { Check, Dialog, DialogBody, FormRow, Hint, Notice, QueueFooter, ScopePicker, Segmented, toast } from '../../ui';
+import { useGalleryPage } from '../gallery/useGallery';
+import { useInspect } from './api';
+import { Checker, fitOf, type Values } from './Checker';
+import s from './Inspect.module.css';
+
+export const RULES: [string, string][] = [['any', 'Any checker flags it'], ['all', 'All checkers flag it']];
+
+/** The engine's hardware, in a few words. */
+export const hardwareText = (t: InspectInfo) => t.hardware.kind == null ? 'Engine not answering'
+  : t.hardware.kind === 'cpu' ? 'Engine on the processor, no GPU' : `Engine on ${t.hardware.name}, ${t.hardware.gb} GB`;
+
+function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number[]; onClose: () => void }) {
+  const total = useGalleryPage(p => p.total);
+  const options = scopes(sel.length, total, ui().tab === 'gallery');
+  const [scope, setScope] = useState<Scope>(sel.length ? 'sel' : 'one');
+  const [picked, setPicked] = useState(() => Object.fromEntries(t.checkers.map(c => [c.id, c.picked])));
+  const [models, setModels] = useState(() => Object.fromEntries(t.checkers.map(c => [c.id, c.model])));
+  const [values, setValues] = useState<Record<string, Values>>(() => Object.fromEntries(t.checkers.map(c => [c.id, Object.fromEntries(c.options.map(o => [o.id, o.value]))])));
+  const [rule, setRule] = useState(t.rule);
+  const [sending, setSending] = useState(false), [error, setError] = useState<string | null>(null);
+  const n = options.find(o => o[0] === scope)?.[2] ?? 1;
+  const chosen = t.checkers.filter(c => picked[c.id] && fitOf(c, models[c.id]).ok);
+  const lacking = chosen.filter(c => c.models.find(m => m.id === models[c.id])?.installed === false || c.engine_lacks.length);
+  const blocked = !t.engine.ok || !chosen.length || lacking.length > 0;
+  const send = async (front: boolean) => {
+    if (sending || blocked) return;
+    setSending(true); setError(null);
+    try {
+      const ids = await scopeIds(scope, it, sel);
+      const r = await ok(client.POST('/api/inspect', { body: { image_ids: ids, rule, front,
+        checkers: chosen.map(c => ({ id: c.id, model: models[c.id], options: values[c.id] })) } }));
+      const skipped = r.exists + r.queued + r.failed;
+      toast(`${r.sent} Inspect job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} image${skipped === 1 ? '' : 's'} skipped.` : ''}`);
+      if (r.error) toast(`Queueing stopped: ${r.error}`);
+      if (r.sent) { autoOpenPreview(); refresh.queue(); onClose(); }
+    } catch (e) { setError(errorText(e)); }
+    finally { setSending(false); }
+  };
+  const status = !t.engine.ok ? 'The engine is not answering.' : !chosen.length ? 'Pick a checker.'
+    : lacking.length ? (lacking[0].engine_lacks.length ? 'The engine needs rebuilding.' : `Download what ${lacking[0].label} needs first.`) : error ? <span className="bad">{error}</span> : n > 1 ? <small>Images inspected the same way already are skipped</small> : '';
+  return <>
+    <DialogBody>
+      {!t.engine.ok && <Notice>{t.engine.error}</Notice>}
+      {options.length > 1 && <FormRow full><ScopePicker value={scope} onChange={setScope} options={options} /></FormRow>}
+      <Hint mt={8}>{hardwareText(t)}</Hint>
+      <div className={s.list}>{t.checkers.map(c => {
+        const f = fitOf(c, models[c.id]);
+        return <Checker key={c.id} c={c} mayDownload={t.may_download} model={models[c.id]} setModel={v => setModels({ ...models, [c.id]: v })}
+          values={values[c.id]} setValue={(k, v) => setValues({ ...values, [c.id]: { ...values[c.id], [k]: v } })}
+          head={<Check checked={!!picked[c.id] && f.ok} disabled={!f.ok} aria-label={c.label} onChange={v => setPicked({ ...picked, [c.id]: v })} />} />;
+      })}</div>
+      {chosen.length > 1 && <div className={s.rule}><FormRow label="Flag when">
+        <Segmented size="sm" w="max-content" value={rule} onChange={v => setRule(v as typeof rule)} data={RULES} /></FormRow></div>}
+    </DialogBody>
+    <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={blocked || sending} onQueue={send} onClose={onClose} status={status} />
+  </>;
+}
+
+export function Inspect() {
+  const req = useSession(x => x.inspect), set = useSession(x => x.set);
+  const { data: t } = useInspect(!!req);
+  const close = () => set({ inspect: null });
+  const sel = req && req.sel.length > 1 && req.sel.some(x => x.id === req.it.id) ? req.sel.map(x => x.id) : [];
+  return <Dialog opened={!!req && !!t} onClose={close} size={640} title="Inspect" flush>
+    {req && t && <Form key={`${req.it.id}:${sel.join(',')}`} t={t} it={req.it.id} sel={sel} onClose={close} />}
+  </Dialog>;
+}

@@ -20,6 +20,11 @@ import { neighbour } from '../gallery/nav';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { useJobFrame } from '../preview/LivePreview';
 import { setDetailZoom } from './zoomRef';
+import { Found } from '../inspect/Found';
+
+/** The checkers' verdict in a word or two, beside the closed Inspection group. */
+const inspected = (d: ImageDetail) => d.inspections!.some(r => r.verdict === 'flagged') ? 'flagged' : d.inspections!.some(r => r.verdict === 'clean') ? 'clean' : 'not looked at';
+
 
 import s from './DetailPanel.module.css';
 
@@ -109,6 +114,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
         {d.prompt_alias && <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: ['alias:' + d.prompt_alias] })}>Filter by “{d.prompt_alias}”</Button>}
       </Group>}
     </Part>
+    {!!d.inspections?.length && <Part id="inspection" title="Inspection" aside={inspected(d)}><Found found={d.inspections} /></Part>}
     <Part id="model" title="Model" aside={d.model_alias || d.model}><KeyValues rows={modelKv(d)} /></Part>
     <Part id="sampling" title="Sampling" aside={`${num(d.steps)} steps · cfg ${num(d.cfg)}`}><KeyValues rows={samplingKv(d)} /></Part>
     <Part id="file" title="File" aside={`${d.width}×${d.height}`}>

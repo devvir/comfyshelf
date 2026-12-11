@@ -14,7 +14,7 @@ describe('tools', async () => {
   const { TOOLS, toolGroups, toolOf } = await import('../tools');
   it('are found from features/*/tool.tsx, grouped, each once', () => {
     expect(toolGroups().map(g => [g.group, g.tools.map(t => t.id)])).toEqual([
-      ['Your library', ['models', 'workflows', 'prompts']], ['Image tools', ['enhance', 'auto']], ['Engine', ['packs', 'downloads', 'comfyui', 'import']]]);
+      ['Your library', ['models', 'workflows', 'prompts']], ['Image tools', ['enhance', 'auto', 'inspect']], ['Engine', ['packs', 'downloads', 'comfyui', 'import']]]);
     expect(new Set(TOOLS.map(t => t.id)).size).toBe(TOOLS.length);
     expect(toolOf(undefined).id).toBe('models');
   });

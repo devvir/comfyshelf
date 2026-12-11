@@ -510,6 +510,71 @@ image and pick the other.
 
 The settings that differ, such as the seed, steps or model, are listed. The bar has Swap, Another B, zoom and Fit.
 
+## Inspect
+
+Inspect looks for flaws in generated images: a hand with six fingers, a shadow on the wrong side, an object that
+passes through another. Choose **Inspect...** in an image's menu. It works on one image, the selection, or every
+image shown, and each image becomes a job in the queue.
+
+### Checkers
+
+Each checker is a different way of looking. You can run one or several.
+
+| Checker | Finds | Needs | Download |
+|---|---|---|---|
+| MagicAssessor | Every kind of flaw, with its reasoning | A GPU with 20 GB | 15.5 GB |
+| Vision model | Whatever you ask about, in words | A GPU with 20 GB (8B) or 11 GB (4B) | 16.3 GB or 8.3 GB |
+| Counts | Extra hands and faces | Nothing special | 123 MB |
+| HADM | Boxes around malformed body parts | Not available yet | |
+
+**MagicAssessor** is a vision model trained on 340,000 generated images that people labelled. It reads the image's
+prompt too, so a six-armed goddess you asked for is not a flaw. It says what is wrong, but not where. MIT licence.
+
+**Vision model** is Qwen3-VL, asked whether the image has flaws. Its question can be changed in its options, so it
+can check things no other checker knows about, such as whether an outfit matches. It is less reliable: such models
+tend to notice that something is off, then point to the wrong place or describe a flaw that is not there. Treat its
+answers as suggestions. Apache 2.0 licence.
+
+**Counts** finds people, hands and faces with the small detectors Enhance uses. More than two hands per person, or
+more faces than people, is flagged. It takes a fraction of a second, even without a GPU. It cannot see a twisted
+wrist, and a hand hidden behind someone changes the count.
+
+**HADM** would draw a box around each malformed body part, so a fix could redraw just that part. It needs its own
+build, which is not ready yet.
+
+### What is picked
+
+ComfyShelf asks the engine what hardware it runs on. The best checkers that run there at full speed are ticked. The
+others are listed with the reason they cannot run, and what you lose without them.
+
+Checkers too big for the GPU, or meant for a GPU when there is none, can still run on the processor. That takes
+minutes per image. Root allows it in Tools > Inspect, with **Allow slow checkers**.
+
+A model a checker needs is downloaded from the window or from Tools > Inspect. It goes through the downloads list,
+at a fixed version.
+
+### Results
+
+Each image gets two attributes, which work as gallery filters like any other:
+
+- **Checked**: clean or flagged.
+- **Flaws**: hands, feet, face, arms or legs, body, posture, anatomy, animals, objects, materials, details,
+  proportions, colours, light and shadow, overlapping things, placement, or other.
+
+The side panel's Inspection group shows what each checker said. A wrong flag can be corrected by hand, like any
+attribute.
+
+With several checkers, **Flag when** decides. **Any checker flags it** catches the most, with more false alarms.
+**All checkers flag it** flags fewer images, and misses more. A checker that did not look does not count.
+
+Vision checkers have **Only images with people**. Counts' people detector decides, and images without people are
+not looked at.
+
+### Defaults
+
+Tools > Inspect sets what the window starts with, for you alone. Each checker is **Auto** (ticked when it is among
+the best here), **Always** or **Never**, with its model and options.
+
 ## The Tools tab
 
 Tools work on your own models, workflows, prompts and engine. Preferences are in Settings, behind the gear.
@@ -517,7 +582,7 @@ Tools work on your own models, workflows, prompts and engine. Preferences are in
 | Group | Tools |
 |---|---|
 | Your library | Models, Workflows, Prompts |
-| Image tools | Enhance, Auto enhance |
+| Image tools | Enhance, Auto enhance, Inspect |
 | The engine | Node packs, Model downloads, ComfyUI (Start, Stop, Restart), Import |
 
 The search above the tools narrows the open tool's list: models, workflows, prompts, node packs, downloads, or the

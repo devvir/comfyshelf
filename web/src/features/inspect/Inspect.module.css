@@ -1,0 +1,13 @@
+.checker { padding: 10px 12px; border: 1px solid var(--cs-line); border-radius: 8px; display: grid; gap: 6px; }
+.checker + .checker { margin-top: 8px; }
+.checker[data-off] .name { color: var(--cs-muted); }
+.head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.name { font-weight: 500; }
+.finds { color: var(--cs-muted); font-size: 13px; }
+.headEnd { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.get { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.get > :first-child { flex: 1; }
+.rule { margin-top: 12px; }
+.found { display: grid; gap: 10px; }
+.found h5 { margin: 0 0 2px; font-size: 13px; font-weight: 500; }
+.list { margin-top: 8px; }

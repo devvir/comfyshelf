@@ -12,6 +12,9 @@ sys.path.insert(0, "/opt/comfyui/custom_nodes")
 import torch  # noqa: E402
 from huggingface_hub import snapshot_download  # noqa: E402
 
+from comfy.cli_args import args  # noqa: E402
+
+args.cpu = True  # as the engine runs on CI (its command line is not this script's)
 import folder_paths  # noqa: E402
 
 root = tempfile.mkdtemp()
