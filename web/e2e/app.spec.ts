@@ -11,6 +11,9 @@ test.beforeEach(async ({ page }) => {
 
 const cards = (page: Page) => page.locator('[data-i]');
 const menu = (page: Page) => page.getByRole('menu');
+/** The gallery's count, alone: the sidebar's note ("28 images, 27 with metadata") holds the same words, and while
+ * its counts are read again it can show the number the gallery is waited for. */
+const shown = (page: Page, n: number) => page.getByText(`${n} images`, { exact: true });
 
 test('a card opens in the side panel', async ({ page }) => {
   await cards(page).first().click();
@@ -92,7 +95,7 @@ test('a deleted image is in the trash: restored from there, or deleted permanent
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Delete image...').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('27 images')).toBeVisible();
+  await expect(shown(page, 27)).toBeVisible();
   await side.getByRole('button', { name: 'trash 1' }).click();
   await expect(cards(page)).toHaveCount(1);
   await expect(side.getByText('1 in the trash')).toBeVisible();
@@ -100,13 +103,13 @@ test('a deleted image is in the trash: restored from there, or deleted permanent
   await menu(page).getByText('Restore image').click();
   await expect(cards(page)).toHaveCount(0);
   await side.getByRole('button', { name: 'with metadata' }).click();
-  await expect(page.getByText('28 images')).toBeVisible();
+  await expect(shown(page, 28)).toBeVisible();
   // made between two days: the dates narrow the gallery; clear brings it back
   await side.getByLabel('Generated from').fill('2000-01-01');
   await side.getByLabel('Generated to').fill('2000-01-02');
   await expect(page.getByText('No images match these filters')).toBeVisible();
   await page.getByRole('button', { name: 'Clear all filters' }).click();
-  await expect(page.getByText('28 images')).toBeVisible();
+  await expect(shown(page, 28)).toBeVisible();
 });
 
 test("settings are taste; Auto enhance's are a tool: a preset sets its page, a number field selects its value", async ({ page, request }) => {
