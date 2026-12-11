@@ -89,7 +89,8 @@ that differ only in those fields become one stack, with the first image on top.
 
 - Hold the pointer on a stack for two seconds, or long-press it, to preview its images on a grid.
 - Click the stack to pin the grid open. The grid then works like the gallery, limited to the stack's images. It has
-  its own zoom. The pin in its header, Esc or a click outside closes it.
+  its own zoom. The pin in its header, Esc or a click outside closes it. New images of the stack appear in the open grid as
+  they are generated, including the image in progress.
 - **Layer** shows one value at a time in every stack, such as each CFG in turn.
 
 ### The side panel
