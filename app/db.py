@@ -637,11 +637,39 @@ def _m27_attributes_on_the_prompt(c: sqlite3.Connection) -> None:
             c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(keep) if keep else None, pid))
 
 
+def _m28_prompts_take_their_source(c: sqlite3.Connection) -> None:
+    """Jobs queued from an image whose collection or tags were its own (an override) while their prompt had none:
+    the prompt takes them from that image now, as a new job does (generate._takes), so the job's images go where
+    their source is."""
+    import time as _t
+    from . import comfymeta
+    rows = c.execute("""SELECT q.graph, q.profile, i.sha256 FROM submissions s JOIN queue q ON q.id = s.prompt_id
+                        JOIN images i ON i.id = s.source_id WHERE q.state IN ('waiting', 'running')""").fetchall()
+    for graph, profile, sha in rows:
+        try:
+            meta = comfymeta.parse_graph(json.loads(graph))
+        except Exception:  # noqa: BLE001 - a job we cannot read is left as it is
+            continue
+        h = meta.get("prompt_hash")
+        if not h:
+            continue
+        for attr in ("collection", "tags"):
+            own = [r[0] for r in c.execute("SELECT value FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'image' AND target = ? AND value IS NOT NULL",
+                                           (profile, attr, sha))]
+            if attr == "tags":
+                own = [t for t in own if not str(t).startswith("enhanced-")]
+            if own and not c.execute("SELECT 1 FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'prompt' AND target = ? AND value IS NOT NULL",
+                                     (profile, attr, h)).fetchone():
+                remember_prompt(c, meta, profile)
+                c.executemany("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (?, ?, 'prompt', ?, ?, ?)",
+                              [(profile, attr, h, v, _t.time()) for v in own])
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
               _m13_collections, _m14_attribute_off, _m15_notifications,
               _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state, _m22_whose_job, _m23_captions_on_cards, _m24_indexes,
-              _m25_inspections, _m26_jobs_follow_their_prompt, _m27_attributes_on_the_prompt]
+              _m25_inspections, _m26_jobs_follow_their_prompt, _m27_attributes_on_the_prompt, _m28_prompts_take_their_source]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

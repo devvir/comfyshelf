@@ -12,7 +12,6 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from .. import attributes, auto, comfymeta, context, db, events, facets, labels, may, naming, prefs, thumbs, users
-from .. import making as making_mod
 from ..attributes import storage
 from ..scanner import sha256_file
 from ..context import rel, settings
@@ -36,18 +35,18 @@ def own_ids(c, ids: list[int]) -> list[int]:
 
 
 @router.get("/api/images", response_model=S.ImagesPage)
-def images(f: ImageFilter = Depends(image_filter), sort: str = "made", desc: bool | None = None, limit: int = 200, offset: int = 0, making: str = "",
+def images(f: ImageFilter = Depends(image_filter), sort: str = "made", desc: bool | None = None, limit: int = 200, offset: int = 0,
            rows: str = "", page: int = 0, min_rows: int = 10, min_images: int = 200):
-    """A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job
-    whose image is being made: listed too, where it will be once it arrives (app/making.py), marked with the job's id.
+    """A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). The jobs queued for
+    images are among them, as those images (app/placeholders.py), unless the filter leaves them out.
     rows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole
     rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used."""
     if rows:
-        return _in_rows(f, sort, desc, [k for k in rows.split(",") if k][:3], max(0, page), max(1, min_rows), max(1, min_images), making)
-    return _in_images(f, sort, desc, limit, offset, making)
+        return _in_rows(f, sort, desc, [k for k in rows.split(",") if k][:3], max(0, page), max(1, min_rows), max(1, min_images))
+    return _in_images(f, sort, desc, limit, offset)
 
 
-def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_rows: int, min_images: int, making: str) -> dict:
+def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_rows: int, min_images: int) -> dict:
     from ..attributes import rows as rows_mod
     if desc is None:
         desc = sort != "old"
@@ -57,36 +56,6 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
     if row is None:
         raise HTTPException(400, "The gallery cannot be arranged in rows by those fields.")
     ranked = rows_mod.ranked(c, f, w, a, fields, sort, desc)
-    if making:
-        # the image being made is listed as if it were there; by when generated it is the newest of all, so its
-        # row is first (last, ascending). The database is held only while this page is read.
-        with making_mod.as_if_made(making, users.profile_id()) as (h, fake):
-            if fake is not None:
-                ranked = _with_making(h, fake, ranked, f, w, a, row, fields, sort, desc)
-            return _rows_page(h, fake, making, ranked, f, w, a, row, sort, desc, page, min_rows, min_images)
-    return _rows_page(c, None, "", ranked, f, w, a, row, sort, desc, page, min_rows, min_images)
-
-
-def _with_making(h, fake: int, ranked: list, f, w: str, a: list, row: str, fields: list[str], sort: str, desc: bool) -> list:
-    from ..attributes import rows as rows_mod
-    got = h.execute(f"SELECT {row} FROM images WHERE ({w}) AND id = ?", [*a, fake]).fetchone()
-    if got is None:  # not among the images the filters show
-        return ranked
-    key, had = got[0], dict(ranked)
-    rest = [(k, n) for k, n in ranked if k != key]
-    if sort in ("new", "old", "", "made"):
-        at = 0 if desc else len(rest)
-    elif key in had:
-        at = [k for k, _ in ranked].index(key)
-    else:  # a row of its own, placed by its value: the rows worked out again with it (this once, not kept)
-        order = [k for k, _ in rows_mod.ranked(h, f, w, a, fields, sort, desc)]
-        at = sum(1 for k in order[:order.index(key)] if k in had) if key in order else len(rest)
-    return rest[:at] + [(key, had.get(key, 0) + 1)] + rest[at:]
-
-
-def _rows_page(c, fake: int | None, making: str, ranked: list, f, w: str, a: list, row: str, sort: str, desc: bool,
-               page: int, min_rows: int, min_images: int) -> dict:
-    from ..attributes import rows as rows_mod
     cuts = rows_mod.pages(ranked, min_rows, min_images)
     page = min(page, len(cuts) - 1)
     keys = [k for k, _ in ranked[cuts[page][0]:cuts[page][1]]]
@@ -99,13 +68,12 @@ def _rows_page(c, fake: int | None, making: str, ranked: list, f, w: str, a: lis
     for i in range(0, len(keys), 500):  # SQLite's limit on parameters
         part = keys[i:i + 500]
         q = f"SELECT {card_cols()}, {row} AS rk_ FROM images WHERE {w} AND {row} IN ({','.join('?' * len(part))}) ORDER BY {f.order(sort, desc)}"
-        out += [(at[r["rk_"]], card(r, al, pal) | {"row": at[r["rk_"]]} | ({"making": making} if fake is not None and r["id"] == fake else {}))
-                for r in c.execute(q, a + part).fetchall()]
+        out += [(at[r["rk_"]], card(r, al, pal) | {"row": at[r["rk_"]]}) for r in c.execute(q, a + part).fetchall()]
     out.sort(key=lambda x: x[0])  # by row; within one, as the query gave them (the gallery's order)
     return {"total": total, "items": [x[1] for x in out], "pages": len(cuts), "page": page}
 
 
-def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int, making: str) -> dict:
+def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int) -> dict:
     """A page of images, the next limit after offset."""
     c, limit = db.connect(), min(limit, 1000)
     w, a = f.where()
@@ -114,21 +82,7 @@ def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int, making:
     rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort, desc)} LIMIT ? OFFSET ?)
                          ORDER BY {f.order(sort, desc)}""", a + [limit, offset]).fetchall()
     al, pal = db.aliases(c), db.prompt_aliases(c)
-    items = [card(r, al, pal) for r in rows]
-    if making:
-        # the image being made, put among this page's rows only: the database is held for three small lookups,
-        # not for the page's own queries
-        with making_mod.as_if_made(making, users.profile_id()) as (h, fake):
-            if fake is not None and h.execute(f"SELECT 1 FROM images WHERE ({w}) AND id = ?", [*a, fake]).fetchone():
-                ids = [r["id"] for r in rows]
-                among = [r[0] for r in h.execute(f"SELECT id FROM images WHERE id IN ({','.join('?' * (len(ids) + 1))}) ORDER BY {f.order(sort, desc)}", [*ids, fake])]
-                at = among.index(fake)
-                total += 1
-                if (at > 0 or offset == 0) and (at < len(ids) or len(ids) < limit):  # not an earlier page's, nor a later one's
-                    row = h.execute(f"SELECT {card_cols()} FROM images WHERE id = ?", (fake,)).fetchone()
-                    items.insert(at, card(row, db.aliases(h), db.prompt_aliases(h)) | {"making": making})
-                    del items[limit:]
-    return {"total": total, "items": items}
+    return {"total": total, "items": [card(r, al, pal) for r in rows]}
 
 
 class StillIn(BaseModel):
@@ -245,7 +199,7 @@ def delete_images(body: DeleteIn):
     moved, gone, changed, kept = 0, 0, 0, 0
     now, trashed, deleted = time.time(), [], []
     for it in body.items:
-        r = c.execute(f"SELECT path, sha256 FROM images WHERE id=? AND {in_space()}", (it.id,)).fetchone()
+        r = c.execute(f"SELECT path, sha256 FROM images WHERE id=? AND missing != 3 AND {in_space()}", (it.id,)).fetchone()  # a queued one: its job is cancelled instead
         if not r or not it.v or not r["sha256"].startswith(it.v):
             changed += 1
             continue

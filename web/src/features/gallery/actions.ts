@@ -120,10 +120,14 @@ export async function rateItems(all: Card[], n: number) {
 export const rate = (n: number) => rateItems(targets(), n);
 
 // ------------------------------------------------ delete
+/** The images are in the trash (the Trash view, or trashed ones shown with the rest): restored or deleted for good. */
+export const inTrash = (its: Card[]) => ui().p.meta === 'trash' || (its.length > 0 && its.every(x => !!x.trashed));
+
 /** Delete, as the view means it: to the trash, or for good when the images are already there. */
 export async function deleteImages(all: Card[]) {
-  const its = all.filter(x => !x.making);  // an image being made has no file yet: its job is cancelled from its own menu
-  if (ui().p.meta === 'trash') return destroyImages(its);
+  const made = all.filter(x => !x.making);  // an image not generated yet has no file: its job is cancelled from its own menu
+  if (inTrash(made)) return destroyImages(made);
+  const its = made.filter(x => !x.trashed);  // with others: those in the trash already stay there
   const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
   if (!its.length || !await ask({ title: `Delete ${n}?`, message: its.length > 1 ? `The ${its.length} images will be sent to the trash.` : 'The image will be sent to the trash.', action: 'Delete', danger: true })) return;
   try {
@@ -200,7 +204,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',
-    ...(ui().p.meta === 'trash'
+    ...(inTrash(sel)
       ? [{ label: n > 1 ? `Restore ${n} images` : 'Restore image', run: () => restoreImages(sel) },
          { label: n > 1 ? `Delete ${n} images permanently...` : 'Delete image permanently...', danger: true, run: () => destroyImages(sel) }]
       : [{ label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => deleteImages(sel) }]));

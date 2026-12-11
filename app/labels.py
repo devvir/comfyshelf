@@ -224,7 +224,7 @@ def collections(c: sqlite3.Connection) -> list[dict]:
     P = users.profile_id()
     # counted from the collections' side (each finds its images by index); what has none is in the default one
     named = {r["name"]: r["n"] for r in storage.listing(c, "collection", True, P)}
-    total = c.execute("SELECT COUNT(*) FROM images WHERE missing = 0 AND profile = ?", (P,)).fetchone()[0]
+    total = c.execute("SELECT COUNT(*) FROM images WHERE missing IN (0, 3) AND profile = ?", (P,)).fetchone()[0]
     rest = total - sum(named.values())
     if rest > 0:
         named[DEFAULT] = named.get(DEFAULT, 0) + rest

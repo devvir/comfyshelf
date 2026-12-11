@@ -33,9 +33,14 @@ def _check_made(spec: str) -> None:
 
 
 def _meta_where(attr, f):
-    """Present images (or, asked for, the missing ones), or those in the trash; with metadata, without, or all."""
+    """Present images (or, asked for, the missing ones), or those in the trash; with metadata, without, or all. With
+    the present ones: the jobs queued for some (queued, on unless "0"), and those in the trash (trashed: "1")."""
     meta = f.extra.get("meta", "")
-    w, a = ["missing = ?"], [2 if meta == "trash" else 1 if f.missing else 0]
+    if meta == "trash" or f.missing:
+        w, a = ["missing = ?"], [2 if meta == "trash" else 1]
+    else:
+        states = [0, *([3] if f.extra.get("queued", "1") != "0" else []), *([2] if f.extra.get("trashed", "") == "1" else [])]
+        w, a = [f"missing IN ({','.join('?' * len(states))})"], states
     if meta == "with":
         w.append("has_meta = 1")
     elif meta == "without":
@@ -55,5 +60,5 @@ MODULE = Module("core_status", "Status", builtin=True, required=True, attributes
     Attribute("made", "Generated", "date", S, show=Show(sidebar=120, panel=True),
               hooks=Hooks(where=_made_where, picks=False, params=(Param("made", check=_check_made, narrows=True),), key=lambda a, f, desc: "made_at")),
     Attribute("meta", "Images", "choice", S, required=True, options={"choices": {"with": "with metadata", "without": "without", "": "all", "trash": "trash"}, "default": "with"},
-              show=Show(sidebar=130), hooks=Hooks(where=_meta_where, picks=False, params=(Param("meta"),))),
+              show=Show(sidebar=130), hooks=Hooks(where=_meta_where, picks=False, params=(Param("meta"), Param("queued", "1"), Param("trashed")))),
 ))

@@ -16,7 +16,7 @@ import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, SelectionBar, dragGhost, usePhone } from '../../ui';
 import { destroyImages } from '../../app/destroy';
-import { cardMenu, clickCard, deleteImages, doubleClickCard, newTask, restoreImages, selectAll, setFilters } from './actions';
+import { cardMenu, clickCard, deleteImages, doubleClickCard, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
@@ -149,7 +149,7 @@ export function GalleryView() {
         ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: () => newTask(sel[0], sel) }] : []),
         ...(made.length === 2 ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
         ...imageEntries(made),
-        ...(trash ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete permanently...', danger: true, run: () => destroyImages(sel) }]
+        ...(inTrash(sel) ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete permanently...', danger: true, run: () => destroyImages(sel) }]
           : [{ label: 'Delete...', danger: true, run: () => deleteImages(sel) }]),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
         { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]} />}

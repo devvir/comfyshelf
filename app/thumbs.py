@@ -43,7 +43,7 @@ def backfill(thumb_dir: Path, batch: int = 20) -> int:
     got to (a setting), so one walk over the library suffices, and a new rescan starts another."""
     c = db.connect()
     before = db.get_setting(c, "thumbs_before")
-    rows = c.execute("SELECT id, path, sha256 FROM images WHERE missing != 1 AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?",
+    rows = c.execute("SELECT id, path, sha256 FROM images WHERE missing IN (0, 2) AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?",
                      (before, before, batch * 5)).fetchall()
     made, last = 0, None
     for r in rows:

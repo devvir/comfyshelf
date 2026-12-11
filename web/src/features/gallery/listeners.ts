@@ -14,3 +14,5 @@ const around = spaced(() => void refresh.counts(), 8000);
 onEvent(['image.gone', 'image.restored', 'image.changed', 'stream.back'], e => { if (!e.mine) again(); });
 // a filed image follows each arriving one (the same image, moved into its folder): the same light read
 onEvent(['image.arrived', 'image.moved'], e => { if (!e.mine) { page(); around(); } });
+// jobs are images not generated yet (app/placeholders.py): queued, started (the live preview), ended
+onEvent(['image.queued', 'job.started', 'job.ended'], () => { page(); around(); });

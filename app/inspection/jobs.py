@@ -252,7 +252,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     jobs, seen = [], set()
     P = users.profile_id()
     for iid in ids:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND profile = {P}", (iid,)).fetchone()
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != 3 AND profile = {P}", (iid,)).fetchone()  # a queued one has no file
         try:
             if not r:
                 raise GenError("The image was not found.")

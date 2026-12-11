@@ -23,7 +23,7 @@ def test_the_sidebar_is_described_as_it_is():
     import inspect
     assert set(inspect.signature(query.image_filter).parameters) == {"prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "coll", "tag",
                                                                      "stars", "auto", "seeds", "lstr", "lora_strength", "dims", "starsby", "tagmode", "made", "meta", "q", "missing", "focus", "request",
-                                                                     "checked", "flaws", "flaws_mode"}
+                                                                     "checked", "flaws", "flaws_mode", "queued", "trashed"}
 
 
 def test_axes_are_described_as_they_are():

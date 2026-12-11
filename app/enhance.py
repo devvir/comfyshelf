@@ -245,7 +245,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     reasons: Counter = Counter()
     jobs, seen = [], set()
     for iid in ids:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != 3 AND profile = {users.profile_id()}", (iid,)).fetchone()  # a queued one has no file
         try:
             if not r or not r["graph_json"]:
                 raise GenError("This image has no ComfyUI workflow.")

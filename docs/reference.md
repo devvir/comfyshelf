@@ -116,6 +116,19 @@ Delete moves the files to the trash. Each image keeps its stars, tags and settin
 the Images filter. A right click on an image there offers **Restore** and **Delete permanently**.
 **Empty trash** deletes everything in the trash.
 
+**Trashed** in the Images filter shows the images in the trash among the others, greyed out. Restore and Delete
+permanently work on them there too.
+
+### Queued jobs in the gallery
+
+A job waiting in the queue shows in the gallery as the image it will generate, marked **Queued**. The running job
+shows its live preview. They have their settings and their prompt's collection and tags, so every filter, sort and
+group includes them. A collection that only queued jobs have is already in the filters. When the image arrives it
+takes the card's place.
+
+**Queued** in the Images filter shows or hides them. It is on by default. Stars given to a queued job go to its
+image. A right click on one opens its job's menu.
+
 ### Opening an image in ComfyUI
 
 Drag an image, a queue row or the live preview onto the canvas. The workflow opens in a new tab named after it.

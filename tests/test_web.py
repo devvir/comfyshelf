@@ -239,14 +239,14 @@ def test_generate_and_preview_endpoints():
             _batch(c, fc)
             _enhance(c, fc, it)
             _auto(c, fc, it)
-            _inherit(c, c.get("/api/images/ids", params={"meta": "with"}).json()["ids"][:2])  # moves files: last
-            _follow(c, fc, c.get("/api/images/ids", params={"meta": "with"}).json()["ids"][0])
+            _inherit(c, c.get("/api/images/ids", params={"meta": "with", "queued": "0"}).json()["ids"][:2])  # moves files: last
+            _follow(c, fc, c.get("/api/images/ids", params={"meta": "with", "queued": "0"}).json()["ids"][0])
     finally:
         srv.shutdown()
 
 
 def _batch(c, fc):
-    ids = c.get("/api/images/ids", params={"meta": "with"}).json()["ids"][:3]
+    ids = c.get("/api/images/ids", params={"meta": "with", "queued": "0"}).json()["ids"][:3]
     same = c.post("/api/gen/plan", json={"image_ids": ids, "seed_mode": "same"}).json()
     assert same["images"] == 3 and same["send"] + same["queued"] == 0 and same["exist"] == 3  # each one's own seed: they exist
     body = {"image_ids": ids + [999999], "seed_mode": "random", "count": 2, "settings": {"steps": 5}}
@@ -332,18 +332,25 @@ def _inherit(c, two):
     assert [_prompt_of(p) for p in r["prompt_ids"]] == [("inherit/one", ["red"]), ("inherit/one", ["red"]) if same else ("inherit/two", [])]
     r = c.post("/api/gen/submit", json={"image_ids": two, **edit("changed"), "attributes": {"tags": ["blue"], "collection": ""}}).json()
     assert [_prompt_of(p) for p in r["prompt_ids"]] == [(None, ["blue"]), (None, ["blue"])] and _carried(r["prompt_ids"]) == [None, None]
-    r = c.post("/api/gen/submit", json={"image_id": a, "seed_mode": "list", "seed_spec": "4244", "attributes": {"collection": "inherit/one"}}).json()
-    assert _prompt_of(r["prompt_ids"][0])[0] == "inherit/one" and _carried(r["prompt_ids"]) == [None]
-    # that job, being made: in a gallery filtered by its collection, as it will be
-    from app import live
+    # its own prompt kept: the prompt takes the source's where it has none, and New task shows what the images get
+    from app import labels as labels_mod, users as users_mod
+    h = c.get(f"/api/images/{a}").json()["prompt_hash"]
+    labels_mod.apply_prompts(db.connect(), users_mod.ROOT_PROFILE, [h], None, [])
+    assert c.get("/api/gen/template", params={"image": a}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}
+    r = c.post("/api/gen/submit", json={"image_id": a, "seed_mode": "list", "seed_spec": "4244"}).json()
+    assert _prompt_of(r["prompt_ids"][0]) == ("inherit/one", ["red"]) and _carried(r["prompt_ids"]) == [None]
+    assert c.get("/api/gen/template", params={"task": r["prompt_ids"][0]}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}  # from the job too
+    # a job queued before that: the upgrade gives its prompt the source's
+    labels_mod.apply_prompts(db.connect(), users_mod.ROOT_PROFILE, [h], None, [])
+    k = db.connect(); db._m28_prompts_take_their_source(k); k.commit()
+    assert _prompt_of(r["prompt_ids"][0]) == ("inherit/one", ["red"])
+    # that job: in a gallery filtered by its collection, as the image it will be; left out when asked
+    from app import placeholders
     pid = r["prompt_ids"][0]
-    db.connect().execute("UPDATE queue SET state = 'running' WHERE id = ?", (pid,)); db.connect().commit()
-    real, live.running_now = live.running_now, lambda: pid
-    try:
-        got = c.get("/api/images", params={"making": pid, "coll": "inherit/one", "sort": "new"})
-        assert got.status_code == 200 and any(x.get("making") == pid for x in got.json()["items"]), got.text[:500]
-    finally:
-        live.running_now = real
+    placeholders.sync(db.connect())
+    got = c.get("/api/images", params={"coll": "inherit/one", "sort": "new"})
+    assert got.status_code == 200 and any(x.get("making") == pid and x["queued"] for x in got.json()["items"]), got.text[:500]
+    assert not any(x.get("making") == pid for x in c.get("/api/images", params={"coll": "inherit/one", "queued": "0"}).json()["items"])
     assert c.put("/api/labels", json={"images": two, "collection": None, "inherit": ["collection", "tags"]}).status_code < 300
 
 
@@ -395,7 +402,7 @@ def _enhance(c, fc, it):
     r = c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()
     assert r["sent"] == 1 and len(fc.uploads) == 1, r["items"]
     assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()["queued"] == 1
-    shown = c.get("/api/images/ids", params={"meta": "with"}).json()
+    shown = c.get("/api/images/ids", params={"meta": "with", "queued": "0"}).json()  # files: the queued ones have none
     ids = shown["ids"][:3]
     r = c.post("/api/enhance", json={"image_ids": ids, "kind": "textures", "seed": 5}).json()
     assert r["sent"] == 3 and r["failed"] == 0 and len(fc.uploads) == len({it["id"], *ids})  # one upload per image, once
@@ -897,6 +904,8 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 if n["type"] == "KSampler":
                     n["widgets_values"][0] = 424242
             pid2 = c.post("/api/canvas/run", json={"workflow": mine}).json()["prompt_id"]
+            from app import placeholders
+            placeholders.sync(db.connect())  # as the queue's tick does: the image it will be, in the gallery
             for _ in range(100):
                 if c.get(f"/api/canvas/run/{pid2}").json()["finished"]:
                     break
@@ -905,12 +914,11 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             assert c.get(f"/api/comfy/task/{pid2}").json()["stars"] == 4
             # its image, before it arrives: in the gallery where it will be (the newest first), with what it will have
             c.get("/api/queue")  # the queue settles the job: done
-            plain = c.get("/api/images", params={"limit": 5}).json()
-            soon = c.get("/api/images", params={"limit": 5, "making": pid2}).json()
+            plain = c.get("/api/images", params={"limit": 5, "queued": "0"}).json()
+            soon = c.get("/api/images", params={"limit": 5}).json()
             assert soon["total"] == plain["total"] + 1 and soon["items"][0]["making"] == pid2, soon["items"][0]
             assert soon["items"][0]["stars"] == 4 and soon["items"][0]["collection"] == "canvas/tests" and soon["items"][0]["seed"] == 424242
-            assert c.get("/api/images", params={"limit": 5}).json() == plain  # nothing of it kept
-            assert c.get("/api/images", params={"limit": 5, "making": pid2, "coll": "elsewhere"}).json()["total"] == 0  # not in these filters
+            assert c.get("/api/images", params={"limit": 5, "coll": "elsewhere"}).json()["total"] == 0  # not in these filters
             # in the queue the job has its collection at once: its own here, since its prompt has one already
             assert next(j for j in c.get("/api/queue").json()["finished"] if j["id"] == pid2)["prompt_alias"] == "canvas/tests"
             from app import canvas as canvas_mod
@@ -941,9 +949,10 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             db.connect().execute("DELETE FROM attribute_values WHERE kind = 'prompt' AND target = ?", (h,)); db.connect().commit()
             jobs_mod.run_now("watch", context.settings)
             made2 = c.get("/api/images", params={"limit": 1}).json()["items"][0]
+            assert made2["id"] == soon["items"][0]["id"] and not made2.get("making")  # the queued image became it: the same card
             assert made2["seed"] == 424242 and made2["collection"] == "canvas/tests" and sorted(made2["tags"]) == ["canvas", "made here"], made2
             assert made2["stars"] == 4 and c.get(f"/api/comfy/task/{pid2}").json()["image_id"] == made2["id"]  # the side panel follows it there
-            assert all(not x.get("making") for x in c.get("/api/images", params={"making": pid2}).json()["items"])  # here: itself
+            assert all(x.get("making") != pid2 for x in c.get("/api/images").json()["items"])  # here: itself
             c.post("/api/queue/rate", json={"ids": [pid2], "stars": 5})  # its image is here: rated itself
             assert c.get(f"/api/images/{made2['id']}").json()["stars"] == 5
             c.post("/api/images/rate", json={"ids": [made2["id"]], "stars": 0})
@@ -2206,30 +2215,3 @@ def test_rows_take_their_place_from_their_edge_image_and_pages_hold_whole_rows()
         assert sorted(seen) == sorted(by) and len(seen) == len(set(seen))  # every row once
         assert c.get("/api/images", params={"rows": "prompt", "page": 999, "min_rows": 2, "min_images": 3, "meta": "with"}).json()["page"] == pages - 1  # past the end: the last
         assert c.get("/api/images", params={"rows": "nothing"}).status_code == 400
-
-
-def test_the_image_being_made_counts_as_the_newest_its_row_first():
-    """By when generated, the image in progress is the newest of all: its row comes first (last, ascending), with it
-    counted in. By another attribute, a row it joins keeps its place."""
-    from app.attributes import filtering, rows as rows_mod
-    from app.routes.images import _with_making
-    import app.web as web
-    with TestClient(web.app):
-        c = db.connect()
-        f = filtering.Filter({}, {"meta": "with"}, "", "", 0)
-        w, a = f.where()
-        row = rows_mod.row_sql(["prompt"])
-        ranked = rows_mod.ranked(c, f, w, a, ["prompt"], "made", True)
-        last = ranked[-1][0]  # the row whose newest image is oldest: the image being made joins it
-        cols = [r[1] for r in c.execute("PRAGMA table_info(images)") if r[1] != "id"]
-        c.execute("BEGIN")
-        try:
-            c.execute(f"INSERT INTO images ({','.join(cols)}) SELECT {','.join('sha256 || \"-making\"' if x == 'sha256' else 'path || \".making\"' if x == 'path' else x for x in cols)} FROM images WHERE prompt_hash = ? AND missing = 0 AND has_meta = 1 LIMIT 1", (last,))
-            fake = c.execute("SELECT last_insert_rowid()").fetchone()[0]
-            for desc, place in ((True, 0), (False, -1)):
-                got = _with_making(c, fake, ranked if desc else list(reversed(ranked)), f, w, a, row, ["prompt"], "made", desc)
-                assert got[place][0] == last and got[place][1] == dict(ranked)[last] + 1 and len(got) == len(ranked)
-            got = _with_making(c, fake, ranked, f, w, a, row, ["prompt"], "seed", True)  # another order: where its row was
-            assert [k for k, _ in got] == [k for k, _ in ranked]
-        finally:
-            c.rollback()

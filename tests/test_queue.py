@@ -210,7 +210,7 @@ def test_names_given_later_show_at_once(env):
     snap = queue.snapshot(c, client)
     job, done = snap["pending"][0], snap["finished"][0]
     assert job["prompt_alias"] is None and job["model"] == "juggernautXL" and done["prompt_alias"] is None
-    c.execute("INSERT INTO prompts (hash, text) VALUES (?, '')", (job["prompt_hash"],))
+    c.execute("INSERT OR IGNORE INTO prompts (hash, text) VALUES (?, '')", (job["prompt_hash"],))
     from app import labels
     labels.name_prompts(c, 0, [job["prompt_hash"]], "portraits")
     c.execute("INSERT INTO aliases (kind, name, alias) VALUES ('model', 'juggernautXL', 'Jugger')")
@@ -474,3 +474,22 @@ def test_by_size_each_size_is_one_run_of_rows():
     from app.queue import SORTS
     jobs = [{"size": s} for s in ("1216×832", "832×1216", "1024×1024", "1216×832", "512×512", "832×1216", None)]
     assert [j["size"] for j in sorted(jobs, key=SORTS["size"])] == [None, "512×512", "832×1216", "832×1216", "1216×832", "1216×832", "1024×1024"]
+
+
+def test_a_queued_job_is_its_image_not_generated_yet(env):
+    """Each waiting or running job is a row of the gallery in the queued state, with its settings and its prompt's
+    values, so filters, counts and the collections list include it; it goes when the job does."""
+    from app import counts, labels, placeholders
+    c, fc, client = env
+    pid = jobqueue.add(c, graph(77, size=832))
+    tick(c, client)  # the queue's tick keeps the rows in step
+    row = c.execute("SELECT * FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()
+    assert row["missing"] == placeholders.QUEUED and row["seed"] == 77 and (row["width"], row["height"]) == (832, 832)
+    labels.apply_prompts(c, 0, [row["prompt_hash"]], "brand/new")
+    assert {"name": "brand/new", "n": 1} in labels.collections(c)  # a collection only queued jobs have: listed, to filter by
+    assert counts.of(c, "image", profile=0).get("queued") == 1 and not counts.of(c, "image", profile=0).get("all")  # not a file
+    assert placeholders.sync(c) is False  # in step: nothing to do
+    jobqueue.cancel(c, client, [pid])
+    tick(c, client)
+    assert c.execute("SELECT 1 FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone() is None
+    assert not counts.of(c, "image", profile=0).get("queued")

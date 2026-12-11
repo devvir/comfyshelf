@@ -33,7 +33,7 @@ class GenError(Exception):
 def template_row(c, image_id: int | None = None, prompt: str | None = None):
     """The image to start from: the given one, or the newest image of a prompt / alias group."""
     if image_id is not None:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND graph_json IS NOT NULL AND profile = {users.profile_id()}", (image_id,)).fetchone()
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND graph_json IS NOT NULL AND missing != 3 AND profile = {users.profile_id()}", (image_id,)).fetchone()
     elif prompt:
         if prompt.startswith("alias:"):
             from . import labels
@@ -432,12 +432,8 @@ def prompt_hash_of(graph: dict) -> str | None:
 
 
 def _takes(c, row, graph: dict) -> dict:
-    """A new job's prompt takes its source's values when it is a new prompt (edited, or a job's): kept, the prompt is
-    the source's own and has its values already (an image's override belongs to that image alone). What the job
-    carries of its own (nothing set on the prompt)."""
-    keys = row.keys() if row is not None else ()
-    if "prompt_hash" in keys and row["prompt_hash"] and prompt_hash_of(graph) == row["prompt_hash"]:
-        return {}
+    """A new job's prompt takes its source's values where it has none (the source an image, done or not, or a queued
+    job): its images go where the source is. What the job carries of its own (nothing set on the prompt)."""
     return creation.to_prompt(c, graph, creation.inherited(c, row, users.profile_id()), users.profile_id(), fill=True)
 
 
@@ -527,7 +523,7 @@ def _batch_rows(c, req: dict, client: comfy.Client):
         except GenError as e:
             yield e
     for iid in req.get("image_ids") or []:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND profile = {users.profile_id()}", (iid,)).fetchone()
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != 3 AND profile = {users.profile_id()}", (iid,)).fetchone()  # a queued one: its job is the source
         yield r if r and r["graph_json"] else GenError("This image has no ComfyUI workflow.")
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import comfy, context, db, jobqueue, may, queue, users
+from .. import comfy, context, db, jobqueue, may, placeholders, queue, users
 
 from .. import schemas as S
 
@@ -119,6 +119,11 @@ def rate_jobs(body: RateJobsIn):
                 storage.put(c, "stars", row["profile"], "image", [sha], [body.stars])
             else:
                 storage.drop_own(c, "stars", row["profile"], [sha])
+        elif row and c.execute("SELECT 1 FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone():  # its image in the gallery, not generated yet
+            if body.stars:
+                storage.put(c, "stars", row["profile"], "image", [placeholders.sha_of(pid)], [body.stars])
+            else:
+                storage.drop_own(c, "stars", row["profile"], [placeholders.sha_of(pid)])
         jobqueue.give(c, [pid], "stars", body.stars or None, done=True)
     c.commit()
     return {"ok": True}

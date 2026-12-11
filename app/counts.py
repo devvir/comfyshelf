@@ -38,16 +38,17 @@ class Count:
     newest: bool = False       # keeps "last"
 
 
-SHOWN = "I.missing = 0 AND I.has_meta = 1"
+SHOWN = "I.missing IN (0, 3) AND I.has_meta = 1"  # the filters' values: images, and the jobs queued for some (placeholders.py)
 BY_SHA = "I.id IN (SELECT id FROM images WHERE sha256 = {r}.sha256)"  # a row's images, by content: always through the index on it
 
 # what is counted whatever the attributes: the images themselves
 IMAGES = [
-    Count("image", "'all'", "I.missing != 2"),
-    Count("image", "'meta'", "I.missing != 2 AND I.has_meta = 1"),
+    Count("image", "'all'", "I.missing IN (0, 1)"),
+    Count("image", "'meta'", "I.missing IN (0, 1) AND I.has_meta = 1"),
+    Count("image", "'queued'", "I.missing = 3"),
     Count("image", "'missing'", "I.missing = 1"),
     Count("image", "'trash'", "I.missing = 2"),
-    Count("image", "'shown'", SHOWN),
+    Count("image", "'shown'", "I.missing = 0 AND I.has_meta = 1"),
     # how many are scored (the sidebar's "Scored n/of"), whatever modules are on
     Count("scored", "'done'", "I.missing = 0 AND EXISTS (SELECT 1 FROM scores WHERE scores.sha256 = I.sha256 AND scores.model = '{model}')", ("scores",)),
 ]

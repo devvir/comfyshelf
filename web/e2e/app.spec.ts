@@ -112,6 +112,37 @@ test('a deleted image is in the trash: restored from there, or deleted permanent
   await expect(shown(page, 28)).toBeVisible();
 });
 
+test('queued jobs are in the gallery as the images they will be; trashed images join it with a switch', async ({ page, request }) => {
+  const side = page.getByRole('complementary').first();
+  const first = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
+  await request.put('/api/queue/paused', { data: { paused: true } });  // they wait in line
+  const r = await (await request.post('/api/gen/submit', { data: { image_id: first.id, seed_mode: 'list', seed_spec: '9001-9002' } })).json();
+  await expect(shown(page, 30)).toBeVisible();
+  await expect(page.locator('[data-making]')).toHaveCount(2);
+  await expect(page.locator('[data-queued]').getByText('Queued', { exact: true })).toHaveCount(2);
+  await side.getByRole('button', { name: /^Queued/ }).click();
+  await expect(shown(page, 28)).toBeVisible();
+  await side.getByRole('button', { name: /^Queued/ }).click();
+  await expect(shown(page, 30)).toBeVisible();
+  await request.post('/api/queue/cancel', { data: { ids: r.prompt_ids } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
+  await expect(shown(page, 28)).toBeVisible();
+  // a deleted image: with the rest, greyed, when Trashed is on; restored from there
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Delete image...').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(shown(page, 27)).toBeVisible();
+  await side.getByRole('button', { name: 'Trashed' }).click();
+  await expect(shown(page, 28)).toBeVisible();
+  const gone = page.locator('[data-trashed]');
+  await expect(gone).toHaveCount(1);
+  await gone.click({ button: 'right' });
+  await menu(page).getByText('Restore image').click();
+  await expect(gone).toHaveCount(0);
+  await side.getByRole('button', { name: 'Trashed' }).click();
+  await expect(shown(page, 28)).toBeVisible();
+});
+
 test("settings are taste; Auto enhance's are a tool: a preset sets its page, a number field selects its value", async ({ page, request }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });

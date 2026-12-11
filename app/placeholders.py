@@ -1,0 +1,108 @@
+"""Queued jobs in the gallery: each job waiting to run, or running, is a row of the images table in the queued state
+(images.missing = QUEUED), with what its image will have: its settings (from its workflow), its prompt and so its
+collection, tags and the other attributes set on the prompt. Every filter, sort, group and count then works on it as
+on an image. When the job's file arrives, the scanner turns that row into the image (arrived): same id, so its card
+stays where it is. A job cancelled, failed, or done without a file loses its row.
+
+sync() keeps the rows as the queue is: called on every queue tick (twice a second) and after the queue changes, so
+nothing is kept in step by hand."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+
+QUEUED = 3                 # images.missing: a job's image, not generated yet
+PREFIX = "job-"            # its sha256 column: the job's id after this (no file, so no content hash yet)
+ARRIVES_WITHIN = 30        # s a finished job's file may take to arrive; after that its row goes
+
+
+def sha_of(job_id: str) -> str:
+    return PREFIX + job_id
+
+
+def job_of(sha: str | None) -> str | None:
+    """The job a queued row stands for (None: an image)."""
+    return sha[len(PREFIX):] if sha and sha.startswith(PREFIX) else None
+
+
+def _insert(c: sqlite3.Connection, row) -> int:
+    from . import comfymeta, db, live, workflow
+    from .attributes import creation
+    graph = json.loads(row["graph"])
+    try:
+        meta = comfymeta.parse_graph(graph)
+    except Exception:  # noqa: BLE001 - a workflow we don't understand: shown without its settings
+        meta = None
+    w, _, hgt = (live._latent_size(graph) or "").partition("×")
+    sha, now = sha_of(row["id"]), time.time()
+    vals = db.meta_values(meta)
+    vals.update(sha256=sha, size=0, mtime_ns=0, path=f"job:{row['id']}", missing=QUEUED, width=int(w) if w.isdigit() else None,
+                height=int(hgt) if hgt.isdigit() else None, made_at=row["created_at"] or now, first_seen=now, last_seen=now, parse_error=None,
+                graph_json=row["graph"], gen_sig=workflow.signature(graph), profile=row["profile"])
+    cur = c.execute(f"INSERT INTO images({','.join(vals)}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
+    db.remember_prompt(c, meta, row["profile"])
+    creation.computed(c, sha, vals.get("prompt_hash"), row["profile"], {**vals, "meta": meta})
+    return cur.lastrowid
+
+
+def sync(c: sqlite3.Connection) -> bool:
+    """The queued rows as the queue is now: one for each job waiting or running (or done less than ARRIVES_WITHIN
+    ago, its file on its way), none for anything else. True when something changed."""
+    from . import events
+    added: dict[int, list[int]] = {}
+    for row in c.execute(f"""SELECT q.* FROM queue q WHERE q.state IN ('waiting', 'running')
+                             AND NOT EXISTS (SELECT 1 FROM images i WHERE i.sha256 = '{PREFIX}' || q.id)""").fetchall():
+        added.setdefault(row["profile"], []).append(_insert(c, row))
+    gone: dict[int, list[int]] = {}
+    for r in c.execute(f"""SELECT i.id, i.profile, i.sha256 FROM images i WHERE i.missing = {QUEUED} AND NOT EXISTS (
+                             SELECT 1 FROM queue q WHERE '{PREFIX}' || q.id = i.sha256
+                             AND (q.state IN ('waiting', 'running') OR (q.state = 'done' AND q.finished_at > ?)))""", (time.time() - ARRIVES_WITHIN,)).fetchall():
+        _drop(c, r["id"], r["sha256"], r["profile"])
+        gone.setdefault(r["profile"], []).append(r["id"])
+    if not added and not gone:
+        return False
+    c.commit()
+    _running["at"] = 0.0
+    for profile, ids in added.items():
+        events.emit("image.queued", profile, ids=ids)
+    for profile, ids in gone.items():
+        events.emit("image.gone", profile, ids=ids, how="unqueued")
+    return True
+
+
+def _drop(c: sqlite3.Connection, iid: int, sha: str, profile: int) -> None:
+    c.execute("DELETE FROM attribute_values WHERE profile = ? AND kind = 'image' AND target = ?", (profile, sha))
+    c.execute("DELETE FROM images WHERE id = ?", (iid,))
+
+
+def arrived(c: sqlite3.Connection, sig: str | None, profile: int, vals: dict) -> int | None:
+    """A new file of a job that has a queued row: the row becomes the image (its id kept), with what was given to it
+    while it was queued (stars) moved to the image. Its id; None when no queued row waits for it."""
+    if not sig:
+        return None
+    r = c.execute(f"SELECT id, sha256 FROM images WHERE missing = {QUEUED} AND gen_sig = ? AND profile = ? ORDER BY id LIMIT 1", (sig, profile)).fetchone()
+    if r is None:
+        return None
+    from . import attributes
+    worked_out = [a.id for a in attributes.all() if a.hooks.compute]  # worked out again from the file
+    if worked_out:
+        c.execute(f"DELETE FROM attribute_values WHERE profile = ? AND kind = 'image' AND target = ? AND attr IN ({','.join('?' * len(worked_out))})",
+                  (profile, r["sha256"], *worked_out))
+    sets = ", ".join(f"{k} = ?" for k in vals)
+    c.execute(f"UPDATE images SET {sets} WHERE id = ?", (*vals.values(), r["id"]))
+    c.execute("UPDATE OR IGNORE attribute_values SET target = ? WHERE profile = ? AND kind = 'image' AND target = ?", (vals["sha256"], profile, r["sha256"]))
+    c.execute("DELETE FROM attribute_values WHERE profile = ? AND kind = 'image' AND target = ?", (profile, r["sha256"]))
+    return r["id"]
+
+
+_running = {"at": 0.0, "id": None}
+
+
+def running_job() -> str | None:
+    """The job running now (read at most four times a second: every card asks)."""
+    if time.time() - _running["at"] > 0.25:
+        from . import db
+        r = db.connect().execute("SELECT id FROM queue WHERE state = 'running' LIMIT 1").fetchone()
+        _running.update(at=time.time(), id=r[0] if r else None)
+    return _running["id"]

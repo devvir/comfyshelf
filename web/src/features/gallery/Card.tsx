@@ -6,7 +6,7 @@ import { onCards, useOnCards } from '../attributes/api';
 import { textOf } from '../attributes/ui';
 import { useSession } from '../../store/session';
 import { useLiveFrame } from '../preview/LivePreview';
-import { AliasText } from '../../ui';
+import { AliasText, Icon } from '../../ui';
 import s from './Card.module.css';
 
 /** Where the image is: its own collection when it has one (marked, as in the side panel), else its prompt's name. */
@@ -14,9 +14,12 @@ export const PromptTag = ({ it }: { it: CardT }) => it.own_collection && it.coll
   ? <span className="alias" title="Image override"><AliasText alias={it.collection} /> *</span>
   : it.prompt_alias ? <AliasText alias={it.prompt_alias} className="alias" /> : <span className="hash">#{(it.prompt_hash || '').slice(0, 8)}</span>;
 
+/** A job waiting in line: its image's place, marked Queued. */
+const Queued = () => <><div className={s.queued}><Icon name="queued" size={28} /></div><span className={s.making} data-queued>Queued</span></>;
+
 /** The image being made: its job's latest frame, marked In progress. */
 function Making({ id }: { id: string }) {
-  const frame = useLiveFrame(id);  // the gallery lists the card once there is one (useGallery)
+  const frame = useLiveFrame(id);
   return <>{frame ? <img src={frame} alt="" draggable={false} data-ok /> : <div className={s.blank} />}<span className={s.making}>In progress</span></>;
 }
 
@@ -39,9 +42,9 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
   return (
     <div ref={el} className={s.card} role="option" aria-selected={picked} tabIndex={current || first ? 0 : -1}
       aria-label={`Image ${it.prompt_alias || '#' + (it.prompt_hash || '').slice(0, 8)}, ${it.model_alias || it.model || 'no metadata'}, seed ${num(it.seed)}`}
-      data-i={i} data-making={it.making || undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
+      data-i={i} data-making={it.making || undefined} data-queued={it.queued || undefined} data-trashed={it.trashed ? true : undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
       style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
-      {it.making ? <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
+      {it.making ? it.queued ? <Queued /> : <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {on('stars') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
       {tag && <span className={s.tag}>{tag}</span>}
       {gone && <span className={s.gone}>Filtered out</span>}

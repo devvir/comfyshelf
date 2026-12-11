@@ -7,6 +7,7 @@
 .more { color: var(--cs-acc2); font-size: 12.5px; padding-top: 6px; }
 .seg { text-transform: none; letter-spacing: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.states { margin-top: 6px; }
 .plist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .note { display: block; font-size: 12px; margin-top: 8px; }
 .metaChip {

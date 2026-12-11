@@ -43,6 +43,7 @@ class SearchFacet(Out):
 class Counts(Out):
     total: int
     with_meta: int
+    queued: int = 0  # jobs queued for images (placeholders.py)
     missing: int
     trash: int = 0
 

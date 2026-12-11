@@ -383,6 +383,9 @@ def tick(c, client: comfy.Client) -> None:
         return
     try:
         _tick(c, client)
+        from . import placeholders
+        with _lock:
+            placeholders.sync(c)  # the gallery's queued images, as the queue is now
     finally:
         _ticking.release()
 

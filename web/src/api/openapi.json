@@ -1082,6 +1082,11 @@
       ],
       "title": "Prompt Hash"
      },
+     "queued": {
+      "default": false,
+      "title": "Queued",
+      "type": "boolean"
+     },
      "row": {
       "anyOf": [
        {
@@ -1649,6 +1654,11 @@
     "properties": {
      "missing": {
       "title": "Missing",
+      "type": "integer"
+     },
+     "queued": {
+      "default": 0,
+      "title": "Queued",
       "type": "integer"
      },
      "total": {
@@ -4891,6 +4901,11 @@
        }
       ],
       "title": "Prompt Hash"
+     },
+     "queued": {
+      "default": false,
+      "title": "Queued",
+      "type": "boolean"
      },
      "row": {
       "anyOf": [
@@ -13371,6 +13386,26 @@
      },
      {
       "in": "query",
+      "name": "queued",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Queued",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "trashed",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Trashed",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "q",
       "required": false,
       "schema": {
@@ -13741,7 +13776,7 @@
   },
   "/api/images": {
    "get": {
-    "description": "A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). making: the job\nwhose image is being made: listed too, where it will be once it arrives (app/making.py), marked with the job's id.\nrows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole\nrows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.",
+    "description": "A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). The jobs queued for\nimages are among them, as those images (app/placeholders.py), unless the filter leaves them out.\nrows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole\nrows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.",
     "operationId": "images_api_images_get",
     "parameters": [
      {
@@ -13788,16 +13823,6 @@
        "default": 0,
        "title": "Offset",
        "type": "integer"
-      }
-     },
-     {
-      "in": "query",
-      "name": "making",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Making",
-       "type": "string"
       }
      },
      {
@@ -14099,6 +14124,26 @@
       "schema": {
        "default": "",
        "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "queued",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Queued",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "trashed",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Trashed",
        "type": "string"
       }
      },
@@ -14541,6 +14586,26 @@
      },
      {
       "in": "query",
+      "name": "queued",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Queued",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "trashed",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Trashed",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "q",
       "required": false,
       "schema": {
@@ -14936,6 +15001,26 @@
       "schema": {
        "default": "",
        "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "queued",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Queued",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "trashed",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Trashed",
        "type": "string"
       }
      },
@@ -16971,6 +17056,26 @@
       "schema": {
        "default": "",
        "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "queued",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Queued",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "trashed",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Trashed",
        "type": "string"
       }
      },

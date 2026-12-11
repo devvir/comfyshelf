@@ -127,7 +127,7 @@ def of_job(c: sqlite3.Connection, prompt_id: str, profile: int) -> dict:
         h = None
     out = {}
     for a in carried():
-        vals = storage.prompt_values(c, a.id, profile, h) if h and a.on_prompt and a.hooks.stored else []
+        vals = storage.prompt_values(c, a.id, profile, h) if h and a.on_prompt else []  # the collection too (labels.py keeps it there)
         v = vals if a.many else (vals[0] if vals else None)
         if v not in (None, "", []) and v != a.options.get("default"):
             out[a.id] = v
@@ -135,11 +135,17 @@ def of_job(c: sqlite3.Connection, prompt_id: str, profile: int) -> dict:
 
 
 def inherited(c: sqlite3.Connection, row: dict, profile: int) -> dict:
-    """What a new job made from a template row takes from it: an image's values, or a queued job's."""
+    """What a new job made from a template row takes from it: a queued job's values (its prompt's), or an image's,
+    as its new images will have them: its prompt's where the prompt has one (they share it), else the image's own."""
     keys = row.keys()
     got = {}
     if "id" in keys and row["id"] is not None:
         got = clean(of_image(c, row["id"], profile))
+        h = row["prompt_hash"] if "prompt_hash" in keys else None
+        for a in creatable():
+            vals = storage.prompt_values(c, a.id, profile, h) if h else []
+            if vals:
+                got[a.id] = vals if a.many else vals[0]
     elif "prompt_id" in keys and row["prompt_id"]:
         got = of_job(c, row["prompt_id"], profile)
     offered = {a.id for a in creatable()}

@@ -37,6 +37,7 @@ EVENTS: dict[str, str] = {
     "image.gone": "Images left the library. ids, how: trashed, deleted (for good: shas too), missing, or replaced (another picture in its file).",
     "image.restored": "Images came back from the trash. ids.",
     "job.queued": "Jobs were added to the queue. ids.",
+    "image.queued": "Jobs' images are in the gallery, not generated yet (placeholders.py). ids.",
     "job.started": "The engine started a job. id.",
     "job.ended": "A job ended. id, state: done, failed or cancelled, error.",
     "queue.empty": "The queue ran out of jobs. done, failed (how many since it was last empty).",

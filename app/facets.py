@@ -44,7 +44,8 @@ def totals(c) -> dict:
         "unnamed": c.execute(f"""SELECT COUNT(*) FROM counts k JOIN prompts p ON p.profile = k.profile AND p.hash = k.value
                                  WHERE k.profile = ? AND k.key = 'prompt' AND {labels.PROMPT_NAME} IS NULL""", (P,)).fetchone()[0],
         "aliases": sorted(set(labels.prompt_names(c, P).values()), key=str.lower),
-        "counts": {"total": n.get("all", 0), "with_meta": n.get("meta", 0), "missing": n.get("missing", 0), "trash": n.get("trash", 0)},
+        "counts": {"total": n.get("all", 0), "with_meta": n.get("meta", 0), "missing": n.get("missing", 0), "trash": n.get("trash", 0),
+                   "queued": n.get("queued", 0)},
         "scores": {"done": counts.of(c, "scored", "done", P), "of": present},
     }
 

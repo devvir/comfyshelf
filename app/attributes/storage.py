@@ -83,12 +83,12 @@ def listing(c: sqlite3.Connection, attr: str, on_prompt: bool, profile: int, lim
     newest was made, the most recent first; values that differ only in case are one. Read from the values' side:
     each value row finds its images by index."""
     theirs = (f"""UNION ALL SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile
-                 WHERE v.profile = :p AND v.attr = :a AND v.kind = 'prompt' AND v.value IS NOT NULL AND i.missing = 0 AND NOT {own(attr, "i")}"""
+                 WHERE v.profile = :p AND v.attr = :a AND v.kind = 'prompt' AND v.value IS NOT NULL AND i.missing IN (0, 3) AND NOT {own(attr, "i")}"""
               if on_prompt else "")
     from .. import counts
     work = lambda: [dict(r) for r in c.execute(f"""SELECT value AS name, COUNT(DISTINCT id) AS n, MAX(made_at) AS last FROM (
                                              SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.sha256 = v.target AND i.profile = v.profile
-                                             WHERE v.profile = :p AND v.attr = :a AND v.kind = 'image' AND v.value IS NOT NULL AND i.missing = 0
+                                             WHERE v.profile = :p AND v.attr = :a AND v.kind = 'image' AND v.value IS NOT NULL AND i.missing IN (0, 3)
                                              {theirs})
                                            GROUP BY lower(value) ORDER BY last DESC LIMIT :n""", {"p": profile, "a": attr, "n": -1 if limit is None else limit})]
     # a library of 100,000 images takes most of a second to count: kept until an image or a value changes
