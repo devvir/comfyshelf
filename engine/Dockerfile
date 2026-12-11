@@ -65,6 +65,8 @@ RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/ca
     rm -rf /opt/local_nodes
 # ComfyShelf's part: every task's progress and previews to ComfyShelf too, wherever it was queued
 COPY comfyshelf_live /opt/comfyui/custom_nodes/comfyshelf_live
+# Inspect's checkers: a vision model asked about an image, and people, hands and faces counted
+COPY comfyshelf_inspect /opt/comfyui/custom_nodes/comfyshelf_inspect
 # the engine runs as your user (compose): packs may write their own config files next to themselves
 RUN chmod -R a+rwX /opt/comfyui/custom_nodes
 COPY start.sh /opt/start.sh

@@ -192,6 +192,8 @@ def image_detail(iid: int):
             d.update(guidance=m["guidance"], shift=m["shift"])
         except Exception:
             pass
+    from ..inspection import store as inspections
+    d["inspections"] = inspections.of(c, r["sha256"], r["profile"])
     d["target"] = rel(str(naming.place(prefs.sorted_dir(settings), Path(r["path"]), r["collection"]) / naming.file_name(r["sha256"], Path(r["path"]).suffix)))
     return d
 

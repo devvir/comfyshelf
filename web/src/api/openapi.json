@@ -1415,6 +1415,36 @@
     "title": "ChangeIn",
     "type": "object"
    },
+   "CheckerIn": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "options": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Options",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "CheckerIn",
+    "type": "object"
+   },
    "Cleared": {
     "additionalProperties": false,
     "properties": {
@@ -1643,6 +1673,32 @@
     "title": "Counts",
     "type": "object"
    },
+   "DefaultsIn": {
+    "properties": {
+     "checkers": {
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "default": {},
+      "title": "Checkers",
+      "type": "object"
+     },
+     "rule": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rule"
+     }
+    },
+    "title": "DefaultsIn",
+    "type": "object"
+   },
    "DefineIn": {
     "properties": {
      "choices": {
@@ -1794,35 +1850,6 @@
      "keys"
     ],
     "title": "DeviceIn",
-    "type": "object"
-   },
-   "DownloadIn": {
-    "properties": {
-     "filename": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Filename"
-     },
-     "folder": {
-      "title": "Folder",
-      "type": "string"
-     },
-     "url": {
-      "title": "Url",
-      "type": "string"
-     }
-    },
-    "required": [
-     "url",
-     "folder"
-    ],
-    "title": "DownloadIn",
     "type": "object"
    },
    "EngineLog": {
@@ -4704,6 +4731,14 @@
       "title": "Id",
       "type": "integer"
      },
+     "inspections": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/Inspection"
+      },
+      "title": "Inspections",
+      "type": "array"
+     },
      "loras": {
       "items": {
        "$ref": "#/components/schemas/Lora"
@@ -5245,6 +5280,612 @@
      "folders"
     ],
     "title": "ImportOffer",
+    "type": "object"
+   },
+   "InspectChecker": {
+    "additionalProperties": false,
+    "properties": {
+     "engine_lacks": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Engine Lacks",
+      "type": "array"
+     },
+     "family": {
+      "title": "Family",
+      "type": "string"
+     },
+     "finds": {
+      "title": "Finds",
+      "type": "string"
+     },
+     "gates": {
+      "title": "Gates",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "lost": {
+      "title": "Lost",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "models": {
+      "items": {
+       "$ref": "#/components/schemas/InspectModel"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "options": {
+      "items": {
+       "$ref": "#/components/schemas/InspectOption"
+      },
+      "title": "Options",
+      "type": "array"
+     },
+     "picked": {
+      "title": "Picked",
+      "type": "boolean"
+     },
+     "slow": {
+      "title": "Slow",
+      "type": "boolean"
+     },
+     "unavailable": {
+      "title": "Unavailable",
+      "type": "string"
+     },
+     "use": {
+      "enum": [
+       "auto",
+       "on",
+       "off"
+      ],
+      "title": "Use",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "finds",
+     "family",
+     "lost",
+     "unavailable",
+     "ok",
+     "slow",
+     "why",
+     "use",
+     "picked",
+     "model",
+     "models",
+     "options",
+     "gates",
+     "engine_lacks"
+    ],
+    "title": "InspectChecker",
+    "type": "object"
+   },
+   "InspectChoice": {
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "value",
+     "label"
+    ],
+    "title": "InspectChoice",
+    "type": "object"
+   },
+   "InspectDownload": {
+    "additionalProperties": false,
+    "properties": {
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "state": {
+      "enum": [
+       "downloading",
+       "failed",
+       "done"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "done",
+     "total",
+     "state",
+     "error"
+    ],
+    "title": "InspectDownload",
+    "type": "object"
+   },
+   "InspectEngine": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ok",
+     "error"
+    ],
+    "title": "InspectEngine",
+    "type": "object"
+   },
+   "InspectHardware": {
+    "additionalProperties": false,
+    "properties": {
+     "gb": {
+      "title": "Gb",
+      "type": "number"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "name",
+     "gb"
+    ],
+    "title": "InspectHardware",
+    "type": "object"
+   },
+   "InspectIn": {
+    "properties": {
+     "checkers": {
+      "items": {
+       "$ref": "#/components/schemas/CheckerIn"
+      },
+      "title": "Checkers",
+      "type": "array"
+     },
+     "front": {
+      "default": false,
+      "title": "Front",
+      "type": "boolean"
+     },
+     "image_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Image Ids",
+      "type": "array"
+     },
+     "rule": {
+      "default": "any",
+      "title": "Rule",
+      "type": "string"
+     }
+    },
+    "required": [
+     "image_ids",
+     "checkers"
+    ],
+    "title": "InspectIn",
+    "type": "object"
+   },
+   "InspectInfo": {
+    "additionalProperties": false,
+    "properties": {
+     "checkers": {
+      "items": {
+       "$ref": "#/components/schemas/InspectChecker"
+      },
+      "title": "Checkers",
+      "type": "array"
+     },
+     "engine": {
+      "$ref": "#/components/schemas/InspectEngine"
+     },
+     "hardware": {
+      "$ref": "#/components/schemas/InspectHardware"
+     },
+     "may_download": {
+      "title": "May Download",
+      "type": "boolean"
+     },
+     "root": {
+      "title": "Root",
+      "type": "boolean"
+     },
+     "rule": {
+      "enum": [
+       "any",
+       "all"
+      ],
+      "title": "Rule",
+      "type": "string"
+     },
+     "slow": {
+      "title": "Slow",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "hardware",
+     "slow",
+     "root",
+     "may_download",
+     "engine",
+     "rule",
+     "checkers"
+    ],
+    "title": "InspectInfo",
+    "type": "object"
+   },
+   "InspectModel": {
+    "additionalProperties": false,
+    "properties": {
+     "download": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/InspectDownload"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "installed": {
+      "title": "Installed",
+      "type": "boolean"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "licence": {
+      "title": "Licence",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "page": {
+      "title": "Page",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "slow": {
+      "title": "Slow",
+      "type": "boolean"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "size",
+     "page",
+     "licence",
+     "installed",
+     "download",
+     "ok",
+     "slow",
+     "why"
+    ],
+    "title": "InspectModel",
+    "type": "object"
+   },
+   "InspectOption": {
+    "additionalProperties": false,
+    "properties": {
+     "choices": {
+      "items": {
+       "$ref": "#/components/schemas/InspectChoice"
+      },
+      "title": "Choices",
+      "type": "array"
+     },
+     "default": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default"
+     },
+     "hint": {
+      "title": "Hint",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "choice",
+       "number",
+       "text",
+       "toggle"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "max": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max"
+     },
+     "min": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min"
+     },
+     "step": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Step"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "kind",
+     "default",
+     "value",
+     "choices",
+     "min",
+     "max",
+     "step",
+     "hint"
+    ],
+    "title": "InspectOption",
+    "type": "object"
+   },
+   "InspectResult": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "exists": {
+      "title": "Exists",
+      "type": "integer"
+     },
+     "failed": {
+      "title": "Failed",
+      "type": "integer"
+     },
+     "not_sent": {
+      "title": "Not Sent",
+      "type": "integer"
+     },
+     "queued": {
+      "title": "Queued",
+      "type": "integer"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "sent": {
+      "title": "Sent",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sent",
+     "exists",
+     "queued",
+     "failed",
+     "not_sent",
+     "reasons",
+     "error"
+    ],
+    "title": "InspectResult",
+    "type": "object"
+   },
+   "Inspection": {
+    "additionalProperties": false,
+    "description": "What one checker found in the image (Inspect).",
+    "properties": {
+     "at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "At"
+     },
+     "checker": {
+      "title": "Checker",
+      "type": "string"
+     },
+     "flaws": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Flaws",
+      "type": "array"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "said": {
+      "title": "Said",
+      "type": "string"
+     },
+     "verdict": {
+      "title": "Verdict",
+      "type": "string"
+     }
+    },
+    "required": [
+     "checker",
+     "label",
+     "verdict",
+     "flaws",
+     "said",
+     "model",
+     "at"
+    ],
+    "title": "Inspection",
     "type": "object"
    },
    "JobStarted": {
@@ -9763,6 +10404,82 @@
     "title": "MoveIn",
     "type": "object"
    },
+   "app__routes__explore__DownloadIn": {
+    "properties": {
+     "filename": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Filename"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "folder"
+    ],
+    "title": "DownloadIn",
+    "type": "object"
+   },
+   "app__routes__inspect__DownloadIn": {
+    "properties": {
+     "checker": {
+      "title": "Checker",
+      "type": "string"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     }
+    },
+    "required": [
+     "checker",
+     "model"
+    ],
+    "title": "DownloadIn",
+    "type": "object"
+   },
+   "app__routes__manager__DownloadIn": {
+    "properties": {
+     "filename": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Filename"
+     },
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "folder"
+    ],
+    "title": "DownloadIn",
+    "type": "object"
+   },
    "app__routes__queue__IdsIn": {
     "properties": {
      "ids": {
@@ -11782,7 +12499,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/DownloadIn"
+        "$ref": "#/components/schemas/app__routes__explore__DownloadIn"
        }
       }
      },
@@ -12451,6 +13168,30 @@
      },
      {
       "in": "query",
+      "name": "checked",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Checked",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Flaws",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -12514,6 +13255,16 @@
       "schema": {
        "default": "",
        "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws_mode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Flaws Mode",
        "type": "string"
       }
      },
@@ -13150,6 +13901,30 @@
      },
      {
       "in": "query",
+      "name": "checked",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Checked",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Flaws",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -13213,6 +13988,16 @@
       "schema": {
        "default": "",
        "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws_mode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Flaws Mode",
        "type": "string"
       }
      },
@@ -13553,6 +14338,30 @@
      },
      {
       "in": "query",
+      "name": "checked",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Checked",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Flaws",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -13616,6 +14425,16 @@
       "schema": {
        "default": "",
        "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws_mode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Flaws Mode",
        "type": "string"
       }
      },
@@ -13919,6 +14738,30 @@
      },
      {
       "in": "query",
+      "name": "checked",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Checked",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Flaws",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -13982,6 +14825,16 @@
       "schema": {
        "default": "",
        "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws_mode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Flaws Mode",
        "type": "string"
       }
      },
@@ -14176,6 +15029,136 @@
      }
     },
     "summary": "Image Graph"
+   }
+  },
+  "/api/inspect": {
+   "get": {
+    "operationId": "info_api_inspect_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InspectInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Info"
+   },
+   "post": {
+    "operationId": "submit_api_inspect_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InspectIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InspectResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Submit"
+   }
+  },
+  "/api/inspect/defaults": {
+   "put": {
+    "operationId": "defaults_api_inspect_defaults_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DefaultsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InspectInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Defaults"
+   }
+  },
+  "/api/inspect/download": {
+   "post": {
+    "operationId": "download_api_inspect_download_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__inspect__DownloadIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/InspectDownload"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download"
    }
   },
   "/api/jobs": {
@@ -14479,7 +15462,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/DownloadIn"
+        "$ref": "#/components/schemas/app__routes__manager__DownloadIn"
        }
       }
      },
@@ -15751,6 +16734,30 @@
      },
      {
       "in": "query",
+      "name": "checked",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Checked",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws",
+      "required": false,
+      "schema": {
+       "items": {
+        "type": "string"
+       },
+       "title": "Flaws",
+       "type": "array"
+      }
+     },
+     {
+      "in": "query",
       "name": "coll",
       "required": false,
       "schema": {
@@ -15814,6 +16821,16 @@
       "schema": {
        "default": "",
        "title": "Seeds",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "flaws_mode",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Flaws Mode",
        "type": "string"
       }
      },

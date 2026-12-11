@@ -64,6 +64,17 @@ class Labels(Out):
     collections: list[LabelCount]
 
 
+class Inspection(Out):
+    """What one checker found in the image (Inspect)."""
+    checker: str
+    label: str
+    verdict: str          # clean | flagged | skipped
+    flaws: list[str]
+    said: str
+    model: str | None
+    at: float | None
+
+
 class ImageDetail(Card):
     """One image with everything (the side panel)."""
     positive: str | None
@@ -82,6 +93,7 @@ class ImageDetail(Card):
     guidance: float | None = None
     shift: float | None = None
     target: str | None = None
+    inspections: list[Inspection] = []
 
 
 class ImagesPage(Out):

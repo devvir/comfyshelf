@@ -66,6 +66,14 @@ class FakeComfy:
         self.history: dict[str, dict] = {}
         self.received: list[dict] = []
         self.impact = True  # Impact Pack and Subpack installed, with a face detector
+        self.inspect_nodes = True  # ComfyShelf's checkers (engine/comfyshelf_inspect) in the engine
+        self.devices: list[dict] = []  # /system_stats' devices: none, a processor (a test gives it a GPU)
+        # what each checker answers (Inspect): a vision model's words, the people, hands and faces counted
+        self.inspect_answers: dict[str, dict] = {
+            "counts": {"people": 1, "hands": 2, "faces": 1, "boxes": {}},
+            "magicassessor": {"text": "<think>The hand on the left has six fingers.</think>\\boxed{{'Whether Normal': False, 'Type of Abnormality': "
+                                      "{'L2: Abnormal Human Anatomy': ['L3: Hand Structure Deformity']}}}"},
+            "vision": {"text": '{"flawed": false, "flaws": [], "why": "Nothing looks wrong."}'}}
         self.upscalers = ["4x-UltraSharp.safetensors"]
         self.uploads: dict[str, bytes] = {}  # ComfyUI's input folder
         self.user: dict[str, object] = {}     # ComfyUI's user folder (user/default): path -> JSON
@@ -122,6 +130,26 @@ class FakeComfy:
                                              ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
                                              ["execution_interrupted", {"prompt_id": pid, "timestamp": int(time.time() * 1000)}]]}}
                     self.running = None
+                continue
+            checks = {k: n for k, n in graph.items() if n.get("class_type") in ("ShelfAsk", "ShelfCount")}
+            if checks and not any(n.get("class_type") == "SaveImage" for n in graph.values()):  # Inspect: answers, no image
+                outputs = {}
+                for k, n in checks.items():
+                    ins = n.get("inputs") or {}
+                    gate = ins.get("only_with_people")
+                    if gate and not self.inspect_answers["counts"].get("people"):
+                        ans = {"checker": ins.get("checker"), "skipped": "No people in the image."}
+                    else:
+                        ans = {"checker": ins.get("checker"), **self.inspect_answers.get(ins.get("checker"), {})}
+                    outputs[k] = {"inspection": [ans]}
+                    self._emit(cid, {"type": "executed", "data": {"node": k, "prompt_id": pid, "output": outputs[k]}})
+                with self.lock:
+                    self.history[pid] = {"prompt": [0, pid, graph, self.extra_of.get(pid, {}), []], "outputs": outputs, "status": {"status_str": "success", "completed": True, "messages": [
+                        ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
+                        ["execution_success", {"prompt_id": pid, "timestamp": int(time.time() * 1000)}]]}}
+                    self.running = None
+                self._emit(cid, {"type": "executing", "data": {"node": None, "prompt_id": pid}})
+                self._emit(cid, {"type": "execution_success", "data": {"prompt_id": pid}})
                 continue
             self.counter += 1
             info = PngInfo()
@@ -187,7 +215,7 @@ class FakeComfy:
                 if p == "/internal/logs":
                     return self._json(200, "2026-12-04 Starting server\n")
                 if p == "/system_stats":
-                    return self._json(200, {"system": {"comfyui_version": "0.47.2", "os": "posix", "python_version": "3.12"}, "devices": []})
+                    return self._json(200, {"system": {"comfyui_version": "0.47.2", "os": "posix", "python_version": "3.12"}, "devices": fake.devices})
                 if p == "/userdata":  # ComfyUI's user folder: names under a folder
                     pre = qs.get("dir", "").rstrip("/") + "/"
                     return self._json(200, [k[len(pre):] for k in fake.user if k.startswith(pre)])
@@ -355,6 +383,8 @@ class FakeComfy:
         """A node's definition, None when this ComfyUI lacks it (the Impact Pack switched off)."""
         if node in self.installed:
             return self.installed[node]
+        if node in ("ShelfAsk", "ShelfCount"):
+            return {"name": node, "input": {"required": {"image": ["IMAGE"], "checker": ["STRING", {}]}}, "output": ["SHELF_INSPECTION"]} if self.inspect_nodes else None
         if node in ("FaceDetailer", "UltralyticsDetectorProvider") and not self.impact:
             return None
         if node == "FaceDetailer":

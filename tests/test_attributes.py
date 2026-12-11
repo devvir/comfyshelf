@@ -17,17 +17,17 @@ def test_every_definition_is_valid():
 def test_the_sidebar_is_described_as_it_is():
     from app import facets, query
     keys = [a.key for a in A.in_sidebar()]
-    assert keys == ["coll", "tag", "stars", "auto", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "made", "meta"]
-    assert keys == ["coll", "tag", "stars", "auto", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "made", "meta"]
-    assert facets.keys() == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims", "coll", "tag", "stars", "auto"]
+    assert keys == ["coll", "tag", "stars", "checked", "flaws", "auto", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "made", "meta"]
+    assert facets.keys() == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims", "checked", "flaws", "coll", "tag", "stars", "auto"]
     # the address: every filter's list and extra value, as before
     import inspect
     assert set(inspect.signature(query.image_filter).parameters) == {"prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "coll", "tag",
-                                                                     "stars", "auto", "seeds", "lstr", "lora_strength", "dims", "starsby", "tagmode", "made", "meta", "q", "missing", "focus", "request"}
+                                                                     "stars", "auto", "seeds", "lstr", "lora_strength", "dims", "starsby", "tagmode", "made", "meta", "q", "missing", "focus", "request",
+                                                                     "checked", "flaws", "flaws_mode"}
 
 
 def test_axes_are_described_as_they_are():
-    assert [a.id for a in A.all() if a.show.axis] == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims"]
+    assert [a.id for a in A.all() if a.show.axis] == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims", "checked", "flaws"]
 
 
 def test_a_bad_definition_says_what_is_wrong():

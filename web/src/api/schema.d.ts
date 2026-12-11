@@ -1413,6 +1413,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Info */
+        get: operations["info_api_inspect_get"];
+        put?: never;
+        /** Submit */
+        post: operations["submit_api_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inspect/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Defaults */
+        put: operations["defaults_api_inspect_defaults_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inspect/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_api_inspect_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -3043,6 +3095,20 @@ export interface components {
             /** On Prompt */
             on_prompt?: boolean | null;
         };
+        /** CheckerIn */
+        CheckerIn: {
+            /** Id */
+            id: string;
+            /** Model */
+            model?: string | null;
+            /**
+             * Options
+             * @default {}
+             */
+            options?: {
+                [key: string]: unknown;
+            };
+        };
         /** Cleared */
         Cleared: {
             /** Cleared */
@@ -3122,6 +3188,20 @@ export interface components {
             /** With Meta */
             with_meta: number;
         };
+        /** DefaultsIn */
+        DefaultsIn: {
+            /**
+             * Checkers
+             * @default {}
+             */
+            checkers?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Rule */
+            rule?: string | null;
+        };
         /** DefineIn */
         DefineIn: {
             /**
@@ -3181,15 +3261,6 @@ export interface components {
              * @default
              */
             name?: string;
-        };
-        /** DownloadIn */
-        DownloadIn: {
-            /** Filename */
-            filename?: string | null;
-            /** Folder */
-            folder: string;
-            /** Url */
-            url: string;
         };
         /** EngineLog */
         EngineLog: {
@@ -4037,6 +4108,11 @@ export interface components {
             height: number | null;
             /** Id */
             id: number;
+            /**
+             * Inspections
+             * @default []
+             */
+            inspections?: components["schemas"]["Inspection"][];
             /** Loras */
             loras: components["schemas"]["Lora"][];
             /** Made At */
@@ -4179,6 +4255,201 @@ export interface components {
             folders: string[];
             /** Offer */
             offer: boolean;
+        };
+        /** InspectChecker */
+        InspectChecker: {
+            /** Engine Lacks */
+            engine_lacks: string[];
+            /** Family */
+            family: string;
+            /** Finds */
+            finds: string;
+            /** Gates */
+            gates: boolean;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Lost */
+            lost: string;
+            /** Model */
+            model: string | null;
+            /** Models */
+            models: components["schemas"]["InspectModel"][];
+            /** Ok */
+            ok: boolean;
+            /** Options */
+            options: components["schemas"]["InspectOption"][];
+            /** Picked */
+            picked: boolean;
+            /** Slow */
+            slow: boolean;
+            /** Unavailable */
+            unavailable: string;
+            /**
+             * Use
+             * @enum {string}
+             */
+            use: "auto" | "on" | "off";
+            /** Why */
+            why: string;
+        };
+        /** InspectChoice */
+        InspectChoice: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** InspectDownload */
+        InspectDownload: {
+            /** Done */
+            done: number;
+            /** Error */
+            error: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "downloading" | "failed" | "done";
+            /** Total */
+            total: number;
+        };
+        /** InspectEngine */
+        InspectEngine: {
+            /** Error */
+            error: string | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /** InspectHardware */
+        InspectHardware: {
+            /** Gb */
+            gb: number;
+            /** Kind */
+            kind: string | null;
+            /** Name */
+            name: string;
+        };
+        /** InspectIn */
+        InspectIn: {
+            /** Checkers */
+            checkers: components["schemas"]["CheckerIn"][];
+            /**
+             * Front
+             * @default false
+             */
+            front?: boolean;
+            /** Image Ids */
+            image_ids: number[];
+            /**
+             * Rule
+             * @default any
+             */
+            rule?: string;
+        };
+        /** InspectInfo */
+        InspectInfo: {
+            /** Checkers */
+            checkers: components["schemas"]["InspectChecker"][];
+            engine: components["schemas"]["InspectEngine"];
+            hardware: components["schemas"]["InspectHardware"];
+            /** May Download */
+            may_download: boolean;
+            /** Root */
+            root: boolean;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "any" | "all";
+            /** Slow */
+            slow: boolean;
+        };
+        /** InspectModel */
+        InspectModel: {
+            download: components["schemas"]["InspectDownload"] | null;
+            /** Id */
+            id: string;
+            /** Installed */
+            installed: boolean;
+            /** Label */
+            label: string;
+            /** Licence */
+            licence: string;
+            /** Ok */
+            ok: boolean;
+            /** Page */
+            page: string;
+            /** Size */
+            size: number;
+            /** Slow */
+            slow: boolean;
+            /** Why */
+            why: string;
+        };
+        /** InspectOption */
+        InspectOption: {
+            /** Choices */
+            choices: components["schemas"]["InspectChoice"][];
+            /** Default */
+            default: string | number | boolean | null;
+            /** Hint */
+            hint: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "number" | "text" | "toggle";
+            /** Label */
+            label: string;
+            /** Max */
+            max: number | null;
+            /** Min */
+            min: number | null;
+            /** Step */
+            step: number | null;
+            /** Value */
+            value: string | number | boolean | null;
+        };
+        /** InspectResult */
+        InspectResult: {
+            /** Error */
+            error: string | null;
+            /** Exists */
+            exists: number;
+            /** Failed */
+            failed: number;
+            /** Not Sent */
+            not_sent: number;
+            /** Queued */
+            queued: number;
+            /** Reasons */
+            reasons: string[];
+            /** Sent */
+            sent: number;
+        };
+        /**
+         * Inspection
+         * @description What one checker found in the image (Inspect).
+         */
+        Inspection: {
+            /** At */
+            at: number | null;
+            /** Checker */
+            checker: string;
+            /** Flaws */
+            flaws: string[];
+            /** Label */
+            label: string;
+            /** Model */
+            model: string | null;
+            /** Said */
+            said: string;
+            /** Verdict */
+            verdict: string;
         };
         /** JobStarted */
         JobStarted: {
@@ -5546,6 +5817,31 @@ export interface components {
             path: string;
             /** To */
             to: string;
+        };
+        /** DownloadIn */
+        app__routes__explore__DownloadIn: {
+            /** Filename */
+            filename?: string | null;
+            /** Folder */
+            folder: string;
+            /** Url */
+            url: string;
+        };
+        /** DownloadIn */
+        app__routes__inspect__DownloadIn: {
+            /** Checker */
+            checker: string;
+            /** Model */
+            model: string;
+        };
+        /** DownloadIn */
+        app__routes__manager__DownloadIn: {
+            /** Filename */
+            filename?: string | null;
+            /** Folder */
+            folder: string;
+            /** Url */
+            url: string;
         };
         /** IdsIn */
         app__routes__queue__IdsIn: {
@@ -7217,7 +7513,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DownloadIn"];
+                "application/json": components["schemas"]["app__routes__explore__DownloadIn"];
             };
         };
         responses: {
@@ -7567,12 +7863,15 @@ export interface operations {
                 cfg?: string[];
                 seed?: string[];
                 dims?: string[];
+                checked?: string[];
+                flaws?: string[];
                 coll?: string[];
                 tag?: string[];
                 stars?: string[];
                 auto?: string[];
                 lstr?: string;
                 seeds?: string;
+                flaws_mode?: string;
                 tagmode?: string;
                 starsby?: string;
                 made?: string;
@@ -7801,12 +8100,15 @@ export interface operations {
                 cfg?: string[];
                 seed?: string[];
                 dims?: string[];
+                checked?: string[];
+                flaws?: string[];
                 coll?: string[];
                 tag?: string[];
                 stars?: string[];
                 auto?: string[];
                 lstr?: string;
                 seeds?: string;
+                flaws_mode?: string;
                 tagmode?: string;
                 starsby?: string;
                 made?: string;
@@ -7923,12 +8225,15 @@ export interface operations {
                 cfg?: string[];
                 seed?: string[];
                 dims?: string[];
+                checked?: string[];
+                flaws?: string[];
                 coll?: string[];
                 tag?: string[];
                 stars?: string[];
                 auto?: string[];
                 lstr?: string;
                 seeds?: string;
+                flaws_mode?: string;
                 tagmode?: string;
                 starsby?: string;
                 made?: string;
@@ -8042,12 +8347,15 @@ export interface operations {
                 cfg?: string[];
                 seed?: string[];
                 dims?: string[];
+                checked?: string[];
+                flaws?: string[];
                 coll?: string[];
                 tag?: string[];
                 stars?: string[];
                 auto?: string[];
                 lstr?: string;
                 seeds?: string;
+                flaws_mode?: string;
                 tagmode?: string;
                 starsby?: string;
                 made?: string;
@@ -8137,6 +8445,125 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     } | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    info_api_inspect_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectInfo"];
+                };
+            };
+        };
+    };
+    submit_api_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    defaults_api_inspect_defaults_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_inspect_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__inspect__DownloadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectDownload"];
                 };
             };
             /** @description Validation Error */
@@ -8410,7 +8837,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DownloadIn"];
+                "application/json": components["schemas"]["app__routes__manager__DownloadIn"];
             };
         };
         responses: {
@@ -9366,12 +9793,15 @@ export interface operations {
                 cfg?: string[];
                 seed?: string[];
                 dims?: string[];
+                checked?: string[];
+                flaws?: string[];
                 coll?: string[];
                 tag?: string[];
                 stars?: string[];
                 auto?: string[];
                 lstr?: string;
                 seeds?: string;
+                flaws_mode?: string;
                 tagmode?: string;
                 starsby?: string;
                 made?: string;

@@ -1,0 +1,14 @@
+"""What Inspect found (app/inspection): whether an image was checked and came out clean or flagged, and its flaws.
+Kept like values people give, per space, so a wrong flag can be corrected by hand. What each checker said is in the
+image's details (inspections), not here: it is read one image at a time, never listed."""
+from __future__ import annotations
+
+from .. import Module, Show
+from ..kit import attribute
+from ...inspection.flaws import FLAWS
+
+MODULE = Module("core_inspection", "Inspection", builtin=True, attributes=(
+    attribute("checked", "Checked", "choice", options={"choices": {"clean": "clean", "flagged": "flagged"}},
+              show=Show(sidebar=35, panel=True, axis=True)),
+    attribute("flaws", "Flaws", "choice", many=True, options={"choices": dict(FLAWS)}, show=Show(sidebar=36, panel=True, axis=True)),
+))

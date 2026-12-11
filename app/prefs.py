@@ -262,6 +262,15 @@ class Enhance(Page):
     upscale: Upscaling = section(Upscaling, "Upscale")
 
 
+class InspectEngine(Section):
+    slow: Bool = S(False, "Allow slow checkers", "bool", "too big for the GPU, or on a processor: minutes per image")
+
+
+class Inspect(Page):
+    model_config = page("Inspect", "inspect", "tools")
+    engine: InspectEngine = section(InspectEngine, "Engine")
+
+
 class AutoWhen(Section):
     mode: Literal["", "dry", "on"] = S("", "Mode", "choice", options=(("", "Off"), ("dry", "Dry run"), ("on", "On")))
     source: Literal["tasks", "all"] = S("tasks", "Images", "choice", options=(("tasks", "From New task"), ("all", "Every new image")))
@@ -362,6 +371,7 @@ class Prefs(BaseModel):
     new_task: NewTask = Field(default_factory=NewTask)
     enhance: Enhance = Field(default_factory=Enhance)
     auto: Auto = Field(default_factory=Auto)
+    inspect: Inspect = Field(default_factory=Inspect)
 
 
 def _walk():

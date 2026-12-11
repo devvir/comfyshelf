@@ -34,17 +34,32 @@ def tidy_after_a_stopped_job() -> None:
     import comfy.model_management
     import execution
 
-    run = execution.PromptExecutor.execute
+    def tidy(self) -> None:
+        if not getattr(self, "success", True):
+            gc.collect()
+            comfy.model_management.soft_empty_cache()
 
-    def execute(self, *args, **kwargs):
-        try:
-            return run(self, *args, **kwargs)
-        finally:
-            if not getattr(self, "success", True):
-                gc.collect()
-                comfy.model_management.soft_empty_cache()
+    P = execution.PromptExecutor
+    if hasattr(P, "execute_async"):  # every job goes through it (execute too), in the releases that have it
+        run_async = P.execute_async
 
-    execution.PromptExecutor.execute = execute
+        async def execute_async(self, *args, **kwargs):
+            try:
+                return await run_async(self, *args, **kwargs)
+            finally:
+                tidy(self)
+
+        P.execute_async = execute_async
+    else:
+        run = P.execute
+
+        def execute(self, *args, **kwargs):
+            try:
+                return run(self, *args, **kwargs)
+            finally:
+                tidy(self)
+
+        P.execute = execute
 
 
 try:

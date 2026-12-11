@@ -1,0 +1,303 @@
+"""Inspect's window and its jobs: what can run here and what each user picked last (info), the models' downloads,
+and one engine job per image with every chosen checker (submit). What the jobs found is read when they end
+(app/listeners/inspections.py)."""
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from collections import Counter
+from pathlib import Path
+
+from .. import comfy, db, engine_files, jobqueue, manager, prefs, users, workflow
+from ..generate import MAX_JOBS, GenError, _taken
+from . import ALL, BY_ID, Checker, Model
+from .fit import best, fit, hardware
+
+RULES = ("any", "all")
+USES = ("auto", "on", "off")
+
+
+# ---------------------------------------------------------------- each user's defaults
+def _key() -> str:
+    w = users.current()
+    return f"inspect.defaults@{w.user['id'] if w else 0}"
+
+
+def _clean_options(c: Checker, given: dict) -> dict:
+    """A checker's options as given, each checked against what it may be; what is wrong or missing: its default."""
+    out = {}
+    for o in c.options:
+        v = given.get(o.id, o.default) if isinstance(given, dict) else o.default
+        if o.kind == "number":
+            try:
+                v = float(v)
+                v = min(max(v, o.min if o.min is not None else v), o.max if o.max is not None else v)
+                v = int(v) if float(o.default or 0).is_integer() and float(v).is_integer() else v
+            except (TypeError, ValueError):
+                v = o.default
+        elif o.kind == "toggle":
+            v = bool(v)
+        elif o.kind == "choice":
+            v = v if v in [x for x, _ in o.choices] else o.default
+        else:
+            v = str(v or "").strip()[:4000] or o.default
+        out[o.id] = v
+    return out
+
+
+def defaults() -> dict:
+    """What the request's user set in Tools > Inspect: {rule, checkers: {id: {use, model, options}}}."""
+    r = db.connect().execute("SELECT value FROM settings WHERE key = ?", (_key(),)).fetchone()
+    try:
+        saved = json.loads(r["value"]) if r else {}
+    except ValueError:
+        saved = {}
+    got = saved.get("checkers") or {}
+    out = {"rule": saved.get("rule") if saved.get("rule") in RULES else "any", "checkers": {}}
+    for c in ALL:
+        mine = got.get(c.id) or {}
+        model = mine.get("model") if mine.get("model") in [m.id for m in c.models] else None
+        out["checkers"][c.id] = {"use": mine.get("use") if mine.get("use") in USES else "auto", "model": model,
+                                 "options": _clean_options(c, mine.get("options") or {})}
+    return out
+
+
+def save_defaults(given: dict) -> dict:
+    now = defaults()
+    if given.get("rule") in RULES:
+        now["rule"] = given["rule"]
+    for cid, g in (given.get("checkers") or {}).items():
+        c = BY_ID.get(cid)
+        if not c or not isinstance(g, dict):
+            continue
+        d = now["checkers"][cid]
+        if g.get("use") in USES:
+            d["use"] = g["use"]
+        if "model" in g:
+            d["model"] = g["model"] if g["model"] in [m.id for m in c.models] else None
+        if isinstance(g.get("options"), dict):
+            d["options"] = _clean_options(c, {**d["options"], **g["options"]})
+    c = db.connect()
+    db.set_setting(c, _key(), json.dumps(now))
+    c.commit()
+    return now
+
+
+# ---------------------------------------------------------------- the models
+def _root() -> Path:
+    return manager._models_root()
+
+
+def _dest(m: Model, name: str) -> Path:
+    return _root().joinpath(*m.folder.split("/"), *name.split("/"))
+
+
+def installed(m: Model) -> bool:
+    """Every file of the model in the models folder, at its size."""
+    return all(_dest(m, f.name).is_file() and (not f.size or _dest(m, f.name).stat().st_size == f.size) for f in m.files)
+
+
+def _downloads(m: Model) -> list:
+    return [d for d in manager.downloads.values()
+            if any(d.folder == "/".join([m.folder, *f.name.split("/")[:-1]]) and d.filename == f.name.split("/")[-1] for f in m.files)]
+
+
+def progress(m: Model) -> dict | None:
+    """The model's download, while one runs or after it failed: {done, total, state, error}."""
+    ds = _downloads(m)
+    if not ds:
+        return None
+    live = [d for d in ds if d.state in ("queued", "downloading")]
+    failed = next((d for d in ds if d.state == "failed"), None)
+    state = "downloading" if live else "failed" if failed else "done"
+    return {"done": sum(d.done for d in ds), "total": m.size, "state": state, "error": failed.error if failed and not live else None}
+
+
+def download(cid: str, mid: str) -> dict:
+    """Start downloading the files the model lacks (each one a download in the downloads list)."""
+    c = BY_ID.get(cid)
+    m = next((x for x in (c.models if c else ()) if x.id == mid), None)
+    if not m:
+        raise GenError("There is no such model.")
+    busy = {(d.folder, d.filename) for d in _downloads(m) if d.state in ("queued", "downloading")}
+    for f in m.files:
+        dest = _dest(m, f.name)
+        folder = "/".join([m.folder, *f.name.split("/")[:-1]])
+        name = f.name.split("/")[-1]
+        if (dest.is_file() and (not f.size or dest.stat().st_size == f.size)) or (folder, name) in busy:
+            continue
+        if dest.is_file():  # a file of another size: a version that is not this one
+            dest.unlink()
+        manager.start_download(f.url, folder, name)
+    return progress(m) or {"done": m.size, "total": m.size, "state": "done", "error": None}
+
+
+# ---------------------------------------------------------------- the window
+def _slow_ok() -> bool:
+    return bool(prefs.get("inspect.engine.slow"))
+
+
+def info(client: comfy.Client) -> dict:
+    """What the window and Tools > Inspect show: the engine's hardware, each checker with its models (whether each
+    runs here, why not, whether it is downloaded) and options, and which are picked: the user's defaults, Auto
+    being the best for this hardware."""
+    hw, slow = hardware(client), _slow_ok()
+    mine = defaults()
+    picks = best(hw, slow)
+    try:
+        lacking = {n for c in ALL for n in c.nodes if client.node(n, 0) is None}
+        engine = {"ok": True, "error": None}
+    except comfy.ComfyError as e:
+        lacking, engine = set(), {"ok": False, "error": str(e)}
+    out = []
+    for c in ALL:
+        d = mine["checkers"][c.id]
+        model = d["model"] or picks.get(c.id) or (c.models[0].id if c.models else None)
+        models = [{"id": m.id, "label": m.label, "size": m.size, "page": m.page, "licence": m.licence, "installed": installed(m),
+                   "download": progress(m), **{k: v for k, v in fit(c, m, hw, slow).items() if k != "device"}} for m in c.models]
+        f = fit(c, next((m for m in c.models if m.id == model), None), hw, slow)
+        use = d["use"]
+        picked = f["ok"] and (use == "on" or (use == "auto" and c.id in picks))
+        out.append({"id": c.id, "label": c.label, "finds": c.finds, "family": c.family, "lost": c.lost, "unavailable": c.unavailable,
+                    "ok": f["ok"], "slow": f["slow"], "why": f["why"], "use": use, "picked": picked, "model": model, "models": models,
+                    "options": [{"id": o.id, "label": o.label, "kind": o.kind, "default": o.default, "value": d["options"][o.id],
+                                 "choices": [{"value": v, "label": lab} for v, lab in o.choices], "min": o.min, "max": o.max, "step": o.step,
+                                 "hint": o.hint} for o in c.options if not (o.id == "model")],
+                    "gates": c.gates, "engine_lacks": sorted(n for n in c.nodes if n in lacking)})
+    w = users.current()
+    return {"hardware": hw, "slow": slow, "root": w is None or w.root, "may_download": users.may_download(),
+            "engine": engine, "rule": mine["rule"], "checkers": out}
+
+
+# ---------------------------------------------------------------- the jobs
+def plan(req: dict, client: comfy.Client) -> tuple[list[dict], str]:
+    """The checkers asked for, each checked: [{checker, model, options, device}], and the rule. A checker that cannot
+    run here, a model not downloaded, or an engine without the nodes: a GenError saying so."""
+    hw, slow = hardware(client), _slow_ok()
+    asked = [x for x in req.get("checkers") or [] if isinstance(x, dict)]
+    if not asked:
+        raise GenError("Pick at least one checker.")
+    out, seen = [], set()
+    for x in asked:
+        c = BY_ID.get(x.get("id"))
+        if not c or c.id in seen:
+            continue
+        seen.add(c.id)
+        m = next((m for m in c.models if m.id == x.get("model")), c.models[0] if c.models else None)
+        f = fit(c, m, hw, slow)
+        if not f["ok"]:
+            raise GenError(f"{c.label} cannot run here. {f['why']}")
+        if m and not installed(m):
+            raise GenError(f"{c.label} needs {m.label}, which is not downloaded yet.")
+        missing = [n for n in c.nodes if client.node(n, 0) is None]
+        if missing:
+            raise GenError("The engine is older than ComfyShelf and lacks the checkers. Run ./shelf up to rebuild it.")
+        opts = _clean_options(c, x.get("options") or {})
+        if c.models and len(c.models) > 1:
+            opts["model"] = m.id
+        out.append({"checker": c, "model": m, "options": opts, "device": f["device"]})
+    if not out:
+        raise GenError("Pick at least one checker.")
+    rule = req.get("rule") if req.get("rule") in RULES else "any"
+    return out, rule
+
+
+def build(plan_: list[dict], image: str, prompt: str) -> tuple[dict, dict]:
+    """One image's job: the image, a counts node when a checker is to skip images without people (or counts was
+    asked for), and each checker's nodes. (graph, {output node id: {checker, model, options}})."""
+    g = {"image": {"class_type": "LoadImage", "inputs": {"image": image}}}
+    img = ["image", 0]
+    outs: dict = {}
+    counts = next((p for p in plan_ if p["checker"].id == "counts"), None)
+    gate_wanted = any(p["checker"].gates and p["options"].get("people_only") for p in plan_)
+    gate = None
+    if counts or gate_wanted:
+        cnt = counts or {"checker": BY_ID["counts"], "model": BY_ID["counts"].models[0], "options": {}, "device": "cpu"}
+        if not installed(cnt["model"]):
+            raise GenError("Only images with people needs the people detector of Counts, which is not downloaded yet.")
+        key = cnt["checker"].build(g, "counts", img, cnt["model"].folder, cnt["options"], cnt["device"], None, prompt)
+        gate = [key, 0]
+        if counts:
+            outs[key] = {"checker": "counts", "model": cnt["model"].id, "options": cnt["options"]}
+    for p in plan_:
+        c = p["checker"]
+        if c.id == "counts":
+            continue
+        key = c.build(g, f"check-{c.id}", img, p["model"].folder if p["model"] else "", p["options"], p["device"],
+                      gate if c.gates and p["options"].get("people_only") else None, prompt)
+        outs[key] = {"checker": c.id, "model": p["model"].id if p["model"] else None, "options": p["options"]}
+    return g, outs
+
+
+def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
+    """Queue one job per image with every checker asked for. Images whose same job is done or queued are skipped.
+    {sent, exists, queued, failed, reasons, error, not_sent}"""
+    if not ids:
+        raise GenError("No images are selected.")
+    if len(ids) > MAX_JOBS:
+        raise GenError(f"At most {MAX_JOBS} images can be used at once. {len(ids)} are selected.")
+    p, rule = plan(req, client)
+    out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "error": None, "not_sent": 0}
+    reasons: Counter = Counter()
+    jobs, seen = [], set()
+    P = users.profile_id()
+    for iid in ids:
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND profile = {P}", (iid,)).fetchone()
+        try:
+            if not r:
+                raise GenError("The image was not found.")
+            path = Path(r["path"])
+            if not path.exists():
+                raise GenError("The image file was not found. Rescan the library.")
+            name = f"shelf-{r['sha256'][:16]}{path.suffix.lower() or '.png'}"
+            graph, outs = build(p, name, r["positive"] or "")
+        except GenError as e:
+            out["failed"] += 1
+            reasons[str(e)] += 1
+            continue
+        sig = workflow.signature(graph)
+        done, queued = _taken(c, [sig])
+        if sig in done or sig in queued or sig in seen:
+            out["exists" if sig in done else "queued"] += 1
+            continue
+        seen.add(sig)
+        jobs.append((r, path, name, graph, outs))
+    out["reasons"] = [f"{n} × {why}" if n > 1 else why for why, n in reasons.most_common(4)]
+    front, batch = bool(req.get("front")), uuid.uuid4().hex
+    for r, path, name, graph, outs in (reversed(jobs) if front else jobs):
+        try:
+            uploaded = client.upload_image(path, name)
+            engine_files.record(c, "input", [uploaded], P)
+            graph["image"]["inputs"]["image"] = uploaded
+        except comfy.ComfyError as e:
+            out["error"] = str(e)
+            break
+        sub = (workflow.signature(graph), r["id"], None, time.time(), "inspect", batch, None, P)
+        job = (r["sha256"], P, json.dumps(outs), rule)
+
+        def also(pid, sub=sub, job=job):
+            c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,?,?,?,?)", (pid, *sub))
+            c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule) VALUES (?,?,?,?,?)", (pid, *job))
+        jobqueue.add(c, graph, front=front, also=also)
+        out["sent"] += 1
+    out["not_sent"] = len(jobs) - out["sent"]
+    return out
+
+
+def finished(c, pid: str, outputs: dict) -> list[int] | None:
+    """A job ended with these outputs: what each checker found, kept, and shown on the image. The ids of the
+    space's images with that content, or None when the job was not Inspect's."""
+    j = c.execute("SELECT * FROM inspect_jobs WHERE prompt_id = ?", (pid,)).fetchone()
+    if not j:
+        return None
+    from .store import save, show
+    for node, what in json.loads(j["checkers"]).items():
+        checker = BY_ID.get(what["checker"])
+        answers = (outputs.get(node) or {}).get("inspection") or []
+        if not checker or not answers:
+            continue
+        save(c, j["sha256"], j["profile"], checker.id, what.get("model"), checker.read(answers[0], what.get("options") or {}))
+    show(c, j["sha256"], j["profile"], j["rule"])
+    c.execute("DELETE FROM inspect_jobs WHERE prompt_id = ?", (pid,))
+    return [r[0] for r in c.execute("SELECT id FROM images WHERE sha256 = ? AND profile = ?", (j["sha256"], j["profile"]))]

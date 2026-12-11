@@ -1,0 +1,67 @@
+"""Inspect: which checkers can run here, each user's defaults, the checkers' models, and queueing the jobs
+(app/inspection)."""
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from .. import comfy, context, db, may, schemas as S, users
+from ..generate import GenError
+from ..inspection import jobs
+
+router = APIRouter(dependencies=[may.anyone])
+
+
+class CheckerIn(BaseModel):
+    id: str
+    model: str | None = None
+    options: dict = {}
+
+
+class InspectIn(BaseModel):
+    image_ids: list[int]
+    checkers: list[CheckerIn]
+    rule: str = "any"
+    front: bool = False
+
+
+class DefaultsIn(BaseModel):
+    rule: str | None = None
+    checkers: dict[str, dict] = {}
+
+
+class DownloadIn(BaseModel):
+    checker: str
+    model: str
+
+
+@router.get("/api/inspect", response_model=S.InspectInfo)
+def info():
+    return jobs.info(context.comfy_client)
+
+
+@router.put("/api/inspect/defaults", response_model=S.InspectInfo, dependencies=[may.member])
+def defaults(body: DefaultsIn):
+    jobs.save_defaults(body.model_dump())
+    return jobs.info(context.comfy_client)
+
+
+@router.post("/api/inspect/download", response_model=S.InspectDownload, dependencies=[may.member])
+def download(body: DownloadIn):
+    if not users.may_download():
+        raise HTTPException(403, "You are not allowed to download models.")
+    try:
+        return jobs.download(body.checker, body.model)
+    except GenError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@router.post("/api/inspect", response_model=S.InspectResult, dependencies=[may.adds])
+def submit(body: InspectIn):
+    c = db.connect()
+    try:
+        return jobs.submit(c, body.image_ids, body.model_dump(exclude={"image_ids"}), context.comfy_client)
+    except GenError as e:
+        raise HTTPException(400, str(e)) from None
+    except comfy.ComfyError as e:
+        raise HTTPException(502, str(e)) from None
