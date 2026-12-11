@@ -363,50 +363,90 @@ def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None] | None:
     return "done", None
 
 
+_ticking = threading.Lock()  # one tick at a time; a tick asked for while one runs is that one
+
+
 def tick(c, client: comfy.Client) -> None:
     """Settle the running job if the engine finished it (or lost it: a restart puts it back first in line), then
     hand the engine the next one when nothing runs and the queue isn't paused. Called every half second and
-    whenever the queue is read."""
+    whenever the queue is read.
+
+    The engine is asked without holding the queue's lock (_lock): an engine that takes connections and never
+    answers holds up this tick, not a New task, a cancel or the Queue tab. What the answers lead to is written
+    under the lock, after checking the job is still where it was."""
+    if not _ticking.acquire(blocking=False):
+        return
+    try:
+        _tick(c, client)
+    finally:
+        _ticking.release()
+
+
+def _tick(c, client: comfy.Client) -> None:
     with _lock:
         run = running(c)
-        if run:
-            try:
-                # The engine's queue first, then its history: ComfyUI writes a job's history before taking it off its
-                # queue, so a job on neither, after these two questions in this order, was lost (a restart). Asked
-                # the other way round, a job finishing between the two looked lost, and ran a second time.
-                engine_running, engine_pending = client.queue()
-                queued = run["id"] in engine_running or run["id"] in engine_pending
-                ended = _ended(client, run["id"])
-                if ended:
-                    _finish(c, run["id"], *ended)
-                    c.commit()
-                    run = None
-                elif not queued:  # the engine forgot it: restarted. Back first in line
-                    c.execute("UPDATE queue SET state='waiting', position=? WHERE id=?", (_top(c), run["id"]))
-                    c.commit()
-                    run = None
-                else:
-                    return
-            except comfy.ComfyError:
-                return  # the engine isn't answering: nothing to settle, nothing to hand it
+    if run:
+        try:
+            # The engine's queue first, then its history: ComfyUI writes a job's history before taking it off its
+            # queue, so a job on neither, after these two questions in this order, was lost (a restart). Asked
+            # the other way round, a job finishing between the two looked lost, and ran a second time.
+            engine_running, engine_pending = client.queue()
+            queued = run["id"] in engine_running or run["id"] in engine_pending
+            ended = _ended(client, run["id"])
+        except comfy.ComfyError:
+            return  # the engine isn't answering: nothing to settle, nothing to hand it
+        with _lock:
+            if not c.execute("SELECT 1 FROM queue WHERE id = ? AND state = 'running'", (run["id"],)).fetchone():
+                return  # settled meanwhile (cancelled, stopped): the next tick goes on from there
+            if ended:
+                _finish(c, run["id"], *ended)
+                c.commit()
+            elif not queued:  # the engine forgot it: restarted. Back first in line
+                c.execute("UPDATE queue SET state='waiting', position=? WHERE id=?", (_top(c), run["id"]))
+                c.commit()
+            else:
+                return
+    with _lock:
         if paused(c):
             return
         nxt = next_waiting(c)
-        if not nxt:
+    if not nxt:
+        return
+    try:
+        engine_running, engine_pending = client.queue()
+        if nxt["id"] in engine_running or nxt["id"] in engine_pending:
+            _started(c, nxt)  # sent before, the answer lost (a timeout): the engine has it, so it is not sent again
             return
+        if engine_running:
+            return  # it still runs something (just handed, or interrupted and not yet done)
+        if client.history(nxt["id"]) is not None:  # sent before and already over: settled on the next tick
+            _started(c, nxt)
+            return
+        client.queue_prompt(json.loads(nxt["graph"]), prompt_id=nxt["id"], extra=json.loads(nxt["extra"] or "{}"))
+    except comfy.ComfyError as e:
+        if e.starting or "not reachable" in str(e):
+            return  # later (a timeout too: whether the engine took it is asked before sending again)
+        with _lock:
+            if c.execute("SELECT 1 FROM queue WHERE id = ? AND state = 'waiting'", (nxt["id"],)).fetchone():
+                _finish(c, nxt["id"], "failed", str(e))  # the engine refused it (a node it lacks, a bad value)
+                c.commit()
+        return
+    if not _started(c, nxt):  # cancelled while it was being sent: the engine lets go of it
         try:
-            if client.queue()[0]:  # it still runs something (just handed, or interrupted and not yet done)
-                return
-            client.queue_prompt(json.loads(nxt["graph"]), prompt_id=nxt["id"], extra=json.loads(nxt["extra"] or "{}"))
-        except comfy.ComfyError as e:
-            if e.starting or "not reachable" in str(e):
-                return  # later
-            _finish(c, nxt["id"], "failed", str(e))  # the engine refused it (a node it lacks, a bad value)
-            c.commit()
-            return
-        c.execute("UPDATE queue SET state='running', started_at=? WHERE id=?", (time.time(), nxt["id"]))
+            client.interrupt(nxt["id"])
+            client._req("POST", "/queue", {"delete": [nxt["id"]]})
+        except comfy.ComfyError:
+            pass
+
+
+def _started(c, nxt) -> bool:
+    """The job handed to the engine is running; False when it is no longer waiting (cancelled meanwhile)."""
+    with _lock:
+        n = c.execute("UPDATE queue SET state='running', started_at=? WHERE id=? AND state='waiting'", (time.time(), nxt["id"])).rowcount
         c.commit()
+    if n:
         events.emit("job.started", nxt["profile"], id=nxt["id"])
+    return bool(n)
 
 
 # ---------------------------------------------------------------- what the Queue tab does
@@ -472,13 +512,19 @@ def cancel(c, client: comfy.Client, ids: list[str]) -> dict:
 
 
 def stop(c, client: comfy.Client) -> dict:
-    """Pause the queue now: the running job is interrupted and put back first in line, so nothing is lost."""
-    with _lock:
-        set_paused(c, True)
-        run = running(c)
+    """Pause the queue now: the running job is interrupted and put back first in line, so nothing is lost. No tick
+    runs meanwhile (it would read the interruption as the job's end); the queue's lock is held only to write, so New
+    task and the Queue tab do not wait on the engine."""
+    with _ticking:
+        with _lock:
+            set_paused(c, True)
+            run = running(c)
         if not run:
             return {"stopped": None, "requeued": None}
-        client.interrupt(run["id"])
+        try:
+            client.interrupt(run["id"])
+        except comfy.ComfyError:
+            pass
         for _ in range(100):  # until the engine has let go of it (its history gets an interrupted entry)
             time.sleep(0.05)
             try:
@@ -491,8 +537,9 @@ def stop(c, client: comfy.Client) -> dict:
         except comfy.ComfyError:
             pass
         client.forget()
-        c.execute("UPDATE queue SET state='waiting', position=?, started_at=NULL WHERE id=?", (_top(c), run["id"]))
-        c.commit()
+        with _lock:
+            c.execute("UPDATE queue SET state='waiting', position=?, started_at=NULL WHERE id=? AND state='running'", (_top(c), run["id"]))
+            c.commit()
     return {"stopped": run["id"], "requeued": run["id"]}
 
 

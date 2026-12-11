@@ -400,3 +400,53 @@ def test_a_running_canvas_job_changed_in_the_attributes_window_gives_its_image_t
     assert storage.image_values(c, "collection", 0, "sha-9") in (None, [])  # nothing of its own: it has its prompt's
     assert labels.prompt_collection(c, 0, h) == "Beta"
     assert labels.given_now(c, f, "another-signature", 0) == (False, None)  # not a job of ours: the file says
+
+
+def test_a_job_the_engine_took_while_the_answer_was_lost_is_not_sent_again(env, monkeypatch):
+    """POST /prompt timed out after the engine took the job: the next tick finds it in the engine and counts it as
+    running, instead of sending it a second time."""
+    c, fc, client = env
+    jobqueue.set_paused(c, False)
+    sent: list = []
+    real = client.queue_prompt
+
+    def lost(*a, **k):
+        sent.append(k.get("prompt_id"))
+        real(*a, **k)
+        raise comfy.ComfyError("ComfyUI not reachable: timed out")  # as a timeout reads
+    monkeypatch.setattr(client, "queue_prompt", lost)
+    fc.paused = True  # the engine holds it: still in its queue at the next tick
+    pid = jobqueue.add(c, graph(1))
+    tick(c, client)
+    assert c.execute("SELECT state FROM queue WHERE id=?", (pid,)).fetchone()[0] == "waiting"
+    tick(c, client)
+    assert c.execute("SELECT state FROM queue WHERE id=?", (pid,)).fetchone()[0] == "running" and sent == [pid]
+    fc.paused = False
+    wait_done(c, client, 1)
+    assert sent == [pid] and c.execute("SELECT state FROM queue WHERE id=?", (pid,)).fetchone()[0] == "done"
+
+
+def test_an_engine_that_does_not_answer_holds_up_the_tick_not_new_jobs(env, monkeypatch):
+    """The engine takes connections and never answers: a tick waits on it, while adding a job, cancelling one and
+    reading the queue go on at once."""
+    import threading
+    c, fc, client = env
+    jobqueue.set_paused(c, False)
+    hang = threading.Event()
+
+    def stuck(*a, **k):
+        hang.wait(5)
+        raise comfy.ComfyError("ComfyUI not reachable: timed out")
+    monkeypatch.setattr(client, "queue", stuck)
+    t = threading.Thread(target=lambda: jobqueue.tick(db.connect(), client))
+    t.start()
+    time.sleep(0.2)  # the tick is waiting on the engine now
+    try:
+        t0 = time.time()
+        pid = jobqueue.add(c, graph(2))
+        jobqueue.cancel(c, client, [pid])
+        jobqueue.tick(c, client)  # a second tick meanwhile: none (the one running is it)
+        assert time.time() - t0 < 1
+    finally:
+        hang.set()
+        t.join()
