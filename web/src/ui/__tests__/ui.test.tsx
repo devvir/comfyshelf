@@ -96,6 +96,28 @@ describe('NumberField', () => {
     await act(() => new Promise(r => setTimeout(r, 10)));  // the input library handles focus a tick later
     expect([el.selectionStart, el.selectionEnd]).toEqual([0, el.value.length]);
   });
+  it('stays empty while emptied, so a number typed after a cut replaces it; the view hears the empty field on leaving', async () => {
+    const { useState } = await import('react');
+    const heard: (number | string)[] = [];
+    function Size() {  // a view that turns anything but a number into 0, as a careless one would
+      const [w, setW] = useState(1216);
+      return <NumberField kind="size" value={w} aria-label="w" onChange={v => { heard.push(v); setW(Number(v) || 0); }} />;
+    }
+    const el = render(<Size />).querySelector('input')!;
+    const type = (text: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, text);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => el.focus());
+    type('');
+    expect(el.value).toBe('');
+    type('832');
+    expect(el.value).toBe('832');
+    expect(heard).toEqual([832]);
+    type('');
+    act(() => el.blur());
+    expect(heard).toEqual([832, '']);
+  });
 });
 
 describe('API types', () => {

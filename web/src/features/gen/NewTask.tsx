@@ -311,7 +311,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
             const mine = !batch || touched.current.has('size'), shownSize = mine ? form.size : common?.size ?? null;
             const put = (i: 0 | 1, v: unknown) => {
               const start = mine ? form.size : (common?.size as [number, number] | null) ?? [0, 0];
-              touch('size'); setF(f => { const s: [number, number] = [start[0], start[1]]; s[i] = Number(v) || 0; return { ...f, size: s }; });
+              touch('size'); setF(f => { const s: [number, number] = [start[0], start[1]]; s[i] = Number(v) || start[i]; return { ...f, size: s }; });
             };
             return <FormRow label="Size"><Group gap={6} wrap="nowrap" title={shownSize ? undefined : VARIES_TIP}>
               <NumberField kind="size" w={110} value={shownSize?.[0] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Width" onChange={v => put(0, v)} /> ×
