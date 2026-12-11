@@ -2,6 +2,8 @@
 .flow { position: absolute; inset: 0; }
 .flow :global(.react-flow) { --xy-background-color: transparent; }
 .flow :global(.react-flow__node) { font-size: 12px; }
+/* a newly opened workflow, until its view fits it (Flow.tsx): React Flow shows each node once measured, so !important */
+.fitting :global(.react-flow__viewport), .fitting :global(.react-flow__node) { visibility: hidden !important; }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; }
 .empty > * { pointer-events: auto; }
 

@@ -1,7 +1,7 @@
 // The canvas itself: the workflow as nodes and links, and everything done to them with the mouse.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Background, ControlButton, Controls, MiniMap, ReactFlow, SelectionMode, applyNodeChanges, useReactFlow, useStore,
+  Background, ControlButton, Controls, MiniMap, ReactFlow, SelectionMode, applyNodeChanges, useNodesInitialized, useReactFlow, useStore, useStoreApi,
   type Connection, type Edge, type EdgeChange, type FinalConnectionState, type Node, type NodeChange, type OnConnectEnd } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useCanvasNodes } from '../../api/queries';
@@ -98,8 +98,25 @@ export function Flow() {
   const inField = (el: EventTarget | null) => el instanceof HTMLElement && (el.matches('input, textarea, select') || el.isContentEditable);
   const wrap = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { setNodes(prev => build(wf, picked, prev)); }, [wf, picked]);
-  useEffect(() => { const t = setTimeout(() => rf.fitView({ padding: 0.1 }), 60); return () => clearTimeout(t); }, [opened, rf]);
+  // a newly opened workflow is built anew (no size kept from the nodes of the workflow shown before), and hidden
+  // until React Flow has measured every one of its nodes and the view fits them: the nodes never show where they
+  // were and then jump
+  const opening = useRef(-1);
+  const [fitting, setFitting] = useState(false);
+  useEffect(() => {
+    if (opening.current === opened) { setNodes(prev => build(wf, picked, prev)); return; }
+    opening.current = opened;
+    const fresh = build(wf, picked, []);
+    setNodes(fresh);
+    setFitting(fresh.length > 0);
+  }, [wf, picked, opened]);
+  const flowStore = useStoreApi(), measured = useNodesInitialized();
+  useEffect(() => {
+    if (!fitting || !flowStore.getState().nodesInitialized) return;  // the store's own: the nodes it holds now, all measured
+    let live = true;
+    void rf.fitView({ padding: 0.1 }).then(() => { if (live) setFitting(false); });
+    return () => { live = false; };
+  }, [fitting, measured, rf, flowStore]);
   useEffect(() => {
     live.view = { zoom: by => void (by > 0 ? rf.zoomIn({ duration: 120 }) : rf.zoomOut({ duration: 120 })),
       fit: () => { const picked = canvas().picked.map(id => ({ id: String(id) })); void rf.fitView({ padding: 0.15, duration: 150, ...(picked.length ? { nodes: picked } : {}) }); } };
@@ -262,7 +279,7 @@ export function Flow() {
   };
 
   const look = useCanvas(c => c.view), hand = look.hand;
-  return <div ref={wrap} className={`${s.flow} ${linking ? s.linking : ''} ${look.links ? '' : s.noLinks}`} onDragOver={e => e.preventDefault()} onDrop={onDrop} onAuxClick={onAuxClick}
+  return <div ref={wrap} className={`${s.flow} ${linking ? s.linking : ''} ${look.links ? '' : s.noLinks} ${fitting ? s.fitting : ''}`} onDragOver={e => e.preventDefault()} onDrop={onDrop} onAuxClick={onAuxClick}
     onFocus={e => setTyping(inField(e.target))} onBlur={e => setTyping(inField(e.relatedTarget))}
     onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); live.pointer = [p.x, p.y]; }}
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
