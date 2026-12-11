@@ -2,6 +2,7 @@
 // which window is open.
 import { create } from 'zustand';
 import type { Card } from '../api/types';
+import type { Pin } from '../lib/stack';
 import { overlayOpen } from '../ui/organisms/overlay';
 
 export type DetailTarget = { kind: 'image'; id: number } | { kind: 'task'; id: string } | null;
@@ -19,7 +20,7 @@ interface Session {
   anchor: number | null;     // where a Shift+click or Shift+arrow range starts (card index)
   current: number | null;    // the outlined card (id): arrows move it, the side panel shows it
   detail: DetailTarget;
-  stack: number[] | null;    // the stack pinned over the gallery (its cards by id, in its order): the gallery's cards for now; Esc unpins
+  stack: Pin | null;         // the stack pinned over the gallery (lib/stack.ts): its cards are the gallery's for now; Esc unpins
   stackZoom: number | null;  // the pinned stack's card width, once changed (else the gallery's, scaled up)
   gen: GenSource | null;
   enhance: EnhanceRequest | null;

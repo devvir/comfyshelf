@@ -460,6 +460,48 @@ test('variations stack into one card: stacked by CFG, a preview on a hold, pinne
   await expect(stacks.first()).toBeVisible();
 });
 
+test('a pinned stack takes in its images generated since, and the one being made', async ({ page, request }) => {
+  test.setTimeout(60_000);
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...(q.running ? [q.running.id] : []), ...q.ids]; };
+  await request.post('/api/queue/cancel', { data: { ids: await all() } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
+  await request.post('/api/test/engine?paused=false&seconds=0.2');
+  await expect.poll(async () => (await all()).length, { timeout: 20_000 }).toBe(0);
+  await request.post('/api/test/unmake');
+  const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
+  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
+  await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
+  await page.getByRole('menuitemcheckbox', { name: /^dim/i }).click();  // the stand-in engine's images are smaller than the latent
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();
+  await page.mouse.move(2, 2);
+  const stacks = page.locator('button[title*=" variations: "]'), panel = page.locator('[data-stack-panel]');
+  await expect(stacks.first()).toBeVisible();
+  const top = stacks.first().locator('..').locator('[data-i]').first();  // the newest image's stack
+  await top.click();
+  await expect(panel).toHaveAttribute('data-pinned', /./);
+  const n = await panel.locator('[data-i]').count();
+  const thumb = await panel.locator('[data-i] img').first().getAttribute('src');  // one of its images, to generate again
+  const listed = (await (await request.get('/api/images', { params: { limit: 200, meta: 'with' } })).json()).items as { id: number; seed: number; cfg: number; thumb: string }[];
+  const it = listed.find(x => x.thumb === thumb)!;
+  try {
+    await request.post('/api/test/engine?paused=false&seconds=4');
+    const sent = await (await request.post('/api/gen/submit', {  // the same picture at another CFG: a new layer of this stack
+      data: { image_id: it.id, seed_mode: 'list', seed_spec: String(it.seed), settings: { cfg: it.cfg + 0.5 } } })).json();
+    expect(sent.sent).toBe(1);
+    await expect(panel.locator('[data-making]')).toHaveCount(1, { timeout: 15_000 });  // being made: in the stack already
+    await expect(panel.locator('[data-i]')).toHaveCount(n + 1);
+    await expect(panel.locator('[data-making]')).toHaveCount(0, { timeout: 20_000 });  // done: the image itself, still there
+    await expect(panel.locator('[data-i]')).toHaveCount(n + 1);
+    await expect(panel).toHaveAttribute('data-pinned', /./);
+  } finally {
+    await page.keyboard.press('Escape');
+    await request.post('/api/test/engine?paused=true');
+    await request.post('/api/queue/cancel', { data: { ids: await all() } });
+    await expect.poll(async () => { await request.post('/api/test/unmake'); return total(); }, { timeout: 15_000 }).toBe(before);
+  }
+});
+
 test('in the Matrix, a field put on the grid (X or Y) leaves Stack by', async ({ page }) => {
   await page.locator('label', { hasText: /^Matrix$/ }).click();
   await page.getByRole('button', { name: 'none ▾' }).last().click();  // Stack by

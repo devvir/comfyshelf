@@ -7,14 +7,18 @@ import type { Card, NavPrompt } from '../../api/types';
 import { filterQuery, focusOn, useUi } from '../../store/ui';
 import { useLiveFrame } from '../preview/LivePreview';
 import { session, useSession } from '../../store/session';
+import { inPin, type Pin } from '../../lib/stack';
 
 export const pageSize = (mode: string) => mode === 'compare' ? 1000 : 200;
 /** The page shown, and its images (for the keys, menus and the side panel). */
 export const useGalleryPage = create<{ page: number; pages: number; items: Card[]; nav: NavPrompt[]; total: number }>(() => ({ page: 0, pages: 1, items: [], nav: [], total: 0 }));
 /** The cards the keys, clicks and menus act on: the page's, or the pinned stack's while one is pinned (StackPanel). */
-export const galleryItems = () => inStack(useGalleryPage.getState().items, session().stack);
-export const useGalleryItems = () => { const items = useGalleryPage(p => p.items), stack = useSession(x => x.stack); return useMemo(() => inStack(items, stack), [items, stack]); };
-const inStack = (items: Card[], stack: number[] | null) => stack ? stack.map(id => items.find(it => it.id === id)).filter((it): it is Card => !!it) : items;
+export const galleryItems = () => inStack(useGalleryPage.getState().items, session().stack, useUi.getState().z);
+export const useGalleryItems = () => {
+  const items = useGalleryPage(p => p.items), stack = useSession(x => x.stack), z = useUi(u => u.z);
+  return useMemo(() => inStack(items, stack, z), [items, stack, z]);
+};
+const inStack = (items: Card[], stack: Pin | null, z: string[]) => stack ? inPin(items, z, stack) : items;
 
 export function useGallery() {
   const u = useUi();

@@ -17,7 +17,7 @@ import { Toolbar, Pager } from './Toolbar';
 import { Button, SelectionBar, dragGhost, usePhone } from '../../ui';
 import { destroyImages } from '../../app/destroy';
 import { cardMenu, clickCard, deleteImages, doubleClickCard, newTask, restoreImages, selectAll, setFilters } from './actions';
-import { galleryItems, useGallery, useGalleryItems } from './useGallery';
+import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
 import s from './GalleryView.module.css';
@@ -78,9 +78,11 @@ function Pinned({ view }: { view: React.RefObject<HTMLDivElement | null> }) {
     window.addEventListener('resize', place);
     return () => { ro.disconnect(); window.removeEventListener('resize', place); };
   }, [view]);
-  const st = stacks(cards, z)[0];
-  if (!st || !box) return null;
+  const pin = useSession(x => x.stack), all = useGalleryPage(p => p.items);
+  const st = pin ? stacks(cards, z, pin.except)[0] : undefined;
   const unpin = () => useSession.getState().set({ stack: null });
+  useEffect(() => { if (!st && all.length) unpin(); }, [st, all.length]);  // nothing of it left here (Z changed, its images deleted)
+  if (!st || !box) return null;
   const draw = (it: CardT, tag?: string) => <Card key={it.id} it={it} i={cards.indexOf(it)} current={it.id === current} picked={picked.has(it.id)} tag={tag} />;
   return <>
     <div className={s.backdrop} style={{ left: box.left, top: box.top, width: box.width, height: box.height }} onClick={unpin} />

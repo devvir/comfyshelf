@@ -39,3 +39,17 @@ export function atLayer(st: Stack, layers: string[], layer: string): { card: Car
   for (let i = k + 1; i < layers.length; i++) if (has.has(layers[i])) return { card: has.get(layers[i])!, where: 'above' };
   return null;
 }
+
+/** A stack pinned over the gallery, by what puts an image in it rather than by its cards: an image generated (or
+ *  being generated) after it was pinned joins it. key: its stack's (stacks(), with except); within: the fields that
+ *  placed it (a group's field, the Matrix's axes), at: their values there. */
+export interface Pin { key: string; except: string[]; within: (string | string[])[]; at: string[] }
+
+export const pinOf = (st: Stack, except: string[] = [], within: (string | string[])[] = []): Pin =>
+  ({ key: st.key, except, within, at: within.map(f => valueOf(st.cards[0], f)) });
+
+/** The pinned stack's cards among these items, in Z order; none when it has none here. */
+export function inPin(items: Card[], z: string[], pin: Pin): Card[] {
+  const here = pin.within.length ? items.filter(it => pin.within.every((f, i) => valueOf(it, f) === pin.at[i])) : items;
+  return stacks(here, z, pin.except).find(st => st.key === pin.key)?.cards ?? [];
+}

@@ -7,7 +7,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Card as CardT } from '../../api/types';
-import { atLayer, type Stack as StackT } from '../../lib/stack';
+import { atLayer, pinOf, type Stack as StackT } from '../../lib/stack';
 import { useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
 import { clickCard } from './actions';
@@ -35,7 +35,9 @@ function Preview({ st, at, draw, onEnter, onLeave, onPin }: { st: StackT; at: DO
     </div>, document.body);
 }
 
-export const Stack = memo(function Stack({ st, layers, layer, index }: { st: StackT; layers: string[]; layer: string | null; index: Index }) {
+export const Stack = memo(function Stack({ st, layers, layer, index, except, within }: {
+  st: StackT; layers: string[]; layer: string | null; index: Index; except?: string[]; within?: (string | string[])[];
+}) {
   // only what concerns this stack's own cards: a stack elsewhere does not draw again when the selection moves
   const current = useSession(x => st.cards.some(c => c.id === x.current) ? x.current : null);
   const pickedIds = useSession(x => st.cards.filter(c => x.picked.has(c.id)).map(c => c.id).join());
@@ -48,7 +50,7 @@ export const Stack = memo(function Stack({ st, layers, layer, index }: { st: Sta
   const disarm = () => window.clearTimeout(timer.current);
   const arm = () => { disarm(); timer.current = window.setTimeout(() => setAt(rect()), HOLD_MS); };
   const leave = () => { disarm(); timer.current = window.setTimeout(() => setAt(null), 150); };  // a moment: the pointer may be crossing onto the preview
-  const pin = () => { disarm(); setAt(null); useSession.getState().set({ stack: st.cards.map(c => c.id), anchor: null, picked: new Set() }); };
+  const pin = () => { disarm(); setAt(null); useSession.getState().set({ stack: pinOf(st, except, within), anchor: null, picked: new Set() }); };
   useEffect(() => {  // scrolling or resizing: a preview would be left behind
     if (!at) return;
     const close = () => setAt(null);
