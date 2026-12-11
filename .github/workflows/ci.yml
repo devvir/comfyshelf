@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements.txt }
-      - run: sed -E '/^(open_clip|torch)/d' requirements.txt > /tmp/req.txt && pip install -r /tmp/req.txt $([ -f requirements.lock ] && echo -c requirements.lock) pytest httpx ruff  # the scorer (torch) isn't needed to test
+      - run: sed -E '/^(open_clip|torch)/d' requirements.txt > /tmp/req.txt && pip install -r /tmp/req.txt $([ -f requirements.lock ] && echo -c requirements.lock) $(grep -E '^[a-z]' requirements-dev.txt)  # the scorer (torch) isn't needed to test; the test tools as pinned
       - run: ruff check .
       - run: python -m pytest -q
       - name: The model sources answer as their readers expect (live Hugging Face, Civitai; a hint, not a gate)
@@ -133,7 +133,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Models (none) and demo images in the engine's output
         run: |
-          pip install pillow
+          pip install -c requirements.lock pillow   # the version the app uses
           python -m tests.samples output
           sed -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
       - run: ./shelf up -d   # .env is there: nothing asked; -d: in the background

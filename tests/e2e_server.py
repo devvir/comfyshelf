@@ -207,13 +207,33 @@ def explorer_world() -> None:
         explore._base._have = (0.0, {})
 
     civitai._get, huggingface._get, manager._download = fake_civitai, fake_hf, arrive
+    huggingface._raw = lambda url: ""  # a model's README (its pictures): none here, and the real site is never asked
     (TMP / "models" / "loras").mkdir(parents=True)
     (TMP / "models" / "loras" / "cafe_style_v1.safetensors").write_bytes(b"x")  # one file is here already
     manager._models_root = lambda: TMP / "models"
 
 
+def offline() -> None:
+    """Only this machine is reached: an address elsewhere fails at once, as with no network, and is named in the
+    server's log. A test that reached the real sites would depend on them (and on this machine being online)."""
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    real = urllib.request.urlopen
+
+    def here_only(url, *a, **k):
+        host = urllib.parse.urlsplit(url.full_url if isinstance(url, urllib.request.Request) else url).hostname
+        if host not in ("127.0.0.1", "localhost", "::1"):
+            print(f"e2e: not reached, outside this machine: {host}", file=sys.stderr)
+            raise urllib.error.URLError(f"{host} is not reached in the browser tests")
+        return real(url, *a, **k)
+    urllib.request.urlopen = here_only
+
+
 def main(port: int) -> None:
     import uvicorn
+
+    offline()
 
     from tests.fake_comfy import FakeComfy
     from tests.samples import make_demo
