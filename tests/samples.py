@@ -105,3 +105,16 @@ def make_demo(folder: Path, n_extra: int = 0) -> list[Path]:
 if __name__ == "__main__":
     import sys
     make_demo(Path(sys.argv[1] if len(sys.argv) > 1 else "demo_images"))
+
+
+def label(c, **kw):
+    """Collection and tags given through the attributes route, one call per field: label(c, prompts=[h],
+    collection="a/b", tags=["x"]); inherit=["tags"] puts images back on their prompt's. The last answer."""
+    to = {k: kw[k] for k in ("prompts", "images", "jobs") if k in kw}
+    r = None
+    for field in ("collection", "tags"):
+        if field in kw.get("inherit", ()):
+            r = c.put(f"/api/attributes/{field}/values", json={**to, "inherit": True})
+        elif field in kw:
+            r = c.put(f"/api/attributes/{field}/values", json={**to, "value": kw[field]})
+    return r

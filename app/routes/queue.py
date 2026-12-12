@@ -22,11 +22,6 @@ class IdsIn(BaseModel):
     ids: list[str]
 
 
-class NameIn(BaseModel):
-    ids: list[str]
-    alias: str = ""
-
-
 def _run(fn):
     try:
         return fn()
@@ -40,12 +35,6 @@ def _own(ids: list[str], change: bool = False) -> list[str]:
     """These job ids, as far as they are in the request's space (root: all of them; to change them, not those of
     another user's own space)."""
     return users.own_jobs(db.connect(), ids, change)
-
-
-def _root_only() -> None:
-    w = users.current()
-    if w and not w.root:
-        raise HTTPException(403, "Only root can pause, stop or clear the queue.")
 
 
 @router.get("/api/queue", response_model=S.QueueData)
@@ -66,7 +55,6 @@ class PausedIn(BaseModel):
 @router.put("/api/queue/paused", response_model=S.Paused, dependencies=[may.root])
 def paused(body: PausedIn):
     """Pause (after the running job) or resume the queue."""
-    _root_only()
     return _run(lambda: {"paused": queue.set_paused(db.connect(), context.comfy_client, body.paused)})
 
 
@@ -138,11 +126,3 @@ def rate_jobs(body: RateJobsIn):
         jobqueue.give(c, [pid], "stars", body.stars or None, done=True)
     c.commit()
     return {"ok": True}
-
-
-@router.post("/api/queue/name", response_model=S.Named)
-def name_prompts(body: NameIn):
-    r = _run(lambda: queue.name_prompts(db.connect(), _own(body.ids, change=True), body.alias))
-    if not r["prompts"]:
-        raise HTTPException(400, "These jobs have no prompt to name.")
-    return r

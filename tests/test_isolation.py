@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import access, db, prefs, users
 from tests.conftest import TMP
-from tests.samples import graph, write_png
+from tests.samples import graph, label, write_png
 
 
 @pytest.fixture(scope="module")
@@ -272,7 +272,7 @@ def test_root_looks_and_deletes_in_another_users_own_space_and_changes_nothing_e
         assert world["img"]["alice"]["id"] in seen  # looking works
         it = next(i for i in root.get("/api/images", params={"limit": 200}).json()["items"] if i["id"] == world["img"]["alice"]["id"])
         refused = [root.post("/api/images/rate", json={"ids": [it["id"]], "stars": 2}),
-                   root.put("/api/labels", json={"images": [it["id"]], "collection": "root-was-here"}),
+                   label(root, images=[it["id"]], collection="root-was-here"),
                    root.put("/api/attributes/tags/values", json={"images": [it["id"]], "value": ["x"]}),
                    root.put(f"/api/prompts/{it['prompt_hash']}", json={"alias": "named by root"}),
                    root.post("/api/canvas/upload", params={"name": "r.png"}, content=b"x", headers={"content-type": "image/png"}),

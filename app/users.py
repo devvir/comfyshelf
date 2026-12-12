@@ -72,6 +72,12 @@ def profile_id() -> int:
     return w.profile["id"] if w else ROOT_PROFILE
 
 
+def me() -> int:
+    """The request's user (0: none, as for jobs and the command line): whose names, notes and choices of what to show."""
+    w = who.get()
+    return w.user["id"] if w else 0
+
+
 def is_root() -> bool:
     """root, or no request at all (jobs, the command line)."""
     w = who.get()

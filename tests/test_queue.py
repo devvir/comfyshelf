@@ -236,16 +236,18 @@ def test_workflow_for_comfyui_editor(env):
 
 
 def test_naming_a_prompt_before_its_images(env):
+    """A collection given to queued jobs is their prompt's, recorded before any image of it exists."""
     c, fc, client = env
     a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
-    assert queue.name_prompts(c, [a, b], "first look") == {"prompts": 1, "alias": "first look"}
-    h = queue.snapshot(c, client)["pending"][0]["prompt_hash"]
     from app import labels
+    labels.apply(c, [], [], [a, b], "first look")
+    h = queue.snapshot(c, client)["pending"][0]["prompt_hash"]
     assert c.execute("SELECT text IS NOT NULL FROM prompts WHERE hash=?", (h,)).fetchone()[0] == 1
     assert labels.prompt_collection(c, 0, h) == "first look"
     assert [j["prompt_alias"] for j in queue.snapshot(c, client)["pending"]] == ["first look", "first look"]
-    assert queue.name_prompts(c, [a], "")["alias"] is None
-    assert queue.name_prompts(c, ["nope"], "x")["prompts"] == 0
+    labels.apply(c, [], [], [a], None)
+    assert labels.prompt_collection(c, 0, h) is None
+    labels.apply(c, [], [], ["nope"], "x")  # not a job: nothing happens
 
 
 def test_pause_resume_and_stop_keep_the_running_job_at_the_top(env):

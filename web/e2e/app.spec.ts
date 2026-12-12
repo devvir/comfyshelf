@@ -424,7 +424,8 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
   await page.getByRole('button', { name: 'Not family' }).click({ force: true });
   // put it back as it was
   const it = (await (await request.get('/api/images', { params: { limit: 1000 } })).json()).items.find((x: { collection: string }) => x.collection === 'outdoors/park');
-  await request.put('/api/labels', { data: { prompts: [it.prompt_hash], collection: null, tags: [] } });
+  await request.put('/api/attributes/collection/values', { data: { prompts: [it.prompt_hash], value: null } });
+  await request.put('/api/attributes/tags/values', { data: { prompts: [it.prompt_hash], value: [] } });
 });
 
 test('an override: only from an image, marked as one, and removed with "Use the prompt\'s"', async ({ page }) => {
@@ -888,8 +889,8 @@ test('a collection given to a prompt from one of its images: every image of it s
   const [hash, n] = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
   expect(n).toBeGreaterThan(1);
   const other = [...items].reverse().find(x => x.prompt_hash !== hash)!;  // the oldest of another prompt: the collection keeps it, the filter stays
-  await request.put('/api/labels', { data: { prompts: [hash], collection: 'dim/before' } });
-  await request.put('/api/labels', { data: { images: [other.id], collection: 'dim/before' } });
+  await request.put('/api/attributes/collection/values', { data: { prompts: [hash], value: 'dim/before' } });
+  await request.put('/api/attributes/collection/values', { data: { images: [other.id], value: 'dim/before' } });
   try {
     await page.reload();
     const side = page.getByRole('complementary').first();
@@ -906,8 +907,8 @@ test('a collection given to a prompt from one of its images: every image of it s
     await expect(cards(page).filter({ hasText: 'after' })).toHaveCount(n);  // each with its collection as it is now
     await page.getByRole('button', { name: 'Not dim/before' }).click({ force: true });
   } finally {
-    await request.put('/api/labels', { data: { prompts: [hash], collection: null } });
-    await request.put('/api/labels', { data: { images: [other.id], collection: null, inherit: ['collection'] } });
+    await request.put('/api/attributes/collection/values', { data: { prompts: [hash], value: null } });
+    await request.put('/api/attributes/collection/values', { data: { images: [other.id], inherit: true } });
   }
 });
 

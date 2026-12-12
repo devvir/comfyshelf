@@ -60,8 +60,3 @@ class Moved(Out):
 
 class Cancelled(Out):
     cancelled: int
-
-
-class Named(Out):
-    prompts: int
-    alias: str | None

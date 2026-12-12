@@ -17,21 +17,11 @@ from .queue import _own as _jobs_here  # the job ids of the request's space (roo
 router = APIRouter(dependencies=[may.anyone])
 
 
-def _root() -> None:
-    if not users.is_root():
-        raise HTTPException(403, "Only root can add or remove attributes.")
-
-
 def _changed() -> None:
     """The attributes again, and the counts kept for them (triggers follow the attributes there are)."""
     from .. import counts
     attributes.reload()
     counts.setup(db.connect())
-
-
-def _me() -> int:
-    w = users.current()
-    return w.user["id"] if w else 0
 
 
 def _show(a, mine: dict, k: int) -> dict:
@@ -52,7 +42,7 @@ def _show(a, mine: dict, k: int) -> dict:
 @router.get("/api/attributes", response_model=S.Attributes)
 def overview():
     """Every attribute (in module order) with where this user shows it, every type, and every module (on or off)."""
-    mine = defined.shown(db.connect(), _me())
+    mine = defined.shown(db.connect(), users.me())
     out = []
     for k, a in enumerate(attributes.all()):
         d = a.to_json()
@@ -205,7 +195,7 @@ def set_show(id: str, body: ShowIn):
     if not attributes.get(id):
         raise HTTPException(404, "That attribute no longer exists.")
     c = db.connect()
-    defined.show(c, _me(), id, {**defined.shown(c, _me()).get(id, {}), **body.model_dump()})  # its place in the lists stays
+    defined.show(c, users.me(), id, {**defined.shown(c, users.me()).get(id, {}), **body.model_dump()})  # its place in the lists stays
     return {"ok": True}
 
 
@@ -216,7 +206,7 @@ class OrderIn(BaseModel):
 @router.put("/api/attributes/order", response_model=S.Ok)
 def set_order(body: OrderIn):
     """The order this user lists attributes in, wherever they show: numbered again, 10 apart."""
-    c, me = db.connect(), _me()
+    c, me = db.connect(), users.me()
     mine = defined.shown(c, me)
     for k, id in enumerate(body.ids):
         a = attributes.get(id)
@@ -229,7 +219,7 @@ def set_order(body: OrderIn):
 def reset_show(id: str):
     """Where this user shows an attribute: back to its definition's."""
     c = db.connect()
-    c.execute("DELETE FROM attribute_show WHERE user = ? AND attr = ?", (_me(), id))
+    c.execute("DELETE FROM attribute_show WHERE user = ? AND attr = ?", (users.me(), id))
     c.commit()
     return {"ok": True}
 
@@ -246,7 +236,6 @@ class DefineIn(BaseModel):
 @router.post("/api/attributes", response_model=S.Defined, dependencies=[may.root])
 def define(body: DefineIn):
     """An attribute of one's own (root), on a built-in type: its id."""
-    _root()
     try:
         id = defined.define(db.connect(), body.label, body.type, body.on_prompt, {"choices": body.choices, "min": body.min, "max": body.max})
     except DefinitionError as e:
@@ -266,7 +255,6 @@ class ChangeIn(BaseModel):
 @router.patch("/api/attributes/{id}", response_model=S.Ok, dependencies=[may.root])
 def change(id: str, body: ChangeIn):
     """An attribute of one's own, changed (root): its name, on the prompt or not, its choices, its bounds."""
-    _root()
     given = body.model_fields_set
     try:
         defined.change(db.connect(), id, body.label, body.on_prompt,
@@ -280,7 +268,6 @@ def change(id: str, body: ChangeIn):
 @router.delete("/api/attributes/{id}", response_model=S.Ok, dependencies=[may.root])
 def forget(id: str):
     """An attribute root defined, gone with every value given to it."""
-    _root()
     a = attributes.get(id)
     if not a or a.module != defined.CUSTOM:
         raise HTTPException(404, "That attribute no longer exists.")
@@ -296,7 +283,6 @@ class ModuleIn(BaseModel):
 @router.put("/api/attributes/modules/{id}", response_model=S.Ok, dependencies=[may.root])
 def switch(id: str, body: ModuleIn):
     """A module on or off (root); its attributes go with it, their values stay."""
-    _root()
     m = next((m for m in attributes.every_module() if m.id == id), None)
     if not m:
         raise HTTPException(404, "That module no longer exists.")
@@ -312,7 +298,6 @@ def switch(id: str, body: ModuleIn):
 @router.put("/api/attributes/{id}/enabled", response_model=S.Ok, dependencies=[may.root])
 def switch_attribute(id: str, body: ModuleIn):
     """A single attribute on or off for everyone (root), its module staying as it is; its values stay."""
-    _root()
     a = next((a for m in attributes.every_module() for a in m.attributes if a.id == id), None)
     if not a:
         raise HTTPException(404, "That attribute no longer exists.")
@@ -337,7 +322,6 @@ def _installed(data: bytes) -> dict:
 @router.post("/api/attributes/modules/install", response_model=S.Defined, dependencies=[may.root])
 async def install(request: Request):
     """A module from its .zip (the request's body), root's to install: its code runs in the app."""
-    _root()
     if request.headers.get("content-type", "").split(";")[0].strip() not in ("application/zip", "application/x-zip-compressed", "application/octet-stream"):
         raise HTTPException(415, "A module is sent as a .zip file.")
     return _installed(await request.body())
@@ -352,7 +336,6 @@ def fetch(body: FetchIn):
     """A module's .zip fetched from a link root gives (https only), then installed."""
     import urllib.error
     import urllib.request
-    _root()
     if not body.url.startswith("https://"):
         raise HTTPException(400, "A module's link starts with https://.")
     try:
@@ -366,7 +349,6 @@ def fetch(body: FetchIn):
 @router.delete("/api/attributes/modules/{id}", response_model=S.Ok, dependencies=[may.root])
 def uninstall(id: str):
     """An installed module, removed (the values given to its attributes stay)."""
-    _root()
     if not installed.remove(id):
         raise HTTPException(404, "That module is not installed.")
     _changed()

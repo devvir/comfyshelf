@@ -9,7 +9,7 @@ from __future__ import annotations
 import statistics
 import time
 
-from . import comfy, comfymeta, db, families, jobqueue, live, naming, workflow, users
+from . import comfy, comfymeta, db, families, jobqueue, live, workflow, users
 from .anatomy import Anatomy
 from .states import ENDED, IMG, JOB
 
@@ -289,13 +289,3 @@ def prompts_of(c, ids: list[str]) -> list[str]:
             hashes.add(meta["prompt_hash"])
     c.commit()
     return sorted(hashes)
-
-
-def name_prompts(c, ids: list[str], alias: str) -> dict:
-    """Name the prompts of some jobs before their images exist (the name is the collection)."""
-    hashes = prompts_of(c, ids)
-    name = naming.clean_alias(alias)
-    from . import labels
-    labels.name_prompts(c, users.profile_id(), hashes, name)
-    c.commit()
-    return {"prompts": len(hashes), "alias": name}

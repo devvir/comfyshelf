@@ -1531,11 +1531,7 @@ export interface paths {
          * @description Every tag (newest use first, with counts) and every collection (with counts), as the images have them.
          */
         get: operations["overview_api_labels_get"];
-        /**
-         * Set Labels
-         * @description Set what's given (a field left out stays as it is).
-         */
-        put: operations["set_labels_api_labels_put"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2297,23 +2293,6 @@ export interface paths {
         put?: never;
         /** Move */
         post: operations["move_api_queue_move_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/name": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Name Prompts */
-        post: operations["name_prompts_api_queue_name_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3921,8 +3900,6 @@ export interface components {
              * @default false
              */
             blank?: boolean;
-            /** Collection */
-            collection?: string | null;
             /**
              * Count
              * @default 10
@@ -3976,8 +3953,6 @@ export interface components {
             };
             /** Size */
             size?: number[] | null;
-            /** Tags */
-            tags?: string[] | null;
             /** Task Id */
             task_id?: string | null;
             /** Task Ids */
@@ -4632,33 +4607,6 @@ export interface components {
             /** Tags */
             tags: components["schemas"]["LabelCount"][];
         };
-        /** LabelsIn */
-        LabelsIn: {
-            /** Collection */
-            collection?: string | null;
-            /**
-             * Images
-             * @default []
-             */
-            images?: number[];
-            /**
-             * Inherit
-             * @default []
-             */
-            inherit?: string[];
-            /**
-             * Jobs
-             * @default []
-             */
-            jobs?: string[];
-            /**
-             * Prompts
-             * @default []
-             */
-            prompts?: string[];
-            /** Tags */
-            tags?: string[] | null;
-        };
         /** LinkIn */
         LinkIn: {
             /** On */
@@ -4942,12 +4890,10 @@ export interface components {
             /** Skipped */
             skipped: number;
         };
-        /** Named */
-        Named: {
-            /** Alias */
-            alias: string | null;
-            /** Prompts */
-            prompts: number;
+        /** NameIn */
+        NameIn: {
+            /** Name */
+            name: string;
         };
         /** NavPrompt */
         NavPrompt: {
@@ -5984,21 +5930,6 @@ export interface components {
             ref?: string | null;
             /** To */
             to: string;
-        };
-        /** NameIn */
-        app__routes__queue__NameIn: {
-            /**
-             * Alias
-             * @default
-             */
-            alias?: string;
-            /** Ids */
-            ids: string[];
-        };
-        /** NameIn */
-        app__routes__users__NameIn: {
-            /** Name */
-            name: string;
         };
     };
     responses: never;
@@ -8818,39 +8749,6 @@ export interface operations {
             };
         };
     };
-    set_labels_api_labels_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LabelsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Ok"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     forget_collections_api_labels_collections_forget_post: {
         parameters: {
             query?: never;
@@ -9888,7 +9786,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["app__routes__users__NameIn"];
+                "application/json": components["schemas"]["NameIn"];
             };
         };
         responses: {
@@ -10249,39 +10147,6 @@ export interface operations {
             };
         };
     };
-    name_prompts_api_queue_name_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["app__routes__queue__NameIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Named"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     paused_api_queue_paused_put: {
         parameters: {
             query?: never;
@@ -10464,7 +10329,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["app__routes__users__NameIn"];
+                "application/json": components["schemas"]["NameIn"];
             };
         };
         responses: {

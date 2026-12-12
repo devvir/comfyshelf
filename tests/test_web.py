@@ -10,7 +10,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import db, prefs  # noqa: E402
-from tests.samples import make_demo  # noqa: E402
+from tests.samples import label, make_demo  # noqa: E402
 
 
 def _wait(c):
@@ -354,8 +354,8 @@ def _inherit(c, two):
     """A New task's jobs carry nothing set on the prompt: a new prompt (edited) takes its source image's values (each
     its own in a batch); a value chosen in New task is the jobs' prompts'; one set to none takes the prompt's away."""
     a, b = two
-    assert c.put("/api/labels", json={"images": [a], "collection": "inherit/one", "tags": ["red"]}).status_code < 300
-    assert c.put("/api/labels", json={"images": [b], "collection": "inherit/two"}).status_code < 300
+    assert label(c, images=[a], collection="inherit/one", tags=["red"]).status_code < 300
+    assert label(c, images=[b], collection="inherit/two").status_code < 300
     assert c.get("/api/gen/template", params={"image": a}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}
     assert c.post("/api/gen/common", json={"image_ids": two}).json()["attributes"] == {"collection": None, "tags": None}  # they differ
     assert c.post("/api/gen/common", json={"image_ids": [a, a]}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}
@@ -397,7 +397,7 @@ def _inherit(c, two):
     got = c.get("/api/images", params={"coll": "inherit/one", "sort": "new", "queued": "1"})
     assert got.status_code == 200 and any(x.get("making") == pid and x["queued"] for x in got.json()["items"]), got.text[:500]
     assert not any(x.get("making") == pid for x in c.get("/api/images", params={"coll": "inherit/one"}).json()["items"])  # waiting: shown when asked
-    assert c.put("/api/labels", json={"images": two, "collection": None, "inherit": ["collection", "tags"]}).status_code < 300
+    assert label(c, images=two, collection=None, inherit=["collection", "tags"]).status_code < 300
 
 
 def _follow(c, fc, iid):
@@ -818,8 +818,8 @@ def test_every_route_answers_as_declared():
             q = ok(c.get("/api/queue"))
             assert [j["id"] for j in q["pending"]] == pids
             assert ok(c.post("/api/queue/move", json={"ids": [pids[2]], "to": "top"}))["moved"] == 1
-            ok(c.post("/api/queue/name", json={"ids": [pids[0]], "alias": "contract"}))
-            ok(c.put("/api/labels", json={"jobs": [pids[1]], "collection": "night", "tags": ["dark"]}))  # a job: its prompt's, recorded now
+            ok(label(c, jobs=[pids[0]], collection="contract"))
+            ok(label(c, jobs=[pids[1]], collection="night", tags=["dark"]))  # a job: its prompt's, recorded now
             # the Attributes window on jobs: a value set on the prompt goes to the jobs' prompts (no override from the queue)
             from app import labels as labels_mod, workflow as wfm
             jobqueue.give(db.connect(), [pids[2]], "collection", "carried/own")  # as New task gives one: dropped when the prompt is set
@@ -1004,10 +1004,10 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             c.post("/api/images/rate", json={"ids": [made2["id"]], "stars": 0})
             again = c.get(f"/api/canvas/image/{made2['id']}").json()  # opened from the image: filled in from it
             assert next(n for n in again["nodes"] if n["type"] == "SaveImage")["properties"]["comfyshelf"] == {"collection": "canvas/tests", "tags": ["made here", "canvas"]}
-            c.put("/api/labels", json={"images": [made2["id"]], "collection": "moved"})  # and from how it is filed now
+            label(c, images=[made2["id"]], collection="moved")  # and from how it is filed now
             again = c.get(f"/api/canvas/image/{made2['id']}").json()
             assert next(n for n in again["nodes"] if n["type"] == "SaveImage")["properties"]["comfyshelf"]["collection"] == "moved"
-            c.put("/api/labels", json={"images": [made2["id"]], "inherit": ["collection", "tags"]})  # as it was, for the tests after
+            label(c, images=[made2["id"]], inherit=["collection", "tags"])  # as it was, for the tests after
             # a job laid out (an image without its canvas, a queued task): the filing ComfyShelf put in it is not shown
             laid = c.post("/api/canvas/open", json={"data": sent}).json()
             assert next(n for n in laid["nodes"] if n["type"] == "SaveImage")["widgets_values"] == ["ComfyShelf"]
@@ -1355,7 +1355,7 @@ def test_users_and_spaces(monkeypatch):
             assert sum(x["n"] for x in c.get("/api/labels").json()["collections"]) == 1  # her space's collections, no one else's
             # the same prompt is in three spaces: the name and tags she gives it are her space's alone
             mine = c.get("/api/images", params={"limit": 1}).json()["items"][0]
-            assert c.put("/api/labels", json={"prompts": [mine["prompt_hash"]], "collection": "alice/cafe", "tags": ["hers"]}).json() == {"ok": True}
+            assert label(c, prompts=[mine["prompt_hash"]], collection="alice/cafe", tags=["hers"]).json() == {"ok": True}
             got = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             assert (got["collection"], got["tags"], got["prompt_alias"]) == ("alice/cafe", ["hers"], "alice/cafe")
             assert Path(got["path"]).parent == Path(":alice:/images/alice/cafe")  # filed in her space
@@ -1409,7 +1409,7 @@ def test_users_and_spaces(monkeypatch):
             assert c.get("/api/gen/template", params={"task": pid}).status_code == 400
             r = c.post("/api/gen/plan", json={"task_ids": [pid]})
             assert r.status_code == 400 or r.json()["images"] == 0, r.text
-            assert c.put("/api/labels", json={"jobs": [pid], "collection": "mine-now"}).status_code == 200  # nothing of hers changed
+            assert label(c, jobs=[pid], collection="mine-now").status_code == 200  # nothing of hers changed
             assert not db.connect().execute("SELECT 1 FROM attribute_values WHERE value = 'mine-now'").fetchone()
             # what is the machine's, or everyone's: not the guest's, nor any user's but root
             for method, path, body in (("put", "/api/workflows/shelve", {"path": "x.json", "family": "../../data"}), ("put", "/api/models/family", {"file": "a", "family": None}),
@@ -1520,9 +1520,9 @@ def test_collections_and_tags_on_prompts_and_images():
             firsts.setdefault(sha[i["id"]], i["id"])
         mine = {i["id"] for i in a if i["own_tags"] or i["own_collection"] or firsts[sha[i["id"]]] != i["id"]}
         a = [i for i in a if i["id"] not in mine]
-        assert c.put("/api/labels", json={"prompts": [h1], "collection": "outdoors/old town", "tags": ["outdoors", "Town", "town "]}).json() == {"ok": True}
-        assert c.put("/api/labels", json={"prompts": [h2], "tags": ["outdoors"]}).status_code == 200
-        assert c.put("/api/labels", json={"images": [a[0]["id"]], "tags": ["favourite"]}).status_code == 200  # its own, in full
+        assert label(c, prompts=[h1], collection="outdoors/old town", tags=["outdoors", "Town", "town "]).json() == {"ok": True}
+        assert label(c, prompts=[h2], tags=["outdoors"]).status_code == 200
+        assert label(c, images=[a[0]["id"]], tags=["favourite"]).status_code == 200  # its own, in full
         got = {i["id"]: i for i in c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"]}
         assert got[a[0]["id"]]["tags"] == ["favourite"] and got[a[0]["id"]]["own_tags"] and got[a[0]["id"]]["collection"] == "outdoors/old town"
         assert got[a[1]["id"]]["tags"] == ["outdoors", "Town"] and not got[a[1]["id"]]["own_tags"]
@@ -1533,14 +1533,14 @@ def test_collections_and_tags_on_prompts_and_images():
         ov = c.get("/api/labels").json()
         assert {t["name"].lower() for t in ov["tags"]} >= {"outdoors", "town", "favourite"}
         assert {x["name"] for x in ov["collections"]} >= {"outdoors/old town", "default"}
-        assert c.put("/api/labels", json={"images": [a[0]["id"]], "inherit": ["tags"]}).status_code == 200  # back to its prompt's
+        assert label(c, images=[a[0]["id"]], inherit=["tags"]).status_code == 200  # back to its prompt's
         assert {i["id"]: i for i in c.get("/api/images", params={"limit": 1000}).json()["items"]}[a[0]["id"]]["tags"] == ["outdoors", "Town"]
         one = lambda: {i["id"]: i for i in c.get("/api/images", params={"limit": 1000}).json()["items"]}[a[0]["id"]]
-        assert c.put("/api/labels", json={"images": [a[0]["id"]], "collection": "outdoors/market"}).status_code == 200  # its own collection
+        assert label(c, images=[a[0]["id"]], collection="outdoors/market").status_code == 200  # its own collection
         assert (one()["collection"], one()["own_collection"]) == ("outdoors/market", True)
-        assert c.put("/api/labels", json={"images": [a[0]["id"]], "collection": None}).status_code == 200  # cleared: its prompt's again
+        assert label(c, images=[a[0]["id"]], collection=None).status_code == 200  # cleared: its prompt's again
         assert (one()["collection"], one()["own_collection"]) == ("outdoors/old town", False)
-        assert c.put("/api/labels", json={"tags": ["x"]}).status_code == 400
+        assert label(c, tags=["x"]).status_code == 400
         # the same through any attribute's route (app/attributes): its module gives it; a card carries the values
         put = lambda attr, **body: c.put(f"/api/attributes/{attr}/values", json=body)
         assert put("tags", images=[a[0]["id"]], value=["mine"]).status_code == 200
@@ -1549,7 +1549,7 @@ def test_collections_and_tags_on_prompts_and_images():
         assert put("collection", prompts=[h1], value="outdoors/old town").status_code == 200
         assert put("stars", images=[a[0]["id"]], value=3).status_code == 404  # not one given this way (yet)
         assert put("tags", value=["x"]).status_code == 400  # to nothing
-        c.put("/api/labels", json={"prompts": [h1, h2], "collection": None, "tags": []})
+        label(c, prompts=[h1, h2], collection=None, tags=[])
 
 
 CIVITAI_MODELS = {"items": [

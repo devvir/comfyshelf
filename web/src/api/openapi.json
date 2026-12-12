@@ -3860,17 +3860,6 @@
       "title": "Blank",
       "type": "boolean"
      },
-     "collection": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Collection"
-     },
      "count": {
       "default": 10,
       "title": "Count",
@@ -4022,20 +4011,6 @@
        }
       ],
       "title": "Size"
-     },
-     "tags": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Tags"
      },
      "task_id": {
       "anyOf": [
@@ -6247,69 +6222,6 @@
     "title": "Labels",
     "type": "object"
    },
-   "LabelsIn": {
-    "properties": {
-     "collection": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Collection"
-     },
-     "images": {
-      "default": [],
-      "items": {
-       "type": "integer"
-      },
-      "title": "Images",
-      "type": "array"
-     },
-     "inherit": {
-      "default": [],
-      "items": {
-       "type": "string"
-      },
-      "title": "Inherit",
-      "type": "array"
-     },
-     "jobs": {
-      "default": [],
-      "items": {
-       "type": "string"
-      },
-      "title": "Jobs",
-      "type": "array"
-     },
-     "prompts": {
-      "default": [],
-      "items": {
-       "type": "string"
-      },
-      "title": "Prompts",
-      "type": "array"
-     },
-     "tags": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Tags"
-     }
-    },
-    "title": "LabelsIn",
-    "type": "object"
-   },
    "LinkIn": {
     "properties": {
      "on": {
@@ -7324,30 +7236,17 @@
     "title": "Moved",
     "type": "object"
    },
-   "Named": {
-    "additionalProperties": false,
+   "NameIn": {
     "properties": {
-     "alias": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Alias"
-     },
-     "prompts": {
-      "title": "Prompts",
-      "type": "integer"
+     "name": {
+      "title": "Name",
+      "type": "string"
      }
     },
     "required": [
-     "prompts",
-     "alias"
+     "name"
     ],
-    "title": "Named",
+    "title": "NameIn",
     "type": "object"
    },
    "NavPrompt": {
@@ -10683,40 +10582,6 @@
      "to"
     ],
     "title": "MoveIn",
-    "type": "object"
-   },
-   "app__routes__queue__NameIn": {
-    "properties": {
-     "alias": {
-      "default": "",
-      "title": "Alias",
-      "type": "string"
-     },
-     "ids": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Ids",
-      "type": "array"
-     }
-    },
-    "required": [
-     "ids"
-    ],
-    "title": "NameIn",
-    "type": "object"
-   },
-   "app__routes__users__NameIn": {
-    "properties": {
-     "name": {
-      "title": "Name",
-      "type": "string"
-     }
-    },
-    "required": [
-     "name"
-    ],
-    "title": "NameIn",
     "type": "object"
    }
   }
@@ -15511,43 +15376,6 @@
      }
     },
     "summary": "Overview"
-   },
-   "put": {
-    "description": "Set what's given (a field left out stays as it is).",
-    "operationId": "set_labels_api_labels_put",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/LabelsIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Ok"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Set Labels"
    }
   },
   "/api/labels/collections/forget": {
@@ -16782,7 +16610,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/app__routes__users__NameIn"
+        "$ref": "#/components/schemas/NameIn"
        }
       }
      },
@@ -17552,44 +17380,6 @@
     "summary": "Move"
    }
   },
-  "/api/queue/name": {
-   "post": {
-    "operationId": "name_prompts_api_queue_name_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/app__routes__queue__NameIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Named"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Name Prompts"
-   }
-  },
   "/api/queue/paused": {
    "put": {
     "description": "Pause (after the running job) or resume the queue.",
@@ -17808,7 +17598,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/app__routes__users__NameIn"
+        "$ref": "#/components/schemas/NameIn"
        }
       }
      },

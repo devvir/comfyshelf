@@ -799,21 +799,16 @@ def remember_prompt(c: sqlite3.Connection, meta: dict | None, profile: int | Non
                   (users.profile_id() if profile is None else profile, meta["prompt_hash"], meta["positive"], meta.get("negative"), time.time()))
 
 
-def _me() -> int:
-    """Whose names and notes: the request's user (0, everyone's, when there is none)."""
-    from . import users
-    w = users.current()
-    return w.user["id"] if w else 0
-
-
 def _own(c: sqlite3.Connection, table: str, col: str) -> dict[tuple[str, str], str]:
     """A user's own, over what everyone starts with; one they emptied is none for them."""
-    rows = c.execute(f"SELECT kind, name, {col} AS v FROM {table} WHERE user IN (0, ?) ORDER BY user", (_me(),))
+    from . import users
+    rows = c.execute(f"SELECT kind, name, {col} AS v FROM {table} WHERE user IN (0, ?) ORDER BY user", (users.me(),))
     return {k: v for k, v in {(r["kind"], r["name"]): r["v"] for r in rows}.items() if v}
 
 
 def _set_own(c: sqlite3.Connection, table: str, col: str, kind: str, name: str, value: str) -> None:
-    me = _me()
+    from . import users
+    me = users.me()
     if value or (me and c.execute(f"SELECT 1 FROM {table} WHERE kind = ? AND name = ? AND user = 0", (kind, name)).fetchone()):
         c.execute(f"INSERT INTO {table} (kind, name, {col}, user) VALUES (?, ?, ?, ?) ON CONFLICT (kind, name, user) DO UPDATE SET {col} = excluded.{col}",
                   (kind, name, value, me))  # '' over a starting value: none for this user

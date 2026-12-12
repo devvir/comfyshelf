@@ -44,8 +44,6 @@ class GenIn(BaseModel):
     count: int = 10
     front: bool = False
     attributes: dict[str, Any] | None = None  # what its images get, by attribute id (app/attributes/creation.py)
-    collection: str | None = None  # the same, as earlier pages send them
-    tags: list[str] | None = None
 
 
 def _seen(c, body: GenIn) -> dict:
@@ -207,7 +205,7 @@ def gen_submit(body: GenIn):
             r = generate.submit_many(c, _seen(c, body), context.comfy_client, context.shelf)
         else:
             r = generate.submit(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
-        given = creation.clean({**{k: v for k, v in (("collection", body.collection), ("tags", body.tags)) if v is not None}, **(body.attributes or {})})
+        given = creation.clean(body.attributes or {})
         cleared = [k for k, v in (body.attributes or {}).items() if v in (None, "", [])]  # set to none: not carried from the source
         if given or cleared:  # what was chosen here is the jobs' prompts' (each once); what stays with a job, its own
             done: set[str] = set()
