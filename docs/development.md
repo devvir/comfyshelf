@@ -96,6 +96,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | A module of image attributes (installed) | a .zip with `manifest.json`, `server.py`, optionally `page.js`: see [modules.md](modules.md) |
 | A reaction on the server to something that happens | `app/listeners/<name>.py` with functions decorated `@events.on("image.arrived")` (the events and what each carries: `EVENTS` in `app/events.py`) |
 | A reaction in the page to something that happens | `web/src/features/<name>/listeners.ts` calling `onEvent(...)` (`src/lib/events.ts`); in a component, `useEvent(...)` |
+| A change to the database of installs that exist | `app/migrations/NNNN_name.py` with `up(c)`, numbered after the last; change `SCHEMA` in `app/db.py` to match, for new installs. A released migration is never edited |
 | Something new that others may react to | its name and what it carries in `EVENTS` (`app/events.py`), and `events.emit(...)` where it happens, after the change is saved |
 
 **Backend**
@@ -103,7 +104,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | File | Holds |
 |---|---|
 | `app/routes/` | One FastAPI router per area; what each answers is declared in `app/schemas/` (one file per area), and the frontend's types are generated from it: after changing a route or a schema, `npm run api` in `web/` regenerates `web/src/api/schema.d.ts`, then `tsc` shows what the page must follow |
-| `app/db.py` | The schema; a change to it is a new numbered migration at the end of `MIGRATIONS` |
+| `app/db.py` | The schema; a change to it is also a new file in `app/migrations/` (see Adding things) |
 | `app/prefs.py` | The settings: typed models, a page, a section and a field each; the settings window is drawn from them |
 | `app/workers.py` | Everything that runs in the background, started and stopped with the server; the scorer as its own process; `/api/workers` says how each is doing |
 | `app/graph.py` | ComfyUI graphs: built node by node, and checked against ComfyUI's node definitions before a job is sent |

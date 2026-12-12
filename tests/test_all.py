@@ -293,7 +293,9 @@ def test_a_failed_upgrade_changes_nothing_and_a_newer_database_is_refused(tmp_pa
     def broken(c):
         c.execute("CREATE TABLE half_done (x)")
         raise RuntimeError("stopped halfway")
-    monkeypatch.setattr(db, "MIGRATIONS", [*db.MIGRATIONS[:3], broken])
+    from app import migrations
+    first = migrations.steps()[:3]
+    monkeypatch.setattr(migrations, "steps", lambda: [*first, broken])
     db._local.__dict__.clear()
     with pytest.raises(RuntimeError, match="halfway"):
         db.init(path)

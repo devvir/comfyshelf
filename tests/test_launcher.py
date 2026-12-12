@@ -489,8 +489,7 @@ def test_a_comfyshelf_with_images_or_a_newer_one_is_left_as_it_is(project, tmp_p
     assert out.returncode == 0, out.stdout + out.stderr
     moved_in(p)
     shutil.rmtree(p / ".shelf/app"); shutil.rmtree(p / "output")
-    (p / "app").mkdir()
-    shutil.copy(ROOT / "app/db.py", p / "app/db.py")
+    shutil.copytree(ROOT / "app/migrations", p / "app/migrations", ignore=shutil.ignore_patterns("__pycache__"))  # how the launcher knows this version
     k.execute("PRAGMA user_version = 999"); k.commit()
     out, _ = shelf_import(project, str(src))
     assert out.returncode != 0 and "newer than this one" in out.stderr and not (p / ".shelf/app/comfyshelf.sqlite").exists()

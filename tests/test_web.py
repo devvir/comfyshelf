@@ -389,7 +389,8 @@ def _inherit(c, two):
         assert c.post("/api/gen/plan", json={"image_id": a, "seed_mode": "list", "seed_spec": "99"}).json()["prompt_now"] is None  # its own prompt
     # a job queued before that: the upgrade gives its prompt the source's
     labels_mod.set_prompts(db.connect(), [h], None, [], profile=users_mod.ROOT_PROFILE); db.connect().commit()
-    k = db.connect(); db._m28_prompts_take_their_source(k); k.commit()
+    from app.migrations import steps
+    k = db.connect(); steps()[27](k); k.commit()  # migration 28
     assert _prompt_of(r["prompt_ids"][0]) == ("inherit/one", ["red"])
     # that job: in a gallery filtered by its collection, as the image it will be; left out when asked
     from app import placeholders

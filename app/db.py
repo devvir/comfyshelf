@@ -232,14 +232,15 @@ _path: Path | None = None
 
 
 def init(path: Path) -> None:
-    """Open the database: a new one gets SCHEMA, an older one the MIGRATIONS it hasn't had."""
+    """Open the database: a new one gets SCHEMA, an older one the migrations it has not had (app/migrations/)."""
     global _path
     _path = path
     c = connect()
     _private(path)
     if c.execute("SELECT 1 FROM sqlite_master WHERE name = 'images'").fetchone() is None:
         c.executescript(SCHEMA)
-        c.execute(f"PRAGMA user_version = {len(MIGRATIONS)}")
+        from . import migrations
+        c.execute(f"PRAGMA user_version = {len(migrations.steps())}")
     else:
         migrate(c)
     c.executemany("INSERT OR IGNORE INTO aliases(kind,name,alias) VALUES (?,?,?)", DEFAULT_ALIASES)
@@ -269,16 +270,18 @@ def _private(path: Path) -> None:
 
 
 def migrate(c: sqlite3.Connection) -> None:
-    """Each migration once, in order, each in its own transaction (all of it or none); PRAGMA user_version counts
-    those done. A copy of the file is made first. A database a newer version made is left alone."""
+    """Each migration once (app/migrations/), in order, each in its own transaction (all of it or none); PRAGMA
+    user_version counts those done. A copy of the file is made first. A database a newer version made is left alone."""
+    from . import migrations
+    steps = migrations.steps()
     done = c.execute("PRAGMA user_version").fetchone()[0]
-    if done > len(MIGRATIONS):
-        raise NewerDatabase(f"The database at {_path} was made by a newer ComfyShelf (version {done}, this one knows {len(MIGRATIONS)}). "
+    if done > len(steps):
+        raise NewerDatabase(f"The database at {_path} was made by a newer ComfyShelf (version {done}, this one knows {len(steps)}). "
                             "Update ComfyShelf, or put back the copy made before the upgrade.")
-    if done == len(MIGRATIONS):
+    if done == len(steps):
         return
     _backup(c, done)
-    for n, step in enumerate(MIGRATIONS[done:], start=done + 1):
+    for n, step in enumerate(steps[done:], start=done + 1):
         c.commit()
         c.execute("BEGIN IMMEDIATE")
         try:
@@ -323,28 +326,6 @@ def run(c: sqlite3.Connection, sql: str, lenient: bool = False) -> None:
 # Migrations: SCHEMA is always the current shape (a new database), and a migration takes an older database
 # one step towards it. Append only; tests/test_all.py checks a migrated database ends up as SCHEMA makes it.
 
-def _m1_before_versions(c: sqlite3.Connection) -> None:
-    """Everything before numbered migrations, as the checks that did it then: columns, a looser aliases
-    table, ids never reused, the indexes of now."""
-    cols = {r["name"] for r in c.execute("PRAGMA table_info(images)")}
-    for col in ("gen_sig", "family"):
-        if col not in cols:
-            c.execute(f"ALTER TABLE images ADD COLUMN {col} TEXT")
-    sub = {r["name"] for r in c.execute("PRAGMA table_info(submissions)")}
-    for col in ("kind", "batch"):
-        if sub and col not in sub:
-            c.execute(f"ALTER TABLE submissions ADD COLUMN {col} TEXT")
-    sql = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='aliases'").fetchone()
-    if sql and "CHECK" in sql[0]:  # it only allowed models and LoRAs
-        c.execute("ALTER TABLE aliases RENAME TO aliases_old")
-        c.execute("CREATE TABLE aliases (kind TEXT NOT NULL, name TEXT NOT NULL, alias TEXT NOT NULL, PRIMARY KEY (kind, name))")
-        c.execute("INSERT INTO aliases SELECT kind, name, alias FROM aliases_old")
-        c.execute("DROP TABLE aliases_old")
-    _no_id_reuse(c)
-    for ix in ("ix_images_prompt", "ix_images_model"):
-        c.execute(f"DROP INDEX IF EXISTS {ix}")
-    run(c, SCHEMA, lenient=True)  # the tables and indexes added since
-
 
 def statements(sql: str) -> list[str]:
     """A script's statements, one by one (inside a transaction, where executescript can't run)."""
@@ -375,360 +356,6 @@ _PREF_PATHS = {  # the settings as named before they had pages and sections (pre
     "auto_face_add": "auto.face.add", "auto_textures_denoise": "auto.textures.denoise", "auto_textures_add": "auto.textures.add",
     "auto_textures_scale": "auto.textures.scale", "auto_upscale_model": "auto.upscale.model", "auto_upscale_scale": "auto.upscale.scale",
 }
-
-
-def _m2_pref_paths(c: sqlite3.Connection) -> None:
-    """Settings named by their page, section and name."""
-    for old, new in _PREF_PATHS.items():
-        c.execute("UPDATE settings SET key = ? WHERE key = ?", ("pref:" + new, "pref:" + old))
-
-
-def _m3_labels(c: sqlite3.Connection) -> None:
-    """Collections and tags (labels.py): aliases are collections; an alias's parts its first tags."""
-    from . import labels
-    for table, col in (("prompts", "tags"), ("submissions", "labels")):
-        if col not in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
-            c.execute(f"ALTER TABLE {table} ADD COLUMN {col} TEXT")
-    c.execute("CREATE TABLE IF NOT EXISTS image_labels (sha256 TEXT PRIMARY KEY, collection TEXT, tags TEXT, at REAL)")
-    for h, a in c.execute("SELECT hash, alias FROM prompts WHERE alias IS NOT NULL AND alias != ''").fetchall():
-        c.execute("UPDATE prompts SET tags = ? WHERE hash = ?", (json.dumps(labels.from_alias(a)), h))
-
-
-def _m4_queue(c: sqlite3.Connection) -> None:
-    """ComfyShelf's own queue (jobqueue.py)."""
-    run(c, SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS queue ("):SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_sub_sig")])
-
-
-def _m5_trash(c: sqlite3.Connection) -> None:
-    """Deleted images stay as rows, in the trash (missing = 2), until restored or deleted for good."""
-    have = {r[1] for r in c.execute("PRAGMA table_info(images)")}
-    for col, typ in (("trashed", "REAL"), ("origin", "TEXT")):
-        if col not in have:
-            c.execute(f"ALTER TABLE images ADD COLUMN {col} {typ}")
-
-
-def _m6_profiles(c: sqlite3.Connection) -> None:
-    """Users and profiles (users.py): every image and job in a space; what was there is root's own."""
-    for table in ("images", "queue"):
-        if "profile" not in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
-            c.execute(f"ALTER TABLE {table} ADD COLUMN profile INTEGER NOT NULL DEFAULT 0")
-    if "user" not in {r[1] for r in c.execute("PRAGMA table_info(queue)")}:
-        c.execute("ALTER TABLE queue ADD COLUMN user INTEGER")
-    run(c, SCHEMA[SCHEMA.index("CREATE INDEX IF NOT EXISTS ix_images_profile"):SCHEMA.index("-- the gallery's pages")])
-    run(c, SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS users ("):SCHEMA.index("CREATE TABLE IF NOT EXISTS model_files (")])
-
-
-def _m7_labels_per_space(c: sqlite3.Connection) -> None:
-    """Names, collections and tags belong to a space: a prompt and an image's own labels are kept per space.
-    What there was goes to every space that has that prompt's (that file's) images, and to root's."""
-    if "profile" in {r[1] for r in c.execute("PRAGMA table_info(prompts)")}:
-        return
-    c.execute("DROP INDEX IF EXISTS ix_prompts_alias")
-    c.execute("ALTER TABLE prompts RENAME TO prompts_old")
-    c.execute("ALTER TABLE image_labels RENAME TO image_labels_old")
-    run(c, SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS prompts ("):SCHEMA.index("CREATE TABLE IF NOT EXISTS aliases (")])
-    c.execute("""INSERT OR IGNORE INTO prompts (profile, hash, text, negative, alias, first_seen, tags)
-                 SELECT s.profile, o.hash, o.text, o.negative, o.alias, o.first_seen, o.tags FROM prompts_old o
-                 JOIN (SELECT DISTINCT profile, prompt_hash FROM images WHERE prompt_hash IS NOT NULL
-                       UNION SELECT 0, hash FROM prompts_old) s ON s.prompt_hash = o.hash""")
-    c.execute("""INSERT OR IGNORE INTO image_labels (profile, sha256, collection, tags, at)
-                 SELECT s.profile, o.sha256, o.collection, o.tags, o.at FROM image_labels_old o
-                 JOIN (SELECT DISTINCT profile, sha256 FROM images UNION SELECT 0, sha256 FROM image_labels_old) s ON s.sha256 = o.sha256""")
-    c.execute("DROP TABLE prompts_old")
-    c.execute("DROP TABLE image_labels_old")
-
-
-def _m8_downloads(c: sqlite3.Connection) -> None:
-    """Who may download models: a switch per user, root's to set."""
-    if "can_download" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
-        c.execute("ALTER TABLE users ADD COLUMN can_download INTEGER NOT NULL DEFAULT 0")
-
-
-def _m9_model_info(c: sqlite3.Connection) -> None:
-    """The models folder's files by content, and what a model site said about them."""
-    run(c, SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS model_files ("):])
-
-
-def _m10_attribute_values(c: sqlite3.Connection) -> None:
-    """Attributes people give are kept in one table (app/attributes/storage.py). Tags move there: a prompt's, and an
-    image's own (an own empty list: its "none"). The old columns stay as they were, unused, for one release: an
-    earlier version still finds its tags there."""
-    run(c, storage.TABLE)
-    now = time.time()
-    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
-                 SELECT p.profile, 'tags', 'prompt', p.hash, j.value, ? FROM prompts p, json_each(coalesce(p.tags, '[]')) j
-                 WHERE json_valid(coalesce(p.tags, '[]'))""", (now,))
-    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
-                 SELECT l.profile, 'tags', 'image', l.sha256, j.value, coalesce(l.at, ?) FROM image_labels l, json_each(l.tags) j
-                 WHERE l.tags IS NOT NULL AND json_valid(l.tags)""", (now,))
-    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
-                 SELECT l.profile, 'tags', 'image', l.sha256, NULL, coalesce(l.at, ?) FROM image_labels l
-                 WHERE l.tags IS NOT NULL AND json_valid(l.tags) AND json_array_length(l.tags) = 0""", (now,))
-
-
-def _m11_stars_per_space(c: sqlite3.Connection) -> None:
-    """Your stars belong to a space, like the rest of what people give: each rating goes to every space that has an
-    image with that content (root's when none has). The ratings table stays, unused, for one release."""
-    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
-                 SELECT s.profile, 'stars', 'image', r.sha256, r.stars, r.at FROM ratings r
-                 JOIN (SELECT DISTINCT profile, sha256 FROM images UNION SELECT 0, sha256 FROM ratings
-                       WHERE sha256 NOT IN (SELECT sha256 FROM images)) s ON s.sha256 = r.sha256""")
-
-
-def _m12_attribute_defs(c: sqlite3.Connection) -> None:
-    """Attributes root defines in Settings, modules switched off, and where each user shows each attribute."""
-    run(c, defined.TABLE)
-
-
-def _m13_collections(c: sqlite3.Connection) -> None:
-    """Collections move to attribute_values, like tags: a prompt's (its name, the alias column) and an image's own.
-    The old columns stay as they were, unused, for one release: an earlier version still finds its collections there."""
-    now = time.time()
-    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
-                 SELECT profile, 'collection', 'prompt', hash, alias, coalesce(first_seen, ?) FROM prompts
-                 WHERE alias IS NOT NULL AND alias != ''""", (now,))
-    c.execute("""INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at)
-                 SELECT profile, 'collection', 'image', sha256, collection, coalesce(at, ?) FROM image_labels
-                 WHERE collection IS NOT NULL AND collection != ''""", (now,))
-
-
-def _m14_attribute_off(c: sqlite3.Connection) -> None:
-    """Single attributes root switches off for everyone."""
-    run(c, defined.TABLE)
-
-
-def _m15_notifications(c: sqlite3.Connection) -> None:
-    """Devices that turned notifications on, and the events each user changed (notify.py)."""
-    from . import notify
-    run(c, notify.TABLE)
-
-
-def _m16_submission_jobs(c: sqlite3.Connection) -> None:
-    """A job's submission found by the job's id (the queue reads what each job gives its images). An index only."""
-    c.execute("CREATE INDEX IF NOT EXISTS ix_sub_prompt ON submissions(prompt_id)")
-
-
-def _m17_engine_files(c: sqlite3.Connection) -> None:
-    """Whose the engine's input and temporary files are (engine_files.py)."""
-    from . import engine_files
-    run(c, engine_files.TABLE)
-
-
-def _m19_indexes(c: sqlite3.Connection) -> None:
-    """Indexes for what grew slow in a large library: a model file's family, the newest durations, moves by batch and source."""
-    c.execute("CREATE INDEX IF NOT EXISTS ix_images_model_family ON images(model_file, family)")
-    run(c, MORE_INDEXES)
-
-
-def _m20_names_per_user(c: sqlite3.Connection) -> None:
-    """Short names and notes belong to each user. What there was stays as what everyone starts with (user 0)."""
-    for table, col in (("aliases", "alias"), ("notes", "note")):
-        if "user" in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
-            continue
-        c.execute(f"ALTER TABLE {table} RENAME TO {table}_old")
-        c.execute(next(x for x in statements(SCHEMA) if f"CREATE TABLE IF NOT EXISTS {table} " in x))
-        c.execute(f"INSERT INTO {table} (kind, name, {col}, user) SELECT kind, name, {col}, 0 FROM {table}_old")
-        c.execute(f"DROP TABLE {table}_old")
-
-
-def _m18_signed_out(c: sqlite3.Connection) -> None:
-    """Sessions ended by signing out (users.py)."""
-    run(c, SIGNED_OUT)
-
-
-def _m21_one_job_state(c: sqlite3.Connection) -> None:
-    """What was sent and is no longer waiting or running takes its end from the queue (or, when the queue has
-    forgotten it, is marked as removed): from here on both are written together when a job ends (jobqueue)."""
-    have = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    if not {"submissions", "queue"} <= have:
-        return
-    c.execute("""UPDATE submissions SET status = 'done' WHERE status = 'queued'
-                 AND prompt_id IN (SELECT id FROM queue WHERE state = 'done')""")
-    c.execute("""UPDATE submissions SET status = 'error', error = coalesce((SELECT error FROM queue WHERE id = submissions.prompt_id), 'removed from the queue')
-                 WHERE status = 'queued' AND coalesce(prompt_id, '') NOT IN (SELECT id FROM queue WHERE state IN ('waiting', 'running'))""")
-
-
-def _m22_whose_job(c: sqlite3.Connection) -> None:
-    """Each job sent remembers its space (taken from the queue for those still there), so an image is never matched
-    with a job of another space that happened to send the same graph."""
-    if not c.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'submissions'").fetchone():
-        return
-    if "profile" not in {r[1] for r in c.execute("PRAGMA table_info(submissions)")}:
-        c.execute("ALTER TABLE submissions ADD COLUMN profile INTEGER NOT NULL DEFAULT 0")
-    cols = lambda t: {r[1] for r in c.execute(f"PRAGMA table_info({t})")}
-    if "profile" in cols("queue"):
-        c.execute("UPDATE submissions SET profile = (SELECT profile FROM queue WHERE id = submissions.prompt_id) WHERE prompt_id IN (SELECT id FROM queue)")
-    if "profile" in cols("images") and "profile" in cols("queue"):
-        c.execute("""UPDATE submissions SET profile = (SELECT profile FROM images WHERE id = submissions.source_id)
-                     WHERE source_id IN (SELECT id FROM images) AND coalesce(prompt_id, '') NOT IN (SELECT id FROM queue)""")
-
-
-def _m23_captions_on_cards(c: sqlite3.Connection) -> None:
-    """What a card's caption has always shown (prompt, model, LoRA, seed, steps, CFG, sampler, scheduler) became a
-    choice per user. A user who arranged their attributes before has them stored as not on cards, when that was
-    no choice at all: they are on, as the cards have shown them."""
-    if not c.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'attribute_show'").fetchone():
-        return
-    for user, attr, show in c.execute("SELECT user, attr, show FROM attribute_show WHERE attr IN ('prompt','model','lora','seed','steps','cfg','sampler','scheduler')").fetchall():
-        try:
-            s = json.loads(show)
-        except ValueError:
-            continue
-        if isinstance(s, dict) and "card" in s:
-            c.execute("UPDATE attribute_show SET show = ? WHERE user = ? AND attr = ?", (json.dumps({**s, "card": True}), user, attr))
-
-
-def _m24_indexes(c: sqlite3.Connection) -> None:
-    """Two indexes added to the schema after databases were made with it: an image deleted for good finds its
-    moves, and the pages hear of new scores, without reading a whole table."""
-    have = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    if "moves" in have:
-        c.execute("CREATE INDEX IF NOT EXISTS ix_moves_image ON moves(image_id)")
-    if "scores" in have:
-        c.execute("CREATE INDEX IF NOT EXISTS ix_scores_at ON scores(at)")
-
-
-def _m25_inspections(c: sqlite3.Connection) -> None:
-    """Inspect's tables: what checkers found, and the jobs still running."""
-    from .inspection import store
-    c.executescript(store.TABLE)
-
-
-def _m26_jobs_follow_their_prompt(c: sqlite3.Connection) -> None:
-    """Replaced by _m27 (kept so the migrations keep their numbers)."""
-
-
-def _m27_attributes_on_the_prompt(c: sqlite3.Connection) -> None:
-    """A prompt is the one place its collection, tags and other attributes set on the prompt live: jobs waiting to
-    run no longer carry their own. A job's value goes to its prompt when the prompt has none, and the job drops it
-    either way. Tags saying what was done to an image (enhanced-face...) stay with the job: they are its image's."""
-    import json
-    import time as _t
-    from . import comfymeta
-    rows = c.execute("""SELECT s.prompt_id, s.labels, s.profile, q.graph FROM submissions s JOIN queue q ON q.id = s.prompt_id
-                        WHERE q.state IN ('waiting', 'running') AND s.labels IS NOT NULL""").fetchall()
-    for pid, given, profile, graph in rows:
-        try:
-            got, meta = json.loads(given), comfymeta.parse_graph(json.loads(graph))
-        except Exception:  # noqa: BLE001 - a job we cannot read is left as it is
-            continue
-        h = meta.get("prompt_hash")
-        if not isinstance(got, dict) or not h:
-            continue
-        keep = {}
-        for k, v in got.items():
-            on_prompt = k in ("collection", "tags") or c.execute(
-                "SELECT 1 FROM attribute_values WHERE attr = ? AND kind = 'prompt' LIMIT 1", (k,)).fetchone()
-            if not on_prompt:
-                keep[k] = v
-                continue
-            vals = [x for x in (v if isinstance(v, list) else [v]) if x not in (None, "")]
-            if k == "tags" and any(str(t).startswith("enhanced-") for t in vals):
-                keep[k] = v
-                vals = [t for t in vals if not str(t).startswith("enhanced-")]
-            if vals and not c.execute("SELECT 1 FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'prompt' AND target = ? AND value IS NOT NULL",
-                                      (profile, k, h)).fetchone():
-                remember_prompt(c, meta, profile)
-                c.execute("DELETE FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'prompt' AND target = ?", (profile, k, h))
-                c.executemany("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (?, ?, 'prompt', ?, ?, ?)",
-                              [(profile, k, h, x, _t.time()) for x in vals])
-        if keep != got:
-            c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(keep) if keep else None, pid))
-
-
-def _m28_prompts_take_their_source(c: sqlite3.Connection) -> None:
-    """Jobs queued from an image whose collection or tags were its own (an override) while their prompt had none:
-    the prompt takes them from that image now, as a new job does (generate._takes), so the job's images go where
-    their source is."""
-    import time as _t
-    from . import comfymeta
-    rows = c.execute("""SELECT q.graph, q.profile, i.sha256 FROM submissions s JOIN queue q ON q.id = s.prompt_id
-                        JOIN images i ON i.id = s.source_id WHERE q.state IN ('waiting', 'running')""").fetchall()
-    for graph, profile, sha in rows:
-        try:
-            meta = comfymeta.parse_graph(json.loads(graph))
-        except Exception:  # noqa: BLE001 - a job we cannot read is left as it is
-            continue
-        h = meta.get("prompt_hash")
-        if not h:
-            continue
-        for attr in ("collection", "tags"):
-            own = [r[0] for r in c.execute("SELECT value FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'image' AND target = ? AND value IS NOT NULL",
-                                           (profile, attr, sha))]
-            if attr == "tags":
-                own = [t for t in own if not str(t).startswith("enhanced-")]
-            if own and not c.execute("SELECT 1 FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'prompt' AND target = ? AND value IS NOT NULL",
-                                     (profile, attr, h)).fetchone():
-                remember_prompt(c, meta, profile)
-                c.executemany("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (?, ?, 'prompt', ?, ?, ?)",
-                              [(profile, attr, h, v, _t.time()) for v in own])
-
-
-def _m29_counts_leftovers(c: sqlite3.Connection) -> None:
-    """What earlier ways of counting left behind: the ch_ triggers and their table, and counts kept before they were
-    per space (made again, per space, by counts.setup)."""
-    for (name,) in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'ch\_%' ESCAPE '\'").fetchall():
-        c.execute(f"DROP TRIGGER {name}")
-    c.execute("DROP TABLE IF EXISTS changed")
-    if c.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'counts'").fetchone() and "profile" not in {r[1] for r in c.execute("PRAGMA table_info(counts)")}:
-        c.execute("DROP TABLE counts")
-
-
-def _m30_job_values_on_the_queued_row(c: sqlite3.Connection) -> None:
-    """What a job gives its image of its own (stars, tags saying what was done to it, an attribute set on images)
-    was kept in its submission. A job waiting or running keeps them as the own values of its queued row now
-    (jobvalues.py), like any image's. The submission's column goes."""
-    import time as _t
-    if "labels" not in {r[1] for r in c.execute("PRAGMA table_info(submissions)")}:
-        return
-    rows = c.execute("""SELECT s.prompt_id, s.labels, q.profile FROM submissions s JOIN queue q ON q.id = s.prompt_id
-                        WHERE q.state IN ('waiting', 'running') AND s.labels IS NOT NULL ORDER BY s.id""").fetchall()
-    for pid, given, profile in rows:
-        try:
-            got = json.loads(given)
-        except ValueError:
-            continue
-        if not isinstance(got, dict):
-            continue
-        for attr, v in got.items():
-            vals = v if isinstance(v, list) else [v]
-            if attr == "collection" or (attr == "tags" and not any(str(t).startswith("enhanced-") for t in vals)):
-                continue  # the prompt's (migration 27 gave them to it)
-            c.execute("DELETE FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'image' AND target = ?", (profile, attr, "job-" + pid))
-            for x in vals:
-                if isinstance(x, (str, int, float)) and x != "":
-                    c.execute("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (?, ?, 'image', ?, ?, ?)",
-                              (profile, attr, "job-" + pid, x, _t.time()))
-    c.execute("ALTER TABLE submissions DROP COLUMN labels")
-
-
-def _m31_enhanced_is_an_attribute(c: sqlite3.Connection) -> None:
-    """How an image was enhanced was a tag of its own (enhanced-face), which made all its tags its own. It is an
-    attribute now (Enhanced: face). Its other own tags stay only when they differ from its prompt's: an image that
-    had them just to hold the enhanced tag follows its prompt's tags again."""
-    import time as _t
-    rows = c.execute("SELECT DISTINCT profile, target FROM attribute_values WHERE attr = 'tags' AND kind = 'image' AND value LIKE 'enhanced-%'").fetchall()
-    for profile, sha in rows:
-        own = [r[0] for r in c.execute("SELECT value FROM attribute_values WHERE profile = ? AND attr = 'tags' AND kind = 'image' AND target = ? AND value IS NOT NULL ORDER BY rowid",
-                                       (profile, sha))]
-        done = [t[len("enhanced-"):] for t in own if str(t).startswith("enhanced-")]
-        rest = [t for t in own if not str(t).startswith("enhanced-")]
-        if done[-1:] and done[-1]:
-            c.execute("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (?, 'enhanced', 'image', ?, ?, ?)", (profile, sha, done[-1], _t.time()))
-        c.execute("DELETE FROM attribute_values WHERE profile = ? AND attr = 'tags' AND kind = 'image' AND target = ? AND value LIKE 'enhanced-%'", (profile, sha))
-        h = c.execute("SELECT prompt_hash FROM images WHERE profile = ? AND sha256 = ?", (profile, sha)).fetchone()
-        theirs = [r[0] for r in c.execute("SELECT value FROM attribute_values WHERE profile = ? AND attr = 'tags' AND kind = 'prompt' AND target = ? AND value IS NOT NULL",
-                                          (profile, h[0]))] if h and h[0] else []
-        if {str(t).lower() for t in rest} == {str(t).lower() for t in theirs}:
-            c.execute("DELETE FROM attribute_values WHERE profile = ? AND attr = 'tags' AND kind = 'image' AND target = ?", (profile, sha))
-
-
-MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
-              _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
-              _m13_collections, _m14_attribute_off, _m15_notifications,
-              _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state, _m22_whose_job, _m23_captions_on_cards, _m24_indexes,
-              _m25_inspections, _m26_jobs_follow_their_prompt, _m27_attributes_on_the_prompt, _m28_prompts_take_their_source,
-              _m29_counts_leftovers, _m30_job_values_on_the_queued_row, _m31_enhanced_is_an_attribute]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

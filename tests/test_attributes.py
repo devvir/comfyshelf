@@ -44,7 +44,7 @@ def test_tags_move_to_attribute_values(tmp_path):
     """Migration 10: a prompt's tags and an image's own (an own empty list too) become attribute values, in order."""
     import sqlite3
 
-    from app import db
+    from app import db, migrations
     from app.attributes import storage
     c = sqlite3.connect(tmp_path / "old.sqlite")
     c.row_factory = sqlite3.Row
@@ -60,7 +60,7 @@ def test_tags_move_to_attribute_values(tmp_path):
     assert storage.image_values(c, "tags", 0, "s1") == ["mine"] and storage.image_values(c, "tags", 0, "s2") == [] and storage.image_values(c, "tags", 0, "s3") is None
     assert [tuple(r) for r in c.execute("SELECT sha256, collection FROM image_labels ORDER BY sha256")] == [("s1", None), ("s2", "here"), ("s3", None)]  # as they were
     assert c.execute("SELECT tags FROM prompts WHERE hash = 'p1'").fetchone()[0] == '["sunny", "Park"]'  # kept for an earlier version
-    assert c.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == len(migrations.steps())
 
 
 def test_stars_move_to_each_space_with_the_image(tmp_path):
@@ -88,7 +88,7 @@ def test_collections_move_to_attribute_values(tmp_path):
     every image keeps the collection it had, and the old columns stay as they were."""
     import sqlite3
 
-    from app import db, labels
+    from app import db, migrations, labels
     c = sqlite3.connect(tmp_path / "old.sqlite")
     c.row_factory = sqlite3.Row
     c.executescript(db.SCHEMA)
@@ -110,7 +110,7 @@ def test_collections_move_to_attribute_values(tmp_path):
     assert labels.prompt_names(c, 0) == {"p1": "outdoors/park"} and labels.prompt_names(c, 3) == {"p1": "mine"}
     assert c.execute("SELECT alias FROM prompts WHERE profile = 0 AND hash = 'p1'").fetchone()[0] == "outdoors/park"  # kept for an earlier version
     assert c.execute("SELECT collection FROM image_labels WHERE sha256 = 'a'").fetchone()[0] == "kept apart"
-    assert c.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == len(migrations.steps())
 
 
 def test_a_page_of_another_site_cannot_make_changes():

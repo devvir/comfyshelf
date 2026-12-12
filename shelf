@@ -403,7 +403,7 @@ echo "$t $v"'
 SEND='cd "$1" || exit 1; p=$2; shift 2
 if [ -e "$p" ]; then exec tar -cf - "$@" "$p"; else exec tar -cf - -T /dev/null; fi'
 
-migrations() { sed -n '/^MIGRATIONS = \[/,/\]/p' app/db.py 2>/dev/null | grep -o '_m[0-9]*_' | wc -l | tr -d ' '; }
+migrations() { ls app/migrations/[0-9][0-9][0-9][0-9]_*.py 2>/dev/null | wc -l | tr -d ' '; }
 
 get() {  # FOLDER [tar options for here]: FOLDER of the other ComfyShelf into this one, its files over these
   p=$1; shift
