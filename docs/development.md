@@ -95,6 +95,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | A module of image attributes (shipped with the app) | `app/attributes/modules/<id>.py` with `MODULE = Module(...)`; its own look, if any, in `web/src/features/attributes/modules/<id>.tsx` |
 | A module of image attributes (installed) | a .zip with `manifest.json`, `server.py`, optionally `page.js`: see [modules.md](modules.md) |
 | A reaction on the server to something that happens | `app/listeners/<name>.py` with functions decorated `@events.on("image.arrived")` (the events and what each carries: `EVENTS` in `app/events.py`) |
+| A group in the side panel, for an image | `web/src/features/<name>/panel.tsx` exporting `sections: PanelSection[]` (id, title, order, when, aside, View); `web/src/app/panelSections.ts` finds them |
 | Keys for a feature | `web/src/features/<name>/keys.ts` exporting `keys: KeysDef` (order, onKey); `web/src/app/keys.ts` asks each in order until one takes the key |
 | A reaction in the page to something that happens | `web/src/features/<name>/listeners.ts` calling `onEvent(...)` (`src/lib/events.ts`); in a component, `useEvent(...)` |
 | A step of an enhancement | `app/enhance_steps/<id>.py` with `STEP = Step(...)` (what it needs, its settings, how it adds itself to the job); its settings, if any, in `app/prefs.py` |

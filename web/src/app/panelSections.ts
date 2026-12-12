@@ -1,0 +1,20 @@
+// The side panel's groups for an image (after its prompt): each feature that has something to show about an image
+// has a panel.tsx exporting `sections` (PanelSection[]), found here by its file name. A new group is one new file.
+import type { ComponentType, ReactNode } from 'react';
+import type { ImageDetail } from '../api/types';
+
+export interface PanelSection {
+  id: string;            // kept open or closed under this name
+  title: string;
+  /** Top to bottom, smallest first. */
+  order: number;
+  /** Whether this image has the group at all (default: always). */
+  when?: (d: ImageDetail) => boolean;
+  /** Shown beside the title, also while the group is closed. */
+  aside?: (d: ImageDetail) => ReactNode;
+  View: ComponentType<{ d: ImageDetail }>;
+}
+
+const found = import.meta.glob<{ sections: PanelSection[] }>('../features/*/panel.tsx', { eager: true });
+
+export const PANEL_SECTIONS: PanelSection[] = Object.values(found).flatMap(m => m.sections).sort((a, b) => a.order - b.order);

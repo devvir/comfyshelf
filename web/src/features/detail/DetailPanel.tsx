@@ -6,12 +6,12 @@ import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
-import { num, dateTime, light, shortHash } from '../../lib/format';
+import { dateTime, light, shortHash } from '../../lib/format';
 import { session, useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
   AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Tag, TextBlock, Zoomable, clamp, copy, isPhone, toast, usePhone,
-  toastError, type KeyValue,
+  toastError,
 } from '../../ui';
 import { axisLabel } from '../../lib/compare';
 import { closeDetail, imageMenu, rateItems, setFilters, walk } from '../gallery/actions';
@@ -22,22 +22,10 @@ import { useJobFrame } from '../preview/LivePreview';
 import { onPinch } from '../../lib/pinch';
 import { FullGraph } from './FullGraph';
 import { setDetailZoom } from './zoomRef';
-import { Found } from '../inspect/Found';
-
-/** The checkers' verdict in a word or two, beside the closed Inspection group. */
-const inspected = (d: ImageDetail) => d.inspections!.some(r => r.verdict === 'flagged') ? 'flagged' : d.inspections!.some(r => r.verdict === 'clean') ? 'clean' : 'not looked at';
-
+import { PANEL_SECTIONS } from '../../app/panelSections';
+import { modelKv, samplingKv } from './facts';
 
 import s from './DetailPanel.module.css';
-
-type KV = KeyValue[];
-const modelKv = (d: any): KV => [['family', d.family_label || '—'],
-  ['model', d.model_alias || d.model || '—', d.model_alias ? d.model : ''],
-  ['loras', (d.loras || []).map((l: any) => `${l.alias || l.name} (${num(l.strength)})`).join('\n') || '—',
-    (d.loras || []).some((l: any) => l.alias) ? d.loras.map((l: any) => l.name).join('\n') : '']];
-const samplingKv = (d: any): KV => [['seed (Z)', num(d.seed)], ['steps (S)', num(d.steps)], ['cfg', num(d.cfg)],
-  ...(d.guidance != null ? [['guidance', num(d.guidance)] as KeyValue] : []), ...(d.shift != null ? [['shift', num(d.shift)] as KeyValue] : []),
-  ['sampler', `${d.sampler ?? '—'} · ${d.scheduler ?? '—'}`], ['denoise', num(d.denoise)]];
 
 /** A side panel group, open or closed as you left it. */
 function Part({ id, title, aside, children }: { id: string; title: string; aside?: React.ReactNode; children: React.ReactNode }) {
@@ -108,14 +96,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
         {d.prompt_alias && <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: ['alias:' + d.prompt_alias] })}>Filter by “{d.prompt_alias}”</Button>}
       </Group>}
     </Part>
-    {!!d.inspections?.length && <Part id="inspection" title="Inspection" aside={inspected(d)}><Found found={d.inspections} /></Part>}
-    <Part id="model" title="Model" aside={d.model_alias || d.model}><KeyValues rows={modelKv(d)} /></Part>
-    <Part id="sampling" title="Sampling" aside={`${num(d.steps)} steps · cfg ${num(d.cfg)}`}><KeyValues rows={samplingKv(d)} /></Part>
-    <Part id="file" title="File" aside={`${d.width}×${d.height}`}>
-      <KeyValues rows={[['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path],
-        ['sha256', d.sha256.slice(0, 16) + '…', d.sha256]]} />
-      <FullGraph image={d.id} nodes={d.graph_nodes} />
-    </Part>
+    {PANEL_SECTIONS.filter(x => !x.when || x.when(d)).map(x => <Part key={x.id} id={x.id} title={x.title} aside={x.aside?.(d)}><x.View d={d} /></Part>)}
   </>;
 }
 
