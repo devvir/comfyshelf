@@ -11,10 +11,10 @@ test('installable: the manifest and the service worker', async ({ page, request 
   await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active)).toBe(true);
 });
 
-test("a notification's place: the address opens that tab, then reads plain again", async ({ page }) => {
+test("a notification's place: the address opens that tab, then reads as the tab's own", async ({ page }) => {
   await page.goto('/?tab=queue');
   await expect(page.getByRole('tab', { name: /Queue/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/#tab=queue$/);  // the request (?tab=) gone: a reload stays here, Back leaves it
 });
 
 test('Settings > App and notifications: the events to be told about, kept', async ({ page }) => {
