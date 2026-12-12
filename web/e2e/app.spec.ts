@@ -1116,3 +1116,22 @@ test('a stack: a click opens it, Ctrl+click picks it whole, and the arrows walk 
   await page.keyboard.press('ArrowLeft');
   await expect(stack.locator('[data-i][data-current]')).toHaveCount(1);  // and back into it, at its last card
 });
+
+test('tags: Enter or Tab makes the typed word a tag and keeps the field; with nothing typed they act as usual', async ({ page }) => {
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Attributes...').click();
+  const win = page.getByRole('dialog', { name: 'Attributes' }), tags = win.getByLabel('Tags');
+  const before = await win.locator('.mantine-TagsInput-pill').count();
+  await tags.fill('alpha-tag');
+  await page.keyboard.press('Enter');
+  await expect(win).toBeVisible();  // not the window's Save
+  await expect(win.locator('.mantine-TagsInput-pill')).toHaveCount(before + 1);
+  await expect(tags).toBeFocused();
+  await page.keyboard.type('beta-tag');
+  await page.keyboard.press('Tab');
+  await expect(win.locator('.mantine-TagsInput-pill')).toHaveCount(before + 2);
+  await expect(tags).toBeFocused();  // still here, for the next one
+  await page.keyboard.press('Tab');  // nothing typed: Tab moves on
+  await expect(tags).not.toBeFocused();
+  await page.keyboard.press('Escape');
+});
