@@ -109,7 +109,7 @@ if __name__ == "__main__":
 
 def label(c, **kw):
     """Collection and tags given through the attributes route, one call per field: label(c, prompts=[h],
-    collection="a/b", tags=["x"]); inherit=["tags"] puts images back on their prompt's. The last answer."""
+    collection="a/b", tags=["x"]); inherit=["tags"] puts images back on their prompt's. The last answer, once the app has reacted to the change."""
     to = {k: kw[k] for k in ("prompts", "images", "jobs") if k in kw}
     r = None
     for field in ("collection", "tags"):
@@ -117,4 +117,6 @@ def label(c, **kw):
             r = c.put(f"/api/attributes/{field}/values", json={**to, "inherit": True})
         elif field in kw:
             r = c.put(f"/api/attributes/{field}/values", json={**to, "value": kw[field]})
+    from app import events
+    events.drain()  # what follows is done (files moved to a new collection) before the test goes on
     return r
