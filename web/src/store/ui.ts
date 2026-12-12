@@ -76,12 +76,16 @@ perUser(useUi, 'comfyshelf');  // each user's own on a shared browser
 export const ui = () => useUi.getState();
 export const focusOf = (s: Pick<UiState, 'focus' | 'mode'>) => s.focus[s.mode];
 
-/** Compare: each prompt keeps its own axes; All, and a prompt never set, use the general ones. */
+const GRID = '#grid';  // where the Grid keeps what it stacks by (a key no prompt has)
+
+/** Each view has its own: the Grid, what it stacks by; the Matrix, its axes and what it stacks by, kept per prompt
+ * (All, and a prompt never set, use the general ones). */
 export function axesFor(s: Pick<UiState, 'axes' | 'x' | 'y' | 'z'>, mode: Mode, focus: string | null): Axes {
-  const a = s.axes[(mode === 'compare' && focus) || ''] || s.axes[''] || { x: s.x, y: s.y, z: s.z };
-  const x0 = axList(a.x), all = axList(a.z ?? s.z);
+  if (mode !== 'compare') return { x: s.x, y: s.y, z: axList((s.axes[GRID] ?? s.axes[''])?.z ?? []) };  // (before the views had their own: the shared one, once)
+  const a = s.axes[focus || ''] || s.axes[''] || { x: s.x, y: s.y, z: [] };
+  const x0 = axList(a.x), all = axList(a.z ?? []);
   const [x, y] = x0.length ? [x0, axList(a.y).filter(v => !x0.includes(v))] : [s.x, s.y];
-  return { x, y, z: mode === 'compare' ? unstacked(all, x, y) : all };
+  return { x, y, z: unstacked(all, x, y) };
 }
 
 /** In Compare, a field on the grid (X or Y) cannot also stack: its images already sit in different cells. */
@@ -96,7 +100,7 @@ export function focusOn(p: { mode?: Mode; focus?: string | null }) {
 
 /** Change the compare axes, and Z (kept for the prompt in focus, or for All). */
 export function setAxes(x: string[], y: string[], z = ui().z) {
-  const s = ui(), key = (s.mode === 'compare' && s.focus.compare) || '';
+  const s = ui(), key = s.mode === 'compare' ? s.focus.compare || '' : GRID;
   if (s.mode === 'compare') z = unstacked(z, x, y);
   s.set({ x, y, z, layer: null, axes: { ...s.axes, [key]: { x, y, z } } });
 }

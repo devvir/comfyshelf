@@ -1159,3 +1159,26 @@ test('tags: Enter or Tab makes the typed word a tag and keeps the field; with no
   await expect(tags).not.toBeFocused();
   await page.keyboard.press('Escape');
 });
+
+test('what the Grid stacks by is the Grid\'s, what the Matrix stacks by is the Matrix\'s', async ({ page }) => {
+  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by, in the Grid
+  await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'CFG ▾' })).toBeVisible();
+  await page.getByText('Matrix', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'none ▾' })).toBeVisible();  // the Matrix has its own: none yet
+  await page.getByRole('button', { name: 'none ▾' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Steps' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByText('Grid', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'CFG ▾' })).toBeVisible();  // as the Grid was left
+  await page.getByText('Matrix', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Steps ▾' })).toBeVisible();
+  await page.getByRole('button', { name: 'Steps ▾' }).click();  // back to none in both, for the tests after this one
+  await page.getByRole('menuitemcheckbox', { name: 'Steps' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByText('Grid', { exact: true }).click();
+  await page.getByRole('button', { name: 'CFG ▾' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
+  await page.keyboard.press('Escape');
+});
