@@ -190,10 +190,7 @@ done_count = 0  # jobs that ended well since the server started: whoever looks f
 def _finish(c, pid: str, state: str, error: str | None = None) -> None:
     """A job ended: saved (committed), then said (job.ended; queue.empty, per space, when nothing is left)."""
     now = time.time()
-    r = c.execute("SELECT graph, started_at, profile FROM queue WHERE id=?", (pid,)).fetchone()
-    if r and state == JOB.DONE and r["started_at"]:
-        from . import queue  # how long it took, for the estimates
-        queue.learn(c, pid, json.loads(r["graph"]), now - r["started_at"])
+    r = c.execute("SELECT profile FROM queue WHERE id=?", (pid,)).fetchone()
     c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, error, now, pid))
     _record(c, [pid], state, error)
     _trim(c)
