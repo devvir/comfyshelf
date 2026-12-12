@@ -230,7 +230,9 @@ the override. Other attributes belong to each image, so they have no overrides.
 to the jobs' prompts. A job cannot override its prompt. An attribute that belongs to one image, such as a rating,
 is given once the image exists.
 
-A value in the side panel opens the same window for that attribute alone, and so does its own menu entry. Attributes
+A value in the side panel opens the same window for that attribute alone, and so does its own menu entry. The
+filter icon beside a value, such as a collection or tags, adds it to the gallery filters, keeping the values
+already picked. Attributes
 are also given at creation, in New task and on the canvas. Values belong to a space, like the images.
 
 **At creation.** A collection, tags and the other attributes set on the prompt are given to the prompt as soon as

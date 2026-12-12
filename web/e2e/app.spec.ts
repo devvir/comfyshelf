@@ -51,6 +51,20 @@ test('the live preview takes Esc while it is the last thing used: just opened, o
   await expect(pv).toBeHidden();
 });
 
+test("the side panel: a value's filter icon adds it to the filters (said so); the full graph is copied whole", async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await cards(page).first().click();
+  const panel = page.getByRole('complementary', { name: 'Image details' });
+  await panel.getByRole('button', { name: 'Add to filters' }).first().click();
+  await expect(page.getByText(/added to the gallery filters\./)).toBeVisible();
+  await panel.getByRole('button', { name: 'Add to filters' }).first().click();  // again: nothing to add, and said so
+  await expect(page.getByText(/The gallery filters already include/)).toBeVisible();
+  await panel.getByRole('button', { name: '▸ File' }).click();  // its part, folded at first
+  await panel.locator('[aria-label="Copy graph"]').click();
+  await expect(page.getByText('Graph copied')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('"class_type"');
+});
+
 test('a card opens in the side panel', async ({ page }) => {
   await cards(page).first().click();
   const panel = page.getByRole('complementary');

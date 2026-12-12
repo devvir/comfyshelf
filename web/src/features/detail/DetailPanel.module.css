@@ -9,7 +9,10 @@
 .img[data-trashed]:hover img[data-main] { filter: none; }
 .nav { position: absolute; top: 10px; left: 10px; z-index: 2; }
 .meta { overflow: auto; padding: 14px 16px 30px; scrollbar-gutter: stable; }
-.graph summary { cursor: pointer; color: var(--cs-muted); margin-top: 14px; }
+.graph summary { cursor: pointer; color: var(--cs-muted); margin-top: 14px; display: flex; align-items: center; gap: 6px; }
+.graph summary::before { content: '▸'; }
+.graph[open] summary::before { content: '▾'; }
+.copy { margin-left: 2px; }
 /* a phone: the whole screen, the picture above its details */
 @media (max-width: 48em), (pointer: coarse) and (max-height: 32em) {
   .panel { position: fixed; inset: 0; width: auto; max-width: none; grid-template-columns: minmax(0, 1fr); box-shadow: none; border: 0; }

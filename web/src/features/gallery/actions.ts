@@ -159,6 +159,16 @@ export function setFilters(f: Filters, q = ui().q) {
 }
 const only = (f: Filters) => () => setFilters({ ...ui().f, ...f });
 
+/** Values added to what the gallery filters pick (nothing taken away), said in a toast so a click by chance or
+ *  curiosity is understood. */
+export function addToFilters(key: string, label: string, values: string[]) {
+  const had = ui().f[key] ?? [], add = values.filter(v => !had.some(h => h.toLowerCase() === v.toLowerCase()));
+  const named = `${label} ${values.join(', ')}`;
+  if (!add.length) return toast(`The gallery filters already include ${named}.`);
+  setFilters({ ...ui().f, [key]: [...had, ...add] });
+  toast(`${named} added to the gallery filters.`);
+}
+
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
  * (Enhance, Show only, Prompt) open beside it, so the menu itself stays short. */
 export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
