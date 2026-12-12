@@ -12,7 +12,7 @@ import { ConfirmHost, ContextMenuHost, ErrorBoundary, usePhone } from './ui';
 import { DetailPanel } from './features/detail/DetailPanel';
 import { LivePreview } from './features/preview/LivePreview';
 import './app/listeners';  // the server's events, and what reacts to them
-import './features/shell/keys';
+import './app/keys';
 import './features/shell/stay';  // keys and the mouse stay in ComfyShelf
 import s from './App.module.css';
 

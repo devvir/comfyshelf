@@ -1,0 +1,61 @@
+// The gallery's keys: arrows move between cards (Shift: select), Ctrl+A selects every card shown, Enter opens the
+// side panel, Space a new task, Delete deletes, 1-5 give stars; Esc folds an unfolded stack, then clears the
+// selection; PageUp and PageDown step through a stack's layers; Ctrl+arrows turn the page.
+import type { KeysDef } from '../../app/keys';
+import { known } from '../attributes/api';
+import { layersOf } from '../../lib/stack';
+import { session } from '../../store/session';
+import { ui } from '../../store/ui';
+import { deleteImages, newTask, openDetail, rate, selectAll, targets, walk } from './actions';
+import { turnPage } from './Toolbar';
+import { galleryItems } from './useGallery';
+
+const ARROWS: Record<string, 'left' | 'right' | 'up' | 'down'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+/** The gallery's layer (one Z value of every stack) up or down; past the ends: all the stacks as they are. */
+export function stepLayer(dir: 1 | -1) {
+  const u = ui(), layers = layersOf(galleryItems(), u.z);
+  if (!layers.length) return;
+  const k = u.layer ? layers.indexOf(u.layer) : -1;
+  const next = k < 0 ? (dir > 0 ? 0 : layers.length - 1) : k + dir;
+  u.set({ layer: next < 0 || next >= layers.length ? null : layers[next] });
+}
+
+export const keys: KeysDef = {
+  order: 30,
+  onKey(e) {
+    const s = session(), here = ui().tab === 'gallery', ctrl = e.ctrlKey || e.metaKey;
+    if (e.key === 'Escape') {
+      if (here && s.stack) { s.set({ stack: null }); return true; }  // an unfolded stack folds
+      if (here && s.picked.size) { s.set({ picked: new Set() }); return true; }
+      return false;
+    }
+    if (!here) return false;
+    if ((e.key === 'PageUp' || e.key === 'PageDown') && ui().z.length && !s.detail) { e.preventDefault(); stepLayer(e.key === 'PageUp' ? 1 : -1); return true; }
+    if (ctrl && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); turnPage(e.key === 'ArrowRight' ? 1 : -1); return true; }
+    if (ctrl && !e.altKey && e.key.toLowerCase() === 'a' && !s.detail) { e.preventDefault(); selectAll(); return true; }
+    // a job in the side panel (from the live preview) is not a card: the keys leave it; one in the grid (the image
+    // being made) is a card like the others
+    const loose = s.detail?.kind === 'task' && !galleryItems().some(x => x.making === s.detail!.id);
+    if (e.altKey || ctrl || loose) return false;
+    const dir = ARROWS[e.key];
+    if (dir) {
+      if (e.target instanceof Element && e.target.closest('[role=separator]')) return false;  // arrows resize a focused handle
+      e.preventDefault();
+      if (document.activeElement instanceof HTMLElement && document.activeElement.matches('button, a, summary')) document.activeElement.blur();  // so Enter and Space reach the cards
+      walk(dir, e.shiftKey);
+      return true;
+    }
+    if (e.target instanceof Element && e.target.closest('button, a, summary, [role=button]')) return false;  // Enter and Space press a focused control
+    const items = galleryItems(), i = items.findIndex(x => x.id === s.current), it = items[i];
+    if (e.key === 'Enter' && it && !s.detail) { e.preventDefault(); openDetail(i); return true; }
+    if (e.key === ' ' && it) {  // New task: for the selection when this image is in it
+      e.preventDefault();
+      newTask(it, s.picked.has(it.id) && s.picked.size > 1 ? items.filter(x => s.picked.has(x.id)) : [it]);
+      return true;
+    }
+    if (e.key === 'Delete' && targets().length) { e.preventDefault(); deleteImages(targets()); return true; }
+    if (/^[1-5]$/.test(e.key) && !e.shiftKey && known().some(a => a.id === 'stars')) { e.preventDefault(); rate(+e.key); return true; }
+    return false;
+  },
+};
