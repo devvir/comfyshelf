@@ -24,12 +24,19 @@ export function axes(): [string, string][] {
 const fieldLabel = (a: string) => (axes().find(([v]) => v === a) || AXES.find(([v]) => v === a) || [a, attrs().find(x => x.id === a)?.label ?? a])[1];
 export const axisLabel = (a: string | string[]) => Array.isArray(a) ? a.map(fieldLabel).join(' + ') : fieldLabel(a);
 
+const promptName = (hash: string, alias?: string | null) => `#${hash.slice(0, 8)}${alias ? ' ' + alias : ''}`;
+/** An image's own prompt, where 'prompt' is the prompt it is arranged by: with similar prompts shown as one
+ *  (Settings > Gallery > Prompts), its group's. Stacks tell images apart by this one. */
+export const EXACT_PROMPT = 'prompt_exact';
+export const exact = (fields: string[]) => fields.map(f => f === 'prompt' ? EXACT_PROMPT : f);
+
 export function fieldValue(it: Card, a: string): string {
-  if (custom(a)) {  // an attribute people give: its value on the card
+  if (custom(a) && a !== EXACT_PROMPT) {  // an attribute people give: its value on the card
     const v = it.attrs?.[a]?.value;
     return Array.isArray(v) ? v.join(' + ') || 'none' : v == null || v === '' ? 'none' : num(v as number);
   }
-  if (a === 'prompt') return it.prompt_hash ? `#${it.prompt_hash.slice(0, 8)}${it.prompt_alias ? ' ' + it.prompt_alias : ''}` : 'no prompt';
+  if (a === 'prompt' && it.prompt_group) return `${promptName(it.prompt_group.hash, it.prompt_group.alias)} +${it.prompt_group.prompts - 1} similar`;
+  if (a === 'prompt' || a === EXACT_PROMPT) return it.prompt_hash ? promptName(it.prompt_hash, it.prompt_alias) : 'no prompt';
   if (a === 'model') return it.model_alias || it.model || 'NA';
   if (a === 'lora') return it.loras.map(l => l.alias || l.name).join(' + ') || 'no LoRA';
   if (a === 'lora_strength') return it.loras.map(l => `${l.alias || l.name} ${l.strength == null ? '?' : num(l.strength)}`).join(' + ') || 'no LoRA';

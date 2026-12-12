@@ -17,6 +17,12 @@ class AttrValue(Out):
     own: bool = False             # its own, over its prompt's (an attribute set on the prompt)
 
 
+class PromptGroup(Out):
+    hash: str            # the group's prompt: its oldest
+    alias: str | None
+    prompts: int         # how many prompts the group holds
+
+
 class Card(Out):
     """An image as the gallery lists it."""
     trashed: float | None = None  # when it was deleted (in the trash)
@@ -39,6 +45,7 @@ class Card(Out):
     scheduler: str | None
     prompt_hash: str | None
     prompt_alias: str | None
+    prompt_group: PromptGroup | None = None  # its prompt is shown with similar ones (Settings > Gallery > Prompts)
     has_meta: int
     parse_error: str | None
     stars: int

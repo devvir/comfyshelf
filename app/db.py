@@ -457,6 +457,8 @@ def connect() -> sqlite3.Connection:
         c.execute("PRAGMA mmap_size=1073741824")  # the file read through the system's own cache
         c.execute("PRAGMA temp_store=MEMORY")
         c.create_function("natkey", 1, natkey, deterministic=True)  # text in natural order (sorting.py)
+        from . import similar
+        similar.register(c)  # prompt_kin: a prompt's group of similar prompts (similar.py)
         _local.conn = c
     return c
 

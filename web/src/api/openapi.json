@@ -1093,6 +1093,16 @@
       ],
       "title": "Prompt Alias"
      },
+     "prompt_group": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PromptGroup"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "prompt_hash": {
       "anyOf": [
        {
@@ -4939,6 +4949,16 @@
       ],
       "title": "Prompt Alias"
      },
+     "prompt_group": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PromptGroup"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "prompt_hash": {
       "anyOf": [
        {
@@ -8095,6 +8115,37 @@
      "alias"
     ],
     "title": "PromptAlias",
+    "type": "object"
+   },
+   "PromptGroup": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alias"
+     },
+     "hash": {
+      "title": "Hash",
+      "type": "string"
+     },
+     "prompts": {
+      "title": "Prompts",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hash",
+     "alias",
+     "prompts"
+    ],
+    "title": "PromptGroup",
     "type": "object"
    },
    "PromptItem": {

@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from .. import comfymeta, db, facets, may, naming, prefs, rating, thumbs, trash, users
 from ..context import rel, settings
-from ..query import MINE, SCORE, ImageFilter, attribute_cols, auto_sql, card, card_cols, image_filter
+from ..query import MINE, SCORE, ImageFilter, attribute_cols, auto_sql, card_cols, cards, image_filter
 
 from .. import schemas as S
 
@@ -58,12 +58,12 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
     if not keys:
         return {"total": total, "items": [], "pages": len(cuts), "page": page}
     at = {k: i for i, k in enumerate(keys)}
-    al, pal = db.aliases(c), db.prompt_aliases(c)
+    card = cards(c)
     out = []
     for i in range(0, len(keys), 500):  # SQLite's limit on parameters
         part = keys[i:i + 500]
         q = f"SELECT {card_cols()}, {row} AS rk_ FROM images WHERE {w} AND {row} IN ({','.join('?' * len(part))}) ORDER BY {f.order(sort, desc)}"
-        out += [(at[r["rk_"]], card(r, al, pal) | {"row": at[r["rk_"]]}) for r in c.execute(q, a + part).fetchall()]
+        out += [(at[r["rk_"]], card(r) | {"row": at[r["rk_"]]}) for r in c.execute(q, a + part).fetchall()]
     out.sort(key=lambda x: x[0])  # by row; within one, as the query gave them (the gallery's order)
     return {"total": total, "items": [x[1] for x in out], "pages": len(cuts), "page": page}
 
@@ -76,8 +76,8 @@ def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int) -> dict
     # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
     rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort, desc)} LIMIT ? OFFSET ?)
                          ORDER BY {f.order(sort, desc)}""", a + [limit, offset]).fetchall()
-    al, pal = db.aliases(c), db.prompt_aliases(c)
-    return {"total": total, "items": [card(r, al, pal) for r in rows]}
+    card = cards(c)
+    return {"total": total, "items": [card(r) for r in rows]}
 
 
 class StillIn(BaseModel):
@@ -96,8 +96,8 @@ def images_still(body: StillIn, f: ImageFilter = Depends(image_filter)):
     w, a = f.where()
     inside = {r[0] for r in c.execute(f"SELECT id FROM images WHERE id IN ({marks}) AND {w}", ids + a)}
     rows = c.execute(f"SELECT {card_cols()} FROM images WHERE id IN ({marks}) AND {in_space()}", ids).fetchall()
-    al, pal = db.aliases(c), db.prompt_aliases(c)
-    items = [card(r, al, pal) for r in rows]
+    card = cards(c)
+    items = [card(r) for r in rows]
     return {"items": items, "out": [x["id"] for x in items if x["id"] not in inside]}
 
 
@@ -127,8 +127,8 @@ def image_detail(iid: int):
                       FROM images WHERE id=? AND {in_space()}""", (iid,)).fetchone()
     if not r:
         raise HTTPException(404)
-    al, pal = db.aliases(c), db.prompt_aliases(c)
-    d = card(r, al, pal)
+    card = cards(c)
+    d = card(r)
     d.update(positive=r["positive"], positive_g=r["positive_g"], positive_l=r["positive_l"], negative=r["negative"],
              sha256=r["sha256"], size=r["size"], full_path=r["path"], denoise=r["denoise"], made_at=r["made_at"],
              aesthetic=r["aesthetic"], match=r["match"], auto_reason=r["auto_reason"],

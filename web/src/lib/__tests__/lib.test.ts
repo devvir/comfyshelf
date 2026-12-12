@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Card } from '../../api/types';
 import { axisLabel, bucket, distinct, valueOf } from '../compare';
 import { aliasParts, dur, num } from '../format';
+import { stacks } from '../stack';
 import { seedsOk, tidySeeds } from '../seeds';
 
 const card = (p: Partial<Card>): Card => ({
@@ -15,6 +16,14 @@ describe('compare', () => {
     expect(valueOf(items[0], ['cfg', 'seed'])).toBe('10 · 2');
     expect(distinct(items, ['cfg', 'seed'])).toEqual(['2 · 1', '2 · 9', '10 · 2']);
     expect(axisLabel(['lora', 'cfg'])).toBe('LoRA + CFG');
+  });
+  it('similar prompts shown as one: a row by the group, a stack by each prompt', () => {
+    const group = { hash: 'abcdef0123', alias: 'pier', prompts: 2 };
+    const a = card({ id: 1, prompt_group: group }), b = card({ id: 2, prompt_hash: 'ffff000011', prompt_group: group });
+    expect(valueOf(a, 'prompt')).toBe('#abcdef01 pier +1 similar');
+    expect(valueOf(b, 'prompt')).toBe(valueOf(a, 'prompt'));
+    expect(stacks([a, b], ['cfg']).length).toBe(2);  // the same seed and settings, two prompts: two pictures
+    expect(stacks([a, b], ['prompt'])[0].layers).toEqual(['#abcdef01', '#ffff0000']);  // stacked by prompt: one card, a layer each
   });
   it('names models and LoRAs by their short names', () => {
     expect(valueOf(card({ model_alias: 'jugg', loras: [{ name: 'dmd2_x', alias: 'dmd2' }] }), ['model', 'lora'])).toBe('jugg · dmd2');

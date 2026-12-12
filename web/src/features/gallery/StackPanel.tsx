@@ -6,7 +6,7 @@
 // It has its own zoom (Ctrl+wheel, the − and + buttons) and pans (wheel, or dragging the space between cards).
 import { useRef } from 'react';
 import type { Card as CardT } from '../../api/types';
-import { axisLabel, distinct, fieldValue } from '../../lib/compare';
+import { axisLabel, distinct, exact, fieldValue } from '../../lib/compare';
 import type { Stack as StackT } from '../../lib/stack';
 import { useSession } from '../../store/session';
 import { IconButton } from '../../ui';
@@ -18,9 +18,10 @@ export function StackPanel({ st, z, zoom, pinned, draw, onPin, style, ...rest }:
   st: StackT; z: string[]; zoom: number; pinned: boolean; draw: (it: CardT, tag?: string) => React.ReactNode; onPin: () => void;
 } & React.ComponentPropsWithoutRef<'div'>) {
   const setZoom = (d: number) => useSession.getState().set({ stackZoom: Math.max(ZOOM.min, Math.min(ZOOM.max, zoom + d)) });
-  const cols = distinct(st.cards, z[0]), rows = z[1] ? distinct(st.cards, z[1]) : [''];
+  const by = exact(z);  // a stack's cards differ by their own prompts, also where similar ones share a row
+  const cols = distinct(st.cards, by[0]), rows = by[1] ? distinct(st.cards, by[1]) : [''];
   const cells = new Map<string, CardT[]>();
-  st.cards.forEach(it => { const k = `${fieldValue(it, z[0])}\u0000${z[1] ? fieldValue(it, z[1]) : ''}`; cells.set(k, [...cells.get(k) || [], it]); });
+  st.cards.forEach(it => { const k = `${fieldValue(it, by[0])}\u0000${by[1] ? fieldValue(it, by[1]) : ''}`; cells.set(k, [...cells.get(k) || [], it]); });
   const tagOf = (it: CardT) => st.layers[st.cards.indexOf(it)];
   const body = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; y: number; l: number; t: number } | null>(null);
   return <div className={s.panel} data-pinned={pinned || undefined} data-stack-panel style={{ '--pz': zoom + 'px', ...style } as React.CSSProperties} {...rest}>

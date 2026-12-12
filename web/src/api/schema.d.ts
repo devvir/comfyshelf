@@ -3010,6 +3010,7 @@ export interface components {
             path: string;
             /** Prompt Alias */
             prompt_alias: string | null;
+            prompt_group?: components["schemas"]["PromptGroup"] | null;
             /** Prompt Hash */
             prompt_hash: string | null;
             /** Row */
@@ -4191,6 +4192,7 @@ export interface components {
             positive_l: string | null;
             /** Prompt Alias */
             prompt_alias: string | null;
+            prompt_group?: components["schemas"]["PromptGroup"] | null;
             /** Prompt Hash */
             prompt_hash: string | null;
             /** Row */
@@ -5152,6 +5154,15 @@ export interface components {
             alias: string | null;
             /** Hash */
             hash: string;
+        };
+        /** PromptGroup */
+        PromptGroup: {
+            /** Alias */
+            alias: string | null;
+            /** Hash */
+            hash: string;
+            /** Prompts */
+            prompts: number;
         };
         /** PromptItem */
         PromptItem: {

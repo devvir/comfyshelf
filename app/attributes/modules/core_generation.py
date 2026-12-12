@@ -7,6 +7,7 @@ from .. import Attribute, Hooks, Module, Param, Show, sorting
 from ..columns import listed, parse_spans, rows, searched
 from ..columns import column as col
 from . import _prompts
+from ... import similar
 from ...states import IMG
 
 G = "generation"
@@ -65,7 +66,7 @@ def _counted(col: str, value: str, when: str):
 SHOWN = f"I.missing = {IMG.PRESENT} AND I.has_meta = 1"
 MODULE = Module("core_generation", "Generation", builtin=True, required=True, attributes=(
     Attribute("prompt", "Prompt", "prompt", G, required=True, show=Show(axis=True, card=True, sort=40),
-              hooks=Hooks(where=_prompts.where, facet=_prompts.facet, values=_prompts.values, axis=lambda a: "prompt_hash", key=_prompt_key,
+              hooks=Hooks(where=_prompts.where, facet=_prompts.facet, values=_prompts.values, axis=lambda a: similar.axis(), key=_prompt_key,
                           counts=_counted("prompt", "I.prompt_hash", f"I.missing = {IMG.PRESENT}"))),
     Attribute("model", "Model", "text", G, show=Show(sidebar=50, panel=True, axis=True, card=True, sort=50), hooks=col("model", limit=6, label=_model_label)),
     Attribute("lora", "LoRA", "text", G, many=True, show=Show(sidebar=60, panel=True, axis=True, card=True, sort=60),

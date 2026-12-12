@@ -2272,3 +2272,36 @@ def test_rows_take_their_place_from_their_edge_image_and_pages_hold_whole_rows()
         assert sorted(seen) == sorted(by) and len(seen) == len(set(seen))  # every row once
         assert c.get("/api/images", params={"rows": "prompt", "page": 999, "min_rows": 2, "min_images": 3, "meta": "with"}).json()["page"] == pages - 1  # past the end: the last
         assert c.get("/api/images", params={"rows": "nothing"}).status_code == 400
+
+
+def test_similar_prompts_share_a_row_and_exact_ones_stay_apart_elsewhere():
+    """With "Similar prompts" set, prompts a few characters apart are one row where the gallery arranges by prompt,
+    named after the oldest; the cards keep their own prompt, and with the setting at 0 every prompt is its own row."""
+    import app.web as web
+    from app import similar
+    from tests.samples import graph, write_png
+    assert similar.clusters({"a": "one two three", "b": "one two three.", "c": "one two, three.", "d": "something else"}, 1) == [["a", "b", "c"]]  # a chain: a-b, b-c
+    assert similar.clusters({"a": "cat", "b": "bat"}, 1) == [["a", "b"]] and similar.clusters({"a": "cat", "b": "dog"}, 2) == []
+    with TestClient(web.app) as c:
+        if c.get("/api/facets").json()["counts"]["total"] == 0:
+            make_demo(TMP / "images")
+        scene = "standing on a pier at dusk, long exposure, 35mm photo"
+        for i, s in enumerate((scene, scene + ".", scene.replace("dusk", "dusk,"))):
+            write_png(TMP / "images" / "near" / f"n{i}.png", graph(seed=31000 + i, scene=s))
+        c.post("/api/jobs/scan"); _wait(c)
+        rows = {"rows": "prompt", "min_rows": 1000, "min_images": 1, "meta": "with", "seed": [31000, 31001, 31002]}
+        apart = c.get("/api/images", params=rows).json()["items"]
+        assert len({i["row"] for i in apart}) == 3 and all(i["prompt_group"] is None for i in apart)
+        try:
+            assert c.put("/api/prefs", json={"key": "gallery.prompts.similar", "value": 2}).json()["value"] == 2
+            near = c.get("/api/images", params=rows).json()["items"]
+            assert len({i["row"] for i in near}) == 1 and len({i["prompt_hash"] for i in near}) == 3
+            group = {(i["prompt_group"]["hash"], i["prompt_group"]["prompts"]) for i in near}
+            assert len(group) == 1 and next(iter(group))[1] == 3 and next(iter(group))[0] in {i["prompt_hash"] for i in near}
+            c.put("/api/prefs", json={"key": "gallery.prompts.similar", "value": 0})  # off again: apart at once
+            assert len({i["row"] for i in c.get("/api/images", params=rows).json()["items"]}) == 3
+            # exact prompts everywhere else: the filter by one of them finds its image alone
+            c.put("/api/prefs", json={"key": "gallery.prompts.similar", "value": 2})
+            assert c.get("/api/images", params={"prompt": [near[0]["prompt_hash"]], "meta": "with"}).json()["total"] == 1
+        finally:
+            c.put("/api/prefs", json={"key": "gallery.prompts.similar", "value": None})

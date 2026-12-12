@@ -38,6 +38,7 @@ pydantic==2.14.4
 pydantic-core==2.50.5
 pywebpush==2.5.0
 pyyaml==6.0.4
+rapidfuzz==3.14.7
 regex==2026.12.10
 requests==2.34.2
 safetensors==0.8.0

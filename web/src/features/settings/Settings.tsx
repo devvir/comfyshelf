@@ -19,6 +19,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 // what else changes on screen when a setting does
 const APPLY: Record<string, () => void> = {
   'gallery.scores.star_cuts': () => refresh.images(),
+  'gallery.prompts.similar': () => refresh.arrived(),  // the gallery's rows by prompt
   'comfy.server.url': () => refresh.queue(),
   'gallery.scores.on': () => queryClient.invalidateQueries({ queryKey: [K.facets] }),
 };

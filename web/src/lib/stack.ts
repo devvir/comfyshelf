@@ -2,7 +2,7 @@
 // Z fields: CFG, steps, LoRA strength...) folded into one card. Z is picked in the toolbar; a stack's layers are
 // its Z values in order, and the gallery can show one layer of every stack at once.
 import type { Card } from '../api/types';
-import { bucket, distinct, fieldValue, valueOf } from './compare';
+import { bucket, distinct, exact, fieldValue, valueOf } from './compare';
 
 /** What makes an image the image it is; the fields not in Z (nor in the compare axes) tell stacks apart. */
 export const IDENTITY = ['prompt', 'model', 'lora', 'lora_strength', 'seed', 'sampler', 'scheduler', 'steps', 'cfg', 'dims'];
@@ -12,7 +12,8 @@ export interface Stack { key: string; cards: Card[]; layers: string[] }  // card
 /** The items as stacks (one card each when z is empty), in the order their first card comes. */
 export function stacks(items: Card[], z: string[], except: string[] = []): Stack[] {
   if (!z.length) return items.map(it => ({ key: String(it.id), cards: [it], layers: [''] }));
-  const idf = IDENTITY.filter(f => !z.includes(f) && !except.includes(f));
+  const idf = exact(IDENTITY.filter(f => !z.includes(f) && !except.includes(f)));  // each prompt its own, also where similar ones share a row
+  z = exact(z);
   const by = bucket(items, it => idf.map(f => fieldValue(it, f)).join('\u0000'));
   return [...by].map(([key, cards]) => {
     const order = distinct(cards, z), at = new Map(order.map((v, i) => [v, i]));
@@ -25,7 +26,7 @@ export function stacks(items: Card[], z: string[], except: string[] = []): Stack
 let last: { items: Card[]; z: string[]; out: string[] } | null = null;
 /** The last answer is kept: every cell of a Matrix asks for the same page's layers. */
 export function layersOf(items: Card[], z: string[]): string[] {
-  if (!last || last.items !== items || last.z !== z) last = { items, z, out: distinct(items, z) };
+  if (!last || last.items !== items || last.z !== z) last = { items, z, out: distinct(items, exact(z)) };
   return last.out;
 }
 

@@ -38,6 +38,16 @@ briefly.
 A page holds whole rows, never part of one. Rows are added until the page has at least 10 rows and at least 200
 images. Both numbers are your own settings, under Settings > Gallery > Pages.
 
+**Similar prompts.** A prompt changed by a dot or a word is a different prompt, so it gets a row of its own. To keep
+such variations together, set Settings > Gallery > Prompts > Similar prompts to the number of characters two prompts
+may differ by. Prompts that close then share one row wherever the gallery arranges images by prompt: Group by prompt,
+and the Matrix's rows and columns. The row carries the name of its oldest prompt, followed by how many similar
+prompts it holds.
+
+The setting is your own and starts at 0, which keeps every prompt apart. Filters, the prompt navigator and stacks
+always work with exact prompts. With Stack by set to prompt, the variations of one image inside a row fold into one
+card.
+
 ### Filters
 
 The gallery filters, beside the images, filter by any attribute. Filters select like a file manager:

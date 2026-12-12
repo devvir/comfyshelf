@@ -54,7 +54,7 @@ def ranked(c, f, where: str, args: list, fields: list[str], sort: str, desc: boo
     from .. import prefs
     now = None if c.in_transaction else (tuple(tuple(r) for r in c.execute("SELECT name, n FROM stamps")),
                                          c.execute("SELECT max(at) FROM scores").fetchone()[0], tuple(prefs.now().gallery.scores.star_cuts))
-    return counts.kept_as(now, ("rows", where, tuple(args), tuple(fields), sort, desc), work)
+    return counts.kept_as(now, ("rows", where, tuple(args), row, sort, desc), work)  # row: the fields as this user reads them (similar prompts as one)
 
 
 def pages(rows: list[tuple[str, int]], min_rows: int, min_images: int) -> list[tuple[int, int]]:

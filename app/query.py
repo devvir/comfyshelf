@@ -81,7 +81,15 @@ def attribute_cols() -> str:
             + storage.card_columns([a for a in every() if a.hooks.stored]))
 
 
-def card(r, aliases: dict, prompt_aliases: dict) -> dict:
+def cards(c):
+    """How this request's rows (card_cols) become cards: card(row). What every card looks up (the names of models
+    and prompts, the similar prompts) is read once."""
+    from . import similar
+    al, pal, groups = db.aliases(c), db.prompt_aliases(c), similar.mine(c)
+    return lambda r: card(r, al, pal, groups)
+
+
+def card(r, aliases: dict, prompt_aliases: dict, groups: dict) -> dict:
     from . import attributes
     from . import placeholders
     loras = json.loads(r["loras_json"] or "[]")
@@ -95,11 +103,17 @@ def card(r, aliases: dict, prompt_aliases: dict) -> dict:
         "loras": [{"name": l["short"], "alias": aliases.get(("lora", l["short"])), "strength": l.get("strength_model")} for l in loras],
         "seed": r["seed"], "steps": r["steps"], "cfg": r["cfg"], "sampler": r["sampler"], "scheduler": r["scheduler"],
         "prompt_hash": r["prompt_hash"], "prompt_alias": prompt_aliases.get(r["prompt_hash"] or ""),
+        "prompt_group": _group(groups.get(r["prompt_hash"] or ""), prompt_aliases),
         "has_meta": r["has_meta"], "parse_error": r["parse_error"], "stars": r["stars"], "auto": r["auto"], "trashed": r["trashed"],
         "auto_state": r["auto_state"] if "auto_state" in r.keys() else None,
         "family": r["family"], "family_label": anatomy.label(r["family"]) if r["family"] else None,
         **_labels(attrs),
     }
+
+
+def _group(g: tuple[str, int] | None, prompt_aliases: dict) -> dict | None:
+    """The similar prompts an image's prompt is shown with (similar.py), when it has any."""
+    return {"hash": g[0], "alias": prompt_aliases.get(g[0]), "prompts": g[1]} if g else None
 
 
 def _labels(attrs: dict) -> dict:
