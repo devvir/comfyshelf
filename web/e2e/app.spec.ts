@@ -1066,6 +1066,8 @@ test('the side panel is its tab\'s own: a queued job\'s has no picture box, open
     await expect(panel.locator('img[data-main]')).toBeVisible();  // as it was left
     await page.getByRole('tab', { name: 'Queue' }).click();
     await expect(panel.getByText('Waiting in the queue')).toBeVisible();  // and the queue's, as it was left
+    await request.post('/api/queue/cancel', { data: { ids: made.prompt_ids } });
+    await expect(panel).toHaveCount(0);  // its job cancelled: nothing left to show
   } finally {
     await request.post('/api/queue/cancel', { data: { ids: made.prompt_ids } });
     await request.put('/api/queue/paused', { data: { paused: false } });

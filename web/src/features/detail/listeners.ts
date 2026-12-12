@@ -17,3 +17,11 @@ useUi.subscribe((now, was) => {
   kept[was.tab] = session().detail;
   session().set({ detail: kept[now.tab] ?? null });
 });
+
+// A job that is cancelled is gone: a side panel open on it closes (this tab's, and one put aside in another tab).
+onEvent('job.ended', e => {
+  if (e.data.state !== 'cancelled') return;
+  const on = (d: DetailTarget) => d?.kind === 'task' && d.id === e.data.id;
+  if (on(session().detail)) session().set({ detail: null });
+  for (const tab of Object.keys(kept)) if (on(kept[tab])) kept[tab] = null;
+});
