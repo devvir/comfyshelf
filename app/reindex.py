@@ -9,8 +9,17 @@ from typing import Callable
 
 from . import comfymeta, db, workflow
 
-SIG_VERSION = "1"
+SIG_VERSION = "2"  # 2: node numbers and how a number is written no longer count (workflow.signature)
 PARSE_VERSION = "3"  # 2: any sampler layout, model family, zeroed-out negatives; 3: all template families
+
+
+def resign(c) -> None:
+    """Every generation signature worked out again from its graph: the images' (queued ones too), and the jobs' as
+    their submissions recorded them (while the job's graph is still in the queue)."""
+    for r in c.execute("SELECT id, graph_json FROM images WHERE graph_json IS NOT NULL").fetchall():
+        c.execute("UPDATE images SET gen_sig=? WHERE id=?", (workflow.signature(json.loads(r["graph_json"])), r["id"]))
+    for r in c.execute("SELECT s.id, q.graph FROM submissions s JOIN queue q ON q.id = s.prompt_id").fetchall():
+        c.execute("UPDATE submissions SET gen_sig=? WHERE id=?", (workflow.signature(json.loads(r["graph"])), r["id"]))
 
 
 def reparse_all(log: Callable[[str], None] = print) -> dict:
@@ -50,6 +59,7 @@ def reparse_all(log: Callable[[str], None] = print) -> dict:
                  (SELECT 1 FROM images i WHERE i.profile = prompts.profile AND i.prompt_hash = prompts.hash)""")
     c.execute("""DELETE FROM attribute_values WHERE kind = 'prompt' AND NOT EXISTS
                  (SELECT 1 FROM prompts p WHERE p.profile = attribute_values.profile AND p.hash = attribute_values.target)""")
+    resign(c)  # the submissions' too
     db.set_setting(c, "hash_version", comfymeta.HASH_VERSION)
     db.set_setting(c, "sig_version", SIG_VERSION)
     db.set_setting(c, "parse_version", PARSE_VERSION)
@@ -77,8 +87,7 @@ def migrate(log: Callable[[str], None] = print) -> None:
         reparse_all(log)
     elif db.get_setting(c, "sig_version") != SIG_VERSION:
         log("computing generation signatures from stored graphs")
-        for r in c.execute("SELECT id, graph_json FROM images WHERE graph_json IS NOT NULL").fetchall():
-            c.execute("UPDATE images SET gen_sig=? WHERE id=?", (workflow.signature(json.loads(r["graph_json"])), r["id"]))
+        resign(c)
         db.set_setting(c, "sig_version", SIG_VERSION)
         c.commit()
 

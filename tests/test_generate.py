@@ -21,6 +21,24 @@ def test_signature_ignores_titles_and_prefix_but_not_seed():
     assert workflow.signature(workflow.build(g, seed=5)) == a
 
 
+def test_signature_ignores_node_numbers_and_how_numbers_are_written():
+    """The same job written by two routes (an image's workflow, a queued job's; a number as 1 or 1.0) is one job."""
+    g = graph(seed=5)
+    a = workflow.signature(g)
+    renum = {k: str(int(k) + 100) for k in g}
+    def moved(v):
+        return [renum[v[0]], v[1]] if isinstance(v, list) and len(v) == 2 and v[0] in renum else v
+    g2 = {renum[k]: {**n, "inputs": {i: moved(v) for i, v in n.get("inputs", {}).items()}} for k, n in g.items()}
+    assert workflow.signature(g2) == a
+    g3 = json.loads(json.dumps(g))
+    k = next(n for n, x in g3.items() if "cfg" in x.get("inputs", {}))
+    g3[k]["inputs"]["cfg"] = float(g3[k]["inputs"]["cfg"])
+    g3[k]["inputs"]["steps"] = float(g3[k]["inputs"]["steps"])
+    assert workflow.signature(g3) == a
+    g3[k]["inputs"]["cfg"] = g3[k]["inputs"]["cfg"] + 0.5
+    assert workflow.signature(g3) != a
+
+
 def test_build_changes_settings():
     g = workflow.build(graph(), seed=42, model="sdxl_base.safetensors", settings={"cfg": 4.5, "steps": 30, "sampler": "dpmpp_2m", "scheduler": "karras"})
     ks = g["18"]["inputs"]

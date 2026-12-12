@@ -17,17 +17,36 @@ COSMETIC = {"SaveImage": ("filename_prefix",), "PreviewImage": ("filename_prefix
 
 
 def signature(graph: dict) -> str:
-    """Fingerprint of everything that decides the output. Ignores node titles and file name prefixes,
-    so the same job sent twice, or re-run from ComfyUI with the same settings, gets the same value."""
-    g = {}
-    for nid, n in graph.items():
-        if not isinstance(n, dict) or "class_type" not in n:
-            continue
-        inp = dict(n.get("inputs", {}))
-        for k in COSMETIC.get(n["class_type"], ()):
-            inp.pop(k, None)
-        g[str(nid)] = {"class_type": n["class_type"], "inputs": inp}
-    return hashlib.sha256(json.dumps(g, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    """Fingerprint of everything that decides the output, so the same job sent twice, or re-run from ComfyUI with
+    the same settings, gets the same value however its workflow was written. Ignored: node titles, file name
+    prefixes, the nodes' numbers (each node is known by its class, its values and what feeds it), and how a
+    number is written (1 and 1.0 are one value)."""
+    nodes = {str(k): v for k, v in graph.items() if isinstance(v, dict) and "class_type" in v}
+    known: dict[str, str] = {}
+
+    def value(v):
+        if isinstance(v, bool) or v is None or isinstance(v, str):
+            return v
+        if isinstance(v, (int, float)):
+            return int(v) if float(v).is_integer() else round(float(v), 9)
+        if isinstance(v, list) and len(v) == 2 and str(v[0]) in nodes and isinstance(v[1], int) and not isinstance(v[1], bool):
+            return ["@", node(str(v[0])), v[1]]  # a link: the node it comes from, by what that node is
+        if isinstance(v, list):
+            return [value(x) for x in v]
+        if isinstance(v, dict):
+            return {str(k): value(x) for k, x in v.items()}
+        return v
+
+    def node(nid: str) -> str:
+        if nid not in known:
+            known[nid] = "loop"  # a workflow that feeds itself (ComfyUI refuses it): counted once, not forever
+            n = nodes[nid]
+            skip = COSMETIC.get(n["class_type"], ())
+            inp = {k: value(x) for k, x in (n.get("inputs") or {}).items() if k not in skip}
+            known[nid] = hashlib.sha256(json.dumps({"c": n["class_type"], "i": inp}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        return known[nid]
+
+    return hashlib.sha256(json.dumps(sorted(node(n) for n in nodes), separators=(",", ":")).encode()).hexdigest()
 
 
 def remove_lora(g: Graph, nid: str) -> None:
