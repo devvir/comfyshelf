@@ -19,4 +19,6 @@
 
 @media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .tools { padding: 6px 8px; } .gal { padding: 8px 8px 80px; } .view { touch-action: pan-x pan-y; } }  /* a pinch here is ours (full screen), not the page zoomed */
 
-.shift { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mantine-color-dimmed); white-space: nowrap; }
+/* a setting of the selection, apart from its actions: a line and some room before it, its label close to its switch */
+.shift { display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; padding-left: 16px; border-left: 1px solid rgba(255, 255, 255, .22);
+  font-size: 13px; color: var(--mantine-color-text); white-space: nowrap; }

@@ -1,8 +1,8 @@
 .bar {
   position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 150;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 12px; max-width: calc(100vw - 32px);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 12px; width: max-content; max-width: calc(100vw - 32px);  /* as wide as what it holds (centred from the middle, it would otherwise get half the window) */
   border: 1px solid rgba(255, 178, 36, .45); border-radius: 12px; color: var(--cs-ink);
   background: var(--cs-gloss), rgba(42, 33, 18, .92); backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(0, 0, 0, .6), var(--cs-hi);
 }
 
-@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .bar { left: 8px; right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); transform: none; max-width: none; justify-content: center; } }  /* above the tab bar, across */
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .bar { width: auto; left: 8px; right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); transform: none; max-width: none; justify-content: center; } }  /* above the tab bar, across */

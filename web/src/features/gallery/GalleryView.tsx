@@ -164,8 +164,8 @@ export function GalleryView() {
           : [{ label: 'Delete...', danger: true, run: () => deleteImages(sel) }])] : []),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
         { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]}>
-        {!phone && <label className={s.shift} title="What Shift+click selects between two images">Shift+click
-          <Segmented size="xs" aria-label="Shift+click selects" value={shift} onChange={v => setUi({ shift: v })} data={[['block', 'Block'], ['line', 'Rows']]} /></label>}
+        {!phone && <label className={s.shift} title="What Shift+click selects between two images">Multi-select:
+          <Segmented size="xs" aria-label="Multi-select" value={shift} onChange={v => setUi({ shift: v })} data={[['block', 'Block'], ['line', 'Rows']]} /></label>}
       </SelectionBar>}
     </section>
   );
