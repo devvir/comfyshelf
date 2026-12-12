@@ -133,6 +133,11 @@ export function QueueView() {
   const params = useMemo(() => ({ q: u.qq, group: u.qgroup, offset, limit: PAGE, sort: u.qsort, desc: u.qdesc }), [u.qq, u.qgroup, offset, u.qsort, u.qdesc]);
   const { data: d, error } = useQueue(params, !dragging);
   const { data: engine } = useStatus();
+  // which job runs is what the status says (what the cards and the live preview go by): the list is read again the
+  // moment that changes, and its running row is shown while it is that job's (an engine that does not answer: as listed)
+  const runningId = engine?.running_id ?? null;
+  useEffect(() => { void refresh.queue(); }, [runningId]);
+  const running = d?.running && (engine?.ok === false || d.running.id === runningId) ? d.running : null;
   qState.data = d || null;  // what the keys, the menus and this very render's selection bar act on: the list as shown
   useEffect(() => () => { qState.data = null; }, []);
   const [q, setQ] = useState(u.qq);
@@ -217,7 +222,7 @@ export function QueueView() {
           <Dropdown size="xs" w={phone ? 88 : 100} value={u.qgroup} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v }); setOffset(0); }} /></ToolbarField>
       </>}>
       <div ref={table}>
-        {d.running ? <Running j={d.running} /> : <p className="muted">No job is running.</p>}
+        {running ? <Running j={running} /> : <p className="muted">No job is running.</p>}
         {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}
           onDragOver={e => { if (!dragging || !runsQueue()) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
           onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>

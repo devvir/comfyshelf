@@ -36,7 +36,7 @@ export const keys: KeysDef = {
     if (ctrl && !e.altKey && e.key.toLowerCase() === 'a' && !s.detail) { e.preventDefault(); selectAll(); return true; }
     // a job in the side panel (from the live preview) is not a card: the keys leave it; one in the grid (the image
     // being made) is a card like the others
-    const loose = s.detail?.kind === 'task' && !galleryItems().some(x => x.making === s.detail!.id);
+    const d = s.detail, loose = d?.kind === 'task' && !galleryItems().some(x => x.making === d.id);
     if (e.altKey || ctrl || loose) return false;
     const dir = ARROWS[e.key];
     if (dir) {

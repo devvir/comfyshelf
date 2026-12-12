@@ -102,6 +102,9 @@ test('the cards are reached with the keyboard alone: focus on one, the arrows mo
   const list = page.getByRole('listbox', { name: 'Images' });
   await expect(list.getByRole('option')).toHaveCount(28);
   await cards(page).first().focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');  // onto the first card, with Tab: it is the current one
+  await expect(cards(page).first()).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(cards(page).nth(1)).toBeFocused();
   await expect(cards(page).nth(1)).toHaveAttribute('data-current', 'true');

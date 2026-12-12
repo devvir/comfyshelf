@@ -27,5 +27,5 @@ const closeOn = (on: (d: DetailTarget) => boolean) => {
 onEvent('job.ended', e => { if (e.data.state === 'cancelled') closeOn(d => d?.kind === 'task' && d.id === e.data.id); });
 onEvent('image.gone', e => {
   const ids = (e.data.ids as number[] | undefined) ?? [];
-  if (e.data.how === 'unqueued') closeOn(d => d?.kind === 'image' && ids.includes(d.id));
+  if (e.data.how === 'unqueued') closeOn(d => d?.kind === 'image' ? ids.includes(d.id) : d?.kind === 'current' && ids.includes(session().current ?? -1));
 });

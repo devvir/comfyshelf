@@ -1,11 +1,11 @@
 // The side panel's image leaving the gallery (deleted, deleted for good, restored from the Trash view): the panel
 // moves on to the next image, as → does, or to the one before, as ← does, when it was the last one.
 import { galleryItems } from '../features/gallery/useGallery';
-import { session } from '../store/session';
+import { panelSubject, session } from '../store/session';
 
 /** Where the panel goes once these images are gone: called before they go, applied once they have (moveOn). */
 export function nextAfter(gone: number[]): { id: number } | null | undefined {
-  const s = session(), d = s.detail;
+  const d = panelSubject();
   if (d?.kind !== 'image' || !gone.includes(d.id)) return undefined;  // the panel shows something else: it stays
   const items = galleryItems(), i = items.findIndex(x => x.id === d.id), out = new Set(gone);
   const ok = (j: number) => items[j] && !out.has(items[j].id) && !items[j].making;
@@ -16,5 +16,5 @@ export function nextAfter(gone: number[]): { id: number } | null | undefined {
 
 export function moveOn(to: { id: number } | null | undefined) {
   if (to === undefined) return session().set({ picked: new Set() });
-  session().set({ picked: new Set(), detail: to ? { kind: 'image', id: to.id } : null, current: to ? to.id : session().current });
+  session().set({ picked: new Set(), ...(to ? { current: to.id, detail: { kind: 'current' as const } } : { detail: null }) });
 }

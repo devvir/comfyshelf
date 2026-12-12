@@ -39,7 +39,7 @@ export function setCurrent(i: number) {
 
 export function openDetail(i: number) {
   const it = galleryItems()[i]; if (!it) return;
-  session().set({ current: it.id, detail: { kind: 'image', id: it.id } });  // a job's card too: its image, not generated yet
+  session().set({ current: it.id, detail: { kind: 'current' } });  // the panel shows the current card (a job's too: its image, not generated yet)
   requestAnimationFrame(() => scrollToCard(i));
 }
 export const detailOpen = () => session().detail !== null;
@@ -54,7 +54,7 @@ export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
     const anchor = s.anchor != null && items[s.anchor] ? s.anchor : i < 0 ? j : i;
     s.set({ anchor, picked: new Set(ids(items, rect(anchor, j))) });
   } else s.set({ anchor: j, picked: new Set() });
-  if (s.detail) openDetail(j); else setCurrent(j);
+  setCurrent(j);
 }
 
 /** A click on card i, like a file manager: it selects that cell alone; Ctrl adds or removes the cell; Shift selects
@@ -67,7 +67,7 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
   before = { picked: s.picked, anchor: s.anchor };
   if (s.selecting) e = { ...e, ctrlKey: true, shiftKey: false };  // Select mode (a phone): a tap picks, like Ctrl+click
   const add = e.ctrlKey || e.metaKey, cell = ids(items, cellOf(i));
-  if (!s.detail) setCurrent(i);
+  setCurrent(i);
   if (e.shiftKey && s.anchor != null) {
     const picked = add ? new Set(s.picked) : new Set<number>();
     ids(items, rect(s.anchor, i)).forEach(id => picked.add(id));
@@ -83,7 +83,6 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
     return openDetail(i);
   }
   s.set({ anchor: i, picked: new Set(cell) });
-  if (s.detail) openDetail(i);
 }
 
 /** A click in the gallery that is on no card: nothing is selected any more. */

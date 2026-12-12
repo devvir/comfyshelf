@@ -5,7 +5,11 @@ import type { Card } from '../api/types';
 import type { Pin } from '../lib/stack';
 import { overlayOpen } from '../ui/organisms/overlay';
 
-export type DetailTarget = { kind: 'image'; id: number } | { kind: 'task'; id: string } | null;
+/** What the side panel is on. 'current': the gallery's current card, whichever that is (the panel follows the card:
+ * there is one "card I am on", not a second copy of it for the panel). An image or a job by id: one opened from
+ * elsewhere (the Queue, the live preview). */
+export type DetailTarget = { kind: 'current' } | { kind: 'image'; id: number } | { kind: 'task'; id: string } | null;
+export type PanelSubject = { kind: 'image'; id: number } | { kind: 'task'; id: string } | null;
 /** What a new task starts with when it comes from elsewhere (a picture seen in Explore): the prompt and what the
  * workflow has a place for. */
 export type GenFill = { positive: string; negative?: string; settings?: Record<string, string | number>; size?: [number, number]; seed?: number;
@@ -47,6 +51,14 @@ export const useSession = create<Session>()(set => ({
   set: p => set(p),
 }));
 export const session = () => useSession.getState();
+
+/** The image or job the side panel shows now (null: closed, or nothing to show). */
+export const panelSubject = (s: Pick<Session, 'detail' | 'current'> = session()): PanelSubject =>
+  s.detail?.kind === 'current' ? (s.current != null ? { kind: 'image', id: s.current } : null) : s.detail;
+export function usePanelSubject(): PanelSubject {
+  const kind = useSession(s => panelSubject(s)?.kind ?? null), id = useSession(s => panelSubject(s)?.id ?? null);
+  return kind === 'image' ? { kind, id: id as number } : kind === 'task' ? { kind, id: id as string } : null;
+}
 
 /** Something is open over the page (any window, question or full-screen view: ui's overlayOpen): the page's own keys stay quiet. */
 export const windowOpen = () => overlayOpen();  // every window counts itself there (ui's Dialog)

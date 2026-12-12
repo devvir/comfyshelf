@@ -7,7 +7,7 @@ import { client, ok } from '../../api/client';
 import { refresh, useImage, useIsRunning, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
 import { dateTime, light, shortHash } from '../../lib/format';
-import { session, useSession } from '../../store/session';
+import { session, usePanelSubject, useSession } from '../../store/session';
 import { focusOn, ui, useUi } from '../../store/ui';
 import {
   AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Tag, TextBlock, Zoomable, clamp, copy, isPhone, toast, usePhone,
@@ -119,7 +119,10 @@ function TaskMeta({ id }: { id: string }) {
   const { data: t, error } = useTask(id);
   const set = useSession(x => x.set);
   useEffect(() => {  // a job that has an image (from the moment it is queued, in its own space): the panel shows that image
-    if (t?.image_id != null && session().detail?.kind === 'task' && session().detail?.id === id) set({ detail: { kind: 'image', id: t.image_id }, current: t.image_id });
+    const d = session().detail;
+    if (t?.image_id == null || d?.kind !== 'task' || d.id !== id) return;
+    const card = ui().tab === 'gallery' && galleryItems().some(x => x.id === t.image_id);  // among the gallery's cards: that card
+    set(card ? { current: t.image_id, detail: { kind: 'current' } } : { detail: { kind: 'image', id: t.image_id } });
   }, [t?.image_id, id, set]);
   if (error) return <Text c="red">{String((error as Error).message)}</Text>;
   if (!t || t.image_id != null) return <Text c="dimmed">Loading…</Text>;
@@ -146,7 +149,7 @@ function useNeighboursLoaded(id: number | null) {
 }
 
 export function DetailPanel() {
-  const target = useSession(x => x.detail), set = useSession(x => x.set);
+  const target = usePanelSubject(), set = useSession(x => x.set);
   const dw = useUi(u => u.dw), mw = useUi(u => u.mw), dh = useUi(u => u.dh), setUi = useUi(u => u.set), phone = usePhone();
   const imageId = target?.kind === 'image' ? target.id : null;
   const { data: d } = useImage(imageId);

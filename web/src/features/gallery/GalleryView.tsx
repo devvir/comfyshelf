@@ -31,6 +31,9 @@ const PRESS_MS = 500, PRESS_SLACK = 10;  // a long press on a card (touch): its 
 let press: { i: number; x: number; y: number; t: number; fired?: boolean } | null = null;
 const unpress = () => { if (press) window.clearTimeout(press.t); press = null; };
 
+let tabbedAt = -1e9;  // when Tab was last pressed
+window.addEventListener('keydown', e => { if (e.key === 'Tab') tabbedAt = performance.now(); }, true);
+
 /** What a card answers to, handled once for all of them: on the gallery, and on the pinned stack's panel. */
 const cardEvents = {
   onClick: (e: React.MouseEvent) => {
@@ -62,9 +65,9 @@ const cardEvents = {
     e.dataTransfer.effectAllowed = 'copy';
     dragGhost(e, { img: (e.target as Element).querySelector('img') });
   },
-  onFocus: (e: React.FocusEvent) => {  // Tab onto a card: that card is the current one (a click sets it itself)
-    const i = cardIndex(e), it = galleryItems()[i];
-    if (it && (e.target as Element).matches('[data-i]:focus-visible') && useSession.getState().current !== it.id) useSession.getState().set({ current: it.id });
+  onFocus: (e: React.FocusEvent) => {  // Tab onto a card: that card is the current one (a click sets it itself). Only
+    const i = cardIndex(e), it = galleryItems()[i];  // Tab: focus handed back by a window or a menu that closed is not the user moving
+    if (it && performance.now() - tabbedAt < 300 && (e.target as Element).matches('[data-i]:focus-visible') && useSession.getState().current !== it.id) useSession.getState().set({ current: it.id });
   },
   onMouseDown: (e: React.MouseEvent) => { if (e.shiftKey && (e.target as Element).closest('[data-i]')) e.preventDefault(); },
 };
