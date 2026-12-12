@@ -480,25 +480,25 @@ def saves(d: dict | None) -> bool:
     return d is not None and _spec_type(dict(input_specs(d)).get(PREFIX) or []) == "STRING"
 
 
-def clean_labels(p: Any) -> dict:
+def clean_values(p: Any) -> dict:
     """An output node's values as given: those of attributes given at creation that have one."""
     from .attributes import creation
     return creation.clean(p)
 
 
-def output_labels(workflow: dict) -> dict[str, dict]:
+def output_values(workflow: dict) -> dict[str, dict]:
     """The values of a workflow's output nodes that have any, by the id each has in the job."""
     out = {}
     for n in flatten(workflow).get("nodes") or []:
-        got = clean_labels((n.get("properties") or {}).get(LABELS))
+        got = clean_values((n.get("properties") or {}).get(LABELS))
         if n.get("mode", 0) not in (NEVER, BYPASS) and got:
             out[str(n["id"])] = got
     return out
 
 
-def file_outputs(workflow: dict, defs: Defs, labels: dict | None = None) -> dict:
+def file_outputs(workflow: dict, defs: Defs, given: dict | None = None) -> dict:
     """A workflow to show: its output nodes' prefixes plain (a job ComfyShelf ran carries its own filing there),
-    and, given labels (the values of the image the workflow comes from), their attributes set to them."""
+    and, with given (the values of the image the workflow comes from), their attributes set to them."""
     wf = json.loads(json.dumps(workflow))
     for n in [*(wf.get("nodes") or []), *(x for sub in subgraphs(wf).values() for x in sub.get("nodes") or [])]:
         d = defs(n.get("type")) if isinstance(n.get("type"), str) else None
@@ -509,8 +509,8 @@ def file_outputs(workflow: dict, defs: Defs, labels: dict | None = None) -> dict
             at = next((i for i, w in enumerate(widgets(d, values)) if w["input"] == PREFIX), None)
             if at is not None and at < len(values) and isinstance(values[at], str):
                 values[at] = PLAIN
-        if labels is not None:
-            got = clean_labels(labels)
+        if given is not None:
+            got = clean_values(given)
             props = {k: v for k, v in (n.get("properties") or {}).items() if k != LABELS}
             if got:
                 props[LABELS] = got

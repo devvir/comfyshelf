@@ -124,12 +124,12 @@ def workflow_delete(path: str):
     return {"ok": True}
 
 
-def _as_workflow(data: dict, labels: dict | None = None) -> dict:
+def _as_workflow(data: dict, values: dict | None = None) -> dict:
     """A workflow file as it is, or one laid out for a job (the API format) given instead. Its output nodes say
-    nothing of where ComfyShelf filed things; given labels (an image's values), they have its attributes given at creation."""
+    nothing of where ComfyShelf filed things; given values (an image's), they have its attributes given at creation."""
     defs = _defs().get
     try:
-        return canvas.file_outputs(data if isinstance(data.get("nodes"), list) else canvas.to_workflow(data, defs), defs, labels)
+        return canvas.file_outputs(data if isinstance(data.get("nodes"), list) else canvas.to_workflow(data, defs), defs, values)
     except canvas.CanvasError as e:
         raise HTTPException(422, str(e)) from None
 
@@ -193,7 +193,7 @@ def run(body: RunIn):
         raise HTTPException(422, "This workflow loads a file that is not in your space: " + ", ".join(others[:5]) + ". Upload the file again from the node.")
     c = db.connect()
     pid = jobqueue.add(c, job, workflow=body.workflow, front=body.front, after=body.after)
-    given = canvas.output_labels(body.workflow)  # its output node's values: its prompt's, and the job's own
+    given = canvas.output_values(body.workflow)  # its output node's values: its prompt's, and the job's own
     if given:
         creation.queued(c, pid, job, next(iter(given.values())), users.profile_id())
     jobqueue.tick(db.connect(), context.comfy_client)  # at once, when the engine is free
