@@ -453,24 +453,49 @@ def prompt_now(c, row, graph: dict) -> dict | None:
     return {"attrs": vals, "images": n}
 
 
-def _takes(c, row, graph: dict) -> dict:
-    """A new job's prompt takes its source's values where it has none (the source an image, done or not, or a queued
-    job): its images go where the source is. What the job carries of its own (nothing set on the prompt)."""
-    return creation.to_prompt(c, graph, creation.inherited(c, row, users.profile_id()), users.profile_id(), fill=True)
+class Chosen:
+    """What New task set for the attributes: the values given, and those set to none (not taken from the source)."""
+
+    def __init__(self, attributes: dict | None):
+        self.given = creation.clean(attributes or {})
+        self.cleared = tuple(k for k, v in (attributes or {}).items() if v in (None, "", []))
+        self._done: set[str] = set()  # the prompts given them already: each once, however many of its jobs are sent
+
+    def to(self, c, graph: dict) -> dict:
+        """Given to the job's prompt (in place of what it had); what stays with the job."""
+        h = prompt_hash_of(graph)
+        if h in self._done:
+            on_prompt = {a.id for a in creation.carried() if a.on_prompt}
+            return {k: v for k, v in self.given.items() if k not in on_prompt}
+        if h:
+            self._done.add(h)
+        return creation.to_prompt(c, graph, self.given, users.profile_id(), cleared=self.cleared)
 
 
-def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -> tuple[int, list[str], str | None]:
+def _own(c, row, graph: dict, chosen: Chosen) -> dict:
+    """A new job's prompt is given its values, and what is left is the job's own (returned). First its source's,
+    where the prompt has none (the source an image, done or not, or a queued job): its images go where the source
+    is. Then what New task set, over whatever the prompt had."""
+    set_here = {*chosen.given, *chosen.cleared}  # not taken from the source: New task's word on them stands
+    source = {k: v for k, v in creation.inherited(c, row, users.profile_id()).items() if k not in set_here}
+    takes = creation.to_prompt(c, graph, source, users.profile_id(), fill=True)
+    if not set_here:
+        return takes
+    return {**takes, **dict.fromkeys(chosen.cleared), **chosen.to(c, graph)}
+
+
+def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool, attributes: dict | None = None) -> tuple[int, list[str], str | None]:
     """Queue (row, job) pairs, as one batch (automatic enhancement ranks within it): each at the end, or at the
     front (sent in reverse there, so they keep their order). Then the engine is handed the next job at once; if it
     refuses it (a model it lacks, a bad value), that is the error, and the job shows as failed in the Queue.
     (queued, prompt ids, error)"""
-    sent, ids, batch = 0, [], uuid.uuid4().hex
+    sent, ids, batch, chosen = 0, [], uuid.uuid4().hex, Chosen(attributes)
     for row, job in (reversed(jobs) if front else jobs):
-        takes = _takes(c, row, job["graph"])
+        own = _own(c, row, job["graph"], chosen)  # before the job exists: it is handed over with its prompt's values
         pid = jobqueue.add(c, job["graph"], front=front, also=lambda pid, row=row, job=job: c.execute(
             "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,'task',?,?)",
             (pid, job["sig"], row["id"], job["seed"], time.time(), batch, users.profile_id())))
-        jobvalues.give(c, pid, users.profile_id(), takes)
+        jobvalues.give(c, pid, users.profile_id(), own)
         sent += 1
         ids.append(pid)
     jobqueue.tick(c, client)
@@ -479,8 +504,9 @@ def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -
 
 
 def submit(c, row, req: dict, client: comfy.Client, shelf: Shelf | None = None) -> dict:
+    """Queue what a request asks for. req["attributes"]: what New task set for the attributes (Chosen)."""
     p = plan(c, row, req, client, shelf)
-    sent, ids, error = _send(c, [(row, j) for j in p["send"]], client, bool(req.get("front")))
+    sent, ids, error = _send(c, [(row, j) for j in p["send"]], client, bool(req.get("front")), req.get("attributes"))
     return {"sent": sent, "skipped_existing": len(p["exist"]), "skipped_queued": len(p["queued"]),
             "not_sent": len(p["send"]) - sent, "prompt_ids": ids, "error": error}
 
@@ -618,7 +644,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
 def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     p = plan_many(c, req, client, shelf)
     jobs = [(row, j) for row, pl in p["plans"] for j in pl["send"]]
-    sent, pids, error = _send(c, jobs, client, bool(req.get("front")))
+    sent, pids, error = _send(c, jobs, client, bool(req.get("front")), req.get("attributes"))
     return {"sent": sent, "skipped_existing": p["exist"], "skipped_queued": p["queued"], "not_sent": len(jobs) - sent,
             "prompt_ids": pids, "error": error, "failed": p["failed"], "reasons": p["reasons"]}
 

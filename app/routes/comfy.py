@@ -9,7 +9,6 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from ..attributes import creation
 from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, jobvalues, live, may, shelf, users
 
 from .. import schemas as S
@@ -204,20 +203,6 @@ def gen_submit(body: GenIn):
             r = generate.submit_many(c, _seen(c, body), context.comfy_client, context.shelf)
         else:
             r = generate.submit(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
-        given = creation.clean(body.attributes or {})
-        cleared = [k for k, v in (body.attributes or {}).items() if v in (None, "", [])]  # set to none: not carried from the source
-        if given or cleared:  # what was chosen here is the jobs' prompts' (each once); what stays with a job, its own
-            done: set[str] = set()
-            on_prompt = {a.id for a in creation.carried() if a.on_prompt}
-            for pid in r["prompt_ids"]:
-                g = jobqueue.graph_of(c, pid) or {}
-                h = generate.prompt_hash_of(g)
-                keep = {k: v for k, v in given.items() if k not in on_prompt} if h in done else \
-                    creation.to_prompt(c, g, given, users.profile_id(), cleared=tuple(cleared))
-                if h:
-                    done.add(h)
-                jobvalues.give(c, pid, users.profile_id(), {**dict.fromkeys(cleared), **keep})
-            c.commit()
         return r
     return _errors(run)
 
