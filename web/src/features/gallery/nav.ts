@@ -37,6 +37,31 @@ export function neighbour(i: number, dir: 'left' | 'right' | 'up' | 'down'): num
   return +row[0].c.dataset.i!;
 }
 
+/** A cell of the grid: a stack (every card of it, shown or not: data-cell holds their indexes), else the card. */
+const cellEl = (card: HTMLElement) => card.closest<HTMLElement>('[data-cell]') ?? card;
+const members = (cell: HTMLElement) => cell.dataset.cell ? cell.dataset.cell.split(',').map(Number) : [+cell.dataset.i!];
+
+/** The cards of the cell card i is in: a cell is picked whole. */
+export function cellOf(i: number): number[] {
+  const card = cardEl(i);
+  return card ? members(cellEl(card)) : [i];
+}
+
+/** The cards of every cell in the rectangle of the grid between the cells of a and b: from one's row to the
+ * other's, from one's column to the other's. The compare table is read like text instead (range). */
+export function rect(a: number, b: number): number[] {
+  const A = cardEl(a), B = cardEl(b);
+  if (!A || !B) return cellOf(b);
+  if (A.closest('table') || B.closest('table')) return range(a, b);
+  const ra = cellEl(A).getBoundingClientRect(), rb = cellEl(B).getBoundingClientRect();
+  const left = Math.min(ra.left, rb.left), right = Math.max(ra.right, rb.right), top = Math.min(ra.top, rb.top), bottom = Math.max(ra.bottom, rb.bottom);
+  const cells = [...new Set(cardsShown().map(cellEl))];
+  return cells.filter(c => {
+    const r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;  // by its middle: gaps and borders aside
+    return x > left && x < right && y > top && y < bottom;
+  }).flatMap(members);
+}
+
 /** The card indexes from a to b, in the order shown. */
 export function range(a: number, b: number): number[] {
   const order = cardsShown().map(x => +x.dataset.i!), p = order.indexOf(a), q = order.indexOf(b);

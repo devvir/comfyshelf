@@ -6,7 +6,7 @@ import { compareWith } from '../../store/session';
 import { client, ok } from '../../api/client';
 import { lookOnly, queryClient, refresh } from '../../api/queries';
 import type { Card, ImagesPage } from '../../api/types';
-import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
+import { ask, copy, isTouch, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { num, shortHash, stars } from '../../lib/format';
 import { known } from '../attributes/api';
 import { imageEntries } from '../attributes/Edit';
@@ -17,7 +17,7 @@ import { settle } from '../../app/settle';
 import { destroyImages } from '../../app/destroy';
 import { openImage } from '../canvas/actions';
 import { taskMenu } from '../preview/comfy';
-import { neighbour, range, scrollToCard } from './nav';
+import { cellOf, neighbour, rect, scrollToCard } from './nav';
 
 const indexOf = (id: number | null) => galleryItems().findIndex(x => x.id === id);
 
@@ -45,13 +45,14 @@ export function openDetail(i: number) {
 export const detailOpen = () => session().detail !== null;
 export const closeDetail = () => session().set({ detail: null });
 
-/** Arrows: the next card; Shift+arrows: grow or shrink the selection from where it started. The side panel, if open, follows. */
+/** Arrows: the next card; Shift+arrows: grow or shrink the selection from where it started (a rectangle of the
+ * grid). The side panel, if open, follows. */
 export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
   const s = session(), items = galleryItems(), i = indexOf(s.current), j = neighbour(i, dir);
   if (j < 0 || j === i) return;
   if (extend) {
     const anchor = s.anchor != null && items[s.anchor] ? s.anchor : i < 0 ? j : i;
-    s.set({ anchor, picked: new Set(ids(items, range(anchor, j))) });
+    s.set({ anchor, picked: new Set(ids(items, rect(anchor, j))) });
   } else s.set({ anchor: j, picked: new Set() });
   if (s.detail) openDetail(j); else setCurrent(j);
 }
@@ -59,27 +60,39 @@ export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
 let openT: ReturnType<typeof setTimeout> | undefined;
 const DBL_MS = 250;
 
-/** A click on card i, like a file manager: Ctrl toggles, Shift adds a range (in the order shown). */
+/** A click on card i, like a file manager: it selects that cell alone; Ctrl adds or removes the cell; Shift selects
+ * the rectangle of cells from where the selection started to here (Ctrl+Shift: adds it). A cell with several
+ * images (a stack) is picked whole. The side panel, if open, follows; opening it is the card's own button, Enter,
+ * or, on a touch screen, the tap itself (there Select mode picks). */
 export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; detail: number }) {
   const s = session(), items = galleryItems(), it = items[i];
   if (!it) return;
   if (s.selecting) e = { ...e, ctrlKey: true, shiftKey: false };  // Select mode (a phone): a tap picks, like Ctrl+click
+  const add = e.ctrlKey || e.metaKey, cell = ids(items, cellOf(i));
   if (!s.detail) setCurrent(i);
   if (e.shiftKey && s.anchor != null) {
-    const picked = e.ctrlKey || e.metaKey ? new Set(s.picked) : new Set<number>();
-    ids(items, range(s.anchor, i)).forEach(id => picked.add(id));
+    const picked = add ? new Set(s.picked) : new Set<number>();
+    ids(items, rect(s.anchor, i)).forEach(id => picked.add(id));
     return s.set({ picked });
   }
-  if (e.ctrlKey || e.metaKey) {
-    const picked = new Set(s.picked);
-    if (picked.has(it.id)) picked.delete(it.id); else picked.add(it.id);
+  if (add) {
+    const picked = new Set(s.picked), had = cell.every(id => picked.has(id));
+    cell.forEach(id => had ? picked.delete(id) : picked.add(id));
     return s.set({ anchor: i, picked });
   }
-  s.set({ anchor: i, ...(s.picked.size ? { picked: new Set() } : {}) });
-  // a double click is New task, not also the side panel: with the panel closed, wait to see which it is
-  clearTimeout(openT);
-  if (s.detail) openDetail(i); else if (e.detail === 1) openT = setTimeout(() => openDetail(i), DBL_MS);
+  if (isTouch()) {  // a tap opens the side panel (a double tap is New task: wait to see which it is)
+    s.set({ anchor: i, ...(s.picked.size ? { picked: new Set() } : {}) });
+    clearTimeout(openT);
+    if (s.detail) openDetail(i); else if (e.detail === 1) openT = setTimeout(() => openDetail(i), DBL_MS);
+    return;
+  }
+  s.set({ anchor: i, picked: new Set(cell) });
+  if (s.detail) openDetail(i);
 }
+
+/** A click in the gallery that is on no card: nothing is selected any more. */
+export const clickOutside = () => session().set({ detail: null, anchor: null, ...(session().picked.size ? { picked: new Set() } : {}) });
+
 export function doubleClickCard(i: number) {
   clearTimeout(openT);
   const it = galleryItems()[i];

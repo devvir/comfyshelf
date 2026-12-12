@@ -66,18 +66,18 @@ export const Stack = memo(function Stack({ st, layers, layer, index, except, wit
     return <div className={s.layer} data-where={hit.where}>{draw(hit.card, tagOf(hit.card))}{hit.where !== 'here' && <span className={s.none}>none at {layer}</span>}</div>;
   }
   const open = !!at && !anyPinned;
-  return <div ref={root} className={s.stack} data-stack data-open={open || undefined}
+  return <div ref={root} className={s.stack} data-stack data-cell={st.cards.map(c => index.get(c)).join()} data-open={open || undefined}
     onPointerEnter={e => { if (e.pointerType === 'mouse' && !open && !anyPinned) arm(); }}
     onPointerLeave={() => (open ? leave() : disarm())}
     onPointerDown={e => { if (e.pointerType !== 'mouse' && !open && !anyPinned) arm(); }}  // a long press
     onPointerUp={disarm} onPointerCancel={disarm}
-    onClickCapture={e => {  // the top card pins the stack; a card in the preview pins it and is picked, as in the gallery
-      const card = (e.target as Element).closest<HTMLElement>('[data-i]');
-      if (anyPinned || !card) return;
+    onClickCapture={e => {  // a card in the preview pins the stack and is picked, as in the gallery; the top card is the
+      const card = (e.target as Element).closest<HTMLElement>('[data-i]');  // stack's cell: the gallery picks it whole
+      if (anyPinned || !card || root.current?.contains(card) || (e.target as Element).closest('[data-details]')) return;  // its Details button: the gallery's
       e.stopPropagation();
-      const inPreview = !root.current?.contains(card), it = galleryItems()[+card.dataset.i!];
+      const it = galleryItems()[+card.dataset.i!];
       pin();
-      if (inPreview && it) clickCard(st.cards.indexOf(it), e);  // from here on the gallery's cards are the stack's
+      if (it) clickCard(st.cards.indexOf(it), e);  // from here on the gallery's cards are the stack's
     }}>
     {st.cards.slice(1, 3).map((it, i) => <div key={it.id} className={s.behind} data-k={i + 1} aria-hidden><img src={it.thumb} alt="" draggable={false} loading="lazy" /></div>)}
     <div className={s.top}>{draw(st.cards[0], tagOf(st.cards[0]))}</div>

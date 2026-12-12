@@ -1,6 +1,6 @@
 // The page in a real browser against a real server (tests/e2e_server.py: 28 demo images with metadata, a
 // stand-in ComfyUI whose queue holds still). Each test leaves the server as it found it.
-import { expect, test, type Page } from './fixtures';
+import { expect, test, type Locator, type Page } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   page.on('dialog', d => { throw new Error(`native ${d.type()} dialog: ${d.message()}`); });  // confirmations are the app's own
@@ -11,12 +11,14 @@ test.beforeEach(async ({ page }) => {
 
 const cards = (page: Page) => page.locator('[data-i]');
 const menu = (page: Page) => page.getByRole('menu');
+/** A card's Details button (shown on hover): its side panel. A plain click selects the card. */
+const details = async (card: Locator) => { await card.hover(); await card.locator('[data-details]').click(); };
 /** The gallery's count, alone: the sidebar's note ("28 images, 27 with metadata") holds the same words, and while
  * its counts are read again it can show the number the gallery is waited for. */
 const shown = (page: Page, n: number) => page.getByText(`${n} images`, { exact: true });
 
 test("the side panel's picture, zoomed: a press outside the menu closes it; a submenu's entries still work", async ({ page }) => {
-  await cards(page).first().click();
+  await details(cards(page).first());
   const pic = page.getByRole('complementary', { name: 'Image details' }).locator('img[data-main]');
   await expect(pic).toBeVisible();
   const box = (await pic.boundingBox())!;
@@ -42,7 +44,7 @@ test('the live preview takes Esc while it is the last thing used: just opened, o
   await page.keyboard.press('Escape');  // just opened: Esc is its
   await expect(pv).toBeHidden();
   await pill.click();
-  await cards(page).first().click();  // something else: the side panel's now
+  await details(cards(page).first());  // something else: the side panel's now
   await page.keyboard.press('Escape');
   await expect(page.getByRole('complementary', { name: 'Image details' })).toHaveCount(0);
   await expect(pv).toBeVisible();
@@ -53,7 +55,7 @@ test('the live preview takes Esc while it is the last thing used: just opened, o
 
 test("the side panel: a value's filter icon adds it to the filters (said so); the full graph is copied whole", async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await cards(page).first().click();
+  await details(cards(page).first());
   const panel = page.getByRole('complementary', { name: 'Image details' });
   await panel.getByRole('button', { name: 'Add to filters' }).first().click();
   await expect(page.getByText(/added to the .+ filter\./)).toBeVisible();
@@ -70,7 +72,7 @@ test('deleting the side panel\'s image moves it on to the next one; the last one
   const idOf = (src: string | null) => (src ?? '').match(/\/(?:thumb|file)\/(\d+)/)?.[1];
   const inPanel = async () => idOf(await panel.locator('img[data-main]').getAttribute('src'));
   const card = async (i: number) => idOf(await cards(page).nth(i).locator('img').getAttribute('src'));
-  await cards(page).nth(1).click();
+  await details(cards(page).nth(1));
   await expect(panel).toBeVisible();
   const next = await card(2);
   await page.keyboard.press('Delete');
@@ -79,7 +81,7 @@ test('deleting the side panel\'s image moves it on to the next one; the last one
   await expect.poll(inPanel).toBe(next);  // the next image, as → would show
   const before = await card(25), last = await card(26);
   await page.keyboard.press('Escape');  // the panel covers the last card: closed, then the card opens it
-  await cards(page).last().click();
+  await details(cards(page).last());
   await expect.poll(inPanel).toBe(last);
   await page.keyboard.press('Delete');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
@@ -90,7 +92,7 @@ test('deleting the side panel\'s image moves it on to the next one; the last one
 });
 
 test('a card opens in the side panel', async ({ page }) => {
-  await cards(page).first().click();
+  await details(cards(page).first());
   const panel = page.getByRole('complementary');
   await expect(panel.getByText('juggernautXL_ragnarok').first()).toBeVisible();
   await expect(panel.getByText(/sgm_uniform/).first()).toBeVisible();
@@ -196,7 +198,7 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await side.getByRole('button', { name: /^Queued/ }).click();
   await expect(shown(page, 30)).toBeVisible();
   await expect(page.locator('[data-queued]').getByText('Queued', { exact: true })).toHaveCount(2);
-  await page.locator('[data-queued]').first().click();  // its side panel: its settings, and no other job's picture
+  await details(page.locator('[data-i][data-queued]').first());  // its side panel: its settings, and no other job's picture
   await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('Waiting in the queue')).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Image details' }).locator('img[data-main]')).toHaveCount(0);
   await page.getByRole('complementary', { name: 'Image details' }).getByText('Full graph').click();  // its whole workflow, as for an image
@@ -221,7 +223,7 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await expect(shown(page, 28)).toBeVisible();
   const gone = page.locator('[data-i][data-trashed]');
   await expect(gone).toHaveCount(1);
-  await gone.click();  // its side panel: greyed too
+  await details(gone);  // its side panel: greyed too
   await expect(page.getByRole('complementary', { name: 'Image details' }).locator('[data-trashed] img[data-main]')).toBeVisible();
   await page.keyboard.press('Escape');
   await gone.click({ button: 'right' });
@@ -474,7 +476,7 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     await expect(making).toHaveCount(1, { timeout: 15_000 });
     await expect(making.getByText('In progress')).toBeVisible();
     await expect(cards(page).first()).toHaveAttribute('data-making', /./);
-    await making.click();  // the side panel shows the image being made
+    await details(making);  // the side panel shows the image being made
     const panel = page.getByRole('complementary', { name: 'Image details' });
     await expect(panel.getByText('Generating')).toBeVisible();
     await page.keyboard.press('ArrowRight');  // a card like the others: the arrows go on from it, and back to it
@@ -492,13 +494,15 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     await opens(() => panel.getByRole('button', { name: 'New task...' }).click(), /Queue/);
     await page.keyboard.press('Escape');  // the side panel (it lies over the cards)
     await opens(() => making.dblclick(), /Queue/);
-    await page.keyboard.press('Escape');  // the side panel the first click opened: one Esc closes one thing
-    await expect(panel).toHaveCount(0);
+    await expect(panel).toHaveCount(0);  // a click selects: no side panel
+    await expect(page.locator('[data-picked]')).toHaveCount(1);
+    await page.keyboard.press('Escape');  // nothing else to close: the selection is cleared
+    await expect(page.locator('[data-picked]')).toHaveCount(0);
     await cards(page).nth(1).click({ modifiers: ['Control'] });
     await cards(page).nth(2).click({ modifiers: ['Control'] });
     await making.click({ modifiers: ['Control'] });  // two images and the one being made, as a batch
     await opens(async () => { await page.keyboard.press(' '); await expect(task.getByText('3 images')).toBeVisible(); }, /Queue 30 jobs/);  // 10 random seeds each
-    await making.click();
+    await details(making);
     await panel.getByRole('group', { name: 'Stars' }).getByTitle(/\(3\)/).click();
     await expect(panel.getByText('Full size')).toBeVisible({ timeout: 30_000 });  // done: the image itself
     await expect(panel.getByText('Generating')).toHaveCount(0);
@@ -540,8 +544,7 @@ test('a stack: every image seen, those with the same values side by side, and re
   expect(crowdedStack).toBeGreaterThanOrEqual(0);  // the demo has one: two images made the same way
   const pile = stacks.nth(crowdedStack).locator('..').locator('[data-i]').first();
   await pile.scrollIntoViewIfNeeded();
-  const b = (await pile.boundingBox())!;
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);  // pinned: the arrows go from one to the other
+  await stacks.nth(crowdedStack).click();  // its count pins it (a click on the stack itself selects it): the arrows go from one to the other
   await expect(panel).toHaveAttribute('data-pinned', /./);
   const at = await panel.locator('[class*="cell"]').evaluateAll(cs => cs.findIndex(x => x.querySelectorAll('[data-i]').length > 1));
   const two = panel.locator('[class*="cell"]').nth(at).locator('[data-i]');
@@ -572,15 +575,14 @@ test('variations stack into one card: stacked by CFG, a preview on a hold, pinne
   await expect(panel.locator('[data-i]')).toHaveCount(n);
   await page.mouse.move(2, 2);  // gone: folded
   await expect(panel).toHaveCount(0);
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);  // clicked: pinned, no details
+  await stacks.first().click();  // its count: pinned, no details
   await expect(panel).toHaveAttribute('data-pinned', /./);
   await expect(page.getByRole('button', { name: 'New task...' })).toHaveCount(0);
   await page.mouse.move(2, 2);
   await expect(panel).toBeVisible();  // stays
   const tops = panel.locator('[class*="cell"] > :last-child [data-i]');  // the last card in each cell
-  await tops.first().click();  // the panel is the gallery: a card's details, a range, all
-  await expect(page.getByRole('button', { name: 'New task...' })).toBeVisible();
-  await page.keyboard.press('Escape');  // the details (they float over the stack's right side)
+  await tops.first().click();  // the panel is the gallery: a card picked, a range, all
+  await expect(panel.locator('[data-picked]')).toHaveCount(1);
   await tops.last().click({ modifiers: ['Shift'] });
   expect(await panel.locator('[data-picked]').count()).toBeGreaterThanOrEqual(2);
   await page.keyboard.press('Control+a');
@@ -613,8 +615,7 @@ test('a pinned stack takes in its images generated since, and the one being made
   await page.mouse.move(2, 2);
   const stacks = page.locator('button[title*=" variations: "]'), panel = page.locator('[data-stack-panel]');
   await expect(stacks.first()).toBeVisible();
-  const top = stacks.first().locator('..').locator('[data-i]').first();  // the newest image's stack
-  await top.click();
+  await stacks.first().click();  // the newest image's stack
   await expect(panel).toHaveAttribute('data-pinned', /./);
   const n = await panel.locator('[data-i]').count();
   const thumb = await panel.locator('[data-i] img').first().getAttribute('src');  // one of its images, to generate again
@@ -920,7 +921,7 @@ test('a card changed out of the filters stays where it is, dimmed, until the gal
     const four = page.getByRole('button', { name: /^★★★★ \d+$/ });  // the sidebar's 4-star filter
     await four.click();  // only the 4-star ones
     await expect(cards(page)).toHaveCount(2);
-    await cards(page).first().click();
+    await details(cards(page).first());
     await page.keyboard.press('1');  // one star now: out of this view
     await expect(cards(page).first().getByText('Filtered out')).toBeVisible();
     await expect(cards(page)).toHaveCount(2);  // still there: nothing moved
@@ -957,7 +958,7 @@ test('inspect: what runs on this hardware is picked, the rest says why; a run se
     await queue.click();
     await expect(page.getByText('1 Inspect job queued.')).toBeVisible();
     await expect.poll(async () => (await (await request.get('/api/images', { params: { checked: ['clean'] } })).json()).total, { timeout: 15_000 }).toBe(1);
-    await cards(page).first().click();
+    await details(cards(page).first());
     const panel = page.locator('[data-checker="counts"]').filter({ hasText: 'No flaws found' });
     await expect(panel).toBeVisible();
     await expect(panel.getByText('1 person, 2 hands, 1 face.')).toBeVisible();
@@ -1001,4 +1002,42 @@ test('enhance: people, with the sampling and the upscaling set in the window; ha
   await menu(page).getByText('Enhance', { exact: true }).hover();
   await page.getByRole('menuitem', { name: 'Hands...' }).click();
   await expect(page.getByRole('dialog', { name: /Enhance · Hands/ }).getByText('hand_yolov8s.pt')).toBeVisible();
+});
+
+test('selecting like files: a click picks one, Ctrl adds, Shift takes the rectangle of the grid, a click outside or Esc clears', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await page.goto('/#tab=gallery');
+  const picked = page.locator('[data-gallery] [data-picked]'), panel = page.getByRole('complementary', { name: 'Image details' });
+  await expect(cards(page).nth(8)).toBeVisible();
+  const at = async (i: number) => { const b = (await cards(page).nth(i).boundingBox())!; return { x: Math.round(b.x), y: Math.round(b.y) }; };
+  const first = await at(0);
+  let cols = 1;
+  while ((await at(cols)).y === first.y) cols++;  // how many cards the first row holds
+  expect(cols).toBeGreaterThan(2);
+  await cards(page).nth(0).click();
+  await expect(picked).toHaveCount(1);
+  await expect(panel).toHaveCount(0);  // a click selects; it does not open the side panel
+  await cards(page).nth(1).click();  // another: it alone
+  await expect(picked).toHaveCount(1);
+  await expect(cards(page).nth(1)).toHaveAttribute('data-picked', /./);
+  await cards(page).nth(0).click();
+  await cards(page).nth(cols + 1).click({ modifiers: ['Shift'] });  // one row down, one column right: a 2 × 2 rectangle, not a row and a bit
+  await expect(picked).toHaveCount(4);
+  for (const i of [0, 1, cols, cols + 1]) await expect(cards(page).nth(i)).toHaveAttribute('data-picked', /./);
+  await cards(page).nth(cols).click({ modifiers: ['Shift'] });  // from the same start, straight down: one column
+  await expect(picked).toHaveCount(2);
+  await cards(page).nth(2).click({ modifiers: ['Control'] });  // added
+  await expect(picked).toHaveCount(3);
+  await details(cards(page).nth(3));  // the Details button opens the side panel and leaves the selection as it is
+  await expect(panel).toBeVisible();
+  await expect(picked).toHaveCount(3);
+  await page.keyboard.press('Escape');  // the side panel first
+  await expect(panel).toHaveCount(0);
+  await expect(picked).toHaveCount(3);
+  await page.keyboard.press('Escape');  // then the selection
+  await expect(picked).toHaveCount(0);
+  await cards(page).nth(0).click();
+  const one = (await cards(page).nth(0).boundingBox())!;
+  await page.mouse.click(one.x + one.width + 6, one.y + 30);  // between two cards: on none
+  await expect(picked).toHaveCount(0);
 });

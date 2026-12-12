@@ -16,7 +16,7 @@ import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, SelectionBar, dragGhost, usePhone } from '../../ui';
 import { destroyImages } from '../../app/destroy';
-import { cardMenu, clickCard, deleteImages, doubleClickCard, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
+import { cardMenu, clickCard, clickOutside, deleteImages, doubleClickCard, openDetail, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
@@ -33,9 +33,14 @@ const unpress = () => { if (press) window.clearTimeout(press.t); press = null; }
 
 /** What a card answers to, handled once for all of them: on the gallery, and on the pinned stack's panel. */
 const cardEvents = {
-  onClick: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) clickCard(i, e); else if (!(e.target as Element).closest('button, a, input')) useSession.getState().set({ detail: null }); },
+  onClick: (e: React.MouseEvent) => {
+    const i = cardIndex(e), on = e.target as Element;
+    if (i >= 0 && on.closest('[data-details]')) openDetail(i);  // the card's own button
+    else if (i >= 0) clickCard(i, e);
+    else if (!on.closest('button, a, input')) clickOutside();
+  },
   onClickCapture: (e: React.MouseEvent) => { if (press?.fired) { e.stopPropagation(); e.preventDefault(); unpress(); } },  // the tap that ended a long press
-  onDoubleClick: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) doubleClickCard(i); },
+  onDoubleClick: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0 && !(e.target as Element).closest('[data-details]')) doubleClickCard(i); },
   onContextMenu: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); if (!press?.fired) cardMenu(i, e.clientX, e.clientY); } },
   onPointerDown: (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' || (e.target as Element).closest('[data-stack]')) return;  // a stack's own long press unfolds it

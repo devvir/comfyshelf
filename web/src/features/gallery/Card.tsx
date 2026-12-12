@@ -6,7 +6,7 @@ import { onCards, useOnCards } from '../attributes/api';
 import { textOf } from '../attributes/ui';
 import { useSession } from '../../store/session';
 import { useLiveFrame } from '../preview/LivePreview';
-import { AliasText, Icon } from '../../ui';
+import { AliasText, Icon, IconButton } from '../../ui';
 import s from './Card.module.css';
 
 /** Where the image is: its own collection when it has one (marked, as in the side panel), else its prompt's name. */
@@ -47,6 +47,7 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
       {it.making ? it.queued ? <Queued /> : <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {on('stars') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
       {tag && <span className={s.tag}>{tag}</span>}
+      <IconButton className={s.details} icon="details" label="Details" tip={false} title="Details (Enter)" size={26} iconSize={16} tabIndex={-1} data-details />
       {gone && <span className={s.gone}>Filtered out</span>}
       {(it.auto_state === 'queued' || it.auto_state === 'passed') && <span className={s.autoTag} title="Auto enhance">{it.auto_state === 'queued' ? 'enhanced' : 'would pass'}</span>}
       <div className={s.cap}>
