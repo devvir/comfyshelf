@@ -89,16 +89,16 @@ def test_the_engine_gets_one_job_at_a_time_under_its_id(env):
 def test_moving(env):
     c, fc, client = env
     ids = [jobqueue.add(c, graph(s)) for s in (1, 2, 3, 4, 5)]
-    queue.move(c, [ids[3], ids[4]], "top")
+    jobqueue.move(c, [ids[3], ids[4]], "top")
     assert order(c, client) == [4, 5, 1, 2, 3]
-    queue.move(c, [ids[0]], "bottom")
+    jobqueue.move(c, [ids[0]], "bottom")
     assert order(c, client) == [4, 5, 2, 3, 1]
-    queue.move(c, [ids[0], ids[2]], "before", ids[4])  # one block, in the order given
+    jobqueue.move(c, [ids[0], ids[2]], "before", ids[4])  # one block, in the order given
     assert order(c, client) == [4, 1, 3, 5, 2]
-    queue.move(c, [ids[3]], "after", ids[1])
+    jobqueue.move(c, [ids[3]], "after", ids[1])
     assert order(c, client) == [1, 3, 5, 2, 4]
     with pytest.raises(queue.QueueError):
-        queue.move(c, [ids[0]], "before", "nope")
+        jobqueue.move(c, [ids[0]], "before", "nope")
 
 
 def test_a_job_that_started_is_left_alone(env):
@@ -107,7 +107,7 @@ def test_a_job_that_started_is_left_alone(env):
     fc.run_seconds = 5
     jobqueue.set_paused(c, False)
     tick(c, client)  # a runs
-    r = queue.move(c, [a, b], "top")
+    r = jobqueue.move(c, [a, b], "top")
     assert r["skipped"] == 1 and order(c, client) == [2]
     fc.interrupted.add(a)
 
@@ -115,13 +115,13 @@ def test_a_job_that_started_is_left_alone(env):
 def test_cancel_pending_and_running(env):
     c, fc, client = env
     a, b, d = (jobqueue.add(c, graph(s)) for s in (1, 2, 3))
-    queue.cancel(c, client, [b, d])
+    jobqueue.cancel(c, client, [b, d])
     assert order(c, client) == [1]
     fc.run_seconds = 5
     jobqueue.set_paused(c, False)
     tick(c, client)
     started(fc, a)
-    queue.cancel(c, client, [a])  # running: interrupted
+    jobqueue.cancel(c, client, [a])  # running: interrupted
     wait_done(c, client, 3)
     assert {f["id"]: f["status"] for f in queue.snapshot(c)["finished"]} == {a: "error", b: "error", d: "error"}
     assert jobqueue.clear(c) == 0
@@ -171,11 +171,11 @@ def test_pages_filter_groups_and_steps(env):
     assert [j["pos"] for j in queue.snapshot(c, sort="seed", desc=True, limit=2)["pending"]] == [7, 6]
     g = queue.snapshot(c, group="model")
     assert [j["seed"] for j in g["pending"]] == [1, 3, 5, 7, 2, 4, 6] and [(x["key"], x["count"]) for x in g["groups"]] == [("alpha", 4), ("bravo", 3)]
-    queue.move(c, [ids[2], ids[3]], "up")  # past the nearest job that isn't moving
+    jobqueue.move(c, [ids[2], ids[3]], "up")  # past the nearest job that isn't moving
     assert order(c, client) == [1, 3, 4, 2, 5, 6, 7]
-    queue.move(c, [ids[0]], "down")
+    jobqueue.move(c, [ids[0]], "down")
     assert order(c, client) == [3, 1, 4, 2, 5, 6, 7]
-    assert queue.move(c, [ids[6]], "down") == {"moved": 0, "skipped": 0}
+    assert jobqueue.move(c, [ids[6]], "down") == {"moved": 0, "skipped": 0}
 
 
 def test_sorting_the_list_not_the_queue(env):
@@ -191,13 +191,13 @@ def test_moving_a_sorted_selection(env):
     """Selected in a sorted list and moved: one block, in the order seen; up/down go by the head."""
     c, fc, client = env
     q = {s: jobqueue.add(c, graph(s)) for s in (3, 4, 1, 2, 5)}
-    queue.move(c, [q[2], q[3]], "top")  # sorted by seed: 2 above 3
+    jobqueue.move(c, [q[2], q[3]], "top")  # sorted by seed: 2 above 3
     assert order(c, client) == [2, 3, 4, 1, 5]
-    queue.move(c, [q[1], q[3]], "down")  # 1 is furthest down: past 5, with 3 right behind it in the order seen
+    jobqueue.move(c, [q[1], q[3]], "down")  # 1 is furthest down: past 5, with 3 right behind it in the order seen
     assert order(c, client) == [2, 4, 5, 1, 3]
-    queue.move(c, [q[5], q[2]], "up")  # 2 is at the top: the block gathers there, as seen
+    jobqueue.move(c, [q[5], q[2]], "up")  # 2 is at the top: the block gathers there, as seen
     assert order(c, client) == [5, 2, 4, 1, 3]
-    assert queue.move(c, [q[5], q[2]], "up") == {"moved": 0, "skipped": 0}  # already there
+    assert jobqueue.move(c, [q[5], q[2]], "up") == {"moved": 0, "skipped": 0}  # already there
 
 
 def test_names_given_later_show_at_once(env):
@@ -254,15 +254,15 @@ def test_pause_resume_and_stop_keep_the_running_job_at_the_top(env):
     c, fc, client = env
     fc.run_seconds = 30
     first, _second = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
-    assert queue.set_paused(c, client, False) is False
+    assert jobqueue.set_paused(c, False, client) is False
     started(fc, first)  # resumed: handed over at once
-    out = queue.stop(c, client)
+    out = jobqueue.stop(c, client)
     assert out == {"stopped": first, "requeued": first} and jobqueue.paused(c)
     assert order(c, client) == [1, 2] and fc.running is None  # interrupted, back ahead of the rest; nothing starts
     assert first not in fc.history  # its interrupted run isn't its end
-    assert queue.stop(c, client) == {"stopped": None, "requeued": None}
+    assert jobqueue.stop(c, client) == {"stopped": None, "requeued": None}
     fc.run_seconds = 0.05
-    queue.set_paused(c, client, False)
+    jobqueue.set_paused(c, False, client)
     wait_done(c, client, 2)
     assert [f["status"] for f in queue.snapshot(c)["finished"]] == ["done", "done"]
 

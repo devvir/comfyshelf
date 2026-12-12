@@ -219,8 +219,8 @@ def apply(c: sqlite3.Connection, prompts: list[str], images: list[int], jobs: li
     changed follow (listeners/filing.py)."""
     from . import users
     if jobs:
-        from . import queue
-        prompts = sorted({*prompts, *queue.prompts_of(c, jobs)})
+        from . import jobqueue
+        prompts = sorted({*prompts, *jobqueue.prompts_of(c, jobs)})
     if prompts:
         set_prompts(c, prompts, collection, tags, profile=users.profile_id())
     if images:

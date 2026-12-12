@@ -190,8 +190,8 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         if to.get("jobs"):
-            from .. import queue
-            to = {**to, "prompts": sorted({*to.get("prompts", []), *queue.prompts_of(c, to["jobs"])})}
+            from .. import jobqueue
+            to = {**to, "prompts": sorted({*to.get("prompts", []), *jobqueue.prompts_of(c, to["jobs"])})}
         if to.get("prompts"):
             from .. import db
             db.know_prompts(c, P, to["prompts"])

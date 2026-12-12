@@ -16,14 +16,14 @@ from . import Attribute, clean_value
 def give(c: sqlite3.Connection, a: Attribute, profile: int, *, prompts: list[str] = (), images: list[int] = (), jobs: list[str] = (),
          value: Any = None, inherit: bool = False) -> None:
     """ValueError: the value cannot be, or the attribute is not one given to prompts. jobs: ids the caller may change."""
-    from .. import jobvalues, queue
+    from .. import jobqueue, jobvalues
     if prompts and not a.on_prompt:
         raise ValueError(f"{a.label} is given to images, not to prompts.")
     prompts, images, jobs = list(prompts), list(images), list(jobs)
     told = list(prompts)
     if jobs and a.on_prompt:
         a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": jobs}, value, False)
-        told += queue.prompts_of(c, jobs)  # their prompts' images have it too
+        told += jobqueue.prompts_of(c, jobs)  # their prompts' images have it too
     elif jobs:
         vals = clean_value(a, value)
         for row in c.execute(f"SELECT id, profile FROM queue WHERE id IN ({','.join('?' * len(jobs))})", jobs).fetchall():

@@ -27,9 +27,12 @@ def paused(c) -> bool:
     return db.get_setting(c, "queue_paused") == "1"
 
 
-def set_paused(c, on: bool) -> bool:
+def set_paused(c, on: bool, client: comfy.Client | None = None) -> bool:
+    """The queue paused, or going again. client: on resuming, the engine is handed the next job at once."""
     db.set_setting(c, "queue_paused", "1" if on else "0")
     c.commit()
+    if client is not None and not on:
+        tick(c, client)
     return on
 
 
@@ -477,3 +480,20 @@ def clear(c) -> int:
         n = len(_cancel_waiting(c, None))
         placeholders.sync(c)
         return n
+
+
+def prompts_of(c, ids: list[str]) -> list[str]:
+    """The prompts of some jobs, recorded now when not seen yet (their full text, from the job), so a collection
+    or tags set on them before their images exist are there when the images arrive. Their hashes."""
+    hashes = set()
+    for pid in ids:
+        try:
+            from . import comfymeta
+            meta = comfymeta.parse_graph(graph_of(c, pid) or {})
+        except Exception:  # not a workflow we understand: no prompt to name
+            continue
+        if meta.get("prompt_hash"):
+            db.remember_prompt(c, meta)
+            hashes.add(meta["prompt_hash"])
+    c.commit()
+    return sorted(hashes)

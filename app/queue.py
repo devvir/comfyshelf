@@ -9,7 +9,7 @@ from __future__ import annotations
 import statistics
 import time
 
-from . import comfy, comfymeta, db, families, jobqueue, live, workflow, users
+from . import families, jobqueue, live, workflow, users
 from .anatomy import Anatomy
 from .states import ENDED, IMG, JOB
 
@@ -246,38 +246,3 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
 
 # ---------------------------------------------------------------- moving, pausing, cancelling (jobqueue does it)
 QueueError = jobqueue.QueueError
-
-
-def move(c, ids: list[str], to: str, ref: str | None = None) -> dict:
-    return jobqueue.move(c, ids, to, ref)
-
-
-def set_paused(c, client: comfy.Client, paused: bool) -> bool:
-    jobqueue.set_paused(c, paused)
-    if not paused:
-        jobqueue.tick(c, client)  # the next job at once
-    return paused
-
-
-def stop(c, client: comfy.Client) -> dict:
-    return jobqueue.stop(c, client)
-
-
-def cancel(c, client: comfy.Client, ids: list[str]) -> dict:
-    return jobqueue.cancel(c, client, ids)
-
-
-def prompts_of(c, ids: list[str]) -> list[str]:
-    """The prompts of some jobs, recorded now when not seen yet (their full text, from the job), so a collection
-    or tags set on them before their images exist are there when the images arrive. Their hashes."""
-    hashes = set()
-    for pid in ids:
-        try:
-            meta = comfymeta.parse_graph(jobqueue.graph_of(c, pid) or {})
-        except Exception:  # not a workflow we understand: no prompt to name
-            continue
-        if meta.get("prompt_hash"):
-            db.remember_prompt(c, meta)
-            hashes.add(meta["prompt_hash"])
-    c.commit()
-    return sorted(hashes)

@@ -45,7 +45,7 @@ def get_queue(q: str = "", group: str = "", offset: int = 0, limit: int = 100, s
 
 @router.post("/api/queue/move", response_model=S.Moved, dependencies=[may.root])
 def move(body: MoveIn):
-    return _run(lambda: queue.move(db.connect(), _own(body.ids), body.to, body.ref))
+    return _run(lambda: jobqueue.move(db.connect(), _own(body.ids), body.to, body.ref))
 
 
 class PausedIn(BaseModel):
@@ -55,13 +55,13 @@ class PausedIn(BaseModel):
 @router.put("/api/queue/paused", response_model=S.Paused, dependencies=[may.root])
 def paused(body: PausedIn):
     """Pause (after the running job) or resume the queue."""
-    return _run(lambda: {"paused": queue.set_paused(db.connect(), context.comfy_client, body.paused)})
+    return _run(lambda: {"paused": jobqueue.set_paused(db.connect(), body.paused, context.comfy_client)})
 
 
 @router.post("/api/queue/stop", response_model=S.Stopped, dependencies=[may.root])
 def stop():
     """Pause now: the running job stops and goes back to the top of the queue."""
-    return _run(lambda: queue.stop(db.connect(), context.comfy_client))
+    return _run(lambda: jobqueue.stop(db.connect(), context.comfy_client))
 
 
 @router.post("/api/queue/clear", response_model=S.Cleared, dependencies=[may.member])
@@ -71,12 +71,12 @@ def clear():
     if w is None or w.root:
         return {"cleared": jobqueue.clear(c)}
     mine = [r[0] for r in c.execute(f"SELECT id FROM queue WHERE state = '{JOB.WAITING}' AND profile = ?", (w.profile["id"],))]
-    return {"cleared": queue.cancel(c, context.comfy_client, mine)["cancelled"] if mine else 0}
+    return {"cleared": jobqueue.cancel(c, context.comfy_client, mine)["cancelled"] if mine else 0}
 
 
 @router.post("/api/queue/cancel", response_model=S.Cancelled)
 def cancel(body: IdsIn):
-    return _run(lambda: queue.cancel(db.connect(), context.comfy_client, _own(body.ids)))
+    return _run(lambda: jobqueue.cancel(db.connect(), context.comfy_client, _own(body.ids)))
 
 
 @router.get("/api/queue/{pid}/workflow/{name}", response_model=S.Json)

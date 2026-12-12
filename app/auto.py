@@ -13,7 +13,7 @@ import logging
 import math
 import time
 
-from . import comfy, db, enhance, generate, jobqueue, prefs, queue, scores, users
+from . import comfy, db, enhance, generate, jobqueue, prefs, scores, users
 from .generate import GenError
 from .states import IMG
 
@@ -199,7 +199,7 @@ def rated(c, ids: list[int], stars: int, client: comfy.Client) -> None:
     waiting = set(jobqueue.waiting_ids(c))
     take = [r for r in rows if r["prompt_id"] in waiting]
     if take:
-        queue.cancel(c, client, [r["prompt_id"] for r in take])
+        jobqueue.cancel(c, client, [r["prompt_id"] for r in take])
     for r in take:
         _set(c, r["image_id"], "failed", f"{stars} stars, minimum is {need}")
     c.commit()
