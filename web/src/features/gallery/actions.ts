@@ -57,13 +57,10 @@ export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
   if (s.detail) openDetail(j); else setCurrent(j);
 }
 
-let openT: ReturnType<typeof setTimeout> | undefined;
-const DBL_MS = 250;
-
 /** A click on card i, like a file manager: it selects that cell alone; Ctrl adds or removes the cell; Shift selects
  * the rectangle of cells from where the selection started to here (Ctrl+Shift: adds it). A cell with several
- * images (a stack) is picked whole. The side panel, if open, follows; opening it is the card's own button, Enter,
- * or, on a touch screen, the tap itself (there Select mode picks). */
+ * images (a stack) is picked whole. The side panel, if open, follows; opening it is a double click, the card's own
+ * button, Enter, or, on a touch screen, the tap itself (there Select mode picks). */
 export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; detail: number }) {
   const s = session(), items = galleryItems(), it = items[i];
   if (!it) return;
@@ -80,11 +77,9 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
     cell.forEach(id => had ? picked.delete(id) : picked.add(id));
     return s.set({ anchor: i, picked });
   }
-  if (isTouch()) {  // a tap opens the side panel (a double tap is New task: wait to see which it is)
+  if (isTouch()) {  // a tap opens the side panel
     s.set({ anchor: i, ...(s.picked.size ? { picked: new Set() } : {}) });
-    clearTimeout(openT);
-    if (s.detail) openDetail(i); else if (e.detail === 1) openT = setTimeout(() => openDetail(i), DBL_MS);
-    return;
+    return openDetail(i);
   }
   s.set({ anchor: i, picked: new Set(cell) });
   if (s.detail) openDetail(i);
@@ -93,11 +88,8 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
 /** A click in the gallery that is on no card: nothing is selected any more. */
 export const clickOutside = () => session().set({ detail: null, anchor: null, ...(session().picked.size ? { picked: new Set() } : {}) });
 
-export function doubleClickCard(i: number) {
-  clearTimeout(openT);
-  const it = galleryItems()[i];
-  if (it) newTask(it);
-}
+/** A double click on a card: its side panel. */
+export const doubleClickCard = (i: number) => openDetail(i);
 
 /** New task from a card, or from several (it: the one acted on). An image being made is its job: New task from that
  *  job, as from the live preview; picked with images, it is one more of the batch. */

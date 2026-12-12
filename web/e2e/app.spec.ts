@@ -312,7 +312,8 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
 });
 
 test('a new task: LoRAs added and removed freely, each with a strength for the model and for the text encoder', async ({ page, request }) => {
-  await cards(page).first().dblclick();
+  await cards(page).first().click();
+  await page.keyboard.press(' ');  // Space on the selected card
   const win = page.getByRole('dialog', { name: 'New task' });
   await expect(win.getByRole('combobox', { name: 'LoRA' })).toHaveValue('dmd2_sdxl_4step_lora_fp16');  // the image's own
   await expect(win.getByRole('button', { name: 'DMD2' })).toHaveCount(0);  // offered only while it is not in the list
@@ -493,8 +494,10 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     };
     await opens(() => panel.getByRole('button', { name: 'New task...' }).click(), /Queue/);
     await page.keyboard.press('Escape');  // the side panel (it lies over the cards)
-    await opens(() => making.dblclick(), /Queue/);
-    await expect(panel).toHaveCount(0);  // a click selects: no side panel
+    await making.dblclick();  // a double click: its side panel again
+    await expect(panel.getByText('Generating')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
     await expect(page.locator('[data-picked]')).toHaveCount(1);
     await page.keyboard.press('Escape');  // nothing else to close: the selection is cleared
     await expect(page.locator('[data-picked]')).toHaveCount(0);

@@ -98,7 +98,7 @@ that differ only in those fields become one stack, with the first image on top.
 
 ### The side panel
 
-**Details**, shown over an image's caption while the pointer is on it, or Enter opens the side panel, over the right side of the page. It shows the image, its prompt and
+A double click on an image, **Details** (shown over its caption while the pointer is on it) or Enter opens the side panel, over the right side of the page. It shows the image, its prompt and
 its settings. The image zooms with the wheel or a pinch and pans with a drag. The −, + and Reset buttons appear in
 its corner.
 
@@ -288,7 +288,7 @@ Full screen and the side panel load a lighter picture of each image, sized for t
 
 ## New task
 
-**New task** queues new images. Open it from an image (double-click, right click or the side panel), from a
+**New task** queues new images. Open it from an image (right click, Space on the selected image, or the side panel), from a
 prompt in the filters, or from the live preview of the running job. The window starts with the settings of that
 image, and every field can be changed:
 
