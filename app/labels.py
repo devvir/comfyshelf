@@ -218,17 +218,67 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str |
         set_images(c, [sha], ..., tags, profile=profile)
 
 
+def in_use(c: sqlite3.Connection, profile: int, name: str) -> bool:
+    """Whether anything in a space is in a collection: an image (in the trash too, or a job's not generated yet) as its
+    own, or through its prompt when it has no collection of its own."""
+    return c.execute("""SELECT 1 FROM attribute_values v JOIN images i ON i.sha256 = v.target AND i.profile = v.profile
+                        WHERE v.profile = ? AND v.attr = 'collection' AND v.kind = 'image' AND v.value = ?
+                        UNION ALL
+                        SELECT 1 FROM attribute_values v JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile
+                        WHERE v.profile = ? AND v.attr = 'collection' AND v.kind = 'prompt' AND v.value = ?
+                        AND NOT EXISTS (SELECT 1 FROM attribute_values o WHERE o.profile = i.profile AND o.attr = 'collection'
+                                        AND o.kind = 'image' AND o.target = i.sha256)
+                        LIMIT 1""", (profile, name, profile, name)).fetchone() is not None
+
+
+def forget_prompts(c: sqlite3.Connection, profile: int, hashes) -> int:
+    """Prompts of a space with nothing left of them: no image (in the trash or missing too) and no job waiting or
+    running (placeholders.py keeps those as rows). Their collection, tags and every other value go, and the prompt
+    itself. How many went."""
+    from . import placeholders
+    placeholders.sync(c)  # a job just queued is a row before this looks
+    n = 0
+    for h in {x for x in hashes if x}:
+        if c.execute("SELECT 1 FROM images WHERE profile = ? AND prompt_hash = ? LIMIT 1", (profile, h)).fetchone():
+            continue
+        c.execute("DELETE FROM attribute_values WHERE profile = ? AND kind = 'prompt' AND target = ?", (profile, h))
+        n += c.execute("DELETE FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).rowcount
+    c.commit()
+    return n
+
+
+def unused(c: sqlite3.Connection, profile: int, names) -> list[str]:
+    """Of these collections, those prompts are still filed under that nothing uses any more (in_use), A-Z."""
+    out = []
+    for n in sorted({x for x in names if x and x != DEFAULT}):
+        named = c.execute("SELECT 1 FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value = ? LIMIT 1",
+                          (profile, n)).fetchone()
+        if named and not in_use(c, profile, n):
+            out.append(n)
+    return out
+
+
+def forget(c: sqlite3.Connection, profile: int, names: list[str]) -> list[str]:
+    """Collections nothing uses taken off the prompts filed under them (checked again: one used since stays)."""
+    gone = unused(c, profile, names)
+    for n in gone:
+        rename_prompts(c, profile, n, None)
+    c.commit()
+    return gone
+
+
 def collections(c: sqlite3.Connection) -> list[dict]:
     """Every collection, as the images of the request's space have them now (their own, else their prompt's), with counts."""
     from . import users
     P = users.profile_id()
     # counted from the collections' side (each finds its images by index); what has none is in the default one
-    named = {r["name"]: r["n"] for r in storage.listing(c, "collection", True, P)}
-    total = c.execute("SELECT COUNT(*) FROM images WHERE missing IN (0, 3) AND profile = ?", (P,)).fetchone()[0]
+    listed = storage.listing(c, "collection", True, P)
+    named, queued = {r["name"]: r["n"] for r in listed}, {r["name"]: r.get("queued", 0) for r in listed}
+    total = c.execute("SELECT COUNT(*) FROM images WHERE missing = 0 AND profile = ?", (P,)).fetchone()[0]
     rest = total - sum(named.values())
     if rest > 0:
         named[DEFAULT] = named.get(DEFAULT, 0) + rest
-    return [{"name": k, "n": n} for k, n in sorted(named.items())]
+    return [{"name": k, "n": n, **({"queued": queued[k]} if queued.get(k) else {})} for k, n in sorted(named.items())]
 
 
 def overview(c: sqlite3.Connection, limit: int | None = 400) -> dict:

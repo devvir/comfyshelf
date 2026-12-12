@@ -6,10 +6,15 @@ import { session } from '../../store/session';
 import { openJob } from '../canvas/actions';
 import { jobEntries } from '../attributes/Edit';
 
+/** A job cancelled, waiting or running (the queue's own cancel: a running one is interrupted). */
 export async function cancelTask(id: string | null | undefined) {
   if (!id) return toast('No job is running.');
-  if (!await ask({ title: 'Cancel the running job?', message: 'The job will be cancelled.', action: 'Cancel job', danger: true, cancel: 'Keep' })) return;
-  try { await ok(client.POST('/api/comfy/interrupt', { body: { prompt_id: id } })); toast('Job cancelled'); refresh.queue(); } catch (e) { toastError(e); }
+  if (!await ask({ title: 'Cancel this job?', message: 'The job will be cancelled.', action: 'Cancel job', danger: true, cancel: 'Keep' })) return;
+  try {
+    const r = await ok(client.POST('/api/queue/cancel', { body: { ids: [id] } }));
+    toast(r.cancelled ? 'Job cancelled.' : 'The job had already ended.');
+    refresh.queue(); refresh.images();
+  } catch (e) { toastError(e); }
 }
 
 /** The running task's menu; it acts on this task even if another starts meanwhile. */

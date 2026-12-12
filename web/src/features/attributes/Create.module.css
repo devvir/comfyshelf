@@ -1,0 +1,3 @@
+/* New task's rows: part of the form's grid; locked (the source's prompt kept), shown but not changed */
+.rows { display: contents; }
+.rows:disabled :is(input, textarea, button, [role="combobox"]) { opacity: .6; cursor: not-allowed; }

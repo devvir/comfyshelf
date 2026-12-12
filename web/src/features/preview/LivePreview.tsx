@@ -33,16 +33,17 @@ export function useJobFrame(id: string | null): string | null {
   const { data: st } = useStatus();
   const running = id != null && st?.running_id === id;
   const live = useLiveFrame(id);
-  const last = useRef<string | null>(null), [kept, setKept] = useState<string | null>(null);
-  useEffect(() => { if (running && live) last.current = live; }, [running, live]);
+  // each frame kept with its job: another job's (the one shown before, a job still waiting) is never shown for this one
+  const last = useRef<{ id: string; url: string } | null>(null), [kept, setKept] = useState<{ id: string; url: string } | null>(null);
+  useEffect(() => { if (running && live && id) last.current = { id, url: live }; }, [running, live, id]);
   useEffect(() => {
-    if (running || !last.current?.startsWith('blob:')) return;
+    const was = last.current;
+    if (running || !was || was.id !== id || !was.url.startsWith('blob:')) return;
     let alive = true, mineUrl: string | null = null;
-    fetch(last.current).then(r => r.blob()).then(b => { if (alive) { mineUrl = URL.createObjectURL(b); setKept(mineUrl); } }).catch(() => {});
+    fetch(was.url).then(r => r.blob()).then(b => { if (alive) { mineUrl = URL.createObjectURL(b); setKept({ id: was.id, url: mineUrl }); } }).catch(() => {});
     return () => { alive = false; if (mineUrl) URL.revokeObjectURL(mineUrl); setKept(null); };
-  }, [running]);
-  useEffect(() => { last.current = null; }, [id]);
-  return id == null ? null : running ? live : kept;
+  }, [running, id]);
+  return id == null ? null : running ? live : kept?.id === id ? kept.url : null;
 }
 
 

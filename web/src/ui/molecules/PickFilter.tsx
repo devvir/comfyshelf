@@ -7,7 +7,7 @@ import { Combobox, TextInput, Tooltip, useCombobox } from '@mantine/core';
 import { isTouch } from '../phone';
 import s from './PickFilter.module.css';
 
-export interface PickOption { value: string; label?: string; count?: number }
+export interface PickOption { value: string; label?: string; count?: number; queued?: number }
 
 const SHOWN = 10;
 const TIP = 'Ctrl+click adds';
@@ -57,7 +57,7 @@ export function PickFilter({ label, picked, onChange, options, onQuery, labelOf 
         <Combobox.Options>
           {shown.length ? shown.map(o => <Combobox.Option key={o.value} value={o.value} className={s.opt} data-on={picked.includes(o.value) || undefined}
             onMouseDown={e => { add.current = e.ctrlKey || e.metaKey || isTouch(); }} onTouchStart={() => { add.current = true; }}>
-            <span className={s.optText}>{o.label ?? o.value}</span>{o.count != null && <small className={s.n}>{o.count}</small>}
+            <span className={s.optText}>{o.label ?? o.value}</span>{o.count != null && <small className={s.n}>{o.count}{o.queued ? ` · ${o.queued} queued` : ''}</small>}
           </Combobox.Option>) : <Combobox.Empty>{q ? 'No match' : 'Nothing yet'}</Combobox.Empty>}
         </Combobox.Options>
       </Combobox.Dropdown>

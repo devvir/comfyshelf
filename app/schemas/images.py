@@ -58,6 +58,11 @@ class LabelCount(Out):
     name: str
     n: int
     last: float | None = None
+    queued: int = 0  # jobs waiting in the queue that will have it
+
+
+class Forgotten(Out):
+    forgotten: list[str]  # the collections deleted
 
 
 class Labels(Out):
@@ -134,3 +139,4 @@ class Restored(Out):
 
 class Destroyed(Out):
     destroyed: int
+    unused_collections: list[str] = []  # collections nothing uses any more: no image, in the trash or queued

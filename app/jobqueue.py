@@ -514,6 +514,8 @@ def cancel(c, client: comfy.Client, ids: list[str]) -> dict:
         wanted = list(dict.fromkeys(ids))
         interrupted = bool(run and run["id"] in wanted)
         gone = _cancel_waiting(c, [p for p in wanted if not (run and p == run["id"])])
+        from . import placeholders
+        placeholders.sync(c)  # their images-to-be leave the gallery now, not at the next tick
     if interrupted:  # the engine is asked with the queue free for others
         client.interrupt(run["id"])
     return {"cancelled": len(gone) + interrupted}
@@ -553,5 +555,8 @@ def stop(c, client: comfy.Client) -> dict:
 
 def clear(c) -> int:
     """Every waiting job cancelled."""
+    from . import placeholders
     with _lock:
-        return len(_cancel_waiting(c, None))
+        n = len(_cancel_waiting(c, None))
+        placeholders.sync(c)
+        return n

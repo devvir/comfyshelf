@@ -22,6 +22,7 @@ class FacetItem(Out):
     value: str | int | float
     count: int
     label: str | None = None
+    queued: int = 0  # jobs waiting in the queue that will have it (collections, tags)
 
 
 class Facet(Out):

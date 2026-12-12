@@ -117,13 +117,22 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   const first = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
   await request.put('/api/queue/paused', { data: { paused: true } });  // they wait in line
   const r = await (await request.post('/api/gen/submit', { data: { image_id: first.id, seed_mode: 'list', seed_spec: '9001-9002' } })).json();
-  await expect(shown(page, 30)).toBeVisible();
-  await expect(page.locator('[data-making]')).toHaveCount(2);
-  await expect(page.locator('[data-queued]').getByText('Queued', { exact: true })).toHaveCount(2);
-  await side.getByRole('button', { name: /^Queued/ }).click();
+  await expect(side.getByRole('button', { name: 'Queued 2' })).toBeVisible();  // waiting: shown when asked
   await expect(shown(page, 28)).toBeVisible();
   await side.getByRole('button', { name: /^Queued/ }).click();
   await expect(shown(page, 30)).toBeVisible();
+  await expect(page.locator('[data-queued]').getByText('Queued', { exact: true })).toHaveCount(2);
+  await page.locator('[data-queued]').first().click();  // its side panel: its settings, and no other job's picture
+  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('Waiting in the queue')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Image details' }).locator('img[data-main]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-queued]').first().click({ button: 'right' });  // cancelled from its card: gone from the gallery
+  await menu(page).getByText('Cancel this job').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel job' }).click();
+  await expect(page.locator('[data-i][data-queued]')).toHaveCount(1);
+  await expect(shown(page, 29)).toBeVisible();
+  await side.getByRole('button', { name: /^Queued/ }).click();
+  await expect(shown(page, 28)).toBeVisible();
   await request.post('/api/queue/cancel', { data: { ids: r.prompt_ids } });
   await request.put('/api/queue/paused', { data: { paused: false } });
   await expect(shown(page, 28)).toBeVisible();
@@ -164,6 +173,19 @@ test("settings are taste; Auto enhance's are a tool: a preset sets its page, a n
   const prefs = await (await request.get('/api/prefs')).json();
   expect(prefs.find((p: { key: string }) => p.key === 'auto.quality.best_n').value).toBe(2);
   await request.put('/api/prefs', { data: { key: 'auto.when.preset', value: 'gpu_fast' } });  // the defaults again
+});
+
+test("new task: the collection and tags are the prompt's, locked until the prompt is edited", async ({ page }) => {
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('New task...').click();
+  const dialog = page.getByRole('dialog');
+  const coll = dialog.getByLabel('Collection', { exact: true });
+  await expect(coll).toBeDisabled();
+  await dialog.locator('textarea').first().fill('a prompt nobody has used yet');
+  await expect(coll).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Close' }).first().click();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('a new task queues its jobs, cancelling one asks first', async ({ page, request }) => {

@@ -116,18 +116,24 @@ Delete moves the files to the trash. Each image keeps its stars, tags and settin
 the Images filter. A right click on an image there offers **Restore** and **Delete permanently**.
 **Empty trash** deletes everything in the trash.
 
+When the last image of a prompt is deleted permanently and no job is queued with it, the prompt's collection, tags
+and other values are deleted with it. When no image or queued job is left in a collection, ComfyShelf offers to
+delete the collection.
+
 **Trashed** in the Images filter shows the images in the trash among the others, greyed out. Restore and Delete
 permanently work on them there too.
 
 ### Queued jobs in the gallery
 
-A job waiting in the queue shows in the gallery as the image it will generate, marked **Queued**. The running job
-shows its live preview. They have their settings and their prompt's collection and tags, so every filter, sort and
-group includes them. A collection that only queued jobs have is already in the filters. When the image arrives it
-takes the card's place.
+The image being generated is always in the gallery, with its live preview. When it arrives, the image takes the
+card's place.
 
-**Queued** in the Images filter shows or hides them. It is on by default. Stars given to a queued job go to its
-image. A right click on one opens its job's menu.
+**Queued** in the Images filter also shows the jobs waiting in the queue, as the images they will generate. It is
+off by default. These cards have their settings and their prompt's collection and tags, so every filter, sort and
+group includes them. A right click on one opens its job's menu. Stars given to a queued job go to its image.
+
+The collections and tags lists include values that so far only queued jobs have, with how many are queued. You can
+filter by a new collection right after queueing jobs for it.
 
 ### Opening an image in ComfyUI
 
@@ -227,10 +233,13 @@ A value in the side panel opens the same window for that attribute alone, and so
 are also given at creation, in New task and on the canvas. Values belong to a space, like the images.
 
 **At creation.** A collection, tags and the other attributes set on the prompt are given to the prompt as soon as
-the job is queued. The queue, the gallery filters and the images all show them at once. A value chosen in New task,
-or in the canvas's output node, changes the prompt's, so every image and job of that prompt changes with it. A new
-prompt, made by editing the source image's prompt, starts with the source image's values. Overrides are given only
-to finished images.
+the job is queued. The queue, the gallery filters and the images all show them at once. Overrides are given only to
+finished images.
+
+In New task, these fields show the values the new images will get. They are locked while the prompt is the source's,
+because changing them would change every image of that prompt. Editing the prompt makes a new prompt and unlocks
+them. If the edited prompt already exists with other values, New task asks before queueing, since queueing changes
+them for its existing images. A value set in the canvas's output node changes the prompt's.
 
 **Installing a module.** A module is a .zip file. Install it from a file or a link in Settings > Attributes. A
 module runs its own code in ComfyShelf, on the server and in the page, so install only modules from people you trust.
@@ -308,9 +317,8 @@ for selected jobs. The result is the same as opening each image alone and making
   model, settings and LoRAs.
 - LoRAs offer three choices: each image's own, the listed LoRAs added to each image's own, or the same list for
   all.
-- Collection, tags and other attributes work the same way. A value given here for all goes to every job's prompt.
-  A prompt that is new because its text was edited starts with its source image's values. Emptying a field that
-  shows Varies goes back to each prompt's own.
+- Collection, tags and other attributes are locked until a prompt field is changed. Then a value given here goes
+  to every new prompt. Emptying a field that shows Varies goes back to each source's own.
 - A prompt field that varies has Prepend and Append. The text goes before or after each image's own prompt.
 - The seed options work per image. This same seed keeps each image's own seed. A range like 1-10 gives every image
   those seeds. Seeds already generated or queued are skipped, as for one image.

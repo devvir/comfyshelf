@@ -79,15 +79,17 @@ def drop_own(c: sqlite3.Connection, attr: str, profile: int, shas: list[str]) ->
 
 
 def listing(c: sqlite3.Connection, attr: str, on_prompt: bool, profile: int, limit: int | None = None) -> list[dict]:
-    """Every value the images of a space have (their own, else their prompt's), with how many have it and when the
-    newest was made, the most recent first; values that differ only in case are one. Read from the values' side:
-    each value row finds its images by index."""
-    theirs = (f"""UNION ALL SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile
+    """Every value the images of a space have (their own, else their prompt's), with how many have it (n) and when the
+    newest was made, the most recent first; values that differ only in case are one. A value only jobs waiting in
+    the queue have so far is there too, with how many (queued), so it can be filtered by at once. Read from the
+    values' side: each value row finds its images by index."""
+    theirs = (f"""UNION ALL SELECT i.id, i.made_at, v.value, i.missing FROM attribute_values v JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile
                  WHERE v.profile = :p AND v.attr = :a AND v.kind = 'prompt' AND v.value IS NOT NULL AND i.missing IN (0, 3) AND NOT {own(attr, "i")}"""
               if on_prompt else "")
     from .. import counts
-    work = lambda: [dict(r) for r in c.execute(f"""SELECT value AS name, COUNT(DISTINCT id) AS n, MAX(made_at) AS last FROM (
-                                             SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.sha256 = v.target AND i.profile = v.profile
+    work = lambda: [dict(r) for r in c.execute(f"""SELECT value AS name, COUNT(DISTINCT CASE WHEN missing = 0 THEN id END) AS n,
+                                             COUNT(DISTINCT CASE WHEN missing = 3 THEN id END) AS queued, MAX(made_at) AS last FROM (
+                                             SELECT i.id, i.made_at, v.value, i.missing FROM attribute_values v JOIN images i ON i.sha256 = v.target AND i.profile = v.profile
                                              WHERE v.profile = :p AND v.attr = :a AND v.kind = 'image' AND v.value IS NOT NULL AND i.missing IN (0, 3)
                                              {theirs})
                                            GROUP BY lower(value) ORDER BY last DESC LIMIT :n""", {"p": profile, "a": attr, "n": -1 if limit is None else limit})]
@@ -169,7 +171,7 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
 
     def values(attr, c, extra):
         from .. import users
-        return [{"value": r["name"], "count": r["n"], "label": None} for r in listing(c, attr_id, on_prompt, users.profile_id())]
+        return [{"value": r["name"], "count": r["n"], "label": None, "queued": r.get("queued", 0)} for r in listing(c, attr_id, on_prompt, users.profile_id())]
 
     def read(attr, r):
         key = f"a_{attr_id}"

@@ -90,6 +90,11 @@ class GenTemplate(Out):
     attributes: dict[str, Any] = {}  # what its new images take from it, by attribute id (unless changed)
 
 
+class PromptNow(Out):
+    attrs: dict[str, Any]  # its values of the attributes set on the prompt (collection, tags...)
+    images: int            # its images (in the trash and queued too)
+
+
 class GenPlan(Out):
     send: int
     seeds: list[int]
@@ -100,6 +105,7 @@ class GenPlan(Out):
     images: int | None = None
     failed: int | None = None
     reasons: list[str] | None = None
+    prompt_now: PromptNow | None = None  # the edited prompt is another one already, with values of its own
 
 
 class GenResult(Out):

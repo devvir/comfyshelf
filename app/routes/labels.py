@@ -37,3 +37,13 @@ def set_labels(body: LabelsIn):
         for w in what:
             events.emit("image.changed", users.profile_id(), ids=body.images, prompts=body.prompts, what=w)
     return {"ok": True}
+
+
+class ForgetIn(BaseModel):
+    names: list[str]
+
+
+@router.post("/api/labels/collections/forget", response_model=S.Forgotten, dependencies=[may.adds])
+def forget_collections(body: ForgetIn):
+    """Collections nothing uses any more, gone from the prompts filed under them (one used since stays)."""
+    return {"forgotten": labels.forget(db.connect(), users.profile_id(), body.names)}

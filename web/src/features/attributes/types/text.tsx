@@ -32,7 +32,7 @@ export function Searched({ a, facet }: FilterProps) {
   const [q, setQ] = useState('');
   const { data } = useFacetValues(a.key, q, false);
   const items = (q ? data?.items ?? [] : facet.items) as FacetItem[];
-  const options: PickOption[] = items.map(o => ({ value: String(o.value), label: o.label || num(o.value), count: o.count }));
+  const options: PickOption[] = items.map(o => ({ value: String(o.value), label: o.label || num(o.value), count: o.count, queued: o.queued }));
   const names = new Map(options.map(o => [o.value, o.label!]));
   const ranges = a.params.find(p => p.narrows);
   return <PickFilter label={a.label} picked={picked} onChange={v => setSel(a.key, v)} options={options} onQuery={setQ} labelOf={v => names.get(v) ?? v}>

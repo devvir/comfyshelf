@@ -83,7 +83,7 @@ def card(r, aliases: dict, prompt_aliases: dict) -> dict:
     loras = json.loads(r["loras_json"] or "[]")
     attrs = {a.id: v for a in attributes.all() if a.hooks.read for v in [a.hooks.read(a, r)] if v is not None}
     job = placeholders.job_of(r["sha256"])  # not generated yet: its job's
-    return {"attrs": attrs, **({"making": job, "queued": job != placeholders.running_job()} if job else {}),
+    return {"attrs": attrs, **({"making": job, "queued": job not in placeholders.generating()} if job else {}),
         "id": r["id"], "v": r["sha256"][:12], "thumb": "" if job else db.media_url("thumb", r["id"], r["sha256"]),
         "file": "" if job else db.media_url("file", r["id"], r["sha256"]),
         "path": rel(r["path"]), "width": r["width"], "height": r["height"],

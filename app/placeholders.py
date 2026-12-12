@@ -64,10 +64,14 @@ def sync(c: sqlite3.Connection) -> bool:
         return False
     c.commit()
     _running["at"] = 0.0
-    for profile, ids in added.items():
-        events.emit("image.queued", profile, ids=ids)
-    for profile, ids in gone.items():
-        events.emit("image.gone", profile, ids=ids, how="unqueued")
+    told = events.origin.set(None)  # the queue's doing, whoever's request ran this: every page reads its gallery again
+    try:
+        for profile, ids in added.items():
+            events.emit("image.queued", profile, ids=ids)
+        for profile, ids in gone.items():
+            events.emit("image.gone", profile, ids=ids, how="unqueued")
+    finally:
+        events.origin.reset(told)
     return True
 
 
@@ -96,13 +100,15 @@ def arrived(c: sqlite3.Connection, sig: str | None, profile: int, vals: dict) ->
     return r["id"]
 
 
-_running = {"at": 0.0, "id": None}
+_running: dict = {"at": 0.0, "ids": set()}
 
 
-def running_job() -> str | None:
-    """The job running now (read at most four times a second: every card asks)."""
+def generating() -> set[str]:
+    """The jobs whose image is being generated: running, or done with the file on its way (read at most four times
+    a second: every card asks)."""
     if time.time() - _running["at"] > 0.25:
         from . import db
-        r = db.connect().execute("SELECT id FROM queue WHERE state = 'running' LIMIT 1").fetchone()
-        _running.update(at=time.time(), id=r[0] if r else None)
-    return _running["id"]
+        ids = {r[0] for r in db.connect().execute("SELECT id FROM queue WHERE state = 'running' OR (state = 'done' AND finished_at > ?)",
+                                                   (time.time() - ARRIVES_WITHIN,))}
+        _running.update(at=time.time(), ids=ids)
+    return _running["ids"]

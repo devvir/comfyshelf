@@ -2,7 +2,7 @@
 import { AttributeRows, JobAttributeRows } from '../attributes/Rows';
 import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
-import { Group, Text } from '../../ui';
+import { Group, Icon, Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
@@ -211,6 +211,7 @@ export function DetailPanel() {
           const it = imageId != null ? galleryItems().find(x => x.id === imageId) || d : null;
           if (it) { e.preventDefault(); imageMenu(it, [it], e.clientX, e.clientY); }
         }}>
+        {target.kind === 'task' && !src && <div className={s.waiting} data-nozoom><Icon name="queued" size={40} /></div>}
         <Group gap={6} className={s.nav} data-nozoom>
           {target.kind === 'image' && <>
             <IconButton icon="prev" tone="default" size={34} label="Previous" keys="←" onClick={() => walk('left', false)} />

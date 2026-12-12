@@ -12,6 +12,7 @@ import { refresh, useGenTemplate, usePref, useWorkflowFiles } from '../../api/qu
 import type { GenPlan, GenTemplate } from '../../api/types';
 import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
 import { known } from '../attributes/api';
+import { textOf } from '../attributes/ui';
 import { CreateRows, fromFilters, VARIES, VARIES_TIP, type Values } from '../attributes/Create';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
@@ -147,13 +148,24 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     : ids && { image_ids: ids, ...more, model: batchModel ? t.model : null, workflow: batchModel ? t.workflow : null }, [batch, jobs, ids, batchModel, t, scope]);  // eslint-disable-line react-hooks/exhaustive-deps
   const common = useQuery({ queryKey: ['gen-common', commonBody], enabled: !!commonBody, staleTime: 30_000,
     queryFn: ({ signal }) => ok(client.POST('/api/gen/common', { body: commonBody!, signal })) }).data;
-  const labels = Object.keys(given).length ? { attributes: given } : {};
   // what the new images take from their source (a batch: what all have; null where they differ)
   const fromSource = (batch ? common?.attributes : shown?.attributes) as Record<string, unknown> | undefined;
   const [sourceValues, varies] = useMemo(() => {
     const all = Object.entries(fromSource ?? {});
     return [Object.fromEntries(all.filter(([, v]) => v != null)), all.filter(([, v]) => v == null).map(([k]) => k)] as const;
   }, [fromSource]);
+  // the collection, tags... are the prompt's: with the source's prompt kept they are shown, locked (a change would
+  // change every image of that prompt); an edited prompt is a new one, given what the fields hold
+  const promptEdited = useMemo(() => {
+    if (blank) return true;
+    if (!t || !form || !baseT.current) return false;
+    if (batch) return !!(req as { prompt?: unknown } | null)?.prompt || !!(req as { prompt_add?: unknown } | null)?.prompt_add;
+    const p = baseT.current.prompt;
+    return !!(t.prompt.editable && (t.prompt.kind === 'gl' ? form.prompt.g !== p.g || form.prompt.l !== p.l : form.prompt.positive !== p.positive))
+      || !!(t.prompt.editable && p.negative_used && form.prompt.negative !== p.negative);
+  }, [t, form, batch, req, blank]);
+  const labels: { attributes?: Values } = !promptEdited ? {} : batch ? (Object.keys(given).length ? { attributes: given } : {})
+    : { attributes: { ...sourceValues, ...given } };
   const blocked = !t || !!t.problem || t.missing.length > 0 || !t.comfy.ok;
   const { plan, planError, checking, setPlanError, again } = usePlan(body, blocked);
 
@@ -166,6 +178,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     setSending(true);
     const key = JSON.stringify(body);
     try {
+      if (promptEdited && !batch && !await keepsOrChanges(body, labels.attributes ?? {})) return;
       const r = await ok(client.POST('/api/gen/submit', { body: { ...body, ...labels, front } }));
       if (r.error && !r.sent) throw new Error(r.error);
       sent.current = key;
@@ -284,7 +297,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           {tt.warning && <FormRow full><Notice tone="warn">{tt.warning}</Notice></FormRow>}
           {tt.missing.length > 0 && <FormRow full><Notice>ComfyUI is missing files this workflow needs: {tt.missing.map(m => shortName(m.file)).join(', ')}. <Clickable link
             onClick={() => { set({ gen: null }); goTool('workflows'); }}>The Workflows tool has the download links.</Clickable></Notice></FormRow>}
-          <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} />
+          <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
           <FormRow label="Model">
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch ? OWN : undefined}
               data={tt.models.map(g => ({ group: g.label, items: g.files.map(f => ({ value: f.file, label: f.label })) }))}
@@ -361,6 +374,24 @@ function OpenWorkflow({ onPick }: { onPick: (path: string) => void }) {
       : { label: `${f.path}${f.label ? ' · ' + f.label : ''}`, run: () => onPick(f.path) }) : [{ h: 'No saved workflows.' }]);
   }, [want, files.data]);  // eslint-disable-line react-hooks/exhaustive-deps
   return <IconButton ref={btn} icon="open" tone="default" size={36} label="Open workflow" onClick={() => { files.refetch(); setWant(true); }} />;
+}
+
+/** An edited prompt that is another prompt already, with a collection, tags... of its own other than the fields
+ *  hold: queueing gives them to that prompt, so to its images too. Asked first; true to go on. */
+async function keepsOrChanges(body: object, mine: Values): Promise<boolean> {
+  const now = (await ok(client.POST('/api/gen/plan', { body: body as never }))).prompt_now;
+  if (!now) return true;
+  const all = known(), same = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+  const diff = Object.entries(now.attrs).map(([id, was]) => ({ a: all.find(a => a.id === id), was, will: mine[id] }))
+    .filter((d): d is { a: NonNullable<typeof d.a>; was: unknown; will: unknown } => !!d.a && !same(d.was, Array.isArray(d.was) && d.will == null ? [] : d.will));
+  if (!diff.length) return true;
+  const images = `${now.images} image${now.images === 1 ? '' : 's'}`;
+  const lines = diff.map(({ a, was, will }) => {
+    const name = a.label.toLowerCase(), to = textOf(a, will);
+    return `This prompt already has the ${name} ${textOf(a, was)}. ${will == null || (Array.isArray(will) && !will.length)
+      ? `Queueing removes the ${name} from its ${images}.` : `Queueing gives its ${images} the ${name} ${to} instead.`}`;
+  });
+  return ask({ title: `Change the prompt's ${diff.map(d => d.a.label.toLowerCase()).join(' and ')}?`, message: lines.join(' '), action: 'Queue', cancel: 'Back' });
 }
 
 export function NewTask() {

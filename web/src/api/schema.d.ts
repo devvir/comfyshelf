@@ -1543,6 +1543,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labels/collections/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget Collections
+         * @description Collections nothing uses any more, gone from the prompts filed under them (one used since stays).
+         */
+        post: operations["forget_collections_api_labels_collections_forget_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manager/apply": {
         parameters: {
             query?: never;
@@ -3280,6 +3300,11 @@ export interface components {
         Destroyed: {
             /** Destroyed */
             destroyed: number;
+            /**
+             * Unused Collections
+             * @default []
+             */
+            unused_collections?: string[];
         };
         /** DeviceIn */
         DeviceIn: {
@@ -3699,6 +3724,11 @@ export interface components {
             count: number;
             /** Label */
             label?: string | null;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued?: number;
             /** Value */
             value: string | number;
         };
@@ -3818,6 +3848,16 @@ export interface components {
             steps?: number | null;
             /** Width */
             width?: number | null;
+        };
+        /** ForgetIn */
+        ForgetIn: {
+            /** Names */
+            names: string[];
+        };
+        /** Forgotten */
+        Forgotten: {
+            /** Forgotten */
+            forgotten: string[];
         };
         /**
          * GenCommon
@@ -3955,6 +3995,7 @@ export interface components {
             failed?: number | null;
             /** Images */
             images?: number | null;
+            prompt_now?: components["schemas"]["PromptNow"] | null;
             /** Queued */
             queued: number;
             /** Reasons */
@@ -4558,6 +4599,11 @@ export interface components {
             n: number;
             /** Name */
             name: string;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued?: number;
         };
         /** Labels */
         Labels: {
@@ -5184,6 +5230,15 @@ export interface components {
             text?: string | null;
             /** Value */
             value: string;
+        };
+        /** PromptNow */
+        PromptNow: {
+            /** Attrs */
+            attrs: {
+                [key: string]: unknown;
+            };
+            /** Images */
+            images: number;
         };
         /** PromptRow */
         PromptRow: {
@@ -8763,6 +8818,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_collections_api_labels_collections_forget_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forgotten"];
                 };
             };
             /** @description Validation Error */

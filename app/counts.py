@@ -38,7 +38,7 @@ class Count:
     newest: bool = False       # keeps "last"
 
 
-SHOWN = "I.missing IN (0, 3) AND I.has_meta = 1"  # the filters' values: images, and the jobs queued for some (placeholders.py)
+SHOWN = "I.missing = 0 AND I.has_meta = 1"
 BY_SHA = "I.id IN (SELECT id FROM images WHERE sha256 = {r}.sha256)"  # a row's images, by content: always through the index on it
 
 # what is counted whatever the attributes: the images themselves

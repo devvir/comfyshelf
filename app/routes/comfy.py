@@ -183,9 +183,11 @@ def gen_plan(body: GenIn):
             p = generate.plan_many(c, _seen(c, body), context.comfy_client, context.shelf)
             return {"send": p["send"], "seeds": [], "exist": p["exist"], "exist_seeds": [], "queued": p["queued"], "edits": [],
                     "images": len(p["plans"]), "failed": p["failed"], "reasons": p["reasons"]}
-        p = generate.plan(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
+        row = _template(c, image=body.image_id, task=body.task_id, blank=body.blank)
+        p = generate.plan(c, row, body.model_dump(), context.comfy_client, context.shelf)
         return {"send": len(p["send"]), "seeds": [j["seed"] for j in p["send"][:30]], "exist": len(p["exist"]),
-                "exist_seeds": p["exist"][:30], "queued": len(p["queued"]), "edits": p["edits"]}
+                "exist_seeds": p["exist"][:30], "queued": len(p["queued"]), "edits": p["edits"],
+                "prompt_now": generate.prompt_now(c, row, p["send"][0]["graph"]) if p["send"] else None}
     return _errors(run)
 
 

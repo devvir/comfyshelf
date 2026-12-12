@@ -32,15 +32,21 @@ def _check_made(spec: str) -> None:
     parse_made(spec)
 
 
+# a job's image being generated (its job running, or just done and its file on its way): placeholders.py
+_GENERATING = "EXISTS (SELECT 1 FROM queue q WHERE 'job-' || q.id = images.sha256 AND q.state IN ('running', 'done'))"
+
+
 def _meta_where(attr, f):
     """Present images (or, asked for, the missing ones), or those in the trash; with metadata, without, or all. With
-    the present ones: the jobs queued for some (queued, on unless "0"), and those in the trash (trashed: "1")."""
+    the present ones: always the image being generated, the jobs waiting for theirs (queued: "1"), and those in the
+    trash (trashed: "1")."""
     meta = f.extra.get("meta", "")
     if meta == "trash" or f.missing:
         w, a = ["missing = ?"], [2 if meta == "trash" else 1]
     else:
-        states = [0, *([3] if f.extra.get("queued", "1") != "0" else []), *([2] if f.extra.get("trashed", "") == "1" else [])]
-        w, a = [f"missing IN ({','.join('?' * len(states))})"], states
+        states = [0, *([3] if f.extra.get("queued", "") == "1" else []), *([2] if f.extra.get("trashed", "") == "1" else [])]
+        w = [f"(missing IN ({','.join('?' * len(states))}) OR (missing = 3 AND {_GENERATING}))"]
+        a = states
     if meta == "with":
         w.append("has_meta = 1")
     elif meta == "without":
@@ -60,5 +66,5 @@ MODULE = Module("core_status", "Status", builtin=True, required=True, attributes
     Attribute("made", "Generated", "date", S, show=Show(sidebar=120, panel=True),
               hooks=Hooks(where=_made_where, picks=False, params=(Param("made", check=_check_made, narrows=True),), key=lambda a, f, desc: "made_at")),
     Attribute("meta", "Images", "choice", S, required=True, options={"choices": {"with": "with metadata", "without": "without", "": "all", "trash": "trash"}, "default": "with"},
-              show=Show(sidebar=130), hooks=Hooks(where=_meta_where, picks=False, params=(Param("meta"), Param("queued", "1"), Param("trashed")))),
+              show=Show(sidebar=130), hooks=Hooks(where=_meta_where, picks=False, params=(Param("meta"), Param("queued"), Param("trashed")))),
 ))

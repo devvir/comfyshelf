@@ -431,6 +431,27 @@ def prompt_hash_of(graph: dict) -> str | None:
         return None
 
 
+def prompt_now(c, row, graph: dict) -> dict | None:
+    """An edited prompt that is another prompt already, with values of its own: those values (the attributes set on
+    the prompt) and how many images it has, so New task can say what queueing would change. None otherwise."""
+    h = prompt_hash_of(graph)
+    keys = row.keys() if row is not None else ()
+    src = row["prompt_hash"] if "prompt_hash" in keys else (prompt_hash_of(json.loads(row["graph_json"])) if "graph_json" in keys and row["graph_json"] else None)
+    P = users.profile_id()
+    if not h or h == src or not c.execute("SELECT 1 FROM prompts WHERE profile = ? AND hash = ?", (P, h)).fetchone():
+        return None
+    from .attributes import storage
+    vals = {}
+    for a in creation.creatable():
+        got = storage.prompt_values(c, a.id, P, h)
+        if got:
+            vals[a.id] = got if a.many else got[0]
+    if not vals:
+        return None
+    n = c.execute("SELECT COUNT(*) FROM images WHERE profile = ? AND prompt_hash = ? AND missing != 1", (P, h)).fetchone()[0]
+    return {"attrs": vals, "images": n}
+
+
 def _takes(c, row, graph: dict) -> dict:
     """A new job's prompt takes its source's values where it has none (the source an image, done or not, or a queued
     job): its images go where the source is. What the job carries of its own (nothing set on the prompt)."""

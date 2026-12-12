@@ -61,11 +61,11 @@ def _counted(col: str, value: str, when: str):
     return (Count(col, value, when, newest=True),)
 
 
-SHOWN = "I.missing IN (0, 3) AND I.has_meta = 1"  # as counts.SHOWN: images, and jobs queued for some
+SHOWN = "I.missing = 0 AND I.has_meta = 1"
 MODULE = Module("core_generation", "Generation", builtin=True, required=True, attributes=(
     Attribute("prompt", "Prompt", "prompt", G, required=True, show=Show(axis=True, card=True),
               hooks=Hooks(where=_prompts.where, facet=_prompts.facet, values=_prompts.values, axis=lambda a: "prompt_hash", key=_prompt_key,
-                          counts=_counted("prompt", "I.prompt_hash", "I.missing IN (0, 3)"))),
+                          counts=_counted("prompt", "I.prompt_hash", "I.missing = 0"))),
     Attribute("model", "Model", "text", G, show=Show(sidebar=50, panel=True, axis=True, card=True), hooks=col("model", limit=6, label=_model_label)),
     Attribute("lora", "LoRA", "text", G, many=True, show=Show(sidebar=60, panel=True, axis=True, card=True),
               hooks=Hooks(where=_lora_where, facet=listed(6), values=searched(_lora_values), axis=lambda a: "coalesce(lora_names, '')",

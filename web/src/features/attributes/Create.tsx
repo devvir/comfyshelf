@@ -1,10 +1,11 @@
 // The attributes given when an image is made (shown at creation: Settings): New task's rows and the canvas output
-// node's fields, each its type's field. Values travel with the job (app/attributes/creation.py).
+// node's fields, each its type's field. They are the prompt's (app/attributes/creation.py).
 import { useFacetValues } from '../../api/queries';
 import type { Filters } from '../../store/ui';
 import { FormRow } from '../../ui';
 import { useAttributes, type Attribute } from './api';
 import { EditorOf } from './ui';
+import s from './Create.module.css';
 
 export type Values = Record<string, unknown>;
 
@@ -35,10 +36,12 @@ function Field({ a, values, onChange, placeholder, size, className }: { a: Attri
 const empty = (v: unknown) => v == null || v === '' || (Array.isArray(v) && !v.length);
 
 /** New task: a row each. shown: what the new images take from their source (a batch: what all have); varies: the
- *  ones where a batch's sources differ (each keeps its own, unless one is given for all). changed: what is given. */
-export function CreateRows({ shown, varies, changed, onChange }: { shown: Values; varies: string[]; changed: Values;
-  onChange: (v: Values) => void }) {
-  return <>{useCreatable().map(a => {
+ *  ones where a batch's sources differ (each keeps its own, unless one is given for all). changed: what is given.
+ *  locked: the prompt is the source's, and these are that prompt's: shown, not changed here (changing them would
+ *  change every image of the prompt). An edited prompt unlocks them. */
+export function CreateRows({ shown, varies, changed, onChange, locked }: { shown: Values; varies: string[]; changed: Values;
+  onChange: (v: Values) => void; locked?: boolean }) {
+  return <fieldset className={s.rows} disabled={locked} title={locked ? "The prompt's" : undefined}>{useCreatable().map(a => {
     const mixed = varies.includes(a.id) && !(a.id in changed);
     const values = { [a.id]: a.id in changed ? changed[a.id] : mixed ? NO_VALUES(a) : shown[a.id] };
     return <FormRow key={a.id} label={a.label}><div title={mixed ? VARIES_TIP : undefined}>
@@ -48,7 +51,7 @@ export function CreateRows({ shown, varies, changed, onChange }: { shown: Values
         onChange(next);
       }} />
     </div></FormRow>;
-  })}</>;
+  })}</fieldset>;
 }
 
 /** The canvas's output node: a field each, named as the node's widgets are. */

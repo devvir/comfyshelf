@@ -285,7 +285,14 @@ def destroy_images(body: TrashIn):
     """Trashed images deleted for good: the files removed, the images forgotten."""
     c = db.connect()
     n, ids, shas = 0, [], []
-    for r in _trashed(c, body):
+    doomed = _trashed(c, body)
+    had, prompts = set(), set()  # the collections they were in, and their prompts
+    for i in range(0, len(doomed), 500):
+        for r in c.execute(f"SELECT DISTINCT {labels.EFF_COLL}, prompt_hash FROM images WHERE id IN ({','.join('?' * len(doomed[i:i + 500]))})",
+                           [d["id"] for d in doomed[i:i + 500]]):
+            had.add(r[0])
+            prompts.add(r[1])
+    for r in doomed:
         Path(r["path"]).unlink(missing_ok=True)
         c.execute("DELETE FROM images WHERE id=?", (r["id"],))
         c.commit()  # file by file: a failure halfway leaves no file gone with its image still listed
@@ -295,7 +302,8 @@ def destroy_images(body: TrashIn):
     if ids:
         events.emit("image.gone", users.profile_id(), ids=ids, shas=shas, how="deleted")  # what was kept about them goes too (listeners/purge.py)
     _tidy(settings.scan_dirs[0] / ".trash")
-    return {"destroyed": n}
+    labels.forget_prompts(c, users.profile_id(), prompts)  # a prompt with nothing left of it: nothing kept for it
+    return {"destroyed": n, "unused_collections": labels.unused(c, users.profile_id(), had)}  # offered for deleting (page)
 
 
 def _tidy(trash: Path) -> None:

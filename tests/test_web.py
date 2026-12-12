@@ -150,7 +150,13 @@ def test_delete_moves_to_trash():
         assert c.post("/api/images/restore", json={"ids": [items[0]["id"]]}).json() == {"restored": 1, "gone": 0}
         assert c.get("/api/images").json()["total"] == before - 1 and len(list((TMP / "images" / ".trash").rglob("*.png"))) == 1
         assert Path(c.get(f"/api/images/{items[0]['id']}").json()["path"]).name == Path(items[0]["path"]).name
-        assert c.post("/api/images/destroy", json={"all": True}).json() == {"destroyed": 1}
+        gone_h = c.get(f"/api/images/{items[1]['id']}").json()["prompt_hash"]
+        last = not db.connect().execute("SELECT 1 FROM images WHERE prompt_hash = ? AND id != ?", (gone_h, items[1]["id"])).fetchone()
+        db.connect().execute("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (0, 'tags', 'prompt', ?, 'kept?', 0)", (gone_h,)); db.connect().commit()
+        assert c.post("/api/images/destroy", json={"all": True}).json()["destroyed"] == 1
+        # its prompt's values (and the prompt) went with its last image; a prompt with images left keeps them
+        kept = db.connect().execute("SELECT COUNT(*) FROM attribute_values WHERE kind = 'prompt' AND target = ?", (gone_h,)).fetchone()[0]
+        assert (kept == 0) == last
         assert c.get("/api/images", params={"meta": "trash"}).json()["total"] == 0 and not list((TMP / "images" / ".trash").rglob("*"))
         # a file in the trash folder the database doesn't know (deleted by an earlier version): a full scan takes it in
         from tests.samples import graph, write_png
@@ -239,14 +245,14 @@ def test_generate_and_preview_endpoints():
             _batch(c, fc)
             _enhance(c, fc, it)
             _auto(c, fc, it)
-            _inherit(c, c.get("/api/images/ids", params={"meta": "with", "queued": "0"}).json()["ids"][:2])  # moves files: last
-            _follow(c, fc, c.get("/api/images/ids", params={"meta": "with", "queued": "0"}).json()["ids"][0])
+            _inherit(c, _files(c)[:2])  # moves files: last
+            _follow(c, fc, _files(c)[0])
     finally:
         srv.shutdown()
 
 
 def _batch(c, fc):
-    ids = c.get("/api/images/ids", params={"meta": "with", "queued": "0"}).json()["ids"][:3]
+    ids = _files(c)[:3]
     same = c.post("/api/gen/plan", json={"image_ids": ids, "seed_mode": "same"}).json()
     assert same["images"] == 3 and same["send"] + same["queued"] == 0 and same["exist"] == 3  # each one's own seed: they exist
     body = {"image_ids": ids + [999999], "seed_mode": "random", "count": 2, "settings": {"steps": 5}}
@@ -302,6 +308,11 @@ def comfymeta_hash(g: dict) -> str:
     return comfymeta.parse_graph(g)["prompt_hash"]
 
 
+def _files(c):
+    """The gallery's images with a file (an image being generated has none yet), newest first."""
+    return [x["id"] for x in c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"] if not x.get("making")]
+
+
 def _prompt_of(pid):
     """A queued job's prompt's collection and tags."""
     from app import generate, jobqueue, labels as labels_mod, users as users_mod
@@ -340,6 +351,18 @@ def _inherit(c, two):
     r = c.post("/api/gen/submit", json={"image_id": a, "seed_mode": "list", "seed_spec": "4244"}).json()
     assert _prompt_of(r["prompt_ids"][0]) == ("inherit/one", ["red"]) and _carried(r["prompt_ids"]) == [None]
     assert c.get("/api/gen/template", params={"task": r["prompt_ids"][0]}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}  # from the job too
+    # an edited prompt that is another prompt already, with a collection of its own: the plan says so (New task asks)
+    others = [x for x in c.get("/api/images", params={"limit": 200, "meta": "with"}).json()["items"] if x["prompt_hash"] not in (h, None) and not x.get("making")]
+    if others:
+        o = c.get(f"/api/images/{others[0]['id']}").json()
+        labels_mod.apply_prompts(db.connect(), users_mod.ROOT_PROFILE, [o["prompt_hash"]], "other/one")
+        tpl = c.get("/api/gen/template", params={"image": a}).json()["prompt"]
+        if tpl["kind"] == "text":
+            theirs = c.get("/api/gen/template", params={"image": o["id"]}).json()["prompt"]  # the words typed, as New task shows them
+            plan = c.post("/api/gen/plan", json={"image_id": a, "seed_mode": "list", "seed_spec": "99",
+                                                 "prompt": {"positive": theirs["positive"], "negative": theirs["negative"]}}).json()
+            assert plan["prompt_now"] and plan["prompt_now"]["attrs"]["collection"] == "other/one" and plan["prompt_now"]["images"] >= 1, plan
+        assert c.post("/api/gen/plan", json={"image_id": a, "seed_mode": "list", "seed_spec": "99"}).json()["prompt_now"] is None  # its own prompt
     # a job queued before that: the upgrade gives its prompt the source's
     labels_mod.apply_prompts(db.connect(), users_mod.ROOT_PROFILE, [h], None, [])
     k = db.connect(); db._m28_prompts_take_their_source(k); k.commit()
@@ -348,9 +371,9 @@ def _inherit(c, two):
     from app import placeholders
     pid = r["prompt_ids"][0]
     placeholders.sync(db.connect())
-    got = c.get("/api/images", params={"coll": "inherit/one", "sort": "new"})
+    got = c.get("/api/images", params={"coll": "inherit/one", "sort": "new", "queued": "1"})
     assert got.status_code == 200 and any(x.get("making") == pid and x["queued"] for x in got.json()["items"]), got.text[:500]
-    assert not any(x.get("making") == pid for x in c.get("/api/images", params={"coll": "inherit/one", "queued": "0"}).json()["items"])
+    assert not any(x.get("making") == pid for x in c.get("/api/images", params={"coll": "inherit/one"}).json()["items"])  # waiting: shown when asked
     assert c.put("/api/labels", json={"images": two, "collection": None, "inherit": ["collection", "tags"]}).status_code < 300
 
 
@@ -402,7 +425,7 @@ def _enhance(c, fc, it):
     r = c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()
     assert r["sent"] == 1 and len(fc.uploads) == 1, r["items"]
     assert c.post("/api/enhance", json={"image_ids": [it["id"]], "kind": "face", "steps": {"face": {"add": "detailed eyes"}}}).json()["queued"] == 1
-    shown = c.get("/api/images/ids", params={"meta": "with", "queued": "0"}).json()  # files: the queued ones have none
+    shown = {"ids": _files(c)}  # files: an image being generated has none yet
     ids = shown["ids"][:3]
     r = c.post("/api/enhance", json={"image_ids": ids, "kind": "textures", "seed": 5}).json()
     assert r["sent"] == 3 and r["failed"] == 0 and len(fc.uploads) == len({it["id"], *ids})  # one upload per image, once
@@ -519,7 +542,8 @@ def test_exact_prompt_inside_a_group_stays_selectable():
         f = c.get("/api/facets", params={"prompt": [hashes[0]]}).json()["values"]["prompt"]["items"]
         exact = [o for o in f if o.get("exact")]
         assert len(exact) == 1 and exact[0]["value"] == hashes[0] and exact[0]["alias"] == "grp"
-        assert c.get("/api/images", params={"prompt": [hashes[0]]}).json()["total"] == exact[0]["count"]
+        got = c.get("/api/images", params={"prompt": [hashes[0]], "limit": 1000}).json()["items"]
+        assert len([x for x in got if not x.get("making")]) == exact[0]["count"]  # images (one being generated is not counted yet)
 
 
 def test_prompt_counts_and_focus():
@@ -914,9 +938,8 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             assert c.get(f"/api/comfy/task/{pid2}").json()["stars"] == 4
             # its image, before it arrives: in the gallery where it will be (the newest first), with what it will have
             c.get("/api/queue")  # the queue settles the job: done
-            plain = c.get("/api/images", params={"limit": 5, "queued": "0"}).json()
-            soon = c.get("/api/images", params={"limit": 5}).json()
-            assert soon["total"] == plain["total"] + 1 and soon["items"][0]["making"] == pid2, soon["items"][0]
+            soon = c.get("/api/images", params={"limit": 5}).json()  # being generated: shown always
+            assert soon["items"][0]["making"] == pid2 and not soon["items"][0]["queued"], soon["items"][0]
             assert soon["items"][0]["stars"] == 4 and soon["items"][0]["collection"] == "canvas/tests" and soon["items"][0]["seed"] == 424242
             assert c.get("/api/images", params={"limit": 5, "coll": "elsewhere"}).json()["total"] == 0  # not in these filters
             # in the queue the job has its collection at once: its own here, since its prompt has one already

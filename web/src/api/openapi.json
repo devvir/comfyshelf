@@ -1832,6 +1832,14 @@
      "destroyed": {
       "title": "Destroyed",
       "type": "integer"
+     },
+     "unused_collections": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Unused Collections",
+      "type": "array"
      }
     },
     "required": [
@@ -3263,6 +3271,11 @@
       ],
       "title": "Label"
      },
+     "queued": {
+      "default": 0,
+      "title": "Queued",
+      "type": "integer"
+     },
      "value": {
       "anyOf": [
        {
@@ -3697,6 +3710,39 @@
      }
     },
     "title": "Fill",
+    "type": "object"
+   },
+   "ForgetIn": {
+    "properties": {
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Names",
+      "type": "array"
+     }
+    },
+    "required": [
+     "names"
+    ],
+    "title": "ForgetIn",
+    "type": "object"
+   },
+   "Forgotten": {
+    "additionalProperties": false,
+    "properties": {
+     "forgotten": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Forgotten",
+      "type": "array"
+     }
+    },
+    "required": [
+     "forgotten"
+    ],
+    "title": "Forgotten",
     "type": "object"
    },
    "GenCommon": {
@@ -4135,6 +4181,16 @@
        }
       ],
       "title": "Images"
+     },
+     "prompt_now": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PromptNow"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "queued": {
       "title": "Queued",
@@ -6152,6 +6208,11 @@
      "name": {
       "title": "Name",
       "type": "string"
+     },
+     "queued": {
+      "default": 0,
+      "title": "Queued",
+      "type": "integer"
      }
     },
     "required": [
@@ -8215,6 +8276,26 @@
      "count"
     ],
     "title": "PromptItem",
+    "type": "object"
+   },
+   "PromptNow": {
+    "additionalProperties": false,
+    "properties": {
+     "attrs": {
+      "additionalProperties": true,
+      "title": "Attrs",
+      "type": "object"
+     },
+     "images": {
+      "title": "Images",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "attrs",
+     "images"
+    ],
+    "title": "PromptNow",
     "type": "object"
    },
    "PromptRow": {
@@ -13389,7 +13470,7 @@
       "name": "queued",
       "required": false,
       "schema": {
-       "default": "1",
+       "default": "",
        "title": "Queued",
        "type": "string"
       }
@@ -14132,7 +14213,7 @@
       "name": "queued",
       "required": false,
       "schema": {
-       "default": "1",
+       "default": "",
        "title": "Queued",
        "type": "string"
       }
@@ -14589,7 +14670,7 @@
       "name": "queued",
       "required": false,
       "schema": {
-       "default": "1",
+       "default": "",
        "title": "Queued",
        "type": "string"
       }
@@ -15009,7 +15090,7 @@
       "name": "queued",
       "required": false,
       "schema": {
-       "default": "1",
+       "default": "",
        "title": "Queued",
        "type": "string"
       }
@@ -15467,6 +15548,45 @@
      }
     },
     "summary": "Set Labels"
+   }
+  },
+  "/api/labels/collections/forget": {
+   "post": {
+    "description": "Collections nothing uses any more, gone from the prompts filed under them (one used since stays).",
+    "operationId": "forget_collections_api_labels_collections_forget_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ForgetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Forgotten"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Forget Collections"
    }
   },
   "/api/manager/apply": {
@@ -17064,7 +17184,7 @@
       "name": "queued",
       "required": false,
       "schema": {
-       "default": "1",
+       "default": "",
        "title": "Queued",
        "type": "string"
       }
