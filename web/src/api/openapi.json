@@ -17687,6 +17687,48 @@
     "summary": "Stop"
    }
   },
+  "/api/queue/{pid}/graph": {
+   "get": {
+    "description": "A job's full graph, as the engine is (or was) handed it: what the side panel and the Queue tab show.",
+    "operationId": "job_graph_api_queue__pid__graph_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pid",
+      "required": true,
+      "schema": {
+       "title": "Pid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Job Graph Api Queue  Pid  Graph Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Job Graph"
+   }
+  },
   "/api/queue/{pid}/workflow/{name}": {
    "get": {
     "description": "A job's workflow as a file (the name is only for ComfyUI: what it calls the dropped workflow).",

@@ -20,6 +20,7 @@ import { neighbour } from '../gallery/nav';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { useJobFrame } from '../preview/LivePreview';
 import { onPinch } from '../../lib/pinch';
+import { FullGraph } from './FullGraph';
 import { setDetailZoom } from './zoomRef';
 import { Found } from '../inspect/Found';
 
@@ -84,14 +85,6 @@ function HashRow({ hash, alias }: { hash: string; alias?: string | null }) {
 }
 
 
-function Graph({ id, nodes }: { id: number; nodes: number }) {
-  const [text, setText] = useState<string | null>(null);
-  return <details className={s.graph} onToggle={async e => {
-    if (!(e.currentTarget as HTMLDetailsElement).open || text !== null) return;
-    setText('loading…');
-    try { setText(JSON.stringify(await ok(client.GET('/api/images/{iid}/graph', { params: { path: { iid: id } } })), null, 1)); } catch (err) { setText(String(err)); }
-  }}><summary>Full graph ({nodes} nodes)</summary><TextBlock maxHeight="50vh">{text}</TextBlock></details>;
-}
 
 function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
   const set = useSession(x => x.set);
@@ -121,7 +114,7 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     <Part id="file" title="File" aside={`${d.width}×${d.height}`}>
       <KeyValues rows={[['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path],
         ['sha256', d.sha256.slice(0, 16) + '…', d.sha256]]} />
-      <Graph id={d.id} nodes={d.graph_nodes} />
+      <FullGraph image={d.id} nodes={d.graph_nodes} />
     </Part>
   </>;
 }
@@ -159,6 +152,7 @@ function TaskMeta({ id }: { id: string }) {
     </Part>
     <Part id="model" title="Model"><KeyValues rows={modelKv(t)} /></Part>
     <Part id="sampling" title="Sampling"><KeyValues rows={[...samplingKv(t), ['size', t.size || '—']]} /></Part>
+    <FullGraph job={id} />
   </>;
 }
 

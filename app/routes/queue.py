@@ -100,6 +100,16 @@ def workflow(pid: str, name: str):
     return wf
 
 
+@router.get("/api/queue/{pid}/graph", response_model=S.Json)
+def job_graph(pid: str):
+    """A job's full graph, as the engine is (or was) handed it: what the side panel and the Queue tab show."""
+    c = db.connect()
+    g = jobqueue.graph_of(c, pid) if _own([pid]) else None
+    if not g:
+        raise HTTPException(404, "That job no longer exists.")
+    return g
+
+
 class RateJobsIn(BaseModel):
     ids: list[str]
     stars: int = Field(ge=0, le=5)  # 0: none

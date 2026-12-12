@@ -145,6 +145,8 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await page.locator('[data-queued]').first().click();  // its side panel: its settings, and no other job's picture
   await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('Waiting in the queue')).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Image details' }).locator('img[data-main]')).toHaveCount(0);
+  await page.getByRole('complementary', { name: 'Image details' }).getByText('Full graph').click();  // its whole workflow, as for an image
+  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText(/"class_type"/).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('[data-queued]').first().click({ button: 'right' });  // cancelled from its card: gone from the gallery
   await menu(page).getByText('Cancel this job').click();

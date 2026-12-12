@@ -12,6 +12,7 @@ import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { openJob } from '../canvas/actions';
 import { JobButtons, jobEntries } from '../attributes/Edit';
 import { taskMenu } from '../preview/comfy';
+import { FullGraph } from '../detail/FullGraph';
 import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
@@ -45,6 +46,7 @@ function Details({ j }: { j: QueueJob }) {
     <Group gap={6} mt={4}><Button size="compact-sm" onClick={() => session().set({ gen: { task: j.id } })}>New task...</Button>
       <JobButtons id={j.id} />
       <Button size="compact-sm" onClick={() => openJob(j.id)}>Open in canvas</Button></Group>
+    <FullGraph job={j.id} />
   </div>;
 }
 
