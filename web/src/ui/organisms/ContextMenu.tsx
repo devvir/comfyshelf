@@ -3,6 +3,7 @@
 // without room, moved up as far as it needs to fit; it opens after a short rest on its entry, and while the
 // pointer heads for an open submenu the entries it crosses don't take over. Ctrl/Shift+click on an entry, or
 // Ctrl/Shift+Enter on it, reaches its action with the modifiers.
+import { useEffect } from 'react';
 import { Menu } from '@mantine/core';
 import { create } from 'zustand';
 
@@ -45,6 +46,14 @@ export const menuOpen = () => useMenu.getState().at !== null;
 
 export function ContextMenuHost() {
   const { at, entries } = useMenu();
+  // a press anywhere else closes it, seen before anything under it handles the press: a view that takes the pointer
+  // for itself (the side panel's picture pans and zooms) cancels the mouse events the menu's own check listens to
+  useEffect(() => {
+    if (!at) return;
+    const away = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('[role="menu"]')) closeMenu(); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [at]);
   return (
     <Menu opened={!!at} onChange={o => { if (!o) closeMenu(); }} position="bottom-start" offset={2} width={280} returnFocus={false}
       transitionProps={{ duration: 80 }}>

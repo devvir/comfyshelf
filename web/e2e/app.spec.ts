@@ -15,6 +15,26 @@ const menu = (page: Page) => page.getByRole('menu');
  * its counts are read again it can show the number the gallery is waited for. */
 const shown = (page: Page, n: number) => page.getByText(`${n} images`, { exact: true });
 
+test("the side panel's picture, zoomed: a press outside the menu closes it; a submenu's entries still work", async ({ page }) => {
+  await cards(page).first().click();
+  const pic = page.getByRole('complementary', { name: 'Image details' }).locator('img[data-main]');
+  await expect(pic).toBeVisible();
+  const box = (await pic.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -400);
+  await pic.click({ button: 'right' });
+  await expect(menu(page)).toBeVisible();
+  await page.mouse.click(box.x + 10, box.y + 10);  // the picture pans: the press is the picture's
+  await expect(menu(page)).toBeHidden();
+  await pic.click({ button: 'right' });
+  await menu(page).first().getByText('Show only').hover();
+  const sub = page.getByRole('menu', { name: 'Show only' });
+  await expect(sub).toBeVisible();
+  await sub.getByRole('menuitem').first().click();
+  await expect(menu(page)).toHaveCount(0);
+  await expect(shown(page, 28)).toHaveCount(0);  // the entry ran: the gallery narrowed to what was picked
+});
+
 test('a card opens in the side panel', async ({ page }) => {
   await cards(page).first().click();
   const panel = page.getByRole('complementary');
