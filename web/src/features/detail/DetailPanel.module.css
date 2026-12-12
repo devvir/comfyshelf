@@ -5,6 +5,8 @@
 }
 .edge { position: absolute; left: -3px; top: 0; bottom: 0; width: 7px; z-index: 3; border: 0; background: transparent; }
 .img { background: #08090c; min-height: 0; }
+.img[data-trashed] img[data-main] { filter: grayscale(1); transition: filter .15s; }  /* in the trash: greyed, as on its card */
+.img[data-trashed]:hover img[data-main] { filter: none; }
 .nav { position: absolute; top: 10px; left: 10px; z-index: 2; }
 .meta { overflow: auto; padding: 14px 16px 30px; scrollbar-gutter: stable; }
 .graph summary { cursor: pointer; color: var(--cs-muted); margin-top: 14px; }

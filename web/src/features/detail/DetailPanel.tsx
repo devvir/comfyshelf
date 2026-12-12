@@ -199,6 +199,7 @@ export function DetailPanel() {
   // the picture is the card's, at once (its details may still be on their way); its neighbours, for a swipe (a phone)
   const shown = imageId != null ? galleryItems() : [], at = shown.findIndex(x => x.id === imageId), here = shown[at];
   const file = target.kind === 'task' ? null : here ? here.file : d ? d.file : null;
+  const trashed = target.kind === 'image' && !!(here ? here.trashed : d?.trashed);  // greyed, as on its card; in colour under the pointer
   const src = target.kind === 'task' ? frame : file && phone ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
   const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: light(it.file), thumb: it.thumb } : null; };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
@@ -206,7 +207,7 @@ export function DetailPanel() {
     <aside ref={panel} className={s.panel} aria-label="Image details" data-bare={phone && bare ? true : undefined}
       style={phone ? { gridTemplateRows: bare ? '100dvh 0 0' : `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
-      <Zoomable ref={zoom} src={src} full={phone ? file : undefined} className={s.img} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
+      <Zoomable ref={zoom} src={src} full={phone ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare}
         onDoubleClick={e => {

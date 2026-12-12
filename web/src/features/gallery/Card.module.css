@@ -36,7 +36,8 @@
 .card[data-making] { border-style: dashed; border-color: var(--cs-acc2); }
 .card[data-queued] { opacity: .6; }
 .queued { width: 100%; aspect-ratio: var(--ar, 3/4); background: #10131a; display: grid; place-items: center; color: var(--cs-muted, #8a93a3); }
-.card[data-trashed] > img { filter: grayscale(1); opacity: .45; }
+.card[data-trashed] > img { filter: grayscale(1); opacity: .45; transition: filter .15s, opacity .15s; }
+.card[data-trashed]:hover > img { filter: none; opacity: 1; }
 .card[data-trashed] > .cap { opacity: .5; }
 .blank { width: 100%; aspect-ratio: var(--ar, 3/4); background: linear-gradient(100deg, #10131a 30%, #1a1f28 50%, #10131a 70%) 0 0/300% 100%; animation: sk 1.4s linear infinite; }
 .making { position: absolute; top: 6px; right: 6px; padding: 1px 8px; border-radius: 999px; font: 600 11px system-ui, sans-serif;

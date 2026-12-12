@@ -165,8 +165,11 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await expect(shown(page, 27)).toBeVisible();
   await side.getByRole('button', { name: 'Trashed' }).click();
   await expect(shown(page, 28)).toBeVisible();
-  const gone = page.locator('[data-trashed]');
+  const gone = page.locator('[data-i][data-trashed]');
   await expect(gone).toHaveCount(1);
+  await gone.click();  // its side panel: greyed too
+  await expect(page.getByRole('complementary', { name: 'Image details' }).locator('[data-trashed] img[data-main]')).toBeVisible();
+  await page.keyboard.press('Escape');
   await gone.click({ button: 'right' });
   await menu(page).getByText('Restore image').click();
   await expect(gone).toHaveCount(0);

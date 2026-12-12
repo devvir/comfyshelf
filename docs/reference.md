@@ -121,7 +121,8 @@ and other values are deleted with it. When no image or queued job is left in a c
 delete the collection.
 
 **Trashed** in the Images filter shows the images in the trash among the others, greyed out. Restore and Delete
-permanently work on them there too.
+permanently work on them there too. An image in the trash is greyed in the side panel as well. Hover over it to see
+it in colour.
 
 ### Queued jobs in the gallery
 
