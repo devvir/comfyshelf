@@ -34,9 +34,31 @@ prefs.on("comfy.server.url", lambda url: (comfy_client.set_url(url), monitor.set
 
 
 def rel(path: str) -> str:
-    """A stored path relative to the scan folder it is in (what the UI shows)."""
+    """A stored path as the UI shows it: below the scan folder it is in, and below its space's own folder there
+    (:root:, :alice:, a shared space's), which is how files are kept apart, not something to read."""
     for r in settings.scan_dirs:
         rs = str(r).rstrip("/") + "/"
         if path.startswith(rs):
-            return path[len(rs):]
-    return path
+            path = path[len(rs):]
+            break
+    else:
+        return path
+    first, _, rest = path.partition("/")
+    return rest if rest and first in _space_folders() else path
+
+
+_folders: dict = {"at": 0.0, "of": None, "names": set()}
+
+
+def _space_folders() -> set[str]:
+    """Every space's folder name (read at most once a second: each card asks)."""
+    import time
+
+    from . import db
+    if time.time() - _folders["at"] > 1 or _folders["of"] != db._path:
+        try:
+            names = {r[0] for r in db.connect().execute("SELECT slug FROM profiles")}
+        except Exception:  # noqa: BLE001 - no database yet (the command line): paths as they are
+            names = set()
+        _folders.update(at=time.time(), of=db._path, names=names)
+    return _folders["names"]

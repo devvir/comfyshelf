@@ -7,6 +7,10 @@ const GALLERY = '[data-gallery]', CARD = '[data-i]:not([inert] *)';  // the gall
 export const cardsShown = () => [...document.querySelectorAll<HTMLElement>(`${GALLERY} ${CARD}`)];
 export const cardEl = (i: number) => document.querySelector<HTMLElement>(`${GALLERY} [data-i="${i}"]:not([inert] *)`);
 
+/** A cell of the grid: a stack (every card of it, shown or not: data-cell holds their indexes), else the card. */
+const cellEl = (card: HTMLElement) => card.closest<HTMLElement>('[data-cell]') ?? card;
+const members = (cell: HTMLElement) => cell.dataset.cell ? cell.dataset.cell.split(',').map(Number) : [+cell.dataset.i!];
+
 function inMatrix(cur: HTMLElement, dir: string): number {
   const pos: { card: HTMLElement; r: number; c: number; k: number }[] = [];
   const table = cur.closest('table')!;
@@ -25,8 +29,12 @@ export function neighbour(i: number, dir: 'left' | 'right' | 'up' | 'down'): num
   if (!cur) return cards.length ? +cards[0].dataset.i! : -1;
   if (cur.closest('table')) return inMatrix(cur, dir);
   if (dir === 'left' || dir === 'right') {
-    const k = cards.indexOf(cur) + (dir === 'right' ? 1 : -1);
-    return cards[k] ? +cards[k].dataset.i! : i;
+    const step = dir === 'right' ? 1 : -1, cell = members(cellEl(cur)), at = cell.indexOf(i) + step;
+    if (cell[at] != null) return cell[at];  // inside a stack: its next card (it comes to the top)
+    const next = cards[cards.indexOf(cur) + step];
+    if (!next) return i;
+    const into = members(cellEl(next));  // entered from the right: at its last card, so going back retraces the way
+    return step > 0 ? into[0] : into[into.length - 1];
   }
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, isDown = dir === 'down';
   const cand = cards.map(c => ({ c, r: c.getBoundingClientRect() })).filter(({ r }) => isDown ? r.top >= a.bottom - 2 : r.bottom <= a.top + 2);
@@ -36,10 +44,6 @@ export function neighbour(i: number, dir: 'left' | 'right' | 'up' | 'down'): num
   row.sort((p, q) => Math.abs(p.r.left + p.r.width / 2 - ax) - Math.abs(q.r.left + q.r.width / 2 - ax));
   return +row[0].c.dataset.i!;
 }
-
-/** A cell of the grid: a stack (every card of it, shown or not: data-cell holds their indexes), else the card. */
-const cellEl = (card: HTMLElement) => card.closest<HTMLElement>('[data-cell]') ?? card;
-const members = (cell: HTMLElement) => cell.dataset.cell ? cell.dataset.cell.split(',').map(Number) : [+cell.dataset.i!];
 
 /** The cards of the cell card i is in: a cell is picked whole. */
 export function cellOf(i: number): number[] {

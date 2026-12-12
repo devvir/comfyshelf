@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Code, Group, Text } from '../../ui';
 import { client, errorText, ok, signedOut } from '../../api/client';
 import { queryClient } from '../../api/queries';
-import { Button, Hint, TextField } from '../../ui';
+import { Button, Hint, ProgressBar, TextField } from '../../ui';
 import { identity } from './identity';
 import s from './AccessGate.module.css';
 
@@ -87,12 +87,28 @@ export async function switchProfile(id: number) {
   await queryClient.invalidateQueries();
 }
 
+const RETRY_MS = 1500, RETRIES = 8;  // twelve seconds: a server restarting (an update) is back within that
+
+/** The server does not answer. Most often it is restarting: asked again by itself for a while, saying so, before
+ * the page gives up and leaves it to a button. */
+function Unreachable({ error }: { error: unknown }) {
+  const [tries, setTries] = useState(0);
+  const waiting = tries < RETRIES;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => { void again().finally(() => setTries(n => n + 1)); }, RETRY_MS);
+    return () => clearTimeout(t);
+  }, [tries, waiting]);
+  if (waiting) return <Card title="Connecting to ComfyShelf"><Hint>The server is not answering yet. It may be starting. Trying again…</Hint><ProgressBar value={100} animated aria-label="Trying again" /></Card>;
+  return <Card title="Can't reach ComfyShelf"><Hint>{errorText(error)}</Hint><Button onClick={() => setTries(0)}>Try again</Button></Card>;
+}
+
 export function AccessGate({ children }: { children: ReactNode }) {
   const { data, error } = useAccess();
   useEffect(() => { const f = () => void again(); signedOut.add(f); return () => { signedOut.delete(f); }; }, []);
   const uid = data?.signed_in ? data.user?.id ?? null : null, space = data?.profile?.id ?? null, root = data?.user?.role === 'root', known = !!data;
   useEffect(() => { if (known) identity({ user: uid, root, space }); }, [known, uid, root, space]);
-  if (error) return <Card title="Can't reach ComfyShelf"><Hint>{errorText(error)}</Hint><Button onClick={() => again()}>Try again</Button></Card>;
+  if (error) return <Unreachable error={error} />;
   if (!data) return null;
   if (!data.signed_in) return <SignIn guest={data.guest} open={!data.protected} />;
   if (!data.protected && !data.asked) return <FirstVisit />;

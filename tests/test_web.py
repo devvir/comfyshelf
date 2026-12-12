@@ -1357,7 +1357,7 @@ def test_users_and_spaces(monkeypatch):
             assert label(c, prompts=[mine["prompt_hash"]], collection="alice/cafe", tags=["hers"]).json() == {"ok": True}
             got = c.get("/api/images", params={"limit": 1}).json()["items"][0]
             assert (got["collection"], got["tags"], got["prompt_alias"]) == ("alice/cafe", ["hers"], "alice/cafe")
-            assert Path(got["path"]).parent == Path(":alice:/images/alice/cafe")  # filed in her space
+            assert Path(got["path"]).parent == Path("images/alice/cafe")  # filed in her space
             assert c.post("/api/images/rate", json={"ids": [mine["id"]], "stars": 5}).json()["rated"] == 1  # her stars: her space's too
             assert c.put("/api/access/profile", json={"id": names["root"]["id"]}).status_code == 404  # not hers
             assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}

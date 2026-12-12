@@ -74,7 +74,8 @@ picked, the top bar offers All or Any. New task starts with the collection and t
 
 Images select like files. A click selects one image. Ctrl+click adds or removes one. Shift+click selects the
 rectangle of the grid between the first image and the one clicked: its rows and its columns, not everything in
-between. A stack is selected whole. A click between the images, or Esc, clears the selection. A right click opens the image menu:
+between. A click on a stack opens it, to select among its images; Ctrl+click or Shift+click selects the stack whole. The
+arrow keys go through every image of a stack before they move on. A click between the images, or Esc, clears the selection. A right click opens the image menu:
 
 | Entry | What it does |
 |---|---|
@@ -97,7 +98,7 @@ that differ only in those fields become one stack, with the first image on top.
 
 ### The side panel
 
-The Side panel button on an image (shown while the pointer is on it) or Enter opens the side panel, over the right side of the page. It shows the image, its prompt and
+**Details**, shown over an image's caption while the pointer is on it, or Enter opens the side panel, over the right side of the page. It shows the image, its prompt and
 its settings. The image zooms with the wheel or a pinch and pans with a drag. The −, + and Reset buttons appear in
 its corner.
 

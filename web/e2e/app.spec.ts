@@ -1068,3 +1068,51 @@ test('the side panel is its tab\'s own: a queued job\'s has no picture box, open
     await request.put('/api/queue/paused', { data: { paused: false } });
   }
 });
+
+test('a server that is restarting: the page says it is trying again, and comes up by itself', async ({ page, context }) => {
+  let down = true, asked = 0;
+  await context.route(/\/api\/access(\?.*)?$/, r => { asked++; return down ? r.fulfill({ status: 502, body: 'Bad Gateway' }) : r.continue(); });
+  await page.reload();  // the page starts while the server is away
+  await expect(page.getByText('Connecting to ComfyShelf')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Can't reach ComfyShelf")).toHaveCount(0);
+  expect(asked).toBeGreaterThan(0);
+  down = false;
+  await expect(cards(page).first()).toBeVisible({ timeout: 15_000 });  // no button pressed
+});
+
+test('a stack: a click opens it, Ctrl+click picks it whole, and the arrows walk through every card of it', async ({ page }) => {
+  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
+  await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitemcheckbox', { name: 'CFG' })).toBeHidden();
+  await page.mouse.move(2, 2);
+  const counts = page.locator('button[title*=" variations: "]');
+  await expect(counts.first()).toBeVisible();
+  const n = Number(await counts.first().textContent());
+  expect(n).toBeGreaterThan(1);
+  const stack = counts.first().locator('..'), top = stack.locator('[data-i]').first(), panel = page.locator('[data-stack-panel]');
+  await top.click({ modifiers: ['Control'], position: { x: 20, y: 20 } });  // the whole stack, as one cell
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText(`${n} selected`)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await top.click({ position: { x: 20, y: 20 } });  // a plain click opens it
+  await expect(panel).toHaveAttribute('data-pinned', /./);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  // the arrows: from the stack's first card through each of its cards (the one they are on comes to the top), then on
+  const side = page.getByRole('complementary', { name: 'Image details' });
+  await top.hover({ position: { x: 20, y: 20 } });
+  await top.locator('[data-details]').click();
+  await expect(side).toBeVisible();
+  const seen = new Set<string>([(await top.getAttribute('data-i'))!]);
+  for (let k = 1; k < n; k++) {
+    await page.keyboard.press('ArrowRight');
+    await expect(stack.locator('[data-i][data-current]')).toHaveCount(1);  // still in the stack
+    seen.add((await stack.locator('[data-i][data-current]').getAttribute('data-i'))!);
+  }
+  expect(seen.size).toBe(n);  // every card of it, each once
+  await page.keyboard.press('ArrowRight');
+  await expect(stack.locator('[data-i][data-current]')).toHaveCount(0);  // on to the next cell
+  await page.keyboard.press('ArrowLeft');
+  await expect(stack.locator('[data-i][data-current]')).toHaveCount(1);  // and back into it, at its last card
+});
