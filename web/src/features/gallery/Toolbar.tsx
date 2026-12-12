@@ -1,6 +1,6 @@
 // The gallery's toolbar: mode, group by / compare axes, the prompt navigator, the count, pages, sort, size.
 import { ActiveLabels } from '../labels/ActiveLabels';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Group, Text } from '../../ui';
 import type { NavPrompt } from '../../api/types';
 import { MAX_AXES, axes as fields, axisLabel } from '../../lib/compare';
@@ -121,8 +121,17 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
   const phone = usePhone();
   const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} aria-label="Group by" value={group} onChange={v => set({ group: v })}
     data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
-  const sorts = (useAttributes() ?? []).filter(a => a.sorts).map(a => ({ value: a.key, label: a.label }));
-  const sortBy = <SortControl width={phone ? 96 : 120} value={sorts.some(o => o.value === sort) ? sort : 'made'} options={sorts} desc={desc}
+  // the Sort list, as the attributes say: each one's place, and the heading some stand under (a submenu, A-Z)
+  const sortable = (useAttributes() ?? []).filter(a => a.sorts).sort((a, b) => a.show.sort! - b.show.sort! || a.label.localeCompare(b.label));
+  const sorts = sortable.map(a => ({ value: a.key, label: a.label }));
+  const sortNow = sorts.some(o => o.value === sort) ? sort : 'made';
+  useEffect(() => { if (sorts.length && sortNow !== sort) set({ sort: sortNow }); }, [sorts.length, sortNow, sort, set]);  // a criterion no longer offered: the list is sorted by what the control says
+  const sortMenu = (under: Element) => {
+    const pick = (a: typeof sortable[number]) => ({ label: a.label, on: a.key === sortNow, run: () => set({ sort: a.key }) });
+    const headings = [...new Set(sortable.map(a => a.show.sort_group).filter((g): g is string => !!g))];
+    showMenuAt(under, [...sortable.filter(a => !a.show.sort_group).map(pick), ...headings.map(h => ({ label: h, sub: sortable.filter(a => a.show.sort_group === h).map(pick) }))]);
+  };
+  const sortBy = <SortControl width={phone ? 96 : 120} value={sortNow} options={sorts} desc={desc} onPick={sortMenu}
     onChange={v => set({ sort: v })} onDirection={d => set({ desc: d })} />;
   const modeSeg = <Segmented size={phone ? 'xs' : 'sm'} value={mode} onChange={v => focusOn({ mode: v })} data={[['gallery', 'Grid'], ['compare', 'Matrix']]} />;
   const axes = mode === 'compare'

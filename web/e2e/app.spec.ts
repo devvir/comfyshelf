@@ -674,8 +674,8 @@ test('in the Matrix, a field put on the grid (X or Y) leaves Stack by', async ({
 test('the gallery sorts by any attribute that sorts, either way, with the direction its own button', async ({ page, request }) => {
   const ids = async () => cards(page).evaluateAll(cs => cs.map(c => (c as HTMLElement).getAttribute('aria-label')));
   const api = async (p: Record<string, string>) => (await (await request.get('/api/images', { params: { limit: 200, ...p } })).json()).items as { seed: number }[];
-  const sortBy = page.getByRole('combobox', { name: 'Sort by' });
-  await expect(sortBy).toHaveValue('Generated');
+  const sortBy = page.getByRole('button', { name: 'Sort by' });
+  await expect(sortBy).toHaveText('Generated');
   const direction = page.getByRole('button', { name: /^Sort direction/ });
   await expect(direction).toHaveAccessibleName('Sort direction: Descending');
   const newest = await ids();
@@ -683,14 +683,19 @@ test('the gallery sorts by any attribute that sorts, either way, with the direct
   await expect(direction).toHaveAccessibleName('Sort direction: Ascending');
   await expect.poll(ids).toEqual([...newest].reverse());   // the oldest first: the same images the other way round
   await sortBy.click();
-  await page.getByRole('option', { name: 'Seed', exact: true }).click();
+  // a short list: the main ones, then Sampling's under its own heading; nothing that is only for filtering
+  await expect(menu(page).locator('[role^=menuitem]')).toHaveText([/Generated/, /Dimensions/, /Collection/, /Prompt/, /Model/, /LoRA/, /Sampling/]);
+  await menu(page).getByText('Sampling', { exact: true }).click();
+  await expect(page.getByText('Denoise', { exact: true })).toBeVisible();
+  await page.locator('[role^=menuitem]', { hasText: /^Seed$/ }).click();
+  await expect(sortBy).toHaveText('Seed');
   const rising = (await api({ sort: 'seed', desc: 'false', meta: 'with' })).map(i => i.seed);
   expect(rising).toEqual([...rising].sort((a, b) => a - b));
   await expect(cards(page).first()).toContainText(`Z=${rising[0]}`);
   await direction.click();
   await expect(cards(page).first()).toContainText(`Z=${rising[rising.length - 1]}`);
   await sortBy.click();
-  await page.getByRole('option', { name: 'Generated', exact: true }).click();   // back as it was, for the tests after this one
+  await menu(page).getByText('Generated', { exact: true }).click();   // back as it was, for the tests after this one
   await expect.poll(ids).toEqual(newest);
 });
 

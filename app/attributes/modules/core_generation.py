@@ -64,11 +64,11 @@ def _counted(col: str, value: str, when: str):
 
 SHOWN = f"I.missing = {IMG.PRESENT} AND I.has_meta = 1"
 MODULE = Module("core_generation", "Generation", builtin=True, required=True, attributes=(
-    Attribute("prompt", "Prompt", "prompt", G, required=True, show=Show(axis=True, card=True),
+    Attribute("prompt", "Prompt", "prompt", G, required=True, show=Show(axis=True, card=True, sort=40),
               hooks=Hooks(where=_prompts.where, facet=_prompts.facet, values=_prompts.values, axis=lambda a: "prompt_hash", key=_prompt_key,
                           counts=_counted("prompt", "I.prompt_hash", f"I.missing = {IMG.PRESENT}"))),
-    Attribute("model", "Model", "text", G, show=Show(sidebar=50, panel=True, axis=True, card=True), hooks=col("model", limit=6, label=_model_label)),
-    Attribute("lora", "LoRA", "text", G, many=True, show=Show(sidebar=60, panel=True, axis=True, card=True),
+    Attribute("model", "Model", "text", G, show=Show(sidebar=50, panel=True, axis=True, card=True, sort=50), hooks=col("model", limit=6, label=_model_label)),
+    Attribute("lora", "LoRA", "text", G, many=True, show=Show(sidebar=60, panel=True, axis=True, card=True, sort=60),
               hooks=Hooks(where=_lora_where, facet=listed(6), values=searched(_lora_values), axis=lambda a: "coalesce(lora_names, '')",
                           key=sorting.edge("FROM json_each(coalesce(loras_json, '[]')) l", "json_extract(l.value, '$.name')", False),
                           counts=_counted("lora_names", "I.lora_names", SHOWN), watch=("lora_names",))),
@@ -76,13 +76,15 @@ MODULE = Module("core_generation", "Generation", builtin=True, required=True, at
               hooks=Hooks(where=_strength_where, facet=lambda attr, c, picked, f: {"items": [], "total": 0}, axis=lambda a: "coalesce(loras_json, '')",
                           key=sorting.edge("FROM json_each(coalesce(loras_json, '[]')) l", "json_extract(l.value, '$.strength_model')", True),
                           params=(Param("lstr", check=parse_spans, narrows=True),))),
-    Attribute("sampler", "Sampler", "text", G, show=Show(sidebar=70, panel=True, axis=True, card=True), hooks=col("sampler", limit=6)),
-    Attribute("scheduler", "Scheduler", "text", G, show=Show(sidebar=80, panel=True, axis=True, card=True), hooks=col("scheduler", limit=6)),
-    Attribute("steps", "Steps", "number", G, show=Show(sidebar=90, panel=True, axis=True, card=True), hooks=col("steps", int, order="value")),
-    Attribute("cfg", "CFG", "number", G, show=Show(sidebar=100, panel=True, axis=True, card=True), hooks=col("cfg", float, order="value")),
-    Attribute("seed", "Seed", "number", G, show=Show(sidebar=110, panel=True, axis=True, card=True),
+    Attribute("sampler", "Sampler", "text", G, show=Show(sidebar=70, panel=True, axis=True, card=True, sort=70, sort_group="Sampling"), hooks=col("sampler", limit=6)),
+    Attribute("scheduler", "Scheduler", "text", G, show=Show(sidebar=80, panel=True, axis=True, card=True, sort=70, sort_group="Sampling"), hooks=col("scheduler", limit=6)),
+    Attribute("steps", "Steps", "number", G, show=Show(sidebar=90, panel=True, axis=True, card=True, sort=70, sort_group="Sampling"), hooks=col("steps", int, order="value")),
+    Attribute("cfg", "CFG", "number", G, show=Show(sidebar=100, panel=True, axis=True, card=True, sort=70, sort_group="Sampling"), hooks=col("cfg", float, order="value")),
+    # sorted by only: its value is in the side panel's Sampling group
+    Attribute("denoise", "Denoise", "number", G, show=Show(sort=70, sort_group="Sampling"), hooks=Hooks(key=lambda a, f, desc: "denoise")),
+    Attribute("seed", "Seed", "number", G, show=Show(sidebar=110, panel=True, axis=True, card=True, sort=70, sort_group="Sampling"),
               hooks=col("seed", int, limit=6, order="n DESC, last DESC", ranges="seeds")),
-    Attribute("dims", "Dimensions", "text", G, show=Show(panel=True, axis=True),
+    Attribute("dims", "Dimensions", "text", G, show=Show(panel=True, axis=True, sort=20),
               hooks=replace(col("dims", limit=10, order="n DESC, last DESC", watch=("width", "height"),
                                 value="CASE WHEN I.width IS NULL OR I.height IS NULL THEN NULL ELSE I.width || 'x' || I.height END"),
                             axis=lambda a: "coalesce(width, 0) || 'x' || coalesce(height, 0)", key=lambda a, f, desc: "width * height * 65536 + width")),  # by pixels, then width: each size together

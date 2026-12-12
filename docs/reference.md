@@ -21,11 +21,12 @@ Each view remembers its own prompt, and the Matrix remembers the rows and column
 ### Sorting
 
 **Sort** picks the attribute the images are sorted by, and the arrow button beside it the direction. The solid arrow
-is the direction in use. **Generated**, descending, shows the newest first. Any attribute that has a value per image
-can sort, your own attributes included. Prompt sorts by the prompt's text, and Collection by its name. Numbers sort
+is the direction in use. **Generated**, descending, shows the newest first. The list offers Generated, Dimensions,
+Collection, Prompt, Model and LoRA, the sampling settings under **Sampling**, and your own attributes under
+**Attributes**. Prompt sorts by the prompt's text, and Collection by its name. Numbers sort
 by value. Text sorts in natural order, so `img2` comes before `img10` and `1.1` before `2`. Images without a value
 come last either way, and images with the same value show the newest first. An attribute with several values per
-image, such as tags or LoRAs, sorts by its lowest value when ascending and its highest when descending.
+image, such as LoRAs, sorts by its lowest value when ascending and its highest when descending.
 
 **Rows.** A grouped Grid and the Matrix sort their rows too. Each row takes its place from one of its images: the
 one at the edge the order starts from. With Generated descending, the row with the newest image comes first. With
@@ -108,8 +109,8 @@ picture yet shows only its details. Changing tabs puts the panel aside; it is th
 ### Stars
 
 Give an image one to five stars in the side panel or with the keys 1 to 5. The same number again removes them.
-Stars stay with the image when its file is moved or scanned again. Each space has its own stars. Filter or sort
-by them.
+Stars stay with the image when its file is moved or scanned again. Each space has its own stars. Filter by
+them in the sidebar.
 
 **Automatic scores** are off until switched on in Settings > Gallery. The first time downloads a model of about
 1 GB from Hugging Face. Every image then gets predicted stars, drawn outlined until you give your own. Giving the

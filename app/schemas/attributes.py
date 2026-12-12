@@ -15,6 +15,8 @@ class AttributeShow(Out):
     card: bool
     create: bool
     axis: bool
+    sort: int | None = None        # its place in the gallery's Sort list (None: not sorted by)
+    sort_group: str | None = None  # the heading it stands under there
 
 
 class AttributeParam(Out):

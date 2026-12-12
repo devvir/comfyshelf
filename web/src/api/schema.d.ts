@@ -2786,6 +2786,10 @@ export interface components {
             panel: boolean;
             /** Sidebar */
             sidebar: number | null;
+            /** Sort */
+            sort?: number | null;
+            /** Sort Group */
+            sort_group?: string | null;
         };
         /** AttributeType */
         AttributeType: {

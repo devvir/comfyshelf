@@ -2214,7 +2214,11 @@ def test_the_gallery_sorts_by_any_attribute_that_can_in_both_directions():
     import app.web as web
     with TestClient(web.app) as c:
         attrs = {a["id"]: a for a in c.get("/api/attributes").json()["attributes"]}
-        assert {"made", "stars", "prompt", "model", "lora", "lora_strength", "seed", "steps", "cfg", "dims", "sampler", "collection"} <= {k for k, a in attrs.items() if a["sorts"]}
+        # the Sort list: what each attribute says of itself (its place, its heading); others can still be sorted by in the address
+        listed = sorted((a["show"]["sort"], a["show"]["sort_group"] or "", a["label"]) for a in attrs.values() if a["sorts"])
+        assert [x[2] for x in listed if not x[1]] == ["Generated", "Dimensions", "Collection", "Prompt", "Model", "LoRA"]
+        assert [x[2] for x in listed if x[1] == "Sampling"] == ["CFG", "Denoise", "Sampler", "Scheduler", "Seed", "Steps"]
+        assert not any(attrs[k]["sorts"] for k in ("stars", "tags", "lora_strength", "checked", "flaws", "enhanced"))
         page = lambda **p: c.get("/api/images", params={"limit": 200, "meta": "with", **p}).json()["items"]
         text = {r["id"]: r["positive"] for r in db.connect().execute("SELECT id, positive FROM images")}  # a prompt sorts by its text
         made = [i["id"] for i in page(sort="made")]

@@ -33,6 +33,8 @@ class Show:
     card: bool = False           # on the gallery's cards
     create: bool = False         # given when an image is made: New task, the canvas's output node
     axis: bool = False           # a compare axis, a group, a stack
+    sort: int | None = None      # in the gallery's Sort list (an attribute that can be sorted by: Hooks.key)
+    sort_group: str | None = None  # under this heading there ("Sampling"), its entries A-Z; None: in the list itself
 
 
 @dataclass(frozen=True)
@@ -104,7 +106,7 @@ class Attribute:
         d = asdict(self)
         d.pop("hooks")
         return {**d, "key": self.key, "filter": self.hooks.where is not None, "picks": self.hooks.picks, "values": self.hooks.facet is not None,
-                "settable": self.hooks.set is not None, "sorts": self.hooks.key is not None,
+                "settable": self.hooks.set is not None, "sorts": self.hooks.key is not None and self.show.sort is not None,
                 "params": [{"name": p.name, "default": p.default, "narrows": p.narrows} for p in self.hooks.params]}
 
 
