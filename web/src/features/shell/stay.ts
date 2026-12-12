@@ -7,18 +7,25 @@
 import { TABS } from '../../app/tabs';
 import { windowOpen } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
+import { depth } from '../../lib/back';
 
 const on = () => ui().stay !== false;
 const installed = () => window.matchMedia('(display-mode: standalone)').matches;
 
 // ---------------------------------------------------------------- the tabs in the browser's history
 let step = 0, from = false;  // step: this page's place in its own history (0: the first); from: a move the history made
-const here = () => ({ cs: true, step, tab: ui().tab, tool: ui().tool });
-history.replaceState({ ...history.state, ...here() }, '');
+const here = () => ({ cs: true, step, tab: ui().tab, tool: ui().tool, layers: depth(), top: false });
+// the address names the tab (and the tool), so a reload, a bookmark or a link opens there
+const address = () => `#tab=${ui().tab}${ui().tab === 'tools' && ui().tool ? `&tool=${ui().tool}` : ''}`;
+{
+  const asked = new URLSearchParams(location.hash.slice(1)), tab = asked.get('tab'), tool = asked.get('tool');
+  if (tab && TABS.some(t => t.id === tab)) ui().set({ tab, ...(tool ? { tool } : {}) });
+}
+history.replaceState({ ...history.state, ...here() }, '', address());
 useUi.subscribe((s, was) => {
   if (!on() || from || (s.tab === was.tab && (s.tab !== 'tools' || s.tool === was.tool))) return;
   step += 1;
-  history.pushState(here(), '');
+  history.pushState(here(), '', address());
 });
 window.addEventListener('popstate', e => {
   const st = e.state as { cs?: boolean; step?: number; tab?: string; tool?: string } | null;

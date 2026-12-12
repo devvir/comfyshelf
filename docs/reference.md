@@ -717,9 +717,11 @@ notifications, **Keep browser shortcuts inside ComfyShelf**, is on unless you tu
 
 - **Ctrl+F** (Cmd+F on a Mac) goes to the open tab's own search: the gallery's search, the queue's filter, the canvas's
   node search, Explore's search, or the Tools search. On the Start tab it is the browser's search.
-- **Back and forward** move between ComfyShelf's tabs: the browser's buttons, the mouse's side buttons and
-  Alt+Left or Alt+Right. Back stops at the first tab you opened; only the browser's own Back button can still
-  leave from there.
+- **Back and forward** move through what you opened, in order: the browser's buttons, a phone's back button or
+  gesture, the mouse's side buttons and Alt+Left or Alt+Right. Back first closes what is open (a window, the
+  filters sheet, the side panel, a pinned stack, the full-screen view), then returns to the tab before. Back stops
+  at the first tab you opened; only the browser's own Back button can still leave from there.
+- **The address names the tab** (`#tab=gallery`), so a reload, a bookmark or a link opens there.
 - **A sideways swipe** on a trackpad does not go back a page.
 - **Alt+1 to Alt+9** opens the first to ninth tab.
 - **On the canvas**, Alt+T opens a new workflow and Alt+W closes the current one. A workflow with unsaved changes

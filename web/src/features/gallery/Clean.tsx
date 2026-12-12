@@ -27,7 +27,7 @@ function Picture({ it }: { it: Card }) {
 
 export function Clean({ items, more }: { items: Card[]; more: boolean }) {
   const open = useSession(x => x.clean);
-  useOverlay(open);
+  useOverlay(open, () => session().set({ clean: false }));
   const box = useRef<HTMLDivElement>(null), [shown, setShown] = useState(true);
   useEffect(() => {  // opens at the current image
     if (!open || !box.current) return;

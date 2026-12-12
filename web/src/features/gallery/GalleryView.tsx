@@ -20,6 +20,7 @@ import { cardMenu, clickCard, clickOutside, deleteImages, doubleClickCard, openD
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
+import { useBackCloses } from '../../lib/back';
 import s from './GalleryView.module.css';
 
 const cardIndex = (e: React.SyntheticEvent) => {
@@ -89,6 +90,7 @@ function Pinned({ view }: { view: React.RefObject<HTMLDivElement | null> }) {
   const pin = useSession(x => x.stack), all = useGalleryPage(p => p.items);
   const st = pin ? stacks(cards, z, pin.except)[0] : undefined;
   const unpin = () => useSession.getState().set({ stack: null });
+  useBackCloses(true, unpin);  // the browser's Back folds the stack
   useEffect(() => { if (!st && all.length) unpin(); }, [st, all.length]);  // nothing of it left here (Z changed, its images deleted)
   if (!st || !box) return null;
   const draw = (it: CardT, tag?: string) => <Card key={it.id} it={it} i={cards.indexOf(it)} current={it.id === current} picked={picked.has(it.id)} tag={tag} />;

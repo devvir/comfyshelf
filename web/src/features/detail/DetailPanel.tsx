@@ -20,6 +20,7 @@ import { neighbour } from '../gallery/nav';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { useFrame } from '../preview/frames';
 import { onPinch } from '../../lib/pinch';
+import { useBackCloses } from '../../lib/back';
 import { FullGraph } from './FullGraph';
 import { setDetailZoom } from './zoomRef';
 import { PANEL_SECTIONS } from '../../app/panelSections';
@@ -150,6 +151,7 @@ function useNeighboursLoaded(id: number | null) {
 
 export function DetailPanel() {
   const target = usePanelSubject(), set = useSession(x => x.set);
+  useBackCloses(!!target, closeDetail);  // the browser's Back closes the panel
   const dw = useUi(u => u.dw), mw = useUi(u => u.mw), dh = useUi(u => u.dh), setUi = useUi(u => u.set), phone = usePhone();
   const imageId = target?.kind === 'image' ? target.id : null;
   const { data: d } = useImage(imageId);

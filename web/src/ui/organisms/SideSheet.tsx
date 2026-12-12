@@ -4,7 +4,7 @@ import { useOverlay } from './overlay';
 import s from './SideSheet.module.css';
 
 export function SideSheet({ opened, onClose, title, children }: { opened: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
-  useOverlay(opened);
+  useOverlay(opened, onClose);
   return <MDrawer opened={opened} onClose={onClose} position="left" size="88%" title={title} classNames={{ body: s.body, header: s.header }} closeButtonProps={{ 'aria-label': 'Close' }}>
     {children}
   </MDrawer>;

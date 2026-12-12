@@ -46,7 +46,7 @@ function useEscape(opened: boolean, enabled: boolean, onClose: () => void) {
 }
 
 export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, onTop, children }: DialogProps) {
-  useOverlay(opened);
+  useOverlay(opened, onClose);
   useEscape(opened, closeOnEscape, onClose);
   const phone = usePhone();  // a phone: every window fills the screen
   fullScreen = fullScreen || phone;

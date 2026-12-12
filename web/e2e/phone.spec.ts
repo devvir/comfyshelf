@@ -171,3 +171,44 @@ test('the gallery on a phone: full screen (one image per screen), filters picked
   await expect(page.locator('table th[class*="_r_"], table th.r')).toHaveCount(0);
   await page.locator('label', { hasText: /^Grid$/ }).tap();
 });
+
+test('Back undoes what was opened, in order: a window, the side panel, then the tab before', async ({ page }) => {
+  await page.goto('/#tab=queue');
+  await expect(page.getByRole('tab', { name: 'Queue' })).toHaveAttribute('aria-selected', 'true');  // the address names the tab
+  await page.getByRole('tab', { name: 'Gallery' }).click();
+  await expect(page).toHaveURL(/#tab=gallery/);
+  const cards = page.locator('[data-gallery] [data-i]'), panel = page.getByRole('complementary', { name: 'Image details' });
+  await cards.first().click();  // a tap: its side panel
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'New task...' }).click();
+  const task = page.getByRole('dialog', { name: 'New task' });
+  await expect(task).toBeVisible();
+  await page.goBack();  // the window
+  await expect(task).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await page.goBack();  // the side panel
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Gallery' })).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();  // the tab before
+  await expect(page.getByRole('tab', { name: 'Queue' })).toHaveAttribute('aria-selected', 'true');
+  // closed with its own button: its step is gone too, so Back does not need pressing twice
+  await page.getByRole('tab', { name: 'Gallery' }).click();
+  await cards.first().click();
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole('tab', { name: 'Queue' })).toHaveAttribute('aria-selected', 'true');
+  // a tab left with its side panel open: Back returns to it as it was, and the next Back closes the panel
+  await page.getByRole('tab', { name: 'Gallery' }).click();
+  await cards.first().click();
+  await expect(panel).toBeVisible();
+  await page.getByRole('tab', { name: 'Queue' }).dispatchEvent('click');  // (the panel covers the tabs on a phone: as a desktop's click would)
+  await expect(panel).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole('tab', { name: 'Gallery' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel).toBeVisible();
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Gallery' })).toHaveAttribute('aria-selected', 'true');
+});
