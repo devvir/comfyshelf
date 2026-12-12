@@ -247,6 +247,7 @@ def test_generate_and_preview_endpoints():
             _auto(c, fc, it)
             _inherit(c, _files(c)[:2])  # moves files: last
             _follow(c, fc, _files(c)[0])
+            _twice(c, fc, _files(c)[0])
     finally:
         srv.shutdown()
 
@@ -311,6 +312,28 @@ def comfymeta_hash(g: dict) -> str:
 def _files(c):
     """The gallery's images with a file (an image being generated has none yet), newest first."""
     return [x["id"] for x in c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"] if not x.get("making")]
+
+
+def _twice(c, fc, iid):
+    """The same jobs asked for twice, from an image and then from one of its queued jobs: the second time they are
+    skipped as queued; any that got in anyway are marked as repeats."""
+    fc.paused = True
+    try:
+        first = c.post("/api/gen/submit", json={"image_id": iid, "seed_mode": "list", "seed_spec": "8801-8803"}).json()
+        assert first["sent"] == 3, first
+        again = c.post("/api/gen/submit", json={"task_id": first["prompt_ids"][0], "seed_mode": "list", "seed_spec": "8801-8803"}).json()
+        assert again["sent"] == 0 and again["skipped_queued"] == 3, again
+        # one written another way (a number as 1.0, the nodes numbered otherwise) that got in anyway: a repeat
+        from app import jobqueue
+        g = jobqueue.graph_of(db.connect(), first["prompt_ids"][-1])
+        renum = {k: str(int(k) + 500) for k in g}
+        def moved(v):
+            return [renum[v[0]], v[1]] if isinstance(v, list) and len(v) == 2 and v[0] in renum else (float(v) if type(v) is int else v)
+        twin = jobqueue.add(db.connect(), {renum[k]: {**n, "inputs": {i: moved(v) for i, v in n["inputs"].items()}} for k, n in g.items()})
+        snap = c.get("/api/queue").json()
+        assert twin in snap["dups"] and next(j for j in snap["pending"] if j["id"] == twin)["dup_of"] == first["prompt_ids"][-1]
+    finally:
+        fc.paused = False
 
 
 def _prompt_of(pid):
