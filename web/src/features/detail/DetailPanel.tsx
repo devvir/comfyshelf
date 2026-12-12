@@ -19,6 +19,7 @@ import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { neighbour } from '../gallery/nav';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { useJobFrame } from '../preview/LivePreview';
+import { onPinch } from '../../lib/pinch';
 import { setDetailZoom } from './zoomRef';
 import { Found } from '../inspect/Found';
 
@@ -179,6 +180,14 @@ export function DetailPanel() {
   const frame = useJobFrame(target?.kind === 'task' ? target.id : null);
   const panel = useRef<HTMLDivElement>(null);
   const zoom = useRef<import('./zoomRef').ZoomApi>(null);
+  // a phone: the picture alone (no buttons, no details) after a double tap on it or a pinch in at its natural size;
+  // a double tap brings them back. For looking through the images, swiping, with nothing over them
+  const [bare, setBare] = useState(false);
+  useEffect(() => { if (!target) setBare(false); }, [target]);
+  useEffect(() => {
+    const el = panel.current; if (!el || !phone) return;
+    return onPinch(el, { in: () => { if ((zoom.current?.scale() ?? 1) <= 1) setBare(true); } });
+  }, [phone, target]);
   useEffect(() => { setDetailZoom(target ? zoom.current : null); return () => setDetailZoom(null); }, [target, d]);
   // the live preview sits left of the panel while it is open, so it never covers its buttons
   useEffect(() => {
@@ -200,25 +209,30 @@ export function DetailPanel() {
   const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: light(it.file), thumb: it.thumb } : null; };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
   return (
-    <aside ref={panel} className={s.panel} aria-label="Image details" style={phone ? { gridTemplateRows: `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
+    <aside ref={panel} className={s.panel} aria-label="Image details" data-bare={phone && bare ? true : undefined}
+      style={phone ? { gridTemplateRows: bare ? '100dvh 0 0' : `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
       <Zoomable ref={zoom} src={src} full={phone ? file : undefined} className={s.img} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
-        beside={beside} placeholder={phone && here ? here.thumb : undefined}
-        onDoubleClick={e => { if ((e.target as Element).closest('[data-nozoom]')) return; set({ gen: target.kind === 'task' ? { task: target.id } : { image: target.id } }); }}
+        beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare}
+        onDoubleClick={e => {
+          if ((e.target as Element).closest('[data-nozoom]')) return;
+          if (phone) setBare(b => !b);  // a phone: the picture alone, or with its buttons and details again
+          else set({ gen: target.kind === 'task' ? { task: target.id } : { image: target.id } });
+        }}
         onContextMenu={e => {  // the same menu as its card, for this image alone; a running task's own
           if (target.kind === 'task') { e.preventDefault(); return taskMenu(target.id, e.clientX, e.clientY, true); }
           const it = imageId != null ? galleryItems().find(x => x.id === imageId) || d : null;
           if (it) { e.preventDefault(); imageMenu(it, [it], e.clientX, e.clientY); }
         }}>
         {target.kind === 'task' && !src && <div className={s.waiting} data-nozoom><Icon name="queued" size={40} /></div>}
-        <Group gap={6} className={s.nav} data-nozoom>
+        {!(phone && bare) && <Group gap={6} className={s.nav} data-nozoom>
           {target.kind === 'image' && <>
             <IconButton icon="prev" tone="default" size={34} label="Previous" keys="←" onClick={() => walk('left', false)} />
             <IconButton icon="next" tone="default" size={34} label="Next" keys="→" onClick={() => walk('right', false)} />
           </>}
           <Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button>
-        </Group>
+        </Group>}
       </Zoomable>
       {phone ? <Resizer axis="y" label="Resize details" get={() => innerHeight * dh / 100} set={h => setUi({ dh: clamp(h / innerHeight * 100, 20, 80) })} reset={innerHeight / 2} sign={1} />
         : <Resizer label="Resize details" get={() => metaW} set={w => setUi({ mw: clamp(w, 240, width - 240) })} reset={340} sign={-1} />}

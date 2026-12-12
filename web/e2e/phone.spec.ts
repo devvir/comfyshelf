@@ -83,6 +83,23 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   const y0 = (await grip.boundingBox())!.y + 8;
   await drag(195, y0, 195, y0 - 150);
   await expect.poll(async () => Math.round((await grip.boundingBox())!.y + 8)).toBeLessThan(y0 - 120);
+  // a double tap: the picture alone, the whole screen (no buttons, no details); swiped, the next; a double tap again: all back
+  const pic = panel.locator('img[data-main]');
+  await pic.dblclick();
+  await expect(panel.getByRole('button', { name: 'Close' })).toHaveCount(0);
+  await expect(grip).toBeHidden();
+  await expect(panel.getByRole('button', { name: 'Zoom in' })).toHaveCount(0);
+  await drag(300, 200, 80, 210);
+  await expect.poll(shown).not.toBe(first);
+  await pic.dblclick();
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeVisible();
+  // a pinch in on the picture at its natural size: the picture alone too
+  const two = (g: number) => [{ x: 195 - g / 2, y: 200, id: 1 }, { x: 195 + g / 2, y: 200, id: 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: two(240) });
+  for (const g of [200, 150, 100]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: two(g) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(panel.getByRole('button', { name: 'Close' })).toHaveCount(0);
+  await pic.dblclick();
   await panel.getByRole('button', { name: 'Close' }).click();
   await expect(panel).toHaveCount(0);
   await bar.getByRole('tab', { name: 'Canvas' }).click();  // held back

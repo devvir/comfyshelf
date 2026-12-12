@@ -14,6 +14,8 @@
   .nav { opacity: .75; }
   .edge { display: none; }
   .meta { padding: 12px 14px 40px; }
+  .panel { touch-action: pan-x pan-y; }  /* a pinch on the details is the panel's (the picture alone), not the page zoomed */
+  .panel[data-bare] > :not(.img) { display: none; }
 }
 
 /* a job with no frame yet (waiting in line): its image's place, as on its card */

@@ -10,7 +10,7 @@ import s from './Zoomable.module.css';
 const MAX = 8, STEP = 1.5;
 
 /** Zoom from outside (keys + − 0). */
-export interface ZoomApi { in: () => void; out: () => void; reset: () => void }
+export interface ZoomApi { in: () => void; out: () => void; reset: () => void; scale: () => number }
 
 interface Props extends React.HTMLAttributes<HTMLDivElement> {
   src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode;
@@ -19,6 +19,7 @@ interface Props extends React.HTMLAttributes<HTMLDivElement> {
   placeholder?: string | null;  // a small picture of src, shown until src has loaded (a new src then starts empty, not on the last one)
   beside?: { left?: Beside | null; right?: Beside | null };  // what a swipe would bring in from each side (shown while dragging)
   onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
+  bare?: boolean;  // the picture alone: no zoom controls
 }
 const DBL_MS = 250, STILL = 4;  // ms to wait for a second click; px a click may move
 const SWIPE = 60;  // px across for a swipe, and twice as far across as down (with nothing shown beside)
@@ -28,7 +29,7 @@ const FADE_MS = 160;  // the neighbour's layer fading off the image that has bec
 interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean;
   nb?: Beside }  // taken: the neighbour that came in, kept as it was then (beside moves on to the new image's neighbours)
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, beside, placeholder, children, className, ...rest }, ref) {
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, beside, placeholder, bare, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
   const z = useRef({ s: 1, x: 0, y: 0 });
@@ -101,7 +102,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
     apply();
   };
   const center = (k: number) => { const c = box.current!.getBoundingClientRect(); zoomAt(k, c.left + c.width / 2, c.top + c.height / 2); };
-  const api: ZoomApi = { in: () => center(STEP), out: () => center(1 / STEP), reset: () => { z.current.s = 1; apply(); } };
+  const api: ZoomApi = { in: () => center(STEP), out: () => center(1 / STEP), reset: () => { z.current.s = 1; apply(); }, scale: () => z.current.s };
   useImperativeHandle(ref, () => api);
 
   useEffect(() => {
@@ -205,7 +206,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
         </div>;
       })()}
       {children}
-      {src && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
+      {src && !bare && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
         <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />
         <span className={s.pct}>{pct}</span>
         <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" keys="+" onClick={api.in} />
