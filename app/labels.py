@@ -31,8 +31,6 @@ OWN_COLL = ("(SELECT oc.value FROM attribute_values oc WHERE oc.profile = images
             " AND oc.target = images.sha256)")
 EFF_COLL = f"COALESCE({OWN_COLL}, {prompt_coll('images.profile', 'images.prompt_hash')}, '{DEFAULT}')"
 PROMPT_NAME = prompt_coll("p.profile", "p.hash")  # over the prompts table as p
-EFF_TAGS = storage.as_json("tags", True)    # a JSON list
-OWN_TAGS = storage.own("tags")              # true when the image has tags of its own
 
 
 def clean_collection(s: str | None) -> str | None:

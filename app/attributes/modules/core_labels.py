@@ -23,6 +23,11 @@ def _collections(attr, c, extra):
     return [{"value": r["name"], "count": r["n"], "label": None, "queued": r.get("queued", 0)} for r in labels.collections(c)]
 
 
+def _coll_columns(attr):
+    from ... import labels
+    return f"{labels.EFF_COLL} AS collection, ({labels.OWN_COLL} IS NOT NULL) AS own_collection"
+
+
 def _read_coll(attr, r):
     return {"value": r["collection"], "own": bool(r["own_collection"])} if "collection" in r.keys() else None
 
@@ -62,7 +67,7 @@ def _as_given(items: list[dict]) -> list[dict]:
 
 MODULE = Module("core_labels", "Collection and tags", builtin=True, required=True, attributes=(
     Attribute("collection", "Collection", "path", "user", on_prompt=True, role="folder", required=True, param="coll", options={"default": "default", "open": True},
-              show=Show(sidebar=10, panel=True, create=True), hooks=Hooks(where=_coll_where, facet=listed(), values=searched(_collections), read=_read_coll, set=_setter("collection"),
+              show=Show(sidebar=10, panel=True, create=True), hooks=Hooks(where=_coll_where, facet=listed(), values=searched(_collections), read=_read_coll, columns=_coll_columns, set=_setter("collection"),
                           clean=lambda v: [x for x in [labels_clean(v)] if x], key=_coll_key)),
     _tags(Attribute("tags", "Tags", "labels", "user", many=True, on_prompt=True, param="tag", options={"open": True},
                     show=Show(sidebar=20, panel=True, create=True))),

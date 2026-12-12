@@ -65,6 +65,8 @@ class Hooks:
     axis: Callable | None = None
     key: Callable | None = None     # key(attr, f, desc) -> sql: the image's value to sort by (sorting.py)
     read: Callable | None = None    # read(attr, row) -> {value, own} | None: an image's value, from its card's row
+    columns: Callable | None = None  # columns(attr) -> "expr AS name, ...": what its read needs in the cards' query
+                                     # (an attribute kept in attribute_values has them from storage.py)
     set: Callable | None = None     # set(attr, c, to, value, inherit): to = {prompts, images, jobs}; inherit: back to the prompt's
     params: tuple[Param, ...] = ()
     stored: bool = False         # kept in attribute_values (storage.py): the cards' query reads it there

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from fastapi import HTTPException
 
-from . import anatomy, db, labels, prefs, scores
+from . import anatomy, db, prefs, scores
 from .context import rel
 
 # stars: yours, else the ones predicted from the automatic aesthetic score (fixed cut points, a setting, so an
@@ -69,11 +69,15 @@ def parse_made(spec: str) -> tuple[float, float] | None:
 
 # a card needs only these; prompts, the graph and file details load when an image is opened
 def card_cols() -> str:
-    from .attributes import all as every, storage
     return ("id, sha256, family, path, width, height, model, loras_json, seed, steps, cfg, sampler, scheduler, prompt_hash, has_meta, parse_error, trashed, "
-            f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state, "
-            f"{labels.EFF_COLL} AS collection, {labels.EFF_TAGS} AS tags, "
-            f"({labels.OWN_COLL} IS NOT NULL) AS own_collection, {labels.OWN_TAGS} AS own_tags"
+            f"coalesce({MINE}, 0) AS stars, {auto_sql()} AS auto, {AUTO_STATE} AS auto_state" + attribute_cols())
+
+
+def attribute_cols() -> str:
+    """What the attributes read of an image, for a query over images: each one's own columns (its columns hook), and
+    the values of those kept in attribute_values."""
+    from .attributes import all as every, storage
+    return ("".join(", " + a.hooks.columns(a) for a in every() if a.hooks.columns)
             + storage.card_columns([a for a in every() if a.hooks.stored]))
 
 
@@ -94,9 +98,14 @@ def card(r, aliases: dict, prompt_aliases: dict) -> dict:
         "has_meta": r["has_meta"], "parse_error": r["parse_error"], "stars": r["stars"], "auto": r["auto"], "trashed": r["trashed"],
         "auto_state": r["auto_state"] if "auto_state" in r.keys() else None,
         "family": r["family"], "family_label": anatomy.label(r["family"]) if r["family"] else None,
-        **({"collection": r["collection"], "tags": json.loads(r["tags"] or "[]"), "own_collection": bool(r["own_collection"]),
-            "own_tags": bool(r["own_tags"])} if "collection" in r.keys() else {}),
+        **_labels(attrs),
     }
+
+
+def _labels(attrs: dict) -> dict:
+    """An image's collection and tags as fields of their own, beside attrs (what scripts and older pages read)."""
+    coll, tags = attrs.get("collection"), attrs.get("tags")
+    return ({"collection": coll["value"], "own_collection": coll["own"]} if coll else {}) | ({"tags": tags["value"], "own_tags": tags["own"]} if tags else {})
 
 
 # the filter, from the attributes registry (built last: the modules read the names above)
