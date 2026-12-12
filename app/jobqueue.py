@@ -63,7 +63,7 @@ def mark(node_id) -> str:
 def in_space(graph: dict, slug: str) -> dict:
     """The job's files saved under the space's own folder of the staging folder (.staging/<slug>/...), so the
     watcher files them into that space. Each node that saves files names them after itself (cs-<its id>): where
-    files go is ComfyShelf's to decide, and a file says which output node made it (labels.sent_with)."""
+    files go is ComfyShelf's to decide, and a file says which output node made it (arrival.sent_with)."""
     out = {}
     for k, n in graph.items():
         if isinstance(n, dict) and "filename_prefix" in (n.get("inputs") or {}):  # a text, or a link to another node's: ours either way

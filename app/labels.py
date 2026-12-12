@@ -8,7 +8,6 @@ by its content (sha256), so it survives moves and rescans. A prompt's collection
 navigator's "alias:<name>" and "cat:<category>"); the helpers below are the one place that reads and writes it."""
 from __future__ import annotations
 
-import json
 import re
 import sqlite3
 
@@ -123,22 +122,6 @@ def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=...,
         storage.put(c, "tags", P, "image", shas, clean_tags(tags))
     if "tags" in inherit:
         storage.drop_own(c, "tags", P, shas)
-
-
-def sent_with(path) -> dict | None:
-    """The collection and tags an image file was made to have: those of the canvas's output node that saved it
-    (jobqueue.add puts them in the file; its name says which node). None when it carries none."""
-    from PIL import Image
-    name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
-    m = re.match(r"cs-(.+)_\d+_\.", name)
-    try:
-        with Image.open(path) as im:
-            got = json.loads(im.info.get("comfyshelf") or "null")
-    except (OSError, ValueError, TypeError):
-        return None
-    by_node = (got or {}).get("labels") if isinstance(got, dict) else None
-    want = by_node.get(m.group(1)) if m and isinstance(by_node, dict) else None
-    return want if isinstance(want, dict) and any(want.values()) else None
 
 
 def in_use(c: sqlite3.Connection, profile: int, name: str) -> bool:

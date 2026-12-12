@@ -11,14 +11,12 @@ Rows whose files are gone are marked missing (kept, so a later scan can find the
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import time
 from pathlib import Path
 from typing import Callable
 
-from . import comfymeta, db, events, labels, placeholders, thumbs, workflow
-from .attributes import creation
+from . import arrival, db, events
 from .states import IMG
 
 IMAGE_EXT = (".png",)
@@ -42,23 +40,6 @@ def walk(roots: list[Path], exclude: list[str]) -> list[Path]:
             dirnames[:] = [d for d in dirnames if d not in exclude and not d.startswith(".")]
             out += [Path(dirpath) / f for f in filenames if f.lower().endswith(IMAGE_EXT)]
     return out
-
-
-def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | None, str | None, str | None]:
-    """(meta, graph_json, width, height, error, generation signature)."""
-    try:
-        graph, _workflow, w, h = comfymeta.read_png(path)
-    except Exception as e:  # unreadable or not really a PNG
-        return None, None, None, None, f"unreadable: {e}", None
-    if graph is None:
-        return None, None, w, h, "no ComfyUI metadata", None
-    sig = workflow.signature(graph)
-    try:
-        return comfymeta.parse_graph(graph), json.dumps(graph), w, h, None, sig
-    except comfymeta.ParseError as e:
-        return None, json.dumps(graph), w, h, str(e), sig
-    except Exception as e:  # odd graphs should never stop a scan
-        return None, json.dumps(graph), w, h, f"parser error: {e!r}", sig
 
 
 def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None, quick: bool = False,
@@ -127,27 +108,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             told.add("image.arrived", src["profile"], id=cur.lastrowid, sha=sha, prompt_hash=src.get("prompt_hash"), gen_sig=src.get("gen_sig"))
             stats["copies"] += 1
         else:
-            # the slow part (reading the file, its thumbnail) first, with nothing written yet: the database is
-            # locked only for the few rows below, so the queue, ratings and labels never wait on a scan
-            meta, graph_json, w, h, err, sig = parse_file(p)
-            if thumb_dir:
-                try:
-                    thumbs.make(thumb_dir, p, sha)
-                except Exception:  # a broken file: the page shows what it can
-                    pass
-            vals = db.meta_values(meta)
-            vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=sp, missing=IMG.PRESENT, width=w, height=h,
-                        made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=space(p))
-            iid = placeholders.arrived(c, sig, vals["profile"], vals)  # its job's queued row, which becomes it, values and all
-            ours = iid is not None
-            if not ours:
-                cols = ",".join(vals)
-                iid = c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values())).lastrowid
-            told.add("image.arrived", vals["profile"], id=iid, sha=sha, prompt_hash=vals.get("prompt_hash"), gen_sig=sig)
-            db.remember_prompt(c, meta, vals["profile"])
-            if not ours:  # no job here made it: the file says what it was made to have
-                creation.arrived(c, sha, vals.get("prompt_hash"), vals["profile"], labels.sent_with(p))
-            creation.computed(c, sha, vals.get("prompt_hash"), vals["profile"], {**vals, "meta": meta})
+            _iid, err = arrival.new_image(c, p, sha, st, space(p), thumb_dir, told)
             stats["new"] += 1
             if err:
                 stats["errors"] += 1
@@ -203,7 +164,7 @@ def adopt_trash(c, trash: Path) -> int:
                 when = time.mktime(time.strptime(p.parent.name, "%Y%m%d-%H%M%S")) if p.parent != trash else st.st_mtime
             except ValueError:
                 when = st.st_mtime
-            meta, graph_json, w, h, err, sig = parse_file(p)
+            meta, graph_json, w, h, err, sig = arrival.parse_file(p)
             vals = db.meta_values(meta)
             vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(p), missing=IMG.TRASHED, trashed=when, width=w, height=h,
                         made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig)

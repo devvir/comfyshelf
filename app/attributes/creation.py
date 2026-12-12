@@ -70,7 +70,7 @@ def queued(c: sqlite3.Connection, pid: str, graph: dict, want: dict | None, prof
 
 def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: int, said: dict | None) -> None:
     """A new file no job of this space made (one of ours becomes its queued row, with its values: placeholders.py),
-    with what the file says it was made to have (labels.sent_with). Its prompt's where the prompt has none; its own
+    with what the file says it was made to have (arrival.sent_with). Its prompt's where the prompt has none; its own
     what belongs to an image alone."""
     for a, v in _kept(clean(said)):
         vals = _as_list(v)
