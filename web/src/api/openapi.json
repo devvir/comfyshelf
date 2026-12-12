@@ -11537,7 +11537,7 @@
   },
   "/api/attributes/{id}/values": {
    "put": {
-    "description": "An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the\nprompt is given to the jobs' prompts: nothing in the queue overrides a prompt. Any other attribute is the job's\nown, and its image's when it arrives (jobvalues.py; an empty value: none).",
+    "description": "An attribute given to prompts or images (by its module's code), or to queued jobs (attributes/giving.py).",
     "operationId": "set_values_api_attributes__id__values_put",
     "parameters": [
      {
@@ -14644,6 +14644,7 @@
   },
   "/api/images/rate": {
    "post": {
+    "description": "Your stars for these images of your space (rating.py).",
     "operationId": "rate_images_api_images_rate_post",
     "requestBody": {
      "content": {
@@ -17481,7 +17482,7 @@
   },
   "/api/queue/rate": {
    "post": {
-    "description": "Your stars for the images jobs will make (an image waiting or being generated can be rated already): the\nimage's when it has arrived, else the job's own, which its image has as it arrives.",
+    "description": "Your stars for the images jobs will make; an image waiting or being generated can be rated already (rating.py).",
     "operationId": "rate_jobs_api_queue_rate_post",
     "requestBody": {
      "content": {

@@ -9,9 +9,9 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .. import attributes, comfymeta, db, events, jobvalues, may, users
+from .. import attributes, comfymeta, db, jobvalues, may, users
 from .. import schemas as S
-from ..attributes import DefinitionError, defined, installed, storage
+from ..attributes import DefinitionError, defined, giving, installed, storage
 from .queue import _own as _jobs_here  # the job ids of the request's space (root: all)
 
 router = APIRouter(dependencies=[may.anyone])
@@ -74,35 +74,17 @@ class ValuesIn(BaseModel):
 
 @router.put("/api/attributes/{id}/values", response_model=S.Ok, dependencies=[may.adds])
 def set_values(id: str, body: ValuesIn):
-    """An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the
-    prompt is given to the jobs' prompts: nothing in the queue overrides a prompt. Any other attribute is the job's
-    own, and its image's when it arrives (jobvalues.py; an empty value: none)."""
+    """An attribute given to prompts or images (by its module's code), or to queued jobs (attributes/giving.py)."""
     a = attributes.get(id)
     if not a or not a.hooks.set:
         raise HTTPException(404, "That attribute cannot be set.")
     if not body.prompts and not body.images and not body.jobs:
         raise HTTPException(400, "Say which prompts, jobs or images get the value.")
-    if body.prompts and not a.on_prompt:
-        raise HTTPException(400, f"{a.label} is given to images, not to prompts.")
-    c = db.connect()
-    jobs = _jobs_here(body.jobs, change=True) if body.jobs else []
-    if jobs and a.on_prompt:
-        a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": jobs}, body.value, False)
-        c.commit()
-        from .. import queue
-        events.emit("image.changed", users.profile_id(), ids=[], prompts=queue.prompts_of(c, jobs), what=a.id)  # their prompts' images too
-    elif jobs:
-        try:
-            vals = attributes.clean_value(a, body.value)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from None
-        for row in c.execute(f"SELECT id, profile FROM queue WHERE id IN ({','.join('?' * len(jobs))})", jobs).fetchall():
-            jobvalues.give(c, row["id"], row["profile"], {a.id: (vals if a.many else vals[0]) if vals else None})
-        c.commit()
-    if body.prompts or body.images:
-        a.hooks.set(a, c, {"prompts": body.prompts, "images": body.images, "jobs": []}, body.value, body.inherit)
-        c.commit()
-        events.emit("image.changed", users.profile_id(), ids=body.images, prompts=body.prompts, what=a.id)
+    try:
+        giving.give(db.connect(), a, users.profile_id(), prompts=body.prompts, images=body.images,
+                    jobs=_jobs_here(body.jobs, change=True) if body.jobs else [], value=body.value, inherit=body.inherit)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
     return {"ok": True}
 
 

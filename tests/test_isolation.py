@@ -156,7 +156,9 @@ def test_a_rating_or_an_enhancement_by_id_reaches_only_this_space(world, monkeyp
     monkeypatch.setattr(auto, "rated", lambda c, ids, stars, client: seen.append(list(ids)))
     theirs = world["img"]["alice"]["id"]
     assert world["bob"].post("/api/images/rate", json={"ids": [theirs], "stars": 1}).json()["rated"] == 0
-    assert seen == [[]]
+    from app import events
+    events.drain()
+    assert seen == []  # nothing rated: nothing follows
     sent = []
     monkeypatch.setattr(auto, "send", lambda c, ids, client, by_hand=False: sent.append(list(ids)) or {"sent": 0})
     world["bob"].post("/api/auto/run", json={"image_ids": [theirs]})

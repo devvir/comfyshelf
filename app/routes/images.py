@@ -11,8 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .. import auto, comfymeta, context, db, events, facets, labels, may, naming, prefs, thumbs, users
-from ..attributes import storage
+from .. import comfymeta, db, events, facets, labels, may, naming, prefs, rating, thumbs, users
 from ..scanner import sha256_file
 from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, attribute_cols, auto_sql, card, card_cols, image_filter
@@ -175,17 +174,9 @@ class RateIn(BaseModel):
 
 @router.post("/api/images/rate", response_model=S.Rated, dependencies=[may.adds])
 def rate_images(body: RateIn):
+    """Your stars for these images of your space (rating.py)."""
     c = db.connect()
-    ids = own_ids(c, body.ids)
-    shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE id IN ({','.join('?' * len(ids))})", ids)] if ids else []
-    if body.stars:  # yours, in this space
-        storage.put(c, "stars", users.profile_id(), "image", shas, [body.stars])
-    else:
-        storage.drop_own(c, "stars", users.profile_id(), shas)
-    c.commit()
-    events.emit("image.changed", users.profile_id(), ids=ids, what="stars")
-    auto.rated(c, ids, body.stars, context.comfy_client)  # this space's images only
-    return {"rated": len(shas), "stars": body.stars}
+    return {"rated": rating.rate(c, users.profile_id(), own_ids(c, body.ids), body.stars), "stars": body.stars}
 
 
 @router.post("/api/images/delete", response_model=S.Deleted)

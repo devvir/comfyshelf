@@ -15,7 +15,7 @@ from . import attributes, placeholders
 from .attributes import storage
 
 
-RATED = "stars"  # given by its own route (routes/queue.py: rate_jobs), not kept by storage.stored like the rest
+RATED = "stars"  # kept in attribute_values too, by rating.py and hooks of its own (not storage.stored, like the rest)
 
 
 def _ownable() -> dict:

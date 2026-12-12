@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import comfy, context, db, jobqueue, jobvalues, may, queue, users
+from .. import comfy, context, db, jobqueue, may, queue, rating, users
 
 from .. import schemas as S
 from ..states import JOB
@@ -106,21 +106,6 @@ class RateJobsIn(BaseModel):
 
 @router.post("/api/queue/rate", response_model=S.Ok)
 def rate_jobs(body: RateJobsIn):
-    """Your stars for the images jobs will make (an image waiting or being generated can be rated already): the
-    image's when it has arrived, else the job's own, which its image has as it arrives."""
-    from ..attributes import storage
-    c, ids = db.connect(), _own(body.ids, change=True)
-    for pid in ids:
-        row = c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone()
-        iid = jobqueue.image_of(c, row) if row else None
-        if iid is None:
-            if row:
-                jobvalues.give(c, pid, row["profile"], {"stars": body.stars or None})
-            continue
-        sha = c.execute("SELECT sha256 FROM images WHERE id = ?", (iid,)).fetchone()[0]
-        if body.stars:
-            storage.put(c, "stars", row["profile"], "image", [sha], [body.stars])
-        else:
-            storage.drop_own(c, "stars", row["profile"], [sha])
-    c.commit()
+    """Your stars for the images jobs will make; an image waiting or being generated can be rated already (rating.py)."""
+    rating.rate_jobs(db.connect(), _own(body.ids, change=True), body.stars)
     return {"ok": True}

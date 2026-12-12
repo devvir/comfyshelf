@@ -547,6 +547,8 @@ def _auto(c, fc, it):
         assert c.post("/api/auto/run", json={"image_ids": [new[0]["id"]]}).json()["sent"] == 1
         assert con.execute("SELECT state, reason FROM auto WHERE image_id=?", (new[0]["id"],)).fetchone()[:] == ("queued", "by hand")
         c.post("/api/images/rate", json={"ids": [new[0]["id"]], "stars": 1})
+        from app import events
+        events.drain()  # what follows a rating reacts to it (listeners/ratings.py)
         assert con.execute("SELECT state, reason FROM auto WHERE image_id=?", (new[0]["id"],)).fetchone()[:] == ("failed", "1 stars, minimum is 3")
         assert not fc.pending
     finally:
