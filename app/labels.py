@@ -143,26 +143,6 @@ def sent_with(path) -> dict | None:
     return want if isinstance(want, dict) and any(want.values()) else None
 
 
-def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: int, want: dict) -> None:
-    """A new image whose file says it was made with a collection or tags (want). They are its prompt's: given to it
-    where it has none, never set over it (the prompt is the one place they live). The image keeps as its own only
-    what was done to it (tags such as enhanced-face, with the rest of its tags), and all of them when it has no
-    prompt we know."""
-    from .attributes.creation import DONE_TO, done_to
-    p = c.execute("SELECT 1 FROM prompts WHERE profile = ? AND hash = ?", (profile, prompt_hash)).fetchone() if prompt_hash else None
-    coll, tags = want.get("collection"), want.get("tags")
-    if p is None:
-        set_images(c, [sha], coll if coll is not None else ..., tags if tags is not None else ..., profile=profile)
-        return
-    plain = [t for t in tags if not str(t).startswith(DONE_TO)] if isinstance(tags, list) else tags
-    fill_coll = coll if coll and not prompt_collection(c, profile, prompt_hash) else ...
-    fill_tags = plain if plain and not storage.prompt_values(c, "tags", profile, prompt_hash) else ...
-    if fill_coll is not ... or fill_tags is not ...:
-        set_prompts(c, [prompt_hash], fill_coll, fill_tags, profile=profile)
-    if done_to(tags):
-        set_images(c, [sha], ..., tags, profile=profile)
-
-
 def in_use(c: sqlite3.Connection, profile: int, name: str) -> bool:
     """Whether anything in a space is in a collection: an image (in the trash too, or a job's not generated yet) as its
     own, or through its prompt when it has no collection of its own."""

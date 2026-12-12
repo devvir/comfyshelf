@@ -17,17 +17,17 @@ def test_every_definition_is_valid():
 def test_the_sidebar_is_described_as_it_is():
     from app import facets, query
     keys = [a.key for a in A.in_sidebar()]
-    assert keys == ["coll", "tag", "stars", "checked", "flaws", "auto", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "made", "meta"]
-    assert facets.keys() == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims", "checked", "flaws", "coll", "tag", "stars", "auto"]
+    assert keys == ["coll", "tag", "stars", "checked", "flaws", "auto", "enhanced", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "made", "meta"]
+    assert facets.keys() == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims", "checked", "flaws", "coll", "tag", "enhanced", "stars", "auto"]
     # the address: every filter's list and extra value, as before
     import inspect
     assert set(inspect.signature(query.image_filter).parameters) == {"prompt", "model", "lora", "sampler", "scheduler", "steps", "cfg", "seed", "coll", "tag",
-                                                                     "stars", "auto", "seeds", "lstr", "lora_strength", "dims", "starsby", "tagmode", "made", "meta", "q", "missing", "focus", "request",
+                                                                     "stars", "auto", "enhanced", "seeds", "lstr", "lora_strength", "dims", "starsby", "tagmode", "made", "meta", "q", "missing", "focus", "request",
                                                                      "checked", "flaws", "flaws_mode", "queued", "trashed"}
 
 
 def test_axes_are_described_as_they_are():
-    assert [a.id for a in A.all() if a.show.axis] == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims", "checked", "flaws"]
+    assert [a.id for a in A.all() if a.show.axis] == ["prompt", "model", "lora", "lora_strength", "sampler", "scheduler", "steps", "cfg", "seed", "dims", "checked", "flaws", "enhanced"]
 
 
 def test_a_bad_definition_says_what_is_wrong():
@@ -194,5 +194,28 @@ def test_a_waiting_job_s_own_values_move_to_its_queued_row(tmp_path):
     c.commit()
     db.migrate(c)
     got = [tuple(r) for r in c.execute("SELECT profile, attr, target, value FROM attribute_values WHERE kind = 'image' ORDER BY attr, rowid")]
-    assert got == [(2, "stars", "job-w", 4), (2, "tags", "job-w", "x"), (2, "tags", "job-w", "enhanced-face")]
+    assert got == [(2, "enhanced", "job-w", "face"), (2, "stars", "job-w", 4), (2, "tags", "job-w", "x")]  # migration 31 ran too
     assert "labels" not in {r[1] for r in c.execute("PRAGMA table_info(submissions)")}
+
+
+def test_enhanced_tags_become_the_enhanced_attribute(tmp_path):
+    """Migration 31: an image's enhanced-... tag is its Enhanced value; own tags kept only to hold it are dropped,
+    a real override stays."""
+    import sqlite3
+
+    from app import db
+    from app.attributes import storage
+    c = sqlite3.connect(tmp_path / "old.sqlite")
+    c.row_factory = sqlite3.Row
+    c.executescript(db.SCHEMA)
+    c.execute("INSERT INTO images (sha256, size, mtime_ns, path, prompt_hash, profile) VALUES ('s1', 1, 1, 'a', 'p', 2), ('s2', 1, 1, 'b', 'p', 2), ('s3', 1, 1, 'c', 'p', 2)")
+    storage.put(c, "tags", 2, "prompt", ["p"], ["Sunny", "park"])
+    storage.put(c, "tags", 2, "image", ["s1"], ["sunny", "park", "enhanced-face-upscaled"])  # its prompt's, and what was done
+    storage.put(c, "tags", 2, "image", ["s2"], ["mine", "enhanced-people"])                  # an override of its own
+    storage.put(c, "tags", 2, "image", ["s3"], ["other"])                                    # not enhanced: untouched
+    c.execute("PRAGMA user_version = 30")
+    c.commit()
+    db.migrate(c)
+    assert storage.image_values(c, "enhanced", 2, "s1") == ["face-upscaled"] and storage.image_values(c, "tags", 2, "s1") is None
+    assert storage.image_values(c, "enhanced", 2, "s2") == ["people"] and storage.image_values(c, "tags", 2, "s2") == ["mine"]
+    assert storage.image_values(c, "enhanced", 2, "s3") is None and storage.image_values(c, "tags", 2, "s3") == ["other"]

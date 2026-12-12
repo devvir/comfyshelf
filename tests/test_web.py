@@ -471,7 +471,7 @@ def _enhance(c, fc, it):
     assert any(n["class_type"] == "ImageScale" for n in g.values())
     from app import jobvalues
     given = jobvalues.of(db.connect(), r["items"][-1]["prompt_id"])
-    assert given["tags"][-1] == "enhanced-people-upscaled", given
+    assert given == {"enhanced": "people-upscaled"}, given  # its own; collection and tags are its prompt's
     # hands: this engine has no detector for them. Asked for alone, that is said; in Everything they are left out
     assert c.post("/api/enhance", json={"image_ids": [shown["ids"][6]], "kind": "hands"}).status_code == 400
     every = c.get("/api/enhance/all", params={"image": it["id"]}).json()

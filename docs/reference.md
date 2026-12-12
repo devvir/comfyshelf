@@ -363,10 +363,10 @@ The window sets everything for that run:
 Tools > **Enhance** holds the defaults the window starts with. Ctrl+click in the menu queues at once with those
 defaults; Shift+click queues at the top.
 
-An enhanced image keeps the collection and tags of its source and gets one more tag that says what was done:
-`enhanced-face`, `enhanced-people`, `enhanced-everything`, and with upscaling `enhanced-face-upscaled`. Filter by
-that tag to compare the results of one way of enhancing. New task opened from an enhanced image does not carry
-the tag.
+An enhanced image goes to the collection of its source and has the same tags. It also says how it was enhanced,
+in **Enhanced**: `face`, `people`, `everything`, and with upscaling `face-upscaled`. The Enhanced filter in the
+sidebar appears once an image has a value. Use it to compare the results of one way of enhancing. New task opened
+from an enhanced image does not carry the value.
 
 ### Automatic enhancement
 

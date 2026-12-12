@@ -13,10 +13,7 @@ from typing import Any
 from .. import attributes
 from . import storage
 
-CORE = ("collection", "tags")  # labels.py's
-
-
-DONE_TO = "enhanced-"  # tags saying what was done to an image (enhance.tag_of): its own, not carried on
+FOLDER = "folder"  # the role of the attribute that files images: changing a prompt's moves its images (labels.py)
 
 
 def creatable() -> list:
@@ -27,9 +24,10 @@ def creatable() -> list:
 
 
 def carried() -> list:
-    """The attributes a job may carry to its images: any that people give. A queued job can be given a value in the
-    Attributes window, an image being generated can be given stars, and an enhanced image takes its source's."""
-    return [a for a in attributes.all() if a.hooks.set]
+    """The attributes a job may carry to its images: any that people give (a queued job can be given a value in the
+    Attributes window, an enhanced image takes its source's), and those the app gives an image as its own (how it
+    was enhanced)."""
+    return [a for a in attributes.all() if a.hooks.set or (a.hooks.stored and not a.on_prompt)]
 
 
 def clean(want: Any) -> dict:
@@ -51,8 +49,9 @@ def clean(want: Any) -> dict:
     return out
 
 
-def _others(want: dict) -> list:
-    return [(a, want[a.id]) for a in carried() if a.id in want and a.id not in CORE and a.hooks.stored]
+def _kept(want: dict) -> list:
+    """(attribute, value) for what is kept in attribute_values (the folder's is too, with code of its own: labels.py)."""
+    return [(a, want[a.id]) for a in carried() if a.id in want and (a.hooks.stored or a.role == FOLDER)]
 
 
 def _as_list(v) -> list:
@@ -73,13 +72,7 @@ def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: i
     """A new file no job of this space made (one of ours becomes its queued row, with its values: placeholders.py),
     with what the file says it was made to have (labels.sent_with). Its prompt's where the prompt has none; its own
     what belongs to an image alone."""
-    from .. import labels
-    want = clean(said)
-    if not want:
-        return
-    if any(want.get(k) for k in CORE):
-        labels.arrived(c, sha, prompt_hash, profile, {k: want.get(k) for k in CORE})
-    for a, v in _others(want):
+    for a, v in _kept(clean(said)):
         vals = _as_list(v)
         if a.on_prompt and prompt_hash:
             if not storage.prompt_values(c, a.id, profile, prompt_hash):
@@ -152,25 +145,15 @@ def inherited(c: sqlite3.Connection, row: dict, profile: int) -> dict:
         got = of_job(c, row["prompt_id"], profile)
     offered = {a.id for a in creatable()}
     got = {k: v for k, v in got.items() if k in offered}  # what belongs to the source image alone (a rating of it) stays with it
-    if isinstance(got.get("tags"), list):  # what was done to the source (enhanced-face...) is not true of what is generated from it
-        got["tags"] = [t for t in got["tags"] if not str(t).startswith(DONE_TO)]
-        if not got["tags"]:
-            del got["tags"]
     return got
-
-
-def done_to(tags) -> bool:
-    """Tags saying what was done to an image (enhanced-face...): they belong to that image alone."""
-    return isinstance(tags, list) and any(str(t).startswith(DONE_TO) for t in tags)
 
 
 def to_prompt(c: sqlite3.Connection, graph: dict, want: dict, profile: int, fill: bool = False, cleared: tuple = ()) -> dict:
     """A job's values of the attributes set on the prompt, given to its prompt now (recorded if new): the prompt is
     the one place they live, so the job, the queue and the images all show them at once. fill: only where the prompt
     has none (what a new job takes from its source); else they replace the prompt's (what was chosen for it).
-    cleared: the prompt's own taken away. What stays with the job (returned): what belongs to its images alone
-    (stars; tags saying what was done to them, with the rest of their tags), and everything when the workflow has
-    no prompt we can name."""
+    cleared: the prompt's own taken away. What stays with the job (returned): what belongs to its image alone
+    (how it was enhanced, say), and everything when the workflow has no prompt we can name."""
     from .. import comfymeta, db, labels
     try:
         meta = comfymeta.parse_graph(graph)
@@ -181,29 +164,19 @@ def to_prompt(c: sqlite3.Connection, graph: dict, want: dict, profile: int, fill
         return want
     db.remember_prompt(c, meta, profile)
     on_prompt = {a.id: a for a in carried() if a.on_prompt}
-    keep, core = {}, {}
-    for k, v in want.items():
-        if k not in on_prompt:
+    keep, filed = {}, ...
+    for k, v in {**{k: None for k in cleared if k in on_prompt}, **want}.items():
+        a = on_prompt.get(k)
+        if a is None:
             keep[k] = v
+        elif fill and storage.prompt_values(c, k, profile, h):
             continue
-        if k == "tags" and done_to(v):
-            keep[k] = v  # the image's own, whole; the prompt gets the rest of them
-            v = [t for t in v if not str(t).startswith(DONE_TO)]
-        has = labels.prompt_collection(c, profile, h) if k == "collection" else storage.prompt_values(c, k, profile, h)
-        if fill and has:
-            continue
-        if k in CORE:
-            core[k] = v
-        elif v not in (None, "", []):
-            storage.put(c, k, profile, "prompt", [h], _as_list(v))
-    for k in cleared:
-        if k in on_prompt and k not in want:
-            if k in CORE:
-                core[k] = None if k == "collection" else []
-            else:
-                storage.put(c, k, profile, "prompt", [h], [])
-    if core:
-        labels.apply_prompts(c, profile, [h], core.get("collection", ...), core.get("tags", ...))
+        elif a.role == FOLDER:
+            filed = v
+        elif v not in (None, "", []) or k in cleared:
+            storage.put(c, k, profile, "prompt", [h], [] if v in (None, "", []) else _as_list(v))
+    if filed is not ...:
+        labels.apply_prompts(c, profile, [h], filed)  # its images move with it
     return keep
 
 

@@ -2,8 +2,8 @@
 
 A prompt's collection, tags and the other attributes set on the prompt are never a job's: the prompt is the one place
 they live, and a job's are given to its prompt when it is queued (attributes/creation.py: to_prompt). What is left
-belongs to the image alone: stars given while it waits or is being generated, an attribute set on images, and tags
-saying what was done to an image (enhanced-face), with the rest of its tags.
+belongs to the image alone: stars given while it waits or is being generated, how it was enhanced, any attribute
+set on images.
 
 They are kept as the own values of the job's queued row (placeholders.py): the same table and the same code as any
 image's own values. So the gallery shows them while the job waits, every filter works on them, and they are the
@@ -11,25 +11,17 @@ image's the moment its file arrives (placeholders.arrived keeps the row and its 
 from __future__ import annotations
 
 import sqlite3
-from typing import Any
-
 from . import attributes, placeholders
 from .attributes import storage
 
 
-def is_own(a, value: Any) -> bool:
-    """Whether a value of this attribute can be a job's own: not one set on the prompt, except tags that say what was
-    done to the image."""
-    from .attributes.creation import done_to
-    return not a.on_prompt or (a.id == "tags" and done_to(value))
+RATED = "stars"  # given by its own route (routes/queue.py: rate_jobs), not kept by storage.stored like the rest
 
 
-RATED = "stars"  # given by its own route (routes/queue.py: rate_jobs), not by a set hook like the rest
-
-
-def _settable() -> dict:
-    """The attributes people give, by id."""
-    return {a.id: a for a in attributes.all() if a.hooks.set or a.id == RATED}
+def _ownable() -> dict:
+    """The attributes a job can have a value of its own for, by id: an image's (not set on the prompt), kept in
+    attribute_values."""
+    return {a.id: a for a in attributes.all() if not a.on_prompt and (a.hooks.stored or a.id == RATED)}
 
 
 def _row(c: sqlite3.Connection, pid: str) -> bool:
@@ -45,8 +37,8 @@ def give(c: sqlite3.Connection, pid: str, profile: int, values: dict) -> bool:
     """A job's own values, each in place of what it had of that attribute (None, "" or []: none of its own). Values
     that are a prompt's are left out: they are not a job's to keep. False when the job has no queued row any more
     (it ended, or its image arrived: the image is the one to give them to)."""
-    known = _settable()
-    mine = {k: v for k, v in (values or {}).items() if k in known and (v in (None, "", []) or is_own(known[k], v))}
+    known = _ownable()
+    mine = {k: v for k, v in (values or {}).items() if k in known}
     if not mine:
         return True
     if not _row(c, pid):
@@ -66,7 +58,7 @@ def give(c: sqlite3.Connection, pid: str, profile: int, values: dict) -> bool:
 
 def of_many(c: sqlite3.Connection, pids: list[str], profile: int | None = None) -> dict[str, dict]:
     """Jobs' own values by job id ({} for one with none): a list for an attribute with many values, else the value."""
-    known, out = _settable(), {pid: {} for pid in pids}
+    known, out = _ownable(), {pid: {} for pid in pids}
     by_sha = {placeholders.sha_of(pid): pid for pid in pids}
     shas = list(by_sha)
     for i in range(0, len(shas), 500):

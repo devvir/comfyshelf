@@ -339,7 +339,7 @@ def test_the_engine_down_changes_nothing(env):
 
 
 def test_a_job_s_own_values_are_its_queued_row_s(env):
-    """What a job gives its image of its own (stars, an image's tags) is kept as the own values of its queued row,
+    """What a job gives its image of its own (stars, how it was enhanced) is kept as the own values of its queued row,
     and nowhere else. What is a prompt's (a collection, plain tags) is not a job's to keep. None: taken off."""
     from app import jobvalues, placeholders
     from app.attributes import storage
@@ -349,10 +349,10 @@ def test_a_job_s_own_values_are_its_queued_row_s(env):
     assert jobvalues.give(c, pid, 0, {"stars": 4, "collection": "people", "tags": ["a"]})  # the row is made for a job just queued
     assert jobvalues.of(c, pid) == {"stars": 4}
     assert storage.image_values(c, "stars", 0, placeholders.sha_of(pid)) == [4]  # an image's own value like any other
-    assert jobvalues.give(c, pid, 0, {"tags": ["a", "enhanced-face"]})  # what was done to it: its own, with the rest of its tags
-    assert jobvalues.of_many(c, [pid, "gone"]) == {pid: {"stars": 4, "tags": ["a", "enhanced-face"]}, "gone": {}}
+    assert jobvalues.give(c, pid, 0, {"enhanced": "face"})  # what was done to it: its own
+    assert jobvalues.of_many(c, [pid, "gone"]) == {pid: {"stars": 4, "enhanced": "face"}, "gone": {}}
     jobvalues.give(c, pid, 0, {"stars": None})
-    assert jobvalues.of(c, pid) == {"tags": ["a", "enhanced-face"]}
+    assert jobvalues.of(c, pid) == {"enhanced": "face"}
     assert jobvalues.give(c, "gone", 0, {"stars": 2}) is False  # no such job waiting: nothing kept
 
 
@@ -408,11 +408,11 @@ def test_a_job_s_files_say_what_it_has_when_it_is_handed_over(env):
     assert labels.prompt_collection(c, 0, h) == "Beta"
     assert placeholders.arrived(c, "another-signature", 0, {"sha256": "sha-x"}) is None  # not a job of ours: the file says
     c.execute("INSERT OR IGNORE INTO prompts (profile, hash, text) VALUES (0, 'ph-new', 'x')")
-    creation.arrived(c, "sha-x", "ph-new", 0, {"collection": "Gamma", "tags": ["t", "enhanced-face"]})
+    creation.arrived(c, "sha-x", "ph-new", 0, {"collection": "Gamma", "tags": ["t"], "enhanced": "face"})
     creation.arrived(c, "sha-y", h, 0, {"collection": "Gamma"})
     c.commit()
     assert labels.prompt_collection(c, 0, "ph-new") == "Gamma" and storage.prompt_values(c, "tags", 0, "ph-new") == ["t"]
-    assert storage.image_values(c, "tags", 0, "sha-x") == ["t", "enhanced-face"]
+    assert storage.image_values(c, "tags", 0, "sha-x") is None and storage.image_values(c, "enhanced", 0, "sha-x") == ["face"]
     assert labels.prompt_collection(c, 0, h) == "Beta"  # a prompt that has one keeps it
 
 

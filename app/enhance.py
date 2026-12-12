@@ -197,12 +197,11 @@ def _pick(choice: str | None, have: list[str], auto_first: bool = True) -> str |
     return choice if choice in have else (have[0] if have and auto_first else None)
 
 
-def tag_of(kind: str | list[str], order: list[str], upscaled: bool) -> str:
-    """The tag an enhanced image gets, so a way of enhancing can be filtered and compared: enhanced-face,
-    enhanced-people, enhanced-everything-upscaled, enhanced-face-textures (the steps, when it was not a menu entry)."""
+def how(kind: str | list[str], order: list[str], upscaled: bool) -> str:
+    """An enhanced image's value of Enhanced (attributes/modules/core_post.py), so a way of enhancing can be
+    filtered and compared: face, people, everything-upscaled, face-textures (the steps, when it was not a menu entry)."""
     what = ("everything" if kind == "all" else kind) if isinstance(kind, str) else "-".join(st for st in order if st != "upscale") or "upscale"
-    from .attributes import creation
-    return f"{creation.DONE_TO}{what}" + ("-upscaled" if upscaled or (not isinstance(kind, str) and "upscale" in order and what != "upscale") else "")
+    return what + ("-upscaled" if upscaled or (not isinstance(kind, str) and "upscale" in order and what != "upscale") else "")
 
 
 def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Client, which: str = "manual") -> dict:
@@ -241,7 +240,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     opts = {"seed": req.get("seed") if len(ids) == 1 else None, "steps": steps, "model": model or None, "profile": which,
             "loras": prof["loras"], "sampling": sampling}
     nodes = {"FaceDetailer": client.node("FaceDetailer")} if any(st in DETAIL for st in steps) else None
-    tag = tag_of(kind, order, upscaled)
+    how_enhanced = how(kind, order, upscaled)
     out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "error": None, "items": []}
     reasons: Counter = Counter()
     jobs, seen = [], set()
@@ -288,11 +287,10 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             out["error"] = str(e)
             break
         seed = next((n["inputs"]["seed"] for n in graph.values() if n["class_type"] in ("FaceDetailer", "KSampler")), None)
-        # the enhanced image keeps what its source has (collection, tags, the rest), and is tagged with what was done to it
+        # the enhanced image goes where its source is (its prompt takes the source's values where it has none), and says how it was enhanced
         from .attributes import creation
-        given = creation.of_image(c, r["id"], users.profile_id())
-        tags = [*[t for t in given.get("tags") or [] if not str(t).startswith(creation.DONE_TO)], tag]
-        given = {**creation.to_prompt(c, graph, {k: v for k, v in given.items() if k != "tags"}, users.profile_id(), fill=True), "tags": tags}
+        from .attributes.modules import core_post
+        given = {**creation.to_prompt(c, graph, creation.of_image(c, r["id"], users.profile_id()), users.profile_id(), fill=True), core_post.ID: how_enhanced}
         sub = (workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id())
         pid = jobqueue.add(c, graph, front=front, also=lambda pid, sub=sub: c.execute(
             "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub)))
