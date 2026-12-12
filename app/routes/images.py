@@ -2,22 +2,17 @@
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import time
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .. import comfymeta, db, events, facets, labels, may, naming, prefs, rating, thumbs, users
-from ..scanner import sha256_file
+from .. import comfymeta, db, facets, may, naming, prefs, rating, thumbs, trash, users
 from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, attribute_cols, auto_sql, card, card_cols, image_filter
 
 from .. import schemas as S
-from ..states import IMG
 
 router = APIRouter(dependencies=[may.anyone])
 
@@ -181,47 +176,9 @@ def rate_images(body: RateIn):
 
 @router.post("/api/images/delete", response_model=S.Deleted)
 def delete_images(body: DeleteIn):
-    """Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders); the images stay in
-    the database, in the trash (IMG.TRASHED: the gallery's Trash view, where they are restored or deleted for
-    good). Only what the page showed: a file whose content isn't the version on screen is left alone."""
-    c = db.connect()
-    trash = settings.scan_dirs[0] / ".trash" / time.strftime("%Y%m%d-%H%M%S")
-    moved, gone, changed, kept = 0, 0, 0, 0
-    now, trashed, deleted = time.time(), [], []
-    for it in body.items:
-        r = c.execute(f"SELECT path, sha256 FROM images WHERE id=? AND missing != {IMG.QUEUED} AND {in_space()}", (it.id,)).fetchone()  # a queued one: its job is cancelled instead
-        if not r or not it.v or not r["sha256"].startswith(it.v):
-            changed += 1
-            continue
-        src = Path(r["path"])
-        if any(src.is_relative_to(d) for d in settings.read_only):  # images from before: never changed here
-            kept += 1
-            continue
-        if src.exists():
-            if not sha256_file(src).startswith(it.v):  # overwritten since the last scan
-                changed += 1
-                continue
-            trash.mkdir(parents=True, exist_ok=True)
-            dst, n = trash / src.name, 1
-            while dst.exists():
-                dst, n = trash / f"{src.stem}~{n}{src.suffix}", n + 1
-            try:
-                os.rename(src, dst)
-            except OSError:
-                shutil.move(str(src), str(dst))
-            c.execute(f"UPDATE images SET path=?, origin=?, missing = {IMG.TRASHED}, trashed=? WHERE id=?", (str(dst), str(src), now, it.id))
-            c.commit()  # file by file: where each file is, is always what the database says
-            trashed.append(it.id)
-            moved += 1
-        else:
-            gone += 1
-            deleted.append(it.id)
-            c.execute("DELETE FROM images WHERE id=?", (it.id,))
-    c.commit()
-    for ids, how in ((trashed, "trashed"), (deleted, "deleted")):
-        if ids:
-            events.emit("image.gone", users.profile_id(), ids=ids, how=how)
-    return {"trashed": moved, "already_gone": gone, "changed": changed, "read_only": kept, "trash": rel(str(trash))}
+    """Images to the trash (trash.py). Only what the page showed."""
+    r = trash.delete(db.connect(), settings, users.profile_id(), [(it.id, it.v) for it in body.items])
+    return {**r, "trash": rel(str(r["trash"]))}
 
 
 class TrashIn(BaseModel):
@@ -229,80 +186,16 @@ class TrashIn(BaseModel):
     all: bool = False  # everything in the trash
 
 
-def _trashed(c, body: TrashIn):
-    if body.all:
-        return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing = {IMG.TRASHED} AND {in_space()}").fetchall()
-    q = ",".join("?" * len(body.ids))
-    return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing = {IMG.TRASHED} AND {in_space()} AND id IN ({q})", body.ids).fetchall() if body.ids else []
-
-
 @router.post("/api/images/restore", response_model=S.Restored)
 def restore_images(body: TrashIn):
-    """Trashed images back: each file to where it was (or to the staging folder, to be filed again, when that
-    place is taken), and the image back in the gallery."""
-    c = db.connect()
-    restored, gone, back, lost = 0, 0, [], []
-    for r in _trashed(c, body):
-        src = Path(r["path"])
-        if not src.exists():
-            gone += 1
-            lost.append(r["id"])
-            c.execute("DELETE FROM images WHERE id=?", (r["id"],))
-            continue
-        dst = Path(r["origin"]) if r["origin"] and not Path(r["origin"]).exists() else settings.staging_dir / src.name
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        while dst.exists():
-            dst = dst.with_name(f"{dst.stem}~{dst.suffix}")
-        try:
-            os.rename(src, dst)
-        except OSError:
-            shutil.move(str(src), str(dst))
-        c.execute(f"UPDATE images SET path=?, origin=NULL, missing = {IMG.PRESENT}, trashed=NULL WHERE id=?", (str(dst), r["id"]))
-        c.commit()
-        back.append(r["id"])
-        restored += 1
-    c.commit()
-    if back:
-        events.emit("image.restored", users.profile_id(), ids=back)
-    if lost:
-        events.emit("image.gone", users.profile_id(), ids=lost, how="deleted")
-    _tidy(settings.scan_dirs[0] / ".trash")
-    return {"restored": restored, "gone": gone}
+    """Trashed images back in the gallery, each file to where it was."""
+    return trash.restore(db.connect(), settings, users.profile_id(), None if body.all else body.ids)
 
 
 @router.post("/api/images/destroy", response_model=S.Destroyed)
 def destroy_images(body: TrashIn):
-    """Trashed images deleted for good: the files removed, the images forgotten."""
-    c = db.connect()
-    n, ids, shas = 0, [], []
-    doomed = _trashed(c, body)
-    had, prompts = set(), set()  # the collections they were in, and their prompts
-    for i in range(0, len(doomed), 500):
-        for r in c.execute(f"SELECT DISTINCT {labels.EFF_COLL}, prompt_hash FROM images WHERE id IN ({','.join('?' * len(doomed[i:i + 500]))})",
-                           [d["id"] for d in doomed[i:i + 500]]):
-            had.add(r[0])
-            prompts.add(r[1])
-    for r in doomed:
-        Path(r["path"]).unlink(missing_ok=True)
-        c.execute("DELETE FROM images WHERE id=?", (r["id"],))
-        c.commit()  # file by file: a failure halfway leaves no file gone with its image still listed
-        ids.append(r["id"])
-        shas.append(r["sha256"])
-        n += 1
-    if ids:
-        events.emit("image.gone", users.profile_id(), ids=ids, shas=shas, how="deleted")  # what was kept about them goes too (listeners/purge.py)
-    _tidy(settings.scan_dirs[0] / ".trash")
-    labels.forget_prompts(c, users.profile_id(), prompts)  # a prompt with nothing left of it: nothing kept for it
-    return {"destroyed": n, "unused_collections": labels.unused(c, users.profile_id(), had)}  # offered for deleting (page)
-
-
-def _tidy(trash: Path) -> None:
-    """The trash's empty batch folders removed."""
-    if not trash.is_dir():
-        return
-    for d in sorted(trash.iterdir(), reverse=True):
-        if d.is_dir() and not any(d.iterdir()):
-            d.rmdir()
+    """Trashed images deleted for good. The collections nothing uses any more are offered for deleting (the page)."""
+    return trash.destroy(db.connect(), settings, users.profile_id(), None if body.all else body.ids)
 
 
 def _file(iid: int, v: str = "") -> tuple[Path, str]:

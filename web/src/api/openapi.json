@@ -14175,7 +14175,7 @@
   },
   "/api/images/delete": {
    "post": {
-    "description": "Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders); the images stay in\nthe database, in the trash (IMG.TRASHED: the gallery's Trash view, where they are restored or deleted for\ngood). Only what the page showed: a file whose content isn't the version on screen is left alone.",
+    "description": "Images to the trash (trash.py). Only what the page showed.",
     "operationId": "delete_images_api_images_delete_post",
     "requestBody": {
      "content": {
@@ -14214,7 +14214,7 @@
   },
   "/api/images/destroy": {
    "post": {
-    "description": "Trashed images deleted for good: the files removed, the images forgotten.",
+    "description": "Trashed images deleted for good. The collections nothing uses any more are offered for deleting (the page).",
     "operationId": "destroy_images_api_images_destroy_post",
     "requestBody": {
      "content": {
@@ -14683,7 +14683,7 @@
   },
   "/api/images/restore": {
    "post": {
-    "description": "Trashed images back: each file to where it was (or to the staging folder, to be filed again, when that\nplace is taken), and the image back in the gallery.",
+    "description": "Trashed images back in the gallery, each file to where it was.",
     "operationId": "restore_images_api_images_restore_post",
     "requestBody": {
      "content": {

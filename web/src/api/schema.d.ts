@@ -1266,9 +1266,7 @@ export interface paths {
         put?: never;
         /**
          * Delete Images
-         * @description Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders); the images stay in
-         *     the database, in the trash (IMG.TRASHED: the gallery's Trash view, where they are restored or deleted for
-         *     good). Only what the page showed: a file whose content isn't the version on screen is left alone.
+         * @description Images to the trash (trash.py). Only what the page showed.
          */
         post: operations["delete_images_api_images_delete_post"];
         delete?: never;
@@ -1288,7 +1286,7 @@ export interface paths {
         put?: never;
         /**
          * Destroy Images
-         * @description Trashed images deleted for good: the files removed, the images forgotten.
+         * @description Trashed images deleted for good. The collections nothing uses any more are offered for deleting (the page).
          */
         post: operations["destroy_images_api_images_destroy_post"];
         delete?: never;
@@ -1348,8 +1346,7 @@ export interface paths {
         put?: never;
         /**
          * Restore Images
-         * @description Trashed images back: each file to where it was (or to the staging folder, to be filed again, when that
-         *     place is taken), and the image back in the gallery.
+         * @description Trashed images back in the gallery, each file to where it was.
          */
         post: operations["restore_images_api_images_restore_post"];
         delete?: never;
