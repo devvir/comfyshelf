@@ -47,8 +47,7 @@ class TaskDetail(Task):
     """The side panel's view of a ComfyUI job."""
     negative: str | None = None
     state: str | None = None        # waiting | running | done | failed | cancelled
-    stars: int | None = None        # given to its image when it arrives
-    image_id: int | None = None     # its image, once it has arrived
+    image_id: int | None = None     # its image: a row of the gallery from the moment the job is queued, generated or not
 
 
 class LiveTask(Task):

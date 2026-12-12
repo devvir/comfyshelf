@@ -73,8 +73,13 @@ def in_space(graph: dict, slug: str) -> dict:
 
 
 def image_of(c, row, graph: dict | None = None) -> int | None:
-    """A finished job's image, once it has arrived (the first, when it made several)."""
-    from . import workflow
+    """A job's image: its row in the gallery. While the job waits or runs that is its queued row (placeholders.py),
+    which becomes the image when the file arrives, id kept; for a finished job, the image (the first, when it made
+    several). None: no image (it failed, was cancelled, or made none)."""
+    from . import placeholders, workflow
+    r = c.execute("SELECT id FROM images WHERE sha256 = ?", (placeholders.sha_of(row["id"]),)).fetchone()
+    if r:
+        return r[0]
     if row["state"] != JOB.DONE:
         return None
     sig = workflow.signature(graph if graph is not None else json.loads(row["graph"]))

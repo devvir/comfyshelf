@@ -39,7 +39,7 @@ export function setCurrent(i: number) {
 
 export function openDetail(i: number) {
   const it = galleryItems()[i]; if (!it) return;
-  session().set({ current: it.id, detail: it.making ? { kind: 'task', id: it.making } : { kind: 'image', id: it.id } });  // being made: its job
+  session().set({ current: it.id, detail: { kind: 'image', id: it.id } });  // a job's card too: its image, not generated yet
   requestAnimationFrame(() => scrollToCard(i));
 }
 export const detailOpen = () => session().detail !== null;
@@ -63,7 +63,8 @@ export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
  * button, Enter, or, on a touch screen, the tap itself (there Select mode picks). */
 export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; detail: number }) {
   const s = session(), items = galleryItems(), it = items[i];
-  if (!it) return;
+  if (!it || e.detail > 1) return;  // the second click of a double click is not a click: the double click is its own thing
+  before = { picked: s.picked, anchor: s.anchor };
   if (s.selecting) e = { ...e, ctrlKey: true, shiftKey: false };  // Select mode (a phone): a tap picks, like Ctrl+click
   const add = e.ctrlKey || e.metaKey, cell = ids(items, cellOf(i));
   if (!s.detail) setCurrent(i);
@@ -89,7 +90,15 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
 export const clickOutside = () => session().set({ detail: null, anchor: null, ...(session().picked.size ? { picked: new Set() } : {}) });
 
 /** A double click on a card: its side panel. */
-export const doubleClickCard = (i: number) => openDetail(i);
+// the selection as it was before the last click: a double click begins with a click, and puts back what that changed
+let before: { picked: Set<number>; anchor: number | null } | null = null;
+
+/** A double click on a card: its side panel. The selection stays as it was before the double click. */
+export function doubleClickCard(i: number) {
+  if (before) session().set(before);
+  before = null;
+  openDetail(i);
+}
 
 /** New task from a card, or from several (it: the one acted on). An image being made is its job: New task from that
  *  job, as from the live preview; picked with images, it is one more of the batch. */
@@ -112,16 +121,11 @@ function patchCards(ids: number[], patch: Partial<Card>) {
 /** Stars for some images; the same stars again take them off. */
 export async function rateItems(all: Card[], n: number) {
   if (!all.length) return;
-  const to = all.every(x => x.stars === n) ? 0 : n;
-  const jobs = all.flatMap(x => x.making ? [x.making] : []), its = all.filter(x => !x.making);  // being made: kept with its job
-  try {
-    if (its.length) await ok(client.POST('/api/images/rate', { body: { ids: its.map(x => x.id), stars: to } }));
-    if (jobs.length) { await ok(client.POST('/api/queue/rate', { body: { ids: jobs, stars: to } })); patchCards(all.filter(x => x.making).map(x => x.id), { stars: to }); }
-  } catch (e) { return toastError(e); }
-  if (!its.length) return;
-  patchCards(its.map(x => x.id), { stars: to });
-  if (its.length > 1) toast(to ? `${stars(to)} · ${its.length} images` : `Stars off · ${its.length} images`);
-  await settle(its.map(x => x.id));
+  const to = all.every(x => x.stars === n) ? 0 : n, ids = all.map(x => x.id);  // a job's card is rated like any image: it is one, not generated yet
+  try { await ok(client.POST('/api/images/rate', { body: { ids, stars: to } })); } catch (e) { return toastError(e); }
+  patchCards(ids, { stars: to });
+  if (ids.length > 1) toast(to ? `${stars(to)} · ${ids.length} images` : `Stars off · ${ids.length} images`);
+  await settle(ids);
 }
 export const rate = (n: number) => rateItems(targets(), n);
 

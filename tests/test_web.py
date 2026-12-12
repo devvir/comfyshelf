@@ -397,7 +397,7 @@ def _inherit(c, two):
     pid = r["prompt_ids"][0]
     placeholders.sync(db.connect())
     got = c.get("/api/images", params={"coll": "inherit/one", "sort": "new", "queued": "1"})
-    assert got.status_code == 200 and any(x.get("making") == pid and x["queued"] for x in got.json()["items"]), got.text[:500]
+    assert got.status_code == 200 and any(x.get("making") == pid for x in got.json()["items"]), got.text[:500]
     assert not any(x.get("making") == pid for x in c.get("/api/images", params={"coll": "inherit/one"}).json()["items"])  # waiting: shown when asked
     assert label(c, images=two, collection=None, inherit=["collection", "tags"]).status_code < 300
 
@@ -953,15 +953,15 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 if c.get(f"/api/canvas/run/{pid2}").json()["finished"]:
                     break
                 time.sleep(0.05)
-            assert c.post("/api/queue/rate", json={"ids": [pid2], "stars": 4}).status_code == 200  # rated before its image is here
-            assert c.get(f"/api/comfy/task/{pid2}").json()["stars"] == 4
+            soon_id = c.get(f"/api/comfy/task/{pid2}").json()["image_id"]  # its image, a row of the gallery before it is generated
+            assert c.post("/api/images/rate", json={"ids": [soon_id], "stars": 4}).json()["rated"] == 1  # rated like any image
             # its image, before it arrives: in the gallery where it will be (the newest first), with what it will have
             for _ in range(100):  # the queue's worker settles the job: done
                 if db.connect().execute("SELECT state FROM queue WHERE id = ?", (pid2,)).fetchone()[0] == "done":
                     break
                 time.sleep(0.05)
             soon = c.get("/api/images", params={"limit": 5}).json()  # being generated: shown always
-            assert soon["items"][0]["making"] == pid2 and not soon["items"][0]["queued"], soon["items"][0]
+            assert soon["items"][0]["making"] == pid2, soon["items"][0]
             assert soon["items"][0]["stars"] == 4 and soon["items"][0]["collection"] == "canvas/tests" and soon["items"][0]["seed"] == 424242
             assert c.get("/api/images", params={"limit": 5, "coll": "elsewhere"}).json()["total"] == 0  # not in these filters
             # in the queue the job has its collection at once: its prompt's
@@ -998,7 +998,8 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             assert made2["seed"] == 424242 and made2["collection"] == "canvas/tests" and sorted(made2["tags"]) == ["canvas", "made here"], made2
             assert made2["stars"] == 4 and c.get(f"/api/comfy/task/{pid2}").json()["image_id"] == made2["id"]  # the side panel follows it there
             assert all(x.get("making") != pid2 for x in c.get("/api/images").json()["items"])  # here: itself
-            c.post("/api/queue/rate", json={"ids": [pid2], "stars": 5})  # its image is here: rated itself
+            assert made2["id"] == soon_id  # the same row all along
+            c.post("/api/images/rate", json={"ids": [made2["id"]], "stars": 5})
             assert c.get(f"/api/images/{made2['id']}").json()["stars"] == 5
             c.post("/api/images/rate", json={"ids": [made2["id"]], "stars": 0})
             again = c.get(f"/api/canvas/image/{made2['id']}").json()  # opened from the image: filled in from it

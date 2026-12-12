@@ -51,7 +51,6 @@ class Card(Out):
     own_collection: bool = False
     own_tags: bool = False
     making: str | None = None    # not generated yet: its job's id (no file yet)
-    queued: bool = False         # its job waits in line (else, with making, it is being generated)
 
 
 class LabelCount(Out):

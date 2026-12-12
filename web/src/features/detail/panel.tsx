@@ -1,16 +1,12 @@
-// The side panel's groups every image has: its model, its sampling, its file.
+// The side panel's groups every image has: its model, its sampling, its file (once it has one).
 import type { PanelSection } from '../../app/panelSections';
 import { num } from '../../lib/format';
 import { KeyValues } from '../../ui';
 import { modelKv, samplingKv } from './facts';
-import { FullGraph } from './FullGraph';
 
 export const sections: PanelSection[] = [
   { id: 'model', title: 'Model', order: 20, aside: d => d.model_alias || d.model, View: ({ d }) => <KeyValues rows={modelKv(d)} /> },
   { id: 'sampling', title: 'Sampling', order: 30, aside: d => `${num(d.steps)} steps · cfg ${num(d.cfg)}`, View: ({ d }) => <KeyValues rows={samplingKv(d)} /> },
-  { id: 'file', title: 'File', order: 40, aside: d => `${d.width}×${d.height}`,
-    View: ({ d }) => <>
-      <KeyValues rows={[['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sha256', d.sha256.slice(0, 16) + '…', d.sha256]]} />
-      <FullGraph image={d.id} nodes={d.graph_nodes} />
-    </> },
+  { id: 'file', title: 'File', order: 40, when: d => !d.making, aside: d => `${d.width}×${d.height}`,
+    View: ({ d }) => <KeyValues rows={[['size', `${d.width}×${d.height}, ${(d.size / 1048576).toFixed(1)} MB`], ['file', d.path], ['sha256', d.sha256.slice(0, 16) + '…', d.sha256]]} /> },
 ];

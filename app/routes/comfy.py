@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, jobvalues, live, may, shelf, users
+from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, may, shelf, users
 
 from .. import schemas as S
 from ..states import ACTIVE, JOB, sql_in
@@ -155,7 +155,7 @@ def comfy_task(prompt_id: str):
         row = c.execute("SELECT * FROM queue WHERE id = ?", (prompt_id,)).fetchone()
         return {**live.summary(c, g), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"],
                 "family_label": shelf.families.label(m["family"]), "state": row["state"] if row else None,
-                "stars": jobvalues.of(c, prompt_id, row["profile"]).get("stars") if row else None, "image_id": jobqueue.image_of(c, row, g) if row else None}
+                "image_id": jobqueue.image_of(c, row, g) if row else None}
     return _errors(run)
 
 

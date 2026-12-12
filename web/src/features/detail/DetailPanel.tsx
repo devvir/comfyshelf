@@ -4,7 +4,7 @@ import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
-import { refresh, useImage, useTask } from '../../api/queries';
+import { refresh, useImage, useIsRunning, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
 import { dateTime, light, shortHash } from '../../lib/format';
 import { session, useSession } from '../../store/session';
@@ -81,15 +81,15 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
   return <>
     {shownIn('stars', 'panel') && <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} />}
     <Text size="xs" c="dimmed" mb="sm" title="When it was generated · aesthetic score (about 1-10) · prompt match">{facts}</Text>
-    <AutoLine d={d} />
-    <AttributeRows d={d} onPrompt={false} />
+    {d.making ? <JobLine job={d.making} /> : <AutoLine d={d} />}
+    {d.making ? <JobAttributeRows id={d.making} /> : <AttributeRows d={d} onPrompt={false} />}
     <Group gap={6} mb="xs">
-      <Button tone="primary" disabled={!d.has_meta} title="Double-click the image" onClick={() => set({ gen: { image: d.id } })}>New task...</Button>
-      <Link href={d.file} size="sm">Full size</Link>
+      <Button tone="primary" disabled={!d.has_meta} title="Double-click the image" onClick={() => set({ gen: d.making ? { task: d.making } : { image: d.id } })}>New task...</Button>
+      {!d.making && <Link href={d.file} size="sm">Full size</Link>}
     </Group>
     <Part id="prompt" title="Prompt" aside={d.prompt_alias || (d.prompt_hash ? '#' + d.prompt_hash.slice(0, 8) : '')}>
       {d.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={d.prompt_hash} />]]} />}
-      <AttributeRows d={d} onPrompt />
+      {!d.making && <AttributeRows d={d} onPrompt />}
       <Prompts positive={d.positive || d.parse_error || '—'} negative={d.negative || '—'} />
       {d.prompt_hash && <Group gap={6} mt="sm">
         <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: [d.prompt_hash!] })}>Filter by this prompt</Button>
@@ -97,36 +97,35 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
       </Group>}
     </Part>
     {PANEL_SECTIONS.filter(x => !x.when || x.when(d)).map(x => <Part key={x.id} id={x.id} title={x.title} aside={x.aside?.(d)}><x.View d={d} /></Part>)}
+    <FullGraph image={d.id} nodes={d.graph_nodes} />
   </>;
 }
 
-const TASK_STATE: Record<string, string> = {
-  waiting: 'Waiting in the queue', running: 'Generating', done: 'Done. The image will appear in the gallery shortly.', failed: 'Failed', cancelled: 'Cancelled' };
+// a job that has no image (it ended without one): how it ended
+const TASK_STATE: Record<string, string> = { done: 'Done. No image was saved.', failed: 'Failed', cancelled: 'Cancelled' };
+
+/** An image not generated yet: where its job is, and the way to cancel it. */
+function JobLine({ job }: { job: string }) {
+  const running = useIsRunning(job);
+  return <Group gap={8} mb="xs" justify="space-between">
+    <Text size="sm">{running ? 'Generating' : 'Waiting in the queue'} <Text span size="xs" c="dimmed">· job {job.slice(0, 8)}</Text></Text>
+    <Button size="compact-sm" tone="danger" onClick={() => cancelTask(job)}>Cancel job</Button>
+  </Group>;
+}
 
 /** An image being made (a queued job): its settings, and what its image will get (stars, attributes) as it arrives.
  *  Once its image is here, the panel shows that image. */
 function TaskMeta({ id }: { id: string }) {
-  const { data: t, error, refetch } = useTask(id);
+  const { data: t, error } = useTask(id);
   const set = useSession(x => x.set);
-  const [mine, setMine] = useState<number | null>(null);  // stars just given, until the job says so too
-  useEffect(() => {  // its image arrived: the panel follows it
+  useEffect(() => {  // a job that has an image (from the moment it is queued, in its own space): the panel shows that image
     if (t?.image_id != null && session().detail?.kind === 'task' && session().detail?.id === id) set({ detail: { kind: 'image', id: t.image_id }, current: t.image_id });
   }, [t?.image_id, id, set]);
   if (error) return <Text c="red">{String((error as Error).message)}</Text>;
-  if (!t) return <Text c="dimmed">Loading…</Text>;
-  const stars = mine ?? t.stars ?? 0;
-  const rate = async (k: number) => {
-    const next = k === stars ? 0 : k;
-    setMine(next);
-    try { await ok(client.POST('/api/queue/rate', { body: { ids: [id], stars: next } })); await refetch(); } catch (e) { toastError(e); }
-    setMine(null);
-  };
+  if (!t || t.image_id != null) return <Text c="dimmed">Loading…</Text>;
   return <>
-    {shownIn('stars', 'panel') && <StarRating value={stars} predicted={0} onRate={k => void rate(k)} />}
     <Text size="sm" mb="xs">{TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
-    <JobAttributeRows id={id} />
-    <Group gap={6} mb="xs" mt="xs"><Button tone="primary" onClick={() => set({ gen: { task: id } })}>New task...</Button>
-      {(t.state === 'running' || t.state === 'waiting') && <Button tone="danger" onClick={() => cancelTask(id)}>Cancel job</Button>}</Group>
+    <Group gap={6} mb="xs" mt="xs"><Button tone="primary" onClick={() => set({ gen: { task: id } })}>New task...</Button></Group>
     <Part id="prompt" title="Prompt">
       {t.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={t.prompt_hash} alias={t.prompt_alias ?? null} />]]} />}
       <Prompts positive={t.positive ?? ''} negative={t.negative || '—'} />
@@ -152,7 +151,9 @@ export function DetailPanel() {
   const imageId = target?.kind === 'image' ? target.id : null;
   const { data: d } = useImage(imageId);
   const items = useGalleryPage(p => p.items);
-  const frame = useFrame(target?.kind === 'task' ? target.id : null);
+  // an image not generated yet (a job's card, or a job opened from the Queue): its job, whose frames are its picture for now
+  const job = target?.kind === 'task' ? target.id : (items.find(x => x.id === imageId) ?? d)?.making ?? null;
+  const frame = useFrame(job);
   const panel = useRef<HTMLDivElement>(null);
   const zoom = useRef<import('./zoomRef').ZoomApi>(null);
   // a phone: the picture alone (no buttons, no details) after a double tap on it or a pinch in at its natural size;
@@ -179,18 +180,19 @@ export function DetailPanel() {
   const width = Math.min(dw, innerWidth), metaW = clamp(mw, 240, width - 240);
   // the picture is the card's, at once (its details may still be on their way); its neighbours, for a swipe (a phone)
   const shown = imageId != null ? galleryItems() : [], at = shown.findIndex(x => x.id === imageId), here = shown[at];
-  const file = target.kind === 'task' ? null : here ? here.file : d ? d.file : null;
+  const file = job ? null : here ? here.file : d ? d.file : null;
   const trashed = target.kind === 'image' && !!(here ? here.trashed : d?.trashed);  // greyed, as on its card; in colour under the pointer
-  const src = target.kind === 'task' ? frame : file && phone ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
+  const src = job ? frame : file && phone ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
   const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: light(it.file), thumb: it.thumb } : null; };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
-  if (target.kind === 'task' && !src) return (  // a job with no picture yet: what is known of it, and no empty box beside it
+  const meta = target.kind === 'task' ? <TaskMeta id={target.id} /> : d && card ? <ImageMeta d={d} card={card} /> : <Text c="dimmed">Loading…</Text>;
+  if (job && !src) return (  // no picture yet: what is known of it, and no empty box beside it
     <aside ref={panel} className={s.panel} aria-label="Image details" data-plain
       style={phone ? { gridTemplateRows: 'minmax(0, 1fr)' } : { width: metaW, gridTemplateColumns: 'minmax(0, 1fr)' }}
-      onContextMenu={e => { e.preventDefault(); taskMenu(target.id, e.clientX, e.clientY, true); }}>
+      onContextMenu={e => { e.preventDefault(); taskMenu(job, e.clientX, e.clientY, true); }}>
       <div className={s.meta}>
         <Group justify="flex-end" mb={8}><Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button></Group>
-        <TaskMeta id={target.id} />
+        {meta}
       </div>
     </aside>
   );
@@ -204,10 +206,10 @@ export function DetailPanel() {
         onDoubleClick={e => {
           if ((e.target as Element).closest('[data-nozoom]')) return;
           if (phone) setBare(b => !b);  // a phone: the picture alone, or with its buttons and details again
-          else set({ gen: target.kind === 'task' ? { task: target.id } : { image: target.id } });
+          else set({ gen: job ? { task: job } : { image: (target as { id: number }).id } });
         }}
         onContextMenu={e => {  // the same menu as its card, for this image alone; a running task's own
-          if (target.kind === 'task') { e.preventDefault(); return taskMenu(target.id, e.clientX, e.clientY, true); }
+          if (job) { e.preventDefault(); return taskMenu(job, e.clientX, e.clientY, true); }
           const it = imageId != null ? galleryItems().find(x => x.id === imageId) || d : null;
           if (it) { e.preventDefault(); imageMenu(it, [it], e.clientX, e.clientY); }
         }}>
@@ -221,7 +223,7 @@ export function DetailPanel() {
       </Zoomable>
       {phone ? <Resizer axis="y" label="Resize details" get={() => innerHeight * dh / 100} set={h => setUi({ dh: clamp(h / innerHeight * 100, 20, 80) })} reset={innerHeight / 2} sign={1} />
         : <Resizer label="Resize details" get={() => metaW} set={w => setUi({ mw: clamp(w, 240, width - 240) })} reset={340} sign={-1} />}
-      <div className={s.meta}>{target.kind === 'task' ? <TaskMeta id={target.id} /> : d && card ? <ImageMeta d={d} card={card} /> : <Text c="dimmed">Loading…</Text>}</div>
+      <div className={s.meta}>{meta}</div>
     </aside>
   );
 }

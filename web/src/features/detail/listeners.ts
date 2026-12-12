@@ -18,10 +18,14 @@ useUi.subscribe((now, was) => {
   session().set({ detail: kept[now.tab] ?? null });
 });
 
-// A job that is cancelled is gone: a side panel open on it closes (this tab's, and one put aside in another tab).
-onEvent('job.ended', e => {
-  if (e.data.state !== 'cancelled') return;
-  const on = (d: DetailTarget) => d?.kind === 'task' && d.id === e.data.id;
+// A job that is cancelled is gone, and so is its image that was not generated yet: a side panel open on either closes
+// (this tab's, and one put aside in another tab).
+const closeOn = (on: (d: DetailTarget) => boolean) => {
   if (on(session().detail)) session().set({ detail: null });
   for (const tab of Object.keys(kept)) if (on(kept[tab])) kept[tab] = null;
+};
+onEvent('job.ended', e => { if (e.data.state === 'cancelled') closeOn(d => d?.kind === 'task' && d.id === e.data.id); });
+onEvent('image.gone', e => {
+  const ids = (e.data.ids as number[] | undefined) ?? [];
+  if (e.data.how === 'unqueued') closeOn(d => d?.kind === 'image' && ids.includes(d.id));
 });

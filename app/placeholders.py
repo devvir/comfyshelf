@@ -65,7 +65,6 @@ def sync(c: sqlite3.Connection) -> bool:
     if not added and not gone:
         return False
     c.commit()
-    _running["at"] = 0.0
     told = events.origin.set(None)  # the queue's doing, whoever's request ran this: every page reads its gallery again
     try:
         for profile, ids in added.items():
@@ -100,17 +99,3 @@ def arrived(c: sqlite3.Connection, sig: str | None, profile: int, vals: dict) ->
     c.execute("UPDATE OR IGNORE attribute_values SET target = ? WHERE profile = ? AND kind = 'image' AND target = ?", (vals["sha256"], profile, r["sha256"]))
     c.execute("DELETE FROM attribute_values WHERE profile = ? AND kind = 'image' AND target = ?", (profile, r["sha256"]))
     return r["id"]
-
-
-_running: dict = {"at": 0.0, "ids": set()}
-
-
-def generating() -> set[str]:
-    """The jobs whose image is being generated: running, or done with the file on its way (read at most four times
-    a second: every card asks)."""
-    if time.time() - _running["at"] > 0.25:
-        from . import db
-        ids = {r[0] for r in db.connect().execute(f"SELECT id FROM queue WHERE state = '{JOB.RUNNING}' OR (state = '{JOB.DONE}' AND finished_at > ?)",
-                                                   (time.time() - ARRIVES_WITHIN,))}
-        _running.update(at=time.time(), ids=ids)
-    return _running["ids"]

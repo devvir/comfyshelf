@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from .. import comfy, context, db, jobqueue, may, queue, rating, users
+from .. import comfy, context, db, jobqueue, may, queue, users
 
 from .. import schemas as S
 from ..states import JOB
@@ -97,15 +97,3 @@ def job_graph(pid: str):
     if not g:
         raise HTTPException(404, "That job no longer exists.")
     return g
-
-
-class RateJobsIn(BaseModel):
-    ids: list[str]
-    stars: int = Field(ge=0, le=5)  # 0: none
-
-
-@router.post("/api/queue/rate", response_model=S.Ok)
-def rate_jobs(body: RateJobsIn):
-    """Your stars for the images jobs will make; an image waiting or being generated can be rated already (rating.py)."""
-    rating.rate_jobs(db.connect(), _own(body.ids, change=True), body.stars)
-    return {"ok": True}

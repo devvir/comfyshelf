@@ -501,11 +501,14 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     };
     await opens(() => panel.getByRole('button', { name: 'New task...' }).click(), /Queue/);
     await page.keyboard.press('Escape');  // the side panel (it lies over the cards)
-    await making.dblclick();  // a double click: its side panel again
+    await cards(page).nth(1).click();
+    await cards(page).nth(2).click({ modifiers: ['Control'] });  // two selected
+    await making.dblclick();  // a double click: its side panel, and the selection as it was
     await expect(panel.getByText('Generating')).toBeVisible();
+    await expect(page.locator('[data-picked]')).toHaveCount(2);
+    await expect(making).not.toHaveAttribute('data-picked', /./);
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
-    await expect(page.locator('[data-picked]')).toHaveCount(1);
     await page.keyboard.press('Escape');  // nothing else to close: the selection is cleared
     await expect(page.locator('[data-picked]')).toHaveCount(0);
     await cards(page).nth(1).click({ modifiers: ['Control'] });
