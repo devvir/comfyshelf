@@ -97,6 +97,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | A reaction on the server to something that happens | `app/listeners/<name>.py` with functions decorated `@events.on("image.arrived")` (the events and what each carries: `EVENTS` in `app/events.py`) |
 | Keys for a feature | `web/src/features/<name>/keys.ts` exporting `keys: KeysDef` (order, onKey); `web/src/app/keys.ts` asks each in order until one takes the key |
 | A reaction in the page to something that happens | `web/src/features/<name>/listeners.ts` calling `onEvent(...)` (`src/lib/events.ts`); in a component, `useEvent(...)` |
+| A step of an enhancement | `app/enhance_steps/<id>.py` with `STEP = Step(...)` (what it needs, its settings, how it adds itself to the job); its settings, if any, in `app/prefs.py` |
 | A change to the database of installs that exist | `app/migrations/NNNN_name.py` with `up(c)`, numbered after the last; change `SCHEMA` in `app/db.py` to match, for new installs. A released migration is never edited |
 | Something new that others may react to | its name and what it carries in `EVENTS` (`app/events.py`), and `events.emit(...)` where it happens, after the change is saved |
 

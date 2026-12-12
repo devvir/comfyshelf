@@ -27,13 +27,14 @@ from .generate import MAX_JOBS, GenError, _taken
 from .graph import Graph, check as check_graph
 from .states import IMG
 
-KINDS = {"face": "Face", "hands": "Hands", "people": "People", "textures": "Textures", "upscale": "Upscale", "all": "Everything"}  # the Enhance menu's
-STEPS = {"face": ["face"], "hands": ["hands"], "people": ["people"], "textures": ["textures"], "upscale": ["upscale"],
-         "all": ["face", "hands", "people", "textures"]}  # in the order they run
-LABELS = {"face": "Face", "hands": "Hands", "people": "People", "textures": "Textures", "upscale": "Upscale"}
-ORDER = ["face", "hands", "people", "textures", "upscale"]
-DETAIL = ("face", "hands", "people")  # found by a detector, each redrawn larger and pasted back (FaceDetailer)
-SCALES = prefs.SCALES
+from .enhance_steps import Step, all_steps  # noqa: E402 - one file per step
+
+BY_ID: dict[str, Step] = {st.id: st for st in all_steps()}
+ORDER = list(BY_ID)  # in the order they run
+LABELS = {st.id: st.label for st in BY_ID.values()}
+# the Enhance menu's entries: each step alone, and Everything (the steps that are part of it, in order)
+KINDS = {**LABELS, "all": "Everything"}
+STEPS = {**{i: [i] for i in BY_ID}, "all": [st.id for st in BY_ID.values() if st.in_all]}
 # another model's sampling, where none is set: an ordinary checkpoint's (a distilled one wants its own: Tools > Enhance)
 OTHER_MODEL = {"sampler_name": "dpmpp_2m", "scheduler": "karras", "steps": 25, "cfg": 5.0}
 
@@ -45,62 +46,27 @@ def profile(which: str = "manual") -> dict:
     return {"model": p.model.model, "loras": [l.model_dump() for l in p.sampling.loras],
             # each one set, or none: each image's own
             "sampling": {"sampler_name": p.sampling.sampler or None, "scheduler": p.sampling.scheduler or None, "steps": p.sampling.steps, "cfg": p.sampling.cfg},
-            "steps": {**{st: {"denoise": getattr(p, st).denoise, "add": getattr(p, st).add} for st in DETAIL},
-                      "textures": {"denoise": p.textures.denoise, "add": p.textures.add, "scale": p.textures.scale},
-                      "upscale": {"scale": p.upscale.scale, "upscaler": p.upscale.model}}}
+            "steps": {st.id: st.defaults(p) for st in BY_ID.values()}}
 
 
 def defaults(step: str, which: str = "manual") -> dict:
     """A step's denoise, words added to the prompt, scale."""
     return profile(which)["steps"][step]
 
-IMPACT = {"name": "ComfyUI Impact Pack", "url": "https://github.com/ltdrdata/ComfyUI-Impact-Pack", "where": "custom_nodes"}
-SUBPACK = {"name": "ComfyUI Impact Subpack", "url": "https://github.com/ltdrdata/ComfyUI-Impact-Subpack", "where": "custom_nodes"}
-FACE_MODEL = {"name": "face_yolov8m.pt", "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
-              "where": "models/ultralytics/bbox"}
-HAND_MODEL = {"name": "hand_yolov8s.pt", "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
-              "where": "models/ultralytics/bbox"}
-PERSON_MODEL = {"name": "person_yolov8m-seg.pt", "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/person_yolov8m-seg.pt",
-                "where": "models/ultralytics/segm"}
-# a detail step's detector: the word its file names carry, the one to prefer, and the one to offer when there is none
-DETECTOR = {"face": ("face", "bbox/face_yolov8m.pt", FACE_MODEL), "hands": ("hand", "bbox/hand_yolov8s.pt", HAND_MODEL),
-            "people": ("person", "segm/person_yolov8m-seg.pt", PERSON_MODEL)}
-UPSCALER = {"name": "4x-UltraSharp", "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors",
-            "where": "models/upscale_models", "optional": "plain resize meanwhile"}
-
 
 # ---------------------------------------------------------------- what ComfyUI has
-# read fresh: you may have just installed what was missing
-def detectors(client: comfy.Client, step: str = "face") -> list[str]:
-    """The detectors the Subpack offers for a detail step (faces, hands, people), the usual one first."""
-    word, best, _ = DETECTOR[step]
-    names = [f for f in client.combo("UltralyticsDetectorProvider", "model_name", 0) if word in f.lower()]
-    return sorted(names, key=lambda f: (f != best, comfymeta.natural(f)))
-
-
-def upscalers(client: comfy.Client) -> list[str]:
-    names = sorted(client.combo("UpscaleModelLoader", "model_name", 0), key=comfymeta.natural)
-    return sorted(names, key=lambda f: "ultrasharp" not in f.lower())
-
-
 def check_step(client: comfy.Client, step: str) -> dict:
     """What a step needs and ComfyUI lacks: [{name, url, where, optional?}] (optional: it works without), and its choices."""
-    if step in DETAIL:
-        missing = [p for p, node in ((IMPACT, "FaceDetailer"), (SUBPACK, "UltralyticsDetectorProvider")) if client.node(node, 0) is None]
-        dets = detectors(client, step) if SUBPACK not in missing else []
-        if not dets:
-            missing.append(DETECTOR[step][2])
-        return {"missing": missing, "detectors": dets}
-    ups = upscalers(client)  # textures and upscale: a plain resize without one
-    return {"missing": [] if ups else [UPSCALER], "upscalers": ups}
+    return BY_ID[step].check(client)
 
 
 def check(client: comfy.Client, kind: str | list[str]) -> dict:
     """Every step's needs (kind: a menu entry, or the steps): {missing (all steps'), steps: {step: its choices}}."""
     steps = {st: check_step(client, st) for st in (STEPS[kind] if isinstance(kind, str) else kind)}
-    if kind == "all":  # everything: what has no detector for hands or people is left out, not in the way
-        for st in ("hands", "people"):
-            steps[st]["missing"] = [m | {"optional": f"{LABELS[st]} left out meanwhile"} if m is DETECTOR[st][2] else m for m in steps[st]["missing"]]
+    if kind == "all":  # everything: a step that may be left out is not in the way when only its own files are missing
+        needed = {m["name"] for st, got in steps.items() if not BY_ID[st].optional_in_all for m in got["missing"]}
+        for st in (st for st in steps if BY_ID[st].optional_in_all):
+            steps[st]["missing"] = [m if m["name"] in needed or m.get("optional") else m | {"optional": f"{LABELS[st]} left out meanwhile"} for m in steps[st]["missing"]]
     missing, seen = [], set()
     for m in (m for c in steps.values() for m in c["missing"]):
         if m["name"] not in seen:
@@ -143,17 +109,7 @@ def build(src: dict, kind: str | list[str], image: str, size: tuple[int, int], o
     which = opts.get("profile") or "manual"
     for step in order:
         o = {**defaults(step, which), **{k: v for k, v in ((opts.get("steps") or {}).get(step) or {}).items() if v is not None}}
-        if step == "upscale":  # no sampling: the upscale model and a resize
-            img, size = pipeline.resize(g, img, size, float(o["scale"]), o.get("upscaler") or None)
-            continue
-        sampling = {**p.sampling, "denoise": float(o["denoise"])}
-        if step in DETAIL and not o.get("detector"):
-            continue  # no detector for it (everything, without the hands' or people's): left out
-        if step in DETAIL:
-            img = pipeline.face(g, p, img, sampling, o.get("add", ""), o["detector"], (nodes or {}).get("FaceDetailer"))
-        else:
-            img, size = pipeline.resize(g, img, size, float(o["scale"]), o.get("upscaler"))  # 1×: the pass alone, at the image's size
-            img = pipeline.img2img(g, p, img, sampling, o.get("add", ""))
+        img, size = BY_ID[step].apply(g, p, img, size, o, nodes)
     return g.keep(pipeline.save(g, img, _prefix(src))).api()
 
 
@@ -164,8 +120,7 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
         raise GenError(f"unknown enhancement {kind}")
     src = json.loads(row["graph_json"])
     prof = profile()
-    shown = lambda st: {"step": st, "label": LABELS[st], **prof["steps"][st],  # noqa: E731
-                        **({"scales": list(SCALES)} if st == "textures" else {"scales": list(prefs.UPSCALES)} if st == "upscale" else {})}
+    shown = lambda st: {"step": st, "label": LABELS[st], **prof["steps"][st], **BY_ID[st].shown()}  # noqa: E731
     out = {"kind": kind, "label": KINDS[kind], "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]),
            "size": [row["width"], row["height"]], "seed": comfymeta.parse_graph(src)["seed"],
            "steps": [shown(st) for st in STEPS[kind]],
@@ -184,17 +139,10 @@ def info(c, row, kind: str, client: comfy.Client) -> dict:
         for st in out["steps"]:
             st |= {k: v for k, v in have["steps"][st["step"]].items() if k != "missing"}
         if out["upscale"]:
-            out["upscale"]["upscalers"] = upscalers(client)
+            out["upscale"] |= {k: v for k, v in check_step(client, "upscale").items() if k != "missing"}
     except comfy.ComfyError as e:
         out["comfy"] = {"ok": False, "error": str(e), "starting": e.starting, "url": client.url}
     return out
-
-
-def _pick(choice: str | None, have: list[str], auto_first: bool = True) -> str | None:
-    """A file ComfyUI has: the one asked for, '' the first (the best), '-' none."""
-    if choice == "-":
-        return None
-    return choice if choice in have else (have[0] if have and auto_first else None)
 
 
 def how(kind: str | list[str], order: list[str], upscaled: bool) -> str:
@@ -224,22 +172,16 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         have["steps"]["upscale"] = check_step(client, "upscale")
     if blocking(have["missing"]):
         raise GenError("ComfyUI is missing " + ", ".join(m["name"] for m in blocking(have["missing"])) + ".")
-    order = [st for st in order if st not in DETAIL or have["steps"][st]["detectors"]]  # everything: without what has no detector
     prof = profile(which)
     steps = {st: {**prof["steps"][st], **{k: v for k, v in ((req.get("steps") or {}).get(st) or {}).items() if v is not None}} for st in order}
-    for st in DETAIL:
-        if st in steps:
-            f, dets = steps[st], have["steps"][st]["detectors"]
-            f["detector"] = f.get("detector") if f.get("detector") in dets else dets[0]
-    for st in ("textures", "upscale"):
-        if st in steps:
-            steps[st]["upscaler"] = _pick(steps[st].get("upscaler") or "", have["steps"][st]["upscalers"])
+    order = [st for st in order if BY_ID[st].choose(steps[st], have["steps"][st])]  # each step's files picked; everything: without what lacks its own
+    steps = {st: steps[st] for st in order}
     model = req.get("model") if req.get("model") is not None else prof["model"]
     # the sampling as the window has it (each field set, or none: each image's own); else the settings'
     sampling = {**prof["sampling"], **{k: v for k, v in (req.get("sampling") or {}).items() if k in OTHER_MODEL}}
     opts = {"seed": req.get("seed") if len(ids) == 1 else None, "steps": steps, "model": model or None, "profile": which,
             "loras": prof["loras"], "sampling": sampling}
-    nodes = {"FaceDetailer": client.node("FaceDetailer")} if any(st in DETAIL for st in steps) else None
+    nodes = {n: client.node(n) for st in steps for n in BY_ID[st].nodes} or None
     how_enhanced = how(kind, order, upscaled)
     out = {"sent": 0, "exists": 0, "queued": 0, "failed": 0, "reasons": [], "error": None, "items": []}
     reasons: Counter = Counter()
