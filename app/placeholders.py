@@ -56,13 +56,20 @@ def sync(c: sqlite3.Connection) -> bool:
     for row in c.execute(f"""SELECT q.* FROM queue q WHERE q.state IN {sql_in(ACTIVE)}
                              AND NOT EXISTS (SELECT 1 FROM images i WHERE i.sha256 = '{PREFIX}' || q.id)""").fetchall():
         added.setdefault(row["profile"], []).append(_insert(c, row))
+    # an image being generated dates from when its job started: by date it is the newest, ahead of what finished
+    # while it waited (a waiting one keeps the time it was queued)
+    began = c.execute(f"""SELECT i.id, i.profile, q.started_at FROM images i JOIN queue q ON '{PREFIX}' || q.id = i.sha256
+                          WHERE i.missing = {QUEUED} AND q.state = '{JOB.RUNNING}' AND q.started_at IS NOT NULL
+                          AND q.started_at IS NOT i.made_at""").fetchall()
+    for iid, _profile, at in began:
+        c.execute("UPDATE images SET made_at = ? WHERE id = ?", (at, iid))
     gone: dict[int, list[int]] = {}
     for r in c.execute(f"""SELECT i.id, i.profile, i.sha256 FROM images i WHERE i.missing = {QUEUED} AND NOT EXISTS (
                              SELECT 1 FROM queue q WHERE '{PREFIX}' || q.id = i.sha256
                              AND (q.state IN {sql_in(ACTIVE)} OR (q.state = '{JOB.DONE}' AND q.finished_at > ?)))""", (time.time() - ARRIVES_WITHIN,)).fetchall():
         _drop(c, r["id"], r["sha256"], r["profile"])
         gone.setdefault(r["profile"], []).append(r["id"])
-    if not added and not gone:
+    if not added and not gone and not began:
         return False
     c.commit()
     told = events.origin.set(None)  # the queue's doing, whoever's request ran this: every page reads its gallery again
@@ -71,6 +78,8 @@ def sync(c: sqlite3.Connection) -> bool:
             events.emit("image.queued", profile, ids=ids)
         for profile, ids in gone.items():
             events.emit("image.gone", profile, ids=ids, how="unqueued")
+        for iid, profile, _at in began:
+            events.emit("image.changed", profile, ids=[iid], what="made")
     finally:
         events.origin.reset(told)
     return True

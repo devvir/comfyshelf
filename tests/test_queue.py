@@ -338,6 +338,25 @@ def test_the_engine_down_changes_nothing(env):
     assert snap["total"] == 1 and not snap["paused"]
 
 
+def test_an_image_being_generated_is_the_newest_by_date(env):
+    """A job's image dates from when the job was queued while it waits, and from when the job started once it
+    runs: sorted by date, the one being generated comes before images that finished while it waited."""
+    from app import placeholders
+    c, fc, client = env
+    fc.run_seconds = 30  # the first job keeps running
+    a = jobqueue.add(c, graph(41))
+    b = jobqueue.add(c, graph(42))
+    c.execute("UPDATE queue SET created_at = created_at - 1000 WHERE id IN (?, ?)", (a, b))
+    c.execute("UPDATE images SET made_at = made_at - 1000 WHERE sha256 IN (?, ?)", (placeholders.sha_of(a), placeholders.sha_of(b)))
+    c.commit()
+    jobqueue.set_paused(c, False, client)  # the first is handed to the engine
+    jobqueue.tick(c, client)
+    made = lambda pid: c.execute("SELECT made_at FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()[0]  # noqa: E731
+    row = lambda pid: c.execute("SELECT state, started_at, created_at FROM queue WHERE id = ?", (pid,)).fetchone()  # noqa: E731
+    assert row(a)["state"] == "running" and made(a) == row(a)["started_at"] > row(a)["created_at"]
+    assert row(b)["state"] == "waiting" and made(b) == row(b)["created_at"]
+
+
 def test_a_job_s_own_values_are_its_queued_row_s(env):
     """What a job gives its image of its own (stars, how it was enhanced) is kept as the own values of its queued row,
     and nowhere else. What is a prompt's (a collection, plain tags) is not a job's to keep. None: taken off."""
