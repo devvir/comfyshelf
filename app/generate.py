@@ -13,7 +13,7 @@ import re
 import time
 import uuid
 
-from . import comfy, comfymeta, db, families, jobqueue, workflow, users
+from . import comfy, comfymeta, db, families, jobqueue, jobvalues, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
 from .anatomy import Anatomy
@@ -467,9 +467,10 @@ def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -
     sent, ids, batch = 0, [], uuid.uuid4().hex
     for row, job in (reversed(jobs) if front else jobs):
         takes = _takes(c, row, job["graph"])
-        pid = jobqueue.add(c, job["graph"], front=front, also=lambda pid, row=row, job=job, takes=takes: c.execute(
-            "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,'task',?,?,?)",
-            (pid, job["sig"], row["id"], job["seed"], time.time(), batch, json.dumps(takes) if takes else None, users.profile_id())))
+        pid = jobqueue.add(c, job["graph"], front=front, also=lambda pid, row=row, job=job: c.execute(
+            "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,'task',?,?)",
+            (pid, job["sig"], row["id"], job["seed"], time.time(), batch, users.profile_id())))
+        jobvalues.give(c, pid, users.profile_id(), takes)
         sent += 1
         ids.append(pid)
     jobqueue.tick(c, client)

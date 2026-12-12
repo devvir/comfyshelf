@@ -191,7 +191,11 @@ def run(body: RunIn):
     others = _others_files(job, defs)
     if others:
         raise HTTPException(422, "This workflow loads a file that is not in your space: " + ", ".join(others[:5]) + ". Upload the file again from the node.")
-    pid = jobqueue.add(db.connect(), job, workflow=body.workflow, front=body.front, labels=canvas.output_labels(body.workflow), after=body.after)
+    c = db.connect()
+    pid = jobqueue.add(c, job, workflow=body.workflow, front=body.front, after=body.after)
+    given = canvas.output_labels(body.workflow)  # its output node's values: its prompt's, and the job's own
+    if given:
+        creation.queued(c, pid, job, next(iter(given.values())), users.profile_id())
     jobqueue.tick(db.connect(), context.comfy_client)  # at once, when the engine is free
     return {"prompt_id": pid, "unused": unused}
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-import json
 import time
 
 from fastapi import APIRouter, HTTPException, Request
@@ -11,7 +10,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from ..attributes import creation
-from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, may, shelf, users
+from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, jobvalues, live, may, shelf, users
 
 from .. import schemas as S
 from ..states import ACTIVE, JOB, sql_in
@@ -157,7 +156,7 @@ def comfy_task(prompt_id: str):
         row = c.execute("SELECT * FROM queue WHERE id = ?", (prompt_id,)).fetchone()
         return {**live.summary(c, g), "positive": m["positive"], "negative": m["negative"], "denoise": m["denoise"],
                 "family_label": shelf.families.label(m["family"]), "state": row["state"] if row else None,
-                "stars": jobqueue.given(c, row).get("stars") if row else None, "image_id": jobqueue.image_of(c, row, g) if row else None}
+                "stars": jobvalues.of(c, prompt_id, row["profile"]).get("stars") if row else None, "image_id": jobqueue.image_of(c, row, g) if row else None}
     return _errors(run)
 
 
@@ -217,9 +216,7 @@ def gen_submit(body: GenIn):
                     creation.to_prompt(c, g, given, users.profile_id(), cleared=tuple(cleared))
                 if h:
                     done.add(h)
-                had = c.execute("SELECT labels FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()
-                got = {k: v for k, v in {**json.loads(had[0] if had and had[0] else "{}"), **keep}.items() if k not in cleared}
-                c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(got) if got else None, pid))
+                jobvalues.give(c, pid, users.profile_id(), {**dict.fromkeys(cleared), **keep})
             c.commit()
         return r
     return _errors(run)

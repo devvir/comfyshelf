@@ -338,19 +338,22 @@ def test_the_engine_down_changes_nothing(env):
     assert snap["total"] == 1 and not snap["paused"]
 
 
-def test_a_job_given_values_keeps_them_where_its_images_find_them(env):
-    """A canvas's job carries its output node's values in the job (its files carry them); given new ones, those
-    change there too, and in its submission. None: its own taken off."""
-    import json
+def test_a_job_s_own_values_are_its_queued_row_s(env):
+    """What a job gives its image of its own (stars, an image's tags) is kept as the own values of its queued row,
+    and nowhere else. What is a prompt's (a collection, plain tags) is not a job's to keep. None: taken off."""
+    from app import jobvalues, placeholders
+    from app.attributes import storage
     c, fc, client = env
-    pid = jobqueue.add(c, graph(7), labels={"9": {"collection": "people", "tags": ["a"]}})
-    row = lambda: c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone()  # noqa: E731
-    assert jobqueue.given(c, row()) == {"collection": "people", "tags": ["a"]}
-    assert jobqueue.give(c, [pid, "gone"], "collection", "outdoors/park") == 1
-    assert jobqueue.own_labels(row()) == {"collection": "outdoors/park", "tags": ["a"]}  # in the job: its files carry it
-    assert json.loads(c.execute("SELECT labels FROM submissions WHERE prompt_id = ?", (pid,)).fetchone()[0]) == {"collection": "outdoors/park", "tags": ["a"]}
-    jobqueue.give(c, [pid], "tags", None)
-    assert jobqueue.given(c, row()) == {"collection": "outdoors/park"}
+    pid = jobqueue.add(c, graph(7))
+    assert jobvalues.of(c, pid) == {}
+    assert jobvalues.give(c, pid, 0, {"stars": 4, "collection": "people", "tags": ["a"]})  # the row is made for a job just queued
+    assert jobvalues.of(c, pid) == {"stars": 4}
+    assert storage.image_values(c, "stars", 0, placeholders.sha_of(pid)) == [4]  # an image's own value like any other
+    assert jobvalues.give(c, pid, 0, {"tags": ["a", "enhanced-face"]})  # what was done to it: its own, with the rest of its tags
+    assert jobvalues.of_many(c, [pid, "gone"]) == {pid: {"stars": 4, "tags": ["a", "enhanced-face"]}, "gone": {}}
+    jobvalues.give(c, pid, 0, {"stars": None})
+    assert jobvalues.of(c, pid) == {"tags": ["a", "enhanced-face"]}
+    assert jobvalues.give(c, "gone", 0, {"stars": 2}) is False  # no such job waiting: nothing kept
 
 
 def test_cancelling_leaves_ended_jobs_as_they_ended_and_a_slow_page_is_told_to_read_again(env):
@@ -376,32 +379,41 @@ def test_cancelling_leaves_ended_jobs_as_they_ended_and_a_slow_page_is_told_to_r
     assert [q.get_nowait().name for _ in range(q.qsize())] == [events.RESYNC, "job.ended"]
 
 
-def test_a_running_canvas_job_changed_in_the_attributes_window_gives_its_image_the_new_value(env, tmp_path):
-    """The engine was handed the job with collection Alpha, so the file says Alpha. Changed to Beta while it ran, the
-    image arrives with Beta: the job as it is now wins over the file. A file no job of this space made keeps its own."""
+def test_a_job_s_files_say_what_it_has_when_it_is_handed_over(env):
+    """A canvas job queued with collection Alpha: its prompt's. Changed to Beta while it waits, the engine is handed
+    Beta for each output node (what the files say), and its image, arriving in its queued row, has its prompt's. A
+    file no job of this space made is filed by what it says, where its prompt has none."""
     import json
-    from app import attributes, comfymeta, labels, workflow
+    from app import attributes, comfymeta, jobvalues, labels, placeholders, workflow
     from app.attributes import creation, storage
     from tests.samples import graph as sample
     c = env[0]
     g = sample(seed=5)
     save = next(k for k, n in g.items() if n["class_type"] == "SaveImage")
-    pid = jobqueue.add(c, g, labels={save: {"collection": "Alpha"}})
-    row = c.execute("SELECT * FROM queue WHERE id=?", (pid,)).fetchone()
-    c.execute("UPDATE queue SET state='running', started_at=? WHERE id=?", (time.time(), pid)); c.commit()
+    pid = jobqueue.add(c, g)
+    creation.queued(c, pid, g, {"collection": "Alpha"}, 0)
+    jobvalues.give(c, pid, 0, {"stars": 3})
+    row = lambda: c.execute("SELECT * FROM queue WHERE id=?", (pid,)).fetchone()  # noqa: E731
+    h = comfymeta.parse_graph(json.loads(row()["graph"]))["prompt_hash"]
+    assert labels.prompt_collection(c, 0, h) == "Alpha" and jobvalues.of(c, pid) == {"stars": 3}
+    assert "comfyshelf" not in json.dumps(json.loads(row()["extra"] or "{}"))  # nothing of it kept in the job
     a = attributes.get("collection")
-    a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": [pid]}, "Beta", False)  # as PUT /api/attributes/collection/values does:
-    jobqueue.give(c, [pid], "collection", None)                                      # the prompt gets Beta, the job none of its own
-    h = comfymeta.parse_graph(json.loads(row["graph"]))["prompt_hash"]
-    sig = workflow.signature(json.loads(row["graph"]))
-    f = tmp_path / f"cs-{jobqueue.mark(save)}_00001_.png"  # the file as the engine names it, carrying what it was handed (Alpha)
-    found, now = labels.given_now(c, f, sig, 0)
-    assert found and not (now or {}).get("collection")  # the job gives no collection of its own now
-    creation.arrived(c, "sha-9", h, sig, 0, now)
+    a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": [pid]}, "Beta", False)  # as PUT /api/attributes/collection/values does
+    assert jobqueue._handed(c, row())["extra_pnginfo"]["comfyshelf"] == {"labels": {jobqueue.mark(save): {"collection": "Beta"}}}  # a rating is its user's: not said by the file
+    sig = workflow.signature(json.loads(row()["graph"]))
+    iid = placeholders.arrived(c, sig, 0, {"sha256": "sha-9", "missing": 0, "path": "x/cs-9_00001_.png"})
     c.commit()
-    assert storage.image_values(c, "collection", 0, "sha-9") in (None, [])  # nothing of its own: it has its prompt's
+    assert iid is not None  # ours: the queued row became the image
+    assert storage.image_values(c, "stars", 0, "sha-9") == [3] and storage.image_values(c, "collection", 0, "sha-9") in (None, [])
     assert labels.prompt_collection(c, 0, h) == "Beta"
-    assert labels.given_now(c, f, "another-signature", 0) == (False, None)  # not a job of ours: the file says
+    assert placeholders.arrived(c, "another-signature", 0, {"sha256": "sha-x"}) is None  # not a job of ours: the file says
+    c.execute("INSERT OR IGNORE INTO prompts (profile, hash, text) VALUES (0, 'ph-new', 'x')")
+    creation.arrived(c, "sha-x", "ph-new", 0, {"collection": "Gamma", "tags": ["t", "enhanced-face"]})
+    creation.arrived(c, "sha-y", h, 0, {"collection": "Gamma"})
+    c.commit()
+    assert labels.prompt_collection(c, 0, "ph-new") == "Gamma" and storage.prompt_values(c, "tags", 0, "ph-new") == ["t"]
+    assert storage.image_values(c, "tags", 0, "sha-x") == ["t", "enhanced-face"]
+    assert labels.prompt_collection(c, 0, h) == "Beta"  # a prompt that has one keeps it
 
 
 def test_a_job_the_engine_took_while_the_answer_was_lost_is_not_sent_again(env, monkeypatch):

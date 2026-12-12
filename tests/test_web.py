@@ -347,7 +347,8 @@ def _prompt_of(pid):
 
 def _carried(pids):
     """What queued jobs carry of their own (nothing set on the prompt: that is the prompt's)."""
-    return [json.loads(db.connect().execute("SELECT labels FROM submissions WHERE prompt_id = ?", (p,)).fetchone()[0] or "null") for p in pids]
+    from app import jobvalues
+    return [jobvalues.of(db.connect(), p) or None for p in pids]
 
 
 def _inherit(c, two):
@@ -418,11 +419,6 @@ def _follow(c, fc, iid):
         assert c.get(f"/api/images/{iid}").json()["collection"] == "mine/own"  # and its images
         assert c.put("/api/prompt-categories", json={"old": "mine", "new": "yours"}).status_code < 300
         assert {pid, mine} <= found("yours/own")
-        # a job queued before this rule carries its own: the upgrade drops it (the prompt has one), keeping what was done to an image
-        k = db.connect()
-        k.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps({"collection": "follow/old", "tags": ["enhanced-face", "x"], "stars": 3}), pid)); k.commit()
-        db._m27_attributes_on_the_prompt(k); k.commit()
-        assert _carried([pid]) == [{"tags": ["enhanced-face", "x"], "stars": 3}] and _prompt_of(pid)[0] == "yours/own"
         assert pid in found("yours/own")
     finally:
         fc.paused = False
@@ -473,7 +469,8 @@ def _enhance(c, fc, it):
     own = db.connect().execute("SELECT sampler FROM images WHERE id = ?", (shown["ids"][5],)).fetchone()[0]
     assert (fd["steps"], fd["cfg"], fd["sampler_name"]) == (6, 1, own) and "segm_detector_opt" in fd
     assert any(n["class_type"] == "ImageScale" for n in g.values())
-    given = json.loads(db.connect().execute("SELECT labels FROM submissions WHERE prompt_id = ?", (r["items"][-1]["prompt_id"],)).fetchone()[0])
+    from app import jobvalues
+    given = jobvalues.of(db.connect(), r["items"][-1]["prompt_id"])
     assert given["tags"][-1] == "enhanced-people-upscaled", given
     # hands: this engine has no detector for them. Asked for alone, that is said; in Everything they are left out
     assert c.post("/api/enhance", json={"image_ids": [shown["ids"][6]], "kind": "hands"}).status_code == 400
@@ -821,23 +818,19 @@ def test_every_route_answers_as_declared():
             ok(label(c, jobs=[pids[0]], collection="contract"))
             ok(label(c, jobs=[pids[1]], collection="night", tags=["dark"]))  # a job: its prompt's, recorded now
             # the Attributes window on jobs: a value set on the prompt goes to the jobs' prompts (no override from the queue)
-            from app import labels as labels_mod, workflow as wfm
-            jobqueue.give(db.connect(), [pids[2]], "collection", "carried/own")  # as New task gives one: dropped when the prompt is set
-            assert next(j for j in ok(c.get("/api/queue"))["pending"] if j["id"] == pids[2])["prompt_alias"] == "carried/own"
+            from app import labels as labels_mod
             ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[2]], "value": "outdoors/market"}))
             ok(c.put("/api/attributes/tags/values", json={"jobs": [pids[2]], "value": ["busy", "sunny"]}))
             shared = lambda ids: ok(c.post("/api/attributes/jobs/values", json={"ids": ids}))  # noqa: E731
             got = shared(pids)  # one prompt: all of them named
             assert got["n"] == 3 and got["attrs"]["collection"] == {"value": "outdoors/market", "mixed": False} and got["attrs"]["tags"]["value"] == ["busy", "sunny"]
-            jobqueue.give(db.connect(), [pids[0]], "collection", "solo")
-            assert shared(pids)["attrs"]["collection"] == {"value": None, "mixed": True}
             assert shared(pids + [f"gone-{i:04}-{'x' * 30}" for i in range(3000)])["n"] == 3  # any number of ids: in the body
             ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[0]], "value": "outdoors/market"}))
             assert next(j for j in ok(c.get("/api/queue"))["pending"] if j["id"] == pids[2])["prompt_alias"] == "outdoors/market"
             h = comfymeta_hash(graph(3))
             assert labels_mod.prompt_collection(db.connect(), 0, h) == "outdoors/market"
-            sub = db.connect().execute("SELECT labels, gen_sig FROM submissions WHERE prompt_id = ?", (pids[2],)).fetchone()
-            assert not json.loads(sub[0] or "{}") and sub[1] == wfm.signature(graph(3))  # nothing of its own left
+            from app import jobvalues
+            assert jobvalues.of(db.connect(), pids[2]) == {}  # nothing of its own: they are its prompt's
             assert ok(c.post("/api/attributes/prompts/values", json={"ids": [h]}))["attrs"]["collection"] == {"value": "outdoors/market", "mixed": False}
             assert ok(c.get(f"/api/queue/{pids[0]}/workflow/x.json"))
             ok(c.get(f"/api/comfy/task/{pids[0]}"))
@@ -985,11 +978,11 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     n["inputs"]["string_a"] = "a prompt nobody has seen, " + n["inputs"]["string_a"]
             h = comfymeta.parse_graph(job)["prompt_hash"]
             from app.attributes import creation
-            creation.queued(db.connect(), job, {"collection": "canvas/new", "tags": ["fresh"]}, users_mod.ROOT_PROFILE)
+            creation.queued(db.connect(), "no-job", job, {"collection": "canvas/new", "tags": ["fresh"]}, users_mod.ROOT_PROFILE)
             from app.attributes import storage
             assert labels_mod.prompt_collection(db.connect(), users_mod.ROOT_PROFILE, h) == "canvas/new"
             assert storage.prompt_values(db.connect(), "tags", users_mod.ROOT_PROFILE, h) == ["fresh"]
-            creation.queued(db.connect(), job, {"collection": "elsewhere", "tags": None}, users_mod.ROOT_PROFILE)  # chosen again: the prompt's
+            creation.queued(db.connect(), "no-job", job, {"collection": "elsewhere", "tags": None}, users_mod.ROOT_PROFILE)  # chosen again: the prompt's
             assert labels_mod.prompt_collection(db.connect(), users_mod.ROOT_PROFILE, h) == "elsewhere"
             db.connect().execute("DELETE FROM prompts WHERE hash = ?", (h,))
             db.connect().execute("DELETE FROM attribute_values WHERE kind = 'prompt' AND target = ?", (h,)); db.connect().commit()

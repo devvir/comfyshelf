@@ -283,11 +283,11 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
         except comfy.ComfyError as e:
             out["error"] = str(e)
             break
-        sub = (workflow.signature(graph), r["id"], None, time.time(), "inspect", batch, None, P)
+        sub = (workflow.signature(graph), r["id"], None, time.time(), "inspect", batch, P)
         job = (r["sha256"], P, json.dumps(outs), rule)
 
         def also(pid, sub=sub, job=job):
-            c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, labels, profile) VALUES (?,?,?,?,?,?,?,?,?)", (pid, *sub))
+            c.execute("INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub))
             c.execute("INSERT OR REPLACE INTO inspect_jobs (prompt_id, sha256, profile, checkers, rule) VALUES (?,?,?,?,?)", (pid, *job))
         jobqueue.add(c, graph, front=front, also=also)
         out["sent"] += 1

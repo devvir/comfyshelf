@@ -226,25 +226,27 @@ def test_wrong_passwords_from_one_device_do_not_lock_the_owner_out(world):
 
 
 def test_a_new_image_takes_the_values_of_its_own_space_s_job_only(world):
-    """Two spaces send the same graph: each image gets what its own space's job gave, never the other's."""
-    import json
-    import time
-    from app.attributes import creation
+    """Two spaces queue the same graph, each job with stars of its own: a file arriving in one space becomes that
+    space's queued row, with that job's stars, never the other's."""
+    from app import placeholders
+    from app.attributes import storage
     c = db.connect()
     a = c.execute("SELECT id FROM profiles WHERE slug = ':alice:'").fetchone()[0]
     b = c.execute("SELECT id FROM profiles WHERE slug = ':bob:'").fetchone()[0]
     sig = "s" * 64
-    for pid, profile, coll in (("ja", a, "A-private"), ("jb", b, "B-secret")):  # bob's is the newer
-        c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind, labels, profile) VALUES (?, ?, ?, 'task', ?, ?)",
-                  (pid, sig, time.time(), json.dumps({"collection": coll}), profile))
-        c.execute("INSERT OR IGNORE INTO prompts (profile, hash, text) VALUES (?, 'ph-shared', 'x')", (profile,))
-    creation.arrived(c, "sha-a", "ph-shared", sig, a)
+    for pid, profile, stars in (("ja", a, 2), ("jb", b, 5)):
+        c.execute("INSERT INTO images (sha256, size, mtime_ns, path, missing, gen_sig, profile) VALUES (?, 0, 0, ?, ?, ?, ?)",
+                  (placeholders.sha_of(pid), f"job:{pid}", placeholders.QUEUED, sig, profile))
+        storage.put(c, "stars", profile, "image", [placeholders.sha_of(pid)], [stars])
+    iid = placeholders.arrived(c, sig, a, {"sha256": "sha-a", "missing": 0, "path": "alice/x.png"})
     c.commit()
-    got = {(r[0], r[1]) for r in c.execute("SELECT profile, value FROM attribute_values WHERE attr = 'collection' AND target = 'ph-shared'")}
-    assert got == {(a, "A-private")}, got
-    c.execute("DELETE FROM submissions WHERE gen_sig = ?", (sig,))
-    c.execute("DELETE FROM attribute_values WHERE target = 'ph-shared'")
-    c.commit()
+    try:
+        assert iid is not None and storage.image_values(c, "stars", a, "sha-a") == [2]
+        assert storage.image_values(c, "stars", b, placeholders.sha_of("jb")) == [5]  # bob's job keeps its own
+    finally:
+        c.execute("DELETE FROM images WHERE sha256 IN ('sha-a', ?, ?)", (placeholders.sha_of("ja"), placeholders.sha_of("jb")))
+        c.execute("DELETE FROM attribute_values WHERE target IN ('sha-a', ?, ?)", (placeholders.sha_of("ja"), placeholders.sha_of("jb")))
+        c.commit()
 
 
 def test_only_the_engines_page_reads_across(world):

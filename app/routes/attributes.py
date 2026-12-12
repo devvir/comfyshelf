@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .. import attributes, comfymeta, db, events, jobqueue, may, users
+from .. import attributes, comfymeta, db, events, jobvalues, may, users
 from .. import schemas as S
 from ..attributes import DefinitionError, defined, installed, storage
 from .queue import _own as _jobs_here  # the job ids of the request's space (root: all)
@@ -75,9 +75,8 @@ class ValuesIn(BaseModel):
 @router.put("/api/attributes/{id}/values", response_model=S.Ok, dependencies=[may.adds])
 def set_values(id: str, body: ValuesIn):
     """An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the
-    prompt is given to the jobs' prompts, and a value a job carried of its own is dropped: what is set is what its
-    images get, and nothing in the queue overrides a prompt. Any other attribute goes with the job to its images
-    (jobqueue.give; an empty value: none)."""
+    prompt is given to the jobs' prompts: nothing in the queue overrides a prompt. Any other attribute is the job's
+    own, and its image's when it arrives (jobvalues.py; an empty value: none)."""
     a = attributes.get(id)
     if not a or not a.hooks.set:
         raise HTTPException(404, "That attribute cannot be set.")
@@ -89,13 +88,14 @@ def set_values(id: str, body: ValuesIn):
     jobs = _jobs_here(body.jobs, change=True) if body.jobs else []
     if jobs and a.on_prompt:
         a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": jobs}, body.value, False)
-        jobqueue.give(c, jobs, a.id, None)
     elif jobs:
         try:
             vals = attributes.clean_value(a, body.value)
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
-        jobqueue.give(c, jobs, a.id, (vals if a.many else vals[0]) if vals else None)
+        for row in c.execute(f"SELECT id, profile FROM queue WHERE id IN ({','.join('?' * len(jobs))})", jobs).fetchall():
+            jobvalues.give(c, row["id"], row["profile"], {a.id: (vals if a.many else vals[0]) if vals else None})
+        c.commit()
     if body.prompts or body.images:
         a.hooks.set(a, c, {"prompts": body.prompts, "images": body.images, "jobs": []}, body.value, body.inherit)
         c.commit()
@@ -145,9 +145,9 @@ def _job_values(c, rows: list, attrs: list) -> list[tuple[Any, str | None, dict,
     hash, the values, what it carries of its own). Each prompt looked up once."""
     hashes: dict[str, str | None] = {}
     by_prompt: dict[tuple, Any] = {}
-    out = []
+    out, owns = [], jobvalues.of_many(c, [r["id"] for r in rows])
     for row in rows:
-        own = jobqueue.given(c, row)
+        own = owns[row["id"]]
         g = row["graph"]
         if g not in hashes:
             try:

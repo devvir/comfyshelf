@@ -123,7 +123,6 @@ CREATE TABLE IF NOT EXISTS submissions (   -- jobs sent to ComfyUI
   error      TEXT,
   kind       TEXT,                         -- what sent it: task | enhance | auto
   batch      TEXT,                         -- the submit it was part of
-  labels     TEXT,                         -- {"collection", "tags"} its images get (theirs, over the prompt's)
   profile    INTEGER NOT NULL DEFAULT 0    -- the space it was sent from: its images are found among that space's only
 );
 CREATE TABLE IF NOT EXISTS auto (   -- automatic enhancement: what was decided for each new image (see auto.py)
@@ -160,7 +159,7 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);
 CREATE INDEX IF NOT EXISTS ix_sub_status ON submissions(status);
-CREATE INDEX IF NOT EXISTS ix_sub_prompt ON submissions(prompt_id);  -- a job's: what it gives its images (jobqueue.given)
+CREATE INDEX IF NOT EXISTS ix_sub_prompt ON submissions(prompt_id);  -- a job's submission, by the job's id
 CREATE INDEX IF NOT EXISTS ix_sub_batch ON submissions(batch);
 
 CREATE TABLE IF NOT EXISTS moves (
@@ -675,12 +674,40 @@ def _m29_counts_leftovers(c: sqlite3.Connection) -> None:
         c.execute("DROP TABLE counts")
 
 
+def _m30_job_values_on_the_queued_row(c: sqlite3.Connection) -> None:
+    """What a job gives its image of its own (stars, tags saying what was done to it, an attribute set on images)
+    was kept in its submission. A job waiting or running keeps them as the own values of its queued row now
+    (jobvalues.py), like any image's. The submission's column goes."""
+    import time as _t
+    if "labels" not in {r[1] for r in c.execute("PRAGMA table_info(submissions)")}:
+        return
+    rows = c.execute("""SELECT s.prompt_id, s.labels, q.profile FROM submissions s JOIN queue q ON q.id = s.prompt_id
+                        WHERE q.state IN ('waiting', 'running') AND s.labels IS NOT NULL ORDER BY s.id""").fetchall()
+    for pid, given, profile in rows:
+        try:
+            got = json.loads(given)
+        except ValueError:
+            continue
+        if not isinstance(got, dict):
+            continue
+        for attr, v in got.items():
+            vals = v if isinstance(v, list) else [v]
+            if attr == "collection" or (attr == "tags" and not any(str(t).startswith("enhanced-") for t in vals)):
+                continue  # the prompt's (migration 27 gave them to it)
+            c.execute("DELETE FROM attribute_values WHERE profile = ? AND attr = ? AND kind = 'image' AND target = ?", (profile, attr, "job-" + pid))
+            for x in vals:
+                if isinstance(x, (str, int, float)) and x != "":
+                    c.execute("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (?, ?, 'image', ?, ?, ?)",
+                              (profile, attr, "job-" + pid, x, _t.time()))
+    c.execute("ALTER TABLE submissions DROP COLUMN labels")
+
+
 MIGRATIONS = [_m1_before_versions, _m2_pref_paths, _m3_labels, _m4_queue, _m5_trash, _m6_profiles, _m7_labels_per_space, _m8_downloads, _m9_model_info,
               _m10_attribute_values, _m11_stars_per_space, _m12_attribute_defs,
               _m13_collections, _m14_attribute_off, _m15_notifications,
               _m16_submission_jobs, _m17_engine_files, _m18_signed_out, _m19_indexes, _m20_names_per_user, _m21_one_job_state, _m22_whose_job, _m23_captions_on_cards, _m24_indexes,
               _m25_inspections, _m26_jobs_follow_their_prompt, _m27_attributes_on_the_prompt, _m28_prompts_take_their_source,
-              _m29_counts_leftovers]
+              _m29_counts_leftovers, _m30_job_values_on_the_queued_row]
 
 
 def _no_id_reuse(c: sqlite3.Connection) -> None:

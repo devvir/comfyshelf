@@ -138,14 +138,15 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             vals = db.meta_values(meta)
             vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=sp, missing=IMG.PRESENT, width=w, height=h,
                         made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=space(p))
-            iid = placeholders.arrived(c, sig, vals["profile"], vals)  # its job's queued row, which becomes it
-            if iid is None:
+            iid = placeholders.arrived(c, sig, vals["profile"], vals)  # its job's queued row, which becomes it, values and all
+            ours = iid is not None
+            if not ours:
                 cols = ",".join(vals)
                 iid = c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values())).lastrowid
             told.add("image.arrived", vals["profile"], id=iid, sha=sha, prompt_hash=vals.get("prompt_hash"), gen_sig=sig)
             db.remember_prompt(c, meta, vals["profile"])
-            found, now_given = labels.given_now(c, p, sig, vals["profile"])  # the job as it is now, else the file
-            creation.arrived(c, sha, vals.get("prompt_hash"), sig, vals["profile"], now_given if found else labels.sent_with(p))
+            if not ours:  # no job here made it: the file says what it was made to have
+                creation.arrived(c, sha, vals.get("prompt_hash"), vals["profile"], labels.sent_with(p))
             creation.computed(c, sha, vals.get("prompt_hash"), vals["profile"], {**vals, "meta": meta})
             stats["new"] += 1
             if err:

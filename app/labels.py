@@ -10,11 +10,10 @@ from __future__ import annotations
 
 import json
 import re
-import time
 import sqlite3
 
 from .attributes import storage
-from .states import ACTIVE, IMG, JOB, sql_in
+from .states import IMG
 
 DEFAULT = "default"
 _BAD = re.compile(r'[\\:*?"<>|\x00-\x1f]')
@@ -86,41 +85,13 @@ def name_prompts(c: sqlite3.Connection, profile: int, hashes: list[str], name: s
     return len(known)
 
 
-def _waiting_jobs(c: sqlite3.Connection, profile: int) -> list[tuple[str, dict]]:
-    """Jobs waiting to run (or running) that carry a collection of their own: (id, what they carry)."""
-    import json
-    out = []
-    for pid, given in c.execute(f"""SELECT s.prompt_id, s.labels FROM submissions s JOIN queue q ON q.id = s.prompt_id
-                                   WHERE q.state IN {sql_in(ACTIVE)} AND s.profile = ? AND s.labels LIKE '%"collection"%'""", (profile,)).fetchall():
-        try:
-            got = json.loads(given)
-        except ValueError:
-            continue
-        if isinstance(got, dict) and got.get("collection"):
-            out.append((pid, got))
-    return out
-
-
-def queued_collections(c: sqlite3.Connection, profile: int) -> set[str]:
-    """The collections jobs waiting to run carry of their own."""
-    return {got["collection"] for _, got in _waiting_jobs(c, profile)}
-
-
 def rename_prompts(c: sqlite3.Connection, profile: int, old: str, new: str | None) -> None:
-    """Every prompt of a space named old is named new (None: no name), and so is every job waiting to run that
-    carries that collection of its own (New task's, the Attributes window's): its images arrive named new."""
+    """Every prompt of a space named old is named new (None: no name). Jobs waiting to run follow: a job's collection
+    is its prompt's."""
     if new:
         c.execute("UPDATE attribute_values SET value = ? WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value = ?", (new, profile, old))
     else:
         c.execute("DELETE FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value = ?", (profile, old))
-    import json
-    for pid, got in _waiting_jobs(c, profile):
-        if got.get("collection") == old:
-            if new:
-                got["collection"] = new
-            else:
-                del got["collection"]
-            c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(got) if got else None, pid))
 
 
 def _space(profile: int | None) -> int:
@@ -156,28 +127,6 @@ def set_images(c: sqlite3.Connection, shas: list[str], collection=..., tags=...,
         storage.drop_own(c, "tags", P, shas)
 
 
-def given_now(c, path, sig: str | None, profile: int) -> tuple[bool, dict | None]:
-    """The collection and tags the canvas's output node gives an arriving file as its job says now: a change made in
-    the Attributes window while the job ran is in the job, not in the file, which has what the engine was handed.
-    (found, what): found False when no job of this space made the file (one from elsewhere): the file then says."""
-    if not sig:
-        return False, None
-    from . import jobqueue, workflow
-    name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
-    m = re.match(r"cs-(.+)_\d+_\.", name)
-    for row in c.execute(f"""SELECT graph, extra FROM queue WHERE profile = ? AND (state = '{JOB.RUNNING}' OR (state = '{JOB.DONE}' AND finished_at > ?))
-                            ORDER BY started_at DESC LIMIT 50""", (profile, time.time() - 3600)):
-        try:
-            if workflow.signature(json.loads(row["graph"])) != sig:
-                continue
-            by_node = ((json.loads(row["extra"] or "{}").get("extra_pnginfo") or {}).get("comfyshelf") or {}).get("labels")
-        except (ValueError, TypeError, AttributeError):
-            continue
-        want = by_node.get(m.group(1)) if m and isinstance(by_node, dict) else jobqueue.own_labels(row)
-        return True, (want if isinstance(want, dict) and any(want.values()) else None)
-    return False, None
-
-
 def sent_with(path) -> dict | None:
     """The collection and tags an image file was made to have: those of the canvas's output node that saved it
     (jobqueue.add puts them in the file; its name says which node). None when it carries none."""
@@ -194,17 +143,12 @@ def sent_with(path) -> dict | None:
     return want if isinstance(want, dict) and any(want.values()) else None
 
 
-def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0, want: dict | None = None) -> None:
-    """A new image of a job sent with a collection or tags (by its job; the canvas's, given as want). They are its
-    prompt's: given to it where it has none, never set over it (the prompt is the one place they live). The image
-    keeps as its own only what was done to it (tags such as enhanced-face, with the rest of its tags), and all of
-    them when it has no prompt we know."""
+def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: int, want: dict) -> None:
+    """A new image whose file says it was made with a collection or tags (want). They are its prompt's: given to it
+    where it has none, never set over it (the prompt is the one place they live). The image keeps as its own only
+    what was done to it (tags such as enhanced-face, with the rest of its tags), and all of them when it has no
+    prompt we know."""
     from .attributes.creation import DONE_TO, done_to
-    if want is None:
-        row = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND profile = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig, profile)).fetchone() if sig else None
-        if not row:
-            return
-        want = json.loads(row[0])
     p = c.execute("SELECT 1 FROM prompts WHERE profile = ? AND hash = ?", (profile, prompt_hash)).fetchone() if prompt_hash else None
     coll, tags = want.get("collection"), want.get("tags")
     if p is None:

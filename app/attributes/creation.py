@@ -59,46 +59,48 @@ def _as_list(v) -> list:
     return v if isinstance(v, list) else [v]
 
 
-def queued(c: sqlite3.Connection, graph: dict, want: dict | None, profile: int) -> None:
+def queued(c: sqlite3.Connection, pid: str, graph: dict, want: dict | None, profile: int) -> None:
     """A job queued with values (the canvas's output node): those set on the prompt are its prompt's now, so the
-    queue, the gallery and the images all show them at once."""
+    queue, the gallery and the images all show them at once; the rest are the job's own (jobvalues.py)."""
+    from .. import jobvalues
     want = clean(want)
     if want:
-        to_prompt(c, graph, want, profile)
+        jobvalues.give(c, pid, profile, to_prompt(c, graph, want, profile))
         c.commit()
 
 
-def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, sig: str | None, profile: int = 0, want: dict | None = None) -> None:
-    """A new image of a job sent with values (the New task's, by its job; the canvas's, given as want)."""
+def arrived(c: sqlite3.Connection, sha: str, prompt_hash: str | None, profile: int, said: dict | None) -> None:
+    """A new file no job of this space made (one of ours becomes its queued row, with its values: placeholders.py),
+    with what the file says it was made to have (labels.sent_with). Its prompt's where the prompt has none; its own
+    what belongs to an image alone."""
     from .. import labels
-    sub = c.execute("SELECT labels FROM submissions WHERE gen_sig = ? AND profile = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (sig, profile)).fetchone() if sig else None
-    try:
-        sent = json.loads(sub[0]) if sub else {}
-    except ValueError:
-        sent = {}
-    _rated(c, sha, profile, (want or {}).get("stars") or sent.get("stars"))
-    if want is None:
-        if not sent:
-            return
-        want = sent
-    want = clean(want)
+    want = clean(said)
     if not want:
         return
     if any(want.get(k) for k in CORE):
-        labels.arrived(c, sha, prompt_hash, sig, profile, {k: want.get(k) for k in CORE})
+        labels.arrived(c, sha, prompt_hash, profile, {k: want.get(k) for k in CORE})
     for a, v in _others(want):
         vals = _as_list(v)
         if a.on_prompt and prompt_hash:
             if not storage.prompt_values(c, a.id, profile, prompt_hash):
                 storage.put(c, a.id, profile, "prompt", [prompt_hash], vals)
-            continue  # the prompt's: what the job carried does not override it
+            continue  # the prompt's: what the file says does not override it
         storage.put(c, a.id, profile, "image", [sha], vals)
 
 
-def _rated(c: sqlite3.Connection, sha: str, profile: int, stars) -> None:
-    """Stars given to a job while its image was being made: the image's, as it arrives."""
-    if isinstance(stars, int) and 1 <= stars <= 5:
-        storage.put(c, "stars", profile, "image", [sha], [stars])
+def in_file(c: sqlite3.Connection, row) -> dict[str, dict]:
+    """What a job's files say they were made to have, by the output node that saves each (as its file names say,
+    jobqueue.mark): the job's values as they are when it is handed to the engine. A file taken elsewhere (another
+    ComfyShelf, or this one after its job is forgotten) is filed by them. {} when the job has none."""
+    from .. import jobqueue
+    try:
+        graph = json.loads(row["graph"])
+    except (ValueError, TypeError):
+        return {}
+    has = of_job(c, row["id"], row["profile"])
+    if not has:
+        return {}
+    return {jobqueue.mark(k): has for k, n in graph.items() if isinstance(n, dict) and "filename_prefix" in (n.get("inputs") or {})}
 
 
 def of_image(c: sqlite3.Connection, iid: int, profile: int) -> dict:
@@ -115,9 +117,9 @@ def of_image(c: sqlite3.Connection, iid: int, profile: int) -> dict:
 
 
 def of_job(c: sqlite3.Connection, prompt_id: str, profile: int) -> dict:
-    """A queued job's values of the attributes given at creation: its prompt's, under what the job gives its images
-    (jobqueue.given); a default left out."""
-    from .. import comfymeta, jobqueue
+    """A queued job's values of the attributes given at creation: its prompt's, and what the job gives its image of
+    its own (jobvalues.py); a default left out."""
+    from .. import comfymeta, jobqueue, jobvalues
     row = c.execute("SELECT * FROM queue WHERE id = ? AND profile = ?", (prompt_id, profile)).fetchone()
     if row is None:
         return {}
@@ -131,7 +133,7 @@ def of_job(c: sqlite3.Connection, prompt_id: str, profile: int) -> dict:
         v = vals if a.many else (vals[0] if vals else None)
         if v not in (None, "", []) and v != a.options.get("default"):
             out[a.id] = v
-    return clean({**out, **jobqueue.given(c, row)})
+    return clean({**out, **jobvalues.of(c, prompt_id, profile)})
 
 
 def inherited(c: sqlite3.Connection, row: dict, profile: int) -> dict:

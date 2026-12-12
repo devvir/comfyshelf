@@ -53,7 +53,7 @@ def finished(c, limit: int = 100, mine: int | None = None) -> list[dict]:
         s = _what(c, r["id"])
         secs = r["finished_at"] - r["started_at"] if r["started_at"] and r["finished_at"] and r["state"] == JOB.DONE else None
         out.append({"id": r["id"], "status": "done" if r["state"] == JOB.DONE else "error", "error": r["error"], "seconds": secs,
-                    "finished": r["finished_at"], **{k: v for k, v in s.items() if k not in ("key", "sig")}, "_own": _own(r)})
+                    "finished": r["finished_at"], **{k: v for k, v in s.items() if k not in ("key", "sig")}})
     return out
 
 
@@ -102,13 +102,6 @@ class Estimator:
 
 
 # ---------------------------------------------------------------- the queue
-def _own(r, given: dict[str, dict] | None = None) -> dict:
-    """A job with its own collection (the canvas's output node, New task, the Attributes window): that names it, over
-    its prompt's. given: what the jobs listed give, read for all of them at once."""
-    own = given[r["id"]] if given is not None and r["id"] in given else jobqueue.given(db.connect(), r)
-    return {"prompt_alias": own["collection"]} if own.get("collection") else {}
-
-
 def _public(s: dict, names: tuple[dict, dict]) -> dict:
     return live.named({k: v for k, v in s.items() if k not in ("key", "sig")}, *names) | {"steps": s.get("steps")}
 
@@ -184,7 +177,6 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     P, root = users.profile_id(), (w.root if w else True)
     spaces = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM profiles")}
     mine = lambda r: root or r["profile"] == P
-    given = jobqueue.given_many(c, [r for r in ([run_row] if run_row else []) + pending if mine(r)])
 
     def job(r, state):
         s = _what(c, r["id"])
@@ -192,7 +184,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
                 "estimate": est.seconds(s["key"]), "space": spaces.get(r["profile"])}
         if not mine(r):  # another space's job: its place in line, and nothing that names it
             return base | {"id": "other", "other": True}
-        return base | _public(s, nm) | _own(r, given)
+        return base | _public(s, nm)
 
     run = None
     if run_row:
@@ -248,7 +240,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     return {"running": run, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
             "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
             "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
-            "finished": [_public({k: v for k, v in f.items() if k != "_own"}, nm) | f["_own"] for f in finished(c, mine=None if root else P)], "done_at": clock if (run or jobs) and only is None else None,
+            "finished": [_public(f, nm) for f in finished(c, mine=None if root else P)], "done_at": clock if (run or jobs) and only is None else None,
             "unknown": unknown + bool(run and run["left"] is None), "now": now, "paused": jobqueue.paused(c) if only is None else False}  # pausing is root's, and root's to know
 
 

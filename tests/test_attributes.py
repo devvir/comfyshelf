@@ -49,6 +49,7 @@ def test_tags_move_to_attribute_values(tmp_path):
     c = sqlite3.connect(tmp_path / "old.sqlite")
     c.row_factory = sqlite3.Row
     c.executescript(db.SCHEMA)
+    c.execute("ALTER TABLE submissions ADD COLUMN labels TEXT")  # as a database of that version had it
     c.execute("DROP TABLE attribute_values")
     c.execute("INSERT INTO prompts (profile, hash, tags) VALUES (0, 'p1', '[\"sunny\", \"Park\"]'), (2, 'p2', '[]')")
     c.execute("INSERT INTO image_labels (profile, sha256, collection, tags) VALUES (0, 's1', NULL, '[\"mine\"]'), (0, 's2', 'here', '[]'), (0, 's3', NULL, NULL)")
@@ -71,6 +72,7 @@ def test_stars_move_to_each_space_with_the_image(tmp_path):
     c = sqlite3.connect(tmp_path / "old.sqlite")
     c.row_factory = sqlite3.Row
     c.executescript(db.SCHEMA)
+    c.execute("ALTER TABLE submissions ADD COLUMN labels TEXT")  # as a database of that version had it
     for i, (sha, profile) in enumerate((("a", 0), ("a", 3), ("b", 3))):
         c.execute("INSERT INTO images (sha256, size, mtime_ns, path, profile) VALUES (?, 0, 0, ?, ?)", (sha, f"/{i}.png", profile))
     c.execute("INSERT INTO ratings (sha256, stars, at) VALUES ('a', 4, 1), ('b', 2, 1), ('gone', 5, 1)")
@@ -90,6 +92,7 @@ def test_collections_move_to_attribute_values(tmp_path):
     c = sqlite3.connect(tmp_path / "old.sqlite")
     c.row_factory = sqlite3.Row
     c.executescript(db.SCHEMA)
+    c.execute("ALTER TABLE submissions ADD COLUMN labels TEXT")  # as a database of that version had it
     c.execute("INSERT INTO prompts (profile, hash, alias) VALUES (0, 'p1', 'outdoors/park'), (3, 'p1', 'mine'), (0, 'p2', ''), (0, 'p3', NULL)")
     c.execute("INSERT INTO image_labels (profile, sha256, collection) VALUES (0, 'a', 'kept apart'), (0, 'b', NULL), (3, 'c', 'default')")
     shots = [("a", 0, "p1"), ("b", 0, "p1"), ("c", 3, "p1"), ("d", 3, "p1"), ("e", 0, "p2"), ("f", 0, "p3"), ("g", 0, None)]
@@ -172,3 +175,24 @@ def test_a_module_link_is_https_wherever_it_leads():
     with pytest.raises(urllib.error.URLError):
         h.redirect_request(req, None, 302, "Found", {}, "file:///etc/passwd")
     assert h.redirect_request(req, None, 302, "Found", {}, "https://cdn.example.test/m.zip").full_url == "https://cdn.example.test/m.zip"
+
+
+def test_a_waiting_job_s_own_values_move_to_its_queued_row(tmp_path):
+    """Migration 30: what a submission kept for a waiting job (stars, tags saying what was done) becomes the own
+    values of the job's queued row; what is a prompt's is left behind; the column goes."""
+    import sqlite3
+
+    from app import db
+    c = sqlite3.connect(tmp_path / "old.sqlite")
+    c.row_factory = sqlite3.Row
+    c.executescript(db.SCHEMA)
+    c.execute("ALTER TABLE submissions ADD COLUMN labels TEXT")
+    c.execute("INSERT INTO queue (id, position, state, graph, created_at, profile) VALUES ('w', 1, 'waiting', '{}', 1, 2), ('d', 2, 'done', '{}', 1, 2)")
+    for pid, given in (("w", '{"stars": 4, "collection": "old", "tags": ["x", "enhanced-face"]}'), ("d", '{"stars": 1}')):
+        c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind, labels, profile) VALUES (?, 's', 1, 'task', ?, 2)", (pid, given))
+    c.execute("PRAGMA user_version = 29")
+    c.commit()
+    db.migrate(c)
+    got = [tuple(r) for r in c.execute("SELECT profile, attr, target, value FROM attribute_values WHERE kind = 'image' ORDER BY attr, rowid")]
+    assert got == [(2, "stars", "job-w", 4), (2, "tags", "job-w", "x"), (2, "tags", "job-w", "enhanced-face")]
+    assert "labels" not in {r[1] for r in c.execute("PRAGMA table_info(submissions)")}

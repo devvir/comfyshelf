@@ -69,61 +69,6 @@ def in_space(graph: dict, slug: str) -> dict:
     return out
 
 
-_labels: dict[str, dict | None] = {}  # job -> the labels in its workflow (read once; give() writes them and forgets them here)
-
-
-def own_labels(row) -> dict | None:
-    """The collection and tags a job was queued with (its first output node's that has any), from its queue row."""
-    try:
-        by_node = ((json.loads(row["extra"] or "{}").get("extra_pnginfo") or {}).get("comfyshelf") or {}).get("labels") or {}
-    except (ValueError, TypeError, AttributeError):
-        return None
-    return next((v for v in by_node.values() if isinstance(v, dict) and any(v.values())), None)
-
-
-def given(c, row) -> dict:
-    """What a queued job gives its images, over its prompt's: its own collection, tags and other attributes. The
-    canvas's output node's (in the job, so the file carries them), else what New task or the Attributes window gave it
-    (submissions, by the job's id). {} when it gives none of its own."""
-    pid = row["id"]
-    if pid not in _labels:
-        whole = row if "extra" in row.keys() else c.execute("SELECT extra FROM queue WHERE id = ?", (pid,)).fetchone()  # a listed row: its workflow read here, once
-        _labels[pid] = own_labels(whole) if whole else None
-        for k in list(_labels)[:-20000]:
-            _labels.pop(k)
-    own = _labels[pid]
-    if own:
-        return dict(own)
-    r = c.execute("SELECT labels FROM submissions WHERE prompt_id = ? AND labels IS NOT NULL ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
-    try:
-        got = json.loads(r[0]) if r else {}
-    except ValueError:
-        return {}
-    return got if isinstance(got, dict) else {}
-
-
-def given_many(c, rows) -> dict[str, dict]:
-    """given() for many jobs at once, by id: the submissions read in a few queries instead of one per job."""
-    out, ask = {}, []
-    for row in rows:
-        pid = row["id"]
-        if pid not in _labels:
-            out[pid] = given(c, row)  # its workflow read once; the next call finds it kept
-        elif _labels[pid]:
-            out[pid] = dict(_labels[pid])
-        else:
-            ask.append(pid)
-    for i in range(0, len(ask), 500):
-        chunk = ask[i:i + 500]
-        for r in c.execute(f"SELECT prompt_id, labels FROM submissions WHERE labels IS NOT NULL AND prompt_id IN ({','.join('?' * len(chunk))}) ORDER BY id", chunk):
-            try:
-                got = json.loads(r[1])
-            except ValueError:
-                got = {}
-            out[r[0]] = got if isinstance(got, dict) else {}  # the latest wins, as in given()
-    return {pid: out.get(pid, {}) for pid in (row["id"] for row in rows)}
-
-
 def image_of(c, row, graph: dict | None = None) -> int | None:
     """A finished job's image, once it has arrived (the first, when it made several)."""
     from . import workflow
@@ -134,52 +79,11 @@ def image_of(c, row, graph: dict | None = None) -> int | None:
     return r[0] if r else None
 
 
-def give(c, ids: list[str], attr: str, value, done: bool = False) -> int:
-    """Queued jobs give their images this value of an attribute; None: none of their own (their prompt's). Kept in
-    the job for a canvas's output node (a waiting job's files carry it), and in its submission, which the images find
-    by the job's workflow when they arrive. How many jobs."""
-    from . import workflow
-    n = 0
-    for pid in ids:
-        row = c.execute(f"SELECT * FROM queue WHERE id = ? AND state IN {sql_in((*ACTIVE, JOB.DONE) if done else ACTIVE)}", (pid,)).fetchone()
-        if row is None:
-            continue
-        _labels.pop(pid, None)  # read from the job itself, and again once changed below
-        want = given(c, row)
-        _labels.pop(pid, None)
-        if value is None and attr not in want:
-            continue  # none of its own already
-        if value is None:
-            want.pop(attr, None)
-        else:
-            want[attr] = value
-        ex = json.loads(row["extra"] or "{}")
-        by_node = ((ex.get("extra_pnginfo") or {}).get("comfyshelf") or {}).get("labels")
-        if isinstance(by_node, dict) and by_node:
-            for k, v in by_node.items():
-                v = dict(v or {})
-                if value is None:
-                    v.pop(attr, None)
-                else:
-                    v[attr] = value
-                by_node[k] = v
-            c.execute("UPDATE queue SET extra = ? WHERE id = ?", (json.dumps(ex), pid))
-        if c.execute("SELECT 1 FROM submissions WHERE prompt_id = ?", (pid,)).fetchone():
-            c.execute("UPDATE submissions SET labels = ? WHERE prompt_id = ?", (json.dumps(want), pid))
-        else:
-            c.execute("INSERT INTO submissions (prompt_id, gen_sig, created, kind, labels, profile) VALUES (?, ?, ?, 'queue', ?, ?)",
-                      (pid, workflow.signature(json.loads(row["graph"])), time.time(), json.dumps(want), row["profile"]))
-        n += 1
-    c.commit()
-    return n
-
-
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
-        labels: dict[str, dict] | None = None, after: str | None = None, also: Callable[[str], None] | None = None) -> str:
+        after: str | None = None, also: Callable[[str], None] | None = None) -> str:
     """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one), or right after
     another job (the next of a batch sent to the front: the batch stays in its order). Its id.
-    The job belongs to the request's user and space (users.py): its images go there. labels: the collection and
-    tags of its output nodes, by node id (the canvas's); they travel in the images, and are theirs on arrival.
+    The job belongs to the request's user and space (users.py): its images go there.
     also: writes that belong with the job (what was sent, in submissions), given its id and made in the same
     transaction, so no tick can hand the engine a job whose submission isn't written yet."""
     from . import users
@@ -199,8 +103,6 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     ex = dict(extra or {})
     if workflow is not None:
         ex["extra_pnginfo"] = {"workflow": workflow}
-    if labels:
-        ex["extra_pnginfo"] = {**(ex.get("extra_pnginfo") or {}), "comfyshelf": {"labels": {mark(k): v for k, v in labels.items()}}}
     profile, user = (w.profile["id"], w.user["id"]) if w else (users.ROOT_PROFILE, None)
     graph = in_space(graph, w.profile["slug"] if w else users.own_slug(users.ROOT))
     with _lock:
@@ -211,9 +113,6 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
             also(pid)
         c.commit()
     events.emit("job.queued", profile, ids=[pid])
-    if labels:
-        from .attributes import creation
-        creation.queued(c, graph, next(iter(labels.values())), profile)
     return pid
 
 
@@ -372,6 +271,22 @@ def _ended(client: comfy.Client, pid: str) -> tuple[str, str | None] | None:
 _ticking = threading.Lock()  # one tick at a time; a tick asked for while one runs is that one
 
 
+def _handed(c, row) -> dict:
+    """What goes to the engine beside a job's graph: its canvas workflow, and what its files say they were made to
+    have (attributes/creation.py: in_file), as it is now, not as it was when the job was queued."""
+    from .attributes import creation
+    ex = json.loads(row["extra"] or "{}")
+    said = creation.in_file(c, row)
+    info = {k: v for k, v in (ex.get("extra_pnginfo") or {}).items() if k != "comfyshelf"}
+    if said:
+        info["comfyshelf"] = {"labels": said}
+    if info:
+        ex["extra_pnginfo"] = info
+    else:
+        ex.pop("extra_pnginfo", None)
+    return ex
+
+
 def tick(c, client: comfy.Client) -> None:
     """Settle the running job if the engine finished it (or lost it: a restart puts it back first in line), then
     hand the engine the next one when nothing runs and the queue isn't paused. Called every half second and
@@ -431,7 +346,7 @@ def _tick(c, client: comfy.Client) -> None:
         if client.history(nxt["id"]) is not None:  # sent before and already over: settled on the next tick
             _started(c, nxt)
             return
-        client.queue_prompt(json.loads(nxt["graph"]), prompt_id=nxt["id"], extra=json.loads(nxt["extra"] or "{}"))
+        client.queue_prompt(json.loads(nxt["graph"]), prompt_id=nxt["id"], extra=_handed(c, nxt))
     except comfy.ComfyError as e:
         if e.starting or "not reachable" in str(e):
             return  # later (a timeout too: whether the engine took it is asked before sending again)

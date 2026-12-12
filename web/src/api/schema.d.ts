@@ -453,9 +453,8 @@ export interface paths {
         /**
          * Set Values
          * @description An attribute given to prompts or images (by its module's code), or to queued jobs. An attribute set on the
-         *     prompt is given to the jobs' prompts, and a value a job carried of its own is dropped: what is set is what its
-         *     images get, and nothing in the queue overrides a prompt. Any other attribute goes with the job to its images
-         *     (jobqueue.give; an empty value: none).
+         *     prompt is given to the jobs' prompts: nothing in the queue overrides a prompt. Any other attribute is the job's
+         *     own, and its image's when it arrives (jobvalues.py; an empty value: none).
          */
         put: operations["set_values_api_attributes__id__values_put"];
         post?: never;
@@ -2330,7 +2329,8 @@ export interface paths {
         put?: never;
         /**
          * Rate Jobs
-         * @description Your stars for the images jobs will make, given as each arrives (an image being made can be rated already).
+         * @description Your stars for the images jobs will make (an image waiting or being generated can be rated already): the
+         *     image's when it has arrived, else the job's own, which its image has as it arrives.
          */
         post: operations["rate_jobs_api_queue_rate_post"];
         delete?: never;
