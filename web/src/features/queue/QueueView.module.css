@@ -3,7 +3,7 @@
 .runRow { display: flex; align-items: center; gap: 12px; }
 .runWhat { flex: 1; }
 .runTime { white-space: nowrap; }
-.runStop { flex: none; }
+.runStop { flex: none; display: flex; align-items: center; gap: 8px; }
 .narrow { display: none; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .list th { white-space: nowrap; }
@@ -44,3 +44,5 @@
   .done th:nth-child(1), .done td:nth-child(1) { width: 28px; }
   .done th:nth-child(13), .done td:nth-child(13) { width: 58px; text-align: right; }
 }
+
+.side { width: 1%; padding-block: 0; text-align: right; }  /* the row's side panel button: last, as narrow as it is */

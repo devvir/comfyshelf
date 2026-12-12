@@ -50,6 +50,10 @@ function Details({ j }: { j: QueueJob }) {
   </div>;
 }
 
+/** A job's side panel (its settings, its picture while it is generated), from its row. */
+const Panel = ({ id }: { id: string }) => <IconButton icon="details" label="Side panel" size={26} iconSize={16}
+  onClick={e => { e.stopPropagation(); session().set({ detail: { kind: 'task', id } }); }} onDoubleClick={e => e.stopPropagation()} />;
+
 function Running({ j }: { j: QueueJob }) {
   const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && j.elapsed ? Math.min(99, 100 * j.elapsed / j.estimate) : 0;
   return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
@@ -58,7 +62,7 @@ function Running({ j }: { j: QueueJob }) {
       <b className="acc">Running</b><span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
       <span className={`muted ${s.ellipsis} ${s.runWhat}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
       <span className={`mono ${s.runTime}`}>{p ? `step ${p.value}/${p.max} · ` : ''}{dur(j.elapsed)}{j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
-      <span className={s.runStop}><Button size="compact-sm" tone="danger" onClick={() => cancel([j.id])}>Cancel</Button></span>
+      <span className={s.runStop}><Panel id={j.id} /><Button size="compact-sm" tone="danger" onClick={() => cancel([j.id])}>Cancel</Button></span>
     </div>
     <ProgressBar value={pct} mt={8} />
   </div>;
@@ -218,7 +222,7 @@ export function QueueView() {
           onDragOver={e => { if (!dragging || !runsQueue()) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
           onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>
           <thead><tr><th /><th className={s.pos} title="Place in the queue">#</th>{th('prompt', 'Prompt')}{th('hash', 'Hash')}{th('model', 'Model')}{th('loras', 'LoRAs')}{th('size', 'Size')}{th('steps', 'Steps')}{th('cfg', 'CFG')}{th('sampler', 'Sampler')}{th('scheduler', 'Scheduler')}
-            {th('seed', 'Seed')}{th('takes', 'Takes')}<th className={s.sortable} data-on={!u.qsort || undefined} title="Queue order" onClick={() => sortBy('')}>Starts</th></tr></thead>
+            {th('seed', 'Seed')}{th('takes', 'Takes')}<th className={s.sortable} data-on={!u.qsort || undefined} title="Queue order" onClick={() => sortBy('')}>Starts</th><th /></tr></thead>
           <tbody>{d.pending.map(j => {
             const head = u.qgroup && j.group !== last ? d.groups.find(x => x.key === j.group) : null;
             last = j.group || null;
@@ -246,8 +250,9 @@ export function QueueView() {
                 <td className={`mono ${s.pos}`}>{j.pos}</td>
                 <Cells j={j} tags={<>{j.dup_of && <Tag title="Duplicate of an earlier job">repeat</Tag>}{j.made && <Tag title="Image already generated">generated</Tag>}</>} />
                 <td className="mono">{dur(j.estimate)}</td><td className="mono">{d.paused || !runsQueue() ? '' : j.starts ? at(j.starts) : '?'}</td>
+                <td className={s.side}><Panel id={j.id} /></td>
               </tr>
-              {open && <tr className={s.det}><td /><td /><td colSpan={phone ? 2 : 12}><Details j={j} /></td></tr>}
+              {open && <tr className={s.det}><td /><td /><td colSpan={phone ? 3 : 13}><Details j={j} /></td></tr>}
             </Fragment>;
           })}</tbody>
         </Table> : <p className="muted">{d.total ? 'No jobs match the filter.' : 'The queue is empty.'}</p>}
@@ -256,14 +261,15 @@ export function QueueView() {
         {d.finished.length > 0 && <>
           <SectionTitle apart>Finished</SectionTitle>
           <Table className={`${s.list} ${s.done}`}>
-            <thead><tr><th /><th>Prompt</th><th>Hash</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Steps</th><th>CFG</th><th>Sampler</th><th>Scheduler</th><th>Seed</th><th>Took</th><th>At</th></tr></thead>
+            <thead><tr><th /><th>Prompt</th><th>Hash</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Steps</th><th>CFG</th><th>Sampler</th><th>Scheduler</th><th>Seed</th><th>Took</th><th>At</th><th /></tr></thead>
             <tbody>{d.finished.slice(0, 40).map(j => <Fragment key={j.id}>
               <tr draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, nameOf(d, j.id))); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
                 onDoubleClick={() => session().set({ gen: { task: j.id } })}>
                 <td>{j.status === 'done' ? <span className="ok">✓</span> : <span className="warn">✗</span>}</td>
                 <Cells j={j} /><td className="mono">{dur(j.seconds)}</td><td className="mono">{j.finished ? at(j.finished) : ''}</td>
+                <td className={s.side}><Panel id={j.id} /></td>
               </tr>
-              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={phone ? 2 : 12} className="warn">{j.error}</td></tr>}
+              {j.error && j.error !== 'cancelled' && <tr className={s.det}><td /><td colSpan={phone ? 3 : 13} className="warn">{j.error}</td></tr>}
             </Fragment>)}</tbody>
           </Table>
         </>}

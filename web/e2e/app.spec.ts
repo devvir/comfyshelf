@@ -1041,3 +1041,30 @@ test('selecting like files: a click picks one, Ctrl adds, Shift takes the rectan
   await page.mouse.click(one.x + one.width + 6, one.y + 30);  // between two cards: on none
   await expect(picked).toHaveCount(0);
 });
+
+test('the side panel is its tab\'s own: a queued job\'s has no picture box, opened from its row; the gallery keeps its own', async ({ page, request }) => {
+  await request.put('/api/queue/paused', { data: { paused: true } });
+  const items = (await (await request.get('/api/images', { params: { limit: 5, meta: 'with' } })).json()).items;
+  const made = await (await request.post('/api/gen/submit', { data: { image_id: items[0].id, seed_mode: 'list', seed_spec: '987001' } })).json();
+  try {
+    await page.goto('/#tab=gallery');
+    const panel = page.getByRole('complementary', { name: 'Image details' });
+    await details(page.locator('[data-i]:not([data-making])').first());
+    await expect(panel.locator('img[data-main]')).toBeVisible();
+    await page.getByRole('tab', { name: 'Queue' }).click();
+    await expect(panel).toHaveCount(0);  // the gallery's panel stays in the gallery
+    const row = page.locator(`tr[data-id="${made.prompt_ids[0]}"]`);
+    await row.getByRole('button', { name: 'Side panel' }).click();
+    await expect(panel.getByText('Waiting in the queue')).toBeVisible();
+    await expect(panel.locator('img')).toHaveCount(0);  // no picture yet: no box for one
+    expect((await panel.boundingBox())!.width).toBeLessThan(520);
+    await expect(row).not.toHaveAttribute('data-sel', /./);  // the button is not a click on the row
+    await page.getByRole('tab', { name: 'Gallery' }).click();
+    await expect(panel.locator('img[data-main]')).toBeVisible();  // as it was left
+    await page.getByRole('tab', { name: 'Queue' }).click();
+    await expect(panel.getByText('Waiting in the queue')).toBeVisible();  // and the queue's, as it was left
+  } finally {
+    await request.post('/api/queue/cancel', { data: { ids: made.prompt_ids } });
+    await request.put('/api/queue/paused', { data: { paused: false } });
+  }
+});

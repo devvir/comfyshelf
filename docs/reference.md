@@ -97,9 +97,12 @@ that differ only in those fields become one stack, with the first image on top.
 
 ### The side panel
 
-The Details button on an image (shown while the pointer is on it) or Enter opens the side panel, over the right side of the page. It shows the image, its prompt and
+The Side panel button on an image (shown while the pointer is on it) or Enter opens the side panel, over the right side of the page. It shows the image, its prompt and
 its settings. The image zooms with the wheel or a pinch and pans with a drag. The −, + and Reset buttons appear in
 its corner.
+
+Each tab has its own side panel. The Queue's opens from the button at the end of a job's row, and a job with no
+picture yet shows only its details. Changing tabs puts the panel aside; it is there again when you come back.
 
 ### Stars
 

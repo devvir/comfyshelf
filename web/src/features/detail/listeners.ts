@@ -3,6 +3,17 @@
 import { K } from '../../api/keys';
 import { queryClient } from '../../api/queries';
 import { gathered, onEvent } from '../../lib/events';
+import { session, type DetailTarget } from '../../store/session';
+import { useUi } from '../../store/ui';
 
 const again = gathered(() => void queryClient.invalidateQueries({ queryKey: [K.task] }), 150);
 onEvent(['job.started', 'job.ended', 'image.arrived', 'stream.back'], again);
+
+// The side panel belongs to the tab it was opened in: each tab has its own (open or not, and on what). Leaving a tab
+// puts its panel aside; coming back shows it again.
+const kept: Record<string, DetailTarget> = {};
+useUi.subscribe((now, was) => {
+  if (now.tab === was.tab) return;
+  kept[was.tab] = session().detail;
+  session().set({ detail: kept[now.tab] ?? null });
+});

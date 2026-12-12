@@ -2,7 +2,7 @@
 import { AttributeRows, JobAttributeRows } from '../attributes/Rows';
 import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
-import { Group, Icon, Text } from '../../ui';
+import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useImage, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
@@ -203,6 +203,16 @@ export function DetailPanel() {
   const src = target.kind === 'task' ? frame : file && phone ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
   const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: light(it.file), thumb: it.thumb } : null; };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
+  if (target.kind === 'task' && !src) return (  // a job with no picture yet: what is known of it, and no empty box beside it
+    <aside ref={panel} className={s.panel} aria-label="Image details" data-plain
+      style={phone ? { gridTemplateRows: 'minmax(0, 1fr)' } : { width: metaW, gridTemplateColumns: 'minmax(0, 1fr)' }}
+      onContextMenu={e => { e.preventDefault(); taskMenu(target.id, e.clientX, e.clientY, true); }}>
+      <div className={s.meta}>
+        <Group justify="flex-end" mb={8}><Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button></Group>
+        <TaskMeta id={target.id} />
+      </div>
+    </aside>
+  );
   return (
     <aside ref={panel} className={s.panel} aria-label="Image details" data-bare={phone && bare ? true : undefined}
       style={phone ? { gridTemplateRows: bare ? '100dvh 0 0' : `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
@@ -220,7 +230,6 @@ export function DetailPanel() {
           const it = imageId != null ? galleryItems().find(x => x.id === imageId) || d : null;
           if (it) { e.preventDefault(); imageMenu(it, [it], e.clientX, e.clientY); }
         }}>
-        {target.kind === 'task' && !src && <div className={s.waiting} data-nozoom><Icon name="queued" size={40} /></div>}
         {!(phone && bare) && <Group gap={6} className={s.nav} data-nozoom>
           {target.kind === 'image' && <>
             <IconButton icon="prev" tone="default" size={34} label="Previous" keys="←" onClick={() => walk('left', false)} />

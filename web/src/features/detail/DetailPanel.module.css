@@ -24,4 +24,3 @@
 }
 
 /* a job with no frame yet (waiting in line): its image's place, as on its card */
-.waiting { position: absolute; inset: 0; display: grid; place-items: center; color: var(--cs-muted, #8a93a3); pointer-events: none; }

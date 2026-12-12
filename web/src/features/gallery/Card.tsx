@@ -47,7 +47,7 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
       {it.making ? it.queued ? <Queued /> : <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {on('stars') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
       {tag && <span className={s.tag}>{tag}</span>}
-      <IconButton className={s.details} icon="details" label="Details" tip={false} title="Details (Enter)" size={26} iconSize={16} tabIndex={-1} data-details />
+      <IconButton className={s.details} icon="details" label="Side panel" tip={false} title="Side panel (Enter)" size={26} iconSize={16} tabIndex={-1} data-details />
       {gone && <span className={s.gone}>Filtered out</span>}
       {(it.auto_state === 'queued' || it.auto_state === 'passed') && <span className={s.autoTag} title="Auto enhance">{it.auto_state === 'queued' ? 'enhanced' : 'would pass'}</span>}
       <div className={s.cap}>
