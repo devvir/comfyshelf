@@ -65,6 +65,30 @@ test("the side panel: a value's filter icon adds it to the filters (said so); th
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('"class_type"');
 });
 
+test('deleting the side panel\'s image moves it on to the next one; the last one: to the one before', async ({ page, request }) => {
+  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const idOf = (src: string | null) => (src ?? '').match(/\/(?:thumb|file)\/(\d+)/)?.[1];
+  const inPanel = async () => idOf(await panel.locator('img[data-main]').getAttribute('src'));
+  const card = async (i: number) => idOf(await cards(page).nth(i).locator('img').getAttribute('src'));
+  await cards(page).nth(1).click();
+  await expect(panel).toBeVisible();
+  const next = await card(2);
+  await page.keyboard.press('Delete');
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(shown(page, 27)).toBeVisible();
+  await expect.poll(inPanel).toBe(next);  // the next image, as → would show
+  const before = await card(25), last = await card(26);
+  await page.keyboard.press('Escape');  // the panel covers the last card: closed, then the card opens it
+  await cards(page).last().click();
+  await expect.poll(inPanel).toBe(last);
+  await page.keyboard.press('Delete');
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(shown(page, 26)).toBeVisible();
+  await expect.poll(inPanel).toBe(before);  // the last one: the one before it, as ←
+  const trashed = (await (await request.get('/api/images', { params: { meta: 'trash' } })).json()).items.map((x: { id: number }) => x.id);
+  await request.post('/api/images/restore', { data: { ids: trashed } });  // as it was
+});
+
 test('a card opens in the side panel', async ({ page }) => {
   await cards(page).first().click();
   const panel = page.getByRole('complementary');

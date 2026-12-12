@@ -1,5 +1,6 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
+import { moveOn, nextAfter } from '../../app/leave';
 import { K } from '../../api/keys';
 import { compareWith } from '../../store/session';
 import { client, ok } from '../../api/client';
@@ -130,22 +131,24 @@ export async function deleteImages(all: Card[]) {
   const its = made.filter(x => !x.trashed);  // with others: those in the trash already stay there
   const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
   if (!its.length || !await ask({ title: `Delete ${n}?`, message: its.length > 1 ? `The ${its.length} images will be sent to the trash.` : 'The image will be sent to the trash.', action: 'Delete', danger: true })) return;
+  const to = nextAfter(its.map(x => x.id));
   try {
     // the server checks each file is still the version shown here
     const r = await ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } }));
     toast(`${r.trashed} image${r.trashed === 1 ? '' : 's'} moved to the trash.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`);
   } catch (e) { return toastError(e); }
-  session().set({ picked: new Set(), detail: null });
+  moveOn(to);
   refresh.images();
 }
 
 /** Trashed images back in the gallery (the file to where it was). */
 export async function restoreImages(its: Card[]) {
+  const to = ui().p.meta === 'trash' ? nextAfter(its.map(x => x.id)) : undefined;  // shown with the others: it stays where it is
   try {
     const r = await ok(client.POST('/api/images/restore', { body: { ids: its.map(x => x.id) } }));
     toast(`${r.restored} image${r.restored === 1 ? '' : 's'} restored.${r.gone ? ` ${r.gone} no longer in the trash.` : ''}`);
   } catch (e) { return toastError(e); }
-  session().set({ picked: new Set(), detail: null });
+  moveOn(to);
   refresh.images();
 }
 
