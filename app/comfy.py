@@ -5,6 +5,7 @@ Endpoints used: GET /object_info/<Node>, POST /prompt, GET /queue, GET /history/
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -33,6 +34,9 @@ MODEL_FOLDERS = {"ckpt_name": ("checkpoints",), "unet_name": ("diffusion_models"
 
 
 
+STALE_S = 1800  # how old a kept answer may be and still be given while a new one is fetched
+
+
 class Client:
     def __init__(self, url: str, timeout: float = 8.0, client_id: str | None = None, models_dir: Path | None = None):
         self.url = url.rstrip("/")
@@ -41,6 +45,7 @@ class Client:
         self.client_id = client_id or "comfyshelf-" + uuid.uuid4().hex[:8]
         self.timeout = timeout
         self._cache: dict[str, tuple[float, object]] = {}
+        self._refreshing: set[str] = set()
 
     def set_url(self, url: str) -> None:
         """Another ComfyUI (the setting changed): nothing cached from the old one."""
@@ -75,14 +80,36 @@ class Client:
             raise _unreachable(self.url, e) from None
 
     def get(self, path: str, cache_s: float = 0):
+        """cache_s: an answer this recent is good as it is. An older one (up to STALE_S) is still given at once, and
+        asked for again behind the scenes: what ComfyUI offers changes rarely, and an engine busy generating can
+        take seconds to say it again. 0: always asked now (what was just installed)."""
         if cache_s:
             hit = self._cache.get(path)
-            if hit and time.time() - hit[0] < cache_s:
+            age = time.time() - hit[0] if hit else None
+            if hit and age < cache_s:
+                return hit[1]
+            if hit and age < STALE_S:
+                self._refresh(path)
                 return hit[1]
         v = self._req("GET", path)
         if cache_s:
             self._cache[path] = (time.time(), v)
         return v
+
+    def _refresh(self, path: str) -> None:
+        """A cached answer asked for again, on a thread of its own (one at a time for a path)."""
+        if path in self._refreshing:
+            return
+        self._refreshing.add(path)
+
+        def run():
+            try:
+                self._cache[path] = (time.time(), self._req("GET", path))
+            except ComfyError:
+                pass  # not answering: what is kept stays, and the next call that must have it says so
+            finally:
+                self._refreshing.discard(path)
+        threading.Thread(target=run, name="comfy-refresh", daemon=True).start()
 
     # ---- files in ComfyUI's user folder (user/default/...)
     def user_files(self, folder: str) -> list[str]:

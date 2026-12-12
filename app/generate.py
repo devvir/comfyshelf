@@ -370,7 +370,10 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
     seedable = "seed" in a.slots
 
     def check(seeds: list[int]) -> None:
-        jobs = [(s, workflow.build(graph, seed=s if seedable else None, **edits)) for s in seeds]
+        if seedable and len(seeds) > 1:  # worked out once; the others differ by their seed alone
+            jobs = list(zip(seeds, workflow.reseeded(workflow.build(graph, seed=seeds[0], **edits), seeds)))
+        else:
+            jobs = [(s, workflow.build(graph, seed=s if seedable else None, **edits)) for s in seeds]
         sigs = [workflow.signature(g) for _, g in jobs]
         have, q = _taken(c, sigs)
         batch_seen = {j["sig"] for j in send}

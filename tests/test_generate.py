@@ -356,3 +356,43 @@ def test_a_lora_follows_a_link_written_with_a_number_and_reads_a_wired_strength(
          "3": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": "detail.safetensors", "strength_model": ["5", 0]}},
          "2": {"class_type": "KSampler", "inputs": {"model": ["3", 0], "seed": 1, "steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}}}
     assert [l["strength"] for l in workflow.loras_of(Anatomy(g))] == [0.4]
+
+
+def test_a_list_of_seeds_is_built_once_and_reseeded():
+    """reseeded() gives what build() gives for each seed, edits and LoRAs included, and leaves the first alone."""
+    from tests.samples import graph as sample
+    g = sample(seed=5)
+    edits = {"settings": {"cfg": 3.5, "steps": 12}, "prompt": {"positive": {"text": "a bar at night"}}}
+    first = workflow.build(g, seed=1, **edits)
+    kept = json.dumps(first, sort_keys=True)
+    many = workflow.reseeded(first, [1, 2, 99])
+    assert many == [workflow.build(g, seed=s, **edits) for s in (1, 2, 99)]
+    assert json.dumps(first, sort_keys=True) == kept
+    assert len({workflow.signature(x) for x in many}) == 3
+
+
+def test_a_kept_answer_is_given_at_once_and_asked_for_again(tmp_path):
+    """What the engine offers, once known, never holds a caller up: past its time it is still given, and fetched
+    again behind the scenes."""
+    import time
+    fc = FakeComfy(tmp_path / "out")
+    srv = fc.serve()
+    client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    try:
+        assert client.node("KSampler") is not None
+        asked = []
+        real = client._req
+        client._req = lambda m, p, *a, **k: (asked.append(p), time.sleep(0.3), real(m, p, *a, **k))[2]  # an engine slow to answer
+        at, v = client._cache["/object_info/KSampler"]
+        client._cache["/object_info/KSampler"] = (at - 120, v)  # two minutes old: past its time
+        t = time.time()
+        assert client.node("KSampler") is not None and time.time() - t < 0.1  # given at once
+        for _ in range(40):
+            if client._cache["/object_info/KSampler"][0] > at:
+                break
+            time.sleep(0.05)
+        assert asked == ["/object_info/KSampler"] and client._cache["/object_info/KSampler"][0] > at  # and renewed
+        t = time.time()
+        assert client.node("KSampler", 0) is not None and time.time() - t >= 0.3  # asked now when it must be fresh
+    finally:
+        srv.shutdown()

@@ -148,6 +148,20 @@ def set_loras(g: Graph, a: Anatomy, want: list[dict]) -> None:
             after = add_lora(g, after, w["name"], strength, None if clip is None else float(clip))
 
 
+def reseeded(built: dict, seeds: list[int]) -> list[dict]:
+    """A built graph once per seed, the seed alone changed: the same as build() for each, without working the graph
+    out again (a batch of images times a list of seeds is hundreds of them)."""
+    slot = Anatomy(built).slots.get("seed")
+    if slot is None:
+        raise ValueError("This workflow has no seed to change.")
+    out = []
+    for seed in seeds:
+        g = dict(built)
+        g[slot.node] = {**built[slot.node], "inputs": {**built[slot.node]["inputs"], slot.key: int(seed)}}  # only that node is new
+        out.append(g)
+    return out
+
+
 def build(graph: dict, *, seed: int | None = None, settings: dict | None = None, model: str | None = None,
           model_loader: str | None = None, prompt: dict | None = None, size: tuple[int, int] | None = None,
           loras: list[dict] | None = None) -> dict:
