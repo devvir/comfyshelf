@@ -14,6 +14,7 @@ from ..attributes import creation
 from .. import comfy, comfymeta, context, db, enhance, generate, jobqueue, jobs, live, may, shelf, users
 
 from .. import schemas as S
+from ..states import ACTIVE, JOB, sql_in
 
 router = APIRouter(dependencies=[may.anyone])
 
@@ -269,10 +270,10 @@ def comfy_status():
     w = users.current()
     if w and not w.root:  # a user: their own space's jobs, and nothing of anyone else's (not even that the engine is busy)
         P = w.profile["id"]
-        n = dict(c.execute("SELECT state, COUNT(*) FROM queue WHERE profile = ? AND state IN ('waiting', 'running') GROUP BY state", (P,)).fetchall())
-        failed = c.execute("SELECT COUNT(*) FROM queue WHERE profile = ? AND state = 'failed' AND finished_at > ?", (P, time.time() - 86400)).fetchone()[0]
-        r = {**r, "running": n.get("running", 0), "pending": n.get("waiting", 0), "ours": n.get("running", 0) + n.get("waiting", 0), "failed_24h": failed,
-             "running_id": r["running_id"] if n.get("running") else None}
+        n = dict(c.execute(f"SELECT state, COUNT(*) FROM queue WHERE profile = ? AND state IN {sql_in(ACTIVE)} GROUP BY state", (P,)).fetchall())
+        failed = c.execute(f"SELECT COUNT(*) FROM queue WHERE profile = ? AND state = '{JOB.FAILED}' AND finished_at > ?", (P, time.time() - 86400)).fetchone()[0]
+        r = {**r, "running": n.get(JOB.RUNNING, 0), "pending": n.get(JOB.WAITING, 0), "ours": n.get(JOB.RUNNING, 0) + n.get(JOB.WAITING, 0), "failed_24h": failed,
+             "running_id": r["running_id"] if n.get(JOB.RUNNING) else None}
     shown = (task.get("task") or {}).get("prompt_id") or r["running_id"]
     if shown and not users.sees_job(c, shown):  # another space's job: nothing of it
         return {"ok": True, "error": None, "url": client.url, **r, "running_id": None, "task": None, "live": None}

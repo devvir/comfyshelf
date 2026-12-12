@@ -14,6 +14,7 @@ import time
 import sqlite3
 
 from .attributes import storage
+from .states import ACTIVE, IMG, JOB, sql_in
 
 DEFAULT = "default"
 _BAD = re.compile(r'[\\:*?"<>|\x00-\x1f]')
@@ -89,8 +90,8 @@ def _waiting_jobs(c: sqlite3.Connection, profile: int) -> list[tuple[str, dict]]
     """Jobs waiting to run (or running) that carry a collection of their own: (id, what they carry)."""
     import json
     out = []
-    for pid, given in c.execute("""SELECT s.prompt_id, s.labels FROM submissions s JOIN queue q ON q.id = s.prompt_id
-                                   WHERE q.state IN ('waiting', 'running') AND s.profile = ? AND s.labels LIKE '%"collection"%'""", (profile,)).fetchall():
+    for pid, given in c.execute(f"""SELECT s.prompt_id, s.labels FROM submissions s JOIN queue q ON q.id = s.prompt_id
+                                   WHERE q.state IN {sql_in(ACTIVE)} AND s.profile = ? AND s.labels LIKE '%"collection"%'""", (profile,)).fetchall():
         try:
             got = json.loads(given)
         except ValueError:
@@ -164,7 +165,7 @@ def given_now(c, path, sig: str | None, profile: int) -> tuple[bool, dict | None
     from . import jobqueue, workflow
     name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
     m = re.match(r"cs-(.+)_\d+_\.", name)
-    for row in c.execute("""SELECT graph, extra FROM queue WHERE profile = ? AND (state = 'running' OR (state = 'done' AND finished_at > ?))
+    for row in c.execute(f"""SELECT graph, extra FROM queue WHERE profile = ? AND (state = '{JOB.RUNNING}' OR (state = '{JOB.DONE}' AND finished_at > ?))
                             ORDER BY started_at DESC LIMIT 50""", (profile, time.time() - 3600)):
         try:
             if workflow.signature(json.loads(row["graph"])) != sig:
@@ -274,7 +275,7 @@ def collections(c: sqlite3.Connection) -> list[dict]:
     # counted from the collections' side (each finds its images by index); what has none is in the default one
     listed = storage.listing(c, "collection", True, P)
     named, queued = {r["name"]: r["n"] for r in listed}, {r["name"]: r.get("queued", 0) for r in listed}
-    total = c.execute("SELECT COUNT(*) FROM images WHERE missing = 0 AND profile = ?", (P,)).fetchone()[0]
+    total = c.execute(f"SELECT COUNT(*) FROM images WHERE missing = {IMG.PRESENT} AND profile = ?", (P,)).fetchone()[0]
     rest = total - sum(named.values())
     if rest > 0:
         named[DEFAULT] = named.get(DEFAULT, 0) + rest
@@ -318,7 +319,7 @@ def _prompts_set(c: sqlite3.Connection, profile: int, prompts: list[str], collec
     if collection is ...:
         return []
     return [r[0] for r in c.execute(f"""SELECT id FROM images WHERE profile = ? AND prompt_hash IN ({','.join('?' * len(prompts))})
-                                        AND {OWN_COLL} IS NULL AND missing = 0""", [profile, *prompts])]
+                                        AND {OWN_COLL} IS NULL AND missing = {IMG.PRESENT}""", [profile, *prompts])]
 
 
 def _move(ids: list[int]) -> None:

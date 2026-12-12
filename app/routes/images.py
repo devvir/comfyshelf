@@ -18,6 +18,7 @@ from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, auto_sql, card, card_cols, image_filter
 
 from .. import schemas as S
+from ..states import IMG
 
 router = APIRouter(dependencies=[may.anyone])
 
@@ -192,14 +193,14 @@ def rate_images(body: RateIn):
 @router.post("/api/images/delete", response_model=S.Deleted)
 def delete_images(body: DeleteIn):
     """Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders); the images stay in
-    the database, in the trash (missing = 2: the gallery's Trash view, where they are restored or deleted for
+    the database, in the trash (IMG.TRASHED: the gallery's Trash view, where they are restored or deleted for
     good). Only what the page showed: a file whose content isn't the version on screen is left alone."""
     c = db.connect()
     trash = settings.scan_dirs[0] / ".trash" / time.strftime("%Y%m%d-%H%M%S")
     moved, gone, changed, kept = 0, 0, 0, 0
     now, trashed, deleted = time.time(), [], []
     for it in body.items:
-        r = c.execute(f"SELECT path, sha256 FROM images WHERE id=? AND missing != 3 AND {in_space()}", (it.id,)).fetchone()  # a queued one: its job is cancelled instead
+        r = c.execute(f"SELECT path, sha256 FROM images WHERE id=? AND missing != {IMG.QUEUED} AND {in_space()}", (it.id,)).fetchone()  # a queued one: its job is cancelled instead
         if not r or not it.v or not r["sha256"].startswith(it.v):
             changed += 1
             continue
@@ -219,7 +220,7 @@ def delete_images(body: DeleteIn):
                 os.rename(src, dst)
             except OSError:
                 shutil.move(str(src), str(dst))
-            c.execute("UPDATE images SET path=?, origin=?, missing=2, trashed=? WHERE id=?", (str(dst), str(src), now, it.id))
+            c.execute(f"UPDATE images SET path=?, origin=?, missing = {IMG.TRASHED}, trashed=? WHERE id=?", (str(dst), str(src), now, it.id))
             c.commit()  # file by file: where each file is, is always what the database says
             trashed.append(it.id)
             moved += 1
@@ -241,9 +242,9 @@ class TrashIn(BaseModel):
 
 def _trashed(c, body: TrashIn):
     if body.all:
-        return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing=2 AND {in_space()}").fetchall()
+        return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing = {IMG.TRASHED} AND {in_space()}").fetchall()
     q = ",".join("?" * len(body.ids))
-    return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing=2 AND {in_space()} AND id IN ({q})", body.ids).fetchall() if body.ids else []
+    return c.execute(f"SELECT id, path, origin, sha256 FROM images WHERE missing = {IMG.TRASHED} AND {in_space()} AND id IN ({q})", body.ids).fetchall() if body.ids else []
 
 
 @router.post("/api/images/restore", response_model=S.Restored)
@@ -267,7 +268,7 @@ def restore_images(body: TrashIn):
             os.rename(src, dst)
         except OSError:
             shutil.move(str(src), str(dst))
-        c.execute("UPDATE images SET path=?, origin=NULL, missing=0, trashed=NULL WHERE id=?", (str(dst), r["id"]))
+        c.execute(f"UPDATE images SET path=?, origin=NULL, missing = {IMG.PRESENT}, trashed=NULL WHERE id=?", (str(dst), r["id"]))
         c.commit()
         back.append(r["id"])
         restored += 1

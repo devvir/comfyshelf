@@ -71,6 +71,8 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 ## Code
 
+**States** (`app/states.py`). An image row is present, missing, in the trash, or queued (a job's image, not generated yet); a job is waiting, running, done, failed or cancelled. The database keeps numbers and words; code and SQL name them from `states.py` (`IMG.TRASHED`, `JOB.WAITING`, `ACTIVE`), never as literals.
+
 ### Adding things (each is one new file, nothing else changes)
 
 | To add | Write |

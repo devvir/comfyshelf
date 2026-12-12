@@ -19,6 +19,7 @@ from . import shelf as shelf_mod
 from .anatomy import Anatomy
 from .attributes import creation
 from .shelf import Shelf
+from .states import IMG, JOB
 
 MAX_JOBS = 1000
 DONE_GRACE = 30 * 60
@@ -33,14 +34,14 @@ class GenError(Exception):
 def template_row(c, image_id: int | None = None, prompt: str | None = None):
     """The image to start from: the given one, or the newest image of a prompt / alias group."""
     if image_id is not None:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND graph_json IS NOT NULL AND missing != 3 AND profile = {users.profile_id()}", (image_id,)).fetchone()
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND graph_json IS NOT NULL AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}", (image_id,)).fetchone()
     elif prompt:
         if prompt.startswith("alias:"):
             from . import labels
-            r = c.execute(f"""SELECT * FROM images WHERE missing=0 AND has_meta=1 AND graph_json IS NOT NULL AND profile=? AND prompt_hash IN
+            r = c.execute(f"""SELECT * FROM images WHERE missing = {IMG.PRESENT} AND has_meta=1 AND graph_json IS NOT NULL AND profile=? AND prompt_hash IN
                              ({labels.named()} AND v.value = ?) ORDER BY made_at DESC LIMIT 1""", (users.profile_id(), users.profile_id(), prompt[6:])).fetchone()
         else:
-            r = c.execute("""SELECT * FROM images WHERE missing=0 AND has_meta=1 AND graph_json IS NOT NULL AND profile=? AND prompt_hash=?
+            r = c.execute(f"""SELECT * FROM images WHERE missing = {IMG.PRESENT} AND has_meta=1 AND graph_json IS NOT NULL AND profile=? AND prompt_hash=?
                              ORDER BY made_at DESC LIMIT 1""", (users.profile_id(), prompt)).fetchone()
     else:
         r = None
@@ -279,7 +280,7 @@ def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
     for i in range(0, len(sigs), 500):
         chunk = sigs[i:i + 500]
         q = ",".join("?" * len(chunk))
-        have |= {r[0] for r in c.execute(f"SELECT gen_sig FROM images WHERE missing=0 AND profile=? AND gen_sig IN ({q})", [users.profile_id(), *chunk])}  # made in this space
+        have |= {r[0] for r in c.execute(f"SELECT gen_sig FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND gen_sig IN ({q})", [users.profile_id(), *chunk])}  # made in this space
         queued |= {r[0] for r in c.execute(f"""SELECT s.gen_sig FROM submissions s JOIN queue j ON j.id = s.prompt_id
                    WHERE j.profile = ? AND s.gen_sig IN ({q})
                    AND (s.status='queued' OR (s.status='done' AND s.created > ?))""", [users.profile_id(), *chunk, time.time() - DONE_GRACE])}  # in this space's queue
@@ -448,7 +449,7 @@ def prompt_now(c, row, graph: dict) -> dict | None:
             vals[a.id] = got if a.many else got[0]
     if not vals:
         return None
-    n = c.execute("SELECT COUNT(*) FROM images WHERE profile = ? AND prompt_hash = ? AND missing != 1", (P, h)).fetchone()[0]
+    n = c.execute(f"SELECT COUNT(*) FROM images WHERE profile = ? AND prompt_hash = ? AND missing != {IMG.MISSING}", (P, h)).fetchone()[0]
     return {"attrs": vals, "images": n}
 
 
@@ -472,7 +473,7 @@ def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool) -
         sent += 1
         ids.append(pid)
     jobqueue.tick(c, client)
-    failed = c.execute("SELECT error FROM queue WHERE state='failed' AND id IN (%s)" % ",".join("?" * len(ids)), ids).fetchone() if ids else None
+    failed = c.execute(f"SELECT error FROM queue WHERE state = '{JOB.FAILED}' AND id IN (%s)" % ",".join("?" * len(ids)), ids).fetchone() if ids else None
     return sent, ids, failed[0] if failed else None
 
 
@@ -544,7 +545,7 @@ def _batch_rows(c, req: dict, client: comfy.Client):
         except GenError as e:
             yield e
     for iid in req.get("image_ids") or []:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != 3 AND profile = {users.profile_id()}", (iid,)).fetchone()  # a queued one: its job is the source
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}", (iid,)).fetchone()  # a queued one: its job is the source
         yield r if r and r["graph_json"] else GenError("This image has no ComfyUI workflow.")
 
 
@@ -632,5 +633,5 @@ def refresh(c, client: comfy.Client) -> dict:
     finished, _seen_done = jobqueue.done_count - _seen_done, jobqueue.done_count
     run = jobqueue.running(c)
     ours = c.execute("SELECT COUNT(*) FROM submissions WHERE status='queued'").fetchone()[0]
-    failed = c.execute("SELECT COUNT(*) FROM queue WHERE state = 'failed' AND finished_at > ?", (time.time() - 86400,)).fetchone()[0]
+    failed = c.execute(f"SELECT COUNT(*) FROM queue WHERE state = '{JOB.FAILED}' AND finished_at > ?", (time.time() - 86400,)).fetchone()[0]
     return {"running": 1 if run else 0, "pending": jobqueue.count_waiting(c), "running_id": run["id"] if run else None, "ours": ours, "finished_now": finished, "failed_24h": failed}

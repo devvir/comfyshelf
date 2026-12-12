@@ -12,6 +12,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from . import db
+from .states import IMG
 
 TABLE = """CREATE TABLE IF NOT EXISTS counts (
   profile INTEGER NOT NULL,  -- the space counted (images.profile)
@@ -38,19 +39,19 @@ class Count:
     newest: bool = False       # keeps "last"
 
 
-SHOWN = "I.missing = 0 AND I.has_meta = 1"
+SHOWN = f"I.missing = {IMG.PRESENT} AND I.has_meta = 1"
 BY_SHA = "I.id IN (SELECT id FROM images WHERE sha256 = {r}.sha256)"  # a row's images, by content: always through the index on it
 
 # what is counted whatever the attributes: the images themselves
 IMAGES = [
-    Count("image", "'all'", "I.missing IN (0, 1)"),
-    Count("image", "'meta'", "I.missing IN (0, 1) AND I.has_meta = 1"),
-    Count("image", "'queued'", "I.missing = 3"),
-    Count("image", "'missing'", "I.missing = 1"),
-    Count("image", "'trash'", "I.missing = 2"),
-    Count("image", "'shown'", "I.missing = 0 AND I.has_meta = 1"),
+    Count("image", "'all'", f"I.missing IN ({IMG.PRESENT}, {IMG.MISSING})"),
+    Count("image", "'meta'", f"I.missing IN ({IMG.PRESENT}, {IMG.MISSING}) AND I.has_meta = 1"),
+    Count("image", "'queued'", f"I.missing = {IMG.QUEUED}"),
+    Count("image", "'missing'", f"I.missing = {IMG.MISSING}"),
+    Count("image", "'trash'", f"I.missing = {IMG.TRASHED}"),
+    Count("image", "'shown'", f"I.missing = {IMG.PRESENT} AND I.has_meta = 1"),
     # how many are scored (the sidebar's "Scored n/of"), whatever modules are on
-    Count("scored", "'done'", "I.missing = 0 AND EXISTS (SELECT 1 FROM scores WHERE scores.sha256 = I.sha256 AND scores.model = '{model}')", ("scores",)),
+    Count("scored", "'done'", f"I.missing = {IMG.PRESENT} AND EXISTS (SELECT 1 FROM scores WHERE scores.sha256 = I.sha256 AND scores.model = '{{model}}')", ("scores",)),
 ]
 # per table: the images one of its rows touches (R: the row), and the columns whose change matters
 WATCHED = ("missing", "has_meta", "made_at", "sha256", "prompt_hash", "profile")

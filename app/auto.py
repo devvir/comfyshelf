@@ -15,6 +15,7 @@ import time
 
 from . import comfy, db, enhance, generate, jobqueue, prefs, queue, scores, users
 from .generate import GenError
+from .states import IMG
 
 log = logging.getLogger("comfyshelf.auto")
 
@@ -84,7 +85,7 @@ def _rank(c, batch: str, open_ids: set[int]) -> dict[int, tuple[str, str | None]
     subs = c.execute("SELECT status, gen_sig FROM submissions WHERE batch=?", (batch,)).fetchall()
     if any(s["status"] == "queued" for s in subs):
         return wait("waiting for its batch")
-    rows = c.execute(_ROW + " WHERE i.missing=0 AND EXISTS (SELECT 1 FROM submissions b WHERE b.batch = ? AND b.gen_sig = i.gen_sig AND b.profile = i.profile)", (batch,)).fetchall()
+    rows = c.execute(_ROW + f" WHERE i.missing = {IMG.PRESENT} AND EXISTS (SELECT 1 FROM submissions b WHERE b.batch = ? AND b.gen_sig = i.gen_sig AND b.profile = i.profile)", (batch,)).fetchall()
     done = sum(s["status"] == "done" for s in subs)
     if len(rows) < done and time.time() - max((r["made_at"] or 0) for r in rows) < SETTLE:
         return wait("waiting for the rest of its batch")
@@ -102,8 +103,8 @@ def _rank(c, batch: str, open_ids: set[int]) -> dict[int, tuple[str, str | None]
 def decide(c) -> list[int]:
     """Judge the undecided new images; returns those that passed (not yet queued)."""
     since = float(db.get_setting(c, SINCE) or time.time())
-    rows = c.execute(_ROW + """ LEFT JOIN auto a ON a.image_id = i.id
-                     WHERE i.missing=0 AND i.has_meta=1 AND i.graph_json IS NOT NULL AND i.made_at >= ?
+    rows = c.execute(_ROW + f""" LEFT JOIN auto a ON a.image_id = i.id
+                     WHERE i.missing = {IMG.PRESENT} AND i.has_meta=1 AND i.graph_json IS NOT NULL AND i.made_at >= ?
                        AND (a.state IS NULL OR a.state = 'waiting')""", (since,)).fetchall()
     a = prefs.now().auto
     source, ranked = a.when.source, bool(a.quality.best_n or a.quality.best_pct)
@@ -211,7 +212,7 @@ def rated(c, ids: list[int], stars: int, client: comfy.Client) -> None:
 def preview(c, last: int = 200) -> dict:
     """With the minimums now set, how many of the last images would pass on quality (batches aside):
     {of, passed, failed: {stars, aesthetic, match}, unscored}."""
-    rows = c.execute(_ROW + " WHERE i.profile = ? AND i.missing=0 AND i.has_meta=1 AND coalesce(sub.kind, '') NOT IN ('enhance', 'auto') ORDER BY i.made_at DESC LIMIT ?",
+    rows = c.execute(_ROW + f" WHERE i.profile = ? AND i.missing = {IMG.PRESENT} AND i.has_meta=1 AND coalesce(sub.kind, '') NOT IN ('enhance', 'auto') ORDER BY i.made_at DESC LIMIT ?",
                      (users.profile_id(), last)).fetchall()  # the request's space: no count of another's
     out = {"of": len(rows), "passed": 0, "failed": {"stars": 0, "aesthetic": 0, "match": 0}, "unscored": 0}
     for r in rows:

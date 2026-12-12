@@ -19,6 +19,7 @@ from typing import Callable
 
 from . import comfymeta, db, events, labels, placeholders, thumbs, workflow
 from .attributes import creation
+from .states import IMG
 
 IMAGE_EXT = (".png",)
 Log = Callable[[str], None]
@@ -87,7 +88,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
         row = c.execute("SELECT id,sha256,size,mtime_ns,missing FROM images WHERE path=?", (sp,)).fetchone()
         if row and row["size"] == st.st_size and row["mtime_ns"] == st.st_mtime_ns:
             if row["missing"]:
-                c.execute("UPDATE images SET missing=0 WHERE id=?", (row["id"],))
+                c.execute(f"UPDATE images SET missing = {IMG.PRESENT} WHERE id=?", (row["id"],))
             stats["unchanged"] += 1
             continue
         try:
@@ -99,7 +100,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
         now = time.time()
         if row:  # same path, different content: the file was overwritten
             if row["sha256"] == sha:
-                c.execute("UPDATE images SET size=?, mtime_ns=?, missing=0, last_seen=? WHERE id=?", (st.st_size, st.st_mtime_ns, now, row["id"]))
+                c.execute(f"UPDATE images SET size=?, mtime_ns=?, missing = {IMG.PRESENT}, last_seen=? WHERE id=?", (st.st_size, st.st_mtime_ns, now, row["id"]))
                 stats["unchanged"] += 1
                 continue
             c.execute("DELETE FROM images WHERE id=?", (row["id"],))
@@ -108,7 +109,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
         same = c.execute("SELECT * FROM images WHERE sha256=? ORDER BY id", (sha,)).fetchall()
         gone = next((r for r in same if r["path"] not in seen and not Path(r["path"]).exists()), None)
         if gone:
-            c.execute("UPDATE images SET path=?, size=?, mtime_ns=?, missing=0, last_seen=?, profile=? WHERE id=?",
+            c.execute(f"UPDATE images SET path=?, size=?, mtime_ns=?, missing = {IMG.PRESENT}, last_seen=?, profile=? WHERE id=?",
                       (sp, st.st_size, st.st_mtime_ns, now, space(p), gone["id"]))
             if gone["prompt_hash"]:  # moved into another space, maybe: its prompt is known there, by its text
                 db.know_prompts(c, space(p), [gone["prompt_hash"]])
@@ -118,7 +119,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             src = dict(same[0])
             for k in ("id",):
                 src.pop(k)
-            src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=0, trashed=None, origin=None, first_seen=now, last_seen=now, profile=space(p))
+            src.update(path=sp, size=st.st_size, mtime_ns=st.st_mtime_ns, missing=IMG.PRESENT, trashed=None, origin=None, first_seen=now, last_seen=now, profile=space(p))
             cols = ",".join(src)
             cur = c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(src))})", tuple(src.values()))
             if src.get("prompt_hash"):
@@ -135,7 +136,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
                 except Exception:  # a broken file: the page shows what it can
                     pass
             vals = db.meta_values(meta)
-            vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=sp, missing=0, width=w, height=h,
+            vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=sp, missing=IMG.PRESENT, width=w, height=h,
                         made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=space(p))
             iid = placeholders.arrived(c, sig, vals["profile"], vals)  # its job's queued row, which becomes it
             if iid is None:
@@ -156,9 +157,9 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
     # files that disappeared (only those under the scanned roots)
     root_strs = [str(r).rstrip("/") + "/" for r in roots]
     gone_ids: dict[int, list[int]] = {}
-    for r in [] if quick else c.execute("SELECT id,path,profile FROM images WHERE missing=0").fetchall():
+    for r in [] if quick else c.execute(f"SELECT id,path,profile FROM images WHERE missing = {IMG.PRESENT}").fetchall():
         if r["path"] not in seen and any(r["path"].startswith(rs) for rs in root_strs) and not Path(r["path"]).exists():
-            c.execute("UPDATE images SET missing=1 WHERE id=?", (r["id"],))
+            c.execute(f"UPDATE images SET missing = {IMG.MISSING} WHERE id=?", (r["id"],))
             gone_ids.setdefault(r["profile"], []).append(r["id"])
             stats["missing"] += 1
             if stats["missing"] % 100 == 0:  # a whole folder gone: in short steps, not one long lock
@@ -203,7 +204,7 @@ def adopt_trash(c, trash: Path) -> int:
                 when = st.st_mtime
             meta, graph_json, w, h, err, sig = parse_file(p)
             vals = db.meta_values(meta)
-            vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(p), missing=2, trashed=when, width=w, height=h,
+            vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(p), missing=IMG.TRASHED, trashed=when, width=w, height=h,
                         made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig)
             cols = ",".join(vals)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))

@@ -8,6 +8,7 @@ from ..explore import mine
 from ..comfymeta import strip_ext
 
 from .. import schemas as S
+from ..states import IMG
 
 router = APIRouter(dependencies=[may.anyone])
 OTHERS = {"vae": ("VAEs", (("VAELoader", "vae_name"),)),
@@ -38,9 +39,9 @@ def models():
         raise HTTPException(502, str(e))
     over, known, al, notes = shelf.family_overrides(c), shelf.known_families(c), db.aliases(c), db.notes(c)
     P = users.profile_id()
-    used = dict(c.execute("SELECT model_file, COUNT(*) FROM images WHERE missing=0 AND profile=? AND model_file IS NOT NULL GROUP BY model_file", (P,)).fetchall())  # how much this space uses each
+    used = dict(c.execute(f"SELECT model_file, COUNT(*) FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND model_file IS NOT NULL GROUP BY model_file", (P,)).fetchall())  # how much this space uses each
     lora_used: dict[str, int] = {}
-    for r in c.execute("SELECT lora_names, COUNT(*) n FROM images WHERE missing=0 AND profile=? AND lora_names != '' GROUP BY lora_names", (P,)):
+    for r in c.execute(f"SELECT lora_names, COUNT(*) n FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND lora_names != '' GROUP BY lora_names", (P,)):
         for x in (r["lora_names"] or "").split("|"):
             if x:
                 lora_used[x] = lora_used.get(x, 0) + r["n"]

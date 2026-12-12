@@ -12,6 +12,7 @@ import urllib.request
 from pathlib import Path
 
 from . import db
+from .states import IMG
 
 log = logging.getLogger("comfyshelf.scores")
 
@@ -76,9 +77,9 @@ def score_batch(c, scorer, n: int = BATCH) -> int:
     """Score up to n images that have no score from this scorer, newest first. Returns how many."""
     from PIL import Image
 
-    rows = c.execute("""SELECT i.sha256, MIN(i.path) path, MAX(i.positive) positive FROM images i
+    rows = c.execute(f"""SELECT i.sha256, MIN(i.path) path, MAX(i.positive) positive FROM images i
                         LEFT JOIN scores s ON s.sha256 = i.sha256 AND s.model = ?
-                        WHERE i.missing = 0 AND s.sha256 IS NULL
+                        WHERE i.missing = {IMG.PRESENT} AND s.sha256 IS NULL
                         GROUP BY i.sha256 ORDER BY MAX(i.made_at) DESC LIMIT ?""", (MODEL, n)).fetchall()
     ok, bad = [], []
     for r in rows:
@@ -114,8 +115,8 @@ def work(db_path: str, models_dir: str, threads: int) -> None:
     while os.getppid() == parent:
         try:
             if scorer is None:
-                if not c.execute("""SELECT 1 FROM images i LEFT JOIN scores s ON s.sha256 = i.sha256 AND s.model = ?
-                                    WHERE i.missing = 0 AND s.sha256 IS NULL LIMIT 1""", (MODEL,)).fetchone():
+                if not c.execute(f"""SELECT 1 FROM images i LEFT JOIN scores s ON s.sha256 = i.sha256 AND s.model = ?
+                                    WHERE i.missing = {IMG.PRESENT} AND s.sha256 IS NULL LIMIT 1""", (MODEL,)).fetchone():
                     _status(c, "")
                     time.sleep(IDLE_SECONDS)
                     continue

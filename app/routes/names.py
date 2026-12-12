@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from .. import db, labels, may, naming, users
 
 from .. import schemas as S
+from ..states import IMG
 
 router = APIRouter(dependencies=[may.anyone])
 
@@ -43,7 +44,7 @@ def _clean(alias: str) -> str | None:
 def prompts():
     c = db.connect()
     rows = c.execute(f"""SELECT p.hash, p.text, p.negative, {labels.PROMPT_NAME} AS alias, COUNT(i.id) n, MAX(i.made_at) last FROM prompts p
-                        LEFT JOIN images i ON i.profile = p.profile AND i.prompt_hash = p.hash AND i.missing = 0
+                        LEFT JOIN images i ON i.profile = p.profile AND i.prompt_hash = p.hash AND i.missing = {IMG.PRESENT}
                         WHERE p.profile = ? GROUP BY p.hash ORDER BY last DESC""", (users.profile_id(),)).fetchall()
     rows = sorted(rows, key=lambda r: (bool(r["alias"]), (r["alias"] or "").lower(), -(r["last"] or 0)))  # unnamed first
     notes = db.notes(c)

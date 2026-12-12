@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from .. import Attribute, Hooks, Module, Param, Show
 from ..columns import entries, listed, searched
+from ...placeholders import PREFIX
+from ...states import IMG, JOB, sql_in
 
 S = "system"
 AUTO = {"waiting": "waiting", "passed": "would pass", "failed": "below the minimums", "queued": "enhanced", "error": "not queued", "skipped": "skipped"}
@@ -33,7 +35,8 @@ def _check_made(spec: str) -> None:
 
 
 # a job's image being generated (its job running, or just done and its file on its way): placeholders.py
-_GENERATING = "EXISTS (SELECT 1 FROM queue q WHERE 'job-' || q.id = images.sha256 AND q.state IN ('running', 'done'))"
+_GENERATING = (f"EXISTS (SELECT 1 FROM queue q WHERE '{PREFIX}' || q.id = images.sha256"
+               f" AND q.state IN {sql_in((JOB.RUNNING, JOB.DONE))})")
 
 
 def _meta_where(attr, f):
@@ -42,10 +45,10 @@ def _meta_where(attr, f):
     trash (trashed: "1")."""
     meta = f.extra.get("meta", "")
     if meta == "trash" or f.missing:
-        w, a = ["missing = ?"], [2 if meta == "trash" else 1]
+        w, a = ["missing = ?"], [IMG.TRASHED if meta == "trash" else IMG.MISSING]
     else:
-        states = [0, *([3] if f.extra.get("queued", "") == "1" else []), *([2] if f.extra.get("trashed", "") == "1" else [])]
-        w = [f"(missing IN ({','.join('?' * len(states))}) OR (missing = 3 AND {_GENERATING}))"]
+        states = [IMG.PRESENT, *([IMG.QUEUED] if f.extra.get("queued", "") == "1" else []), *([IMG.TRASHED] if f.extra.get("trashed", "") == "1" else [])]
+        w = [f"(missing IN ({','.join('?' * len(states))}) OR (missing = {IMG.QUEUED} AND {_GENERATING}))"]
         a = states
     if meta == "with":
         w.append("has_meta = 1")

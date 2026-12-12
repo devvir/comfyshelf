@@ -25,6 +25,7 @@ from pathlib import Path
 from . import comfy, comfymeta, db, engine_files, jobqueue, pipeline, prefs, workflow, users
 from .generate import MAX_JOBS, GenError, _taken
 from .graph import Graph, check as check_graph
+from .states import IMG
 
 KINDS = {"face": "Face", "hands": "Hands", "people": "People", "textures": "Textures", "upscale": "Upscale", "all": "Everything"}  # the Enhance menu's
 STEPS = {"face": ["face"], "hands": ["hands"], "people": ["people"], "textures": ["textures"], "upscale": ["upscale"],
@@ -245,7 +246,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     reasons: Counter = Counter()
     jobs, seen = [], set()
     for iid in ids:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != 3 AND profile = {users.profile_id()}", (iid,)).fetchone()  # a queued one has no file
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}", (iid,)).fetchone()  # a queued one has no file
         try:
             if not r or not r["graph_json"]:
                 raise GenError("This image has no ComfyUI workflow.")

@@ -13,6 +13,7 @@ from .. import canvas, comfy, comfymeta, context, db, engine_files, jobqueue, ma
 from .. import graph as graph_mod
 from ..attributes import creation
 from .. import schemas as S
+from ..states import JOB
 
 router = APIRouter(dependencies=[may.anyone])
 FOLDER = "workflows"  # in the engine's user folder, as ComfyUI keeps them: root's own
@@ -221,7 +222,7 @@ def run_state(prompt_id: str):
         raise HTTPException(404, "That job no longer exists.")
     r = context.monitor.run(prompt_id) or {"done": [], "outputs": {}, "node": None, "error": None, "finished": False}
     row = db.connect().execute("SELECT state FROM queue WHERE id = ?", (prompt_id,)).fetchone()
-    if row and row["state"] in ("cancelled", "failed") and not r["finished"]:  # taken out of the queue before it ran
+    if row and row["state"] in (JOB.CANCELLED, JOB.FAILED) and not r["finished"]:  # taken out of the queue before it ran
         r = {**r, "finished": True, "cancelled": True}
     live = context.monitor.snapshot().get("task") or {}
     progress = {"value": live["value"], "max": live["max"]} if live.get("prompt_id") == prompt_id and live.get("max") else None

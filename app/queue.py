@@ -11,6 +11,7 @@ import time
 
 from . import comfy, comfymeta, db, families, jobqueue, live, naming, workflow, users
 from .anatomy import Anatomy
+from .states import ENDED, IMG, JOB
 
 _info: dict[str, dict] = {}  # prompt_id -> what a job is (parsing graphs on every poll is wasteful)
 
@@ -48,10 +49,10 @@ def _what(c, pid: str, graph: dict | None = None) -> dict:
 def finished(c, limit: int = 100, mine: int | None = None) -> list[dict]:
     """The latest finished jobs (newest first), with how long each took; mine: one space's only."""
     out = []
-    for r in jobqueue.listed(c, ("done", "failed", "cancelled"), mine, limit):
+    for r in jobqueue.listed(c, ENDED, mine, limit):
         s = _what(c, r["id"])
-        secs = r["finished_at"] - r["started_at"] if r["started_at"] and r["finished_at"] and r["state"] == "done" else None
-        out.append({"id": r["id"], "status": "done" if r["state"] == "done" else "error", "error": r["error"], "seconds": secs,
+        secs = r["finished_at"] - r["started_at"] if r["started_at"] and r["finished_at"] and r["state"] == JOB.DONE else None
+        out.append({"id": r["id"], "status": "done" if r["state"] == JOB.DONE else "error", "error": r["error"], "seconds": secs,
                     "finished": r["finished_at"], **{k: v for k, v in s.items() if k not in ("key", "sig")}, "_own": _own(r)})
     return out
 
@@ -157,7 +158,7 @@ def _made(c, sigs: list[str]) -> dict[str, int]:
     for i in range(0, len(sigs), 500):
         chunk = sigs[i:i + 500]
         q = ",".join("?" * len(chunk))
-        out |= {r[0]: r[1] for r in c.execute(f"SELECT gen_sig, MAX(id) FROM images WHERE missing=0 AND profile=? AND gen_sig IN ({q}) GROUP BY gen_sig", [users.profile_id(), *chunk])}
+        out |= {r[0]: r[1] for r in c.execute(f"SELECT gen_sig, MAX(id) FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND gen_sig IN ({q}) GROUP BY gen_sig", [users.profile_id(), *chunk])}
     return out
 
 
@@ -171,7 +172,7 @@ def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = ""
     # a user sees their own space's jobs and nothing else: not that others wait or run, nor where theirs stand among them
     w0 = users.current()
     only = None if (w0 is None or w0.root) else users.profile_id()
-    run_row, pending = next(iter(jobqueue.listed(c, ("running",), only)), None), jobqueue.listed(c, ("waiting",), only)
+    run_row, pending = next(iter(jobqueue.listed(c, (JOB.RUNNING,), only)), None), jobqueue.listed(c, (JOB.WAITING,), only)
     est = Estimator(c)
     global _waiting
     _waiting = len(pending)

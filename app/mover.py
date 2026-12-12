@@ -18,6 +18,7 @@ from typing import Callable
 
 from . import db, labels, naming
 from .config import STAGING
+from .states import IMG
 
 Log = Callable[[str], None]
 
@@ -43,7 +44,7 @@ def plan(sorted_dir: Path, roots: list[Path], min_age: int, ids: list[int] | Non
     now = time.time()
     taken: set[str] = set()
     out = []
-    cols = f"SELECT id, path, sha256, made_at, profile, {labels.EFF_COLL} AS collection FROM images WHERE has_meta=1 AND missing=0"
+    cols = f"SELECT id, path, sha256, made_at, profile, {labels.EFF_COLL} AS collection FROM images WHERE has_meta=1 AND missing = {IMG.PRESENT}"
     # each image is filed in its own space's folder (users.py): output/<slug>/<kind>/<collection>/; root's own at output/ itself
     from . import users
     spaces = {r["id"]: users.folder(sorted_dir, dict(r)) for r in c.execute("SELECT id, slug FROM profiles")} or {0: sorted_dir}
@@ -112,7 +113,7 @@ def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = Fals
             progress(i, len(todo))
         src, dst = Path(m["src"]), Path(m["dst"])
         if not src.exists():
-            c.execute("UPDATE images SET missing=1 WHERE id=?", (m["id"],))
+            c.execute(f"UPDATE images SET missing = {IMG.MISSING} WHERE id=?", (m["id"],))
             c.commit()
             filed["gone"].append(m["id"])
             stats["missing"] += 1
@@ -129,7 +130,7 @@ def move(sorted_dir: Path, roots: list[Path], min_age: int, dry_run: bool = Fals
                 shutil.move(str(src), str(dst))  # across filesystems
             st = dst.stat()
             if m.get("duplicate"):
-                c.execute("UPDATE images SET path=?, missing=1 WHERE id=?", (str(dst), m["id"]))
+                c.execute(f"UPDATE images SET path=?, missing = {IMG.MISSING} WHERE id=?", (str(dst), m["id"]))
             else:
                 c.execute("UPDATE images SET path=?, mtime_ns=?, last_seen=? WHERE id=?", (str(dst), st.st_mtime_ns, time.time(), m["id"]))
             c.execute("INSERT INTO moves(image_id,src,dst,at,batch) VALUES (?,?,?,?,?)", (m["id"], str(src), str(dst), time.time(), batch))

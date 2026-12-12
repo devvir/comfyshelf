@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 from .. import db, events
+from ..states import JOB
 
 
 @events.on("job.ended")
 def found(e: events.Event) -> None:
-    if e.data.get("state") != "done":
+    if e.data.get("state") != JOB.DONE:
         c = db.connect()
         c.execute("DELETE FROM inspect_jobs WHERE prompt_id = ?", (e.data["id"],))
         c.commit()

@@ -13,6 +13,7 @@ from .. import comfy, db, engine_files, jobqueue, manager, prefs, users, workflo
 from ..generate import MAX_JOBS, GenError, _taken
 from . import ALL, BY_ID, Checker, Model
 from .fit import best, fit, hardware
+from ..states import IMG
 
 RULES = ("any", "all")
 USES = ("auto", "on", "off")
@@ -252,7 +253,7 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
     jobs, seen = [], set()
     P = users.profile_id()
     for iid in ids:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != 3 AND profile = {P}", (iid,)).fetchone()  # a queued one has no file
+        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {P}", (iid,)).fetchone()  # a queued one has no file
         try:
             if not r:
                 raise GenError("The image was not found.")

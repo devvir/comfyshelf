@@ -1270,7 +1270,7 @@ export interface paths {
         /**
          * Delete Images
          * @description Move files to <first scan folder>/.trash/<time>/ (the scanner skips hidden folders); the images stay in
-         *     the database, in the trash (missing = 2: the gallery's Trash view, where they are restored or deleted for
+         *     the database, in the trash (IMG.TRASHED: the gallery's Trash view, where they are restored or deleted for
          *     good). Only what the page showed: a file whose content isn't the version on screen is left alone.
          */
         post: operations["delete_images_api_images_delete_post"];

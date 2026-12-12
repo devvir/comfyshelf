@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import db
+from .states import JOB
 
 log = logging.getLogger("comfyshelf.notify")
 
@@ -272,11 +273,11 @@ def job_ended(c: sqlite3.Connection, pid: str, state: str, error: str | None) ->
     """A job the engine finished (done or failed; one cancelled says nothing)."""
     try:
         row = c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone()
-        if row is None or state not in ("done", "failed"):
+        if row is None or state not in (JOB.DONE, JOB.FAILED):
             return
         row = dict(row)
         who = in_space(c, row.get("profile"))
-        if state == "done":
+        if state == JOB.DONE:
             notify(c, who, "job_done", "Job done", _what(row), "/?tab=gallery", tag=f"job-{pid}")
         else:
             first = (error or "The engine reported an error.").splitlines()[0][:160]

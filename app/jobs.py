@@ -8,6 +8,7 @@ from collections import deque
 
 from . import db, mover, prefs, scanner
 from .config import Settings
+from .states import IMG
 
 _lock = threading.Lock()
 state = {"name": None, "auto": False, "running": False, "started": None, "finished": None, "done": 0, "total": 0, "result": None, "error": None}
@@ -77,7 +78,7 @@ def _run(name: str, settings: Settings, **kw):
         s = scanner.scan([settings.staging_dir], [], log=quiet, quick=True, thumb_dir=settings.thumb_dir)
         # filed: what waits in the staging folder, found by its place (never by going through the library)
         at = str(settings.staging_dir).rstrip("/") + "/"
-        staged = [r[0] for r in db.connect().execute("SELECT id FROM images WHERE path >= ? AND path < ? AND missing = 0 AND has_meta = 1", (at, at + "\uffff"))]
+        staged = [r[0] for r in db.connect().execute(f"SELECT id FROM images WHERE path >= ? AND path < ? AND missing = {IMG.PRESENT} AND has_meta = 1", (at, at + "\uffff"))]
         m = mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age, log=quiet, ids=staged) if staged else None
         return {"scan": s, "move": m}
     raise ValueError(name)

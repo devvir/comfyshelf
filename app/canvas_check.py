@@ -10,6 +10,7 @@ from collections import Counter
 
 from . import canvas, comfymeta, context, db
 from .canvas import diff_jobs as _diff
+from .states import IMG
 
 
 def check(limit: int = 0) -> int:
@@ -17,7 +18,7 @@ def check(limit: int = 0) -> int:
     if not defs:
         print("The engine answered no node definitions: is it running?")
         return 1
-    rows = db.connect().execute("SELECT id, path FROM images WHERE missing = 0 ORDER BY made_at DESC" + (f" LIMIT {int(limit)}" if limit else "")).fetchall()
+    rows = db.connect().execute(f"SELECT id, path FROM images WHERE missing = {IMG.PRESENT} ORDER BY made_at DESC" + (f" LIMIT {int(limit)}" if limit else "")).fetchall()
     tally, why, examples = Counter(), Counter(), []
     for r in rows:
         try:

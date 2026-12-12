@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from .. import comfy, context, db, jobqueue, may, placeholders, queue, users
 
 from .. import schemas as S
+from ..states import JOB
 
 router = APIRouter(dependencies=[may.anyone])
 
@@ -81,7 +82,7 @@ def clear():
     c, w = db.connect(), users.current()
     if w is None or w.root:
         return {"cleared": jobqueue.clear(c)}
-    mine = [r[0] for r in c.execute("SELECT id FROM queue WHERE state = 'waiting' AND profile = ?", (w.profile["id"],))]
+    mine = [r[0] for r in c.execute(f"SELECT id FROM queue WHERE state = '{JOB.WAITING}' AND profile = ?", (w.profile["id"],))]
     return {"cleared": queue.cancel(c, context.comfy_client, mine)["cancelled"] if mine else 0}
 
 

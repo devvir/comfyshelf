@@ -12,7 +12,9 @@ import json
 import sqlite3
 import time
 
-QUEUED = 3                 # images.missing: a job's image, not generated yet
+from .states import ACTIVE, IMG, JOB, sql_in
+
+QUEUED = IMG.QUEUED        # images.missing: a job's image, not generated yet
 PREFIX = "job-"            # its sha256 column: the job's id after this (no file, so no content hash yet)
 ARRIVES_WITHIN = 30        # s a finished job's file may take to arrive; after that its row goes
 
@@ -51,13 +53,13 @@ def sync(c: sqlite3.Connection) -> bool:
     ago, its file on its way), none for anything else. True when something changed."""
     from . import events
     added: dict[int, list[int]] = {}
-    for row in c.execute(f"""SELECT q.* FROM queue q WHERE q.state IN ('waiting', 'running')
+    for row in c.execute(f"""SELECT q.* FROM queue q WHERE q.state IN {sql_in(ACTIVE)}
                              AND NOT EXISTS (SELECT 1 FROM images i WHERE i.sha256 = '{PREFIX}' || q.id)""").fetchall():
         added.setdefault(row["profile"], []).append(_insert(c, row))
     gone: dict[int, list[int]] = {}
     for r in c.execute(f"""SELECT i.id, i.profile, i.sha256 FROM images i WHERE i.missing = {QUEUED} AND NOT EXISTS (
                              SELECT 1 FROM queue q WHERE '{PREFIX}' || q.id = i.sha256
-                             AND (q.state IN ('waiting', 'running') OR (q.state = 'done' AND q.finished_at > ?)))""", (time.time() - ARRIVES_WITHIN,)).fetchall():
+                             AND (q.state IN {sql_in(ACTIVE)} OR (q.state = '{JOB.DONE}' AND q.finished_at > ?)))""", (time.time() - ARRIVES_WITHIN,)).fetchall():
         _drop(c, r["id"], r["sha256"], r["profile"])
         gone.setdefault(r["profile"], []).append(r["id"])
     if not added and not gone:
@@ -108,7 +110,7 @@ def generating() -> set[str]:
     a second: every card asks)."""
     if time.time() - _running["at"] > 0.25:
         from . import db
-        ids = {r[0] for r in db.connect().execute("SELECT id FROM queue WHERE state = 'running' OR (state = 'done' AND finished_at > ?)",
+        ids = {r[0] for r in db.connect().execute(f"SELECT id FROM queue WHERE state = '{JOB.RUNNING}' OR (state = '{JOB.DONE}' AND finished_at > ?)",
                                                    (time.time() - ARRIVES_WITHIN,))}
         _running.update(at=time.time(), ids=ids)
     return _running["ids"]
