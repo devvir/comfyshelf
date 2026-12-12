@@ -17,7 +17,7 @@ import { settle } from '../../app/settle';
 import { destroyImages } from '../../app/destroy';
 import { openImage } from '../canvas/actions';
 import { taskMenu } from '../preview/comfy';
-import { cellOf, neighbour, rect, scrollToCard } from './nav';
+import { cellOf, line, neighbour, rect, scrollToCard } from './nav';
 
 const indexOf = (id: number | null) => galleryItems().findIndex(x => x.id === id);
 
@@ -45,6 +45,9 @@ export function openDetail(i: number) {
 export const detailOpen = () => session().detail !== null;
 export const closeDetail = () => session().set({ detail: null });
 
+/** What Shift takes between two cards: the rectangle of cells, or everything in reading order (the selection bar's switch). */
+const span = (a: number, b: number) => ui().shift === 'line' ? line(a, b) : rect(a, b);
+
 /** Arrows: the next card; Shift+arrows: grow or shrink the selection from where it started (a rectangle of the
  * grid). The side panel, if open, follows. */
 export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
@@ -52,7 +55,7 @@ export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
   if (j < 0 || j === i) return;
   if (extend) {
     const anchor = s.anchor != null && items[s.anchor] ? s.anchor : i < 0 ? j : i;
-    s.set({ anchor, picked: new Set(ids(items, rect(anchor, j))) });
+    s.set({ anchor, picked: new Set(ids(items, span(anchor, j))) });
   } else s.set({ anchor: j, picked: new Set() });
   setCurrent(j);
 }
@@ -70,7 +73,7 @@ export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; m
   setCurrent(i);
   if (e.shiftKey && s.anchor != null) {
     const picked = add ? new Set(s.picked) : new Set<number>();
-    ids(items, rect(s.anchor, i)).forEach(id => picked.add(id));
+    ids(items, span(s.anchor, i)).forEach(id => picked.add(id));
     return s.set({ picked });
   }
   if (add) {

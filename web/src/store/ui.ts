@@ -36,6 +36,7 @@ export interface UiState {
   qq: string; qgroup: string; qsort: string; qdesc: boolean;
   toolq: string;                                  // the Tools tab's search: the open tool's list narrowed to it
   stay: boolean;                                  // keys and the mouse stay in ComfyShelf (features/shell/stay.ts)
+  shift: 'block' | 'line';                        // what Shift+click selects in the gallery: the rectangle of cells between the two, or every cell from one to the other in reading order
   set: (p: Partial<UiState>) => void;
 }
 
@@ -55,7 +56,7 @@ export const useUi = create<UiState>()(persist(set => ({
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
   modelsTab: 'denoisers', tool: '',
   qq: '', qgroup: '', qsort: '', qdesc: false, toolq: '',
-  stay: true,
+  stay: true, shift: 'block',
   set: p => set(p),
 }), {
   name: 'comfyshelf',

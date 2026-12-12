@@ -76,7 +76,9 @@ picked, the gallery shows images with any of them; the top bar offers Any or All
 Images select like files. A click selects one image. Ctrl+click adds or removes one. Shift+click selects the
 rectangle of the grid between the first image and the one clicked: its rows and its columns, not everything in
 between. A click on a stack opens it, to select among its images; Ctrl+click or Shift+click selects the stack whole. The
-arrow keys go through every image of a stack before they move on. A click between the images, or Esc, clears the selection. A right click opens the image menu:
+arrow keys go through every image of a stack before they move on. A click between the images, or Esc, clears the selection. The bar that appears with a selection has
+**Shift+click: Block or Rows**. Rows makes Shift+click select everything from the first image to the one clicked, in
+reading order. Attributes, Collection and Delete are on the right click. A right click opens the image menu:
 
 | Entry | What it does |
 |---|---|

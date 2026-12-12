@@ -73,4 +73,11 @@ export function rect(a: number, b: number): number[] {
   }).flatMap(members);
 }
 
+/** The cards of every cell from a's to b's in reading order (row after row). */
+export function line(a: number, b: number): number[] {
+  const order = cardsShown(), p = order.findIndex(x => +x.dataset.i! === a), q = order.findIndex(x => +x.dataset.i! === b);
+  if (p < 0 || q < 0) return cellOf(b);
+  return [...new Set(order.slice(Math.min(p, q), Math.max(p, q) + 1).map(cellEl))].flatMap(members);
+}
+
 export const scrollToCard = (i: number) => cardEl(i)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

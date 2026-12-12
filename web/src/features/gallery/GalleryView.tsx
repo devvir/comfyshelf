@@ -14,7 +14,7 @@ import { Card } from './Card';
 import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
-import { Button, SelectionBar, dragGhost, usePhone } from '../../ui';
+import { Button, Segmented, SelectionBar, dragGhost, usePhone } from '../../ui';
 import { destroyImages } from '../../app/destroy';
 import { cardMenu, clickCard, clickOutside, deleteImages, doubleClickCard, openDetail, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
@@ -113,6 +113,7 @@ export function GalleryView() {
   useFind('gallery', () => session().set({ filters: true }));  // Ctrl+F on a phone: the filters, where the search is
   const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => u.p.meta === 'trash');
   const filtered = useUi(u => narrowing(u) > 0);
+  const shift = useUi(u => u.shift), setUi = useUi(u => u.set);
   const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);
   const slow = useSlow(g.loading), phone = usePhone();
   const tools = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null);
@@ -158,11 +159,14 @@ export function GalleryView() {
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: () => newTask(sel[0], sel) }] : []),
         ...(made.length === 2 ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
-        ...imageEntries(made),
-        ...(inTrash(sel) ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete permanently...', danger: true, run: () => destroyImages(sel) }]
-          : [{ label: 'Delete...', danger: true, run: () => deleteImages(sel) }]),
+        // a phone has no right click: what the image menu holds is here too
+        ...(phone ? [...imageEntries(made), ...(inTrash(sel) ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete permanently...', danger: true, run: () => destroyImages(sel) }]
+          : [{ label: 'Delete...', danger: true, run: () => deleteImages(sel) }])] : []),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
-        { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]} />}
+        { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]}>
+        {!phone && <label className={s.shift} title="What Shift+click selects between two images">Shift+click
+          <Segmented size="xs" aria-label="Shift+click selects" value={shift} onChange={v => setUi({ shift: v })} data={[['block', 'Block'], ['line', 'Rows']]} /></label>}
+      </SelectionBar>}
     </section>
   );
 }

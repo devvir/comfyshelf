@@ -1206,6 +1206,14 @@ test('the Matrix: Shift+click down a column takes the cells of that column, not 
   const got = (await table.locator('[data-picked]').evaluateAll(cs => cs.map(c => (c as HTMLElement).dataset.i!))).sort();
   expect(got).toEqual(want);  // that column between the two rows: nothing from any other column
   expect(want.length).toBeLessThan(grid.slice(r0, r1 + 1).flatMap(r => r.flatMap(c => c ?? [])).length);  // (the rows hold more than that)
+  // the selection bar's switch: Rows takes everything from one to the other in reading order
+  const bar = page.getByRole('toolbar', { name: 'Selection' });
+  await expect(bar.getByRole('button', { name: /Delete|Attributes|Collection/ })).toHaveCount(0);  // those are on the right click
+  await bar.getByText('Rows', { exact: true }).click();
+  await card(first.tds[c0]![0]).click();
+  await card(last.tds[c1]![0]).click({ modifiers: ['Shift'] });
+  expect(await table.locator('[data-picked]').count()).toBeGreaterThan(want.length);
+  await bar.getByText('Block', { exact: true }).click();
   await page.keyboard.press('Escape');
   await page.getByText('Grid', { exact: true }).click();
 });
