@@ -824,10 +824,14 @@ def test_every_route_answers_as_declared():
             from app import labels as labels_mod
             ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[2]], "value": "outdoors/market"}))
             ok(c.put("/api/attributes/tags/values", json={"jobs": [pids[2]], "value": ["busy", "sunny"]}))
-            shared = lambda ids: ok(c.post("/api/attributes/jobs/values", json={"ids": ids}))  # noqa: E731
-            got = shared(pids)  # one prompt: all of them named
-            assert got["n"] == 3 and got["attrs"]["collection"] == {"value": "outdoors/market", "mixed": False} and got["attrs"]["tags"]["value"] == ["busy", "sunny"]
-            assert shared(pids + [f"gone-{i:04}-{'x' * 30}" for i in range(3000)])["n"] == 3  # any number of ids: in the body
+            # the jobs' images, cards like any image's: they have their prompt's values, and are given values the same way
+            from app import placeholders
+            placeholders.sync(db.connect())
+            theirs = ok(c.post("/api/queue/images", json={"ids": pids + [f"gone-{i:04}-{'x' * 30}" for i in range(50)]}))["items"]
+            assert len(theirs) == 3 and all(x["making"] in pids and x["collection"] == "outdoors/market" and x["tags"] == ["busy", "sunny"] for x in theirs)
+            ok(c.put("/api/attributes/collection/values", json={"images": [theirs[0]["id"]], "value": "outdoors/stalls"}))  # not generated yet: its prompt's, never an override
+            again = ok(c.post("/api/queue/images", json={"ids": pids}))["items"]
+            assert all(x["collection"] == "outdoors/stalls" and not x["own_collection"] for x in again)
             ok(c.put("/api/attributes/collection/values", json={"jobs": [pids[0]], "value": "outdoors/market"}))
             assert next(j for j in ok(c.get("/api/queue"))["pending"] if j["id"] == pids[2])["prompt_alias"] == "outdoors/market"
             h = comfymeta_hash(graph(3))

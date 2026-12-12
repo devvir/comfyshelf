@@ -227,27 +227,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/attributes/jobs/values": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Of Jobs
-         * @description Queued jobs' values, as the images they make will have them (a job's own, else its prompt's), as one: the
-         *     value all have, or mixed. Any number of jobs: their rows read together, each prompt looked up once.
-         */
-        post: operations["of_jobs_api_attributes_jobs_values_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/attributes/modules/fetch": {
         parameters: {
             query?: never;
@@ -2273,6 +2252,27 @@ export interface paths {
          * @description Every waiting job cancelled (the running one goes on). root: the whole queue. A user: their space's jobs.
          */
         post: operations["clear_api_queue_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Job Images
+         * @description These jobs' images, as the gallery's cards: a job's image is a row of the gallery from the moment it is queued
+         *     (generated or not), so what is done to an image (its attributes, its stars) is done to a job's the same way.
+         */
+        post: operations["job_images_api_queue_images_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4507,6 +4507,11 @@ export interface components {
             /** On */
             on: boolean;
         };
+        /** JobImages */
+        JobImages: {
+            /** Items */
+            items: components["schemas"]["Card"][];
+        };
         /** JobStarted */
         JobStarted: {
             /** Dry Run */
@@ -4536,6 +4541,11 @@ export interface components {
             started: number | null;
             /** Total */
             total: number;
+        };
+        /** JobsIn */
+        JobsIn: {
+            /** Ids */
+            ids: string[];
         };
         /** Keys */
         Keys: {
@@ -6276,39 +6286,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Defined"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    of_jobs_api_attributes_jobs_values_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["app__routes__attributes__IdsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedAttrs"];
                 };
             };
             /** @description Validation Error */
@@ -10073,6 +10050,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Cleared"];
+                };
+            };
+        };
+    };
+    job_images_api_queue_images_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobImages"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

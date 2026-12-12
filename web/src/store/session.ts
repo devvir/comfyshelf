@@ -26,7 +26,7 @@ interface Session {
   enhance: EnhanceRequest | null;
   inspect: { it: Card; sel: Card[] } | null;  // the Inspect window: on this image, or the selection it is in
   compare: { a: Card; b: Card | null } | null;  // two images compared (b: still to pick)
-  edit: { attr?: string; images?: Card[]; jobs?: string[] } | null;  // attributes being given to images, or to queued jobs' prompts (features/attributes/Edit); attr: that one alone
+  edit: { attr?: string; images: Card[] } | null;  // attributes being given to images, generated or not (features/attributes/Edit); attr: that one alone
   settings: boolean;
   settingsPage: string | null;   // the page Settings opens on, once (a notice's button sends you to it)
   alias: AliasRequest | null;

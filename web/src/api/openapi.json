@@ -5985,6 +5985,23 @@
     "title": "InstallIn",
     "type": "object"
    },
+   "JobImages": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Card"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "JobImages",
+    "type": "object"
+   },
    "JobStarted": {
     "additionalProperties": false,
     "properties": {
@@ -6105,6 +6122,22 @@
      "result"
     ],
     "title": "JobState",
+    "type": "object"
+   },
+   "JobsIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "JobsIn",
     "type": "object"
    },
    "Keys": {
@@ -10962,45 +10995,6 @@
      }
     },
     "summary": "Define"
-   }
-  },
-  "/api/attributes/jobs/values": {
-   "post": {
-    "description": "Queued jobs' values, as the images they make will have them (a job's own, else its prompt's), as one: the\nvalue all have, or mixed. Any number of jobs: their rows read together, each prompt looked up once.",
-    "operationId": "of_jobs_api_attributes_jobs_values_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/app__routes__attributes__IdsIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/SharedAttrs"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Of Jobs"
    }
   },
   "/api/attributes/modules/fetch": {
@@ -17357,6 +17351,45 @@
      }
     },
     "summary": "Clear"
+   }
+  },
+  "/api/queue/images": {
+   "post": {
+    "description": "These jobs' images, as the gallery's cards: a job's image is a row of the gallery from the moment it is queued\n(generated or not), so what is done to an image (its attributes, its stars) is done to a job's the same way.",
+    "operationId": "job_images_api_queue_images_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JobsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobImages"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Job Images"
    }
   },
   "/api/queue/move": {

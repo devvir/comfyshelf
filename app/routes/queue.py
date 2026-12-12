@@ -97,3 +97,22 @@ def job_graph(pid: str):
     if not g:
         raise HTTPException(404, "That job no longer exists.")
     return g
+
+
+class JobsIn(BaseModel):
+    ids: list[str]
+
+
+@router.post("/api/queue/images", response_model=S.JobImages)
+def job_images(body: JobsIn):
+    """These jobs' images, as the gallery's cards: a job's image is a row of the gallery from the moment it is queued
+    (generated or not), so what is done to an image (its attributes, its stars) is done to a job's the same way."""
+    from ..query import card, card_cols
+    c, ids = db.connect(), _own(body.ids)
+    rows = [c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone() for pid in ids]
+    iids = [i for i in (jobqueue.image_of(c, r) for r in rows if r) if i is not None]
+    if not iids:
+        return {"items": []}
+    al, pal = db.aliases(c), db.prompt_aliases(c)
+    got = c.execute(f"SELECT {card_cols()} FROM images WHERE id IN ({','.join('?' * len(iids))})", iids).fetchall()
+    return {"items": [card(r, al, pal) for r in got]}

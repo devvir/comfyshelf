@@ -18,10 +18,10 @@ import { EditorOf, hintOf } from './ui';
 
 type Entry = { label: string; run: () => void };  // a menu's entry, or a selection bar's
 type Shared = Record<string, { value?: unknown; mixed?: boolean }>;
-/** A field's change: a value for the prompt (or the job, or the image) or an override; or the override removed. */
+/** A field's change: a value for the prompt (or the image) or an override; or the override removed. */
 type Change = { value?: unknown; dropOverride?: boolean };
 const close = () => session().set({ edit: null });
-const open = (edit: { attr?: string; images?: Card[]; jobs?: string[] }) => session().set({ edit });
+const open = (edit: { attr?: string; images: Card[] }) => session().set({ edit });
 
 /** The attributes in the Attributes window: those people give that the user shows in the side panel, except those
  *  the user put in the menu (one place or the other). */
@@ -35,18 +35,23 @@ const entries = (all: Attribute[], go: (attr?: string) => void): Entry[] => [
   ...inMenu(all).map(a => ({ label: `${a.label}...`, run: () => go(a.id) })),
 ];
 
-/** A menu's entries for images: Attributes, then the shortcuts. */
-export const imageEntries = (all: Card[]): Entry[] => {
-  const images = all.filter(x => !x.making);  // an image being made: its job's (jobEntries)
-  return images.length ? entries(known(), attr => open({ attr, images })) : [];
-};
-/** A menu's entries for queued jobs: their prompts'. */
-export const jobEntries = (jobs: string[]): Entry[] => entries(known(), attr => open({ attr, jobs }));
+/** A menu's entries for images (those not generated yet too: a job's card is an image): Attributes, then the shortcuts. */
+export const imageEntries = (images: Card[]): Entry[] => images.length ? entries(known(), attr => open({ attr, images })) : [];
+
+/** The window for jobs known by their ids (the Queue's rows, the live preview): for their images, like any others. */
+async function openForJobs(jobs: string[], attr?: string) {
+  try {
+    const { items } = await ok(client.POST('/api/queue/images', { body: { ids: jobs } }));
+    if (items.length) open({ attr, images: items }); else toast('These jobs have no image.');
+  } catch (e) { toastError(e); }
+}
+/** A menu's entries for queued jobs: their images'. */
+export const jobEntries = (jobs: string[]): Entry[] => entries(known(), attr => void openForJobs(jobs, attr));
 
 /** A queued job's buttons: Attributes, then the shortcuts. */
 export function JobButtons({ id }: { id: string }) {
   const all = useAttributes() ?? [];
-  return <>{entries(all, attr => open({ attr, jobs: [id] })).map(e => <Button key={e.label} size="compact-sm" onClick={e.run}>{e.label}</Button>)}</>;
+  return <>{entries(all, attr => void openForJobs([id], attr)).map(e => <Button key={e.label} size="compact-sm" onClick={e.run}>{e.label}</Button>)}</>;
 }
 
 const NOTHING = (a: Attribute) => (a.many ? [] : '');
@@ -67,7 +72,7 @@ function Field({ a, value, placeholder, onChange }: { a: Attribute; value: unkno
 
 type Valued = { attrs?: Record<string, { value?: unknown; own?: boolean }> };  // a card
 
-/** What some jobs or prompts have in common (the server's), as a field starts: the value, or Mixed. */
+/** What some prompts have in common (the server's), as a field starts: the value, or Mixed. */
 const fromShared = (a: Attribute, sh: Shared | undefined) => {
   const x = sh?.[a.id];
   if (x?.mixed) return { value: NOTHING(a), mixed: true };
@@ -77,15 +82,14 @@ const fromShared = (a: Attribute, sh: Shared | undefined) => {
 
 export function EditAttribute() {
   const target = useSession(x => x.edit), all = useAttributes();
-  const images = useMemo(() => target?.images ?? [], [target]), jobs = target?.jobs ?? null;
+  const images = useMemo(() => target?.images ?? [], [target]);
+  const soon = images.some(i => i.making);  // not generated yet: nothing of its own over its prompt, so no override is offered
   const attrs = useMemo(() => (all ?? []).filter(a => target?.attr ? a.id === target.attr && a.settable : inWindow([a]).length), [all, target]);
   const prompts = useMemo(() => [...new Set(images.map(i => i.prompt_hash).filter((h): h is string => !!h))], [images]);
   const onPrompt = attrs.some(a => a.on_prompt);
-  // jobs: what their images will get, as one; images: their prompts' values, as one
-  const shared = useQuery({ queryKey: ['shared-attrs', jobs, jobs ? null : prompts], staleTime: 0, retry: false,
-    enabled: !!target && (!!jobs || (onPrompt && prompts.length > 0)),
-    queryFn: () => jobs ? ok(client.POST('/api/attributes/jobs/values', { body: { ids: jobs } }))
-      : ok(client.POST('/api/attributes/prompts/values', { body: { ids: prompts } })) });
+  // the images' prompts' values, as one
+  const shared = useQuery({ queryKey: ['shared-attrs', prompts], staleTime: 0, retry: false, enabled: !!target && onPrompt && prompts.length > 0,
+    queryFn: () => ok(client.POST('/api/attributes/prompts/values', { body: { ids: prompts } })) });
   const overridden = (a: Attribute) => a.on_prompt && images.some(i => i.attrs?.[a.id]?.own);
   const [changes, setChanges] = useState<Record<string, Change>>({});
   const [override, setOverride] = useState<Record<string, boolean>>({});  // images: the fields showing an override
@@ -94,9 +98,9 @@ export function EditAttribute() {
     setChanges({});
     setOverride(Object.fromEntries(attrs.filter(a => overridden(a) || (a.on_prompt && !prompts.length)).map(a => [a.id, true])));
   }, [target]);  // eslint-disable-line react-hooks/exhaustive-deps
-  if (!target || !all || !attrs.length || (!jobs && !images.length)) return null;
-  const n = jobs ? jobs.length : images.length;
-  const sub = jobs ? `${n} job${n === 1 ? '' : 's'}` : `${n} image${n === 1 ? '' : 's'}`;
+  if (!target || !all || !attrs.length || !images.length) return null;
+  const n = images.length, what = images.every(i => i.making) ? 'job' : 'image';
+  const sub = `${n} ${what}${n === 1 ? '' : 's'}`;
   const title = target.attr ? attrs[0].label : 'Attributes';
   const waiting = shared.isPending && shared.fetchStatus !== 'idle';
   if (waiting || shared.isError) return <Dialog opened onClose={close} title={title} subtitle={sub} size={560}>
@@ -105,17 +109,16 @@ export function EditAttribute() {
   </Dialog>;
 
   const promptWord = prompts.length > 1 ? `${prompts.length} prompts` : 'The prompt';
-  const isOverride = (a: Attribute) => !jobs && a.on_prompt && !!override[a.id];
+  const isOverride = (a: Attribute) => !soon && a.on_prompt && !!override[a.id];
   const shown = (a: Attribute) => {
     const ch = changes[a.id];
     if (ch && 'value' in ch) return { value: ch.value, placeholder: undefined };
-    const s = jobs || (a.on_prompt && !isOverride(a)) ? fromShared(a, shared.data?.attrs as Shared | undefined)
+    const s = a.on_prompt && !isOverride(a) ? fromShared(a, shared.data?.attrs as Shared | undefined)
       : isOverride(a) && !overridden(a) ? fromShared(a, shared.data?.attrs as Shared | undefined)  // a new override starts from the prompt's
         : startOf(a, images);
     return { value: s.value, placeholder: s.mixed ? 'Mixed' : undefined };
   };
-  const hint = (a: Attribute) => jobs ? (a.on_prompt ? (jobs.length === 1 ? "The job's prompt" : "The jobs' prompts") : hintOf(a))
-    : !a.on_prompt ? hintOf(a) : isOverride(a) ? (n === 1 ? 'This image only' : 'These images only') : promptWord;
+  const hint = (a: Attribute) => !a.on_prompt ? hintOf(a) : isOverride(a) ? (n === 1 ? 'This image only' : 'These images only') : promptWord;
   const toOverride = (a: Attribute) => { setOverride(o => ({ ...o, [a.id]: true })); setChanges(c => { const x = { ...c }; delete x[a.id]; return x; }); };
   const toPrompt = (a: Attribute) => {
     setOverride(o => ({ ...o, [a.id]: false }));
@@ -131,13 +134,13 @@ export function EditAttribute() {
         if (ch.dropOverride) await put({ images: images.map(i => i.id), inherit: true });
         if (!('value' in ch)) continue;
         const value = !a.many && isEmpty(ch.value) ? null : typeof ch.value === 'string' ? ch.value.trim() : ch.value;
-        const toPrompts = !jobs && a.on_prompt && !isOverride(a);
+        const toPrompts = a.on_prompt && !isOverride(a);
         named ||= toPrompts;
-        await put({ ...(jobs ? { jobs } : toPrompts ? { prompts } : { images: images.map(i => i.id) }), value });
+        await put({ ...(toPrompts ? { prompts } : { images: images.map(i => i.id) }), value });
       }
       refresh.queue();
       void queryClient.invalidateQueries({ queryKey: ['shared-attrs'] });
-      if (!jobs) await settle(images.map(i => i.id), named ? prompts : []);  // a card changed out of the filters stays, dimmed
+      await settle(images.map(i => i.id), named ? prompts : []);  // a card changed out of the filters stays, dimmed
       close(); toast('Saved');
     } catch (e) { toastError(e); }
   };
@@ -145,7 +148,7 @@ export function EditAttribute() {
     <FormGrid>
       {attrs.map(a => {
         const { value, placeholder } = shown(a), over = isOverride(a);
-        const switcher = jobs || !a.on_prompt ? null : over
+        const switcher = soon || !a.on_prompt ? null : over
           ? (prompts.length > 0 && <Button size="compact-sm" onClick={() => toPrompt(a)}>Use prompt value</Button>)
           : <Button size="compact-sm" title="Set for these images only" onClick={() => toOverride(a)}>Override</Button>;
         return <FormRow key={a.id} label={over ? <Group gap={6} wrap="nowrap">{a.label}<Tag tone="warn">Override</Tag></Group> : a.label} hint={hint(a)} action={switcher || undefined}>

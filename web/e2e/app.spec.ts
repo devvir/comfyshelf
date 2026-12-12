@@ -289,7 +289,8 @@ test('a new task queues its jobs, cancelling one asks first', async ({ page, req
   await menu(page).getByText('Attributes...').click();
   const win = page.getByRole('dialog', { name: 'Attributes' });
   await expect(win.getByText('1 job')).toBeVisible();
-  await expect(win.getByText("The job's prompt").first()).toBeVisible();
+  await expect(win.getByText('The prompt').first()).toBeVisible();  // a job's image has its prompt's values: no override is offered
+  await expect(win.getByRole('button', { name: 'Override' })).toHaveCount(0);
   await expect(win.getByRole('button', { name: 'Override' })).toHaveCount(0);  // never from the queue
   await win.getByLabel('Collection').fill('outdoors/by-job');
   await win.getByRole('button', { name: 'Save' }).click();

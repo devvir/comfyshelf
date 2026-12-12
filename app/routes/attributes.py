@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .. import attributes, comfymeta, db, jobvalues, may, users
+from .. import attributes, db, may, users
 from .. import schemas as S
 from ..attributes import DefinitionError, defined, giving, installed, storage
 from .queue import _own as _jobs_here  # the job ids of the request's space (root: all)
@@ -123,45 +123,6 @@ def _rows(c, ids: list[str]) -> list:
         part = ids[i:i + 900]
         rows += c.execute(f"SELECT * FROM queue WHERE id IN ({','.join('?' * len(part))})", part).fetchall()
     return rows
-
-
-def _job_values(c, rows: list, attrs: list) -> list[tuple[Any, str | None, dict, dict]]:
-    """Each job's values, as the images it makes will have them (its own, else its prompt's): (row, its prompt's
-    hash, the values, what it carries of its own). Each prompt looked up once."""
-    hashes: dict[str, str | None] = {}
-    by_prompt: dict[tuple, Any] = {}
-    out, owns = [], jobvalues.of_many(c, [r["id"] for r in rows])
-    for row in rows:
-        own = owns[row["id"]]
-        g = row["graph"]
-        if g not in hashes:
-            try:
-                hashes[g] = comfymeta.parse_graph(json.loads(g)).get("prompt_hash")
-            except Exception:  # noqa: BLE001 - not a workflow we understand: no prompt's values
-                hashes[g] = None
-        h, vals = hashes[g], {}
-        for a in attrs:
-            if a.id in own:
-                v = own[a.id]
-                vals[a.id] = v if a.many or not isinstance(v, list) else (v[0] if v else None)
-            elif a.on_prompt:
-                k = (a.id, row["profile"], h)
-                if k not in by_prompt:
-                    by_prompt[k] = _prompt_value(c, a, row["profile"], h)
-                vals[a.id] = by_prompt[k]
-        out.append((row, h, vals, own))
-    return out
-
-
-@router.post("/api/attributes/jobs/values", response_model=S.SharedAttrs)
-def of_jobs(body: IdsIn):
-    """Queued jobs' values, as the images they make will have them (a job's own, else its prompt's), as one: the
-    value all have, or mixed. Any number of jobs: their rows read together, each prompt looked up once."""
-    c = db.connect()
-    ids = _jobs_here(list(dict.fromkeys(body.ids)))
-    settable = [a for a in attributes.all() if a.hooks.set]
-    rows = _rows(c, ids)
-    return {"n": len(rows), "attrs": _shared([v for _r, _h, v, _o in _job_values(c, rows, settable)], settable)}
 
 
 class ShowIn(BaseModel):

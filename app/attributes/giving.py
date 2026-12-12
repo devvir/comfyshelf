@@ -10,6 +10,7 @@ import sqlite3
 from typing import Any
 
 from .. import events
+from ..states import IMG
 from . import Attribute, clean_value
 
 
@@ -20,6 +21,11 @@ def give(c: sqlite3.Connection, a: Attribute, profile: int, *, prompts: list[str
     if prompts and not a.on_prompt:
         raise ValueError(f"{a.label} is given to images, not to prompts.")
     prompts, images, jobs = list(prompts), list(images), list(jobs)
+    if images and a.on_prompt and not inherit:  # an image not generated yet has nothing of its own over its prompt: the prompt's
+        soon = [(r[0], r[1]) for r in c.execute(f"SELECT id, prompt_hash FROM images WHERE missing = {IMG.QUEUED} AND profile = ? AND id IN ({','.join('?' * len(images))})",
+                                                [profile, *images])]
+        images = [i for i in images if i not in {x for x, _h in soon}]
+        prompts = [*prompts, *(h for _x, h in soon if h)]
     told = list(prompts)
     if jobs and a.on_prompt:
         a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": jobs}, value, False)

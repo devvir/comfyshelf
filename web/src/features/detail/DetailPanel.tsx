@@ -1,5 +1,5 @@
 // The side panel: one image (its prompts and graph load only here), or the task running in ComfyUI.
-import { AttributeRows, JobAttributeRows } from '../attributes/Rows';
+import { AttributeRows } from '../attributes/Rows';
 import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '../../ui';
@@ -82,14 +82,14 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
     {shownIn('stars', 'panel') && <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} />}
     <Text size="xs" c="dimmed" mb="sm" title="When it was generated · aesthetic score (about 1-10) · prompt match">{facts}</Text>
     {d.making ? <JobLine job={d.making} /> : <AutoLine d={d} />}
-    {d.making ? <JobAttributeRows id={d.making} /> : <AttributeRows d={d} onPrompt={false} />}
+    <AttributeRows d={d} onPrompt={false} />
     <Group gap={6} mb="xs">
       <Button tone="primary" disabled={!d.has_meta} title="Double-click the image" onClick={() => set({ gen: d.making ? { task: d.making } : { image: d.id } })}>New task...</Button>
       {!d.making && <Link href={d.file} size="sm">Full size</Link>}
     </Group>
     <Part id="prompt" title="Prompt" aside={d.prompt_alias || (d.prompt_hash ? '#' + d.prompt_hash.slice(0, 8) : '')}>
       {d.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={d.prompt_hash} />]]} />}
-      {!d.making && <AttributeRows d={d} onPrompt />}
+      <AttributeRows d={d} onPrompt />
       <Prompts positive={d.positive || d.parse_error || '—'} negative={d.negative || '—'} />
       {d.prompt_hash && <Group gap={6} mt="sm">
         <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: [d.prompt_hash!] })}>Filter by this prompt</Button>

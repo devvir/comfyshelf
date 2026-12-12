@@ -113,6 +113,10 @@ class ImagesStill(Out):
     out: list[int]           # those no longer matching the filters
 
 
+class JobImages(Out):
+    items: list[Card]        # the jobs' images (a job that ended without one has none)
+
+
 class ImageIds(Out):
     ids: list[int]
     usable: int
