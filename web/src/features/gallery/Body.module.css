@@ -1,5 +1,5 @@
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--thumb), 1fr)); gap: 12px; }
-.grid[data-stacks] { gap: 18px 22px; padding: 6px 10px; }  /* room for the cards turned behind a stack */
+.grid[data-stacks] { gap: 16px; padding: 4px 6px 0 0; }  /* a little more air between piles, and room for a pile's count */
 .group { margin: 20px 0 8px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; }
 .group small { color: var(--cs-muted); font-weight: 400; }
 .matrix { border-collapse: collapse; }
@@ -24,4 +24,4 @@
 .matrix[data-phone] tbody tr.named > th { border-top: 1px solid #232832; }
 .matrix[data-phone] tbody tr:not(.named) > td { border-top: 0; }
 
-@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .grid[data-stacks] { gap: 14px 16px; } }  /* a phone: two across, whatever the size */
+@media (max-width: 48em), (pointer: coarse) and (max-height: 32em) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .grid[data-stacks] { gap: 12px; } }  /* a phone: two across, whatever the size */

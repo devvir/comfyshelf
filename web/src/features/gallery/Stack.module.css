@@ -1,17 +1,18 @@
-/* at rest: the top card, with the next two behind it, turned and pushed a little so they show as a stack */
-.stack { position: relative; min-width: 0; }  /* as narrow as its cell, like a card */
+/* at rest: a neat pile. The top card, and the edges of the next two behind it, each a step up and to the right. The
+ * pile stays inside its cell (the top card gives up the room the edges take), so it never reaches a neighbour. */
+.stack { --step: 5px; position: relative; min-width: 0; padding: calc(2 * var(--step)) calc(2 * var(--step)) 0 0; }
 .top, .layer { position: relative; min-width: 0; }
-.top { z-index: 1; }
+.top { z-index: 2; }
 .behind {
-  position: absolute; inset: 0; border-radius: 10px; border: 1px solid #3a4150; overflow: hidden; background: var(--cs-panel);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .5); z-index: 0; transform-origin: 50% 60%;
+  position: absolute; inset: calc(2 * var(--step)) calc(2 * var(--step)) 0 0; border-radius: 10px; border: 1px solid #3a4150; overflow: hidden;
+  background: var(--cs-panel); box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
 }
-.behind[data-k="1"] { transform: translate(-6px, -3px) rotate(-5deg); }
-.behind[data-k="2"] { transform: translate(6px, -5px) rotate(5deg); }
+.behind[data-k="1"] { z-index: 1; transform: translate(var(--step), calc(-1 * var(--step))); }
+.behind[data-k="2"] { z-index: 0; transform: translate(calc(2 * var(--step)), calc(-2 * var(--step))); }
 .behind img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(.75); }
 .stack[data-open] .top, .stack[data-open] .behind { visibility: hidden; }
 .count {
-  position: absolute; top: -6px; right: -6px; z-index: 3; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+  position: absolute; top: -5px; right: -5px; z-index: 3; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
   border: 1px solid var(--cs-acc); background: #1a1204; color: var(--cs-acc); font: 700 12px var(--cs-mono); cursor: pointer;
 }
 .count:hover { background: var(--cs-acc); color: #1a1204; }

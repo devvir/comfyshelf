@@ -1,5 +1,5 @@
-// A stack of cards: variations of one picture (lib/stack.ts). At rest it looks like a stack: the top card, with the
-// next two behind it, turned and pushed a little so they show. Held under the pointer for two seconds (or a long
+// A stack of cards: variations of one picture (lib/stack.ts). At rest it looks like a neat pile: the top card, with the
+// edges of the next two behind it. Held under the pointer for two seconds (or a long
 // press) it unfolds over the page (StackPanel.tsx), a preview that folds back when the pointer leaves. A click on
 // the top card, on the count, or on the preview's pin pins it: the panel then stands over the gallery as the
 // gallery itself (GalleryView.tsx). With a layer picked in the toolbar, the stack shows its card of that layer, or
