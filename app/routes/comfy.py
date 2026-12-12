@@ -255,7 +255,7 @@ def comfy_status():
     """ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview."""
     client, c = context.comfy_client, db.connect()
     try:
-        r = generate.refresh(c, client)
+        r = generate.refresh(c)
         task = live.status(c, client, context.monitor, r["running_id"])
     except comfy.ComfyError as e:
         return {"ok": False, "error": str(e), "starting": e.starting, "url": client.url, "running": 0, "pending": 0, "running_id": None, "ours": 0,

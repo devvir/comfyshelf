@@ -155,13 +155,13 @@ def _made(c, sigs: list[str]) -> dict[str, int]:
     return out
 
 
-def snapshot(c, client: comfy.Client, monitor=None, q: str = "", group: str = "", offset: int = 0, limit: int = 100,
+def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, limit: int = 100,
              sort: str = "", desc: bool = False) -> dict:
     """The running job (with its progress), a page of the waiting ones (in queue order, or by group: groups in the
     order their first job runs), the finished ones, and when each should start. Filtering, grouping and paging
-    cover the whole queue."""
+    cover the whole queue. Read from the database as it is: the queue is moved along by its worker
+    (background/queue.py) and by what changes it, never by being looked at."""
     from . import users
-    jobqueue.tick(c, client)
     # a user sees their own space's jobs and nothing else: not that others wait or run, nor where theirs stand among them
     w0 = users.current()
     only = None if (w0 is None or w0.root) else users.profile_id()

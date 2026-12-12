@@ -182,10 +182,6 @@ def tick(c, client: comfy.Client) -> None:
     mode = prefs.now().auto.when.mode
     if not mode:
         return
-    try:
-        generate.refresh(c, client)  # which jobs are done (batches wait for theirs)
-    except comfy.ComfyError:
-        pass
     passed = decide(c)
     if passed and mode == "on":
         send(c, passed, client)

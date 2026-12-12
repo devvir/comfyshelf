@@ -953,12 +953,15 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             assert c.post("/api/queue/rate", json={"ids": [pid2], "stars": 4}).status_code == 200  # rated before its image is here
             assert c.get(f"/api/comfy/task/{pid2}").json()["stars"] == 4
             # its image, before it arrives: in the gallery where it will be (the newest first), with what it will have
-            c.get("/api/queue")  # the queue settles the job: done
+            for _ in range(100):  # the queue's worker settles the job: done
+                if db.connect().execute("SELECT state FROM queue WHERE id = ?", (pid2,)).fetchone()[0] == "done":
+                    break
+                time.sleep(0.05)
             soon = c.get("/api/images", params={"limit": 5}).json()  # being generated: shown always
             assert soon["items"][0]["making"] == pid2 and not soon["items"][0]["queued"], soon["items"][0]
             assert soon["items"][0]["stars"] == 4 and soon["items"][0]["collection"] == "canvas/tests" and soon["items"][0]["seed"] == 424242
             assert c.get("/api/images", params={"limit": 5, "coll": "elsewhere"}).json()["total"] == 0  # not in these filters
-            # in the queue the job has its collection at once: its own here, since its prompt has one already
+            # in the queue the job has its collection at once: its prompt's
             assert next(j for j in c.get("/api/queue").json()["finished"] if j["id"] == pid2)["prompt_alias"] == "canvas/tests"
             from app import canvas as canvas_mod
             fresh = json.loads(json.dumps(mine))  # a prompt not seen before: the collection and tags are the prompt's, from the moment it is queued

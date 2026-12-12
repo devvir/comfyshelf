@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from app import comfy, db, generate, scanner, workflow
+from app import comfy, db, generate, jobqueue, scanner, workflow
 from tests.fake_comfy import FakeComfy
 from tests.samples import graph, make_demo
 
@@ -136,7 +136,8 @@ def test_submit_then_queued_then_done_then_scanned(env):
     again = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "1-3"})
     assert again["send"] == [] and sorted(again["queued"]) == [1, 2, 3]
     for _ in range(100):
-        st = generate.refresh(c, client)
+        jobqueue.tick(c, client)  # as the queue's worker does
+        st = generate.refresh(c)
         if st["ours"] == 0:
             break
         time.sleep(0.05)
@@ -229,7 +230,7 @@ def test_running_task_as_template_and_cancel(env):
             break
         time.sleep(0.05)
     assert fc.running is None
-    generate.refresh(c, client)
+    jobqueue.tick(c, client)
     assert c.execute("SELECT status FROM submissions WHERE prompt_id=?", (pid,)).fetchone()[0] == "error"
     assert generate.task_row(c, pid)["graph_json"]  # still readable: the queue keeps finished jobs
 

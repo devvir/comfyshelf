@@ -289,8 +289,9 @@ def _handed(c, row) -> dict:
 
 def tick(c, client: comfy.Client) -> None:
     """Settle the running job if the engine finished it (or lost it: a restart puts it back first in line), then
-    hand the engine the next one when nothing runs and the queue isn't paused. Called every half second and
-    whenever the queue is read.
+    hand the engine the next one when nothing runs and the queue isn't paused. Called every half second by the
+    queue's worker (background/queue.py), and by what wants the next job handed over at once (a new job, a
+    resume). Reading the queue never calls it.
 
     The engine is asked without holding the queue's lock (_lock): an engine that takes connections and never
     answers holds up this tick, not a New task, a cancel or the Queue tab. What the answers lead to is written

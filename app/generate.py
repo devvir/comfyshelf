@@ -626,11 +626,10 @@ def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict
 _seen_done = 0
 
 
-def refresh(c, client: comfy.Client) -> dict:
-    """The queue moved along (jobqueue.tick), and its sizes; finished_now: how many jobs ended well since the last
-    look (their images are there to index). How each job ended is written when it ends (jobqueue)."""
+def refresh(c) -> dict:
+    """The queue's sizes, as its worker left them (background/queue.py); finished_now: how many jobs ended well
+    since the last look (their images are there to index). How each job ended is written when it ends (jobqueue)."""
     global _seen_done
-    jobqueue.tick(c, client)
     finished, _seen_done = jobqueue.done_count - _seen_done, jobqueue.done_count
     run = jobqueue.running(c)
     ours = c.execute("SELECT COUNT(*) FROM submissions WHERE status='queued'").fetchone()[0]

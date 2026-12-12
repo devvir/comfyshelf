@@ -55,7 +55,7 @@ def started(fc, pid, timeout=5):
 
 
 def order(c, client):
-    return [j["seed"] for j in queue.snapshot(c, client, limit=500)["pending"]]
+    return [j["seed"] for j in queue.snapshot(c, limit=500)["pending"]]
 
 
 def test_pending_jobs_in_order_with_settings(env):
@@ -63,7 +63,7 @@ def test_pending_jobs_in_order_with_settings(env):
     for s in (1, 2, 3):
         jobqueue.add(c, graph(s))
     jobqueue.add(c, graph(9), front=True)
-    snap = queue.snapshot(c, client)
+    snap = queue.snapshot(c)
     assert [j["seed"] for j in snap["pending"]] == [9, 1, 2, 3]
     j = snap["pending"][0]
     assert j["source"] == "ComfyShelf" and snap["paused"]
@@ -81,7 +81,7 @@ def test_the_engine_gets_one_job_at_a_time_under_its_id(env):
     assert len(fc.received) == 1  # still running: nothing more handed over
     wait_done(c, client, 3)
     assert list(fc.history) == ids  # the engine ran them under our ids, in order
-    snap = queue.snapshot(c, client)
+    snap = queue.snapshot(c)
     assert snap["running"] is None and snap["pending"] == [] and [f["id"] for f in snap["finished"]] == ids[::-1]
     assert all(f["status"] == "done" and f["seconds"] > 0 for f in snap["finished"])
 
@@ -123,7 +123,7 @@ def test_cancel_pending_and_running(env):
     started(fc, a)
     queue.cancel(c, client, [a])  # running: interrupted
     wait_done(c, client, 3)
-    assert {f["id"]: f["status"] for f in queue.snapshot(c, client)["finished"]} == {a: "error", b: "error", d: "error"}
+    assert {f["id"]: f["status"] for f in queue.snapshot(c)["finished"]} == {a: "error", b: "error", d: "error"}
     assert jobqueue.clear(c) == 0
 
 
@@ -137,7 +137,7 @@ def test_estimates_from_finished_jobs(env):
     jobqueue.add(c, graph(3, steps=20))
     jobqueue.add(c, graph(4, steps=40))
     jobqueue.add(c, graph(5, model="SDXL/other.safetensors", steps=20, size=512))
-    snap = queue.snapshot(c, client)
+    snap = queue.snapshot(c)
     e = [j["estimate"] for j in snap["pending"]]
     assert e[0] and abs(e[1] / e[0] - 2) < 0.01  # same model, twice the steps
     assert e[2] and abs(e[2] / e[0] - 0.25) < 0.01  # another model: everyone's rate, a quarter of the pixels
@@ -154,7 +154,7 @@ def test_duplicates(env):
     g["1"] = dict(g["1"]); g["1"]["_meta"] = {"title": "renamed"}  # cosmetic: still the same job
     d = jobqueue.add(c, g)
     c.execute("INSERT INTO images (path, sha256, size, mtime_ns, gen_sig) VALUES ('x.png', 'h', 1, 1, ?)", (queue.workflow.signature(graph(2)),))
-    jobs = {j["id"]: j for j in queue.snapshot(c, client)["pending"]}
+    jobs = {j["id"]: j for j in queue.snapshot(c)["pending"]}
     assert (jobs[a]["dup_of"], jobs[d]["dup_of"], jobs[b]["dup_of"]) == (None, a, None)
     assert jobs[b]["made"] and not jobs[a]["made"]
 
@@ -162,14 +162,14 @@ def test_duplicates(env):
 def test_pages_filter_groups_and_steps(env):
     c, fc, client = env
     ids = [jobqueue.add(c, graph(s, model=f"SDXL/{'alpha' if s % 2 else 'bravo'}.safetensors")) for s in range(1, 8)]
-    snap = queue.snapshot(c, client, limit=3)
+    snap = queue.snapshot(c, limit=3)
     assert ([j["seed"] for j in snap["pending"]], snap["total"], snap["shown"], len(snap["ids"])) == ([1, 2, 3], 7, 7, 7)
-    assert [j["seed"] for j in queue.snapshot(c, client, offset=6, limit=3)["pending"]] == [7]
-    f = queue.snapshot(c, client, q="ALPHA")
+    assert [j["seed"] for j in queue.snapshot(c, offset=6, limit=3)["pending"]] == [7]
+    f = queue.snapshot(c, q="ALPHA")
     assert [j["seed"] for j in f["pending"]] == [1, 3, 5, 7] and f["shown"] == 4 and f["total"] == 7
     assert [j["pos"] for j in f["pending"]] == [1, 3, 5, 7]  # places in the queue, filtered or not
-    assert [j["pos"] for j in queue.snapshot(c, client, sort="seed", desc=True, limit=2)["pending"]] == [7, 6]
-    g = queue.snapshot(c, client, group="model")
+    assert [j["pos"] for j in queue.snapshot(c, sort="seed", desc=True, limit=2)["pending"]] == [7, 6]
+    g = queue.snapshot(c, group="model")
     assert [j["seed"] for j in g["pending"]] == [1, 3, 5, 7, 2, 4, 6] and [(x["key"], x["count"]) for x in g["groups"]] == [("alpha", 4), ("bravo", 3)]
     queue.move(c, [ids[2], ids[3]], "up")  # past the nearest job that isn't moving
     assert order(c, client) == [1, 3, 4, 2, 5, 6, 7]
@@ -182,8 +182,8 @@ def test_sorting_the_list_not_the_queue(env):
     c, fc, client = env
     for s, steps in ((5, 30), (2, 20), (9, 25)):
         jobqueue.add(c, graph(s, steps=steps))
-    assert [j["seed"] for j in queue.snapshot(c, client, sort="seed")["pending"]] == [2, 5, 9]
-    assert [j["seed"] for j in queue.snapshot(c, client, sort="settings", desc=True)["pending"]] == [5, 9, 2]
+    assert [j["seed"] for j in queue.snapshot(c, sort="seed")["pending"]] == [2, 5, 9]
+    assert [j["seed"] for j in queue.snapshot(c, sort="settings", desc=True)["pending"]] == [5, 9, 2]
     assert order(c, client) == [5, 2, 9]  # the queue itself is as it was
 
 
@@ -207,7 +207,7 @@ def test_names_given_later_show_at_once(env):
     wait_done(c, client, 1)
     jobqueue.set_paused(c, True)
     jobqueue.add(c, graph(2))
-    snap = queue.snapshot(c, client)
+    snap = queue.snapshot(c)
     job, done = snap["pending"][0], snap["finished"][0]
     assert job["prompt_alias"] is None and job["model"] == "juggernautXL" and done["prompt_alias"] is None
     c.execute("INSERT OR IGNORE INTO prompts (hash, text) VALUES (?, '')", (job["prompt_hash"],))
@@ -215,10 +215,10 @@ def test_names_given_later_show_at_once(env):
     labels.name_prompts(c, 0, [job["prompt_hash"]], "portraits")
     c.execute("INSERT INTO aliases (kind, name, alias) VALUES ('model', 'juggernautXL', 'Jugger')")
     c.commit()
-    snap = queue.snapshot(c, client)  # the jobs' summaries are cached; the names are not
+    snap = queue.snapshot(c)  # the jobs' summaries are cached; the names are not
     job, done = snap["pending"][0], snap["finished"][0]
     assert (job["prompt_alias"], job["model"], done["prompt_alias"], done["model"]) == ("portraits", "Jugger", "portraits", "Jugger")
-    assert queue.snapshot(c, client, q="portraits")["total"] == 1
+    assert queue.snapshot(c, q="portraits")["total"] == 1
 
 
 def test_workflow_for_comfyui_editor(env):
@@ -241,10 +241,10 @@ def test_naming_a_prompt_before_its_images(env):
     a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
     from app import labels
     labels.apply(c, [], [], [a, b], "first look")
-    h = queue.snapshot(c, client)["pending"][0]["prompt_hash"]
+    h = queue.snapshot(c)["pending"][0]["prompt_hash"]
     assert c.execute("SELECT text IS NOT NULL FROM prompts WHERE hash=?", (h,)).fetchone()[0] == 1
     assert labels.prompt_collection(c, 0, h) == "first look"
-    assert [j["prompt_alias"] for j in queue.snapshot(c, client)["pending"]] == ["first look", "first look"]
+    assert [j["prompt_alias"] for j in queue.snapshot(c)["pending"]] == ["first look", "first look"]
     labels.apply(c, [], [], [a], None)
     assert labels.prompt_collection(c, 0, h) is None
     labels.apply(c, [], [], ["nope"], "x")  # not a job: nothing happens
@@ -264,7 +264,7 @@ def test_pause_resume_and_stop_keep_the_running_job_at_the_top(env):
     fc.run_seconds = 0.05
     queue.set_paused(c, client, False)
     wait_done(c, client, 2)
-    assert [f["status"] for f in queue.snapshot(c, client)["finished"]] == ["done", "done"]
+    assert [f["status"] for f in queue.snapshot(c)["finished"]] == ["done", "done"]
 
 
 def test_the_queue_survives_an_engine_restart(env):
@@ -324,7 +324,7 @@ def test_a_job_the_engine_refuses_fails_and_the_next_runs(env):
     assert c.execute("SELECT state FROM queue WHERE id=?", (a,)).fetchone()[0] == "failed"
     fc.reject = None
     wait_done(c, client, 2)
-    assert {f["id"]: f["status"] for f in queue.snapshot(c, client)["finished"]} == {a: "error", b: "done"}
+    assert {f["id"]: f["status"] for f in queue.snapshot(c)["finished"]} == {a: "error", b: "done"}
 
 
 def test_the_engine_down_changes_nothing(env):
@@ -334,7 +334,7 @@ def test_the_engine_down_changes_nothing(env):
     dead = comfy.Client("http://127.0.0.1:9")
     tick(c, dead)
     assert jobqueue.running(c) is None and order(c, dead) == [1]
-    snap = queue.snapshot(c, dead)
+    snap = queue.snapshot(c)
     assert snap["total"] == 1 and not snap["paused"]
 
 
