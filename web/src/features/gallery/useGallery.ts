@@ -74,8 +74,12 @@ export function useGallery() {
     if (images.data && page > 0 && page >= pages) useGalleryPage.setState({ page: Math.max(0, pages - 1) });
   }, [images.data, page, pages]);
 
-  const items: Card[] = useMemo(() => images.data?.items ?? [], [images.data]);
-  useEffect(() => { useGalleryPage.setState({ items, total, pages }); }, [items, total, pages]);
+  // what was read is published once, in useGalleryPage: every view (this one's too) reads the page from there, so no
+  // two of them can show different lists
+  const read: Card[] = useMemo(() => images.data?.items ?? [], [images.data]);
+  useEffect(() => { useGalleryPage.setState({ items: read, total, pages }); }, [read, total, pages]);
   useEffect(() => { useGalleryPage.setState({ nav: navList }); }, [navList]);
-  return { items, total, pages, rows: !!rows, navList, focus, page, size, loading: nav.isFetching || images.isFetching || !valid, error: nav.error || images.error };
+  const shown = useGalleryPage();
+  return { items: shown.items, total: shown.total, pages: shown.pages, rows: !!rows, navList, focus, page, size,
+    loading: nav.isFetching || images.isFetching || !valid, error: nav.error || images.error };
 }
