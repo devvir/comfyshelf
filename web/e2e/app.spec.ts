@@ -35,6 +35,22 @@ test("the side panel's picture, zoomed: a press outside the menu closes it; a su
   await expect(shown(page, 28)).toHaveCount(0);  // the entry ran: the gallery narrowed to what was picked
 });
 
+test('the live preview takes Esc while it is the last thing used: just opened, or clicked', async ({ page }) => {
+  const pill = page.getByTitle('Show the live preview'), pv = page.getByLabel('Live preview');
+  await pill.click();
+  await expect(pv).toBeVisible();
+  await page.keyboard.press('Escape');  // just opened: Esc is its
+  await expect(pv).toBeHidden();
+  await pill.click();
+  await cards(page).first().click();  // something else: the side panel's now
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('complementary', { name: 'Image details' })).toHaveCount(0);
+  await expect(pv).toBeVisible();
+  await pv.locator('header').click();  // clicked: its again
+  await page.keyboard.press('Escape');
+  await expect(pv).toBeHidden();
+});
+
 test('a card opens in the side panel', async ({ page }) => {
   await cards(page).first().click();
   const panel = page.getByRole('complementary');

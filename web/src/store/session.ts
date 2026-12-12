@@ -34,14 +34,16 @@ interface Session {
   filters: boolean;          // a phone: the gallery's filters, shown as a sheet
   selecting: boolean;        // a phone: Select mode, where a tap on a card picks it (instead of Ctrl+click)
   clean: boolean;            // the gallery's images one per screen, nothing else (gallery/Clean.tsx)
-  preview: { open: boolean; closedByUser: boolean };
+  // the live preview's box: open; closed by you (it then stays closed); active (just opened by you, or clicked since,
+  // and nothing else done since): Esc, Enter and Space are its
+  preview: { open: boolean; closedByUser: boolean; active: boolean };
   set: (p: Partial<Session>) => void;
 }
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), stale: new Set(), anchor: null, current: null, detail: null, stack: null, stackZoom: null,
   gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, log: false,
-  preview: { open: false, closedByUser: false },
+  preview: { open: false, closedByUser: false, active: false },
   set: p => set(p),
 }));
 export const session = () => useSession.getState();
@@ -49,9 +51,10 @@ export const session = () => useSession.getState();
 /** Something is open over the page (any window, question or full-screen view: ui's overlayOpen): the page's own keys stay quiet. */
 export const windowOpen = () => overlayOpen();  // every window counts itself there (ui's Dialog)
 
-export function openPreview() { session().set({ preview: { open: true, closedByUser: false } }); }
-export function closePreview() { session().set({ preview: { open: false, closedByUser: true } }); }
-export function autoOpenPreview() { const p = session().preview; if (!p.open && !p.closedByUser) openPreview(); }
+export function openPreview() { session().set({ preview: { open: true, closedByUser: false, active: true } }); }
+export function closePreview() { session().set({ preview: { open: false, closedByUser: true, active: false } }); }
+export function autoOpenPreview() { const p = session().preview; if (!p.open && !p.closedByUser) session().set({ preview: { open: true, closedByUser: false, active: false } }); }  // opened by itself: not taking your keys
+export function previewActive(active: boolean) { const p = session().preview; if (p.active !== active) session().set({ preview: { ...p, active } }); }
 
 /** The Compare window open on image a, and b beside it (null: b still to pick). */
 export const compareWith = (a: Card, b: Card | null = null) => session().set({ compare: { a, b } });

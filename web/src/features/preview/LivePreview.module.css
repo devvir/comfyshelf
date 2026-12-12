@@ -25,3 +25,5 @@
   .pv, .pill { bottom: calc(72px + env(safe-area-inset-bottom)); right: 10px; }
   :global(body[data-selection]) .pv, :global(body[data-selection]) .pill { display: none; }
 }
+
+.pv[data-active] { outline: 2px solid var(--cs-acc); outline-offset: -1px; }  /* takes Esc, Enter and Space */

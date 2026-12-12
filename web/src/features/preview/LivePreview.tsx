@@ -6,10 +6,10 @@ import { useStatus } from '../../api/queries';
 import type { ComfyStatus, LiveTask } from '../../api/types';
 import { clockDur, num, speed } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
-import { autoOpenPreview, closePreview, openPreview, useSession } from '../../store/session';
+import { autoOpenPreview, closePreview, openPreview, previewActive, useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
-import { IconButton, KeyValues, Resizer, Zoomable, clamp, dragGhost, toast } from '../../ui';
-import { taskMenu } from './comfy';
+import { IconButton, KeyValues, Resizer, Zoomable, clamp, dragGhost } from '../../ui';
+import { newTaskFromRunning, showRunning, taskMenu } from './comfy';
 import s from './LivePreview.module.css';
 
 const usePreview = create<{ url: string | null; job: string | null; watchers: number }>(() => ({ url: null, job: null, watchers: 0 }));  // job: whose frame
@@ -93,7 +93,14 @@ function Info({ t }: { t: LiveTask | null }) {
 
 export function LivePreview() {
   const { data: st } = useStatus();
-  const open = useSession(x => x.preview.open);
+  const open = useSession(x => x.preview.open), active = useSession(x => x.preview.active);
+  // a press anywhere else: the preview no longer takes Esc, Enter and Space
+  useEffect(() => {
+    if (!active) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) previewActive(false); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [active]);
   const pvw = useUi(u => u.pvw), set = useUi(u => u.set);
   const url = usePreview(p => p.url);
   const watched = usePreview(p => p.watchers > 0);
@@ -117,7 +124,8 @@ export function LivePreview() {
     </button>
   );
   return (
-    <div ref={box} className={s.pv} style={{ width: clamp(pvw, 200, Math.min(1400, innerWidth - 32)) }} aria-label="Live preview">
+    <div ref={box} className={s.pv} style={{ width: clamp(pvw, 200, Math.min(1400, innerWidth - 32)) }} aria-label="Live preview"
+      data-active={active || undefined} onPointerDownCapture={() => previewActive(true)}>
       <Resizer corner label="Resize preview" get={() => box.current?.offsetWidth || pvw} set={w => set({ pvw: clamp(w, 200, Math.min(1400, innerWidth - 32)) })} reset={300} sign={-1} />
       <header className={s.head}><b>Live preview</b><span className="muted">{q ? `· ${q} queued` : '· idle'}</span><span style={{ flex: 1 }} />
         <IconButton icon="minus" iconSize={15} size="sm" label="Minimise preview" tip="Minimize" onClick={closePreview} /></header>
@@ -128,8 +136,8 @@ export function LivePreview() {
           e.dataTransfer.effectAllowed = 'copy';
           dragGhost(e, { img: e.currentTarget.querySelector('img') });
         }}
-        onSingleClick={() => st?.running_id ? useSession.getState().set({ detail: { kind: 'task', id: st.running_id } }) : toast('No job is running.')}
-        onDoubleClick={() => st?.running_id ? useSession.getState().set({ gen: { task: st.running_id } }) : toast('No job is running.')}
+        onSingleClick={showRunning}
+        onDoubleClick={newTaskFromRunning}
         onContextMenu={e => { e.preventDefault(); taskMenu(st?.running_id || null, e.clientX, e.clientY); }}>
         {msg && <div className={s.msg}>{msg}</div>}
         <Info t={t} />

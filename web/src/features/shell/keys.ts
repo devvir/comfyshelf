@@ -1,8 +1,10 @@
 // Keys for the page (windows and menus handle their own). Gallery: arrows move between cards (Shift: select),
 // Ctrl+A selects every card shown, Enter opens the side panel, Space a new task, Delete deletes, 1-5 give stars; + − 0 zoom the side panel's
-// image; Esc closes the side panel, then clears the selection. Ctrl+F: the tab's own search (find.ts).
+// image; Esc closes the side panel, then clears the selection. Ctrl+F: the tab's own search (find.ts). The live
+// preview, just opened or clicked (until something else is): Esc minimises it, Enter shows its job, Space a new task.
 import { known } from '../attributes/api';
-import { session, windowOpen } from '../../store/session';
+import { closePreview, previewActive, session, windowOpen } from '../../store/session';
+import { newTaskFromRunning, showRunning } from '../preview/comfy';
 import { ui } from '../../store/ui';
 import { menuOpen } from '../../ui';
 import { closeDetail, deleteImages, newTask, openDetail, rate, selectAll, targets, walk } from '../gallery/actions';
@@ -32,6 +34,12 @@ function onKey(e: KeyboardEvent) {
   if (windowOpen() || menuOpen() || dropdownOpen()) return;
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && findInTab()) { e.preventDefault(); return; }  // even while typing elsewhere
   if (typing(e.target)) return;
+  if (s.preview.open && s.preview.active) {  // the live preview, just opened or clicked: Esc minimises it, Enter and Space act on its job
+    if (e.key === 'Escape') { e.preventDefault(); return closePreview(); }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return showRunning(); }
+    if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return newTaskFromRunning(); }
+    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) previewActive(false);  // another key: the page's again
+  }
   if (e.key === 'Escape') {
     if (s.detail) return closeDetail();
     if (ui().tab === 'gallery' && s.stack) return s.set({ stack: null });  // an unfolded stack folds

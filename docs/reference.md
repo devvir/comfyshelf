@@ -416,6 +416,10 @@ tabs take a short note for each prompt or file.
 running job's settings. Click the preview to open the image in the side panel. Stars and attributes given there
 are applied when the image arrives.
 
+Right after you open the preview, or click it, the preview has the keyboard, and an outline shows it. Esc
+minimises it, Enter opens the running job in the side panel, and Space starts a new task from it. A click or a key
+anywhere else gives the keyboard back to the page.
+
 ## The Queue tab
 
 ComfyShelf keeps the queue itself and hands the engine one job at a time. The queue survives a restart of the
