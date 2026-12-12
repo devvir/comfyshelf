@@ -6,7 +6,7 @@ import { onCards, useOnCards } from '../attributes/api';
 import { textOf } from '../attributes/ui';
 import { useSession } from '../../store/session';
 import { useIsRunning } from '../../api/queries';
-import { useLiveFrame } from '../preview/LivePreview';
+import { useFrame } from '../preview/frames';
 import { AliasText, Icon } from '../../ui';
 import s from './Card.module.css';
 
@@ -20,7 +20,7 @@ const Queued = () => <><div className={s.queued}><Icon name="queued" size={28} /
 
 /** The image being made: its job's latest frame, marked In progress. */
 function Making({ id }: { id: string }) {
-  const frame = useLiveFrame(id);
+  const frame = useFrame(id);
   return <>{frame ? <img src={frame} alt="" draggable={false} data-ok /> : <div className={s.blank} />}<span className={s.making}>In progress</span></>;
 }
 

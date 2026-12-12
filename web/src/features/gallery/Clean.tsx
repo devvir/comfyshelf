@@ -7,7 +7,7 @@ import { light } from '../../lib/format';
 import { onPinch } from '../../lib/pinch';
 import { session, useSession } from '../../store/session';
 import { IconButton, useOverlay } from '../../ui';
-import { useLiveFrame } from '../preview/LivePreview';
+import { useFrame } from '../preview/frames';
 import { turnPage } from './Toolbar';
 import { scrollToCard } from './nav';
 import { galleryItems } from './useGallery';
@@ -20,7 +20,7 @@ const close = () => {
 };
 
 function Picture({ it }: { it: Card }) {
-  const frame = useLiveFrame(it.making ?? null);
+  const frame = useFrame(it.making);
   const src = it.making ? frame : light(it.file);  // one per screen: a screen-sized picture, not the whole file
   return src ? <img src={src} alt="" loading="lazy" decoding="async" draggable={false} /> : null;
 }

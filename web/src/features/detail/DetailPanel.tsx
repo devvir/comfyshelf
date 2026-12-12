@@ -18,7 +18,7 @@ import { closeDetail, imageMenu, rateItems, setFilters, walk } from '../gallery/
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { neighbour } from '../gallery/nav';
 import { cancelTask, taskMenu } from '../preview/comfy';
-import { useJobFrame } from '../preview/LivePreview';
+import { useFrame } from '../preview/frames';
 import { onPinch } from '../../lib/pinch';
 import { FullGraph } from './FullGraph';
 import { setDetailZoom } from './zoomRef';
@@ -152,7 +152,7 @@ export function DetailPanel() {
   const imageId = target?.kind === 'image' ? target.id : null;
   const { data: d } = useImage(imageId);
   const items = useGalleryPage(p => p.items);
-  const frame = useJobFrame(target?.kind === 'task' ? target.id : null);
+  const frame = useFrame(target?.kind === 'task' ? target.id : null);
   const panel = useRef<HTMLDivElement>(null);
   const zoom = useRef<import('./zoomRef').ZoomApi>(null);
   // a phone: the picture alone (no buttons, no details) after a double tap on it or a pinch in at its natural size;

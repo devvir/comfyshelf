@@ -484,6 +484,13 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     await expect(panel.getByText('Full size')).toBeVisible();
     await page.keyboard.press('ArrowLeft');
     await expect(panel.getByText('Generating')).toBeVisible();
+    // one picture of it, the same everywhere it is shown: its card, the side panel (reached with the arrows too), the live preview
+    await expect(making.locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+    await expect(panel.locator('img[data-main]')).toHaveAttribute('src', /^blob:/);
+    await expect(live.locator('img').first()).toHaveAttribute('src', /^blob:/);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await expect(panel.locator('img[data-main]')).toHaveAttribute('src', /^blob:/);
     const task = page.getByRole('dialog', { name: 'New task' });
     const opens = async (how: () => Promise<unknown>, what: RegExp) => {  // New task from it: its job's, alone or with others
       await how();

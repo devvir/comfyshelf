@@ -1,9 +1,9 @@
 // The live preview: the running task's latest frame (zoomable), its settings on hover, step progress.
 // Minimised, it's a pill in the corner. It opens by itself when tasks from here run, unless you closed it.
 import { useEffect, useRef, useState } from 'react';
-import { create } from 'zustand';
+import { useFramePolling, useLatestFrame } from './frames';
 import { useStatus } from '../../api/queries';
-import type { ComfyStatus, LiveTask } from '../../api/types';
+import type { LiveTask } from '../../api/types';
 import { clockDur, num, speed } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
 import { autoOpenPreview, closePreview, openPreview, previewActive, useSession } from '../../store/session';
@@ -12,74 +12,8 @@ import { IconButton, KeyValues, Resizer, Zoomable, clamp, dragGhost } from '../.
 import { newTaskFromRunning, showRunning, taskMenu } from './comfy';
 import s from './LivePreview.module.css';
 
-const usePreview = create<{ url: string | null; job: string | null; watchers: number }>(() => ({ url: null, job: null, watchers: 0 }));  // job: whose frame
-/** The latest frame (an object URL), for the side panel showing the running task. */
-export const usePreviewUrl = () => usePreview(p => p.url) || '/api/comfy/preview';
-
-/** This job's latest frame, if one has come (never another job's); frames are fetched while it is asked for (the
- *  live preview's box may be minimised). */
-export function useLiveFrame(id: string | null): string | null {
-  useEffect(() => {
-    if (id == null) return;
-    usePreview.setState(p => ({ watchers: p.watchers + 1 }));
-    return () => usePreview.setState(p => ({ watchers: p.watchers - 1 }));
-  }, [id]);
-  return usePreview(p => id != null && p.job === id ? p.url : null);
-}
-
-/** The frame of the image being made: the live preview's while this job runs; its last one after (a copy, as the
- *  live preview moves on to the next job), until its image arrives. */
-export function useJobFrame(id: string | null): string | null {
-  const { data: st } = useStatus();
-  const running = id != null && st?.running_id === id;
-  const live = useLiveFrame(id);
-  // each frame kept with its job: another job's (the one shown before, a job still waiting) is never shown for this one
-  const last = useRef<{ id: string; url: string } | null>(null), [kept, setKept] = useState<{ id: string; url: string } | null>(null);
-  useEffect(() => { if (running && live && id) last.current = { id, url: live }; }, [running, live, id]);
-  useEffect(() => {
-    const was = last.current;
-    if (running || !was || was.id !== id || !was.url.startsWith('blob:')) return;
-    let alive = true, mineUrl: string | null = null;
-    fetch(was.url).then(r => r.blob()).then(b => { if (alive) { mineUrl = URL.createObjectURL(b); setKept({ id: was.id, url: mineUrl }); } }).catch(() => {});
-    return () => { alive = false; if (mineUrl) URL.revokeObjectURL(mineUrl); setKept(null); };
-  }, [running, id]);
-  return id == null ? null : running ? live : kept?.id === id ? kept.url : null;
-}
-
-
-/** Polls the frame at the server's pace (each new step's frame right away). */
-function useFrames(open: boolean, st: ComfyStatus | undefined) {
-  const [msg, setMsg] = useState<string | null>('Waiting for ComfyUI…');
-  const etag = useRef<string | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const busy = !!st && st.running + st.pending > 0, frame = st?.live?.progress?.frame;
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    const poll = async () => {
-      clearTimeout(timer.current);
-      let next = 5000;
-      try {
-        const r = await fetch('/api/comfy/preview', { headers: etag.current ? { 'if-none-match': etag.current } : {}, cache: 'no-store' });
-        next = Math.max(1000, parseInt(r.headers.get('x-refresh-ms') || '', 10) || 5000);
-        if (!alive) return;
-        if (r.status === 200) {
-          etag.current = r.headers.get('etag');
-          const url = URL.createObjectURL(await r.blob()), old = usePreview.getState().url;
-          usePreview.setState({ url, job: r.headers.get('x-job') }); setMsg(null);
-          if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
-        } else if (r.status === 204) { setMsg('No preview yet'); etag.current = null; next = 1500; }
-        else if (r.status !== 304) {
-          let m = 'No preview'; try { m = (await r.json()).detail || m; } catch { /* not JSON */ }
-          setMsg(m); next = 15000;
-        }
-      } catch { next = 5000; }
-      if (alive) timer.current = setTimeout(poll, busy ? next : 10000);
-    };
-    poll();
-    return () => { alive = false; clearTimeout(timer.current); };
-  }, [open, busy, frame]);
-  return msg;
-}
+/** The latest frame, for a picture of what is being generated (a placeholder before the first one). */
+export const usePreviewUrl = () => useLatestFrame() || '/api/comfy/preview';
 
 function Info({ t }: { t: LiveTask | null }) {
   if (!t) return null;
@@ -102,9 +36,9 @@ export function LivePreview() {
     return () => document.removeEventListener('pointerdown', away, true);
   }, [active]);
   const pvw = useUi(u => u.pvw), set = useUi(u => u.set);
-  const url = usePreview(p => p.url);
-  const watched = usePreview(p => p.watchers > 0);
-  const msg = useFrames(open || watched, st);
+  const url = useLatestFrame();
+  const busy = !!st?.ok && st.running + st.pending > 0;
+  const msg = useFramePolling(open || busy, st);  // while anything runs: a card or the side panel may show it with the box closed
   const q = st?.ok ? st.running + st.pending : 0, t = st?.ok ? st.task : null, pr = st?.live?.progress;
   useEffect(() => { if (q && st?.ours) autoOpenPreview(); }, [q, st?.ours]);
   const steps = pr && pr.max ? `${pr.value}/${pr.max}` : '';
