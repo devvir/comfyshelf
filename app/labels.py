@@ -212,47 +212,22 @@ def overview(c: sqlite3.Connection, limit: int | None = 400) -> dict:
     return {"tags": storage.listing(c, "tags", True, P, limit), "collections": collections(c)}
 
 
-def apply(c: sqlite3.Connection, prompts: list[str], images: list[int], jobs: list[str], collection=..., tags=..., inherit=()) -> None:
+def apply(c: sqlite3.Connection, prompts: list[str], images: list[int], jobs: list[str], collection=..., tags=..., inherit=()) -> list[str]:
     """Collection and/or tags (... leaves one as it is) of prompts, of queued jobs' prompts (recorded now if not seen
-    yet), or of images (their own, over their prompt's; inherit: "collection", "tags" back to the prompt's). Images
-    whose collection changes are moved to it now."""
+    yet), or of images (their own, over their prompt's; inherit: "collection", "tags" back to the prompt's). The
+    prompts given them, the jobs' included: the caller says what changed (image.changed), and files whose collection
+    changed follow (listeners/filing.py)."""
     from . import users
     if jobs:
         from . import queue
         prompts = sorted({*prompts, *queue.prompts_of(c, jobs)})
-    moved: list[int] = []
     if prompts:
-        moved += _prompts_set(c, users.profile_id(), prompts, collection, tags)
+        set_prompts(c, prompts, collection, tags, profile=users.profile_id())
     if images:
         inherit = tuple(x for x in inherit if x in ("collection", "tags"))
         if collection is not ... and not clean_collection(collection):  # its own collection cleared: its prompt's again
             collection, inherit = ..., (*inherit, "collection")
         shas = [r[0] for r in c.execute(f"SELECT sha256 FROM images WHERE profile = ? AND id IN ({','.join('?' * len(images))})", [users.profile_id(), *images])]
         set_images(c, shas, collection, tags, inherit)
-        if collection is not ... or "collection" in inherit:
-            moved += images
     c.commit()
-    _move(moved)
-
-
-def _prompts_set(c: sqlite3.Connection, profile: int, prompts: list[str], collection, tags) -> list[int]:
-    """Collection and/or tags of prompts in a space; the images that follow their prompt's collection (to move)."""
-    set_prompts(c, prompts, collection, tags, profile=profile)
-    if collection is ...:
-        return []
-    return [r[0] for r in c.execute(f"""SELECT id FROM images WHERE profile = ? AND prompt_hash IN ({','.join('?' * len(prompts))})
-                                        AND {OWN_COLL} IS NULL AND missing = {IMG.PRESENT}""", [profile, *prompts])]
-
-
-def _move(ids: list[int]) -> None:
-    if ids:
-        from . import context, mover, prefs
-        mover.move(prefs.sorted_dir(context.settings), context.settings.move_dirs, 0, log=lambda *_: None, ids=ids)
-
-
-def apply_prompts(c: sqlite3.Connection, profile: int, prompts: list[str], collection=..., tags=...) -> None:
-    """Collection and/or tags of prompts in a space (... leaves one as it is); their images whose collection changes
-    move to it now."""
-    moved = _prompts_set(c, profile, prompts, collection, tags)
-    c.commit()
-    _move(moved)
+    return prompts

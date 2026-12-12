@@ -499,7 +499,7 @@ def test_a_queued_job_is_its_image_not_generated_yet(env):
     tick(c, client)  # the queue's tick keeps the rows in step
     row = c.execute("SELECT * FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()
     assert row["missing"] == placeholders.QUEUED and row["seed"] == 77 and (row["width"], row["height"]) == (832, 832)
-    labels.apply_prompts(c, 0, [row["prompt_hash"]], "brand/new")
+    labels.set_prompts(c, [row["prompt_hash"]], "brand/new", profile=0); c.commit()
     assert {"name": "brand/new", "n": 0, "queued": 1} in labels.collections(c)  # a collection only queued jobs have: listed, to filter by
     assert counts.of(c, "image", profile=0).get("queued") == 1 and not counts.of(c, "image", profile=0).get("all")  # not a file
     assert placeholders.sync(c) is False  # in step: nothing to do
@@ -517,7 +517,7 @@ def test_a_collection_nothing_uses_can_be_deleted(env):
     pid = jobqueue.add(c, graph(5))
     tick(c, client)
     h = c.execute("SELECT prompt_hash FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()[0]
-    labels.apply_prompts(c, 0, [h], "soon/empty", ["kept"])
+    labels.set_prompts(c, [h], "soon/empty", ["kept"], profile=0); c.commit()
     assert labels.unused(c, 0, ["soon/empty"]) == []  # a queued job is in it
     assert labels.forget_prompts(c, 0, [h]) == 0  # queued: its prompt keeps everything
     jobqueue.cancel(c, client, [pid])

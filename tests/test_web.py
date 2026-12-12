@@ -370,7 +370,7 @@ def _inherit(c, two):
     # its own prompt kept: the prompt takes the source's where it has none, and New task shows what the images get
     from app import labels as labels_mod, users as users_mod
     h = c.get(f"/api/images/{a}").json()["prompt_hash"]
-    labels_mod.apply_prompts(db.connect(), users_mod.ROOT_PROFILE, [h], None, [])
+    labels_mod.set_prompts(db.connect(), [h], None, [], profile=users_mod.ROOT_PROFILE); db.connect().commit()
     assert c.get("/api/gen/template", params={"image": a}).json()["attributes"] == {"collection": "inherit/one", "tags": ["red"]}
     r = c.post("/api/gen/submit", json={"image_id": a, "seed_mode": "list", "seed_spec": "4244"}).json()
     assert _prompt_of(r["prompt_ids"][0]) == ("inherit/one", ["red"]) and _carried(r["prompt_ids"]) == [None]
@@ -379,7 +379,7 @@ def _inherit(c, two):
     others = [x for x in c.get("/api/images", params={"limit": 200, "meta": "with"}).json()["items"] if x["prompt_hash"] not in (h, None) and not x.get("making")]
     if others:
         o = c.get(f"/api/images/{others[0]['id']}").json()
-        labels_mod.apply_prompts(db.connect(), users_mod.ROOT_PROFILE, [o["prompt_hash"]], "other/one")
+        labels_mod.set_prompts(db.connect(), [o["prompt_hash"]], "other/one", profile=users_mod.ROOT_PROFILE); db.connect().commit()
         tpl = c.get("/api/gen/template", params={"image": a}).json()["prompt"]
         if tpl["kind"] == "text":
             theirs = c.get("/api/gen/template", params={"image": o["id"]}).json()["prompt"]  # the words typed, as New task shows them
@@ -388,7 +388,7 @@ def _inherit(c, two):
             assert plan["prompt_now"] and plan["prompt_now"]["attrs"]["collection"] == "other/one" and plan["prompt_now"]["images"] >= 1, plan
         assert c.post("/api/gen/plan", json={"image_id": a, "seed_mode": "list", "seed_spec": "99"}).json()["prompt_now"] is None  # its own prompt
     # a job queued before that: the upgrade gives its prompt the source's
-    labels_mod.apply_prompts(db.connect(), users_mod.ROOT_PROFILE, [h], None, [])
+    labels_mod.set_prompts(db.connect(), [h], None, [], profile=users_mod.ROOT_PROFILE); db.connect().commit()
     k = db.connect(); db._m28_prompts_take_their_source(k); k.commit()
     assert _prompt_of(r["prompt_ids"][0]) == ("inherit/one", ["red"])
     # that job: in a gallery filtered by its collection, as the image it will be; left out when asked
@@ -1534,6 +1534,9 @@ def test_collections_and_tags_on_prompts_and_images():
         one = lambda: {i["id"]: i for i in c.get("/api/images", params={"limit": 1000}).json()["items"]}[a[0]["id"]]
         assert label(c, images=[a[0]["id"]], collection="outdoors/market").status_code == 200  # its own collection
         assert (one()["collection"], one()["own_collection"]) == ("outdoors/market", True)
+        from app import events
+        events.drain()  # its file follows its collection (listeners/filing.py), and its prompt's files theirs
+        assert "outdoors/market/" in one()["path"] and all("outdoors/old town/" in i["path"] for i in c.get("/api/images", params={"limit": 1000}).json()["items"] if i["id"] in {x["id"] for x in a[1:]})
         assert label(c, images=[a[0]["id"]], collection=None).status_code == 200  # cleared: its prompt's again
         assert (one()["collection"], one()["own_collection"]) == ("outdoors/old town", False)
         assert label(c, tags=["x"]).status_code == 400

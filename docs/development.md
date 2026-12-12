@@ -75,6 +75,8 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 **A job's own values** (`app/jobvalues.py`). A prompt's collection, tags and other prompt attributes live on the prompt only. What a job gives its image alone (stars, tags saying what was done to it) is kept as the own values of the job's queued row in the images table, so it is filtered, shown and counted like any image's value, and it is the image's when the file arrives.
 
+**Files follow their collection** (`app/listeners/filing.py`). Code that changes a collection saves it and emits `image.changed`; it never moves files. The listener moves the files of the images concerned.
+
 ### Adding things (each is one new file, nothing else changes)
 
 | To add | Write |

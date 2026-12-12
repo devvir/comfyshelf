@@ -13,7 +13,7 @@ from typing import Any
 from .. import attributes
 from . import storage
 
-FOLDER = "folder"  # the role of the attribute that files images: changing a prompt's moves its images (labels.py)
+FOLDER = "folder"  # the role of the attribute that files images (the collection)
 
 
 def creatable() -> list:
@@ -154,7 +154,7 @@ def to_prompt(c: sqlite3.Connection, graph: dict, want: dict, profile: int, fill
     has none (what a new job takes from its source); else they replace the prompt's (what was chosen for it).
     cleared: the prompt's own taken away. What stays with the job (returned): what belongs to its image alone
     (how it was enhanced, say), and everything when the workflow has no prompt we can name."""
-    from .. import comfymeta, db, labels
+    from .. import comfymeta, db, events
     try:
         meta = comfymeta.parse_graph(graph)
     except Exception:  # noqa: BLE001 - not a workflow we understand: its images get them as their own
@@ -164,19 +164,20 @@ def to_prompt(c: sqlite3.Connection, graph: dict, want: dict, profile: int, fill
         return want
     db.remember_prompt(c, meta, profile)
     on_prompt = {a.id: a for a in carried() if a.on_prompt}
-    keep, filed = {}, ...
+    keep, changed = {}, []
     for k, v in {**{k: None for k in cleared if k in on_prompt}, **want}.items():
         a = on_prompt.get(k)
         if a is None:
             keep[k] = v
         elif fill and storage.prompt_values(c, k, profile, h):
             continue
-        elif a.role == FOLDER:
-            filed = v
         elif v not in (None, "", []) or k in cleared:
             storage.put(c, k, profile, "prompt", [h], [] if v in (None, "", []) else _as_list(v))
-    if filed is not ...:
-        labels.apply_prompts(c, profile, [h], filed)  # its images move with it
+            changed.append(k)
+    if changed:  # said once saved: the pages show it, and files follow a new collection (listeners/filing.py)
+        c.commit()
+        for k in changed:
+            events.emit("image.changed", profile, ids=[], prompts=[h], what=k)
     return keep
 
 

@@ -88,6 +88,9 @@ def set_values(id: str, body: ValuesIn):
     jobs = _jobs_here(body.jobs, change=True) if body.jobs else []
     if jobs and a.on_prompt:
         a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": jobs}, body.value, False)
+        c.commit()
+        from .. import queue
+        events.emit("image.changed", users.profile_id(), ids=[], prompts=queue.prompts_of(c, jobs), what=a.id)  # their prompts' images too
     elif jobs:
         try:
             vals = attributes.clean_value(a, body.value)
