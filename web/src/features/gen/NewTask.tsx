@@ -8,37 +8,26 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
-import { refresh, useGenTemplate, usePref, useWorkflowFiles } from '../../api/queries';
-import type { GenPlan, GenTemplate } from '../../api/types';
+import { refresh, useGenTemplate, usePref } from '../../api/queries';
+import type { GenTemplate } from '../../api/types';
 import { autoOpenPreview, useSession, type GenSource } from '../../store/session';
 import { known } from '../attributes/api';
-import { textOf } from '../attributes/ui';
 import { CreateRows, fromFilters, VARIES, VARIES_TIP, type Values } from '../attributes/Create';
 import { ui } from '../../store/ui';
 import { goTool } from '../../app/nav';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, askText, Button, Clickable, ComfySelect, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, showMenuAt, TextArea, TextBlock, Thumb, toast, toastError,
+  ask, askText, Button, Clickable, ComfySelect, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, TextArea, TextBlock, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { shortName } from '../../lib/format';
-import { usePreviewUrl } from '../preview/LivePreview';
-import { carry, filled, formFrom, lorasOut, sameLoras, type Form } from './form';
+import { carry, filled, formFrom, lorasOut, promptChanged, sameLoras, type Form } from './form';
+import { OpenWorkflow, PlanLine, SettingField, ThumbOrPreview } from './parts';
+import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
 
 const wfLabel = (w: { name: string; error: string | null }) => w.name === 'own' ? "This image's" : w.name.startsWith('file:') ? w.name.slice(5).replace(/^.*\//, '') + ' (file)'
   : w.name + (w.error ? ` (${w.error})` : '');
-
-function PlanLine({ plan, error, checking }: { plan: GenPlan | null; error: string | null; checking: boolean }) {
-  if (error) return <div className="bad" title={error}>{error}</div>;
-  if (checking || !plan) return <div>{checking ? 'checking…' : ''}</div>;
-  const parts = [`${plan.send} new job${plan.send === 1 ? '' : 's'}`];
-  if (plan.exist) parts.push(`${plan.exist} already exist${plan.exist === 1 ? 's' : ''}`);
-  if (plan.queued) parts.push(`${plan.queued} already queued`);
-  if (plan.failed) parts.push(`${plan.failed} cannot be generated`);
-  const more = plan.reasons?.length ? plan.reasons.join('; ') : plan.seeds.length ? `seeds ${plan.seeds.join(', ')}` : '';
-  return <><div><b>{parts[0]}</b>{parts.slice(1).map(p => ` · ${p}`)}</div><small title={more}>{more}</small></>;
-}
 
 const OWN = "Each image's own";
 type Field = 'positive' | 'g' | 'l' | 'negative';
@@ -156,14 +145,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   }, [fromSource]);
   // the collection, tags... are the prompt's: with the source's prompt kept they are shown, locked (a change would
   // change every image of that prompt); an edited prompt is a new one, given what the fields hold
-  const promptEdited = useMemo(() => {
-    if (blank) return true;
-    if (!t || !form || !baseT.current) return false;
-    if (batch) return !!(req as { prompt?: unknown } | null)?.prompt || !!(req as { prompt_add?: unknown } | null)?.prompt_add;
-    const p = baseT.current.prompt;
-    return !!(t.prompt.editable && (t.prompt.kind === 'gl' ? form.prompt.g !== p.g || form.prompt.l !== p.l : form.prompt.positive !== p.positive))
-      || !!(t.prompt.editable && p.negative_used && form.prompt.negative !== p.negative);
-  }, [t, form, batch, req, blank]);
+  const promptEdited = useMemo(() => blank || (!!t && !!form && !!baseT.current && (batch
+    ? !!(req as { prompt?: unknown } | null)?.prompt || !!(req as { prompt_add?: unknown } | null)?.prompt_add
+    : promptChanged(t, form, baseT.current))), [t, form, batch, req, blank]);
   const labels: { attributes?: Values } = !promptEdited ? {} : batch ? (Object.keys(given).length ? { attributes: given } : {})
     : { attributes: { ...sourceValues, ...given } };
   const blocked = !t || !!t.problem || t.missing.length > 0 || !t.comfy.ok;
@@ -344,54 +328,6 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       disabled={blocked || sending || (!!plan && !plan.send) || (!plan && !checking)}
       label={plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
   </>;
-}
-
-function ThumbOrPreview({ src }: { src: string | null }) {
-  const preview = usePreviewUrl();
-  return <Thumb src={src || preview} />;
-}
-
-/** A setting. A batch: what all have (all), or Varies; a change sets it for all. */
-function SettingField({ x, value, batch, set, all, onChange }: { x: GenTemplate['settings'][0]; value: any; batch: boolean; set: boolean; all?: any; onChange: (v: any) => void }) {
-  const shown = batch && !set ? all ?? null : value, varies = batch && !set && all == null;
-  return <FormRow label={x.label}><div title={varies ? VARIES_TIP : undefined}>
-    {x.type === 'select'
-      ? <Dropdown searchable value={shown ?? null} placeholder={varies ? VARIES : undefined} data={x.options || []} onChange={onChange} aria-label={x.label} />
-      : <NumberField kind={x.type === 'int' ? 'int' : 'float'} value={shown ?? ''} placeholder={varies ? VARIES : undefined} min={0} aria-label={x.label}
-          onChange={v => onChange(v === '' ? '' : Number(v))} />}
-  </div></FormRow>;
-}
-
-/** A workflow of yours from ComfyUI's workflows folder (it must be for the model's family). */
-function OpenWorkflow({ onPick }: { onPick: (path: string) => void }) {
-  const [want, setWant] = useState(false);
-  const files = useWorkflowFiles(want);
-  const btn = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!want || !files.data || !btn.current) return;
-    setWant(false);
-    showMenuAt(btn.current, files.data.length ? files.data.map(f => f.error ? { h: `${f.path}: ${f.error}` }
-      : { label: `${f.path}${f.label ? ' · ' + f.label : ''}`, run: () => onPick(f.path) }) : [{ h: 'No saved workflows.' }]);
-  }, [want, files.data]);  // eslint-disable-line react-hooks/exhaustive-deps
-  return <IconButton ref={btn} icon="open" tone="default" size={36} label="Open workflow" onClick={() => { files.refetch(); setWant(true); }} />;
-}
-
-/** An edited prompt that is another prompt already, with a collection, tags... of its own other than the fields
- *  hold: queueing gives them to that prompt, so to its images too. Asked first; true to go on. */
-async function keepsOrChanges(body: object, mine: Values): Promise<boolean> {
-  const now = (await ok(client.POST('/api/gen/plan', { body: body as never }))).prompt_now;
-  if (!now) return true;
-  const all = known(), same = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
-  const diff = Object.entries(now.attrs).map(([id, was]) => ({ a: all.find(a => a.id === id), was, will: mine[id] }))
-    .filter((d): d is { a: NonNullable<typeof d.a>; was: unknown; will: unknown } => !!d.a && !same(d.was, Array.isArray(d.was) && d.will == null ? [] : d.will));
-  if (!diff.length) return true;
-  const images = `${now.images} image${now.images === 1 ? '' : 's'}`;
-  const lines = diff.map(({ a, was, will }) => {
-    const name = a.label.toLowerCase(), to = textOf(a, will);
-    return `This prompt already has the ${name} ${textOf(a, was)}. ${will == null || (Array.isArray(will) && !will.length)
-      ? `Queueing removes the ${name} from its ${images}.` : `Queueing gives its ${images} the ${name} ${to} instead.`}`;
-  });
-  return ask({ title: `Change the prompt's ${diff.map(d => d.a.label.toLowerCase()).join(' and ')}?`, message: lines.join(' '), action: 'Queue', cancel: 'Back' });
 }
 
 export function NewTask() {

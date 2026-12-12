@@ -53,3 +53,11 @@ export function filled(t: GenTemplate, f: Form, fill: GenFill, touched: Set<stri
   if (fill.seed != null && t.seedable) out.seeds = { mode: 'list', count: 1, spec: String(fill.seed) };
   return out;
 }
+
+/** The prompt as the form has it is not the source's any more (so it is a new prompt, with values of its own). */
+export function promptChanged(t: GenTemplate, form: Form, source: GenTemplate): boolean {
+  if (!t.prompt.editable) return false;
+  const p = source.prompt, f = form.prompt;
+  const text = t.prompt.kind === 'gl' ? f.g !== p.g || f.l !== p.l : f.positive !== p.positive;
+  return text || (!!p.negative_used && f.negative !== p.negative);
+}

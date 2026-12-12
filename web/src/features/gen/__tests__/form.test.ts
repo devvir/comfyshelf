@@ -60,3 +60,16 @@ describe('the New task form', () => {
     expect(sameLoras([{ name: 'a', strength: 0.9, clip: null }], [{ name: 'a', strength: 1, clip: null }])).toBe(false);
   });
 });
+
+describe('promptChanged', () => {
+  const seeds = { mode: 'same' as const, spec: '', count: 1 };
+  it('is false for the source prompt, true once its text or a used negative differs', async () => {
+    const { promptChanged } = await import('../form');
+    const t = template(), f = formFrom(t, seeds as never);
+    expect(promptChanged(t, f, t)).toBe(false);
+    expect(promptChanged(t, { ...f, prompt: { ...f.prompt, positive: 'a bar' } }, t)).toBe(true);
+    expect(promptChanged(t, { ...f, prompt: { ...f.prompt, negative: 'sharp' } }, t)).toBe(true);
+    const fixed = template({ prompt: { ...t.prompt, editable: false } });
+    expect(promptChanged(fixed, { ...f, prompt: { ...f.prompt, positive: 'a bar' } }, t)).toBe(false);  // a prompt that cannot be edited
+  });
+});
