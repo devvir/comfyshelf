@@ -421,7 +421,7 @@ test('collection and tags: set on a prompt, filtered by collection and by tags (
   await side.getByLabel('Search tags').click();
   await side.getByRole('option', { name: /^family/ }).click({ modifiers: ['Control'] });
   await expect(cards(page)).toHaveCount(inPark);
-  await page.getByRole('radiogroup', { name: 'Tags' }).getByText('Any').click();
+  await page.getByRole('radiogroup', { name: 'Tags' }).getByText('All').click();
   await expect(cards(page)).toHaveCount(inPark);
   await page.getByRole('button', { name: 'Not sunny' }).click({ force: true });
   await page.getByRole('button', { name: 'Not family' }).click({ force: true });

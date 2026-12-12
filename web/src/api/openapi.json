@@ -13253,7 +13253,7 @@
       "name": "flaws_mode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Flaws Mode",
        "type": "string"
       }
@@ -13263,7 +13263,7 @@
       "name": "tagmode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Tagmode",
        "type": "string"
       }
@@ -14008,7 +14008,7 @@
       "name": "flaws_mode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Flaws Mode",
        "type": "string"
       }
@@ -14018,7 +14018,7 @@
       "name": "tagmode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Tagmode",
        "type": "string"
       }
@@ -14477,7 +14477,7 @@
       "name": "flaws_mode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Flaws Mode",
        "type": "string"
       }
@@ -14487,7 +14487,7 @@
       "name": "tagmode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Tagmode",
        "type": "string"
       }
@@ -14910,7 +14910,7 @@
       "name": "flaws_mode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Flaws Mode",
        "type": "string"
       }
@@ -14920,7 +14920,7 @@
       "name": "tagmode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Tagmode",
        "type": "string"
       }
@@ -16979,7 +16979,7 @@
       "name": "flaws_mode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Flaws Mode",
        "type": "string"
       }
@@ -16989,7 +16989,7 @@
       "name": "tagmode",
       "required": false,
       "schema": {
-       "default": "all",
+       "default": "any",
        "title": "Tagmode",
        "type": "string"
       }

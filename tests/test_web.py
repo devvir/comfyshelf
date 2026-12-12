@@ -1527,7 +1527,7 @@ def test_collections_and_tags_on_prompts_and_images():
         assert got[a[0]["id"]]["tags"] == ["favourite"] and got[a[0]["id"]]["own_tags"] and got[a[0]["id"]]["collection"] == "outdoors/old town"
         assert got[a[1]["id"]]["tags"] == ["outdoors", "Town"] and not got[a[1]["id"]]["own_tags"]
         ids = lambda **q: {i["id"] for i in c.get("/api/images", params={"limit": 1000, **q}).json()["items"]}
-        both, any_ = ids(tag=["outdoors", "town"]), ids(tag=["outdoors", "favourite"], tagmode="any")
+        both, any_ = ids(tag=["outdoors", "town"], tagmode="all"), ids(tag=["outdoors", "favourite"])  # any of them, unless asked for all
         assert both - mine == {i["id"] for i in a[1:]} and a[0]["id"] in any_ and both <= any_  # mine: an own collection still takes the prompt's tags
         assert ids(coll=["outdoors"]) - mine == {i["id"] for i in a} and ids(coll=["outdoors/old"]) == set()
         ov = c.get("/api/labels").json()

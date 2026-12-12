@@ -68,7 +68,7 @@ another is given. A slash makes a folder, as in `outdoors/park`. An image can ha
 
 Set them in the side panel, or with **Attributes...** in the image menu or the selection bar. The gallery filters list the
 collections and the most recent tags. Picking a collection shows it and everything under it. With two or more tags
-picked, the top bar offers All or Any. New task starts with the collection and tags that are picked.
+picked, the gallery shows images with any of them; the top bar offers Any or All. New task starts with the collection and tags that are picked.
 
 ### Selecting and the image menu
 

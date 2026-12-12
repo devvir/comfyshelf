@@ -139,7 +139,7 @@ def where_ranges(attr: str, on_prompt: bool, spans: list[tuple[float, float]]) -
 def stored(a, clean: Callable[[object], list] | None = None, all_param: str | None = None) -> Hooks:
     """Hooks for an attribute kept here, its behaviour its type's: how a given value is cleaned (or clean(value) ->
     the values to keep), how a filter matches (exact, numbers, a folder and below). With many values, all_param is the
-    address value asking for images with all the picked values rather than any ({key}_mode unless given); a number
+    address value that says whether images need any of the picked values (the default) or all of them ({key}_mode unless given); a number
     also takes ranges ({key}_ranges)."""
     from fastapi import HTTPException
 
@@ -161,7 +161,7 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
         parts, args = [], []
         if vals:
             try:
-                w, x = where_any(attr_id, on_prompt, vals, all_of=bool(mode) and f.extra.get(mode, "all") != "any", numeric=match == "number")
+                w, x = where_any(attr_id, on_prompt, vals, all_of=bool(mode) and f.extra.get(mode, "any") == "all", numeric=match == "number")
             except ValueError:
                 raise HTTPException(400, f"{attr.label} must be a number.") from None
             parts.append(w); args += x
@@ -204,7 +204,7 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
                 put(c, attr_id, P, "image", shas, vals)
         c.commit()
 
-    params = (Param(mode, "all"),) if mode else ()
+    params = (Param(mode, "any"),) if mode else ()  # several picked: images with any of them, like every other filter
     params += (Param(ranges, check=parse_ranges, narrows=True),) if ranges else ()
     from . import sorting
     return Hooks(where=where, facet=listed(), values=searched(values), read=read, set=set_, stored=True, clean=keep,
