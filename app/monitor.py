@@ -11,6 +11,7 @@ import json
 import logging
 import threading
 import time
+from collections.abc import Callable
 
 from websockets.sync.client import connect
 
@@ -22,8 +23,9 @@ FORMATS = {1: "image/jpeg", 2: "image/png"}
 class Monitor:
     name = "monitor"
 
-    def __init__(self, url: str, client_id: str, ws_url: str | None = None):
+    def __init__(self, url: str, client_id: str, ws_url: str | None = None, lost: Callable[[], None] | None = None):
         self.client_id = client_id
+        self.lost = lost  # called when the connection to the engine drops: it stopped, or is restarting
         self.ws_url = (ws_url or self._ws(url)) + f"?clientId={client_id}"
         self.lock = threading.Lock()
         self.connected = False
@@ -79,7 +81,9 @@ class Monitor:
                             self._event(json.loads(msg))
             except Exception as e:  # ComfyUI down or restarting: try again, slower and slower
                 with self.lock:
-                    self.connected, self.error, self.task = False, str(e) or type(e).__name__, None
+                    was, self.connected, self.error, self.task = self.connected, False, str(e) or type(e).__name__, None
+                if was and self.lost:
+                    self.lost()
                 self._moved.wait(wait)
                 wait = min(wait * 2, 5)  # the engine is close by: back soon after it restarts
 

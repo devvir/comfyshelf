@@ -2305,3 +2305,30 @@ def test_similar_prompts_share_a_row_and_exact_ones_stay_apart_elsewhere():
             assert c.get("/api/images", params={"prompt": [near[0]["prompt_hash"]], "meta": "with"}).json()["total"] == 1
         finally:
             c.put("/api/prefs", json={"key": "gallery.prompts.similar", "value": None})
+
+
+def test_an_engine_that_went_away_is_asked_again_when_it_is_back():
+    """What the engine offers is kept and given at once for a while (comfy.Client.get). When the monitor loses the
+    engine (it stopped, or restarts with other packs), nothing kept is given again."""
+    from app import comfy
+    from app.monitor import Monitor
+    from tests.fake_comfy import FakeComfy
+    fc = FakeComfy(TMP / "images" / ".staging")
+    srv, ws = fc.serve(), fc.serve_ws()
+    client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}", client_id="lost-test")
+    mon = Monitor(client.url, "lost-test", ws_url=f"ws://127.0.0.1:{ws.socket.getsockname()[1]}/ws", lost=client.restarting)
+    mon.start()
+    try:
+        for _ in range(100):
+            if mon.connected:
+                break
+            time.sleep(0.05)
+        assert mon.connected and client.object_info() and "/object_info" in client._cache
+        fc.sockets["lost-test"].close()  # the engine closes the connection: it is going away
+        for _ in range(100):
+            if "/object_info" not in client._cache:
+                break
+            time.sleep(0.05)
+        assert "/object_info" not in client._cache
+    finally:
+        mon.stop(); ws.shutdown(); srv.shutdown()

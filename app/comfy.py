@@ -52,6 +52,11 @@ class Client:
         self.url = url.rstrip("/")
         self._cache.clear()
 
+    def restarting(self) -> None:
+        """The engine went away (the monitor lost it): the one that comes back may offer other nodes and models, so
+        nothing kept from before is given again."""
+        self._cache.clear()
+
     def _req(self, method: str, path: str, body: dict | None = None):
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + path, data=data, method=method, headers={"content-type": "application/json"})
