@@ -44,11 +44,14 @@ export function usePref<T = unknown>(key: string): T | undefined {
 }
 
 // ComfyUI and the shelf's jobs: polled, faster while something runs
-export const useStatus = () => useQuery({
+const statusQuery = {
   queryKey: [K.status], queryFn: () => ok(client.GET('/api/comfy/status')).catch((e: Error): ComfyStatus => ({
     ok: false, error: String(e.message), url: '', running: 0, pending: 0, running_id: null, ours: 0, finished_now: 0, failed_24h: 0, task: null, live: null })),
-  refetchInterval: q => q.state.data && q.state.data.running + q.state.data.pending ? 1000 : 6000, staleTime: 0,
-});
+  refetchInterval: (q: { state: { data?: ComfyStatus } }) => q.state.data && q.state.data.running + q.state.data.pending ? 1000 : 6000, staleTime: 0,
+};
+export const useStatus = () => useQuery(statusQuery);
+/** Whether this job is the one running now, as the status says (a card or a row asks; it is drawn again only when the answer changes). */
+export const useIsRunning = (job: string | null | undefined) => useQuery({ ...statusQuery, select: d => !!job && d.running_id === job }).data ?? false;
 export const useJobs = () => useQuery({
   queryKey: [K.jobs], queryFn: () => ok(client.GET('/api/jobs')), refetchInterval: q => q.state.data?.running ? 700 : 3000, staleTime: 0,
 });

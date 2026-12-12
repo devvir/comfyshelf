@@ -5,6 +5,7 @@ import { num, stars } from '../../lib/format';
 import { onCards, useOnCards } from '../attributes/api';
 import { textOf } from '../attributes/ui';
 import { useSession } from '../../store/session';
+import { useIsRunning } from '../../api/queries';
 import { useLiveFrame } from '../preview/LivePreview';
 import { AliasText, Icon } from '../../ui';
 import s from './Card.module.css';
@@ -27,8 +28,11 @@ function Making({ id }: { id: string }) {
 export const Card = memo(function Card({ it, i, current, picked, tag }: { it: CardT; i: number; current: boolean; picked: boolean; tag?: string }) {
   const [loaded, setLoaded] = useState(false);
   const gone = useSession(x => x.stale.has(it.id));  // changed out of the filters: stays, dimmed, until the next refresh
+  const running = useIsRunning(it.making);
   const first = useSession(x => i === 0 && x.current == null);  // no current card yet: Tab reaches the first one
   const el = useRef<HTMLDivElement>(null);
+  // a job's card: In progress while its job is the one running, as the status says now (not as the list said when it was read)
+  const waiting = !!it.making && !running;
   useEffect(() => {  // the keyboard's focus follows the current card while it is among the cards
     if (current && el.current && el.current !== document.activeElement && document.activeElement?.closest('[data-i]')) el.current.focus({ preventScroll: true });
   }, [current]);
@@ -42,9 +46,9 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
   return (
     <div ref={el} className={s.card} role="option" aria-selected={picked} tabIndex={current || first ? 0 : -1}
       aria-label={`Image ${it.prompt_alias || '#' + (it.prompt_hash || '').slice(0, 8)}, ${it.model_alias || it.model || 'no metadata'}, seed ${num(it.seed)}`}
-      data-i={i} data-making={it.making || undefined} data-queued={it.queued || undefined} data-trashed={it.trashed ? true : undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
+      data-i={i} data-making={it.making || undefined} data-queued={waiting || undefined} data-trashed={it.trashed ? true : undefined} data-current={current || undefined} data-picked={picked || undefined} data-gone={gone || undefined} draggable
       style={it.width && it.height ? { '--ar': `${it.width}/${it.height}` } as React.CSSProperties : undefined}>
-      {it.making ? it.queued ? <Queued /> : <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
+      {it.making ? waiting ? <Queued /> : <Making id={it.making} /> : <img loading="lazy" src={it.thumb} alt="" draggable={false} data-ok={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />}
       {on('stars') && <span className={s.stars} data-auto={!it.stars || undefined}>{stars(it.stars || it.auto)}</span>}
       {tag && <span className={s.tag}>{tag}</span>}
       {gone && <span className={s.gone}>Filtered out</span>}
