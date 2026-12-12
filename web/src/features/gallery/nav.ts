@@ -51,12 +51,19 @@ export function cellOf(i: number): number[] {
   return card ? members(cellEl(card)) : [i];
 }
 
-/** The cards of every cell in the rectangle of the grid between the cells of a and b: from one's row to the
- * other's, from one's column to the other's. The compare table is read like text instead (range). */
+/** The cards of every cell in the rectangle between the cells of a and b: from one's row to the other's, from one's
+ * column to the other's, and nothing outside it. In the Matrix the cells are the table's (rows and columns as
+ * drawn: a cell's images all together); in the Grid, the cards as they sit on screen. */
 export function rect(a: number, b: number): number[] {
   const A = cardEl(a), B = cardEl(b);
   if (!A || !B) return cellOf(b);
-  if (A.closest('table') || B.closest('table')) return range(a, b);
+  const ta = A.closest('td'), tb = B.closest('td'), table = ta?.closest('table');
+  if (ta && tb && table && tb.closest('table') === table) {
+    const row = (td: HTMLTableCellElement) => (td.parentElement as HTMLTableRowElement).rowIndex;
+    const [r0, r1] = [row(ta), row(tb)].sort((x, y) => x - y), [c0, c1] = [ta.cellIndex, tb.cellIndex].sort((x, y) => x - y);
+    return [...table.rows].slice(r0, r1 + 1).flatMap(tr => [...tr.cells].filter(td => td.cellIndex >= c0 && td.cellIndex <= c1))
+      .flatMap(td => [...new Set([...td.querySelectorAll<HTMLElement>(CARD)].map(cellEl))].flatMap(members));
+  }
   const ra = cellEl(A).getBoundingClientRect(), rb = cellEl(B).getBoundingClientRect();
   const left = Math.min(ra.left, rb.left), right = Math.max(ra.right, rb.right), top = Math.min(ra.top, rb.top), bottom = Math.max(ra.bottom, rb.bottom);
   const cells = [...new Set(cardsShown().map(cellEl))];
@@ -64,12 +71,6 @@ export function rect(a: number, b: number): number[] {
     const r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;  // by its middle: gaps and borders aside
     return x > left && x < right && y > top && y < bottom;
   }).flatMap(members);
-}
-
-/** The card indexes from a to b, in the order shown. */
-export function range(a: number, b: number): number[] {
-  const order = cardsShown().map(x => +x.dataset.i!), p = order.indexOf(a), q = order.indexOf(b);
-  return p < 0 || q < 0 ? [b] : order.slice(Math.min(p, q), Math.max(p, q) + 1);
 }
 
 export const scrollToCard = (i: number) => cardEl(i)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

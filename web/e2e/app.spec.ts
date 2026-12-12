@@ -1182,3 +1182,30 @@ test('what the Grid stacks by is the Grid\'s, what the Matrix stacks by is the M
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
   await page.keyboard.press('Escape');
 });
+
+test('the Matrix: Shift+click down a column takes the cells of that column, not the rows whole', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await page.getByText('Matrix', { exact: true }).click();
+  const table = page.locator('[data-gallery] table');
+  await expect(table.locator('[data-i]').first()).toBeVisible();
+  // the table as drawn: which cards each cell holds
+  const grid = await table.evaluate(t => [...(t as HTMLTableElement).rows].map(tr => [...tr.cells].map(td => td.tagName === 'TD' ? [...td.querySelectorAll('[data-i]')].map(c => (c as HTMLElement).dataset.i!) : null)));
+  const rows = grid.map((r, i) => ({ i, tds: r })).filter(r => r.tds.some(c => c && c.length));
+  const cols = [...new Set(rows.flatMap(r => r.tds.map((c, k) => c && c.length ? k : -1).filter(k => k >= 0)))].sort((a, b) => a - b);
+  expect(rows.length).toBeGreaterThan(1);
+  expect(cols.length).toBeGreaterThan(1);
+  // from the first cell of a column to its last one
+  const c0 = cols[cols.length - 1], c1 = c0;
+  const first = rows.find(r => r.tds[c0]?.length)!, last = [...rows].reverse().find(r => r.tds[c1]?.length && r.i !== first.i)!;
+  const card = (i: string) => table.locator(`[data-i="${i}"]`);
+  await card(first.tds[c0]![0]).click();
+  await card(last.tds[c1]![0]).scrollIntoViewIfNeeded();
+  await card(last.tds[c1]![0]).click({ modifiers: ['Shift'] });
+  const [r0, r1] = [first.i, last.i].sort((a, b) => a - b);
+  const want = grid.slice(r0, r1 + 1).flatMap(r => r[c0] ?? []).sort();
+  const got = (await table.locator('[data-picked]').evaluateAll(cs => cs.map(c => (c as HTMLElement).dataset.i!))).sort();
+  expect(got).toEqual(want);  // that column between the two rows: nothing from any other column
+  expect(want.length).toBeLessThan(grid.slice(r0, r1 + 1).flatMap(r => r.flatMap(c => c ?? [])).length);  // (the rows hold more than that)
+  await page.keyboard.press('Escape');
+  await page.getByText('Grid', { exact: true }).click();
+});
