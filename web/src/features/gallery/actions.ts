@@ -152,7 +152,6 @@ export async function restoreImages(its: Card[]) {
   refresh.images();
 }
 
-/** Trashed images deleted for good. all: the whole trash. */
 // ------------------------------------------------ filters from an image
 /** The picked values and the search; clearing them all also clears the values that narrow by themselves (days, seed ranges). */
 export function setFilters(f: Filters, q = ui().q) {
@@ -166,10 +165,10 @@ const only = (f: Filters) => () => setFilters({ ...ui().f, ...f });
  *  curiosity is understood. */
 export function addToFilters(key: string, label: string, values: string[]) {
   const had = ui().f[key] ?? [], add = values.filter(v => !had.some(h => h.toLowerCase() === v.toLowerCase()));
-  const named = `${label} ${values.join(', ')}`;
-  if (!add.length) return toast(`The gallery filters already include ${named}.`);
+  const named = values.join(', ');
+  if (!add.length) return toast(`The ${label} filter already includes ${named}.`);
   setFilters({ ...ui().f, [key]: [...had, ...add] });
-  toast(`${named} added to the gallery filters.`);
+  toast(`${named} added to the ${label} filter.`);
 }
 
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups

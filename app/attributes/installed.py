@@ -14,6 +14,8 @@ import logging
 import re
 import shutil
 import sys
+import urllib.error
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -77,6 +79,25 @@ def load(off: set[str] = frozenset()) -> tuple[list[Module], list[Type], dict[st
         elif not getattr(code, "TYPES", None):
             modules.append(Module(m["id"], m.get("label") or m["id"]))
     return modules, types, found
+
+
+class _HttpsOnly(urllib.request.HTTPRedirectHandler):
+    """A link that sends the download elsewhere is followed only to another https address."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.lower().startswith("https://"):
+            raise urllib.error.URLError("the link leads to an address that is not https")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download(url: str) -> bytes:
+    """A module's .zip from a link (https, and https wherever the link leads). ValueError: not an https link;
+    OSError: the link did not answer. At most MAX + 1 bytes are read (install refuses one that large)."""
+    if not url.lower().startswith("https://"):
+        raise ValueError("A module's link starts with https://.")
+    opener = urllib.request.build_opener(_HttpsOnly)
+    with opener.open(urllib.request.Request(url, headers={"User-Agent": "ComfyShelf"}), timeout=30) as r:
+        return r.read(MAX + 1)
 
 
 def install(data: bytes) -> str:

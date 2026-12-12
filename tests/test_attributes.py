@@ -153,3 +153,22 @@ print("ok")
         r = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, timeout=60)
         assert r.returncode == 0, r.stderr[-2000:]
     assert r.stdout.strip() == "ok"
+
+
+def test_a_module_link_is_https_wherever_it_leads():
+    """The download follows a redirect to https only, and refuses a link that is not https before asking."""
+    import urllib.error
+    import urllib.request
+
+    import pytest
+
+    from app.attributes import installed
+    with pytest.raises(ValueError):
+        installed.download("http://example.test/m.zip")
+    h = installed._HttpsOnly()
+    req = urllib.request.Request("https://example.test/m.zip")
+    with pytest.raises(urllib.error.URLError):
+        h.redirect_request(req, None, 302, "Found", {}, "http://127.0.0.1:8188/m.zip")
+    with pytest.raises(urllib.error.URLError):
+        h.redirect_request(req, None, 302, "Found", {}, "file:///etc/passwd")
+    assert h.redirect_request(req, None, 302, "Found", {}, "https://cdn.example.test/m.zip").full_url == "https://cdn.example.test/m.zip"

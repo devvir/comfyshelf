@@ -69,6 +69,9 @@ def in_space(graph: dict, slug: str) -> dict:
     return out
 
 
+_labels: dict[str, dict | None] = {}  # job -> the labels in its workflow (read once; give() writes them and forgets them here)
+
+
 def own_labels(row) -> dict | None:
     """The collection and tags a job was queued with (its first output node's that has any), from its queue row."""
     try:
@@ -235,9 +238,6 @@ def listed(c, states: tuple[str, ...], profile: int | None = None, limit: int | 
     order = "finished_at DESC" if ended else "position, created_at"
     sql = f"SELECT {LIGHT} FROM queue WHERE state IN ({','.join('?' * len(states))}){w} ORDER BY {order}" + (f" LIMIT {int(limit)}" if limit else "")
     return [dict(r) for r in c.execute(sql, states)]
-
-
-_labels: dict[str, dict | None] = {}  # job -> the labels in its workflow (read once; give() writes them and forgets them here)
 
 
 def next_waiting(c) -> dict | None:

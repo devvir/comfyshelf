@@ -259,7 +259,7 @@ export interface paths {
         put?: never;
         /**
          * Fetch
-         * @description A module's .zip fetched from a link root gives (https only), then installed.
+         * @description A module's .zip fetched from a link root gives (https only, redirects too), then installed.
          */
         post: operations["fetch_api_attributes_modules_fetch_post"];
         delete?: never;

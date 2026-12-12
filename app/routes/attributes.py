@@ -333,15 +333,12 @@ class FetchIn(BaseModel):
 
 @router.post("/api/attributes/modules/fetch", response_model=S.Defined, dependencies=[may.root])
 def fetch(body: FetchIn):
-    """A module's .zip fetched from a link root gives (https only), then installed."""
-    import urllib.error
-    import urllib.request
-    if not body.url.startswith("https://"):
-        raise HTTPException(400, "A module's link starts with https://.")
+    """A module's .zip fetched from a link root gives (https only, redirects too), then installed."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(body.url, headers={"User-Agent": "ComfyShelf"}), timeout=30) as r:
-            data = r.read(installed.MAX + 1)
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        data = installed.download(body.url)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    except OSError as e:  # URLError and timeouts are OSErrors
         raise HTTPException(502, f"The link did not answer: {getattr(e, 'reason', e)}") from None
     return _installed(data)
 

@@ -149,14 +149,7 @@ _kept: dict[tuple, tuple] = {}
 
 def kept(c: sqlite3.Connection, attr: str, key: tuple, work):
     """work()'s answer about one attribute, worked out again only when the images or its values changed since."""
-    now = stamp(c, attr)
-    hit = _kept.get((attr, *key))
-    if now is not None and hit and hit[0] == now:
-        return hit[1]
-    out = work()
-    if now is not None:
-        _kept[(attr, *key)] = (now, out)
-    return out
+    return kept_as(stamp(c, attr), (attr, *key), work)
 
 
 def kept_as(now, key: tuple, work):
@@ -183,20 +176,17 @@ def setup(c: sqlite3.Connection) -> None:
     version = hashlib.sha1("\n".join([TABLE, *made, *stamped]).encode()).hexdigest()
     there = {r[0] for r in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'cnt\_%' ESCAPE '\' OR name LIKE 'st\_%' ESCAPE '\')")}
     wanted = {t.split()[2] for t in [*made, *stamped]}
-    counted = "profile" in {r[1] for r in c.execute("PRAGMA table_info(counts)")}
+    counted = c.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'counts'").fetchone()
     if counted and there == wanted and db.get_setting(c, "counts_version") == version:
         return
     c.commit()
     c.execute("BEGIN IMMEDIATE")
     try:
-        if not counted:  # counted per space now
-            c.execute("DROP TABLE IF EXISTS counts")
         for stmt in (x.strip() for x in TABLE.split(";")):
             if stmt:
                 c.execute(stmt)
-        for (name,) in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'cnt\_%' ESCAPE '\' OR name LIKE 'ch\_%' ESCAPE '\' OR name LIKE 'st\_%' ESCAPE '\')").fetchall():
+        for (name,) in c.execute(r"SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'cnt\_%' ESCAPE '\' OR name LIKE 'st\_%' ESCAPE '\')").fetchall():
             c.execute(f"DROP TRIGGER {name}")
-        c.execute("DROP TABLE IF EXISTS changed")
         for t in [*made, *stamped]:
             c.execute(t)
         c.execute("INSERT OR IGNORE INTO stamps (name, n) VALUES ('database', abs(random()))")  # which database: two never look alike

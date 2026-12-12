@@ -14,7 +14,7 @@ function ToFilters({ a, value }: { a: Attribute; value: unknown }) {
   const vals = (Array.isArray(value) ? value : [value]).filter(v => v != null && v !== '').map(String);
   if (!a.filter || a.show.sidebar == null || !vals.length) return null;
   return <IconButton icon="filter" iconSize={13} size={20} label="Add to filters"
-    onClick={() => addToFilters(a.key, a.many && vals.length > 1 ? a.label : a.label.replace(/s$/, ''), vals)} />;
+    onClick={() => addToFilters(a.key, a.label, vals)} />;
 }
 
 export function AttributeRows({ d, onPrompt }: { d: Card; onPrompt: boolean }) {

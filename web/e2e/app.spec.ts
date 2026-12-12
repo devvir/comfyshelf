@@ -56,9 +56,9 @@ test("the side panel: a value's filter icon adds it to the filters (said so); th
   await cards(page).first().click();
   const panel = page.getByRole('complementary', { name: 'Image details' });
   await panel.getByRole('button', { name: 'Add to filters' }).first().click();
-  await expect(page.getByText(/added to the gallery filters\./)).toBeVisible();
+  await expect(page.getByText(/added to the .+ filter\./)).toBeVisible();
   await panel.getByRole('button', { name: 'Add to filters' }).first().click();  // again: nothing to add, and said so
-  await expect(page.getByText(/The gallery filters already include/)).toBeVisible();
+  await expect(page.getByText(/The .+ filter already includes/)).toBeVisible();
   await panel.getByRole('button', { name: '▸ File' }).click();  // its part, folded at first
   await panel.locator('[aria-label="Copy graph"]').click();
   await expect(page.getByText('Graph copied')).toBeVisible();

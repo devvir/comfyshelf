@@ -25,7 +25,6 @@ export async function cancelTask(id: string | null | undefined) {
   } catch (e) { toastError(e); }
 }
 
-/** The running task's menu; it acts on this task even if another starts meanwhile. */
 /** The running task's menu (inPanel: it's the side panel's already): what any job gets. */
 export function taskMenu(id: string | null, x: number, y: number, inPanel = false) {
   if (!id) return showMenu(x, y, [{ h: 'No job is running.' }]);

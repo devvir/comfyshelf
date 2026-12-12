@@ -11049,7 +11049,7 @@
   },
   "/api/attributes/modules/fetch": {
    "post": {
-    "description": "A module's .zip fetched from a link root gives (https only), then installed.",
+    "description": "A module's .zip fetched from a link root gives (https only, redirects too), then installed.",
     "operationId": "fetch_api_attributes_modules_fetch_post",
     "requestBody": {
      "content": {
