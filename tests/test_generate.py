@@ -35,6 +35,9 @@ def test_signature_ignores_node_numbers_and_how_numbers_are_written():
     g3[k]["inputs"]["cfg"] = float(g3[k]["inputs"]["cfg"])
     g3[k]["inputs"]["steps"] = float(g3[k]["inputs"]["steps"])
     assert workflow.signature(g3) == a
+    from app import jobqueue
+    saver = {"class_type": "Image Save", "inputs": {"images": [k, 0], "filename_prefix": "x"}}  # another node pack's save node
+    assert workflow.signature(jobqueue.in_space({**g, "90": saver}, "root")) == workflow.signature(jobqueue.in_space({**g, "91": saver}, "root"))
     g3[k]["inputs"]["cfg"] = g3[k]["inputs"]["cfg"] + 0.5
     assert workflow.signature(g3) != a
 

@@ -9,7 +9,7 @@ from typing import Callable
 
 from . import comfymeta, db, workflow
 
-SIG_VERSION = "2"  # 2: node numbers and how a number is written no longer count (workflow.signature)
+SIG_VERSION = "3"  # 2: node numbers and how a number is written no longer count; 3: nor any node's file name prefix
 PARSE_VERSION = "3"  # 2: any sampler layout, model family, zeroed-out negatives; 3: all template families
 
 

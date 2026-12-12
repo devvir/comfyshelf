@@ -13,13 +13,15 @@ import json
 from .anatomy import Anatomy
 from .graph import Graph, Out, is_link
 
-COSMETIC = {"SaveImage": ("filename_prefix",), "PreviewImage": ("filename_prefix",)}
+# inputs that do not change the picture: where files are saved and under what name (ComfyShelf names every node's
+# files itself, after the node's number: jobqueue.in_space), whatever node saves them
+COSMETIC_ANY = ("filename_prefix",)
 
 
 def signature(graph: dict) -> str:
     """Fingerprint of everything that decides the output, so the same job sent twice, or re-run from ComfyUI with
     the same settings, gets the same value however its workflow was written. Ignored: node titles, file name
-    prefixes, the nodes' numbers (each node is known by its class, its values and what feeds it), and how a
+    prefixes (on any node that saves files), the nodes' numbers (each node is known by its class, its values and what feeds it), and how a
     number is written (1 and 1.0 are one value)."""
     nodes = {str(k): v for k, v in graph.items() if isinstance(v, dict) and "class_type" in v}
     known: dict[str, str] = {}
@@ -41,8 +43,7 @@ def signature(graph: dict) -> str:
         if nid not in known:
             known[nid] = "loop"  # a workflow that feeds itself (ComfyUI refuses it): counted once, not forever
             n = nodes[nid]
-            skip = COSMETIC.get(n["class_type"], ())
-            inp = {k: value(x) for k, x in (n.get("inputs") or {}).items() if k not in skip}
+            inp = {k: value(x) for k, x in (n.get("inputs") or {}).items() if k not in COSMETIC_ANY}
             known[nid] = hashlib.sha256(json.dumps({"c": n["class_type"], "i": inp}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         return known[nid]
 
