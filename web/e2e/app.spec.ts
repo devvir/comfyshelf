@@ -542,6 +542,7 @@ test('an image being made: in the gallery, marked; stars given in the side panel
 });
 
 test('a stack: every image seen, those with the same values side by side, and reached with the arrows', async ({ page }) => {
+  test.setTimeout(75_000);  // many steps, some of them waits of two seconds: 25 seconds on a quiet machine
   await page.addLocatorHandler(page.getByLabel('Live preview'), () => page.getByRole('button', { name: 'Minimise preview' }).click());  // a job left running
   await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by CFG
   await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();

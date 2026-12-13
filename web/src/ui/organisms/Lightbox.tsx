@@ -12,12 +12,14 @@ export function Lightbox({ title, count, index, onIndex, onClose, src, thumb, si
   const go = (by: number) => onIndex((index + by + count) % count);
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = e => {
-    if (e.key === 'Escape') { onClose(); return; }  // wherever the focus is (the picture just shown replaced what held it)
+    // Esc closes this window, wherever the focus is (the picture just shown replaced what held it), and only this one:
+    // seen first (the listener is on the way down), and kept from the window under it
+    if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); onClose(); return; }
     if ((e.target as Element).closest?.('input, textarea, [contenteditable]') || count < 2) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
   };
-  useEffect(() => { const h = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
+  useEffect(() => { const h = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', h, true); return () => window.removeEventListener('keydown', h, true); }, []);
   return <Dialog opened onClose={onClose} onTop size="min(1400px, 96vw)" title={title} subtitle={count > 1 ? `${index + 1} of ${count}` : undefined}>
     <div className={s.body}>
       <div className={s.stage}>
