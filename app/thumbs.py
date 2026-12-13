@@ -1,9 +1,14 @@
-"""Thumbnails (448 px WebP, by content hash, in .shelf/app/thumbs). Each is made once: the moment the page first
-asks for it (the /thumb route), or before that by a quiet background pass that walks the library after every full
-scan. A scan never makes them: it records what is on disk, thousands of files in the time a few hundred thumbnails
-take, and the images are in the gallery at once."""
+"""Thumbnails (448 px WebP, by content hash, in .shelf/app/thumbs). Each is made once, in the background, as a
+reaction to its image arriving (a job finished, a file found): listeners/thumbnails.py asks for it (want), and this
+file's worker makes it a moment later, the newest first. Nothing else waits on that: a scan records what is on
+disk and goes on, and the image is in the gallery at once.
+
+Two more ways cover what that misses. The /thumb route makes one on the spot when the page asks before the worker
+got to it. And after every full scan the worker walks the library for images without one (the library as it was
+before ComfyShelf, or thumbnails deleted outside it)."""
 from __future__ import annotations
 
+import collections
 import logging
 import os
 import threading
@@ -41,6 +46,29 @@ def make(thumb_dir: Path, image: Path, sha: str, size: int = SIZE) -> Path:
     return t
 
 
+_wanted: collections.deque[int] = collections.deque(maxlen=5000)  # images that just arrived, by id (more at once: a scan of a library, which the walk below covers)
+
+
+def want(image_id: int) -> None:
+    """This image's thumbnail is to be made: soon, by the worker. Returns at once."""
+    _wanted.append(image_id)
+
+
+def arrivals(thumb_dir: Path, batch: int = 20) -> int:
+    """Thumbnails for some of the images that arrived, the newest first; how many images were seen to."""
+    c, seen = db.connect(), 0
+    while _wanted and seen < batch:
+        iid = _wanted.pop()
+        seen += 1
+        r = c.execute(f"SELECT path, sha256 FROM images WHERE id = ? AND missing IN ({IMG.PRESENT}, {IMG.TRASHED})", (iid,)).fetchone()
+        if r:
+            try:
+                make(thumb_dir, Path(r["path"]), r["sha256"])
+            except Exception as e:  # a broken file: skipped, the page shows what it can
+                log.debug("no thumbnail for %s: %s", r["path"], e)
+    return seen
+
+
 def backfill(thumb_dir: Path, batch: int = 20) -> int:
     """Some images without a thumbnail get one (newest first); how many were made. The pass remembers where it
     got to (a setting), so one walk over the library suffices, and a new rescan starts another."""
@@ -66,15 +94,17 @@ def backfill(thumb_dir: Path, batch: int = 20) -> int:
 
 
 def worker(settings):
-    """A quiet loop: a few thumbnails at a time while there are images without one; idle once the walk is done
-    (restarted by a full rescan, which resets the mark)."""
+    """A quiet loop: the thumbnails of the images that just arrived, then a few at a time for the images found
+    without one; idle once that walk is done (restarted by a full rescan, which resets the mark)."""
     from .workers import Loop
 
     def tick():
+        if arrivals(settings.thumb_dir):  # what just arrived comes first
+            return
         c = db.connect()
         if db.get_setting(c, "thumbs_before") == "0":
             return
         if backfill(settings.thumb_dir) == 0:
             time.sleep(0.2)
 
-    return Loop("thumbs", 0.5, tick)
+    return Loop("thumbs", lambda: 0.05 if _wanted else 0.5, tick)  # no pause while images are arriving

@@ -397,6 +397,13 @@ def test_a_scan_makes_no_thumbnails_the_background_pass_and_the_first_request_do
     shas = [r[0] for r in rows]
     assert s["new"] and not any(thumbs.path_of(tdir, h).exists() for h in shas)  # recorded, not drawn
     assert thumbs.make(tdir, Path(rows[0]["path"]), shas[0]).exists()  # asked for (the page): made then, once
+    newest = c.execute("SELECT id, sha256 FROM images ORDER BY id DESC LIMIT 2").fetchall()
+    for r in newest:  # two images arrived (listeners/thumbnails.py): the worker's next round makes theirs
+        thumbs.want(r["id"])
+    thumbs.want(987654)  # one that is gone by then: passed over
+    assert thumbs.arrivals(tdir) == 3 and all(thumbs.path_of(tdir, r["sha256"]).exists() for r in newest) and thumbs.arrivals(tdir) == 0
+    for r in newest:
+        thumbs.path_of(tdir, r["sha256"]).unlink()
     n = 0
     while db.get_setting(c, "thumbs_before") != "0":  # the pass after a full scan: every other one
         n += thumbs.backfill(tdir, batch=2)

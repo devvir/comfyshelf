@@ -2350,3 +2350,23 @@ def test_several_loras_picked_find_images_with_any_of_them():
         a, none = total(lora=[names[0]]), total(lora=["(none)"])
         assert a > 0 and none > 0
         assert total(lora=[names[0], "(none)"]) == a + none  # either, not both (which no image is)
+
+
+def test_an_image_that_arrives_gets_its_thumbnail_in_the_background(monkeypatch):
+    """Nothing asks for it and no scan makes it: the arrival is reacted to (listeners/thumbnails.py), and the
+    thumbnails' worker makes it a moment later."""
+    import app.web as web
+    from app import context, thumbs
+    from tests.samples import graph, write_png
+    monkeypatch.setattr(thumbs, "backfill", lambda *a, **k: 0)  # not the walk after a scan: the arrival itself
+    with TestClient(web.app) as c:
+        write_png(TMP / "images" / "arrivals" / "a1.png", graph(seed=551177, scene="a lighthouse at dawn"))
+        c.post("/api/jobs/scan"); _wait(c)
+        it = c.get("/api/images", params={"seed": [551177], "meta": "with"}).json()["items"][0]
+        sha = db.connect().execute("SELECT sha256 FROM images WHERE id = ?", (it["id"],)).fetchone()[0]
+        small = thumbs.path_of(context.settings.thumb_dir, sha)
+        for _ in range(100):
+            if small.exists():
+                break
+            time.sleep(0.1)
+        assert small.exists()
