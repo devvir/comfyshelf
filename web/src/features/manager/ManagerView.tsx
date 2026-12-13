@@ -118,7 +118,8 @@ function ComfyUI() {
   const [pick, setPick] = useState<string | null>(null), [log, setLog] = useState(false);
   return <>
     <SectionTitle>ComfyUI</SectionTitle>
-    <KeyValues rows={[['Release', e?.comfyui ?? '?'], ['Running', e?.running.up ? e.running.version ?? '?' : 'not running']]} />
+    <KeyValues rows={[['Release', e?.comfyui ?? '?'], ['Running', e?.running.up ? e.running.version ?? '?' : 'not running'],
+      ...(e?.running.cards?.length ? [['Cards', e.running.cards.map(c => `${c.label}: ${c.up ? 'running' : 'not running'}`).join(' · ')] as [string, string]] : [])]} />
     <Group mt="md" gap="sm">
       <Dropdown w={220} placeholder="Another release" data={rel ?? []} value={pick} onChange={setPick} aria-label="Release" />
       <Button disabled={!pick || pick === e?.comfyui} onClick={() => pick && setRelease(pick)}>Use it</Button>

@@ -14,7 +14,7 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | Files named by node and job | Built, tested |
 | The Queue, the status and the previews list every running job; root sees the card | Built. The preview box shows one job and turns to the others |
 | `ENGINES=2` in `.env` on a machine without a GPU starts two engines (`./shelf`) | Built. The file `./shelf` writes is tested; the containers were not started here (no Docker where this was built) |
-| The Manager and the builder act on every engine | Built: one build, every engine started, stopped or restarted (tested with a stand-in Docker). The Manager's status and log still show the first engine only |
+| The Manager and the builder act on every engine | Built: one build, every engine started, stopped or restarted (tested with a stand-in Docker) |
 | A browser test with two engines | Built: two jobs at once, each with its card, in the Queue and the gallery; Stop puts both back |
 
 | Phase 2 | State |
@@ -38,7 +38,9 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | The machine's memory: a second engine does not load a model there is no room for | Built, tested |
 | A job out of memory on one card is given once to a card with more room | Built, tested |
 | The cards strip shows each card's free memory | Built |
-| Estimates of duration per card | Not built: mixed cards share one estimate |
+| Estimates of duration per kind of card | Built, tested: a running job on a machine with different cards is estimated from its own kind |
+| The Manager shows whether each card's engine runs | Built. The engine log is still the first engine's |
+| A setting in the page for which cards are used; start and stop of one card | Not built |
 
 ## Goal
 

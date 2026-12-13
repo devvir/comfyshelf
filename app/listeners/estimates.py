@@ -13,7 +13,8 @@ def learn(e: events.Event) -> None:
         return
     from .. import queue
     c = db.connect()
-    r = c.execute("SELECT graph, started_at, finished_at FROM queue WHERE id = ?", (e.data.get("id"),)).fetchone()
+    from .. import engines
+    r = c.execute("SELECT graph, started_at, finished_at, engine FROM queue WHERE id = ?", (e.data.get("id"),)).fetchone()
     if r and r["started_at"] and r["finished_at"]:
-        queue.learn(c, e.data["id"], json.loads(r["graph"]), r["finished_at"] - r["started_at"])
+        queue.learn(c, e.data["id"], json.loads(r["graph"]), r["finished_at"] - r["started_at"], engines.kind(r["engine"]))
         c.commit()

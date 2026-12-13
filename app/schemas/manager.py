@@ -22,10 +22,16 @@ class Pending(Out):
     changed: list[str]
 
 
+class CardUp(Out):
+    label: str  # the card's name
+    up: bool    # its engine answers
+
+
 class Running(Out):
     up: bool
     version: str | None
     dirs: list[str]
+    cards: list[CardUp] = []  # a machine with several cards: each card's engine (the rest of this is the first's: they are one build)
 
 
 class EngineState(Out):

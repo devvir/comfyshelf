@@ -1328,6 +1328,25 @@
     "title": "CardEngine",
     "type": "object"
    },
+   "CardUp": {
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "up": {
+      "title": "Up",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "label",
+     "up"
+    ],
+    "title": "CardUp",
+    "type": "object"
+   },
    "CatalogModel": {
     "additionalProperties": false,
     "properties": {
@@ -9518,6 +9537,14 @@
    "Running": {
     "additionalProperties": false,
     "properties": {
+     "cards": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/CardUp"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
      "dirs": {
       "items": {
        "type": "string"

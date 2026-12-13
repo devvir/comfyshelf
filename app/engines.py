@@ -90,6 +90,21 @@ def name(eng: Engine, index: int) -> str:
     return eng.label or f"Card {index + 1}"
 
 
+def kind(engine_id: str | None) -> str | None:
+    """The kind of card an engine has ("Arc Pro B70": its name without its number), on a machine with several
+    engines; None with one engine, or while the engine has not named its device."""
+    all_ = machine.all if machine else []
+    if len(all_) < 2:
+        return None
+    e = next((e for e in all_ if e.id == engine_id), None)
+    return re.sub(r" \(\d+\)$", "", e.label) if e and e.label else None
+
+
+def mixed() -> bool:
+    """Does the machine have cards of different kinds?"""
+    return len({kind(e.id) for e in (machine.all if machine else [])} - {None}) > 1
+
+
 def look(eng: Engine, fresh: bool = False) -> None:
     """What the engine says it holds now (comfy.Client.state, asked at most once a second): its card's room, and
     that it holds nothing when it has let its models go (root freed its memory, another program needed the card)."""

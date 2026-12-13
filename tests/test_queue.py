@@ -913,3 +913,30 @@ def test_a_card_is_named_as_its_engine_names_its_device(two):
     assert engines.name(all_.all[0], 0) == "Arc Pro B70 (1)"  # asked once
     other = engines.Engine("gpu2", comfy.Client("http://127.0.0.1:9"))
     assert engines.name(other, 2) == "Card 3"  # not answering: numbered until it does
+
+
+def test_different_cards_keep_their_own_durations(two, monkeypatch):
+    """A fast card and a slow one: a running job's time left comes from its own kind of card."""
+    c, fcs, all_ = two
+    all_.all[0].label, all_.all[1].label = "Arc Pro B70 (1)", "RTX 4070 (2)"
+    monkeypatch.setattr(engines, "machine", all_)
+    assert engines.kind("gpu0") == "Arc Pro B70" and engines.mixed()
+    g = graph(1)
+    for i, (card_, secs) in enumerate([("Arc Pro B70", 10.0), ("Arc Pro B70", 10.0), ("RTX 4070", 4.0), ("RTX 4070", 4.0)]):
+        queue._info.clear()
+        queue.learn(c, f"d{i}", g, secs, card_)
+    c.commit()
+    key = queue._what(c, "d0", g)["key"]
+    assert queue.Estimator(c).seconds(key) == 7.0  # everyone's: what a waiting job is told
+    assert queue.Estimator(c, card="Arc Pro B70").seconds(key) == 10.0 and queue.Estimator(c, card="RTX 4070").seconds(key) == 4.0
+    assert queue.Estimator(c, card="Another").seconds(key) == 7.0  # a kind with no job done yet: everyone's
+    for fc in fcs:
+        fc.run_seconds = 5
+    a, b = (jobqueue.add(c, graph(s)) for s in (1, 2))
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    est = {j["card"]: j["estimate"] for j in queue.snapshot(c)["running"]}
+    assert est == {"Arc Pro B70 (1)": 10.0, "RTX 4070 (2)": 4.0}
+    jobqueue.stop(c, all_)
+    all_.all[1].label = "Arc Pro B70 (2)"
+    assert not engines.mixed()  # two of a kind: one estimate serves both

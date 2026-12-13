@@ -57,20 +57,23 @@ def finished(c, limit: int = 100, mine: int | None = None) -> list[dict]:
     return out
 
 
-def learn(c, pid: str, graph: dict, seconds: float) -> None:
-    """A job done: how long it took, for the estimates."""
+def learn(c, pid: str, graph: dict, seconds: float, card: str | None = None) -> None:
+    """A job done: how long it took, for the estimates. card: the kind of card that ran it (engines.kind)."""
     k = _what(c, pid, graph)["key"]
     if k["model"] and seconds > 0:
-        c.execute("INSERT OR IGNORE INTO durations (prompt_id, model, width, height, steps, seconds, finished) VALUES (?,?,?,?,?,?,?)",
-                  (pid, k["model"], k["w"], k["h"], k["steps"], seconds, time.time()))
+        c.execute("INSERT OR IGNORE INTO durations (prompt_id, model, width, height, steps, seconds, finished, card) VALUES (?,?,?,?,?,?,?,?)",
+                  (pid, k["model"], k["w"], k["h"], k["steps"], seconds, time.time(), card))
 
 
 class Estimator:
     """Seconds a job takes: the median of the same model/size/steps, else the model's (or everyone's)
     median seconds per megapixel-step times this job's."""
 
-    def __init__(self, c, keep: int = 2000):
-        rows = c.execute("SELECT model, width, height, steps, seconds FROM durations ORDER BY finished DESC LIMIT ?", (keep,)).fetchall()
+    def __init__(self, c, keep: int = 2000, card: str | None = None):
+        """card: a kind of card, for the durations of jobs that ran on that kind (none yet: everyone's)."""
+        q = "SELECT model, width, height, steps, seconds FROM durations {} ORDER BY finished DESC LIMIT ?"
+        rows = c.execute(q.format("WHERE card = ?"), (card, keep)).fetchall() if card else []
+        rows = rows or c.execute(q.format(""), (keep,)).fetchall()
         self.exact: dict[tuple, list[float]] = {}
         self.rate: dict[str, list[float]] = {}
         self.all: list[float] = []
@@ -190,10 +193,20 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     spaces = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM profiles")}
     mine = lambda r: root or r["profile"] == P
 
+    by_kind: dict[str, Estimator] = {}
+
+    def est_of(r, state) -> Estimator:
+        """A running job on a machine with different cards: its own kind of card's durations. Otherwise everyone's
+        (which card a waiting job gets is not known yet)."""
+        k = engines.kind(r["engine"]) if state == "running" and engines.mixed() else None
+        if k and k not in by_kind:
+            by_kind[k] = Estimator(c, card=k)
+        return by_kind[k] if k else est
+
     def job(r, state):
         s = _what(c, r["id"])
         base = {"id": r["id"], "number": r["position"], "state": state, "ours": True, "source": r["source"] or "ComfyShelf",
-                "estimate": est.seconds(s["key"]), "space": spaces.get(r["profile"])}
+                "estimate": est_of(r, state).seconds(s["key"]), "space": spaces.get(r["profile"])}
         if not mine(r):  # another space's job: its place in line, and nothing that names it
             return base | {"id": "other", "other": True}
         return base | _public(s, nm)

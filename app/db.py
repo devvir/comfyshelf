@@ -148,7 +148,8 @@ CREATE TABLE IF NOT EXISTS durations (   -- how long finished ComfyUI jobs took,
   height     INTEGER,
   steps      INTEGER,
   seconds    REAL NOT NULL,
-  finished   REAL
+  finished   REAL,
+  card       TEXT                       -- the kind of card that ran it ("Arc Pro B70"); NULL: one engine, or not known
 );
 CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): the engine is handed one job at a time
   id          TEXT PRIMARY KEY,         -- the job's id, the engine's too

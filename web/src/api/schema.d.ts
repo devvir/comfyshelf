@@ -3144,6 +3144,13 @@ export interface components {
             /** Why */
             why?: string | null;
         };
+        /** CardUp */
+        CardUp: {
+            /** Label */
+            label: string;
+            /** Up */
+            up: boolean;
+        };
         /** CatalogModel */
         CatalogModel: {
             /** Base */
@@ -5631,6 +5638,11 @@ export interface components {
         };
         /** Running */
         Running: {
+            /**
+             * Cards
+             * @default []
+             */
+            cards?: components["schemas"]["CardUp"][];
             /** Dirs */
             dirs: string[];
             /** Up */

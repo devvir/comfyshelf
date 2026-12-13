@@ -483,7 +483,7 @@ anywhere else gives the keyboard back to the page.
 
 ## The Queue tab
 
-ComfyShelf keeps the queue itself and hands the engine one job at a time. The queue survives a restart of the
+ComfyShelf keeps the queue itself and hands the engine one job at a time (one for each card, on a machine with several GPUs). The queue survives a restart of the
 engine or of ComfyShelf.
 
 The tab shows the running job with its progress, then the waiting jobs, then the finished ones. A failed job shows
@@ -514,6 +514,37 @@ The list shows 100 jobs per page. Selecting, filtering and grouping cover the wh
 previews only to the page that queued a job. A preview for those jobs needs
 [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh), with `publish_last_preview: true` in its
 `blehconfig.yaml`.
+
+### A machine with several GPUs
+
+On a machine with two or more graphics cards of the same maker, `./shelf` sets up one engine for each card. As many
+jobs run at once as there are cards. Nothing has to be set, and workflows stay as they are.
+
+ComfyShelf chooses which waiting job each free card takes. It aims to finish the queue sooner, so jobs do not always
+run in the order shown:
+
+- A card takes a job it already has the model for, so models are loaded less often.
+- A job that needs more memory than a card has free goes to a card with room.
+- A job that runs out of memory on one card is tried once on a card with more room.
+- A job passed over many times is taken next.
+
+A job taken ahead of others says why in the Queue, for example *Same model*.
+
+Root sees each card above the queue, with what it is doing and how much of its memory is free. Root can also keep
+waiting jobs for one card: right click the jobs, then **Run on**. **Any card** frees them again.
+
+| Setting (Settings, ComfyUI, Several cards) | Default |
+|---|---|
+| Prefer the loaded model | On |
+| Look ahead | 20 jobs |
+| Passed over at most | 10 times |
+| Set a card aside after | 3 failures in a row |
+| Try the card again after | 60 seconds |
+
+A card whose engine keeps failing is set aside and tried again later. Its jobs go to the other cards meanwhile.
+
+To keep a card for other programs, write the numbers of the cards to use in `.shelf/engine/cards` (for example
+`1`), then run `./shelf` again.
 
 ## The Canvas tab
 

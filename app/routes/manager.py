@@ -20,8 +20,29 @@ def _m(fn):
         raise HTTPException(400, str(e)) from None
 
 
+def _cards() -> list[dict]:
+    """A machine with several cards: whether each card's engine answers (one engine: nothing to list)."""
+    from .. import engines
+    all_ = engines.machine.all if engines.machine else []
+    if len(all_) < 2:
+        return []
+    out = []
+    for i, e in enumerate(all_):
+        try:
+            e.client.get("/system_stats", cache_s=5)
+            up = True
+        except Exception:  # noqa: BLE001 - not answering
+            up = False
+        out.append({"label": engines.name(e, i), "up": up})
+    return out
+
+
 def _running() -> dict:
     """What the engine runs now: its release, and the folders of the packs that gave it nodes."""
+    return {**_first(), "cards": _cards()}
+
+
+def _first() -> dict:
     try:
         info = context.comfy_client.object_info(cache_s=30)
         stats = context.comfy_client.get("/system_stats", cache_s=30) or {}
