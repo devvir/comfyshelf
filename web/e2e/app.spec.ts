@@ -1217,3 +1217,26 @@ test('the Matrix: Shift+click down a column takes the cells of that column, not 
   await page.keyboard.press('Escape');
   await page.getByText('Grid', { exact: true }).click();
 });
+
+test('a drag that never ends does not freeze the queue: jobs cancelled afterwards leave the list', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  await page.locator('[data-gallery] [data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('New task...').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /^Queue \d+ jobs/ }).click();
+  await expect(page.getByText(/jobs queued/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: /Queue/ }).click();
+  const rows = page.locator('tr[data-job]');
+  await expect(rows.first()).toBeVisible();
+  const confirm = page.getByRole('dialog', { name: /Cancel \d+ jobs\?/ });
+  // a drag whose end never reaches the row (the browser sends none when the row leaves the list mid-drag)
+  await rows.nth(5).evaluate(e => e.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() })));
+  await page.mouse.move(300, 300); await page.mouse.move(320, 320);
+  await rows.nth(1).click(); await rows.nth(3).click({ modifiers: ['Shift'] });
+  const before = await rows.count();
+  await page.keyboard.press('Delete');
+  await confirm.getByRole('button', { name: /Cancel 3 jobs/ }).click();
+  await expect(page.getByText('3 jobs cancelled.')).toBeVisible();
+  await expect(rows).toHaveCount(before - 3);
+});

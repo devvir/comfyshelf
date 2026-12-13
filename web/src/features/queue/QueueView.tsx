@@ -149,6 +149,17 @@ export function QueueView() {
   const [q, setQ] = useState(u.qq);
   const applyQ = useDebouncedCallback((v: string) => { u.set({ qq: v }); setOffset(0); }, 250);
   const [drop, setDrop] = useState<{ id: string; to: 'before' | 'after' } | null>(null);
+  // A drag is over when its row says so (onDragEnd), and also when the row cannot: a row that left the list mid-drag
+  // (its job started) sends no end, and some systems send none at all. The list is not read while a drag lasts, so
+  // a drag that never ended left it as it was for good: jobs cancelled stayed listed. The window sees every drag
+  // end, and the mouse moving with no button held means none is going on (a drag sends no mouse events).
+  useEffect(() => {
+    if (!dragging) return;
+    const over = () => { setDragging(false); setDrop(null); };
+    const moved = (e: MouseEvent) => { if (!e.buttons) over(); };
+    window.addEventListener('dragend', over); window.addEventListener('drop', over); window.addEventListener('mousemove', moved);
+    return () => { window.removeEventListener('dragend', over); window.removeEventListener('drop', over); window.removeEventListener('mousemove', moved); };
+  }, [dragging]);
   const table = useRef<HTMLDivElement>(null);
 
   // gone (ran, cancelled) or filtered out: no longer selected
