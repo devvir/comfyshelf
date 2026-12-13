@@ -14,8 +14,20 @@ from dataclasses import dataclass, field
 
 from . import comfy
 
-FAILS_IN_A_ROW = 3     # an engine's own failures, one after the other, before it is set aside
-ASIDE_SECONDS = 60.0   # how long it is left alone before it is tried again
+FAILS_IN_A_ROW = 3     # an engine's own failures, one after the other, before it is set aside (the setting's default)
+ASIDE_SECONDS = 60.0   # how long it is left alone before it is tried again (the setting's default)
+
+
+def limits() -> tuple[int, float]:
+    """(failures in a row before an engine is set aside, seconds it is left alone): root's settings."""
+    try:
+        from . import prefs
+        p = prefs.now().comfy.cards
+        return p.fails, float(p.aside)
+    except Exception:  # noqa: BLE001 - no settings yet (the command line, a test without a database)
+        return FAILS_IN_A_ROW, ASIDE_SECONDS
+
+
 SILENT_SECONDS = 30.0  # an engine not answering for this long lets go of a job it may have been sent
 
 # a job's error that says the engine could not do it (another engine might): the card's memory, the device itself
@@ -32,6 +44,7 @@ class Engine:
     aside_until: float = 0.0
     silent_since: float = 0.0     # 0: answering
     why: str = ""                 # why it is set aside, in a sentence
+    models: frozenset[str] | None = None  # the models it has loaded (those of the last job it took); None: not known yet
 
     @property
     def aside(self) -> bool:
@@ -51,9 +64,10 @@ class Engine:
 
     def fault(self, why: str, alone: bool) -> None:
         """A failure of its own. alone: it is the machine's only engine, which is never set aside."""
+        fails, seconds = limits()
         self.failed += 1
-        if self.failed >= FAILS_IN_A_ROW and not alone:
-            self.aside_until, self.failed, self.why = time.time() + ASIDE_SECONDS, 0, why
+        if self.failed >= fails and not alone:
+            self.aside_until, self.failed, self.why = time.time() + seconds, 0, why
 
 
 def its_own(error: str | None) -> bool:

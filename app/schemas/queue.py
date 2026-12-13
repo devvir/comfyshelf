@@ -26,7 +26,9 @@ class QueueJob(Task):
     error: str | None = None
     seconds: float | None = None
     finished: float | None = None
-    card: str | None = None      # a running job: the card that runs it (root, on a machine with several)
+    card: str | None = None      # the card that runs it, or that root said will (root, on a machine with several)
+    pin: str | None = None       # a waiting job: the engine root said runs it (Run on)
+    why: str | None = None       # a running job taken ahead of others: why, as a label (dispatch.py)
 
 
 class QueueGroup(Out):
@@ -61,3 +63,7 @@ class Moved(Out):
 
 class Cancelled(Out):
     cancelled: int
+
+
+class Pinned(Out):
+    pinned: int

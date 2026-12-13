@@ -822,6 +822,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/engines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Engines
+         * @description Each engine: running a job, idle, set aside after failures of its own, or not answering.
+         */
+        get: operations["get_engines_api_engines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/enhance": {
         parameters: {
             query?: never;
@@ -2318,6 +2338,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pin
+         * @description Run on: which card these waiting jobs run on (root's choice, when root knows better than the picking).
+         */
+        put: operations["pin_api_queue_pin_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/stop": {
         parameters: {
             query?: never;
@@ -3078,6 +3118,26 @@ export interface components {
             v: string;
             /** Width */
             width: number | null;
+        };
+        /** CardEngine */
+        CardEngine: {
+            /** Again */
+            again?: number | null;
+            /** Id */
+            id: string;
+            /** Job */
+            job?: string | null;
+            /** Label */
+            label: string;
+            /**
+             * Models
+             * @default []
+             */
+            models?: string[];
+            /** State */
+            state: string;
+            /** Why */
+            why?: string | null;
         };
         /** CatalogModel */
         CatalogModel: {
@@ -5135,6 +5195,18 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** PinIn */
+        PinIn: {
+            /** Engine */
+            engine?: string | null;
+            /** Ids */
+            ids: string[];
+        };
+        /** Pinned */
+        Pinned: {
+            /** Pinned */
+            pinned: number;
+        };
         /** PlannedMove */
         PlannedMove: {
             /** Dst */
@@ -5453,6 +5525,8 @@ export interface components {
             other?: boolean | null;
             /** Ours */
             ours?: boolean | null;
+            /** Pin */
+            pin?: string | null;
             /** Pos */
             pos?: number | null;
             /** Positive */
@@ -5486,6 +5560,8 @@ export interface components {
             status?: string | null;
             /** Steps */
             steps?: number | null;
+            /** Why */
+            why?: string | null;
         };
         /** RateIn */
         RateIn: {
@@ -7475,6 +7551,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_engines_api_engines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardEngine"][];
                 };
             };
         };
@@ -10275,6 +10371,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Paused"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pin_api_queue_pin_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pinned"];
                 };
             };
             /** @description Validation Error */

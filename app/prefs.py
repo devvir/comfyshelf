@@ -155,9 +155,18 @@ class Explore(Section):  # the Explorer (app/explore)
     adult: Bool = S(False, "Adult content", "bool", "NSFW switch in Explore")
 
 
+class Cards(Section):  # a machine with several cards: which waiting job a free card takes (app/dispatch.py, app/engines.py)
+    affinity: Bool = S(True, "Prefer the loaded model", "bool", "a card takes a job it has the model for")
+    window: int = S(20, "Look ahead", "int", "jobs", ge=1, le=500)
+    max_skips: int = S(10, "Passed over at most", "int", "times", ge=0, le=1000)
+    fails: int = S(3, "Set a card aside after", "int", "failures in a row", ge=1, le=100)
+    aside: int = S(60, "Try the card again after", "int", "seconds", ge=1, le=86400)
+
+
 class Comfy(Page):
     model_config = page("ComfyUI", "comfy")
     server: Server = section(Server, "")
+    cards: Cards = section(Cards, "Several cards")
     tokens: Tokens = section(Tokens, "Downloads")
     explore: Explore = section(Explore, "Explore")
 

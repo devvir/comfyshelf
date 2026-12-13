@@ -1,0 +1,14 @@
+"""The machine's engines, one for each card (routes/engines.py)."""
+from __future__ import annotations
+
+from ._base import Out
+
+
+class CardEngine(Out):
+    id: str                  # gpu0, gpu1...
+    label: str               # the card's name
+    state: str               # running | idle | aside | silent
+    job: str | None = None   # the job it runs
+    why: str | None = None   # set aside: what it failed on
+    again: float | None = None  # set aside: when it is tried again
+    models: list[str] = []   # the model files it has loaded

@@ -17,6 +17,16 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | The Manager and the builder act on every engine | Built: one build, every engine started, stopped or restarted (tested with a stand-in Docker). The Manager's status and log still show the first engine only |
 | A browser test with two engines | Built: two jobs at once, each with its card, in the Queue and the gallery; Stop puts both back |
 
+| Phase 3 | State |
+| --- | --- |
+| `pick()`: same model first, a fresh model for a card with none, the starvation guard, the window (`app/dispatch.py`) | Built, each rule tested. No job is exempt from being passed over |
+| Why a job ran early, shown in the Queue; how often a job was passed over, kept on the job | Built. Shown to the job's own space |
+| Run on: root keeps waiting jobs for one card, or frees them again | Built (menu in the Queue, tested in a browser) |
+| The cards strip in the Queue: each card running, idle, set aside or not answering | Built for root. No start/stop for one card yet |
+| Settings: prefer the loaded model, look ahead, passed over at most, set aside after, try again after | Built (Settings, ComfyUI, Several cards) |
+| What an engine holds | The models of the last job it took. The route inside the engine that reports what is really loaded, the card's memory and a job's peak is not built |
+| Fit by memory, system memory check, retry on another card after running out of memory, estimates per card | Not built |
+
 ## Goal
 
 A machine with two or more GPUs runs more jobs at once, with no setup and nothing hardcoded in workflows. The owner's

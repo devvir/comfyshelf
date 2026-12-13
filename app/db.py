@@ -163,7 +163,10 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   error       TEXT,
   profile     INTEGER NOT NULL DEFAULT 0,  -- the space its images go to (profiles.id)
   user        INTEGER,                  -- who queued it (users.id)
-  engine      TEXT                      -- the engine it was handed to (engines.py): gpu0, gpu1...
+  engine      TEXT,                     -- the engine it was handed to (engines.py): gpu0, gpu1...
+  pin         TEXT,                     -- the engine root said it runs on (Run on); NULL: any
+  skips       INTEGER NOT NULL DEFAULT 0,  -- how often a job behind it was taken first (dispatch.py)
+  why         TEXT                      -- why it was taken ahead of others, as the Queue says it
 );
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);

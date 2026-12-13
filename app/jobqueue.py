@@ -169,7 +169,7 @@ def waiting(c) -> list[dict]:
     return _rows(c, (JOB.WAITING,))
 
 
-LIGHT = "id, position, state, source, created_at, started_at, finished_at, error, profile, user, engine"  # a job without its workflow
+LIGHT = "id, position, state, source, created_at, started_at, finished_at, error, profile, user, engine, pin, why"  # a job without its workflow
 
 
 def listed(c, states: tuple[str, ...], profile: int | None = None, limit: int | None = None) -> list[dict]:
@@ -355,6 +355,37 @@ def tick(c, client) -> None:
         _ticking.release()
 
 
+def _policy() -> dispatch.Policy:
+    """How a free engine picks its job: root's settings."""
+    try:
+        from . import prefs
+        p = prefs.now().comfy.cards
+        return dispatch.Policy(window=p.window, affinity=p.affinity, max_skips=p.max_skips)
+    except Exception:  # noqa: BLE001 - no settings (a test's bare database)
+        return dispatch.Policy()
+
+
+_loads: dict[str, frozenset[str]] = {}  # a job's models, worked out once: a job's graph is not changed after it is queued
+
+
+def _models(c, pid: str) -> frozenset[str]:
+    """The model files a job loads (dispatch.models_of), kept for the jobs near the front of the line."""
+    if pid not in _loads:
+        r = c.execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()
+        _loads[pid] = dispatch.models_of(json.loads(r["graph"])) if r else frozenset()
+        for k in list(_loads)[:-2000]:
+            _loads.pop(k)
+    return _loads[pid]
+
+
+def _holds(c, eng: engines.Engine) -> frozenset[str]:
+    """The models an engine has loaded: those of the last job it took (after a restart of ComfyShelf: read from the queue)."""
+    if eng.models is None:
+        r = c.execute("SELECT id FROM queue WHERE engine = ? AND started_at IS NOT NULL ORDER BY started_at DESC LIMIT 1", (eng.id,)).fetchone()
+        eng.models = _models(c, r["id"]) if r else frozenset()
+    return eng.models
+
+
 def _running_on(c, eng: engines.Engine, all_: engines.Engines) -> dict | None:
     return next((r for r in running_jobs(c) if all_.of(r) is eng), None)
 
@@ -395,7 +426,8 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
                 c.commit()
             elif not queued:  # the engine forgot it: restarted. Back first in line, for any engine
                 eng.fault("The engine restarted while a job was running.", alone)
-                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL WHERE id=?", (_top(c), run["id"]))
+                eng.models = frozenset()  # restarted: it holds nothing
+                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL WHERE id=?", (_top(c), run["id"]))
                 c.commit()
             else:
                 return
@@ -404,13 +436,15 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
     with _lock:
         if paused(c):
             return
-        line = [dispatch.Job(r["id"], r["engine"]) for r in c.execute(
-            f"SELECT id, engine FROM queue WHERE state = '{JOB.WAITING}' ORDER BY position, created_at LIMIT ?", (dispatch.Policy().window,))]
-        took = dispatch.pick(line, eng.id, [e.id for e in all_ if e is not eng])
-        nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.id,)).fetchone()
+        policy = _policy()
+        rows = c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}' ORDER BY position, created_at LIMIT ?", (policy.window,)).fetchall()
+        line = [dispatch.Job(r["id"], r["engine"], _models(c, r["id"]) if policy.affinity and not alone else frozenset(), r["pin"], r["skips"]) for r in rows]
+        took = dispatch.pick(line, eng.id, _holds(c, eng), {e.id: _holds(c, e) for e in all_ if e is not eng}, policy)
+        nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.job.id,)).fetchone()
         nxt = dict(nxt) if nxt else None
     if not nxt:
         return
+    nxt["why"], passed = took.why, took.passed
     try:
         engine_running, engine_pending = client.queue()
         eng.answered()
@@ -436,6 +470,11 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
                 _finish(c, nxt["id"], JOB.FAILED, str(e))  # the engine refused it (a node it lacks, a bad value): the job's failure, not the engine's
                 c.commit()
         return
+    eng.models = _models(c, nxt["id"])  # what it holds from now on
+    if passed:  # the jobs it was taken ahead of: passed over once more (too often, and they are taken next)
+        with _lock:
+            c.execute(f"UPDATE queue SET skips = skips + 1 WHERE state = '{JOB.WAITING}' AND id IN ({','.join('?' * len(passed))})", passed)
+            c.commit()
     if not _started(c, nxt, eng):  # cancelled while it was being sent: the engine lets go of it
         try:
             client.interrupt(nxt["id"])
@@ -447,7 +486,8 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
 def _started(c, nxt, eng: engines.Engine) -> bool:
     """The job handed to the engine is running; False when it is no longer waiting (cancelled meanwhile)."""
     with _lock:
-        n = c.execute(f"UPDATE queue SET state = '{JOB.RUNNING}', started_at=?, engine=? WHERE id=? AND state = '{JOB.WAITING}'", (time.time(), eng.id, nxt["id"])).rowcount
+        n = c.execute(f"UPDATE queue SET state = '{JOB.RUNNING}', started_at=?, engine=?, why=? WHERE id=? AND state = '{JOB.WAITING}'",
+                      (time.time(), eng.id, nxt.get("why") or None, nxt["id"])).rowcount
         c.commit()
     if n:
         events.emit("job.started", nxt["profile"], id=nxt["id"])
@@ -503,6 +543,17 @@ def move(c, ids: list[str], to: str, ref: str | None = None) -> dict:
         return {"moved": len(moving), "skipped": len(ids) - len(moving)}
 
 
+def pin(c, ids: list[str], engine: str | None) -> dict:
+    """Run on: these waiting jobs run on this engine and no other (None: on any again). {pinned}"""
+    with _lock:
+        n = 0
+        for i in range(0, len(ids), 900):
+            part = ids[i:i + 900]
+            n += c.execute(f"UPDATE queue SET pin = ? WHERE state = '{JOB.WAITING}' AND id IN ({','.join('?' * len(part))})", (engine, *part)).rowcount
+        c.commit()
+    return {"pinned": n}
+
+
 def cancel(c, client, ids: list[str]) -> dict:
     """Take waiting jobs out of the line; interrupt the running ones among them, each on its engine. The engine's
     history then ends such a job, as cancelled or, when it finished first, as done: its end is written once, when it
@@ -553,7 +604,7 @@ def stop(c, client) -> dict:
             cl.forget()
         with _lock:
             for run in reversed(runs):  # the one started first ends up first in line
-                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL WHERE id=? AND state = '{JOB.RUNNING}'", (_top(c), run["id"]))
+                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL, why=NULL WHERE id=? AND state = '{JOB.RUNNING}'", (_top(c), run["id"]))
             c.commit()
     return {"stopped": runs[0]["id"], "requeued": runs[0]["id"], "all": [r["id"] for r in runs]}
 

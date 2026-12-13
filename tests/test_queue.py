@@ -687,7 +687,7 @@ def test_an_engine_that_goes_away_gives_its_job_back_and_the_other_keeps_working
 def test_an_engine_that_keeps_failing_for_its_own_reasons_is_set_aside(two):
     c, fcs, all_ = two
     bad = all_.all[1]
-    for _ in range(engines.FAILS_IN_A_ROW):
+    for _ in range(engines.limits()[0]):
         assert not bad.aside
         bad.fault("Allocation on device failed: out of memory", alone=False)
     assert bad.aside and "memory" in bad.why
@@ -704,14 +704,6 @@ def test_an_engine_that_keeps_failing_for_its_own_reasons_is_set_aside(two):
     for _ in range(10):
         only.fault("out of memory", alone=True)
     assert not only.aside
-
-
-def test_a_job_perhaps_sent_to_one_engine_is_not_sent_to_another():
-    from app.dispatch import Job, pick
-    line = [Job("a", "gpu1"), Job("b"), Job("c")]
-    assert pick(line, "gpu0", ["gpu1"]).id == "b"  # held for the engine that may have it
-    assert pick(line, "gpu1", ["gpu0"]).id == "a"
-    assert pick([], "gpu0", []) is None and pick([Job("a", "gpu1")], "gpu0", ["gpu1"]) is None
 
 
 def test_files_are_named_by_node_and_job_so_two_engines_never_choose_the_same_name(two, tmp_path):
@@ -783,3 +775,55 @@ def test_the_app_has_an_engine_for_each_address_the_launcher_gives(monkeypatch):
     assert engines.urls("http://127.0.0.1:8188") == ["http://127.0.0.1:8188"]  # one: the address in the settings
     monkeypatch.setenv("ENGINE_URLS", "http://127.0.0.1:8288, http://127.0.0.1:8289")
     assert engines.urls("http://127.0.0.1:8188") == ["http://127.0.0.1:8288", "http://127.0.0.1:8289"]
+
+
+def test_engines_take_the_jobs_they_have_the_model_for_and_the_queue_says_why(two, monkeypatch):
+    """Two models, queued in turn: each engine keeps to one model instead of loading the other every time. A job
+    taken ahead of others says why, and those it passed are counted."""
+    c, fcs, all_ = two
+    monkeypatch.setattr(engines, "machine", all_)
+    for fc in fcs:
+        fc.run_seconds = 0.15
+    models = ["SDXL/a.safetensors", "SDXL/a.safetensors", "SDXL/b.safetensors", "SDXL/a.safetensors", "SDXL/b.safetensors", "SDXL/b.safetensors"]
+    ids = [jobqueue.add(c, graph(s, model=m)) for s, m in enumerate(models, 1)]
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    first = {r["id"]: r for r in jobqueue.running_jobs(c)}
+    assert set(first) == {ids[0], ids[2]}  # the second engine takes the other model, not the same one again
+    assert first[ids[0]]["why"] is None and first[ids[2]]["why"] == "Model on no other card"
+    assert c.execute("SELECT skips FROM queue WHERE id = ?", (ids[1],)).fetchone()[0] == 1  # passed over once
+    snap = queue.snapshot(c)
+    assert {j["id"]: j.get("why") for j in snap["running"]} == {ids[0]: None, ids[2]: "Model on no other card"}
+    wait_done(c, all_, 6)
+    by = {}
+    for r in c.execute("SELECT id, engine FROM queue"):
+        by.setdefault(r["engine"], set()).add(models[ids.index(r["id"])])
+    assert sorted(map(sorted, by.values())) == [["SDXL/a.safetensors"], ["SDXL/b.safetensors"]]  # one model each, never reloaded
+    # the rule turned off (a setting): the line's order
+    from app import prefs
+    prefs.put("comfy.cards.affinity", False)
+    try:
+        jobqueue.set_paused(c, True)
+        more = [jobqueue.add(c, graph(s, model=m)) for s, m in enumerate(["SDXL/b.safetensors", "SDXL/b.safetensors", "SDXL/a.safetensors"], 10)]
+        jobqueue.set_paused(c, False)
+        jobqueue.tick(c, all_)
+        assert {r["id"] for r in jobqueue.running_jobs(c)} == set(more[:2])
+        jobqueue.stop(c, all_)
+    finally:
+        prefs.put("comfy.cards.affinity", True)
+
+
+def test_run_on_keeps_a_job_for_one_engine(two, monkeypatch):
+    c, fcs, all_ = two
+    monkeypatch.setattr(engines, "machine", all_)
+    for fc in fcs:
+        fc.run_seconds = 5
+    a, b, d = (jobqueue.add(c, graph(s)) for s in (1, 2, 3))
+    assert jobqueue.pin(c, [a, b], "gpu1") == {"pinned": 2}
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    runs = {r["engine"]: r for r in jobqueue.running_jobs(c)}
+    assert runs["gpu1"]["id"] == a and runs["gpu1"]["why"] == "Run on this card" and runs["gpu0"]["id"] == d  # gpu0 takes what it may
+    assert jobqueue.waiting_ids(c) == [b]  # the other pinned job waits for its card, though gpu0 would be free sooner
+    assert jobqueue.pin(c, [b], None) == {"pinned": 1} and jobqueue.pin(c, [a], "gpu0") == {"pinned": 0}  # any card again; a running job is where it is
+    jobqueue.stop(c, all_)

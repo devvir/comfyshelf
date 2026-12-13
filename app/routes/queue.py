@@ -48,6 +48,20 @@ def move(body: MoveIn):
     return _run(lambda: jobqueue.move(db.connect(), _own(body.ids), body.to, body.ref))
 
 
+class PinIn(BaseModel):
+    ids: list[str]
+    engine: str | None = None  # gpu0, gpu1...; None: any card again
+
+
+@router.put("/api/queue/pin", response_model=S.Pinned, dependencies=[may.root])
+def pin(body: PinIn):
+    """Run on: which card these waiting jobs run on (root's choice, when root knows better than the picking)."""
+    from .. import engines
+    if body.engine is not None and not any(e.id == body.engine for e in (engines.machine or [])):
+        raise HTTPException(404, "That card is not one of this machine's.")
+    return _run(lambda: jobqueue.pin(db.connect(), _own(body.ids), body.engine))
+
+
 class PausedIn(BaseModel):
     paused: bool
 

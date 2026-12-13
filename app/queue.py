@@ -212,6 +212,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         run["left"] = max(0.0, left) if left is not None else None
         if root and n_engines > 1:
             run["card"] = cards.get(run_row["engine"])  # which card runs it: root's to know
+        if mine(run_row):
+            run["why"] = run_row["why"]  # taken ahead of others: why (its own space's to know; nothing of another's job is in it)
         free_at.append(now + run["left"] if run["left"] is not None else None)
         runs.append(run)
     # when each waiting job starts: the engines take them in turn, each as it is free (one engine: one after the other)
@@ -227,6 +229,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     for pos, r in enumerate(pending, 1):
         j = job(r, "pending")
         j["pos"] = pos  # its place in the queue, whatever the list's sort or filter
+        if root and n_engines > 1 and r["pin"]:
+            j["pin"], j["card"] = r["pin"], cards.get(r["pin"])  # root said which card runs it
         if only is not None:
             j["number"] = pos  # a user's place among their own jobs: never where they stand among everyone's
         sig = sigs[r["id"]]

@@ -1,0 +1,27 @@
+"""The machine's engines, one for each card (app/engines.py): what each is doing, for root. Which card a waiting job
+runs on (Run on) is the Queue's (routes/queue.py)."""
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from .. import db, engines, jobqueue, may
+from .. import schemas as S
+
+router = APIRouter(dependencies=[may.root])
+
+
+@router.get("/api/engines", response_model=list[S.CardEngine])
+def get_engines():
+    """Each engine: running a job, idle, set aside after failures of its own, or not answering."""
+    all_ = engines.machine
+    if all_ is None:
+        return []
+    c = db.connect()
+    runs = jobqueue.running_jobs(c)
+    out = []
+    for e in all_:
+        job = next((r["id"] for r in runs if all_.of(r) is e), None)
+        state = "aside" if e.aside else "silent" if e.silent_since else "running" if job else "idle"
+        out.append({"id": e.id, "label": e.label or e.id, "state": state, "job": job, "why": e.why if e.aside else None,
+                    "again": e.aside_until if e.aside else None, "models": sorted(e.models or ())})
+    return out

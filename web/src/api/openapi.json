@@ -1241,6 +1241,71 @@
     "title": "Card",
     "type": "object"
    },
+   "CardEngine": {
+    "additionalProperties": false,
+    "properties": {
+     "again": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Again"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "job": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "models": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "why": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Why"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "state"
+    ],
+    "title": "CardEngine",
+    "type": "object"
+   },
    "CatalogModel": {
     "additionalProperties": false,
     "properties": {
@@ -7925,6 +7990,47 @@
     "title": "PictureIn",
     "type": "object"
    },
+   "PinIn": {
+    "properties": {
+     "engine": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Engine"
+     },
+     "ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "PinIn",
+    "type": "object"
+   },
+   "Pinned": {
+    "additionalProperties": false,
+    "properties": {
+     "pinned": {
+      "title": "Pinned",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "pinned"
+    ],
+    "title": "Pinned",
+    "type": "object"
+   },
    "PlannedMove": {
     "additionalProperties": false,
     "properties": {
@@ -9013,6 +9119,17 @@
       ],
       "title": "Ours"
      },
+     "pin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pin"
+     },
      "pos": {
       "anyOf": [
        {
@@ -9198,6 +9315,17 @@
        }
       ],
       "title": "Steps"
+     },
+     "why": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Why"
      }
     },
     "required": [
@@ -12510,6 +12638,29 @@
      }
     },
     "summary": "Comfy Task"
+   }
+  },
+  "/api/engines": {
+   "get": {
+    "description": "Each engine: running a job, idle, set aside after failures of its own, or not answering.",
+    "operationId": "get_engines_api_engines_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CardEngine"
+         },
+         "title": "Response Get Engines Api Engines Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Engines"
    }
   },
   "/api/enhance": {
@@ -17829,6 +17980,45 @@
      }
     },
     "summary": "Paused"
+   }
+  },
+  "/api/queue/pin": {
+   "put": {
+    "description": "Run on: which card these waiting jobs run on (root's choice, when root knows better than the picking).",
+    "operationId": "pin_api_queue_pin_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PinIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pinned"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pin"
    }
   },
   "/api/queue/stop": {

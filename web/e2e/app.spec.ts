@@ -1444,6 +1444,18 @@ test('a machine with two cards: two jobs run at once, each shown with its card; 
     await expect(runs.nth(1).getByText(/^Card [AB]$/)).toBeVisible();
     expect(new Set(await runs.locator('[data-card]').allTextContents()).size).toBe(2);
     await expect(page.locator('tr[data-job]')).toHaveCount(1);
+    // the strip says what each card is doing; Run on keeps the waiting job for one card
+    const strip = page.getByRole('list', { name: 'Cards' });
+    await expect(strip.getByRole('listitem')).toHaveText([/Card A\s*Running/, /Card B\s*Running/]);
+    await page.locator('tr[data-job]').first().click({ button: 'right' });
+    await menu(page).getByText('Run on').hover();
+    await menu(page).getByText('Card B', { exact: true }).click();
+    await expect(page.locator('tr[data-job]').first().getByText('Card B')).toBeVisible();
+    expect((await (await request.get('/api/queue')).json()).pending[0].pin).toBe('gpu1');
+    await page.locator('tr[data-job]').first().click({ button: 'right' });
+    await menu(page).getByText('Run on').hover();
+    await menu(page).getByText('Any card').click();
+    await expect(page.locator('tr[data-job]').first().getByText('Card B')).toHaveCount(0);
     const status = await (await request.get('/api/comfy/status')).json();
     expect(status.running).toBe(2);
     expect(status.running_ids.sort()).toEqual(sent.prompt_ids.slice(0, 2).sort());
