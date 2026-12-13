@@ -1,5 +1,5 @@
 // api/hopeful.ts: shown at once, kept over what the server sends meanwhile, put back when refused.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hopeful, over, unsettled } from '../../api/hopeful';
 import { queryClient } from '../../api/queries';
 import { jobsGone, jobsMoved, queuePaused } from '../../features/queue/hopeful';
@@ -72,5 +72,20 @@ describe('the queue, shown at once', () => {
 
   it('pause shows paused', () => {
     expect(apply(queuePaused(true), q(['a'])).paused).toBe(true);
+  });
+});
+
+describe('a long press is a right click (lib/press.ts)', () => {
+  it('does not take the page\'s first click for the tap of a lifting finger', async () => {
+    const { longPressIsRightClick } = await import('../press');
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(120);  // 120 ms after the page opened
+    const stop = longPressIsRightClick();
+    let got = 0;
+    const seen = () => { got += 1; };
+    document.body.addEventListener('click', seen);
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));  // moments after the page opened (the clock near 0)
+    expect(got).toBe(1);
+    document.body.removeEventListener('click', seen);
+    stop(); clock.mockRestore();
   });
 });

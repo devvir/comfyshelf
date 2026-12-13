@@ -8,8 +8,9 @@
 const PRESS_MS = 500, SLACK = 10;  // held this long; a finger that moves this far is scrolling
 
 let held: { x: number; y: number; timer: number; on: Element } | null = null;
-let fired = 0;  // when a press last became a menu
-let lifting = false, lifted = 0;  // the finger of that press is still down; when it came up (its tap is not a click)
+const NEVER = -Infinity;  // (not 0: the page's first moments would count as just after a press, and its first click be lost)
+let fired = NEVER;  // when a press last became a menu
+let lifting = false, lifted = NEVER;  // the finger of that press is still down; when it came up (its tap is not a click)
 
 const drop = () => { if (held) window.clearTimeout(held.timer); held = null; };
 const own = (el: Element) => !!el.closest('input, textarea, select, [contenteditable], [data-press="own"], .react-flow');
@@ -30,7 +31,7 @@ export function longPressIsRightClick(): () => void {
   const move = (e: PointerEvent) => { if (held && Math.hypot(e.clientX - held.x, e.clientY - held.y) > SLACK) drop(); };
   const recent = () => performance.now() - fired < 800;
   const up = () => { drop(); if (lifting) { lifting = false; lifted = performance.now(); } };
-  const click = (e: MouseEvent) => { if (performance.now() - lifted < 350) { e.stopPropagation(); e.preventDefault(); lifted = 0; } };  // the finger lifting
+  const click = (e: MouseEvent) => { if (performance.now() - lifted < 350) { e.stopPropagation(); e.preventDefault(); lifted = NEVER; } };  // the finger lifting
   const native = (e: MouseEvent) => {  // the phone's own menu event: before ours, it is the press (ours is dropped); after ours, it is nothing
     if (!e.isTrusted) return;
     if (recent()) { e.stopPropagation(); e.preventDefault(); } else drop();
