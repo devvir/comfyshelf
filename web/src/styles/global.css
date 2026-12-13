@@ -1,5 +1,9 @@
 /* The page: background, scrollbars, and the sheen on raised surfaces (Mantine's own parts). */
 html, body, #root { height: 100%; margin: 0; }
+/* The page is the window, never wider: its parts scroll, it does not. Something drawn past the edge for a moment
+ * (a list of suggestions before it has its place) would make a phone widen the page to fit, shrink everything, and
+ * move the list again: the screen jumping without end. */
+html, body { overflow: clip; }
 body {
   overflow: hidden;
   background:

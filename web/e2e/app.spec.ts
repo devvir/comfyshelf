@@ -503,7 +503,7 @@ test('an image being made: in the gallery, marked; stars given in the side panel
       await page.keyboard.press('Escape');
       await expect(task).toHaveCount(0);
     };
-    await opens(() => panel.getByRole('button', { name: 'New task...' }).click(), /Queue/);
+    await opens(() => panel.getByRole('button', { name: 'New task...' }).click(), /^Queue(?! at the top)/);
     await page.keyboard.press('Escape');  // the side panel (it lies over the cards)
     await cards(page).nth(1).click();
     await cards(page).nth(2).click({ modifiers: ['Control'] });  // two selected

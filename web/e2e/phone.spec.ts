@@ -212,3 +212,24 @@ test('Back undoes what was opened, in order: a window, the side panel, then the 
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Gallery' })).toHaveAttribute('aria-selected', 'true');
 });
+
+test('a list of suggestions opening never widens the page (the screen jumped up and down without end)', async ({ page, request }) => {
+  const items = (await (await request.get('/api/images?limit=3&meta=with')).json()).items as { id: number }[];
+  await request.put('/api/attributes/collection/values', { data: { images: [items[0].id], value: 'pier/dusk' } });
+  try {
+    await page.goto('/#tab=gallery');
+    await page.locator('[data-gallery] [data-i]').first().click();
+    await page.getByRole('complementary', { name: 'Image details' }).getByRole('button', { name: 'New task...' }).click();
+    const task = page.getByRole('dialog', { name: 'New task' });
+    await task.locator('textarea').first().fill('another prompt: the collection is then free to set');
+    const field = task.getByRole('combobox', { name: 'Collection' });
+    await expect(field).toBeEnabled();
+    await page.setViewportSize({ width: 390, height: 360 });  // as with the keyboard up
+    await field.tap();
+    await field.fill('pier');
+    await expect(page.getByRole('option', { name: 'pier/dusk' })).toBeVisible();
+    for (let i = 0; i < 8; i++) { expect(await page.evaluate(() => window.innerWidth)).toBe(390); await page.waitForTimeout(80); }
+  } finally {
+    await request.put('/api/attributes/collection/values', { data: { images: [items[0].id], inherit: true } });
+  }
+});
