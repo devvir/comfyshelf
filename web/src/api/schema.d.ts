@@ -5699,6 +5699,11 @@ export interface components {
         };
         /** Stopped */
         Stopped: {
+            /**
+             * All
+             * @default []
+             */
+            all?: string[];
             /** Requeued */
             requeued: string | null;
             /** Stopped */

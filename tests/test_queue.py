@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from app import comfy, db, families, jobqueue, queue
+from app import comfy, db, engines, events, families, jobqueue, queue
 from app.anatomy import Anatomy
 from tests.fake_comfy import FakeComfy
 
@@ -24,6 +24,7 @@ def env(tmp_path):
     db._local.__dict__.clear()
     db.init(tmp_path / "t.sqlite")
     queue._info.clear()
+    events.load()  # what reacts to a job's end (the estimates): as in the app, whatever ran before this test
     fc = FakeComfy(tmp_path / "out", run_seconds=0.05)
     srv = fc.serve()
     client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
@@ -227,7 +228,7 @@ def test_workflow_for_comfyui_editor(env):
     plain = jobqueue.add(c, graph(1))
     ui = {"last_node_id": 9, "nodes": [{"id": 3, "type": "KSampler"}], "links": []}
     edited = jobqueue.add(c, graph(2), workflow=ui)
-    assert jobqueue.workflow_of(c, edited) == ui and jobqueue.workflow_of(c, plain) is None and jobqueue.graph_of(c, plain) == jobqueue.in_space(graph(1), ":root:")
+    assert jobqueue.workflow_of(c, edited) == ui and jobqueue.workflow_of(c, plain) is None and jobqueue.graph_of(c, plain) == jobqueue.in_space(graph(1), ":root:", plain)
     jobqueue.set_paused(c, False)
     wait_done(c, client, 2)
     assert jobqueue.workflow_of(c, edited) == ui  # kept once done
@@ -257,10 +258,10 @@ def test_pause_resume_and_stop_keep_the_running_job_at_the_top(env):
     assert jobqueue.set_paused(c, False, client) is False
     started(fc, first)  # resumed: handed over at once
     out = jobqueue.stop(c, client)
-    assert out == {"stopped": first, "requeued": first} and jobqueue.paused(c)
+    assert out == {"stopped": first, "requeued": first, "all": [first]} and jobqueue.paused(c)
     assert order(c, client) == [1, 2] and fc.running is None  # interrupted, back ahead of the rest; nothing starts
     assert first not in fc.history  # its interrupted run isn't its end
-    assert jobqueue.stop(c, client) == {"stopped": None, "requeued": None}
+    assert jobqueue.stop(c, client) == {"stopped": None, "requeued": None, "all": []}
     fc.run_seconds = 0.05
     jobqueue.set_paused(c, False, client)
     wait_done(c, client, 2)
@@ -597,3 +598,156 @@ def test_the_queue_search_finds_words_in_any_case_and_any_order_in_all_a_job_say
         assert queue.found(q, j), q
     for q in ("cafe", "niña playa", "euler"):  # another word (an accent is a letter of its own), or one not there
         assert not queue.found(q, j), q
+
+
+# ---------------------------------------------------------------- several engines (docs/multi-gpu.md)
+@pytest.fixture
+def two(tmp_path):
+    """Two engines, as a machine with two cards has."""
+    db._local.__dict__.clear()
+    db.init(tmp_path / "t.sqlite")
+    queue._info.clear()
+    events.load()
+    fcs = [FakeComfy(tmp_path / f"out{i}", run_seconds=0.3) for i in range(2)]
+    srvs = [fc.serve() for fc in fcs]
+    all_ = engines.Engines([engines.Engine(f"gpu{i}", comfy.Client(f"http://127.0.0.1:{s.server_address[1]}")) for i, s in enumerate(srvs)])
+    c = db.connect()
+    jobqueue.set_paused(c, True)
+    yield c, fcs, all_
+    for s in srvs:
+        s.shutdown()
+
+
+def on(c, pid):
+    return c.execute("SELECT engine FROM queue WHERE id = ?", (pid,)).fetchone()[0]
+
+
+def test_two_engines_run_two_jobs_at_once_each_job_on_one(two):
+    c, fcs, all_ = two
+    ids = [jobqueue.add(c, graph(s)) for s in range(1, 6)]
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    runs = jobqueue.running_jobs(c)
+    assert [r["id"] for r in runs] == ids[:2] and {r["engine"] for r in runs} == {"gpu0", "gpu1"}  # the first two in line, one each
+    assert jobqueue.running(c)["id"] == ids[0]  # asked for one: the one started first
+    assert [len(fc.received) for fc in fcs] == [1, 1]
+    jobqueue.tick(c, all_)  # busy engines are handed nothing more
+    assert [len(fc.received) for fc in fcs] == [1, 1]
+    wait_done(c, all_, 5)
+    assert sorted(p for fc in fcs for p in fc.client_of) == sorted(ids)  # every job ran, once
+    assert all(n >= 2 for n in (len(fc.received) for fc in fcs))  # and both engines worked
+
+
+def test_stop_puts_every_running_job_back_in_order_and_cancel_interrupts_on_its_engine(two):
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 5
+    a, b, d = (jobqueue.add(c, graph(s)) for s in (1, 2, 3))
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    assert {on(c, a), on(c, b)} == {"gpu0", "gpu1"}
+    out = jobqueue.stop(c, all_)
+    assert out["all"] == [a, b] and jobqueue.paused(c) and not jobqueue.running_jobs(c)
+    assert jobqueue.waiting_ids(c) == [a, b, d]  # back first in line, as they were
+    assert on(c, a) is None and on(c, b) is None  # for any engine
+    jobqueue.set_paused(c, False, all_)
+    second = next(r for r in jobqueue.running_jobs(c) if r["id"] == b)
+    fc = fcs[int(second["engine"][-1])]
+    started(fc, b)
+    assert jobqueue.cancel(c, all_, [b, d]) == {"cancelled": 2}
+    t0 = time.time()
+    while b not in fc.interrupted:
+        assert time.time() - t0 < 5, "the job's own engine was not asked to stop it"
+        time.sleep(0.02)
+    assert b not in fcs[1 - int(second["engine"][-1])].interrupted
+
+
+def test_an_engine_that_goes_away_gives_its_job_back_and_the_other_keeps_working(two):
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 5
+    a, b = (jobqueue.add(c, graph(s)) for s in (1, 2))
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    lost = next(r for r in jobqueue.running_jobs(c) if r["engine"] == "gpu1")
+    with fcs[1].lock:  # the engine restarted: it knows nothing of the job
+        fcs[1].pending.clear()
+    fcs[1].interrupted.add(lost["id"]); fcs[1].forget = True
+    t0 = time.time()
+    while fcs[1].running is not None:
+        assert time.time() - t0 < 5
+        time.sleep(0.02)
+    fcs[1].history.pop(lost["id"], None)
+    jobqueue.set_paused(c, True)  # (it would be handed over again at once)
+    jobqueue.tick(c, all_)
+    assert jobqueue.waiting_ids(c)[0] == lost["id"] and on(c, lost["id"]) is None  # back first in line, for any engine
+    assert [r["engine"] for r in jobqueue.running_jobs(c)] == ["gpu0"]  # the other engine's job goes on
+
+
+def test_an_engine_that_keeps_failing_for_its_own_reasons_is_set_aside(two):
+    c, fcs, all_ = two
+    bad = all_.all[1]
+    for _ in range(engines.FAILS_IN_A_ROW):
+        assert not bad.aside
+        bad.fault("Allocation on device failed: out of memory", alone=False)
+    assert bad.aside and "memory" in bad.why
+    ids = [jobqueue.add(c, graph(s)) for s in (1, 2)]
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    assert [r["engine"] for r in jobqueue.running_jobs(c)] == ["gpu0"] and len(fcs[1].received) == 0  # handed nothing meanwhile
+    bad.aside_until = 0  # the pause is over: tried again
+    jobqueue.tick(c, all_)
+    assert on(c, ids[1]) == "gpu1"
+    # what is the job's own failure never counts against an engine; the only engine of a machine is never set aside
+    assert engines.its_own("CUDA out of memory") and not engines.its_own("Value not in list: ckpt_name") and not engines.its_own(None)
+    only = engines.Engine("gpu0", bad.client)
+    for _ in range(10):
+        only.fault("out of memory", alone=True)
+    assert not only.aside
+
+
+def test_a_job_perhaps_sent_to_one_engine_is_not_sent_to_another():
+    from app.dispatch import Job, pick
+    line = [Job("a", "gpu1"), Job("b"), Job("c")]
+    assert pick(line, "gpu0", ["gpu1"]).id == "b"  # held for the engine that may have it
+    assert pick(line, "gpu1", ["gpu0"]).id == "a"
+    assert pick([], "gpu0", []) is None and pick([Job("a", "gpu1")], "gpu0", ["gpu1"]) is None
+
+
+def test_files_are_named_by_node_and_job_so_two_engines_never_choose_the_same_name(two, tmp_path):
+    """The same template, twice, one on each engine, saving into one folder: two files, and each still says which
+    node saved it (its collection and tags are read by that: arrival.sent_with)."""
+    import re
+
+    from app import arrival
+    c, fcs, all_ = two
+    a, b = (jobqueue.add(c, graph(s)) for s in (1, 2))
+    names = []
+    for pid in (a, b):
+        g = jobqueue.graph_of(c, pid)
+        names += [n["inputs"]["filename_prefix"] for n in g.values() if "filename_prefix" in n.get("inputs", {})]
+    assert len(names) == 2 and names[0] != names[1] and all(re.fullmatch(r":root:/cs-\w+~[0-9a-f]{8}", n) for n in names)
+    node = names[0].split("cs-")[1].split("~")[0]
+    for name in (f"cs-{node}~{a[:8]}_00001_.png", f"cs-{node}_00001_.png", f"cs-my-node~{a[:8]}_00012_.png"):  # with a job, from before, a node with a dash
+        from PIL import Image, PngImagePlugin
+        info = PngImagePlugin.PngInfo()
+        want = name.split("cs-")[1].split("~")[0].split("_0")[0]
+        info.add_text("comfyshelf", '{"labels": {"%s": {"collection": "kept", "tags": []}}}' % want)
+        Image.new("RGB", (8, 8)).save(tmp_path / name, pnginfo=info)
+        assert arrival.sent_with(tmp_path / name) == {"collection": "kept", "tags": []}, name
+
+
+def test_the_first_engines_client_stands_for_all_the_machines_engines(two, monkeypatch):
+    """What ticks the queue with the app's client (a new task, a resume, the worker) feeds every engine, and never
+    takes a job running on another engine for one the first engine lost."""
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 5
+    monkeypatch.setattr(engines, "machine", all_)
+    a, b = (jobqueue.add(c, graph(s)) for s in (1, 2))
+    jobqueue.set_paused(c, False, all_.first.client)
+    assert {on(c, a), on(c, b)} == {"gpu0", "gpu1"}
+    for _ in range(3):
+        jobqueue.tick(c, all_.first.client)
+    assert [r["id"] for r in jobqueue.running_jobs(c)] == [a, b] and [len(fc.client_of) for fc in fcs] == [1, 1]  # still running, each sent once
+    assert jobqueue.stop(c, all_.first.client)["all"] == [a, b]

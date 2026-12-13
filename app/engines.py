@@ -1,0 +1,145 @@
+"""The engines: one ComfyUI for each card, each running one job at a time (docs/multi-gpu.md). The queue hands every
+free engine its next job (jobqueue.tick, dispatch.pick). A machine with one card has one engine, and nothing here
+changes how it behaves.
+
+An engine that keeps failing jobs for its own reasons (it ran out of memory, it restarted in the middle of a job) is
+set aside for a while: a broken engine ends jobs fastest, and would otherwise be handed most of the queue. The only
+engine of a machine is never set aside, as there is nowhere else for its jobs to go."""
+from __future__ import annotations
+
+import os
+import re
+import time
+from dataclasses import dataclass, field
+
+from . import comfy
+
+FAILS_IN_A_ROW = 3     # an engine's own failures, one after the other, before it is set aside
+ASIDE_SECONDS = 60.0   # how long it is left alone before it is tried again
+SILENT_SECONDS = 30.0  # an engine not answering for this long lets go of a job it may have been sent
+
+# a job's error that says the engine could not do it (another engine might): the card's memory, the device itself
+_ITS_OWN = re.compile(r"out of memory|\boom\b|alloc|device lost|device-side|UR_RESULT|level.zero|cuda error|hip error", re.I)
+
+
+@dataclass
+class Engine:
+    id: str                       # gpu0, gpu1...: what a job's row keeps (queue.engine)
+    client: comfy.Client
+    label: str = ""               # the card's name, as people see it
+    monitor: object | None = None  # its live side (monitor.Monitor): progress and previews
+    failed: int = 0               # its own failures in a row
+    aside_until: float = 0.0
+    silent_since: float = 0.0     # 0: answering
+    why: str = ""                 # why it is set aside, in a sentence
+
+    @property
+    def aside(self) -> bool:
+        return time.time() < self.aside_until
+
+    def answered(self) -> None:
+        self.silent_since = 0.0
+
+    def silent(self) -> float:
+        """Not answering: for how many seconds."""
+        self.silent_since = self.silent_since or time.time()
+        return time.time() - self.silent_since
+
+    def fine(self) -> None:
+        """A job ended well on it."""
+        self.failed, self.why = 0, ""
+
+    def fault(self, why: str, alone: bool) -> None:
+        """A failure of its own. alone: it is the machine's only engine, which is never set aside."""
+        self.failed += 1
+        if self.failed >= FAILS_IN_A_ROW and not alone:
+            self.aside_until, self.failed, self.why = time.time() + ASIDE_SECONDS, 0, why
+
+
+def its_own(error: str | None) -> bool:
+    """Does a failed job's error say the engine could not do it, and not that the job is wrong?"""
+    return bool(error and _ITS_OWN.search(error))
+
+
+@dataclass
+class Engines:
+    """The machine's engines, in order (the first is the one everything that is not a job asks: nodes, models)."""
+    all: list[Engine] = field(default_factory=list)
+
+    def __iter__(self):
+        return iter(self.all)
+
+    def __len__(self) -> int:
+        return len(self.all)
+
+    @property
+    def first(self) -> Engine:
+        return self.all[0]
+
+    def of(self, row) -> Engine:
+        """The engine a job runs on (its row's engine; a job from before engines were counted: the first)."""
+        eid = (row or {}).get("engine") if isinstance(row, dict) else None
+        return next((e for e in self.all if e.id == eid), self.all[0])
+
+
+class Monitors:
+    """Every engine's live side, asked as one (monitor.Monitor's own questions): a job's progress and frames are with
+    the engine that runs it."""
+
+    def __init__(self, all_: Engines):
+        self.all = all_
+
+    def _each(self):
+        return [e.monitor for e in self.all if e.monitor is not None]
+
+    def start(self) -> None:
+        for m in self._each():
+            m.start()
+
+    def stop(self) -> None:
+        for m in self._each():
+            m.stop()
+
+    def status(self) -> dict:
+        return self._each()[0].status() if self._each() else {}
+
+    def run(self, prompt_id: str) -> dict | None:
+        return next((r for r in (m.run(prompt_id) for m in self._each()) if r), None)
+
+    def latest_frame(self, prompt_id: str | None) -> dict | None:
+        return next((f for f in (m.latest_frame(prompt_id) for m in self._each()) if f), None)
+
+    def snapshot(self, of: str | None = None) -> dict:
+        """As a monitor's: connected, and the task at work. of: a job's id, for that job's task (None when no engine
+        is at it); without it, the first engine's that is at work. tasks: every engine's."""
+        snaps = [m.snapshot() for m in self._each()]
+        tasks = [s["task"] for s in snaps if s.get("task")]
+        task = next((t for t in tasks if t["prompt_id"] == of), None) if of else (tasks[0] if tasks else None)
+        return {"connected": any(s.get("connected") for s in snaps), "error": next((s.get("error") for s in snaps if s.get("error")), None),
+                "task": task, "tasks": tasks}
+
+
+def some(given) -> Engines:
+    """Engines, from what a caller has: the engines themselves, or one client (the app's first engine, which stands
+    for all of them; or a test's own)."""
+    if isinstance(given, Engines):
+        return given
+    if isinstance(given, Engine):
+        return Engines([given])
+    if machine is not None and any(e.client is given for e in machine):
+        return machine  # one of the machine's engines: a job may be on any of them, so all are asked
+    known = _single.get(id(given))
+    if known is None or known.client is not given:
+        _single.clear()  # one at a time is kept: a client is one process's engine
+        known = _single.setdefault(id(given), Engine("gpu0", given))
+    return Engines([known])
+
+
+_single: dict[int, Engine] = {}
+machine: Engines | None = None  # the app's engines (context.py sets them)
+
+
+def urls(first: str) -> list[str]:
+    """Every engine's address: ENGINE_URLS (./shelf writes one for each card), or the one in the settings."""
+    more = [u.strip() for u in os.environ.get("ENGINE_URLS", "").split(",") if u.strip()]
+    return more if len(more) > 1 else [first]

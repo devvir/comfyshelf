@@ -947,7 +947,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             # an output node: no prefix of the creator's (ComfyShelf files things), a collection and tags instead, both optional
             assert next(n for n in wf["nodes"] if n["type"] == "SaveImage")["widgets_values"] == ["ComfyShelf"]
             sent = json.loads(db.connect().execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()[0])
-            assert sent[str(save["id"])]["inputs"]["filename_prefix"] == f":root:/cs-{save['id']}"
+            assert sent[str(save["id"])]["inputs"]["filename_prefix"] == f":root:/cs-{save['id']}~{pid[:8]}"  # named by its node and its job
             mine = json.loads(json.dumps(wf))
             for n in mine["nodes"]:
                 if n["type"] == "SaveImage":

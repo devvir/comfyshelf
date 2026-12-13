@@ -9750,6 +9750,14 @@
    "Stopped": {
     "additionalProperties": false,
     "properties": {
+     "all": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "All",
+      "type": "array"
+     },
      "requeued": {
       "anyOf": [
        {

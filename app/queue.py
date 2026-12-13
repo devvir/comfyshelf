@@ -198,7 +198,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     run = None
     if run_row:
         run = job(run_row, "running")
-        t = (monitor.snapshot() if monitor else {}).get("task")
+        t = (monitor.snapshot(run_row["id"]) if monitor else {}).get("task")  # its engine's
         progress = t if t and t.get("prompt_id") == run_row["id"] and mine(run_row) else None  # step progress from the websocket
         run["elapsed"] = now - (run_row["started_at"] or now)
         run["progress"] = {"value": progress["value"], "max": progress["max"]} if progress and progress.get("max") else None

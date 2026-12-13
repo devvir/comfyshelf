@@ -82,7 +82,7 @@ def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None) ->
             _tasks.pop(k)
     if running_id:
         _last = running_id
-    snap = monitor.snapshot()
+    snap = monitor.snapshot(running_id) if running_id else monitor.snapshot()  # this job's engine's, when one runs it
     if not _last or _last not in _tasks:
         return {"task": None, "live": {"connected": snap["connected"], "progress": None}}
     t = _tasks[_last]

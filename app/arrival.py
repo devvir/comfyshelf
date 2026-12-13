@@ -37,7 +37,7 @@ def sent_with(path) -> dict | None:
     (the job is handed to the engine with them: creation.in_file; the file's name says which node). None when it carries none."""
     from PIL import Image
     name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
-    m = re.match(r"cs-(.+)_\d+_\.", name)
+    m = re.match(r"cs-(.+?)(?:~[0-9a-f]{8})?_\d+_\.", name)  # cs-<node>~<job>_<counter>_ (jobqueue.in_space); files from before have no job
     try:
         with Image.open(path) as im:
             got = json.loads(im.info.get("comfyshelf") or "null")

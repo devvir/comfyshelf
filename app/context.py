@@ -1,9 +1,10 @@
-"""Process-wide objects shared by the routes: settings, the database, the ComfyUI client and its monitor."""
+"""Process-wide objects shared by the routes: settings, the database, the engines (each ComfyUI's client and its monitor)."""
 from __future__ import annotations
 
 import uuid
 
 from . import comfy, config, db, prefs, reindex
+from . import engines as engines_
 from .monitor import Monitor
 from .shelf import Shelf
 
@@ -26,11 +27,24 @@ def _client_id() -> str:
     return cid
 
 
-comfy_client = comfy.Client(prefs.now().comfy.server.url, client_id=_client_id(),
-                            models_dir=settings.comfy_dir / "models" if settings.comfy_dir else None)
-monitor = Monitor(prefs.now().comfy.server.url, comfy_client.client_id, lost=comfy_client.restarting)  # started with the web app
+def _engines() -> engines_.Engines:
+    """One engine for each address (engines.urls: one for each card, as ./shelf set them up), each with its client
+    and its live side. They share one client id, so a job's events reach us whichever engine runs it."""
+    cid, models = _client_id(), settings.comfy_dir / "models" if settings.comfy_dir else None
+    out = []
+    for i, url in enumerate(engines_.urls(prefs.now().comfy.server.url)):
+        client = comfy.Client(url, client_id=cid, models_dir=models)
+        out.append(engines_.Engine(f"gpu{i}", client, monitor=Monitor(url, cid, lost=client.restarting)))
+    return engines_.Engines(out)
+
+
+engines = engines_.machine = _engines()
+comfy_client = engines.first.client  # what is not a job (nodes, models, uploads) asks the first: every engine has the same
+# started with the web app. One engine: its own monitor, as ever; several: all of them, asked as one
+monitor = engines.first.monitor if len(engines) == 1 else engines_.Monitors(engines)
 shelf = Shelf(settings.shelf_dir)
-prefs.on("comfy.server.url", lambda url: (comfy_client.set_url(url), monitor.set_url(url)))
+if len(engines) == 1:  # the address in the settings is the one engine's; several are ./shelf's to set
+    prefs.on("comfy.server.url", lambda url: (comfy_client.set_url(url), engines.first.monitor.set_url(url)))
 
 
 def rel(path: str) -> str:

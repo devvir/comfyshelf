@@ -1,6 +1,7 @@
-"""ComfyShelf's own queue. Jobs wait in the database, in order; the engine is handed one at a time, the next
-in line when it has nothing running. So the queue survives restarts, and moving, pausing, stopping and
-cancelling are database work: nothing is taken out of ComfyUI and put back.
+"""ComfyShelf's own queue. Jobs wait in the database, in order; an engine is handed one at a time, when it has
+nothing running. A machine with several cards has an engine for each (engines.py), so as many jobs run at once;
+which waiting job a free engine takes is dispatch.pick's to say. So the queue survives restarts, and moving, pausing,
+stopping and cancelling are database work: nothing is taken out of ComfyUI and put back.
 
 A job keeps one id from the moment it is queued: the engine runs it under that id (ComfyUI takes a client's
 prompt_id), so submissions, the live preview and the canvas's run status all see the same job.
@@ -17,7 +18,7 @@ import time
 import uuid
 from collections.abc import Callable
 
-from . import comfy, db, events
+from . import comfy, db, dispatch, engines, events
 from .states import ACTIVE, ENDED, IMG, JOB, sql_in
 
 KEEP_FINISHED = 300
@@ -28,8 +29,8 @@ def paused(c) -> bool:
     return db.get_setting(c, "queue_paused") == "1"
 
 
-def set_paused(c, on: bool, client: comfy.Client | None = None) -> bool:
-    """The queue paused, or going again. client: on resuming, the engine is handed the next job at once."""
+def set_paused(c, on: bool, client=None) -> bool:
+    """The queue paused, or going again. client (or the engines): on resuming, the next jobs are handed over at once."""
     db.set_setting(c, "queue_paused", "1" if on else "0")
     c.commit()
     if client is not None and not on:
@@ -61,14 +62,16 @@ def mark(node_id) -> str:
     return re.sub(r"[^0-9A-Za-z]+", "-", str(node_id))
 
 
-def in_space(graph: dict, slug: str) -> dict:
+def in_space(graph: dict, slug: str, job: str = "") -> dict:
     """The job's files saved under the space's own folder of the staging folder (.staging/<slug>/...), so the
-    watcher files them into that space. Each node that saves files names them after itself (cs-<its id>): where
-    files go is ComfyShelf's to decide, and a file says which output node made it (arrival.sent_with)."""
+    watcher files them into that space. Each node that saves files names them after itself and the job
+    (cs-<its id>~<the job's first 8 characters>): where files go is ComfyShelf's to decide, a file says which output
+    node made it (arrival.sent_with), and two engines saving at the same moment never choose the same name."""
+    token = f"~{job[:8]}" if job else ""
     out = {}
     for k, n in graph.items():
         if isinstance(n, dict) and "filename_prefix" in (n.get("inputs") or {}):  # a text, or a link to another node's: ours either way
-            n = {**n, "inputs": {**n["inputs"], "filename_prefix": f"{slug}/cs-{mark(k)}"}}
+            n = {**n, "inputs": {**n["inputs"], "filename_prefix": f"{slug}/cs-{mark(k)}{token}"}}
         out[k] = n
     return out
 
@@ -139,7 +142,7 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
     if workflow is not None:
         ex["extra_pnginfo"] = {"workflow": workflow}
     profile, user = (w.profile["id"], w.user["id"]) if w else (users.ROOT_PROFILE, None)
-    graph = in_space(graph, w.profile["slug"] if w else users.own_slug(users.ROOT))
+    graph = in_space(graph, w.profile["slug"] if w else users.own_slug(users.ROOT), pid)
     if getattr(_many, "jobs", None) is None and c.in_transaction:
         c.commit()  # what the caller wrote for this job is kept now: nothing written is held while waiting for the lock (see batch)
     with _lock:
@@ -166,7 +169,7 @@ def waiting(c) -> list[dict]:
     return _rows(c, (JOB.WAITING,))
 
 
-LIGHT = "id, position, state, source, created_at, started_at, finished_at, error, profile, user"  # a job without its workflow
+LIGHT = "id, position, state, source, created_at, started_at, finished_at, error, profile, user, engine"  # a job without its workflow
 
 
 def listed(c, states: tuple[str, ...], profile: int | None = None, limit: int | None = None) -> list[dict]:
@@ -198,8 +201,14 @@ def busy(c) -> bool:
     return c.execute(f"SELECT EXISTS (SELECT 1 FROM queue WHERE state IN {sql_in(ACTIVE)})").fetchone()[0] == 1
 
 
+def running_jobs(c) -> list[dict]:
+    """The jobs the engines are running: one for each engine at most, the one started first first."""
+    return sorted(_rows(c, (JOB.RUNNING,)), key=lambda r: r["started_at"] or 0)
+
+
 def running(c) -> dict | None:
-    r = _rows(c, (JOB.RUNNING,))
+    """The job running (with several engines: the one started first). For what shows or asks about one."""
+    r = running_jobs(c)
     return r[0] if r else None
 
 
@@ -324,19 +333,21 @@ def _handed(c, row) -> dict:
     return ex
 
 
-def tick(c, client: comfy.Client) -> None:
-    """Settle the running job if the engine finished it (or lost it: a restart puts it back first in line), then
-    hand the engine the next one when nothing runs and the queue isn't paused. Called every half second by the
-    queue's worker (background/queue.py), and by what wants the next job handed over at once (a new job, a
-    resume). Reading the queue never calls it.
+def tick(c, client) -> None:
+    """For each engine: settle its running job if the engine finished it (or lost it: a restart puts it back first
+    in line), then hand it the next one when it runs nothing and the queue isn't paused. client: the engines, or one
+    engine's client. Called every half second by the queue's worker (background/queue.py), and by what wants the next
+    job handed over at once (a new job, a resume). Reading the queue never calls it.
 
-    The engine is asked without holding the queue's lock (_lock): an engine that takes connections and never
+    An engine is asked without holding the queue's lock (_lock): an engine that takes connections and never
     answers holds up this tick, not a New task, a cancel or the Queue tab. What the answers lead to is written
     under the lock, after checking the job is still where it was."""
     if not _ticking.acquire(blocking=False):
         return
     try:
-        _tick(c, client)
+        all_ = engines.some(client)
+        for eng in all_:
+            _tick(c, eng, all_)
         from . import placeholders
         with _lock:
             placeholders.sync(c)  # the gallery's queued images, as the queue is now
@@ -344,9 +355,22 @@ def tick(c, client: comfy.Client) -> None:
         _ticking.release()
 
 
-def _tick(c, client: comfy.Client) -> None:
+def _running_on(c, eng: engines.Engine, all_: engines.Engines) -> dict | None:
+    return next((r for r in running_jobs(c) if all_.of(r) is eng), None)
+
+
+def _silent(c, eng: engines.Engine) -> None:
+    """The engine isn't answering. After a while a waiting job it may have been sent is let go, for another engine."""
+    if eng.silent() > engines.SILENT_SECONDS:
+        with _lock:
+            c.execute(f"UPDATE queue SET engine = NULL WHERE state = '{JOB.WAITING}' AND engine = ?", (eng.id,))
+            c.commit()
+
+
+def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
+    client, alone = eng.client, len(all_) == 1
     with _lock:
-        run = running(c)
+        run = _running_on(c, eng, all_)
     if run:
         try:
             # The engine's queue first, then its history: ComfyUI writes a job's history before taking it off its
@@ -356,44 +380,63 @@ def _tick(c, client: comfy.Client) -> None:
             queued = run["id"] in engine_running or run["id"] in engine_pending
             ended = _ended(client, run["id"])
         except comfy.ComfyError:
+            eng.silent()
             return  # the engine isn't answering: nothing to settle, nothing to hand it
+        eng.answered()
         with _lock:
             if not c.execute(f"SELECT 1 FROM queue WHERE id = ? AND state = '{JOB.RUNNING}'", (run["id"],)).fetchone():
                 return  # settled meanwhile (cancelled, stopped): the next tick goes on from there
             if ended:
+                if ended[0] == JOB.DONE:
+                    eng.fine()
+                elif ended[0] == JOB.FAILED and engines.its_own(ended[1]):
+                    eng.fault(ended[1] or "", alone)
                 _finish(c, run["id"], *ended)
                 c.commit()
-            elif not queued:  # the engine forgot it: restarted. Back first in line
-                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=? WHERE id=?", (_top(c), run["id"]))
+            elif not queued:  # the engine forgot it: restarted. Back first in line, for any engine
+                eng.fault("The engine restarted while a job was running.", alone)
+                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL WHERE id=?", (_top(c), run["id"]))
                 c.commit()
             else:
                 return
+    if eng.aside:
+        return  # it kept failing jobs: left alone for a while (engines.py)
     with _lock:
         if paused(c):
             return
-        nxt = next_waiting(c)
+        line = [dispatch.Job(r["id"], r["engine"]) for r in c.execute(
+            f"SELECT id, engine FROM queue WHERE state = '{JOB.WAITING}' ORDER BY position, created_at LIMIT ?", (dispatch.Policy().window,))]
+        took = dispatch.pick(line, eng.id, [e.id for e in all_ if e is not eng])
+        nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.id,)).fetchone()
+        nxt = dict(nxt) if nxt else None
     if not nxt:
         return
     try:
         engine_running, engine_pending = client.queue()
+        eng.answered()
         if nxt["id"] in engine_running or nxt["id"] in engine_pending:
-            _started(c, nxt)  # sent before, the answer lost (a timeout): the engine has it, so it is not sent again
+            _started(c, nxt, eng)  # sent before, the answer lost (a timeout): the engine has it, so it is not sent again
             return
         if engine_running:
             return  # it still runs something (just handed, or interrupted and not yet done)
         if client.history(nxt["id"]) is not None:  # sent before and already over: settled on the next tick
-            _started(c, nxt)
+            _started(c, nxt, eng)
             return
+        with _lock:  # held for this engine before it is sent: if the answer is lost, no other engine is sent it too
+            if not c.execute(f"UPDATE queue SET engine = ? WHERE id = ? AND state = '{JOB.WAITING}'", (eng.id, nxt["id"])).rowcount:
+                return
+            c.commit()
         client.queue_prompt(json.loads(nxt["graph"]), prompt_id=nxt["id"], extra=_handed(c, nxt))
     except comfy.ComfyError as e:
         if e.starting or "not reachable" in str(e):
+            _silent(c, eng)
             return  # later (a timeout too: whether the engine took it is asked before sending again)
         with _lock:
             if c.execute(f"SELECT 1 FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (nxt["id"],)).fetchone():
-                _finish(c, nxt["id"], JOB.FAILED, str(e))  # the engine refused it (a node it lacks, a bad value)
+                _finish(c, nxt["id"], JOB.FAILED, str(e))  # the engine refused it (a node it lacks, a bad value): the job's failure, not the engine's
                 c.commit()
         return
-    if not _started(c, nxt):  # cancelled while it was being sent: the engine lets go of it
+    if not _started(c, nxt, eng):  # cancelled while it was being sent: the engine lets go of it
         try:
             client.interrupt(nxt["id"])
             client._req("POST", "/queue", {"delete": [nxt["id"]]})
@@ -401,10 +444,10 @@ def _tick(c, client: comfy.Client) -> None:
             pass
 
 
-def _started(c, nxt) -> bool:
+def _started(c, nxt, eng: engines.Engine) -> bool:
     """The job handed to the engine is running; False when it is no longer waiting (cancelled meanwhile)."""
     with _lock:
-        n = c.execute(f"UPDATE queue SET state = '{JOB.RUNNING}', started_at=? WHERE id=? AND state = '{JOB.WAITING}'", (time.time(), nxt["id"])).rowcount
+        n = c.execute(f"UPDATE queue SET state = '{JOB.RUNNING}', started_at=?, engine=? WHERE id=? AND state = '{JOB.WAITING}'", (time.time(), eng.id, nxt["id"])).rowcount
         c.commit()
     if n:
         events.emit("job.started", nxt["profile"], id=nxt["id"])
@@ -460,51 +503,59 @@ def move(c, ids: list[str], to: str, ref: str | None = None) -> dict:
         return {"moved": len(moving), "skipped": len(ids) - len(moving)}
 
 
-def cancel(c, client: comfy.Client, ids: list[str]) -> dict:
-    """Take waiting jobs out of the line; interrupt the running one if it's among them. The engine's history then
-    ends that one, as cancelled or, when it finished first, as done: its end is written once, when it has ended."""
+def cancel(c, client, ids: list[str]) -> dict:
+    """Take waiting jobs out of the line; interrupt the running ones among them, each on its engine. The engine's
+    history then ends such a job, as cancelled or, when it finished first, as done: its end is written once, when it
+    has ended. client: the engines, or one engine's client."""
+    all_ = engines.some(client)
     with _lock:
-        run = running(c)
         wanted = list(dict.fromkeys(ids))
-        interrupted = bool(run and run["id"] in wanted)
-        gone = _cancel_waiting(c, [p for p in wanted if not (run and p == run["id"])])
+        runs = [r for r in running_jobs(c) if r["id"] in wanted]
+        at_work = {r["id"] for r in runs}
+        gone = _cancel_waiting(c, [p for p in wanted if p not in at_work])
         from . import placeholders
         placeholders.sync(c)  # their images-to-be leave the gallery now, not at the next tick
-    if interrupted:  # the engine is asked with the queue free for others
-        client.interrupt(run["id"])
-    return {"cancelled": len(gone) + interrupted}
+    for r in runs:  # the engines are asked with the queue free for others
+        all_.of(r).client.interrupt(r["id"])
+    return {"cancelled": len(gone) + len(runs)}
 
 
-def stop(c, client: comfy.Client) -> dict:
-    """Pause the queue now: the running job is interrupted and put back first in line, so nothing is lost. No tick
-    runs meanwhile (it would read the interruption as the job's end); the queue's lock is held only to write, so New
-    task and the Queue tab do not wait on the engine."""
+def stop(c, client) -> dict:
+    """Pause the queue now: every running job is interrupted and put back first in line, in the order they started,
+    so nothing is lost. No tick runs meanwhile (it would read the interruption as the job's end); the queue's lock is
+    held only to write, so New task and the Queue tab do not wait on the engines. client: the engines, or one
+    engine's client. stopped, requeued: the first of them (None when nothing ran); all: every one."""
+    all_ = engines.some(client)
     with _ticking:
         with _lock:
             set_paused(c, True)
-            run = running(c)
-        if not run:
-            return {"stopped": None, "requeued": None}
-        try:
-            client.interrupt(run["id"])
-        except comfy.ComfyError:
-            pass
-        for _ in range(100):  # until the engine has let go of it (its history gets an interrupted entry)
-            time.sleep(0.05)
+            runs = running_jobs(c)
+        if not runs:
+            return {"stopped": None, "requeued": None, "all": []}
+        for run in runs:
             try:
-                if run["id"] not in client.queue()[0]:
-                    break
+                all_.of(run).client.interrupt(run["id"])
             except comfy.ComfyError:
-                break
-        try:
-            client._req("POST", "/history", {"delete": [run["id"]]})  # that entry would read as its end when it runs again
-        except comfy.ComfyError:
-            pass
-        client.forget()
+                pass
+        for run in runs:
+            cl = all_.of(run).client
+            for _ in range(100):  # until the engine has let go of it (its history gets an interrupted entry)
+                time.sleep(0.05)
+                try:
+                    if run["id"] not in cl.queue()[0]:
+                        break
+                except comfy.ComfyError:
+                    break
+            try:
+                cl._req("POST", "/history", {"delete": [run["id"]]})  # that entry would read as its end when it runs again
+            except comfy.ComfyError:
+                pass
+            cl.forget()
         with _lock:
-            c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL WHERE id=? AND state = '{JOB.RUNNING}'", (_top(c), run["id"]))
+            for run in reversed(runs):  # the one started first ends up first in line
+                c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL WHERE id=? AND state = '{JOB.RUNNING}'", (_top(c), run["id"]))
             c.commit()
-    return {"stopped": run["id"], "requeued": run["id"]}
+    return {"stopped": runs[0]["id"], "requeued": runs[0]["id"], "all": [r["id"] for r in runs]}
 
 
 def clear(c) -> int:

@@ -51,6 +51,7 @@ class Cleared(Out):
 class Stopped(Out):
     stopped: str | None   # the job stopped (None: nothing was running)
     requeued: str | None  # its id back in the queue
+    all: list[str] = []   # every job stopped (one for each engine that was running one), in the order they are back in line
 
 
 class JobState(Out):

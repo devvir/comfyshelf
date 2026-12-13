@@ -157,8 +157,9 @@ class Monitor:
             self.frame = {"n": self.frames, "prompt_id": self.task["prompt_id"],
                           "mime": FORMATS.get(int.from_bytes(b[4:8], "big"), "image/jpeg"), "data": b[8:]}
 
-    def snapshot(self) -> dict:
-        """What the page shows: the node, step x/y, seconds per step, time left on this node."""
+    def snapshot(self, of: str | None = None) -> dict:
+        """What the page shows: the node, step x/y, seconds per step, time left on this node. of: a job's id, for
+        that job's task only (several engines: engines.Monitors)."""
         with self.lock:
             t = self.task
             out = {"connected": self.connected, "error": self.error, "task": None}
@@ -169,6 +170,8 @@ class Monitor:
                                "elapsed": time.time() - t["started"], "sec_per_step": per,
                                "left": per * (t["max"] - t["value"]) if per and t["max"] else None,
                                "frame": self.frame["n"] if self.frame else None}
+            if of and out["task"] and out["task"]["prompt_id"] != of:
+                out["task"] = None
             return out
 
     def latest_frame(self, prompt_id: str | None) -> dict | None:

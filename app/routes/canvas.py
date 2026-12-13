@@ -196,7 +196,7 @@ def run(body: RunIn):
     given = canvas.output_values(body.workflow)  # its output node's values: its prompt's, and the job's own
     if given:
         creation.queued(c, pid, job, next(iter(given.values())), users.profile_id())
-    jobqueue.tick(db.connect(), context.comfy_client)  # at once, when the engine is free
+    jobqueue.tick(db.connect(), context.comfy_client)  # at once, when an engine is free (the first engine stands for all: engines.some)
     return {"prompt_id": pid, "unused": unused}
 
 
