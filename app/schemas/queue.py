@@ -26,6 +26,7 @@ class QueueJob(Task):
     error: str | None = None
     seconds: float | None = None
     finished: float | None = None
+    card: str | None = None      # a running job: the card that runs it (root, on a machine with several)
 
 
 class QueueGroup(Out):
@@ -36,7 +37,7 @@ class QueueGroup(Out):
 
 
 class QueueData(Out):
-    running: QueueJob | None
+    running: list[QueueJob]  # one for each engine at work, the one started first first
     pending: list[QueueJob]
     ids: list[str]
     total: int

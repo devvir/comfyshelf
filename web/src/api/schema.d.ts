@@ -771,6 +771,7 @@ export interface paths {
         /**
          * Comfy Preview
          * @description The latest sampler preview, from the engine's websocket (app/live.py). Of a job of the request's space only.
+         *     job: one of the running jobs (several engines run several); without it, the first the request may see.
          */
         get: operations["comfy_preview_api_comfy_preview_get"];
         put?: never;
@@ -3226,6 +3227,11 @@ export interface components {
             /** Running Id */
             running_id: string | null;
             /**
+             * Running Ids
+             * @default []
+             */
+            running_ids?: string[];
+            /**
              * Starting
              * @default false
              */
@@ -5337,7 +5343,8 @@ export interface components {
             pending: components["schemas"]["QueueJob"][];
             /** Repeats */
             repeats: number;
-            running: components["schemas"]["QueueJob"] | null;
+            /** Running */
+            running: components["schemas"]["QueueJob"][];
             /** Shown */
             shown: number;
             /** Total */
@@ -5404,6 +5411,8 @@ export interface components {
         };
         /** QueueJob */
         QueueJob: {
+            /** Card */
+            card?: string | null;
             /** Cfg */
             cfg?: number | null;
             /** Denoise */
@@ -7390,7 +7399,9 @@ export interface operations {
     };
     comfy_preview_api_comfy_preview_get: {
         parameters: {
-            query?: never;
+            query?: {
+                job?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7404,6 +7415,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

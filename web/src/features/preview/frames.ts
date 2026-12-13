@@ -11,12 +11,13 @@ import type { ComfyStatus } from '../../api/types';
 const KEEP = 4;  // jobs whose last frame is kept
 const useFrameStore = create<{ latest: string | null; byJob: Record<string, string> }>(() => ({ latest: null, byJob: {} }));
 
-function took(url: string, job: string | null) {
+/** shown: the frame of the job the preview box shows (the latest, for that box); another running job's is kept under its job only. */
+function took(url: string, job: string | null, shown = true) {
   const was = useFrameStore.getState(), byJob = { ...was.byJob };
-  const old = job ? [byJob[job]] : was.latest && !Object.values(byJob).includes(was.latest) ? [was.latest] : [];
+  const old = job ? [byJob[job]] : shown && was.latest && !Object.values(byJob).includes(was.latest) ? [was.latest] : [];
   if (job) { delete byJob[job]; byJob[job] = url; }  // the newest last
   for (const k of Object.keys(byJob).slice(0, -KEEP)) { old.push(byJob[k]); delete byJob[k]; }
-  useFrameStore.setState({ latest: url, byJob });
+  useFrameStore.setState({ latest: shown ? url : was.latest, byJob });
   setTimeout(() => old.forEach(u => u && URL.revokeObjectURL(u)), 1000);  // once nothing draws them any more
 }
 
@@ -25,35 +26,43 @@ export const useFrame = (job: string | null | undefined) => useFrameStore(s => (
 /** The latest frame, whoever's (the live preview's box). */
 export const useLatestFrame = () => useFrameStore(s => s.latest);
 
-/** Frames fetched at the server's pace (each new step's right away) while on is true. What to say when there is none. */
+/** Frames fetched at the server's pace (each new step's right away) while on is true: of every job running (a
+ *  machine with several cards runs several at once). What to say when the job the box shows has none. */
 export function useFramePolling(on: boolean, st: ComfyStatus | undefined): string | null {
   const [msg, setMsg] = useState<string | null>('Waiting for ComfyUI…');
-  const etag = useRef<string | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const etags = useRef<Record<string, string | null>>({}), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const busy = !!st && st.running + st.pending > 0, step = st?.live?.progress?.frame;
+  const jobs = (st?.running_ids ?? []).join();
   useEffect(() => {
     if (!on) return;
     let alive = true;
+    /** One job's latest frame ('': whichever the server shows this request). The wait it asks for before the next. */
+    const one = async (job: string, shown: boolean) => {
+      const r = await fetch(`/api/comfy/preview${job ? `?job=${encodeURIComponent(job)}` : ''}`, { headers: etags.current[job] ? { 'if-none-match': etags.current[job]! } : {}, cache: 'no-store' });
+      let next = Math.max(1000, parseInt(r.headers.get('x-refresh-ms') || '', 10) || 5000);
+      if (!alive) return next;
+      if (r.status === 200) {
+        etags.current[job] = r.headers.get('etag');
+        took(URL.createObjectURL(await r.blob()), r.headers.get('x-job'), shown);
+        if (shown) setMsg(null);
+      } else if (r.status === 204) { if (shown) setMsg('No preview yet'); etags.current[job] = null; next = 1500; }
+      else if (r.status !== 304 && shown) {
+        let m = 'No preview'; try { m = (await r.json()).detail || m; } catch { /* not JSON */ }
+        setMsg(m); next = 15000;
+      }
+      return next;
+    };
     const poll = async () => {
       clearTimeout(timer.current);
       let next = 5000;
       try {
-        const r = await fetch('/api/comfy/preview', { headers: etag.current ? { 'if-none-match': etag.current } : {}, cache: 'no-store' });
-        next = Math.max(1000, parseInt(r.headers.get('x-refresh-ms') || '', 10) || 5000);
-        if (!alive) return;
-        if (r.status === 200) {
-          etag.current = r.headers.get('etag');
-          took(URL.createObjectURL(await r.blob()), r.headers.get('x-job'));
-          setMsg(null);
-        } else if (r.status === 204) { setMsg('No preview yet'); etag.current = null; next = 1500; }
-        else if (r.status !== 304) {
-          let m = 'No preview'; try { m = (await r.json()).detail || m; } catch { /* not JSON */ }
-          setMsg(m); next = 15000;
-        }
+        const ids = jobs ? jobs.split(',') : [''];  // the first is the one the preview box shows
+        next = Math.min(...await Promise.all(ids.map((job, i) => one(ids.length > 1 ? job : '', i === 0))));
       } catch { next = 5000; }
       if (alive) timer.current = setTimeout(poll, busy ? next : 10000);
     };
     void poll();
     return () => { alive = false; clearTimeout(timer.current); };
-  }, [on, busy, step]);
+  }, [on, busy, step, jobs]);
   return msg;
 }

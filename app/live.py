@@ -10,9 +10,8 @@ from . import comfy, comfymeta, db
 from .monitor import Monitor
 
 _tasks: dict[str, dict] = {}   # prompt_id -> {"graph", "summary", "since"}
-_last: str | None = None       # the running task, or the last one seen
+_last: dict[int | None, str] = {}  # for each space looking: the running task, or the last one seen
 _bleh = {"pid": None, "etag": None, "stale": None}
-_now = {"running": None, "ours": False}  # from the last status call, for preview()
 
 
 def _latent_size(graph: dict) -> str | None:
@@ -68,12 +67,19 @@ def running_now() -> str | None:
     return t["prompt_id"] if t else None
 
 
-def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None) -> dict:
-    """The task for the preview box: settings, whether it runs, elapsed time and, for ours, step progress."""
-    global _last
+def is_ours(c, pid: str | None) -> bool:
+    return bool(pid) and c.execute("SELECT 1 FROM submissions WHERE prompt_id=?", (pid,)).fetchone() is not None
+
+
+def last_seen(who: int | None) -> str | None:
+    """The task this space last saw running (its last frame stays in the preview box while nothing runs)."""
+    return _last.get(who)
+
+
+def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None, who: int | None = None) -> dict:
+    """The task for the preview box: settings, whether it runs, elapsed time and, for ours, step progress.
+    running_id: the running job the request is shown (its space's; root's: the first). who: the space looking."""
     now = time.time()
-    is_ours = lambda pid: c.execute("SELECT 1 FROM submissions WHERE prompt_id=?", (pid,)).fetchone() is not None
-    _now.update(running=running_id, ours=bool(running_id) and is_ours(running_id))
     if running_id and running_id not in _tasks:
         from . import jobqueue
         graph = jobqueue.graph_of(c, running_id)
@@ -81,26 +87,27 @@ def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None) ->
         for k in list(_tasks)[:-20]:  # keep a few
             _tasks.pop(k)
     if running_id:
-        _last = running_id
+        _last[who] = running_id
+    last = _last.get(who)
     snap = monitor.snapshot(running_id) if running_id else monitor.snapshot()  # this job's engine's, when one runs it
-    if not _last or _last not in _tasks:
+    if not last or last not in _tasks:
         return {"task": None, "live": {"connected": snap["connected"], "progress": None}}
-    t = _tasks[_last]
+    t = _tasks[last]
     lt = snap["task"] if snap["task"] and snap["task"]["prompt_id"] == running_id else None
     if lt:
         lt["node_title"] = _node_title(t["graph"], lt["node"])
-    task = {"prompt_id": _last, "running": _last == running_id, "ours": is_ours(_last),
+    task = {"prompt_id": last, "running": last == running_id, "ours": is_ours(c, last),
             "elapsed": lt["elapsed"] if lt else now - t["since"], **named(t["summary"], *names(c))}
     return {"task": task, "live": {"connected": snap["connected"], "progress": lt}}
 
 
-def preview(client: comfy.Client, monitor: Monitor):
+def preview(client: comfy.Client, monitor: Monitor, running_id: str | None = None, ours_running: bool = False, last: str | None = None):
     """(status, body, mime, etag, refresh_ms, job). Ours: the websocket's latest frame. Others: bleh's,
-    but not the picture left over from the previous task. job: the job the frame is of."""
-    running_id, ours_running = _now["running"], _now["ours"]
-    f = monitor.latest_frame(running_id or _last)  # idle: the last task's final frame, if it was ours
+    but not the picture left over from the previous task. job: the job the frame is of.
+    running_id: the running job asked about (None: none runs); last: the task last seen, whose final frame shows while idle."""
+    f = monitor.latest_frame(running_id or last)  # idle: the last task's final frame, if it was ours
     if f:
-        return 200, f["data"], f["mime"], f'"ws-{f["n"]}"', 1000, running_id or _last
+        return 200, f["data"], f["mime"], f'"ws-{f["n"]}"', 1000, running_id or last
     if running_id and ours_running:
         return 204, b"", None, None, 1000, None  # ours, before its first step: nothing to show yet
     code, body, headers = client.get_raw("/bleh/last_preview")

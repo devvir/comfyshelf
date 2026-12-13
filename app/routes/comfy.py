@@ -241,9 +241,11 @@ def comfy_status():
     client, c = context.comfy_client, db.connect()
     try:
         r = generate.refresh(c)
-        task = live.status(c, client, context.monitor, r["running_id"])
+        r["running_ids"] = [p for p in r["running_ids"] if users.sees_job(c, p)]  # with several engines: this space's (root's: all)
+        r["running_id"] = r["running_ids"][0] if r["running_ids"] else None
+        task = live.status(c, client, context.monitor, r["running_id"], users.profile_id())
     except comfy.ComfyError as e:
-        return {"ok": False, "error": str(e), "starting": e.starting, "url": client.url, "running": 0, "pending": 0, "running_id": None, "ours": 0,
+        return {"ok": False, "error": str(e), "starting": e.starting, "url": client.url, "running": 0, "pending": 0, "running_id": None, "running_ids": [], "ours": 0,
                 "finished_now": 0, "failed_24h": 0, "task": None, "live": None}
     if r["finished_now"] and not jobs.state["running"]:  # their images: indexed and filed now, not at the next look
         jobs.start(jobs.after_scan(), context.settings, auto=True)
@@ -253,10 +255,10 @@ def comfy_status():
         n = dict(c.execute(f"SELECT state, COUNT(*) FROM queue WHERE profile = ? AND state IN {sql_in(ACTIVE)} GROUP BY state", (P,)).fetchall())
         failed = c.execute(f"SELECT COUNT(*) FROM queue WHERE profile = ? AND state = '{JOB.FAILED}' AND finished_at > ?", (P, time.time() - 86400)).fetchone()[0]
         r = {**r, "running": n.get(JOB.RUNNING, 0), "pending": n.get(JOB.WAITING, 0), "ours": n.get(JOB.RUNNING, 0) + n.get(JOB.WAITING, 0), "failed_24h": failed,
-             "running_id": r["running_id"] if n.get(JOB.RUNNING) else None}
+             "running_id": r["running_id"] if n.get(JOB.RUNNING) else None, "running_ids": r["running_ids"] if n.get(JOB.RUNNING) else []}
     shown = (task.get("task") or {}).get("prompt_id") or r["running_id"]
     if shown and not users.sees_job(c, shown):  # another space's job: nothing of it
-        return {"ok": True, "error": None, "url": client.url, **r, "running_id": None, "task": None, "live": None}
+        return {"ok": True, "error": None, "url": client.url, **r, "running_id": None, "running_ids": [], "task": None, "live": None}
     return {"ok": True, "error": None, "url": client.url, **r, **task}
 
 
@@ -268,12 +270,21 @@ def comfy_interrupt(body: TaskIn):
 
 
 @router.get("/api/comfy/preview")
-def comfy_preview(request: Request):
-    """The latest sampler preview, from the engine's websocket (app/live.py). Of a job of the request's space only."""
-    now = (context.monitor.snapshot().get("task") or {}).get("prompt_id") or (jobqueue.running(db.connect()) or {}).get("id")
-    if now and not users.sees_job(db.connect(), now):
+def comfy_preview(request: Request, job: str = ""):
+    """The latest sampler preview, from the engine's websocket (app/live.py). Of a job of the request's space only.
+    job: one of the running jobs (several engines run several); without it, the first the request may see."""
+    c = db.connect()
+    runs = [r["id"] for r in jobqueue.running_jobs(c) if users.sees_job(c, r["id"])]
+    now = job if job in runs else (runs[0] if runs else None)
+    if job and job not in runs:  # not running (any more), or another space's: nothing of it
         return Response(status_code=204, headers={"x-refresh-ms": "2000", "Cache-Control": "no-store"})
-    code, body, mime, etag, refresh, job = _errors(lambda: live.preview(context.comfy_client, context.monitor))
+    if not now:  # nothing of ours runs: a job queued on the engine by something else is root's to see
+        other = (context.monitor.snapshot().get("task") or {}).get("prompt_id")
+        if other and not users.sees_job(c, other):
+            return Response(status_code=204, headers={"x-refresh-ms": "2000", "Cache-Control": "no-store"})
+        now = other
+    code, body, mime, etag, refresh, job = _errors(lambda: live.preview(context.comfy_client, context.monitor, now, live.is_ours(c, now),
+                                                                         live.last_seen(users.profile_id())))
     if code == 200 and not users.sees_job(db.connect(), job):  # the last job's frame, kept while idle: its space's only
         return Response(status_code=204, headers={"x-refresh-ms": "2000", "Cache-Control": "no-store"})
     h = {"x-refresh-ms": str(refresh), "Cache-Control": "no-store", **({"x-job": job} if job else {})}  # whose frame it is

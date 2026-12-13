@@ -43,15 +43,15 @@ describe('hopeful', () => {
 
 describe('the queue, shown at once', () => {
   const job = (id: string, pos: number) => ({ id, pos });
-  const q = (ids: string[], more: object = {}) => ({ running: null, pending: ids.map((id, i) => job(id, i + 1)), ids, total: ids.length, shown: ids.length,
+  const q = (ids: string[], more: object = {}) => ({ running: [], pending: ids.map((id, i) => job(id, i + 1)), ids, total: ids.length, shown: ids.length,
     offset: 0, limit: 50, dups: [], paused: false, ...more }) as unknown as QueueData;
   const apply = (layers: ReturnType<typeof jobsGone>, d: QueueData) => layers.reduce((x, l) => l.change(x, ['queue']) as QueueData, d);
   const order = (d: QueueData) => d.pending.map(j => j.id).join('');
 
   it('cancelled jobs leave the list, the duplicates and the count; the running one stops being shown', () => {
-    const d = apply(jobsGone(['b', 'r']), q(['a', 'b', 'c'], { dups: ['b', 'c'], running: { id: 'r' } }));
+    const d = apply(jobsGone(['b', 'r']), q(['a', 'b', 'c'], { dups: ['b', 'c'], running: [{ id: 'r' }, { id: 's' }] }));
     expect(order(d)).toBe('ac');
-    expect([d.ids, d.dups, d.total, d.shown, d.running]).toEqual([['a', 'c'], ['c'], 2, 2, null]);
+    expect([d.ids, d.dups, d.total, d.shown, d.running]).toEqual([['a', 'c'], ['c'], 2, 2, [{ id: 's' }]]);  // the other engine's job stays
     expect(apply(jobsGone(['b']), d)).toBe(d);  // applied again: the same
   });
 

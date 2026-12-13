@@ -1,6 +1,6 @@
 // The Queue tab: ComfyUI's queue, whoever queued the jobs. Select like files, move (buttons, menu, drag),
 // cancel, filter, group, remove duplicates; when each job should start; the finished ones below.
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Group, Text } from '../../ui';
 import { useDebouncedCallback } from '../../ui';
 import { create } from 'zustand';
@@ -29,7 +29,7 @@ const GROUPS = [['', 'none'], ['prompt', 'prompt'], ['hash', 'hash'], ['model', 
 const promptOf = (j: QueueJob) => j.prompt_alias || j.positive || '';
 const lorasOf = (j: QueueJob) => (j.loras || []).map(l => l.name + (l.strength != null && l.strength !== 1 ? ` ${l.strength}` : '')).join(', ');
 const settingsOf = (j: QueueJob) => [j.steps != null && `${j.steps} steps`, j.cfg != null && `cfg ${j.cfg}`, j.sampler, j.scheduler].filter(Boolean).join(' · ');
-const nameOf = (d: QueueData, id: string) => [d.running, ...d.pending, ...d.finished].find(x => x?.id === id)?.prompt_alias || id.slice(0, 8);
+const nameOf = (d: QueueData, id: string) => [...d.running, ...d.pending, ...d.finished].find(x => x?.id === id)?.prompt_alias || id.slice(0, 8);
 
 function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
   return <>
@@ -62,7 +62,7 @@ function Running({ j }: { j: QueueJob }) {
   return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
     onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false); }}>
     <div className={s.runRow}>
-      <b className="acc">Running</b><span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
+      <b className="acc">Running</b>{j.card && <Tag title="Card">{j.card}</Tag>}<span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
       <span className={`muted ${s.ellipsis} ${s.runWhat}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
       <span className={`mono ${s.runTime}`}>{p ? `step ${p.value}/${p.max} · ` : ''}{dur(j.elapsed)}{j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
       <span className={s.runStop}><Panel id={j.id} /><Button size="compact-sm" tone="danger" onClick={() => cancel([j.id])}>Cancel</Button></span>
@@ -78,7 +78,7 @@ function Playback({ d }: { d: QueueData }) {
   return <Group gap={2} wrap="nowrap">
     <IconButton icon={d.paused ? 'play' : 'pause'} label={d.paused ? 'Resume' : 'Pause'} tip={d.paused ? 'Resume' : 'Pause after this job'}
       onClick={() => run(queuePaused(!d.paused), () => ok(client.PUT('/api/queue/paused', { body: { paused: !d.paused } })))} />
-    <IconButton icon="stop" label="Stop" tip="Stop now" disabled={!d.running}
+    <IconButton icon="stop" label="Stop" tip="Stop now" disabled={!d.running.length}
       onClick={() => run(queuePaused(true), () => ok(client.POST('/api/queue/stop')))} />
   </Group>;
 }
@@ -144,11 +144,14 @@ export function QueueView() {
   const params = useMemo(() => ({ q: u.qq, group: u.qgroup, offset, limit: PAGE, sort: u.qsort, desc: u.qdesc }), [u.qq, u.qgroup, offset, u.qsort, u.qdesc]);
   const { data: d, error } = useQueue(params, !dragging);
   const { data: engine } = useStatus();
-  // which job runs is what the status says (what the cards and the live preview go by): the list is read again the
-  // moment that changes, and its running row is shown while it is that job's (an engine that does not answer: as listed)
-  const runningId = engine?.running_id ?? null;
-  useEffect(() => { void refresh.queue(); }, [runningId]);
-  const running = d?.running && (engine?.ok === false || d.running.id === runningId) ? d.running : null;
+  // which jobs run is what the status says (what the cards and the live preview go by): the list is read again the
+  // moment that changes, and a running row is shown while the status says that job runs (an engine that does not answer: as listed)
+  const runningIds = (engine?.running_ids ?? []).join();
+  useEffect(() => { void refresh.queue(); }, [runningIds]);
+  const running = (d?.running ?? []).filter(j => engine?.ok === false || runningIds.split(',').includes(j.id));
+  // the room the running jobs take is kept once taken: a job that ends does not pull the list up under the pointer
+  const runBox = useRef<HTMLDivElement>(null), [runRoom, setRunRoom] = useState(0);
+  useLayoutEffect(() => { const h = runBox.current?.scrollHeight ?? 0; if (running.length && h > runRoom) setRunRoom(h); }, [running.length, runRoom]);
   qState.data = d || null;  // what the keys, the menus and this very render's selection bar act on: the list as shown
   useEffect(() => () => { qState.data = null; }, []);
   const [q, setQ] = useState(u.qq);
@@ -246,7 +249,9 @@ export function QueueView() {
           <Dropdown size="xs" w={phone ? 88 : 100} value={u.qgroup} data={GROUPS.map(([value, label]) => ({ value, label }))} onChange={v => { u.set({ qgroup: v }); setOffset(0); }} /></ToolbarField>
       </>}>
       <div ref={table}>
-        {running ? <Running j={running} /> : <p className="muted">No job is running.</p>}
+        <div ref={runBox} style={{ minHeight: runRoom || undefined }}>
+          {running.length ? running.map(j => <Running key={j.id} j={j} />) : <p className="muted">No job is running.</p>}
+        </div>
         {d.pending.length ? <Table className={`${s.list} ${s.wait}`} data-sorted={u.qsort || undefined}
           onDragOver={e => { if (!dragging || !runsQueue()) return; const a = dropAt(e); setDrop(a); if (a) e.preventDefault(); }}
           onDrop={e => { const a = dragging && dropAt(e); setDrop(null); if (!a) return; e.preventDefault(); setDragging(false); move(selected(), a.to, a.id); }}>

@@ -21,10 +21,10 @@ def graph(seed, model="SDXL/juggernautXL.safetensors", steps=20, size=1024):
 
 @pytest.fixture
 def env(tmp_path):
+    events.load()  # what reacts to a job's end (the estimates): as in the app, whatever ran before this test. Before the database is opened: loading them opens the app's own
     db._local.__dict__.clear()
     db.init(tmp_path / "t.sqlite")
     queue._info.clear()
-    events.load()  # what reacts to a job's end (the estimates): as in the app, whatever ran before this test
     fc = FakeComfy(tmp_path / "out", run_seconds=0.05)
     srv = fc.serve()
     client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
@@ -83,7 +83,7 @@ def test_the_engine_gets_one_job_at_a_time_under_its_id(env):
     wait_done(c, client, 3)
     assert list(fc.history) == ids  # the engine ran them under our ids, in order
     snap = queue.snapshot(c)
-    assert snap["running"] is None and snap["pending"] == [] and [f["id"] for f in snap["finished"]] == ids[::-1]
+    assert snap["running"] == [] and snap["pending"] == [] and [f["id"] for f in snap["finished"]] == ids[::-1]
     assert all(f["status"] == "done" and f["seconds"] > 0 for f in snap["finished"])
 
 
@@ -604,10 +604,10 @@ def test_the_queue_search_finds_words_in_any_case_and_any_order_in_all_a_job_say
 @pytest.fixture
 def two(tmp_path):
     """Two engines, as a machine with two cards has."""
+    events.load()
     db._local.__dict__.clear()
     db.init(tmp_path / "t.sqlite")
     queue._info.clear()
-    events.load()
     fcs = [FakeComfy(tmp_path / f"out{i}", run_seconds=0.3) for i in range(2)]
     srvs = [fc.serve() for fc in fcs]
     all_ = engines.Engines([engines.Engine(f"gpu{i}", comfy.Client(f"http://127.0.0.1:{s.server_address[1]}")) for i, s in enumerate(srvs)])
@@ -751,3 +751,28 @@ def test_the_first_engines_client_stands_for_all_the_machines_engines(two, monke
         jobqueue.tick(c, all_.first.client)
     assert [r["id"] for r in jobqueue.running_jobs(c)] == [a, b] and [len(fc.client_of) for fc in fcs] == [1, 1]  # still running, each sent once
     assert jobqueue.stop(c, all_.first.client)["all"] == [a, b]
+
+
+def test_the_queue_lists_every_running_job_and_shares_the_waiting_ones_out_between_engines(two, monkeypatch):
+    c, fcs, all_ = two
+    all_.all[0].label, all_.all[1].label = "Arc Pro B70 (1)", "Arc Pro B70 (2)"
+    monkeypatch.setattr(engines, "machine", all_)
+    for fc in fcs:
+        fc.run_seconds = 0.2
+    jobqueue.set_paused(c, False)
+    for s in (1, 2):
+        jobqueue.add(c, graph(s))
+    wait_done(c, all_, 2)  # two jobs done: what a job takes is known
+    events.drain()
+    for fc in fcs:
+        fc.run_seconds = 5
+    ids = [jobqueue.add(c, graph(s)) for s in range(3, 8)]
+    jobqueue.tick(c, all_)
+    snap = queue.snapshot(c)
+    assert [j["id"] for j in snap["running"]] == ids[:2] and {j["card"] for j in snap["running"]} == {"Arc Pro B70 (1)", "Arc Pro B70 (2)"}
+    assert [j["id"] for j in snap["pending"]] == ids[2:]
+    a, b, d = (j["starts"] for j in snap["pending"])
+    e = snap["pending"][0]["estimate"]
+    assert abs(a - b) < e / 2 and d - a > e / 2  # the next two start together, one on each engine; the third after one of them
+    assert snap["done_at"] - snap["now"] < 3.5 * e  # five jobs on two engines: three jobs' time, not five
+    jobqueue.stop(c, all_)

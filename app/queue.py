@@ -174,13 +174,16 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     # a user sees their own space's jobs and nothing else: not that others wait or run, nor where theirs stand among them
     w0 = users.current()
     only = None if (w0 is None or w0.root) else users.profile_id()
-    run_row, pending = next(iter(jobqueue.listed(c, (JOB.RUNNING,), only)), None), jobqueue.listed(c, (JOB.WAITING,), only)
+    run_rows = sorted(jobqueue.listed(c, (JOB.RUNNING,), only), key=lambda r: r["started_at"] or 0)  # one for each engine at work
+    pending = jobqueue.listed(c, (JOB.WAITING,), only)
     est = Estimator(c)
     global _waiting
     _waiting = len(pending)
     nm = live.names(c)  # read once per refresh, so a new name shows at once
     now = time.time()
-    clock = now
+    from . import engines
+    machine = engines.machine.all if engines.machine else []
+    n_engines, cards = max(1, len(machine)), {e.id: e.label or e.id for e in machine}
     # the space the request is in (users.py): its own jobs in full; another space's job only takes its place in line
     w = users.current()
     P, root = users.profile_id(), (w.root if w else True)
@@ -195,8 +198,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
             return base | {"id": "other", "other": True}
         return base | _public(s, nm)
 
-    run = None
-    if run_row:
+    runs, free_at = [], []  # free_at: when each engine at work is free again (None: not known)
+    for run_row in run_rows:
         run = job(run_row, "running")
         t = (monitor.snapshot(run_row["id"]) if monitor else {}).get("task")  # its engine's
         progress = t if t and t.get("prompt_id") == run_row["id"] and mine(run_row) else None  # step progress from the websocket
@@ -207,14 +210,19 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
             frac = run["progress"]["value"] / run["progress"]["max"]
             left = run["elapsed"] * (1 - frac) / frac
         run["left"] = max(0.0, left) if left is not None else None
-        clock = clock + run["left"] if run["left"] is not None else None
+        if root and n_engines > 1:
+            run["card"] = cards.get(run_row["engine"])  # which card runs it: root's to know
+        free_at.append(now + run["left"] if run["left"] is not None else None)
+        runs.append(run)
+    # when each waiting job starts: the engines take them in turn, each as it is free (one engine: one after the other)
+    free: list[float | None] = (free_at + [now] * n_engines)[:max(n_engines, len(free_at))]
     # duplicates: a job the same as one ahead of it (it would make the same image again), or one whose image is
     # already in the gallery
-    sigs = {r["id"]: _what(c, r["id"])["sig"] for r in ([run_row] if run_row else []) + pending}
+    sigs = {r["id"]: _what(c, r["id"])["sig"] for r in run_rows + pending}
     made = _made(c, list(set(sigs.values())))
     first: dict[str, str] = {}
-    if run:
-        first[sigs[run_row["id"]]] = run["id"]
+    for run_row, run in zip(run_rows, runs):
+        first.setdefault(sigs[run_row["id"]], run["id"])
     jobs, unknown = [], 0
     for pos, r in enumerate(pending, 1):
         j = job(r, "pending")
@@ -225,8 +233,11 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         j["dup_of"] = first.get(sig)
         first.setdefault(sig, r["id"])
         j["made"] = made.get(sig)
+        # the engine free first takes it; with an engine whose job can't be estimated, which one that is isn't known
+        k = free.index(None) if None in free else min(range(len(free)), key=lambda i: free[i])
+        clock = free[k]
         j["starts"] = clock if only is None else None  # None once a job ahead can't be estimated; a user is not told when (others' jobs decide)
-        clock = clock + j["estimate"] if clock is not None and j["estimate"] is not None else None
+        free[k] = clock + j["estimate"] if clock is not None and j["estimate"] is not None else None
         unknown += j["estimate"] is None
         jobs.append(j)
     jobs = [j for j in jobs if not j.get("other")]  # another space's: only in the clock
@@ -246,11 +257,12 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         groups = [{"key": k, "count": len(js), "ids": [j["id"] for j in js],
                    "seconds": sum(j["estimate"] for j in js) if all(j["estimate"] is not None for j in js) else None} for k, js in by.items()]
     offset = max(0, min(offset, max(0, len(shown) - 1)))
-    return {"running": run, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
+    clock = max(free) if all(f is not None for f in free) else None  # when the last engine is done
+    return {"running": runs, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
             "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
             "groups": groups, "dups": [j["id"] for j in jobs if j["dup_of"] or j["made"]], "repeats": sum(bool(j["dup_of"]) for j in jobs),
-            "finished": [_public(f, nm) for f in finished(c, mine=None if root else P)], "done_at": clock if (run or jobs) and only is None else None,
-            "unknown": unknown + bool(run and run["left"] is None), "now": now, "paused": jobqueue.paused(c) if only is None else False}  # pausing is root's, and root's to know
+            "finished": [_public(f, nm) for f in finished(c, mine=None if root else P)], "done_at": clock if (runs or jobs) and only is None else None,
+            "unknown": unknown + sum(r["left"] is None for r in runs), "now": now, "paused": jobqueue.paused(c) if only is None else False}  # pausing is root's, and root's to know
 
 
 # ---------------------------------------------------------------- moving, pausing, cancelling (jobqueue does it)

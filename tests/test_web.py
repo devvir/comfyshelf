@@ -411,7 +411,7 @@ def _follow(c, fc, iid):
     A job queued before this carries its own: the upgrade gives it to the prompt (when it has none) and drops it."""
     h = c.get(f"/api/images/{iid}").json()["prompt_hash"]
     found = lambda q: {j["id"] for j in c.get("/api/queue", params={"q": q}).json()["pending"]} | (  # noqa: E731
-        {r["id"]} if (r := c.get("/api/queue", params={"q": q}).json()["running"]) else set())
+        {r["id"] for r in c.get("/api/queue", params={"q": q}).json()["running"]})
     assert c.put("/api/prompts", json={"hashes": [h], "alias": "follow/old"}).status_code < 300
     fc.paused = True
     try:
@@ -1403,7 +1403,7 @@ def test_users_and_spaces(monkeypatch):
             assert g["user"]["role"] == "guest" and [p["name"] for p in g["profiles"]] == ["guest"]
             assert c.get("/api/queue").json()["pending"] == []  # Alice's job: not the guest's to see
             q = c.get("/api/queue").json()  # nor that anything waits or runs, nor when: only their own jobs exist for them
-            assert q["running"] is None and q["total"] == 0 and q["done_at"] is None
+            assert q["running"] == [] and q["total"] == 0 and q["done_at"] is None
             assert c.post("/api/queue/move", json={"ids": [pid], "to": "top"}).status_code == 403
             assert c.post("/api/queue/clear").status_code == 403  # the guest; a user clears their own (below)
             assert c.get(f"/api/canvas/run/{pid}").status_code == 404  # nor to follow, stop or preview

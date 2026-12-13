@@ -10,9 +10,9 @@ type Data = QueueData | undefined;
 export function jobsGone(ids: string[]): Layer[] {
   const these = new Set(ids);
   return [over<Data>(K.queue, d => {
-    if (!d || !(d.ids.some(i => these.has(i)) || (d.running && these.has(d.running.id)))) return d;
+    if (!d || !(d.ids.some(i => these.has(i)) || d.running.some(j => these.has(j.id)))) return d;
     const pending = d.pending.filter(j => !these.has(j.id)), left = d.ids.filter(i => !these.has(i));
-    return { ...d, pending, ids: left, dups: d.dups.filter(i => !these.has(i)), running: d.running && these.has(d.running.id) ? null : d.running,
+    return { ...d, pending, ids: left, dups: d.dups.filter(i => !these.has(i)), running: d.running.filter(j => !these.has(j.id)),
       total: Math.max(0, d.total - (d.ids.length - left.length)), shown: Math.max(0, d.shown - (d.ids.length - left.length)) };
   })];
 }

@@ -69,7 +69,8 @@ class ComfyStatus(Out):
     starting: bool = False  # not answering because still starting up
     running: int
     pending: int
-    running_id: str | None
+    running_id: str | None  # the job running (several engines: the first of running_ids)
+    running_ids: list[str] = []  # every job running that the request may see, the one started first first
     ours: int
     finished_now: int
     failed_24h: int

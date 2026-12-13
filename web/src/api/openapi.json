@@ -1640,6 +1640,14 @@
       ],
       "title": "Running Id"
      },
+     "running_ids": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Running Ids",
+      "type": "array"
+     },
      "starting": {
       "default": false,
       "title": "Starting",
@@ -8576,14 +8584,11 @@
       "type": "integer"
      },
      "running": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/QueueJob"
-       },
-       {
-        "type": "null"
-       }
-      ]
+      "items": {
+       "$ref": "#/components/schemas/QueueJob"
+      },
+      "title": "Running",
+      "type": "array"
      },
      "shown": {
       "title": "Shown",
@@ -8781,6 +8786,17 @@
    "QueueJob": {
     "additionalProperties": false,
     "properties": {
+     "card": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card"
+     },
      "cfg": {
       "anyOf": [
        {
@@ -12400,8 +12416,20 @@
   },
   "/api/comfy/preview": {
    "get": {
-    "description": "The latest sampler preview, from the engine's websocket (app/live.py). Of a job of the request's space only.",
+    "description": "The latest sampler preview, from the engine's websocket (app/live.py). Of a job of the request's space only.\njob: one of the running jobs (several engines run several); without it, the first the request may see.",
     "operationId": "comfy_preview_api_comfy_preview_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "job",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Job",
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -12410,6 +12438,16 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      }
     },
     "summary": "Comfy Preview"

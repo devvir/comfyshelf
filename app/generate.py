@@ -664,7 +664,9 @@ def refresh(c) -> dict:
     since the last look (their images are there to index). How each job ended is written when it ends (jobqueue)."""
     global _seen_done
     finished, _seen_done = jobqueue.done_count - _seen_done, jobqueue.done_count
-    run = jobqueue.running(c)
+    runs = jobqueue.running_jobs(c)
+    run = runs[0] if runs else None
     ours = c.execute("SELECT COUNT(*) FROM submissions WHERE status='queued'").fetchone()[0]
     failed = c.execute(f"SELECT COUNT(*) FROM queue WHERE state = '{JOB.FAILED}' AND finished_at > ?", (time.time() - 86400,)).fetchone()[0]
-    return {"running": 1 if run else 0, "pending": jobqueue.count_waiting(c), "running_id": run["id"] if run else None, "ours": ours, "finished_now": finished, "failed_24h": failed}
+    return {"running": len(runs), "pending": jobqueue.count_waiting(c), "running_id": run["id"] if run else None, "running_ids": [r["id"] for r in runs],
+            "ours": ours, "finished_now": finished, "failed_24h": failed}

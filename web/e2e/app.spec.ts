@@ -470,7 +470,7 @@ test('an override: only from an image, marked as one, and removed with "Use the 
 
 test('an image being made: in the gallery, marked; stars given in the side panel, which then shows the image itself with them', async ({ page, request }) => {
   test.setTimeout(75_000);  // the job takes 20 seconds: long enough to act on it while it runs
-  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...(q.running ? [q.running.id] : []), ...q.ids]; };
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
   // only this test's job runs: what earlier tests left is cancelled, and the engine let go until it has ended
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
@@ -625,7 +625,7 @@ test('variations stack into one card: stacked by CFG, a preview on a hold, pinne
 
 test('a pinned stack takes in its images generated since, and the one being made', async ({ page, request }) => {
   test.setTimeout(60_000);
-  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...(q.running ? [q.running.id] : []), ...q.ids]; };
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
   await request.put('/api/queue/paused', { data: { paused: false } });
   await request.post('/api/test/engine?paused=false&seconds=0.2');
@@ -1028,7 +1028,7 @@ test('enhance: people, with the sampling and the upscaling set in the window; ha
   await win.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(page.getByText('1 People job queued.')).toBeVisible();
   const q = await (await request.get('/api/queue')).json();
-  expect((q.running ? 1 : 0) + q.pending.length).toBe(1);
+  expect(q.running.length + q.pending.length).toBe(1);
   await cards(page).nth(3).click({ button: 'right' });
   await menu(page).getByText('Enhance', { exact: true }).hover();
   await page.getByRole('menuitem', { name: 'Hands...' }).click();
