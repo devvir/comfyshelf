@@ -1304,6 +1304,7 @@ test('similar images: a view of its own over the gallery, whatever its filters; 
 });
 
 test('doing things at once: a cancelled job and a deleted image are gone before the server answers; refused, they are back with the reason', async ({ page, request }) => {
+  test.setTimeout(90_000);  // the server is made to take three seconds, several times
   await page.goto('/#tab=gallery');
   const cards = page.locator('[data-gallery] [data-i]');
   await cards.first().click({ button: 'right' });
@@ -1375,6 +1376,20 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await expect(win).toBeHidden({ timeout: 800 });
   await details(made.nth(1));
   await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('at-once')).toBeVisible({ timeout: 1500 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Saved')).toBeVisible({ timeout: 6000 });
+  // the override given up: opened again before the server has answered, the window already shows the prompt's value
+  await expect(page.getByText('Saved')).toHaveCount(0, { timeout: 8000 });
+  await made.nth(1).click({ button: 'right' });
+  await menu(page).getByText('Attributes...').click();
+  await expect(win.locator('[data-tone="warn"]', { hasText: 'Override' })).toBeVisible();
+  await win.getByRole('button', { name: 'Use prompt value' }).click();
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win).toBeHidden({ timeout: 800 });
+  await made.nth(1).click({ button: 'right' });
+  await menu(page).getByText('Attributes...').click();
+  await expect(win.locator('[data-tone="warn"]', { hasText: 'Override' })).toHaveCount(0, { timeout: 1500 });
+  await expect(win.getByLabel('Collection')).not.toHaveValue('at-once');
   await page.keyboard.press('Escape');
   await expect(page.getByText('Saved')).toBeVisible({ timeout: 6000 });
   await made.first().click();

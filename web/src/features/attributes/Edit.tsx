@@ -73,10 +73,16 @@ function Field({ a, value, placeholder, onChange }: { a: Attribute; value: unkno
 }
 
 /** The cards a value was given to, showing it: as the server will say. */
-function valued(attr: string, value: unknown, which: (c: Card) => boolean, own: boolean): Layer[] {
-  const to = (c: Card): Card => which(c) ? { ...c, attrs: { ...c.attrs, [attr]: { value, own } },
-    ...(attr === 'collection' ? { collection: (value as string | null) ?? c.collection, own_collection: own } : {}),
-    ...(attr === 'tags' ? { tags: (value as string[] | null) ?? [], own_tags: own } : {}) } : c;
+const KEEP = Symbol('keep');  // the value stays as the card has it: only whose it is changes
+
+function valued(attr: string, given: unknown, which: (c: Card) => boolean, own: boolean): Layer[] {
+  const to = (c: Card): Card => {
+    if (!which(c)) return c;
+    const value = given === KEEP ? c.attrs?.[attr]?.value : given;
+    return { ...c, attrs: { ...c.attrs, [attr]: { value, own } },
+      ...(attr === 'collection' ? { collection: (value as string | null) || c.collection, own_collection: own } : {}),
+      ...(attr === 'tags' ? { tags: (value as string[] | null) ?? [], own_tags: own } : {}) };
+  };
   return [
     over<ImagesPage | undefined>(K.images, d => d && (d.items.some(which) ? { ...d, items: d.items.map(to) } : d)),
     over<Card | undefined>(K.image, d => d && to(d)),
@@ -146,7 +152,11 @@ export function EditAttribute() {
     for (const a of attrs) {
       const ch = changes[a.id];
       if (!ch) continue;
-      if (ch.dropOverride) sends.push({ id: a.id, to: { images: ids, inherit: true } });  // (what the prompt has is not known here: the cards show it when the answer is in)
+      if (ch.dropOverride) {  // the images' own value given up: they show the prompt's (as this window read it; where the prompts differ, each card's own until the answer is in)
+        sends.push({ id: a.id, to: { images: ids, inherit: true } });
+        const theirs = fromShared(a, shared.data?.attrs as Shared | undefined);
+        layers.push(...valued(a.id, theirs.mixed ? KEEP : theirs.value, c => mine.has(c.id), false));
+      }  // (what the prompt has is not known here: the cards show it when the answer is in)
       if ('value' in ch) {
         const value = !a.many && isEmpty(ch.value) ? null : typeof ch.value === 'string' ? ch.value.trim() : ch.value;
         const toPrompts = a.on_prompt && !isOverride(a);
