@@ -17,6 +17,7 @@ const api = {
 
 export default defineConfig({
   plugins: [react()],
+  cacheDir: process.env.VITE_CACHE || undefined,  // the browser tests run side by side: each run prepares its own (tools/e2e)
   server: {
     host: process.env.WEB_HOST || '127.0.0.1',
     port: Number(process.env.WEB_PORT || 8765),

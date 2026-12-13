@@ -26,6 +26,6 @@ if has '^(web|app)/|^tests/(e2e_server|fake_comfy|samples)\.py$|^tests/fixtures/
     while read -r f; do specs+=("${f#web/}"); done < <(echo "$files" | grep -E '^web/e2e/[^/]*\.spec\.ts$')
   fi
   echo "== browser tests ${specs[*]:-(all)}"
-  (cd web && npx playwright test ${specs[@]+"${specs[@]}"})
+  tools/e2e ${specs[@]+"${specs[@]}"}
 fi
 echo "== ok"

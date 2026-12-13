@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# The browser tests, several runs side by side: each run has its own server, library and ports (PW_SLOT in
+# web/playwright.config.ts) and takes its share of the spec files.
+#   tools/e2e [SPEC...]     as many runs as E2E_RUNS says (default: half the processors, at least 1, at most 4)
+# One spec file is one run's work, so a single spec runs alone. The output of each run is shown when it ends.
+set -uo pipefail
+cd "$(dirname "$0")/../web"
+cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
+runs=${E2E_RUNS:-$(( cores / 2 ))}; [ "$runs" -lt 1 ] && runs=1; [ "$runs" -gt 4 ] && runs=4
+files=$#; [ $files = 0 ] && files=$(ls e2e/*.spec.ts | wc -l)
+[ "$runs" -gt "$files" ] && runs=$files
+if [ "$runs" = 1 ]; then exec npx playwright test "$@"; fi
+out=$(mktemp -d); pids=()
+for i in $(seq 1 "$runs"); do
+  PW_SLOT=$((i - 1)) npx playwright test --shard="$i/$runs" "$@" > "$out/$i.log" 2>&1 & pids+=($!)
+done
+bad=0
+for i in $(seq 1 "$runs"); do
+  wait "${pids[$((i - 1))]}" || bad=1
+  echo "== run $i of $runs"; cat "$out/$i.log"
+done
+rm -rf "$out"
+exit $bad

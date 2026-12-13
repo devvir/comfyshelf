@@ -1,9 +1,10 @@
 // The browser tests (e2e/): the page in a real browser, against a real server with a demo library and a
-// stand-in ComfyUI (tests/e2e_server.py). npm run e2e. The browser: Playwright's Chromium (npx playwright
+// stand-in ComfyUI (tests/e2e_server.py). npm run e2e (several runs side by side: tools/e2e). The browser: Playwright's Chromium (npx playwright
 // install chromium), or the Chrome installed (PW_CHANNEL=chrome).
 import { defineConfig } from '@playwright/test';
 
-const API = 8774, WEB = 8775;
+// PW_SLOT: which of several runs side by side this one is (tools/e2e). Each has its own server, library and ports.
+const slot = Number(process.env.PW_SLOT || 0), API = 8774 + 2 * slot, WEB = 8775 + 2 * slot;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -11,6 +12,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,  // a test.only left in a spec must not turn the nightly run into one test
   fullyParallel: false,
   workers: 1,
+  outputDir: slot ? `test-results-${slot}` : 'test-results',
   reporter: [['list']],
   use: {
     baseURL: `http://127.0.0.1:${WEB}`,
@@ -24,7 +26,7 @@ export default defineConfig({
   webServer: [
     { command: `cd .. && python3 -m tests.e2e_server ${API}`, url: `http://127.0.0.1:${API}/api/jobs`, timeout: 60_000, reuseExistingServer: false },
     // PW_BUNDLE=1: the page as it ships (built, then served), not the development server
-    { command: process.env.PW_BUNDLE ? `npx vite build && npx vite preview --port ${WEB}` : `npx vite --port ${WEB} --strictPort`, url: `http://127.0.0.1:${WEB}`, env: { API_URL: `http://127.0.0.1:${API}` },
+    { command: process.env.PW_BUNDLE ? `npx vite build && npx vite preview --port ${WEB}` : `npx vite --port ${WEB} --strictPort`, url: `http://127.0.0.1:${WEB}`, env: { API_URL: `http://127.0.0.1:${API}`, VITE_CACHE: `node_modules/.vite-e2e-${slot}` },
       timeout: 180_000, reuseExistingServer: false },
   ],
 });

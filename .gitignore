@@ -15,3 +15,4 @@ demo_images/
 web/test-results/
 web/playwright-report/
 compose.hardware.yml
+web/test-results-*/

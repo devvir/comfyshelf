@@ -186,6 +186,10 @@ cd web && npx playwright install chromium && npm run e2e   # the page in a brows
 python -m tests.samples demo_images   # a folder of fake ComfyUI PNGs to play with
 ```
 
+The browser tests run side by side, one run for every two processors (four at most). Each run has its own
+server, demo library and ports, and takes its share of the spec files. `E2E_RUNS=3 npm run e2e` sets the number of
+runs. One spec file always runs in a single run.
+
 ### Stress tests
 
 `tools/stress` runs the app with a large library and long batches, and times each large action against a budget: the
