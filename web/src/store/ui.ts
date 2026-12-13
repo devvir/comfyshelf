@@ -26,6 +26,7 @@ export interface UiState {
   group: string;                                  // gallery: group by this field ('' none)
   focus: { gallery: string; compare: string | null }; // one exact prompt per mode ('' all; null: not picked yet)
   sort: string; desc: boolean; thumb: number;   // sort: an attribute's key (made: when generated); desc: falling
+  preview: '' | 'open' | 'closed';  // the live preview's box, as you left it (kept over a reload): '' never touched: it opens by itself when your tasks run
   like: Like | null;        // "Similar" is open: the gallery lists the images like one, and nothing else (features/similar)
   // panels
   side: number; dw: number; mw: number; pvw: number;
@@ -56,7 +57,7 @@ export const useUi = create<UiState>()(persist(set => ({
   tab: 'start',
   f: {}, p: { meta: 'with', tagmode: 'all' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
-  sort: 'made', desc: true, thumb: 200, like: null,
+  sort: 'made', desc: true, thumb: 200, like: null, preview: '',
   side: 300, dw: 980, mw: 340, pvw: 300, dh: 50,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
   modelsTab: 'denoisers', tool: '',

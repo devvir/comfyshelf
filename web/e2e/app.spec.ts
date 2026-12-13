@@ -51,6 +51,14 @@ test('the live preview takes Esc while it is the last thing used: just opened, o
   await pv.locator('header').click();  // clicked: its again
   await page.keyboard.press('Escape');
   await expect(pv).toBeHidden();
+  // as it was left, also after a reload: minimised stays minimised (even with jobs of yours running), open stays open
+  await page.getByRole('tab', { name: /^Queue/ }).click();
+  await page.reload();
+  await expect(pill).toBeVisible();
+  await expect(pv).toBeHidden();
+  await pill.click();
+  await page.reload();
+  await expect(pv).toBeVisible();
 });
 
 test("the side panel: a value's filter icon adds it to the filters (said so); the full graph is copied whole", async ({ page, context }) => {

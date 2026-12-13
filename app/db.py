@@ -465,6 +465,7 @@ def connect() -> sqlite3.Connection:
         c.execute("PRAGMA mmap_size=1073741824")  # the file read through the system's own cache
         c.execute("PRAGMA temp_store=MEMORY")
         c.create_function("natkey", 1, natkey, deterministic=True)  # text in natural order (sorting.py)
+        c.create_function("fold", 1, lambda s: s.casefold() if isinstance(s, str) else s, deterministic=True)  # text with its case put aside, accented letters too (SQLite's own LIKE and lower() only know A-Z)
         from . import similar
         similar.register(c)  # prompt_kin: a prompt's group of similar prompts (similar.py)
         from . import looks

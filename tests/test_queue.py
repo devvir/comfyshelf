@@ -587,3 +587,13 @@ def test_queueing_many_jobs_does_not_wait_on_the_ticking_queue(tmp_path, monkeyp
     finally:
         stop.set()
         srv.shutdown()
+
+
+def test_the_queue_search_finds_words_in_any_case_and_any_order_in_all_a_job_says():
+    from app import queue
+    j = {"positive": "Niña en un Café, luz cálida", "negative": "Blurry", "model": "juggernautXL_ragnarok", "model_alias": "Juggernaut", "sampler": "lcm",
+         "scheduler": "sgm_uniform", "loras": [{"name": "dmd2_sdxl_4step", "alias": "DMD2"}], "source": "ComfyShelf", "seed": 42, "prompt_hash": "abc123", "size": "832×1216"}
+    for q in ("café", "CAFÉ", "NIÑA", "niña café", "Café Niña", "LCM", "blurry", "JUGGERNAUT lcm", "dmd2", "#ABC", "42", "832×1216"):
+        assert queue.found(q, j), q
+    for q in ("cafe", "niña playa", "euler"):  # another word (an accent is a letter of its own), or one not there
+        assert not queue.found(q, j), q

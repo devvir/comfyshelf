@@ -88,10 +88,10 @@ def fold(items: list[dict]) -> list[dict]:
 
 def values(attr, c, q: str = "", unnamed: bool = False, extra: dict | None = None) -> list[dict]:
     """Every prompt, most recently used first; q searches hash, alias, positive and negative of every member."""
-    ql = q.strip().lower()
+    ql = q.strip().casefold()
     w, a = "", []
     if ql:
-        w = "AND (lower(p.hash) LIKE ? OR lower(coalesce(name,'')) LIKE ? OR lower(coalesce(p.text,'')) LIKE ? OR lower(coalesce(p.negative,'')) LIKE ?)"
+        w = "AND (lower(p.hash) LIKE ? OR fold(coalesce(name,'')) LIKE ? OR fold(coalesce(p.text,'')) LIKE ? OR fold(coalesce(p.negative,'')) LIKE ?)"
         a = [f"%{ql.lstrip('#')}%"] + [f"%{ql}%"] * 3
     if unnamed:
         w += " AND name IS NULL"

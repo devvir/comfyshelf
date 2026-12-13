@@ -140,9 +140,18 @@ SORTS = {
 
 
 def _text(j: dict) -> str:
+    """Everything a job's row and details say, as one text to search: in any case (also of letters with accents)."""
     h = j.get("prompt_hash")  # found with or without the # the gallery copies it with
-    return " ".join(str(x) for x in (j.get("prompt_alias"), j.get("positive"), j.get("model"), GROUPS["loras"](j),
-                                     j.get("family_label"), j["source"], j.get("seed"), h and f"#{h}") if x is not None).lower()
+    loras = [x for l in j.get("loras") or [] for x in (l.get("name"), l.get("alias"))]
+    said = (j.get("prompt_alias"), j.get("positive"), j.get("negative"), j.get("model"), j.get("model_alias"), *loras, j.get("family_label"),
+            j.get("sampler"), j.get("scheduler"), j.get("size"), j["source"], j.get("seed"), h and f"#{h}")
+    return " ".join(str(x) for x in said if x is not None).casefold()
+
+
+def found(q: str, j: dict) -> bool:
+    """Every word typed is somewhere in what the job says (in any order, like the Tools search)."""
+    text = _text(j)
+    return all(w in text for w in q.casefold().split())
 
 
 def _made(c, sigs: list[str]) -> dict[str, int]:
@@ -221,7 +230,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         unknown += j["estimate"] is None
         jobs.append(j)
     jobs = [j for j in jobs if not j.get("other")]  # another space's: only in the clock
-    shown = [j for j in jobs if q.lower() in _text(j)] if q else jobs
+    shown = [j for j in jobs if found(q, j)] if q.strip() else jobs
     if sort in SORTS:  # stable: queue order among equals
         shown = sorted(shown, key=SORTS[sort], reverse=desc)
     groups = []

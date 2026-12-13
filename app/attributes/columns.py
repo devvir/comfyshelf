@@ -37,8 +37,8 @@ def searched(values: Callable) -> Callable:
     """A values hook that also searches labels and values (q)."""
     def run(attr, c, q: str = "", unnamed: bool = False, extra: dict | None = None) -> list[dict]:
         out = values(attr, c, extra or {})
-        ql = q.strip().lower()
-        return [o for o in out if ql in str(o["value"]).lower() or ql in str(o.get("label") or "").lower()] if ql else out
+        ql = q.strip().casefold()
+        return [o for o in out if ql in str(o["value"]).casefold() or ql in str(o.get("label") or "").casefold()] if ql else out
     return run
 
 

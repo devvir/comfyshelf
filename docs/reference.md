@@ -462,7 +462,7 @@ family.
 models and LoRAs by family, then the VAEs and text encoders. A model's family and short name are set there. Both
 tabs take a short note for each prompt or file.
 
-**The live preview** opens at the bottom right while your jobs run. Hold the pointer on the preview to see the
+**The live preview** opens at the bottom right the first time your jobs run. Minimised, it stays minimised until you open it again, also after a reload. Hold the pointer on the preview to see the
 running job's settings. Click the preview to open the image in the side panel. Stars and attributes given there
 are applied when the image arrives.
 

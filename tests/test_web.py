@@ -2437,3 +2437,14 @@ def test_similar_images_by_each_measure_the_closest_first():
         assert c.get("/api/images", params={"like": a, "likeby": "nothing"}).status_code == 400
         con.execute("DELETE FROM scores WHERE model = 'test'")
         con.commit()
+
+
+def test_the_gallery_search_ignores_case_also_of_accented_letters():
+    import app.web as web
+    from tests.samples import graph, write_png
+    with TestClient(web.app) as c:
+        write_png(TMP / "images" / "accents" / "n1.png", graph(seed=771201, scene="Niña en un Café, luz cálida"))
+        c.post("/api/jobs/scan"); _wait(c)
+        total = lambda q: c.get("/api/images", params={"q": q, "seed": [771201], "meta": "with"}).json()["total"]  # noqa: E731
+        assert [total(q) for q in ("niña", "NIÑA", "café", "CAFÉ", "Luz Cálida", "ACCENTS/N1", "playa")] == [1, 1, 1, 1, 1, 1, 0]
+        assert c.get("/api/facets/prompt", params={"q": "NIÑA EN UN CAFÉ"}).json()["total"] == 1

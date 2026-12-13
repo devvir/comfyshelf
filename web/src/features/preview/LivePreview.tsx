@@ -1,12 +1,13 @@
 // The live preview: the running task's latest frame (zoomable), its settings on hover, step progress.
-// Minimised, it's a pill in the corner. It opens by itself when tasks from here run, unless you closed it.
+// Minimised, it's a pill in the corner, and stays one (also over a reload) until you open it. Never touched, it
+// opens by itself the first time tasks from here run.
 import { useEffect, useRef, useState } from 'react';
 import { useFramePolling, useLatestFrame } from './frames';
 import { useStatus } from '../../api/queries';
 import type { LiveTask } from '../../api/types';
 import { clockDur, num, speed } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
-import { autoOpenPreview, closePreview, openPreview, previewActive, useSession } from '../../store/session';
+import { autoOpenPreview, closePreview, openPreview, previewActive, usePreviewOpen, useSession } from '../../store/session';
 import { useUi } from '../../store/ui';
 import { IconButton, KeyValues, Resizer, Zoomable, clamp, dragGhost } from '../../ui';
 import { newTaskFromRunning, showRunning, taskMenu } from './comfy';
@@ -27,7 +28,7 @@ function Info({ t }: { t: LiveTask | null }) {
 
 export function LivePreview() {
   const { data: st } = useStatus();
-  const open = useSession(x => x.preview.open), active = useSession(x => x.preview.active);
+  const open = usePreviewOpen(), active = useSession(x => x.preview.active);
   // a press anywhere else: the preview no longer takes Esc, Enter and Space
   useEffect(() => {
     if (!active) return;

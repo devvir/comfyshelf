@@ -75,8 +75,8 @@ class Filter:
                 w.append("prompt_hash LIKE ?")
                 a.append(m.group(1).lower() + "%")
             else:
-                w.append("(positive LIKE ? OR negative LIKE ? OR path LIKE ?)")
-                a += [f"%{q}%"] * 3
+                w.append("(fold(positive) LIKE ? OR fold(negative) LIKE ? OR fold(path) LIKE ?)")  # in any case, accented letters too
+                a += [f"%{q.casefold()}%"] * 3
         if self.focus:
             hw, ha = hash_match("prompt_hash", [self.focus])
             w.append(hw)
