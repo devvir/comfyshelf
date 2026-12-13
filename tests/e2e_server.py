@@ -260,6 +260,27 @@ def main(port: int) -> None:
         return {"paused": fc.paused}
     web_app.app.add_api_route("/api/test/engine", engine, methods=["POST"])
     web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
+
+    # for a test of a machine with two cards: a second stand-in engine beside the first (POST /api/test/engines?n=2), or the one again (n=1)
+    from app import comfy as comfy_, engines as engines_
+    one = engines_.machine
+    second: dict = {}
+
+    def engines(n: int = 1, seconds: float = 20):
+        if n < 2:
+            engines_.machine = one
+            return {"engines": 1}
+        if not second:
+            other = FakeComfy(TMP / "images" / ".staging", run_seconds=seconds)
+            second.update(fake=other, srv=other.serve())
+        second["fake"].run_seconds = seconds
+        with second["fake"].lock:
+            second["fake"].pending.clear()
+        first = engines_.Engine("gpu0", one.first.client, "Card A", one.first.monitor)
+        engines_.machine = engines_.Engines([first, engines_.Engine("gpu1", comfy_.Client(f"http://127.0.0.1:{second['srv'].server_address[1]}"), "Card B")])
+        return {"engines": 2}
+    web_app.app.add_api_route("/api/test/engines", engines, methods=["POST"])
+    web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())
     from app import jobs, prefs
     from app.context import settings
     for k, v in (("comfy.server.url", f"http://127.0.0.1:{srv.server_address[1]}"), ("library.scan.every_minutes", 0),
@@ -301,6 +322,12 @@ def main(port: int) -> None:
             fc.pending.clear()
             fc.reject, fc.impact = None, True
         fc.paused, fc.run_seconds = True, 0.5
+        engines(1)  # one engine again
+        if second:
+            with second["fake"].lock:
+                second["fake"].pending.clear()
+            if second["fake"].running:
+                second["fake"].interrupted.add(second["fake"].running[0])
         for _ in range(100):  # a job at work ends first (its image is unmade below)
             if fc.running is None:
                 break

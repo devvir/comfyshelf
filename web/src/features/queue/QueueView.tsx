@@ -59,10 +59,10 @@ const Panel = ({ id }: { id: string }) => <IconButton icon="details" label="Side
 
 function Running({ j }: { j: QueueJob }) {
   const p = j.progress, pct = p ? 100 * p.value / p.max : j.estimate && j.elapsed ? Math.min(99, 100 * j.elapsed / j.estimate) : 0;
-  return <div className={s.run} draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
+  return <div className={s.run} data-run draggable onDragStart={e => { dragToComfy(e, jobWorkflowUrl(j.id, j.prompt_alias)); e.dataTransfer.effectAllowed = 'copy'; dragGhost(e, { label: '1 job' }); }}
     onContextMenu={e => { e.preventDefault(); taskMenu(j.id, e.clientX, e.clientY, false); }}>
     <div className={s.runRow}>
-      <b className="acc">Running</b>{j.card && <Tag title="Card">{j.card}</Tag>}<span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
+      <b className="acc">Running</b>{j.card && <span data-card><Tag title="Card">{j.card}</Tag></span>}<span className={`${s.ellipsis} ${s.runName}`}>{promptOf(j)}</span>
       <span className={`muted ${s.ellipsis} ${s.runWhat}`}>{[j.model, lorasOf(j), j.size, settingsOf(j), j.seed != null && `seed ${j.seed}`].filter(Boolean).join(' · ')}</span>
       <span className={`mono ${s.runTime}`}>{p ? `step ${p.value}/${p.max} · ` : ''}{dur(j.elapsed)}{j.left != null ? ` · ~${dur(j.left)} left` : ''}</span>
       <span className={s.runStop}><Panel id={j.id} /><Button size="compact-sm" tone="danger" onClick={() => cancel([j.id])}>Cancel</Button></span>

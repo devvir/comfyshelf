@@ -1427,3 +1427,38 @@ test('Delete is offered under Move to trash when a key is held: the image is del
   await page.getByRole('dialog', { name: 'Delete 1 image?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(made).toHaveCount(before);
 });
+
+test('a machine with two cards: two jobs run at once, each shown with its card; Stop puts both back in order', async ({ page, request }) => {
+  test.setTimeout(60_000);
+  await request.post('/api/test/engines?n=2&seconds=20');
+  await request.post('/api/test/engine?paused=false&seconds=20');
+  try {
+    const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+    await request.put('/api/queue/paused', { data: { paused: true } });
+    const sent = await (await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '661001-661003' } })).json();
+    await request.put('/api/queue/paused', { data: { paused: false } });
+    await page.goto('/#tab=queue');
+    const runs = page.locator('[data-run]');
+    await expect(runs).toHaveCount(2, { timeout: 15_000 });  // one on each card, the third waits
+    await expect(runs.nth(0).getByText(/^Card [AB]$/)).toBeVisible();
+    await expect(runs.nth(1).getByText(/^Card [AB]$/)).toBeVisible();
+    expect(new Set(await runs.locator('[data-card]').allTextContents()).size).toBe(2);
+    await expect(page.locator('tr[data-job]')).toHaveCount(1);
+    const status = await (await request.get('/api/comfy/status')).json();
+    expect(status.running).toBe(2);
+    expect(status.running_ids.sort()).toEqual(sent.prompt_ids.slice(0, 2).sort());
+    await page.getByRole('tab', { name: /^Gallery/ }).click();  // both are in the gallery as images being made
+    await page.getByRole('complementary').first().getByRole('button', { name: /^Queued/ }).click();
+    await expect(page.locator('[data-making]:not([data-queued])')).toHaveCount(2);
+    await page.getByRole('tab', { name: /^Queue/ }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(runs).toHaveCount(0);
+    await expect(page.locator('tr[data-job]')).toHaveCount(3);
+    const q = await (await request.get('/api/queue')).json();
+    expect(q.ids).toEqual(sent.prompt_ids);  // the two that ran are first again, as they were
+    await request.post('/api/queue/cancel', { data: { ids: q.ids } });
+  } finally {
+    await request.put('/api/queue/paused', { data: { paused: false } });
+    await request.post('/api/test/engines?n=1');
+  }
+});
