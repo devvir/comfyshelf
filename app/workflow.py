@@ -18,20 +18,22 @@ from .graph import Graph, Out, is_link
 COSMETIC_ANY = ("filename_prefix",)
 
 
-def signature(graph: dict) -> str:
-    """Fingerprint of everything that decides the output, so the same job sent twice, or re-run from ComfyUI with
-    the same settings, gets the same value however its workflow was written. Ignored: node titles, file name
-    prefixes (on any node that saves files), the nodes' numbers (each node is known by its class, its values and what feeds it), and how a
-    number is written (1 and 1.0 are one value)."""
-    nodes = {str(k): v for k, v in graph.items() if isinstance(v, dict) and "class_type" in v}
-    known: dict[str, str] = {}
+def _is_link(v, nodes: dict) -> bool:
+    return isinstance(v, list) and len(v) == 2 and str(v[0]) in nodes and isinstance(v[1], int) and not isinstance(v[1], bool)
 
+
+def _nodes(graph: dict) -> dict:
+    return {str(k): v for k, v in graph.items() if isinstance(v, dict) and "class_type" in v}
+
+
+def _fingerprints(nodes: dict, known: dict[str, str]):
+    """node(id): a node's fingerprint (its class, its values, and the fingerprints of what feeds it), kept in known."""
     def value(v):
         if isinstance(v, bool) or v is None or isinstance(v, str):
             return v
         if isinstance(v, (int, float)):
             return int(v) if float(v).is_integer() else round(float(v), 9)
-        if isinstance(v, list) and len(v) == 2 and str(v[0]) in nodes and isinstance(v[1], int) and not isinstance(v[1], bool):
+        if _is_link(v, nodes):
             return ["@", node(str(v[0])), v[1]]  # a link: the node it comes from, by what that node is
         if isinstance(v, list):
             return [value(x) for x in v]
@@ -47,7 +49,66 @@ def signature(graph: dict) -> str:
             known[nid] = hashlib.sha256(json.dumps({"c": n["class_type"], "i": inp}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         return known[nid]
 
-    return hashlib.sha256(json.dumps(sorted(node(n) for n in nodes), separators=(",", ":")).encode()).hexdigest()
+    return node
+
+
+def _whole(prints) -> str:
+    return hashlib.sha256(json.dumps(sorted(prints), separators=(",", ":")).encode()).hexdigest()
+
+
+def signature(graph: dict) -> str:
+    """Fingerprint of everything that decides the output, so the same job sent twice, or re-run from ComfyUI with
+    the same settings, gets the same value however its workflow was written. Ignored: node titles, file name
+    prefixes (on any node that saves files), the nodes' numbers (each node is known by its class, its values and what feeds it), and how a
+    number is written (1 and 1.0 are one value)."""
+    nodes = _nodes(graph)
+    node = _fingerprints(nodes, {})
+    return _whole(node(n) for n in nodes)
+
+
+def _fed_by(nodes: dict, source: str) -> set[str]:
+    """The node and every node its output reaches, directly or through others."""
+    def links(v):
+        if _is_link(v, nodes):
+            yield str(v[0])
+        elif isinstance(v, list):
+            for x in v:
+                yield from links(x)
+        elif isinstance(v, dict):
+            for x in v.values():
+                yield from links(x)
+    feeds = {nid: set(links(n.get("inputs") or {})) for nid, n in nodes.items()}
+    out, grew = {source}, True
+    while grew:
+        grew = False
+        for nid, ins in feeds.items():
+            if nid not in out and ins & out:
+                out.add(nid)
+                grew = True
+    return out
+
+
+def signatures(built: dict, seeds: list[int]) -> list[str]:
+    """signature() of a built graph with each of these seeds (what reseeded() makes), without working each whole
+    graph out again: a seed changes its own node and the few it feeds; every other node's fingerprint is worked out
+    once. A batch of images times a list of seeds is thousands of them."""
+    slot = Anatomy(built).slots.get("seed")
+    if slot is None:
+        raise ValueError("This workflow has no seed to change.")
+    nodes = _nodes(built)
+    same: dict[str, str] = {}
+    node = _fingerprints(nodes, same)
+    changing = _fed_by(nodes, str(slot.node))
+    for nid in nodes:
+        if nid not in changing:
+            node(nid)
+    same = {k: v for k, v in same.items() if k not in changing}  # (a node the seed's own feed back into: not kept)
+    out = []
+    for seed in seeds:
+        seeded = {**nodes, str(slot.node): {**nodes[str(slot.node)], "inputs": {**nodes[str(slot.node)]["inputs"], slot.key: int(seed)}}}
+        node = _fingerprints(seeded, dict(same))
+        out.append(_whole(node(n) for n in seeded))
+    return out
 
 
 def remove_lora(g: Graph, nid: str) -> None:

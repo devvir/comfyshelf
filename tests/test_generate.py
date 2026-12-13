@@ -396,3 +396,24 @@ def test_a_kept_answer_is_given_at_once_and_asked_for_again(tmp_path):
         assert client.node("KSampler", 0) is not None and time.time() - t >= 0.3  # asked now when it must be fresh
     finally:
         srv.shutdown()
+
+
+def test_signatures_of_a_list_of_seeds_are_each_graphs_own_signature(tmp_path):
+    """workflow.signatures works the unchanged part of a graph out once; what it gives is exactly signature() of the
+    graph with each seed, for every kind of workflow the samples have."""
+    from app import workflow
+    from tests.samples import make_demo
+    make_demo(tmp_path)
+    from app import comfymeta
+    seeds, seen = [0, 1, 2, 7, 123456789012345], 0
+    for f in sorted(tmp_path.rglob("*.png")):
+        g = comfymeta.read_png(f)[0]
+        try:
+            built = workflow.build(g, seed=1)
+            got = workflow.signatures(built, seeds)
+        except (ValueError, TypeError, AttributeError):
+            continue  # no workflow, or none with a seed to change
+        assert got == [workflow.signature(x) for x in workflow.reseeded(built, seeds)], f.name
+        assert len(set(got)) == len(seeds)
+        seen += 1
+    assert seen >= 10

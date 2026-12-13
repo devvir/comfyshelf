@@ -371,10 +371,11 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
 
     def check(seeds: list[int]) -> None:
         if seedable and len(seeds) > 1:  # worked out once; the others differ by their seed alone
-            jobs = list(zip(seeds, workflow.reseeded(workflow.build(graph, seed=seeds[0], **edits), seeds)))
+            built = workflow.build(graph, seed=seeds[0], **edits)
+            jobs, sigs = list(zip(seeds, workflow.reseeded(built, seeds))), workflow.signatures(built, seeds)
         else:
             jobs = [(s, workflow.build(graph, seed=s if seedable else None, **edits)) for s in seeds]
-        sigs = [workflow.signature(g) for _, g in jobs]
+            sigs = [workflow.signature(g) for _, g in jobs]
         have, q = _taken(c, sigs)
         batch_seen = {j["sig"] for j in send}
         for (s, g), sig in zip(jobs, sigs):
@@ -487,29 +488,33 @@ def _own(c, row, graph: dict, chosen: Chosen) -> dict:
     return {**takes, **dict.fromkeys(chosen.cleared), **chosen.to(c, graph)}
 
 
-def _send(c, jobs: list[tuple[dict, dict]], client: comfy.Client, front: bool, attributes: dict | None = None) -> tuple[int, list[str], str | None]:
-    """Queue (row, job) pairs, as one batch (automatic enhancement ranks within it): each at the end, or at the
-    front (sent in reverse there, so they keep their order). Then the engine is handed the next job at once; if it
-    refuses it (a model it lacks, a bad value), that is the error, and the job shows as failed in the Queue.
-    (queued, prompt ids, error)"""
-    sent, ids, batch, chosen = 0, [], uuid.uuid4().hex, Chosen(attributes)
-    for row, job in (reversed(jobs) if front else jobs):
-        own = _own(c, row, job["graph"], chosen)  # before the job exists: it is handed over with its prompt's values
-        pid = jobqueue.add(c, job["graph"], front=front, also=lambda pid, row=row, job=job: c.execute(
-            "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,'task',?,?)",
-            (pid, job["sig"], row["id"], job["seed"], time.time(), batch, users.profile_id())))
-        jobvalues.give(c, pid, users.profile_id(), own)
-        sent += 1
-        ids.append(pid)
+def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: bool, attributes: dict | None = None) -> tuple[int, list[str], str | None]:
+    """Queue each source's jobs (row, its jobs), as one batch (automatic enhancement ranks within it) and one change
+    to the queue: each at the end, or at the front (sent in reverse there, so they keep their order). Then the
+    engine is handed the next job at once; if it refuses it (a model it lacks, a bad value), that is the error, and
+    the job shows as failed in the Queue. (queued, prompt ids, error)"""
+    ids, batch, chosen, profile = [], uuid.uuid4().hex, Chosen(attributes), users.profile_id()
+    with jobqueue.batch(c):
+        # a source's jobs differ by their seed alone: one prompt, given its values once, before any of the jobs
+        # exists (each is handed over with its prompt's values); what is left is each job's own
+        jobs = [(row, job, own) for row, js in plans if js for own in [_own(c, row, js[0]["graph"], chosen)] for job in js]
+        for row, job, own in (reversed(jobs) if front else jobs):
+            pid = jobqueue.add(c, job["graph"], front=front, also=lambda pid, row=row, job=job: c.execute(
+                "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,'task',?,?)",
+                (pid, job["sig"], row["id"], job["seed"], time.time(), batch, profile)))
+            ids.append((pid, own))
+        for pid, own in ids:
+            jobvalues.give(c, pid, profile, own)
+    ids = [pid for pid, _ in ids]
     jobqueue.tick(c, client)
     failed = c.execute(f"SELECT error FROM queue WHERE state = '{JOB.FAILED}' AND id IN (%s)" % ",".join("?" * len(ids)), ids).fetchone() if ids else None
-    return sent, ids, failed[0] if failed else None
+    return len(ids), ids, failed[0] if failed else None
 
 
 def submit(c, row, req: dict, client: comfy.Client, shelf: Shelf | None = None) -> dict:
     """Queue what a request asks for. req["attributes"]: what New task set for the attributes (Chosen)."""
     p = plan(c, row, req, client, shelf)
-    sent, ids, error = _send(c, [(row, j) for j in p["send"]], client, bool(req.get("front")), req.get("attributes"))
+    sent, ids, error = _send(c, [(row, p["send"])], client, bool(req.get("front")), req.get("attributes"))
     return {"sent": sent, "skipped_existing": len(p["exist"]), "skipped_queued": len(p["queued"]),
             "not_sent": len(p["send"]) - sent, "prompt_ids": ids, "error": error}
 
@@ -646,9 +651,8 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
 
 def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     p = plan_many(c, req, client, shelf)
-    jobs = [(row, j) for row, pl in p["plans"] for j in pl["send"]]
-    sent, pids, error = _send(c, jobs, client, bool(req.get("front")), req.get("attributes"))
-    return {"sent": sent, "skipped_existing": p["exist"], "skipped_queued": p["queued"], "not_sent": len(jobs) - sent,
+    sent, pids, error = _send(c, [(row, pl["send"]) for row, pl in p["plans"]], client, bool(req.get("front")), req.get("attributes"))
+    return {"sent": sent, "skipped_existing": p["exist"], "skipped_queued": p["queued"], "not_sent": p["send"] - sent,
             "prompt_ids": pids, "error": error, "failed": p["failed"], "reasons": p["reasons"]}
 
 

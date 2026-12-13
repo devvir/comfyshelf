@@ -545,3 +545,45 @@ def test_a_collection_nothing_uses_can_be_deleted(env):
     assert labels.forget(c, 0, ["soon/empty"]) == ["soon/empty"] and labels.prompt_collection(c, 0, h) is None
     assert labels.forget_prompts(c, 0, [h]) == 1  # nothing left of it: the prompt and its tags go
     assert not c.execute("SELECT 1 FROM attribute_values WHERE kind = 'prompt' AND target = ?", (h,)).fetchone()
+
+
+def test_queueing_many_jobs_does_not_wait_on_the_ticking_queue(tmp_path, monkeypatch):
+    """A New task of hundreds of jobs is one change to the queue. It used to write to the database, then wait for
+    the queue's lock, while a tick held that lock and waited to write: each stuck on the other for half a minute."""
+    import threading
+    import time as _time
+    from tests import test_web as T
+    from tests.samples import make_demo
+    from tests.fake_comfy import FakeComfy
+    from fastapi.testclient import TestClient
+    from app import comfy, context, jobqueue, db
+    import app.web as web
+    make_demo(T.TMP / "images")
+    fc = FakeComfy(T.TMP / "images" / ".staging")
+    fc.paused = True
+    srv = fc.serve()
+    monkeypatch.setattr(context, "comfy_client", comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}"))
+    stop = threading.Event()
+
+    def ticking():  # the queue's worker, as fast as it can
+        while not stop.is_set():
+            db.owned(lambda: jobqueue.tick(db.connect(), context.comfy_client))()
+    try:
+        with TestClient(web.app) as c:
+            c.post("/api/jobs/scan")
+            T._wait(c)
+            ids = [i["id"] for i in c.get("/api/images", params={"limit": 500, "meta": "with"}).json()["items"]][:12]
+            t = threading.Thread(target=ticking, daemon=True)
+            t.start()
+            began = _time.time()
+            r = c.post("/api/gen/submit", json={"image_ids": ids, "seed_mode": "list", "seed_spec": "77001-77020", "settings": {"steps": 9}}).json()
+            took = _time.time() - began
+            stop.set()
+            t.join(5)
+            assert r["sent"] >= 100 and took < 15, (r["sent"], took)  # (images that would make the same job count once)
+            queued = c.post("/api/gen/plan", json={"image_ids": ids, "seed_mode": "list", "seed_spec": "77001-77020", "settings": {"steps": 9}}).json()
+            assert queued["send"] == 0 and queued["queued"] == r["sent"]
+            c.post("/api/queue/clear")
+    finally:
+        stop.set()
+        srv.shutdown()

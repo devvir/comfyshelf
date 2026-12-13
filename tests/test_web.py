@@ -262,6 +262,10 @@ def _batch(c, fc):
     n = len(fc.received)
     r = c.post("/api/gen/submit", json=body).json()
     assert r["sent"] == 6 and len(fc.received) <= n + 1  # queued here; the engine is handed one at a time
+    # each job's image-to-be carries the job's signature (kept from when it was sent): the same as its graph's
+    from app import workflow as _wf
+    rows = db.connect().execute("SELECT gen_sig, graph_json FROM images WHERE sha256 IN (%s)" % ",".join("?" * 6), ["job-" + p for p in r["prompt_ids"]]).fetchall()
+    assert rows and all(x["gen_sig"] == _wf.signature(json.loads(x["graph_json"])) for x in rows)
     graphs = [json.loads(g[0]) for g in db.connect().execute("SELECT graph FROM queue WHERE id IN (%s)" % ",".join("?" * 6), r["prompt_ids"])]
     steps = {x["inputs"]["steps"] for g in graphs for x in g.values() if x["class_type"].startswith("KSampler") and "steps" in x["inputs"]}
     assert len(graphs) == 6 and steps == {5}, [{k: v["class_type"] for k, v in g.items()} for g in graphs][:1]  # set for all

@@ -41,7 +41,7 @@ def _insert(c: sqlite3.Connection, row) -> int:
     vals = db.meta_values(meta)
     vals.update(sha256=sha, size=0, mtime_ns=0, path=f"job:{row['id']}", missing=QUEUED, width=int(w) if w.isdigit() else None,
                 height=int(hgt) if hgt.isdigit() else None, made_at=row["created_at"] or now, first_seen=now, last_seen=now, parse_error=None,
-                graph_json=row["graph"], gen_sig=workflow.signature(graph), profile=row["profile"])
+                graph_json=row["graph"], gen_sig=row["sig"] or workflow.signature(graph), profile=row["profile"])
     cur = c.execute(f"INSERT INTO images({','.join(vals)}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
     db.remember_prompt(c, meta, row["profile"])
     creation.computed(c, sha, vals.get("prompt_hash"), row["profile"], {**vals, "meta": meta})
@@ -53,7 +53,8 @@ def sync(c: sqlite3.Connection) -> bool:
     ago, its file on its way), none for anything else. True when something changed."""
     from . import events
     added: dict[int, list[int]] = {}
-    for row in c.execute(f"""SELECT q.* FROM queue q WHERE q.state IN {sql_in(ACTIVE)}
+    # (sig: the job's signature as it was sent, where New task or Enhance sent it: not worked out a second time)
+    for row in c.execute(f"""SELECT q.*, (SELECT s.gen_sig FROM submissions s WHERE s.prompt_id = q.id LIMIT 1) AS sig FROM queue q WHERE q.state IN {sql_in(ACTIVE)}
                              AND NOT EXISTS (SELECT 1 FROM images i WHERE i.sha256 = '{PREFIX}' || q.id)""").fetchall():
         added.setdefault(row["profile"], []).append(_insert(c, row))
     # an image being generated dates from when its job started: by date it is the newest, ahead of what finished

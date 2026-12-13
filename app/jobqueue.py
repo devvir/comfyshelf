@@ -9,6 +9,7 @@ States: waiting (in line), running (handed to the engine), done, failed, cancell
 for the Queue tab's list of what ran; the oldest are trimmed."""
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import threading
@@ -87,6 +88,32 @@ def image_of(c, row, graph: dict | None = None) -> int | None:
     return r[0] if r else None
 
 
+_many = threading.local()  # .jobs: inside batch(), the jobs added so far (profile, id): said once, at its end
+
+
+@contextlib.contextmanager
+def batch(c):
+    """Many jobs queued as one change (a New task of hundreds): one write to the database and one word to the pages,
+    in place of one each. Everything the caller writes for the jobs belongs inside, too: the queue's lock is taken
+    first and held throughout. A thread that wrote first and asked for the lock after would wait for a tick that
+    holds the lock and waits to write: each stuck on the other until the database gave up, half a minute later."""
+    with _lock:
+        if getattr(_many, "jobs", None) is not None:  # inside another: that one ends it
+            yield
+            return
+        _many.jobs = []
+        try:
+            yield
+            c.commit()
+        finally:
+            jobs, _many.jobs = _many.jobs, None
+        by: dict[int, list[str]] = {}
+        for profile, pid in jobs:
+            by.setdefault(profile, []).append(pid)
+    for profile, ids in by.items():
+        events.emit("job.queued", profile, ids=ids)
+
+
 def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None, front: bool = False, source: str = "ComfyShelf",
         after: str | None = None, also: Callable[[str], None] | None = None) -> str:
     """Queue a job: at the end, or at the front (ahead of every waiting job; not the running one), or right after
@@ -113,12 +140,17 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
         ex["extra_pnginfo"] = {"workflow": workflow}
     profile, user = (w.profile["id"], w.user["id"]) if w else (users.ROOT_PROFILE, None)
     graph = in_space(graph, w.profile["slug"] if w else users.own_slug(users.ROOT))
+    if getattr(_many, "jobs", None) is None and c.in_transaction:
+        c.commit()  # what the caller wrote for this job is kept now: nothing written is held while waiting for the lock (see batch)
     with _lock:
         c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user) VALUES (?,?,?,?,?,?,?,?,?)",
                   (pid, (_behind(c, after) if after else None) or (_top(c) if front else _bottom(c)), JOB.WAITING, json.dumps(graph), json.dumps(ex),
                    time.time(), source, profile, user))
         if also:
             also(pid)
+        if getattr(_many, "jobs", None) is not None:  # one of a batch: written and said with the rest
+            _many.jobs.append((profile, pid))
+            return pid
         c.commit()
     events.emit("job.queued", profile, ids=[pid])
     return pid
