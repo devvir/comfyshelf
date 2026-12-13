@@ -732,6 +732,7 @@ test('Ctrl+F goes to the open tab\'s own search; Tools has one that narrows the 
   await page.keyboard.press('Control+f');
   await expect(page.getByPlaceholder('Search prompt, path or #hash')).toBeFocused();
   await page.getByRole('tab', { name: /^Queue/ }).click();
+  await expect(page.getByPlaceholder('Filter: text, seed or #hash')).toBeVisible();  // the tab is there before the key is pressed
   await page.locator('body').click({ position: { x: 5, y: 300 } });
   await page.keyboard.press('Control+f');
   await expect(page.getByPlaceholder('Filter: text, seed or #hash')).toBeFocused();
