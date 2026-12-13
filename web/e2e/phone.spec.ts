@@ -80,14 +80,16 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   await expect.poll(shown).toBe(first);
   // zoomed in: a finger pans the picture; pulled on past its edge, the next image comes, whole
   await panel.getByRole('button', { name: 'Zoom in' }).click();
-  await expect(panel.getByText('1.5×')).toBeVisible();
+  await panel.getByRole('button', { name: 'Zoom in' }).click();  // wider than the screen: room to pan
+  await expect(panel.getByText(/^2\.[23]×$/)).toBeVisible();
   const at = () => panel.locator('img[data-main]').evaluate(e => Math.round(e.getBoundingClientRect().left));
   const idOf = (src: string | null) => src?.match(/\/(\d+)\?/)?.[1], which = async () => idOf(await shown());  // zoomed in, the picture is the whole file
   const x0 = await at();
   await drag(220, 200, 190, 205);
-  expect(await at()).toBe(x0 - 30);  // moved with the finger
+  expect(await at()).toBe(x0 - 30);  // moved with the finger, and stays there
+  await expect(panel.locator('[data-slide]')).toHaveCount(0);
   expect(await which()).toBe(idOf(first));
-  await expect(panel.getByText('1.5×')).toBeVisible();
+  await expect(panel.getByText(/^2\.[23]×$/)).toBeVisible();
   await drag(360, 200, 20, 205);
   await expect.poll(which).not.toBe(idOf(first));
   await expect(panel.getByText('1×', { exact: true })).toBeVisible();
