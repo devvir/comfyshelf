@@ -212,7 +212,6 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
         { label: `CFG ${num(it.cfg)} · steps ${it.steps}`, run: only({ cfg: [String(it.cfg)], steps: [String(it.steps)] }) },
         { label: `Sampler ${it.sampler} | ${it.scheduler}`, run: only({ sampler: [String(it.sampler)], scheduler: [String(it.scheduler)] }) }, '-',
         { label: 'Clear all filters', run: () => setFilters({}, '') }] },
-      ...similarEntries(it.id),
       { label: 'Prompt', sub: [
         { label: 'Copy hash', run: () => copy(shortHash(it.prompt_hash), 'Hash') },
         { label: 'Copy positive prompt', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).positive || '', 'Prompt') },
@@ -222,7 +221,9 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
   const other = n === 2 && ids.includes(it.id) ? sel.find(x => x.id !== it.id)! : null;
   if (!look) E.push({ label: many ? `Inspect ${n} images...` : 'Inspect...', title: 'Look for flaws', run: () => session().set({ inspect: { it, sel } }) });
   E.push(other ? { label: 'Compare these 2', run: () => compareWith(it, other) }
-    : { label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) }, '-');
+    : { label: 'Compare with...', title: 'Choose the second image', run: () => compareWith(it) },
+    ...(it.making ? [] : similarEntries(it.id)),  // by how it looks: any image that has a picture, whatever is known of how it was made
+    '-');
   if (!look) E.push(...imageEntries(many ? sel : [it]), '-');
   E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
     ...(it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),

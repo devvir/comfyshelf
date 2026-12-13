@@ -1272,4 +1272,13 @@ test('similar images: from an image\'s menu, by a measure; the closest first, a 
   await expect(chip).toBeHidden();
   await expect.poll(() => cards.count()).toBe(all);
   await expect(page.getByRole('button', { name: 'Sort by' })).toHaveText('Generated');
+  // an image with nothing known of how it was made is compared like any other: by how it looks
+  await page.getByText('without', { exact: true }).click();
+  await expect(cards).toHaveCount(1);
+  await cards.first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Similar' }).hover();
+  await page.getByRole('menuitem', { name: 'Composition' }).click();
+  await expect(chip).toBeVisible();
+  await expect(cards).toHaveCount(1);  // itself: the others shown here are none (only images without metadata are listed)
+  await chip.getByRole('button', { name: 'Not similar' }).click();
 });
