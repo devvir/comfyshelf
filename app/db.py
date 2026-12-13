@@ -166,7 +166,13 @@ CREATE TABLE IF NOT EXISTS queue (   -- ComfyShelf's own queue (jobqueue.py): th
   engine      TEXT,                     -- the engine it was handed to (engines.py): gpu0, gpu1...
   pin         TEXT,                     -- the engine root said it runs on (Run on); NULL: any
   skips       INTEGER NOT NULL DEFAULT 0,  -- how often a job behind it was taken first (dispatch.py)
-  why         TEXT                      -- why it was taken ahead of others, as the Queue says it
+  why         TEXT,                     -- why it was taken ahead of others, as the Queue says it
+  retried     INTEGER NOT NULL DEFAULT 0  -- it ran out of memory on one card and was given to another (once)
+);
+CREATE TABLE IF NOT EXISTS needs (       -- the most memory a set of models took on a card (dispatch.py): learned from jobs that ran
+  models TEXT PRIMARY KEY,               -- the model files, sorted, one per line
+  peak   INTEGER NOT NULL,               -- bytes
+  at     REAL
 );
 CREATE INDEX IF NOT EXISTS ix_queue_state ON queue(state, position);
 CREATE INDEX IF NOT EXISTS ix_sub_sig ON submissions(gen_sig);

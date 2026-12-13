@@ -3123,6 +3123,8 @@ export interface components {
         CardEngine: {
             /** Again */
             again?: number | null;
+            /** Free */
+            free?: number | null;
             /** Id */
             id: string;
             /** Job */
@@ -3136,6 +3138,8 @@ export interface components {
             models?: string[];
             /** State */
             state: string;
+            /** Total */
+            total?: number | null;
             /** Why */
             why?: string | null;
         };

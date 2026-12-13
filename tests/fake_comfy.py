@@ -83,6 +83,8 @@ class FakeComfy:
         self.lock = threading.Lock()
         self.counter = 0
         self.interrupted: set[str] = set()
+        self.state: dict | None = None  # /comfyshelf/state's answer (the card's memory, what is loaded)
+        self.fails: str = ""  # every job fails with this error ("Allocation on device failed: out of memory")
         self.client_of: dict[str, str] = {}   # prompt_id -> client_id it was queued with
         self.sockets: dict[str, object] = {}  # client_id -> websocket connection
         threading.Thread(target=self._work, daemon=True).start()
@@ -130,6 +132,14 @@ class FakeComfy:
                                          "status": {"status_str": "error", "completed": False, "messages": [
                                              ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
                                              ["execution_interrupted", {"prompt_id": pid, "timestamp": int(time.time() * 1000)}]]}}
+                    self.running = None
+                continue
+            if self.fails:  # the engine could not do it (a test says with what): the job ends in the history with that error
+                with self.lock:
+                    self.history[pid] = {"prompt": [0, pid, graph, self.extra_of.get(pid, {}), []], "outputs": {},
+                                         "status": {"status_str": "error", "completed": False, "messages": [
+                                             ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
+                                             ["execution_error", {"prompt_id": pid, "exception_message": self.fails}]]}}
                     self.running = None
                 continue
             checks = {k: n for k, n in graph.items() if n.get("class_type") in ("ShelfAsk", "ShelfCount", "ShelfHADM")}
@@ -215,6 +225,8 @@ class FakeComfy:
                     return self._json(200, {"some-pack": ["example"]})
                 if p == "/internal/logs":
                     return self._json(200, "2026-12-04 Starting server\n")
+                if p == "/comfyshelf/state":  # ComfyShelf's part of the engine: what it holds (None: an engine without it)
+                    return self._json(200, fake.state) if fake.state is not None else self._json(404, {})
                 if p == "/system_stats":
                     return self._json(200, {"system": {"comfyui_version": "0.47.2", "os": "posix", "python_version": "3.12"}, "devices": fake.devices})
                 if p == "/userdata":  # ComfyUI's user folder: names under a folder

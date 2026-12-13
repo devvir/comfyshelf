@@ -386,6 +386,75 @@ def _holds(c, eng: engines.Engine) -> frozenset[str]:
     return eng.models
 
 
+MODEL_FOLDERS = ("checkpoints", "diffusion_models", "unet", "vae", "text_encoders", "clip")
+_sizes: dict[str, int | None] = {}
+
+
+def _size(models_dir, name: str) -> int | None:
+    """A model file's size in bytes (None: not found here, as with an engine on another machine)."""
+    if not models_dir:
+        return None
+    if name not in _sizes:
+        found = next((p for p in (models_dir / f / name for f in MODEL_FOLDERS) if p.is_file()), None)
+        _sizes[name] = found.stat().st_size if found else None
+    return _sizes[name]
+
+
+def _key(models: frozenset[str]) -> str:
+    return "\n".join(sorted(models))
+
+
+def _need(c, pid: str, models_dir) -> int | None:
+    """The card memory a job takes: the most its models were seen to take (needs), else their files' sizes; None
+    when neither is known."""
+    models = _models(c, pid)
+    if not models:
+        return None
+    r = c.execute("SELECT peak FROM needs WHERE models = ?", (_key(models),)).fetchone()
+    if r:
+        return r["peak"]
+    sizes = [_size(models_dir, m) for m in models]
+    return sum(sizes) if all(s is not None for s in sizes) else None
+
+
+def _learn(c, eng: engines.Engine, pid: str) -> None:
+    """A job ended well: the most memory it took on the card (the engine counts it per job), kept for its models."""
+    s = eng.client.state(fresh=True) if eng.room is not None else None  # only an engine that says what it holds is asked
+    peak, models = ((s or {}).get("card") or {}).get("peak"), _models(c, pid)
+    if peak and models:
+        c.execute("INSERT INTO needs (models, peak, at) VALUES (?,?,?) ON CONFLICT(models) DO UPDATE SET peak = MAX(peak, excluded.peak), at = excluded.at",
+                  (_key(models), int(peak), time.time()))
+
+
+def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
+    """A job ran out of memory on this card: once, it goes back first in line for the card with the most room, if
+    that is more room than this card has. True when it did (it has not failed yet)."""
+    if c.execute("SELECT retried FROM queue WHERE id = ?", (run["id"],)).fetchone()[0]:
+        return False
+    for e in all_:
+        if not e.silent_since:
+            engines.look(e, fresh=True)  # as the cards are now, the failed job's memory given back
+    better = max((e for e in all_ if e is not eng and e.room is not None and not e.aside), key=lambda e: e.room, default=None)
+    if better is None or eng.room is None or better.room <= eng.room:
+        return False
+    c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL, why=NULL, pin=?, retried=1 WHERE id=?",
+              (_top(c), better.id, run["id"]))
+    c.commit()
+    return True
+
+
+def _ram_free() -> int | None:
+    """The machine's memory that can still be taken, in bytes (Linux says; elsewhere not known)."""
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return None
+
+
 def _running_on(c, eng: engines.Engine, all_: engines.Engines) -> dict | None:
     return next((r for r in running_jobs(c) if all_.of(r) is eng), None)
 
@@ -420,8 +489,12 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
             if ended:
                 if ended[0] == JOB.DONE:
                     eng.fine()
+                    _learn(c, eng, run["id"])
                 elif ended[0] == JOB.FAILED and engines.its_own(ended[1]):
                     eng.fault(ended[1] or "", alone)
+                    eng.models = frozenset()  # what it held is gone with the failure, or in doubt
+                    if _again(c, run, eng, all_):  # given to a card with more room, once
+                        return
                 _finish(c, run["id"], *ended)
                 c.commit()
             elif not queued:  # the engine forgot it: restarted. Back first in line, for any engine
@@ -433,13 +506,25 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
                 return
     if eng.aside:
         return  # it kept failing jobs: left alone for a while (engines.py)
+    if not alone and count_waiting(c) and not paused(c):
+        for e in all_:  # each card as it is now (asked without the queue's lock, at most once a second each)
+            if not e.silent_since:
+                engines.look(e)
     with _lock:
         if paused(c):
             return
         policy = _policy()
         rows = c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}' ORDER BY position, created_at LIMIT ?", (policy.window,)).fetchall()
-        line = [dispatch.Job(r["id"], r["engine"], _models(c, r["id"]) if policy.affinity and not alone else frozenset(), r["pin"], r["skips"]) for r in rows]
-        took = dispatch.pick(line, eng.id, _holds(c, eng), {e.id: _holds(c, e) for e in all_ if e is not eng}, policy)
+        if alone:  # one engine: the line's order, as ever
+            line = [dispatch.Job(r["id"], r["engine"], pin=r["pin"]) for r in rows]
+            took = dispatch.pick(line, eng.id, policy=policy)
+        else:
+            where = eng.client.models_dir
+            line = [dispatch.Job(r["id"], r["engine"], _models(c, r["id"]), r["pin"], r["skips"], _need(c, r["id"], where)) for r in rows]
+            at_work = {all_.of(r).id for r in running_jobs(c)}
+            others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in at_work) for e in all_ if e is not eng}
+            sizes = {m: _size(where, m) or 0 for j in line for m in j.models}
+            took = dispatch.pick(line, eng.id, _holds(c, eng), others, policy, eng.room, _ram_free(), sizes)
         nxt = took and c.execute(f"SELECT * FROM queue WHERE id = ? AND state = '{JOB.WAITING}'", (took.job.id,)).fetchone()
         nxt = dict(nxt) if nxt else None
     if not nxt:
@@ -487,7 +572,7 @@ def _started(c, nxt, eng: engines.Engine) -> bool:
     """The job handed to the engine is running; False when it is no longer waiting (cancelled meanwhile)."""
     with _lock:
         n = c.execute(f"UPDATE queue SET state = '{JOB.RUNNING}', started_at=?, engine=?, why=? WHERE id=? AND state = '{JOB.WAITING}'",
-                      (time.time(), eng.id, nxt.get("why") or None, nxt["id"])).rowcount
+                      (time.time(), eng.id, (dispatch.RETRIED if nxt.get("retried") else nxt.get("why")) or None, nxt["id"])).rowcount
         c.commit()
     if n:
         events.emit("job.started", nxt["profile"], id=nxt["id"])

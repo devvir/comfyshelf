@@ -1255,6 +1255,17 @@
       ],
       "title": "Again"
      },
+     "free": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Free"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -1285,6 +1296,17 @@
      "state": {
       "title": "State",
       "type": "string"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
      },
      "why": {
       "anyOf": [

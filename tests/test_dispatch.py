@@ -1,5 +1,5 @@
 """dispatch.pick: which waiting job a free engine takes. Every rule, without an engine."""
-from app.dispatch import FRESH_MODEL, PINNED, SAME_MODEL, WAITED, Job, Policy, models_of, pick
+from app.dispatch import FITS, FRESH_MODEL, PINNED, SAME_MODEL, WAITED, Card, Job, Policy, models_of, pick
 
 A, B = frozenset({"a.safetensors"}), frozenset({"b.safetensors"})
 
@@ -67,3 +67,31 @@ def test_the_models_a_job_loads():
          "4": {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": "t5.safetensors", "clip_name2": "", "type": "flux"}}, "5": "odd"}
     assert models_of(g) == {"SDXL/a.safetensors", "v.safetensors", "t5.safetensors"}  # LoRAs are not what an engine is matched on
     assert models_of({}) == frozenset()
+
+
+GB = 2**30
+
+
+def test_a_job_too_big_for_this_card_is_left_for_a_card_it_fits():
+    big, small = Job("big", models=A, need=20 * GB), Job("small", models=B, need=6 * GB)
+    p = pick([big, small], "gpu0", room=12 * GB, others={"gpu1": Card(room=30 * GB)})
+    assert p.job.id == "small" and p.why == FITS and p.passed == ()  # not passed over by choice: it could not take it
+    assert pick([big, small], "gpu1", room=30 * GB, others={"gpu0": Card(room=12 * GB)}).job.id == "big"
+    assert pick([big], "gpu0", room=12 * GB, others={"gpu1": Card(room=30 * GB)}) is None  # it waits rather than choke on it
+    assert pick([big, small], "gpu0", room=12 * GB, others={"gpu1": Card(room=16 * GB)}).job.id == "big"  # fits no card: it runs where a card is free
+    assert pick([big, small], "gpu0", room=None, others={"gpu1": Card(room=30 * GB)}).job.id == "big"  # this card's room not known: in order
+    assert pick([Job("x", models=A), small], "gpu0", room=1 * GB, others={"gpu1": Card(room=30 * GB)}).job.id == "x"  # a job's need not known: in order
+    pinned = Job("p", models=A, need=20 * GB, pin="gpu0")
+    assert pick([pinned], "gpu0", room=12 * GB, others={"gpu1": Card(room=30 * GB)}).why == PINNED  # root said this card: root knows better
+
+
+def test_a_second_engine_does_not_load_a_model_the_machines_memory_has_no_room_for():
+    sizes = {"a.safetensors": 24 * GB, "b.safetensors": 6 * GB}
+    line_ = [Job("a", models=A), Job("b", models=B)]
+    busy, idle = {"gpu0": Card(holds=A, busy=True)}, {"gpu0": Card(holds=A)}
+    assert pick(line_, "gpu1", others=busy, ram_free=10 * GB, sizes=sizes).job.id == "b"  # the other copy of a would not fit beside the first
+    assert pick(line_[:1], "gpu1", others=busy, ram_free=10 * GB, sizes=sizes) is None  # it waits for the other engine
+    assert pick(line_, "gpu1", others=idle, ram_free=10 * GB, sizes=sizes).job.id == "b"  # (the other holds a: left to it, as ever)
+    assert pick(line_[:1], "gpu1", others=idle, ram_free=10 * GB, sizes=sizes).job.id == "a"  # nothing else runs: it is not kept waiting for ever
+    assert pick(line_, "gpu1", holds=A, others=busy, ram_free=1 * GB, sizes=sizes).job.id == "a"  # what it holds already costs nothing more
+    assert pick(line_, "gpu1", others=busy, ram_free=None, sizes=sizes).job.id == "b"  # memory not known: the other rules alone

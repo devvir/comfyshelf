@@ -12,3 +12,5 @@ class CardEngine(Out):
     why: str | None = None   # set aside: what it failed on
     again: float | None = None  # set aside: when it is tried again
     models: list[str] = []   # the model files it has loaded
+    free: int | None = None    # bytes free on the card (None: the engine does not say)
+    total: int | None = None   # the card's memory in bytes

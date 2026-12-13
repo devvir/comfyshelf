@@ -64,3 +64,50 @@ def test_the_engine_tells_comfyshelf_about_every_task(monkeypatch):
     ps.send_sync("executing", {"node": "5"}, "comfyshelf-1a2b")  # ComfyShelf's own
     assert sent == [("progress", {"value": 3}, "page-77"), ("progress", {"value": 3}, "comfyshelf-1a2b"),
                     ("status", {"q": 1}, None), ("executing", {"node": "5"}, "comfyshelf-1a2b")]
+
+
+def test_the_engine_says_what_it_holds(monkeypatch):
+    """engine/comfyshelf_live/state.py: the models loaded, the card's memory as its runtime reports it for the whole
+    card, and a job's peak. A figure the runtime does not give is left out, not guessed."""
+    import importlib.util
+    import sys
+    import types
+
+    class Dev:
+        type = "xpu"
+
+    class Patcher:
+        model = types.SimpleNamespace(model=type("SDXL", (), {})())
+
+        def model_memory(self):
+            return 5 * 2**30
+
+        def model_loaded_memory(self):
+            return 4 * 2**30
+
+    class Broken:  # a release that names things otherwise
+        pass
+
+    resets = []
+    xpu = types.SimpleNamespace(mem_get_info=lambda d: (20 * 2**30, 32 * 2**30), max_memory_allocated=lambda d: 9 * 2**30,
+                                reset_peak_memory_stats=lambda d: resets.append(d))
+    mm = types.SimpleNamespace(current_loaded_models=[Patcher(), Broken()], get_torch_device=lambda: Dev(),
+                               get_free_memory=lambda d: 27 * 2**30, get_total_memory=lambda d: 32 * 2**30)
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(xpu=xpu))
+    monkeypatch.setitem(sys.modules, "comfy", types.SimpleNamespace(model_management=mm))
+    monkeypatch.setitem(sys.modules, "comfy.model_management", mm)
+    spec = importlib.util.spec_from_file_location("state", ROOT / "engine/comfyshelf_live/state.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    got = m.read()
+    assert got["card"] == {"kind": "xpu", "total": 32 * 2**30, "free": 20 * 2**30, "peak": 9 * 2**30, "card_wide": True}
+    assert got["loaded"] == [{"name": "SDXL", "size": 5 * 2**30, "on_card": 4 * 2**30}, {"name": None, "size": None, "on_card": None}]
+    m.new_job()
+    assert len(resets) == 1
+    # a runtime with no figure for the whole card: ComfyUI's own (its use only), and said so
+    del xpu.mem_get_info
+    card = m.read()["card"]
+    assert card["free"] == 27 * 2**30 and card["card_wide"] is False
+    # the CPU: no card
+    Dev.type = "cpu"
+    assert m.read()["card"] == {"kind": "cpu", "total": None, "free": None, "peak": None, "card_wide": False}

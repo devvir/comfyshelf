@@ -827,3 +827,78 @@ def test_run_on_keeps_a_job_for_one_engine(two, monkeypatch):
     assert jobqueue.waiting_ids(c) == [b]  # the other pinned job waits for its card, though gpu0 would be free sooner
     assert jobqueue.pin(c, [b], None) == {"pinned": 1} and jobqueue.pin(c, [a], "gpu0") == {"pinned": 0}  # any card again; a running job is where it is
     jobqueue.stop(c, all_)
+
+
+GB = 2**30
+
+
+def card(free, loaded=(), peak=None, total=32):
+    """What an engine says it holds (engine/comfyshelf_live/state.py), in GB."""
+    return {"card": {"kind": "xpu", "total": total * GB, "free": free * GB, "peak": peak * GB if peak else None, "card_wide": True},
+            "loaded": [{"name": "SDXL", "size": s * GB, "on_card": s * GB} for s in loaded]}
+
+
+def test_cards_are_chosen_by_the_room_they_have_now(two, monkeypatch):
+    """Another program holds most of one card: the big job goes to the other card, the small one runs here meanwhile.
+    What a job really took is learned when it ends, and a card that let its models go is known to hold nothing."""
+    c, fcs, all_ = two
+    monkeypatch.setattr(engines, "machine", all_)
+    monkeypatch.setattr(jobqueue, "_ram_free", lambda: None)
+    fcs[0].state, fcs[1].state = card(free=8), card(free=30)
+    for fc in fcs:
+        fc.run_seconds = 0.2
+    big, small = "SDXL/big.safetensors", "SDXL/small.safetensors"
+    c.execute("INSERT INTO needs (models, peak, at) VALUES (?,?,0), (?,?,0)", (big, 20 * GB, small, 6 * GB))
+    c.commit()
+    a, b = jobqueue.add(c, graph(1, model=big)), jobqueue.add(c, graph(2, model=small))
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    runs = {r["engine"]: r for r in jobqueue.running_jobs(c)}
+    assert runs["gpu0"]["id"] == b and runs["gpu0"]["why"] == "Fits this card" and runs["gpu1"]["id"] == a
+    for fc in fcs:  # what each took at most, as the engine counted it
+        fc.state = card(free=8 if fc is fcs[0] else 8, loaded=[5] if fc is fcs[0] else [22], peak=7 if fc is fcs[0] else 23)
+    wait_done(c, all_, 2)
+    assert dict(c.execute("SELECT models, peak FROM needs").fetchall()) == {big: 23 * GB, small: 7 * GB}  # more than was thought: kept
+    assert all_.all[1].room == 30 * GB and all_.all[1].models == {big}  # what is free, and what it holds itself
+    fcs[1].state = card(free=30)  # root freed its memory: it holds nothing now
+    for e in all_:
+        e.client._state = None  # (asked again now, not within the second an answer is kept)
+    jobqueue.add(c, graph(3, model=small))
+    jobqueue.tick(c, all_)
+    assert all_.all[1].models in (frozenset(), {small})  # no longer thought to hold the big model
+    jobqueue.stop(c, all_)
+
+
+def test_a_job_out_of_memory_on_one_card_is_given_once_to_a_card_with_more_room(two, monkeypatch):
+    c, fcs, all_ = two
+    monkeypatch.setattr(engines, "machine", all_)
+    monkeypatch.setattr(jobqueue, "_ram_free", lambda: None)
+    fcs[0].state, fcs[1].state = card(free=30), card(free=10)  # the job goes to gpu1 only because gpu0 is set busy below
+    fcs[1].fails = "Allocation on device failed: out of memory"
+    for fc in fcs:
+        fc.run_seconds = 0.2
+    busy = jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    assert on(c, busy) == "gpu0"
+    job = jobqueue.add(c, graph(2))
+    jobqueue.tick(c, all_)
+    assert on(c, job) == "gpu1"
+    t0 = time.time()
+    while c.execute("SELECT retried FROM queue WHERE id = ?", (job,)).fetchone()[0] == 0:
+        assert time.time() - t0 < 5, "not given to the other card"
+        jobqueue.tick(c, all_)
+        time.sleep(0.02)
+    r = c.execute("SELECT state, pin, error FROM queue WHERE id = ?", (job,)).fetchone()
+    assert r["state"] in ("waiting", "running") and r["pin"] == "gpu0" and r["error"] is None  # not failed: waiting for the card with room
+    wait_done(c, all_, 2)
+    r = c.execute("SELECT state, engine, why FROM queue WHERE id = ?", (job,)).fetchone()
+    assert (r["state"], r["engine"], r["why"]) == ("done", "gpu0", "Out of memory on another card")
+    # a second time it fails for good: once is enough
+    fcs[0].fails = fcs[1].fails
+    fcs[0].state, fcs[1].state = card(free=10), card(free=30)
+    again = jobqueue.add(c, graph(3))
+    c.execute("UPDATE queue SET retried = 1 WHERE id = ?", (again,))
+    c.commit()
+    wait_done(c, all_, 3)
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (again,)).fetchone()[0] == "failed"

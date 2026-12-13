@@ -45,6 +45,10 @@ class Engine:
     silent_since: float = 0.0     # 0: answering
     why: str = ""                 # why it is set aside, in a sentence
     models: frozenset[str] | None = None  # the models it has loaded (those of the last job it took); None: not known yet
+    room: int | None = None       # bytes a job can have on its card now (free, plus what the engine holds); None: not known
+    free: int | None = None       # bytes free on its card now
+    total: int | None = None      # the card's memory
+    peak: int | None = None       # the most the job it last ran took
 
     @property
     def aside(self) -> bool:
@@ -68,6 +72,21 @@ class Engine:
         self.failed += 1
         if self.failed >= fails and not alone:
             self.aside_until, self.failed, self.why = time.time() + seconds, 0, why
+
+
+def look(eng: Engine, fresh: bool = False) -> None:
+    """What the engine says it holds now (comfy.Client.state, asked at most once a second): its card's room, and
+    that it holds nothing when it has let its models go (root freed its memory, another program needed the card)."""
+    s = eng.client.state(fresh)
+    if not s:
+        eng.room = eng.free = eng.peak = eng.total = None
+        return
+    card, loaded = s.get("card") or {}, s.get("loaded") or []
+    held = sum(m.get("on_card") or 0 for m in loaded)
+    eng.free, eng.peak, eng.total = card.get("free"), card.get("peak"), card.get("total")
+    eng.room = eng.free + held if eng.free is not None else None
+    if not loaded:
+        eng.models = frozenset()
 
 
 def its_own(error: str | None) -> bool:

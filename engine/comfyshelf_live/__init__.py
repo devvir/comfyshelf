@@ -75,3 +75,11 @@ try:
         print("comfyshelf_live: on the CPU, models keep the precision their files store (CPU_PRECISION=full turns this off)")
 except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: models load as ComfyUI chooses
     print(f"comfyshelf_live: models load at ComfyUI's precision ({e})")
+
+
+try:
+    from .state import serve
+    if getattr(server.PromptServer, "instance", None) is not None:
+        serve(server.PromptServer.instance)
+except Exception as e:  # noqa: BLE001 - a ComfyUI release that names these otherwise: the queue chooses without it
+    print(f"comfyshelf_live: the engine does not report what it holds ({e})")

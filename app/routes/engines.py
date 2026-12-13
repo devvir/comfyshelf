@@ -18,10 +18,14 @@ def get_engines():
         return []
     c = db.connect()
     runs = jobqueue.running_jobs(c)
+    if len(all_) > 1:
+        for e in all_:
+            if not e.silent_since:
+                engines.look(e)  # as the cards are now (asked at most once a second each)
     out = []
     for e in all_:
         job = next((r["id"] for r in runs if all_.of(r) is e), None)
         state = "aside" if e.aside else "silent" if e.silent_since else "running" if job else "idle"
         out.append({"id": e.id, "label": e.label or e.id, "state": state, "job": job, "why": e.why if e.aside else None,
-                    "again": e.aside_until if e.aside else None, "models": sorted(e.models or ())})
+                    "again": e.aside_until if e.aside else None, "models": sorted(e.models or ()), "free": e.free, "total": e.total})
     return out

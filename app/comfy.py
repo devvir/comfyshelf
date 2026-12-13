@@ -263,6 +263,20 @@ class Client:
         q = self.get("/queue") or {}
         return q.get("queue_running", []), q.get("queue_pending", [])
 
+    def state(self, fresh: bool = False) -> dict | None:
+        """What the engine holds (engine/comfyshelf_live/state.py): the models loaded, the card's memory, the last
+        job's peak. Asked at most once a second, unless fresh (a job just ended: its peak is read now).
+        None: an engine without ComfyShelf's part, or one not answering."""
+        hit = getattr(self, "_state", None)
+        if hit and not fresh and time.time() - hit[0] < 1:
+            return hit[1]
+        try:
+            v = self._req("GET", "/comfyshelf/state")
+        except ComfyError:
+            v = None
+        self._state = (time.time(), v if isinstance(v, dict) and isinstance(v.get("card"), dict) else None)
+        return self._state[1]
+
     def forget(self) -> None:
         """After changing the queue: read it again."""
         for k in [k for k in self._cache if k != "qm" and not k.startswith("/object_info")]:

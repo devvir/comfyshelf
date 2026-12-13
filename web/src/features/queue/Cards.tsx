@@ -18,6 +18,7 @@ export const useCards = (root: boolean) => useQuery({ queryKey: KEY, queryFn: re
 const cardsNow = () => { const all = queryClient.getQueryData<Card[]>(KEY) ?? []; return all.length > 1 ? all : []; };
 
 const STATE: Record<string, string> = { running: 'Running', idle: 'Idle', aside: 'Set aside', silent: 'Not answering' };
+const gb = (bytes: number) => (bytes / 2 ** 30).toFixed(bytes < 10 * 2 ** 30 ? 1 : 0);
 const short = (file: string) => file.split('/').pop()!.replace(/\.(safetensors|ckpt|gguf|pt)$/, '');
 
 /** Each card and what it is doing. */
@@ -26,7 +27,7 @@ export function CardStrip({ cards }: { cards: Card[] }) {
   return <Group gap="lg" className={s.cards} role="list" aria-label="Cards">
     {cards.map(c => <span key={c.id} role="listitem" data-card-state={c.state}
       title={c.state === 'aside' ? c.why || undefined : c.models?.length ? `Loaded: ${c.models.map(short).join(', ')}` : undefined}>
-      <Tag>{c.label}</Tag> <Text span size="sm" c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{STATE[c.state] ?? c.state}</Text>
+      <Tag>{c.label}</Tag> <Text span size="sm" c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{STATE[c.state] ?? c.state}{c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}</Text>
     </span>)}
   </Group>;
 }

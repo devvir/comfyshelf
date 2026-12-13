@@ -12,6 +12,8 @@ SAME_MODEL = "Same model"
 FRESH_MODEL = "Model on no other card"
 WAITED = "Waited long"
 PINNED = "Run on this card"
+FITS = "Fits this card"
+RETRIED = "Out of memory on another card"
 
 # the inputs of loader nodes that name a model file. LoRAs are left out: small, and quick to change
 MODEL_INPUTS = ("ckpt_name", "unet_name", "vae_name", "clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4")
@@ -34,6 +36,7 @@ class Job:
     models: frozenset[str] = frozenset()
     pin: str | None = None             # the engine root said it runs on ("Run on"): no other takes it
     skips: int = 0                     # how often a job behind it was taken first
+    need: int | None = None            # bytes of a card's memory it takes (learned, else its files' sizes); None: not known
 
 
 @dataclass(frozen=True)
@@ -50,24 +53,49 @@ class Picked:
     passed: tuple[str, ...] = ()     # the jobs ahead of it that this engine could have taken instead
 
 
-def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), others: dict[str, frozenset[str]] | None = None,
-         policy: Policy = Policy()) -> Picked | None:
-    """The job this engine takes, from the line's first `window` jobs. holds: the models it has loaded; others: what
-    each other engine has loaded. In order:
+@dataclass(frozen=True)
+class Card:
+    """An engine's card as it is now. room: the bytes a job can have there (what is free, plus what the engine itself
+    holds and can let go); None: not known."""
+    holds: frozenset[str] = frozenset()
+    room: int | None = None
+    busy: bool = False
+
+
+def _fits(j: Job, card: Card) -> bool:
+    return j.need is None or card.room is None or j.need <= card.room
+
+
+def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), others: dict[str, frozenset[str] | Card] | None = None,
+         policy: Policy = Policy(), room: int | None = None, ram_free: int | None = None, sizes: dict[str, int] | None = None) -> Picked | None:
+    """The job this engine takes, from the line's first `window` jobs. holds: the models it has loaded; room: the
+    bytes a job can have on its card; others: each other engine's card (or just what it has loaded). In order:
 
     1. Only jobs this engine may take: not held for another engine, not pinned to another.
-    2. A job passed over max_skips times is taken, the first such.
-    3. With models loaded: the first job that loads exactly what it holds.
-    4. With nothing loaded: the first job whose models no other engine holds (that engine will want it).
-    5. Otherwise the first in line."""
-    mine = [j for j in waiting[:policy.window] if j.engine in (None, engine) and j.pin in (None, engine)]
+    2. Not a job too big for this card that fits another engine's card. A job that fits no card runs on whichever
+       card is free (ComfyUI makes do with the machine's memory: slower, but it runs).
+    3. While another engine is at work: not a job whose models, as far as this engine must load them, the machine's
+       free memory (ram_free) has no room for. Each engine keeps its own copy of a model in the machine's memory.
+    4. A job passed over max_skips times is taken, the first such.
+    5. With models loaded: the first job that loads only what it holds.
+    6. With nothing loaded: the first job whose models no other engine holds (that engine will want it).
+    7. Otherwise the first in line.
+    sizes: each model file's bytes (for rule 3)."""
+    cards = {k: v if isinstance(v, Card) else Card(holds=v) for k, v in (others or {}).items()}
+    here = Card(holds=holds, room=room)
+    may = [j for j in waiting[:policy.window] if j.engine in (None, engine) and j.pin in (None, engine)]
+    mine = [j for j in may if _fits(j, here) or j.pin == engine or not any(_fits(j, c) for c in cards.values())]
+    if ram_free is not None and any(c.busy for c in cards.values()):
+        load = lambda j: sum((sizes or {}).get(m, 0) for m in j.models - holds)  # noqa: E731
+        mine = [j for j in mine if load(j) <= ram_free]
     if not mine:
         return None
     first = mine[0]
+    left = first is not may[0] and not _fits(may[0], here)  # the line's first was left for a card it fits
 
     def took(j: Job, why: str) -> Picked:
         ahead = tuple(x.id for x in mine[:mine.index(j)])
-        return Picked(j, why if ahead or why == PINNED else "", ahead)
+        return Picked(j, why if ahead or why == PINNED else FITS if left else "", ahead)
 
     if first.pin == engine:
         return took(first, PINNED)
@@ -81,6 +109,6 @@ def pick(waiting: list[Job], engine: str, holds: frozenset[str] = frozenset(), o
         if same:
             return took(same, SAME_MODEL)
         return took(first, "")
-    taken = [m for m in (others or {}).values() if m]
+    taken = [c.holds for c in cards.values() if c.holds]
     fresh = next((j for j in mine if not any(j.models and j.models <= m for m in taken)), None)
     return took(fresh or first, FRESH_MODEL if fresh else "")
