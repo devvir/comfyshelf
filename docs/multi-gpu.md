@@ -1,0 +1,202 @@
+# Multi-GPU: one engine per card
+
+Design plan for using every GPU in the machine. **Status: proposed, not built.** Written for the agent that will
+review and implement it, not for users. Review it first: disagree in the "Open questions" section (or with the
+owner) before building, and keep this document in step with what is built. The user-facing description goes in
+[reference.md](reference.md) once it exists.
+
+## Goal
+
+A machine with two or more GPUs runs more jobs at once, with no setup and nothing hardcoded in workflows. The owner's
+first target is a server with two Intel Arc Pro B70 (32 GB each, same chip, different board makers), but the design
+must serve any vendor and any mix the detection supports, following the product rule: pick the best option for the
+hardware by default, offer the others, and explain the ones that cannot be used.
+
+What "using both cards" means, in order of value for this app:
+
+1. **Throughput.** One job per card at the same time. Always useful, any model, any CFG. This is the default.
+2. **Speed on one job.** Both cards on a single job (ComfyUI's native MultiGPU CFG Split node, merged May 2026). It
+   only helps when CFG > 1, its docs list only identical NVIDIA Ampere+ setups, and Intel is untested. The owner's
+   own settings are mostly CFG 1 (models with DMD2 built in), where it gives nothing. A later, optional mode.
+3. **Room for big models.** Parts of one model or workflow on another card (text encoder, VAE). Later, if ever.
+
+## What exists today
+
+Read these before changing anything; the design keeps their behaviour and generalises it from one engine to N.
+
+| Where | What it does now |
+| --- | --- |
+| `shelf` (`detect`, `hardware`) | Finds the GPU vendor (one of intel, nvidia, amd, cpu), writes `compose.hardware.yml` (devices for the `engine` service) and `.env` (`ENGINE_BASE`, `TORCH`, `HW_ARGS`). It counts nothing: every card is handed to the one engine. |
+| `docker-compose.yml` | One `engine` service, `container_name: comfyshelf-engine`, port `ENGINE_PORT` (8288). HADM uses 8290, the API 8864, the page 8865, the builder 8866. |
+| `engine/start.sh` | Starts ComfyUI with output to `output/.staging`, temp `/tmp/comfy`, user dir `user/`. |
+| `app/context.py` | One `comfy_client` (51 uses across the app) and one `monitor` (the websocket: progress, previews), both on `prefs.comfy.server.url`. |
+| `app/jobqueue.py` | The queue lives in the database. `tick()` (every 0.5 s, `app/background/queue.py`) settles the one running job and hands the engine the next one when nothing runs. `running(c)` returns one row. `stop()` and `cancel()` interrupt that one job. A job the engine forgot (restart) goes back first in line. |
+| `app/jobqueue.py` (`in_space`) | Rewrites every output node's `filename_prefix` to `<space slug>/cs-<node id>`. `app/arrival.py` (`sent_with`) reads the node id back from the file name. |
+| `app/live.py`, `app/routes/comfy.py` | One running task, one preview, one "running_id". |
+| `app/queue.py` (`Estimator`) | Job duration estimates from past durations, by graph signature. |
+| `builder/`, `app/manager.py` | Start, stop, restart and rebuild the `engine` service through Docker Compose. |
+
+## Design
+
+### 1. Engines: one per card
+
+`./shelf` counts the usable cards of the detected vendor and writes one engine service per card into
+`compose.hardware.yml`. All engines use the same image (`comfyshelf-engine:latest`): one build, N containers.
+
+- **Naming.** `engine` stays the first card (so a one-card machine changes nothing); further cards are `engine-2`,
+  `engine-3`... with container names to match. An engine's id in the app is `gpu0`, `gpu1`... and its label is the
+  card's name (from `nvidia_cards`, or the PCI id lookup) plus its index, for example "Arc Pro B70 (1)".
+- **Ports.** Do not use `ENGINE_PORT + n`: 8290 is HADM's. `./shelf` picks free ports, writes them as
+  `ENGINE_PORTS=8288,8289,8291` to `.env`, and compose passes the list to the API as `ENGINE_URLS`.
+- **One card per engine.** Each engine must see only its own card. Prefer handing the container only that card's
+  device nodes, so isolation does not depend on a library honouring an environment variable:
+
+| Vendor | Per engine |
+| --- | --- |
+| NVIDIA | `deploy.resources.reservations.devices: [{ driver: nvidia, device_ids: ["<n>"], capabilities: [gpu] }]` |
+| Intel | Only that card's `/dev/dri/renderD*` and `/dev/dri/card*` (map each to its PCI address through `/sys/class/drm/*/device`). As a second guard, `ZE_AFFINITY_MASK=0` inside the container. Check whether the pinned ComfyUI has an XPU device option in `comfy/cli_args.py` and use it if so. |
+| AMD | That card's `/dev/dri/renderD*` plus `/dev/kfd` (shared), and `ROCR_VISIBLE_DEVICES` / `HIP_VISIBLE_DEVICES` set to the card's index. |
+
+- **Choosing cards.** A system setting (and an `.env` override, `ENGINE_GPUS=all|0|0,1`) says which cards get an
+  engine, so a user can keep one card free for something else. Default: all.
+- **Mixed cards.** Two different cards of the same vendor still get one engine each (throughput works). Cards of
+  different vendors: only the detected vendor's cards are used, as today; say so in `./shelf hardware`.
+- **Verify detection on the B70.** `detect()` matches Intel cards by PCI id prefix (`56`, `e2`, `64a0`, `7d`, `b0`).
+  Confirm the Arc Pro B70's device id is covered.
+- **Builder and Manager.** Start, stop, restart and rebuild act on every engine service. Applying node packs
+  rebuilds the image once and restarts all engines. The UI's per-engine start/stop (section 5) needs the builder to
+  accept a service name.
+
+#### Shared folders: one real hazard
+
+All engines write to the same `output/.staging/<slug>/` with the same prefixes (`cs-<node id>`). ComfyUI picks a
+file's counter by listing the folder, so two engines saving the same node of the same template in the same space can
+pick the same counter: one image overwrites the other. Fix before anything else ships:
+
+- The prefix must differ per engine. The engine is only known at hand-off, so `in_space` (or a second rewrite) must
+  run in `_tick` when the job is sent, not only when it is queued.
+- `arrival.sent_with` reads the node id from the name with `cs-(.+)_\d+_\.`. Whatever token is added (for example
+  `cs-<node>~e1`) must be stripped there, or the image loses its collection and tags. Test both: no overwrite, and
+  labels still applied.
+
+Other shared folders are fine: `input/` (uploads are named uniquely), `user/` (ComfyShelf, not ComfyUI, writes the
+workflows), and `/tmp/comfy` is per container.
+
+Each engine also keeps its own copy of models in system RAM when ComfyUI offloads them. With two engines and large
+models, RAM use roughly doubles; `ENGINE_CACHE` applies to each engine.
+
+### 2. The API: a list of engines
+
+- `app/context.py` gets `engines: list[Engine]`, where `Engine` holds `id`, `label`, `client` (`comfy.Client`),
+  `monitor` (`Monitor`), and what the dispatcher tracks (section 3). Built from `ENGINE_URLS`; a single URL when the
+  owner points the app at an outside ComfyUI (`prefs.comfy.server.url`), which stays a one-engine setup.
+- `context.comfy_client` stays, meaning "any engine that answers", for everything that is not running a job:
+  node definitions, model lists, uploads. All engines run the same image, so they give the same answers. Do not touch
+  the 51 call sites; only the queue, live and stop/cancel paths become engine-aware.
+- Each engine's VRAM comes from its `/system_stats` (`devices[0].vram_total`, `vram_free`), read on start and
+  refreshed slowly.
+
+### 3. The queue: a dispatcher
+
+Jobs stay in ComfyShelf's queue until an engine is free. Never push several jobs into one engine's own queue: the
+order, pausing and fairness rules (only root orders the queue) live in the database and must stay there.
+
+- **Schema.** A nullable `engine TEXT` column on `queue`: which engine runs or ran the job. A migration in
+  `app/migrations/` and the same change to `SCHEMA` in `app/db.py`.
+- **Ticks.** `tick()` settles and feeds each engine in turn, with the same careful order of questions it uses now
+  (engine queue, then history), per engine. An engine that does not answer is skipped; the others keep going. A job
+  its engine forgot goes back first in line, as now.
+- **Running is a list.** `running(c)` becomes `running_jobs(c) -> list[dict]`. Update its callers
+  (`generate.py`, `queue_import.py`, `routes/comfy.py`, `routes/canvas.py`). `stop()` interrupts every running job
+  and puts each back first in line, in their original order. `cancel()` interrupts a running job on its own engine.
+- **Choosing the next job for a free engine** is one pure function, so it can be tested without engines:
+
+```python
+def pick(waiting: list[Job], engine: EngineState, others: list[EngineState], policy: Policy) -> Job | None
+```
+
+The policy, in order:
+
+1. **Fit.** Skip jobs that cannot fit the engine's card (estimated memory need above its VRAM), when another engine's
+   card is big enough. If no card is big enough, run it anyway on the biggest: ComfyUI offloads to RAM, slower but it
+   works. The need is estimated from the sizes of the model files the graph loads.
+2. **Order.** The first job in line wins, unless rule 3 applies.
+3. **Model affinity.** Among the first `window` waiting jobs (default 20), prefer one that loads the same models
+   this engine loaded last. An engine that has loaded nothing yet prefers a job whose models no other engine has
+   loaded. Reloading a model costs seconds per switch, and the owner's habit (many prompts, LoRAs and strengths
+   against the same seeds) repeats models constantly.
+4. **No starvation.** A job passed over `max_skips` times (default 10) is taken next, whatever its models. A job put
+   at the top of the queue by root is never passed over.
+
+- **Model key.** The set of model files a graph loads: the inputs of its loader nodes (`ckpt_name`, `unet_name`,
+  `clip_name*`, `vae_name`, `lora_name`). `app/anatomy.py` and `app/graph.py` already know where these live. LoRAs
+  can be left out of the key at first: they are small and fast to switch.
+- **Settings** (system settings, root only; `app/prefs.py`): engines on/off per card, model affinity on/off, window,
+  max skips. Each is configurable, with the defaults above.
+- **Estimates.** `Estimator` keeps working by graph signature. Record the engine's card name with each duration so
+  mixed cards do not blur each other's estimates. "Time left in the queue" divides by the number of engines that are
+  running.
+
+### 4. Live progress and previews
+
+One `Monitor` per engine, all with the same client id (the engine's `comfyshelf_live` node already sends every job's
+events to it). `live.status` and `live.preview` take a job id and find its engine. The API returns one entry per
+running job instead of one task. The gallery already shows the in-progress image; it shows one per running job.
+
+### 5. What users see
+
+- **Root, Queue tab.** Each running job shows which card runs it. A small engines strip: per card, its label, state
+  (running, idle, stopped, not answering), VRAM in use, and start/stop. Labels follow CLAUDE.md: "Arc Pro B70 (1)",
+  "Idle", "Stop".
+- **Other users.** Nothing changes: queued, running, done, with no card names and no other people's jobs (the
+  queue rule in [spaces.md](spaces.md)).
+- **Settings.** A hardware page lists the cards found, which ones have an engine, and why a card is unused when it
+  is (another vendor, turned off).
+- **`./shelf hardware`** lists every card and its engine.
+
+### 6. Speed mode (later, experimental)
+
+Both cards on one job needs one engine that sees both cards, so it is a different engine layout, chosen at engine
+start: "Throughput: one engine per card" or "Speed: one engine for all cards". In Speed, ComfyShelf inserts the
+MultiGPU CFG Split node before the sampler for jobs with CFG > 1 on a model the node supports, and runs other jobs
+normally on one card. Offer it only when the cards are identical and the node exists in the engine; otherwise show it
+unavailable, with the reason. Test it on the B70s before exposing it: its docs do not list Intel.
+
+### 7. Not in scope now
+
+Splitting one model across cards (ComfyUI-MultiGPU, FSDP-style nodes), engines on other machines, and retrying a job
+that ran out of memory on a bigger card. Note them here if they come up again.
+
+## Phases
+
+Each phase ends with tests passing, `tools/check` green, a commit and a push.
+
+1. **Dispatcher on N engines, built on the CPU.** `ENGINE_URLS` with several engines, `pick()` with order only,
+   `running_jobs`, per-engine stop/cancel, the per-engine file-name prefix, monitors per engine. Develop against two
+   CPU engines (a dev-only way to start N CPU engines, for example `ENGINES=2` honoured only when the hardware is
+   cpu). Done when: two jobs run at once, no file is overwritten, labels arrive, stopping requeues both in order,
+   killing one engine mid-job puts its job back first and the other engine keeps working.
+2. **One engine per real card.** `./shelf` counting cards, per-vendor device scoping, ports, the builder acting on all
+   engines, `./shelf hardware`. Done when: on the owner's two B70s, each engine's `/system_stats` reports one card,
+   and two jobs run on different cards.
+3. **Smart picking.** Fit, model affinity, starvation guard, settings, engine strip in the Queue tab, estimates per
+   card. Done when: the `pick()` tests cover each rule, and a stress test (thousands of queued jobs, run manually, not
+   in CI) shows no slowdown of queueing or of the Queue tab.
+4. **Speed mode.** Only after testing the CFG Split node on Intel. Done when: a CFG > 1 SDXL job shows both cards
+   busy and runs faster than on one.
+
+## Tests
+
+- `pick()`: unit tests for every rule, including ties, a top-of-queue job, starvation, and an engine with no models
+  loaded.
+- Two CPU engines: the phase 1 checks above as integration tests.
+- File names: concurrent saves from two engines into the same space never overwrite, and `sent_with` still finds the
+  node.
+- Stress: a large queue with several engines, run by hand from time to time (the owner's rule for anything large).
+
+## Open questions
+
+- Should root be able to pin a job to a card ("Run on")? Useful for testing; not needed for the goal.
+- When one card fails a job for lack of memory and a bigger card exists, retry there automatically?
+- Speed mode as a manual layout switch, or an "Auto" that changes layout when the queue's jobs would gain from it?
+  Changing layout restarts engines, so Auto may cost more than it saves.
