@@ -236,13 +236,14 @@ def enhance_submit(body: EnhanceIn):
 
 
 @router.get("/api/comfy/status", response_model=S.ComfyStatus)
-def comfy_status():
-    """ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview."""
+def comfy_status(job: str = ""):
+    """ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview.
+    job: with several jobs running (several cards), the one the preview is of; without it, the first."""
     client, c = context.comfy_client, db.connect()
     try:
         r = generate.refresh(c)
         r["running_ids"] = [p for p in r["running_ids"] if users.sees_job(c, p)]  # with several engines: this space's (root's: all)
-        r["running_id"] = r["running_ids"][0] if r["running_ids"] else None
+        r["running_id"] = job if job in r["running_ids"] else r["running_ids"][0] if r["running_ids"] else None
         task = live.status(c, client, context.monitor, r["running_id"], users.profile_id())
     except comfy.ComfyError as e:
         return {"ok": False, "error": str(e), "starting": e.starting, "url": client.url, "running": 0, "pending": 0, "running_id": None, "running_ids": [], "ours": 0,

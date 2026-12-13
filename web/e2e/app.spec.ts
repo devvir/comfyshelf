@@ -1459,6 +1459,13 @@ test('a machine with two cards: two jobs run at once, each shown with its card; 
     const status = await (await request.get('/api/comfy/status')).json();
     expect(status.running).toBe(2);
     expect(status.running_ids.sort()).toEqual(sent.prompt_ids.slice(0, 2).sort());
+    // the live preview shows one of them and turns to the other
+    const live = page.getByLabel('Live preview');
+    await expect(live.getByText('1 of 2')).toBeVisible();
+    await live.getByRole('button', { name: 'Next job' }).click();
+    await expect(live.getByText('2 of 2')).toBeVisible();
+    await live.getByRole('button', { name: 'Previous job' }).click();
+    await expect(live.getByText('1 of 2')).toBeVisible();
     await page.getByRole('tab', { name: /^Gallery/ }).click();  // both are in the gallery as images being made
     await page.getByRole('complementary').first().getByRole('button', { name: /^Queued/ }).click();
     await expect(page.locator('[data-making]:not([data-queued])')).toHaveCount(2);

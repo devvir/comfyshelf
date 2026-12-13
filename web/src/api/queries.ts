@@ -7,6 +7,7 @@ import { K, type Key } from './keys';
 export { K };
 import type { paths } from './schema';
 import type { ComfyStatus } from './types';
+import { session } from '../store/session';
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: 1 } },
@@ -45,7 +46,8 @@ export function usePref<T = unknown>(key: string): T | undefined {
 
 // ComfyUI and the shelf's jobs: polled, faster while something runs
 const statusQuery = {
-  queryKey: [K.status], queryFn: () => ok(client.GET('/api/comfy/status')).catch((e: Error): ComfyStatus => ({
+  // with several jobs running (a machine with several cards): the one the live preview was turned to (session.previewJob)
+  queryKey: [K.status], queryFn: () => ok(client.GET('/api/comfy/status', { params: { query: session().previewJob ? { job: session().previewJob! } : {} } })).catch((e: Error): ComfyStatus => ({
     ok: false, error: String(e.message), url: '', running: 0, pending: 0, running_id: null, running_ids: [], ours: 0, finished_now: 0, failed_24h: 0, task: null, live: null })),
   refetchInterval: (q: { state: { data?: ComfyStatus } }) => q.state.data && q.state.data.running + q.state.data.pending ? 1000 : 6000, staleTime: 0,
 };

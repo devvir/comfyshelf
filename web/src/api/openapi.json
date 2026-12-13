@@ -12605,8 +12605,20 @@
   },
   "/api/comfy/status": {
    "get": {
-    "description": "ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview.",
+    "description": "ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview.\njob: with several jobs running (several cards), the one the preview is of; without it, the first.",
     "operationId": "comfy_status_api_comfy_status_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "job",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Job",
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -12617,6 +12629,16 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      }
     },
     "summary": "Comfy Status"

@@ -792,6 +792,7 @@ export interface paths {
         /**
          * Comfy Status
          * @description ComfyUI's queue, our tasks in it, and the running (or last) task for the live preview.
+         *     job: with several jobs running (several cards), the one the preview is of; without it, the first.
          */
         get: operations["comfy_status_api_comfy_status_get"];
         put?: never;
@@ -7510,7 +7511,9 @@ export interface operations {
     };
     comfy_status_api_comfy_status_get: {
         parameters: {
-            query?: never;
+            query?: {
+                job?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7524,6 +7527,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComfyStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

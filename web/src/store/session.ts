@@ -42,13 +42,14 @@ interface Session {
   // the live preview's box is active (just opened by you, or clicked since, and nothing else done since): Esc, Enter
   // and Space are its. Whether it is open or minimised is kept with the rest of the view (ui.preview)
   preview: { active: boolean };
+  previewJob: string | null;  // several jobs running (several cards): the one the live preview was turned to (null: the first)
   set: (p: Partial<Session>) => void;
 }
 
 export const useSession = create<Session>()(set => ({
   picked: new Set(), stale: new Set(), anchor: null, current: null, detail: null, stack: null, stackZoom: null,
   gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, log: false,
-  preview: { active: false },
+  preview: { active: false }, previewJob: null,
   set: p => set(p),
 }));
 export const session = () => useSession.getState();
