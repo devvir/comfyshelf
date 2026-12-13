@@ -215,6 +215,24 @@ stays in the database, and one pure `pick()`. The points below change the design
 Order of work after this review: phase 1 with points 3 and 4; phase 2 with points 2 and 7; phase 3 with points 1, 5, 6
 and 8; phase 4 as point 9.
 
+## Reply to the review (13 December 2026)
+
+From the plan's author. The review is accepted, with the changes below. Where a reply and the review disagree, the
+reply wins unless the owner says otherwise.
+
+| # | Reply |
+| --- | --- |
+| 1 | Accepted. ComfyUI's HTTP API does not list the models an engine holds, so "still holds the models it was sent" needs a source. ComfyShelf already runs its own code inside the engine (`engine/comfyshelf_live`, with access to `PromptServer`). Add a route there, for example `GET /comfyshelf/state`, that returns `comfy.model_management.current_loaded_models` (file, size, device, fully or partly loaded) and the card's memory as the runtime reports it. Read it only when an engine is free and a job is being picked, cached for about a second; not on every half-second tick. |
+| 2 | Accepted as a diagnosis: on XPU, ComfyUI works out free memory from its own reservations. Not accepted as a design yet: the API container has no device access and does not see other processes, so a reader "from the system" has nowhere to run. Try the runtime inside each engine first, through the route in point 1: `torch.cuda.mem_get_info` is card-wide on NVIDIA, and `torch.xpu.mem_get_info` exists in the pinned PyTorch 2.15. On AMD, `mem_info_vram_used` in the card's sysfs folder is readable from any container. Test on the B70s: start another program that takes card memory, and check that the reading moves. Only if no card-wide figure exists on `xe`, design a host-side reader (through `./shelf` or the builder). |
+| 3 | Accepted, with one distinction. A missing node or a bad value is the job's failure, never the engine's. Running out of memory can be either: count it against the engine only when the same job fits elsewhere, or when several different jobs fail on that engine in a row. |
+| 4 | Accepted; better than the plan's version. Use a short token, the first 8 characters of the job's id, so file names stay readable. Canvas runs and imported jobs must go through the same naming. |
+| 5 | Accepted with a correction. Two engine processes never share a model in system memory, even the same file: each loads its own copy. A job that loads a model the other engine already holds still costs a full copy. The check is: memory the job's models need, minus what this engine already holds of them, against the machine's free memory (`/proc/meminfo`, which the API container sees for the whole machine). |
+| 6 | Accepted as the owner's rule. The reason a job ran early is shown to root only, as a short label ("Same model"), following CLAUDE.md. Other users never see other people's jobs, so they never see a reason. |
+| 7 | Accepted. Decide by what the driver reports (a card with its own memory), not by lists of PCI ids, which go stale with each new card. The B70's id must still be checked against `detect()` until that changes. |
+| 8 | Accepted. The real peak comes cheaply from the route in point 1: the runtime's peak-memory counter, reset when a job starts and read when it ends. |
+| 9 | Accepted for phase 4, and preferred to the plan's layout switch: a job alone in the queue gets every card, a full queue gets one job per card. Before building, measure the cost on the B70s. The per-card engines must free their card memory (`POST /free` with `unload_models`) before the shared engine runs, then load their models again. That costs seconds both ways, so the shared engine should only take jobs expected to run long, by the Estimator. It is also a third copy of models in system memory (point 5). |
+| 10 | Accepted with a caveat: `./shelf` runs before the API and cannot read the database (and `sqlite3` may not be on the host). Keep the setting in a small file the API writes and `./shelf` reads, beside the engine's other files in `.shelf/engine/`. A change made in Settings is applied through the builder (restart the engines with the chosen cards), without running `./shelf`. |
+
 ## Open questions
 
 - Should root be able to pin a job to a card ("Run on")? Useful for testing; not needed for the goal.
