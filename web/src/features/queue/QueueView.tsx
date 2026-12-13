@@ -194,8 +194,9 @@ export function QueueView() {
     const n = useSel.getState().sel.size;
     showMenu(x, y, [
       ...(runsQueue() ? [{ label: 'Move to top', run: () => move(selected(), 'top') }, { label: 'Move to bottom', run: () => move(selected(), 'bottom') }, '-' as const] : []),
-      { label: 'New task...', run: () => session().set({ gen: { task: j.id } }) },
-      ...(n > 1 ? [{ label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }] : []),
+      // one entry, for what is selected (as in the gallery): the job alone, or every job picked
+      n > 1 ? { label: `New task for ${n} jobs...`, run: () => session().set({ gen: { task: j.id, tasks: selected() } }) }
+        : { label: 'New task...', run: () => session().set({ gen: { task: j.id } }) },
       ...jobEntries(selected()),
       { label: 'Open in canvas', run: () => openJob(j.id) },
       { label: `Cancel ${n > 1 ? `${n} jobs` : 'this job'}`, danger: true, run: () => cancel(selected()) }]);
