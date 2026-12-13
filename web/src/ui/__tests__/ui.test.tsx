@@ -57,6 +57,12 @@ describe('QueueButton', () => {
     act(() => { b.dispatchEvent(new MouseEvent('click', { bubbles: true })); b.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })); });
     expect(onQueue.mock.calls).toEqual([[false], [true]]);
   });
+  it('has a button of its own to queue at the top', () => {
+    const onQueue = vi.fn();
+    const el = render(<QueueButton label="Queue" onQueue={onQueue} />);
+    act(() => { el.querySelector('button[aria-label="Queue at the top"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    expect(onQueue.mock.calls).toEqual([[true]]);
+  });
 });
 
 

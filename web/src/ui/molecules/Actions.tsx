@@ -1,17 +1,22 @@
-// Small groups of controls with one job each: QueueButton (Shift: at the top), AutoButton (back to the app's
+// Small groups of controls with one job each: QueueButton (and its neighbour: at the top), AutoButton (back to the app's
 // own value), Pager (‹ where you are ›), ToolbarField (a label and its control in a toolbar), InlineEdit
 // (text saved when you leave it), DownloadLink, MissingNotice (what ComfyUI needs, with links), KeyValues.
 import { useEffect, useRef, useState } from 'react';
 import { Group, List, Text } from '@mantine/core';
-import { Button, Code, GhostButton, IconButton, Link, Notice, Suggest, TextField, Tip } from '../atoms';
+import { Button, Code, GhostButton, Icon, IconButton, Link, Notice, Suggest, TextField, Tip } from '../atoms';
 import { toastError } from '../notify';
 import s from './Actions.module.css';
 
-/** The window's main button: queues at the end; Shift+click at the top. */
+/** The window's main button: queues at the end. The button beside it queues at the top (so does Shift+click). */
 export function QueueButton({ label, disabled, onQueue, minWidth = 110 }: { label: string; disabled?: boolean; onQueue: (front: boolean) => void; minWidth?: number }) {
-  return <Tip label="Shift+click: queue at the top · Ctrl+Enter, Shift+Enter">
-    <Button tone="primary" miw={minWidth} data-autofocus disabled={disabled} onClick={e => onQueue(e.shiftKey)}>{label}</Button>
-  </Tip>;
+  return <Group gap={2} wrap="nowrap">
+    <Tip label="Ctrl+Enter">
+      <Button tone="primary" miw={minWidth} data-autofocus disabled={disabled} className={s.queue} onClick={e => onQueue(e.shiftKey)}>{label}</Button>
+    </Tip>
+    <Tip label="Queue at the top (Shift+Enter)">
+      <Button tone="primary" px={9} aria-label="Queue at the top" disabled={disabled} className={s.front} onClick={() => onQueue(true)}><Icon name="top" size={18} /></Button>
+    </Tip>
+  </Group>;
 }
 
 /** Puts a setting back to the app's own value; hidden (keeping its place) while it is. */

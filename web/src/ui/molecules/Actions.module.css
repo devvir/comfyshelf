@@ -5,3 +5,6 @@
 .kv[data-compact] { grid-template-columns: auto minmax(0, 1fr); gap: 1px 8px; font-size: 12px; margin: 0; }
 .kv[data-compact] dt { color: #aaa; }
 .kv[data-compact] dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Queue and "at the top": two halves of one button */
+.queue { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.front { border-top-left-radius: 0; border-bottom-left-radius: 0; }
