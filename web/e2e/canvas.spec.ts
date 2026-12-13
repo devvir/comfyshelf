@@ -751,5 +751,5 @@ test('a node is dragged by its title like the rest of its bar; the toolbox is aw
   await expect(box).toBeVisible();  // back when the node is dropped
   await expect(node.getByLabel('Title')).toHaveCount(0);  // a drag is not a rename
   await title.dblclick();
-  await expect(page.getByLabel('Title')).toBeVisible();  // a double click still is
+  await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();  // a double click still is
 });
