@@ -14,7 +14,7 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | Files named by node and job | Built, tested |
 | The Queue, the status and the previews list every running job; root sees the card | Built. The preview box still shows one job at a time |
 | `ENGINES=2` in `.env` on a machine without a GPU starts two engines (`./shelf`) | Built. The file `./shelf` writes is tested; the containers were not started here (no Docker where this was built) |
-| The Manager and the builder act on every engine | Not built: they restart and rebuild the first engine only |
+| The Manager and the builder act on every engine | Built: one build, every engine started, stopped or restarted (tested with a stand-in Docker). The Manager's status and log still show the first engine only |
 | A browser test with two engines | Not built |
 
 ## Goal

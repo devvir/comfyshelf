@@ -223,7 +223,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
         echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
       *) echo "    {}" ;;
     esac
-    [ "$hw" = cpu ] && more_engines "$(port ENGINES)"   # for working on ComfyShelf: several engines without several cards
+    if [ "$hw" = cpu ]; then more_engines "$(port ENGINES)"; fi   # for working on ComfyShelf: several engines without several cards
   } > compose.hardware.yml.new   # whole or not at all: a question left unanswered leaves the file as it was
   mv compose.hardware.yml.new compose.hardware.yml
   setenv ENGINE_BASE "$base"; setenv TORCH "$torch"; setenv HW_ARGS "$args"

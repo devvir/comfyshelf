@@ -242,6 +242,57 @@ exit 0
     assert "--userspec=1000:1000" in ran[0] and "-v /:/host" in ran[0]
 
 
+def test_several_engines_each_in_its_own_container_on_its_own_port(project):
+    """ENGINES in .env, on a machine without a GPU (for working on what several cards do): the engine again, for each."""
+    import yaml
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True)
+    assert list(yaml.safe_load(run(project)[2])["services"]) == ["engine"]  # one, unless more are asked for
+    with (p / ".env").open("a") as f:
+        f.write("ENGINES=3\n")
+    made = yaml.safe_load(run(project)[2])["services"]
+    assert list(made) == ["engine", "engine-2", "engine-3", "api"]
+    assert [made[f"engine-{i}"]["environment"]["PORT"] for i in (2, 3)] == ["8289", "8291"]  # 8290 is HADM's
+    assert all(made[f"engine-{i}"]["extends"] == {"file": "docker-compose.yml", "service": "engine"} for i in (2, 3))
+    assert {made[f"engine-{i}"]["container_name"] for i in (2, 3)} == {"comfyshelf-engine-2", "comfyshelf-engine-3"}
+    assert made["api"]["environment"]["ENGINE_URLS"] == "http://127.0.0.1:8288,http://127.0.0.1:8289,http://127.0.0.1:8291"
+    (p / ".env").write_text((p / ".env").read_text().replace("ENGINES=3", "ENGINES=1"))
+    assert list(yaml.safe_load(run(project)[2])["services"]) == ["engine"]  # asked for one again: made again without them
+
+
+def test_the_builder_starts_stops_and_rebuilds_every_engine(project, tmp_path, monkeypatch):
+    """The Manager's buttons and Apply, on a machine with several engines: one build, and every engine restarted."""
+    import importlib.util
+    p, sys, path = project
+    calls = tmp_path / "calls"
+    (Path(path.split(":")[0]) / "docker").write_text(f'''#!/bin/sh
+echo "$*" >> {calls}
+[ "$*" = "compose config --services" ] && printf 'engine\\napi\\nengine-2\\nbuilder\\nengine-10\\nweb\\n'
+exit 0
+''')
+    cfg = tmp_path / "cfg"
+    cfg.mkdir()
+    for f in ("comfyui.txt", "packs.txt"):
+        (cfg / f).write_text("x\n")
+    monkeypatch.setenv("PATH", path)
+    monkeypatch.setenv("ENGINE_CONFIG", str(cfg))
+    monkeypatch.chdir(p)
+    spec = importlib.util.spec_from_file_location("builder", ROOT / "builder" / "builder.py")
+    b = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(b)
+    assert b.engines() == ["engine", "engine-2", "engine-10"]
+    for action in ("stop", "start", "restart"):
+        b.state["running"] = True
+        b.engine(action)
+        assert b.state["ok"], b.log
+    b.state["running"] = True
+    b.build()
+    assert b.state["ok"], b.log
+    ran = [c for c in calls.read_text().splitlines() if c != "compose config --services"]
+    assert ran == ["compose stop engine engine-2 engine-10", "compose up -d --no-deps engine engine-2 engine-10", "compose restart engine engine-2 engine-10",
+                   "compose --progress plain build engine", "compose up -d --no-deps engine engine-2 engine-10"]
+
+
 def test_the_terminal_shows_what_matters(tmp_path):
     """./shelf's log in the terminal: the engine's work and problems, the app's warnings; requests and chatter left out."""
     fn = subprocess.run(["sed", "-n", "/^friendly()/,/^}/p", str(ROOT / "shelf")], capture_output=True, text=True, check=True).stdout

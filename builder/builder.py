@@ -45,13 +45,24 @@ def stream(cmd: list[str]) -> bool:
     return p.wait() == 0
 
 
+def engines() -> list[str]:
+    """Every engine's service: engine, and engine-2, engine-3... on a machine with an engine for each card (./shelf
+    writes them). They are one image: built once, then each started."""
+    try:
+        out = subprocess.run(["docker", "compose", "config", "--services"], capture_output=True, text=True, env=ENV, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    more = sorted((s for s in out.split() if re.fullmatch(r"engine-\d+", s)), key=lambda s: int(s.split("-")[1]))
+    return ["engine", *more]
+
+
 def build() -> None:
     try:
         state["step"] = "building"
         ok = run("--progress", "plain", "build", "engine")
         if ok:
             state["step"] = "restarting"
-            ok = run("up", "-d", "--no-deps", "engine")
+            ok = run("up", "-d", "--no-deps", *engines())
         if ok:
             built = CONFIG / "built"
             built.mkdir(exist_ok=True)
@@ -77,14 +88,14 @@ def on_host(*args: str, env: dict[str, str] | None = None) -> list[str]:
             f"--userspec={user}", f"--groups={os.environ.get('DOCKER_GID', '0')}", "/host", "/bin/sh", "-c", SHELL, "sh", os.getcwd(), *args]
 
 
-ENGINE = {"start": ("up", "-d", "--no-deps", "engine"), "stop": ("stop", "engine"), "restart": ("restart", "engine")}
+ENGINE = {"start": ("up", "-d", "--no-deps"), "stop": ("stop",), "restart": ("restart",)}
 
 
 def engine(action: str) -> None:
-    """The engine started, stopped or restarted (the Manager's buttons)."""
+    """The engines started, stopped or restarted, every one (the Manager's buttons)."""
     try:
         state["step"] = {"start": "starting", "stop": "stopping", "restart": "restarting"}[action]
-        state["ok"] = run(*ENGINE[action])
+        state["ok"] = run(*ENGINE[action], *engines())
     except Exception as e:  # noqa: BLE001
         log.append(f"builder: {e}")
         state["ok"] = False
