@@ -17,10 +17,12 @@ let step = 0, from = false;  // step: this page's place in its own history (0: t
 const here = () => ({ cs: true, step, tab: ui().tab, tool: ui().tool, layers: depth(), top: false });
 // the address names the tab (and the tool), so a reload, a bookmark or a link opens there
 const address = () => `#tab=${ui().tab}${ui().tab === 'tools' && ui().tool ? `&tool=${ui().tool}` : ''}`;
-{
+/** Opens what the address names, if it names a tab. */
+function openAddress() {
   const asked = new URLSearchParams(location.hash.slice(1)), tab = asked.get('tab'), tool = asked.get('tool');
   if (tab && TABS.some(t => t.id === tab)) ui().set({ tab, ...(tool ? { tool } : {}) });
 }
+openAddress();
 history.replaceState({ ...history.state, ...here() }, '', address());
 useUi.subscribe((s, was) => {
   if (!on() || from || (s.tab === was.tab && (s.tab !== 'tools' || s.tool === was.tool))) return;
@@ -29,7 +31,11 @@ useUi.subscribe((s, was) => {
 });
 window.addEventListener('popstate', e => {
   const st = e.state as { cs?: boolean; step?: number; tab?: string; tool?: string } | null;
-  if (!st?.cs) return;
+  if (!st?.cs) {  // not a step of ours: an address typed in, or a link to one. It opens, and is a step from now on
+    step += 1; from = true; openAddress(); from = false;
+    history.replaceState(here(), '', address());
+    return;
+  }
   step = st.step ?? 0;
   from = true;
   ui().set({ tab: st.tab ?? ui().tab, ...(st.tool != null ? { tool: st.tool } : {}) });

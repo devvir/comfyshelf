@@ -8,3 +8,16 @@
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .expand { width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--cs-muted); cursor: pointer; font-size: 12px; line-height: 1; }
 .expand:hover { background: rgba(255, 255, 255, .06); color: var(--cs-ink); }
+/* stacked: on a narrow screen a row is a block, its cells one after another and wrapping (no column is cut, nothing
+ * scrolls sideways). The header row is gone there: a cell that needs its column's name carries it (data-label). */
+@media (max-width: 48em) {
+  .stacked, .stacked tbody { display: block; }
+  .stacked thead, .stacked colgroup { display: none; }
+  .stacked tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 0; border-bottom: 1px solid #20252e; }
+  .stacked td { display: block; padding: 0; border: 0; width: auto; min-width: 0; max-width: 100%; }
+  .stacked td:empty { display: none; }
+  .stacked td[data-label] { display: flex; align-items: center; gap: 6px; }
+  .stacked td[data-label]::before { content: attr(data-label); color: var(--cs-muted); font-family: var(--mantine-font-family); }
+  .stacked td[data-row] { flex: 1 1 100%; }   /* a line of its own */
+  .stacked td[data-end] { margin-left: auto; }  /* at the end of its line */
+}

@@ -7,6 +7,7 @@
 .item[aria-current="page"] { background: #232a35; color: var(--cs-acc); }
 .body { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .body > * { flex: 1; min-height: 0; }
+.top { padding: 0 0 10px; }  /* above the sections: a search */
 /* a phone: the sections in a row along the top, scrolled sideways; the picked one below */
 @media (max-width: 48em), (pointer: coarse) and (max-height: 32em) {
   .root { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -14,6 +15,5 @@
   .group { display: contents; }
   .heading { display: none; }
   .item { width: auto; white-space: nowrap; padding: 6px 10px; font-size: 13px; }
+  .top { flex: none; width: 132px; padding: 0; align-self: center; }  /* the search keeps its width in the row */
 }
-
-.top { padding: 0 0 10px; }  /* above the sections: a search */

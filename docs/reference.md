@@ -275,8 +275,9 @@ The page lays itself out for a narrow screen, and the tabs sit along the bottom.
 | On a computer | On a phone |
 |---|---|
 | The gallery filters | **Filters** opens them as a sheet |
-| Ctrl+click to select | **Select**, then tap |
-| Right click | Long press |
+| Ctrl+click to select, in the gallery and the queue | **Select**, then tap |
+| Right click | Long press, anywhere a right click shows a menu |
+| Shift+click on Queue, to queue at the top | The arrow button beside **Queue** |
 | Hold the pointer on a stack | Long press unfolds the stack, a tap pins it |
 
 Images show two across. The side panel and every window fill the screen. In the side panel, swipe left or right
@@ -284,6 +285,12 @@ across the picture for the next or previous image. Drag the bar under the pictur
 details more room. A double tap on the picture, or a pinch in at its natural size, shows the picture alone on the
 whole screen, without buttons or details. Swiping still moves between images. Another double tap brings the buttons
 and details back.
+
+Zoomed in, a finger moves the picture. Keep going past its edge and the next image comes in, at its whole size. The
+**More actions** button beside Close holds everything a right click on the picture offers.
+
+In the queue, tap a job for the bar that moves it, cancels it or starts a new task from it. In Tools, lists show
+each entry as a block, so nothing is cut off at the side.
 
 The canvas needs a large screen. Its tab says so and offers to open it anyway.
 

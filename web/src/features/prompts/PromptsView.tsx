@@ -17,13 +17,13 @@ const setAlias = (hashes: string[], alias: string) => ok(client.PUT('/api/prompt
 
 function PromptTable({ rows, picked, setPicked, list }: { rows: PromptRow[]; picked: Set<string>; setPicked: (s: Set<string>) => void; list: string[] }) {
   const { shown, more } = useGrown(rows.length);  // thousands of prompts: the first hundred, then more as they are reached
-  return <Table><thead><tr><th /><th>Hash</th><th>Images</th><th>Prompt</th><th>Name</th><th>Note</th></tr></thead>
+  return <Table stacked><thead><tr><th /><th>Hash</th><th>Images</th><th>Prompt</th><th>Name</th><th>Note</th></tr></thead>
     <tbody>{rows.slice(0, shown).map(p => <tr key={p.hash}>
       <td><Check size="xs" checked={picked.has(p.hash)} onChange={on => { const n = new Set(picked); if (on) n.add(p.hash); else n.delete(p.hash); setPicked(n); }} /></td>
-      <td className="mono">#{p.short}</td><td className="mono">{p.count}</td>
-      <td className={tableText.prompt}>{p.text}{p.negative && <div className={tableText.negative}>− {p.negative}</div>}</td>
-      <td style={{ minWidth: 180 }}><InlineEdit value={p.alias || ''} placeholder="unnamed" suggestions={list} save={a => ok(client.PUT('/api/prompts/{h}', { params: { path: { h: p.hash } }, body: { alias: a } })).then(refresh.names)} /></td>
-      <td style={{ minWidth: 160 }}><NoteInput kind="prompt" name={p.hash} note={p.note} /></td>
+      <td className="mono">#{p.short}</td><td className="mono" data-label="Images">{p.count}</td>
+      <td className={tableText.prompt} data-row>{p.text}{p.negative && <div className={tableText.negative}>− {p.negative}</div>}</td>
+      <td style={{ minWidth: 180 }} data-label="Name"><InlineEdit value={p.alias || ''} placeholder="unnamed" suggestions={list} save={a => ok(client.PUT('/api/prompts/{h}', { params: { path: { h: p.hash } }, body: { alias: a } })).then(refresh.names)} /></td>
+      <td style={{ minWidth: 160 }} data-label="Note"><NoteInput kind="prompt" name={p.hash} note={p.note} /></td>
     </tr>)}{shown < rows.length && <tr ref={more}><td colSpan={6} className="muted">{rows.length - shown} more</td></tr>}</tbody></Table>;
 }
 

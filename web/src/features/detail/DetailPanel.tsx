@@ -189,6 +189,13 @@ export function DetailPanel() {
   const trashed = target.kind === 'image' && !!(here ? here.trashed : d?.trashed);  // greyed, as on its card; in colour under the pointer
   const src = job ? frame : file && phone ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
   const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: light(it.file), thumb: it.thumb } : null; };
+  // what a right click on the picture shows (More actions, too): the same menu as its card, for this image alone; a running task's own
+  const menu = (x: number, y: number) => {
+    if (job) { taskMenu(job, x, y, true); return true; }
+    const it = imageId != null ? galleryItems().find(c => c.id === imageId) || d : null;
+    if (it) imageMenu(it, [it], x, y);
+    return !!it;
+  };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
   const meta = target.kind === 'task' ? <TaskMeta id={target.id} /> : d && card ? <ImageMeta d={d} card={card} /> : <Text c="dimmed">Loading…</Text>;
   if (job && !src) return (  // no picture yet: what is known of it, and no empty box beside it
@@ -213,16 +220,13 @@ export function DetailPanel() {
           if (phone) setBare(b => !b);  // a phone: the picture alone, or with its buttons and details again
           else set({ gen: job ? { task: job } : { image: (target as { id: number }).id } });
         }}
-        onContextMenu={e => {  // the same menu as its card, for this image alone; a running task's own
-          if (job) { e.preventDefault(); return taskMenu(job, e.clientX, e.clientY, true); }
-          const it = imageId != null ? galleryItems().find(x => x.id === imageId) || d : null;
-          if (it) { e.preventDefault(); imageMenu(it, [it], e.clientX, e.clientY); }
-        }}>
+        onContextMenu={e => { if (menu(e.clientX, e.clientY)) e.preventDefault(); }}>
         {!(phone && bare) && <Group gap={6} className={s.nav} data-nozoom>
           {target.kind === 'image' && <>
             <IconButton icon="prev" tone="default" size={34} label="Previous" keys="←" onClick={() => walk('left', false)} />
             <IconButton icon="next" tone="default" size={34} label="Next" keys="→" onClick={() => walk('right', false)} />
           </>}
+          <IconButton icon="more" tone="default" size={34} label="More actions" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom + 4); }} />
           <Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button>
         </Group>}
       </Zoomable>

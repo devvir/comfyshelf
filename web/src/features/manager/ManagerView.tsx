@@ -44,31 +44,31 @@ function Packs() {
   const packs = e?.packs.filter(p => matches(tq, p.dir, p.url, p.notes.join(' '))), local = (e?.local ?? []).filter(d => matches(tq, d));
   return <>
     <SectionTitle apart extra={<Button size="xs" onClick={addPackByUrl}>Add by URL...</Button>}>In the engine</SectionTitle>
-    <Table>
+    <Table stacked>
       <tbody>
         {packs?.map(p => <tr key={p.url}>
           <td><Link href={p.url}>{p.dir}</Link>{p.notes.length > 0 && <Hint>{p.notes.join(' · ')}</Hint>}</td>
           <td><Code>{p.commit.slice(0, 10)}</Code></td>
           <td>{added.has(p.url) ? <Tag tone="info">to apply</Tag> : p.loaded ? <Tag>loaded</Tag> : e?.running.up ? <Tag title="No nodes loaded. See the build log.">not loaded</Tag> : null}</td>
-          <td className={s.actions}><Button size="xs" onClick={() => updatePack(p.url)}>Update</Button> <Button size="xs" tone="danger" onClick={() => removePack(p.url)}>Remove</Button></td>
+          <td className={s.actions} data-end><Button size="xs" onClick={() => updatePack(p.url)}>Update</Button> <Button size="xs" tone="danger" onClick={() => removePack(p.url)}>Remove</Button></td>
         </tr>)}
         {e && !packs?.length && <tr><td className="muted">{tq && e.packs.length ? 'No pack matches the search.' : 'None'}</td></tr>}
       </tbody>
     </Table>
     {!!local.length && e && <>
       <SectionTitle>Yours (custom_nodes/)</SectionTitle>
-      <Table><tbody>{local.map(d => <tr key={d}>
+      <Table stacked><tbody>{local.map(d => <tr key={d}>
         <td>{d}</td>
         <td>{e.running.dirs.includes(d) ? <Tag>loaded</Tag> : <Tag tone="info">to apply</Tag>}</td>
       </tr>)}</tbody></Table>
     </>}
     <SectionTitle>Find packs</SectionTitle>
-    <TextField placeholder="Search ComfyUI-Manager's list" value={q} onChange={setQ} w={420} />
-    {error ? <Notice>{String((error as Error).message)}</Notice> : <Table className={s.found} data-loading={isFetching || undefined}>
+    <TextField placeholder="Search ComfyUI-Manager's list" value={q} onChange={setQ} w={420} maw="100%" />
+    {error ? <Notice>{String((error as Error).message)}</Notice> : <Table stacked className={s.found} data-loading={isFetching || undefined}>
       <tbody>{found?.map(p => <tr key={p.url}>
         <td><Link href={p.url}>{p.title}</Link><Hint>{p.author}</Hint></td>
-        <td className={s.desc}>{p.description}</td>
-        <td className={s.actions}>{p.added ? <Tag>added</Tag> : <Button size="xs" onClick={() => addPack(p.url, p.title)}>Add</Button>}</td>
+        <td className={s.desc} data-row>{p.description}</td>
+        <td className={s.actions} data-end>{p.added ? <Tag>added</Tag> : <Button size="xs" onClick={() => addPack(p.url, p.title)}>Add</Button>}</td>
       </tr>)}</tbody>
     </Table>}
   </>;
@@ -94,13 +94,13 @@ function Models() {
   const tq = useToolSearch(), dl = every?.filter(d => matches(tq, d.filename, d.folder));  // the Tools search narrows the downloads
   return <>
     <SectionTitle apart extra={<Button size="xs" onClick={() => setByUrl(true)}>Download from URL...</Button>}>Downloads</SectionTitle>
-    <Table>
+    <Table stacked>
       <tbody>
         {dl?.map(d => <tr key={d.id}>
           <td><Code>{d.folder}/{d.filename}</Code></td>
-          <td className={s.progress}>{d.state === 'downloading' ? <><ProgressBar value={d.total ? 100 * d.done / d.total : 0} />
+          <td className={s.progress} data-row>{d.state === 'downloading' ? <><ProgressBar value={d.total ? 100 * d.done / d.total : 0} />
             <Hint>{size(d.done)}{d.total ? ` of ${size(d.total)}` : ''}</Hint></> : d.state === 'done' ? <span className="ok">done</span> : <DownloadEnd d={d} />}</td>
-          <td className={s.actions}>{(d.state === 'downloading' || d.state === 'queued') && <Button size="xs" onClick={() => cancelDownload(d.id)}>Cancel</Button>}</td>
+          <td className={s.actions} data-end>{(d.state === 'downloading' || d.state === 'queued') && <Button size="xs" onClick={() => cancelDownload(d.id)}>Cancel</Button>}</td>
         </tr>)}
         {!dl?.length && <tr><td className="muted">{tq && every?.length ? 'No download matches the search.' : 'None yet'}</td></tr>}
       </tbody>
@@ -149,7 +149,7 @@ function Import() {
   return <>
     <SectionTitle>Import a ComfyUI install</SectionTitle>
     <Group gap="sm" align="flex-end">
-      <TextField label="ComfyUI folder" placeholder="/home/you/ComfyUI" value={folder} onChange={v => { setFolder(v); setC(null); setStarted(false); }} onCommit={() => folder.startsWith('/') && !c && !checking && check()} w={420} />
+      <TextField label="ComfyUI folder" placeholder="/home/you/ComfyUI" value={folder} onChange={v => { setFolder(v); setC(null); setStarted(false); }} onCommit={() => folder.startsWith('/') && !c && !checking && check()} w={420} maw="100%" />
       <Button loading={checking} disabled={!folder.trim()} onClick={check}>Check</Button>
     </Group>
     {folder.trim() && !folder.startsWith('/') && <Hint mt={4}>Enter the full path, starting with /</Hint>}

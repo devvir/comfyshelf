@@ -15,16 +15,16 @@ export function ModelSearch({ q, setQ, action, autoFocus }: { q: string; setQ: (
   const { data, error, isFetching } = useModelCatalog(term);
   const failed = Object.entries(data?.failed ?? {});
   return <>
-    <TextField placeholder="Search models" value={q} onChange={setQ} w={420} data-autofocus={autoFocus || undefined} aria-label="Search models" />
+    <TextField placeholder="Search models" value={q} onChange={setQ} w={420} maw="100%" data-autofocus={autoFocus || undefined} aria-label="Search models" />
     {error ? <Notice>{String((error as Error).message)}</Notice> : <>
       {failed.length > 0 && <Hint mt={4}>Not answering: {failed.map(([k]) => data?.labels[k] ?? k).join(', ')}</Hint>}
-      <Table className={s.found} data-loading={isFetching || undefined}>
+      <Table stacked className={s.found} data-loading={isFetching || undefined}>
         <tbody>{data?.found.map(m => <tr key={m.url}>
           <td>{m.page ? <Link href={m.page}>{m.name}</Link> : m.name}<Hint>{[m.type, m.base, m.size].filter(Boolean).join(' · ')}</Hint></td>
-          <td className={s.desc}>{m.description}</td>
+          <td className={s.desc} data-row>{m.description}</td>
           <td><Tag>{data.labels[m.source ?? ''] ?? m.source}</Tag></td>
           <td><Code>{m.folder}</Code></td>
-          <td className={s.actions}>{action ? action(m) : <Button size="xs" onClick={() => download(m.url, m.folder, m.filename)}>Download</Button>}</td>
+          <td className={s.actions} data-end>{action ? action(m) : <Button size="xs" onClick={() => download(m.url, m.folder, m.filename)}>Download</Button>}</td>
         </tr>)}
         {data && !data.found.length && !isFetching && <tr><td className="muted">{term ? 'Nothing found' : 'Type to search'}</td></tr>}</tbody>
       </Table>

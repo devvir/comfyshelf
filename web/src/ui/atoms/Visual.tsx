@@ -28,8 +28,10 @@ export function ExpandButton({ open, onToggle, label, className }: { open: boole
 }
 
 /** A list as rows and columns. fixed: column widths from a colgroup. The cell text helpers: tableText. */
-export function Table({ fixed, className, ...p }: React.ComponentPropsWithoutRef<'table'> & { fixed?: boolean }) {
-  return <table className={`${t.list} ${fixed ? t.fixed : ''} ${className || ''}`} {...p} />;
+/** stacked: on a phone each row is a block of its cells (a cell with data-row takes a line, data-end sits at the end
+ *  of its line, data-label names its column). For tables too wide for a narrow screen. */
+export function Table({ fixed, stacked, className, ...p }: React.ComponentPropsWithoutRef<'table'> & { fixed?: boolean; stacked?: boolean }) {
+  return <table className={`${t.list} ${fixed ? t.fixed : ''} ${stacked ? t.stacked : ''} ${className || ''}`} {...p} />;
 }
 export const tableText = { prompt: t.t, negative: t.neg, folder: t.dir, ellipsis: t.ellipsis };
 

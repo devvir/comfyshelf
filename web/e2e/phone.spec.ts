@@ -272,3 +272,29 @@ test('a list of suggestions opening never widens the page (the screen jumped up 
     await request.put('/api/attributes/collection/values', { data: { images: [items[0].id], inherit: true } });
   }
 });
+
+test('a phone: the tools and their lists fit the screen; the side panel has its menu on a button', async ({ page }) => {
+  const wide = () => page.evaluate(() => {  // what reaches past the screen's right edge, outside anything that scrolls sideways
+    const out: string[] = [];
+    for (const e of document.querySelectorAll<HTMLElement>('#root *')) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !e.checkVisibility() || r.right <= innerWidth + 1) continue;
+      let p = e.parentElement, scrolls = false;
+      while (p && !scrolls) { scrolls = /auto|scroll/.test(getComputedStyle(p).overflowX) && p.matches('nav, [role=tablist]'); p = p.parentElement; }
+      if (!scrolls) out.push(e.tagName + ' ' + (e.textContent || '').slice(0, 20));
+    }
+    return out.slice(0, 3);
+  });
+  for (const tool of ['prompts', 'packs', 'downloads', 'models']) {
+    await page.goto('/#tab=tools&tool=' + tool);  // (an address typed in: it opens)
+    await expect(page.getByRole('navigation', { name: 'Sections' }).locator('[aria-current="page"]')).toHaveText(new RegExp(tool === 'packs' ? 'Node packs' : tool === 'downloads' ? 'Model downloads' : tool, 'i'));
+    await page.waitForTimeout(600);
+    if (tool === 'models') await page.getByRole('button', { name: /SDXL/ }).first().click();
+    expect(await wide(), tool).toEqual([]);
+  }
+  expect((await page.getByPlaceholder(/Search/).first().boundingBox())!.width).toBeGreaterThan(100);  // the tools' search: wide enough to type in
+  await page.goto('/#tab=gallery');
+  await page.locator('[data-gallery] [data-i]').first().click();
+  await page.getByRole('complementary', { name: 'Image details' }).getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: /Delete/ })).toBeVisible();
+});

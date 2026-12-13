@@ -3,3 +3,4 @@
 .pill[data-kind="coll"] { background: #2a2416; color: var(--cs-acc); }
 .pill button { border: 0; background: none; color: var(--cs-muted); cursor: pointer; font-size: 13px; padding: 0 3px; opacity: 0; }
 .pill:hover button, .pill button:focus-visible { opacity: 1; }
+@media (hover: none) { .pill button { opacity: 1; } }  /* touch: always there */

@@ -45,14 +45,14 @@ export function ModelsView() {
       {groups.map(g => <Accordion.Item key={g.key} value={g.key}>
         <Accordion.Control>{g.label} <Text span size="sm" c="dimmed">{g.files.length}</Text></Accordion.Control>
         <Accordion.Panel>
-          <Table fixed><colgroup>{COLS[sub].map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}</colgroup>
+          <Table fixed stacked><colgroup>{COLS[sub].map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}</colgroup>
             <thead><tr>{head.map(h => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>{g.files.map(r => <tr key={r.file}>
-              <td className="mono" title={r.file}>{sub === 'others' ? r.file : baseName(r.file)}{sub !== 'others' && r.file !== baseName(r.file) && <div className={tableText.folder}>{r.file.slice(0, -baseName(r.file).length)}</div>}</td>
-              {sub === 'others' ? <td className={tableText.prompt}>{r.used_by?.join(', ') || <span className="muted">—</span>}</td> : <>
-                {den && <td className="mono">{r.kind}</td>}<td><FamilyPick r={r} fams={fams} /></td><td className="mono">{r.images}</td>
-                {!den && <td>{r.words?.length ? <CopyWords words={r.words} what="Trigger word" /> : <span className="muted">—</span>}</td>}</>}
-              <td><Alias kind={g.kind} r={r} /></td><td><NoteInput kind={g.kind} name={r.short} note={r.note} /></td>
+              <td className="mono" title={r.file} data-row>{sub === 'others' ? r.file : baseName(r.file)}{sub !== 'others' && r.file !== baseName(r.file) && <div className={tableText.folder}>{r.file.slice(0, -baseName(r.file).length)}</div>}</td>
+              {sub === 'others' ? <td className={tableText.prompt} data-row data-label="Used by">{r.used_by?.join(', ') || <span className="muted">—</span>}</td> : <>
+                {den && <td className="mono">{r.kind}</td>}<td data-label="Family"><FamilyPick r={r} fams={fams} /></td><td className="mono" data-label="Images">{r.images}</td>
+                {!den && <td data-label="Trigger words">{r.words?.length ? <CopyWords words={r.words} what="Trigger word" /> : <span className="muted">—</span>}</td>}</>}
+              <td data-label="Short name"><Alias kind={g.kind} r={r} /></td><td data-label="Note"><NoteInput kind={g.kind} name={r.short} note={r.note} /></td>
             </tr>)}</tbody></Table>
         </Accordion.Panel>
       </Accordion.Item>)}
