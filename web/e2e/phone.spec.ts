@@ -296,5 +296,5 @@ test('a phone: the tools and their lists fit the screen; the side panel has its 
   await page.goto('/#tab=gallery');
   await page.locator('[data-gallery] [data-i]').first().click();
   await page.getByRole('complementary', { name: 'Image details' }).getByRole('button', { name: 'More actions' }).click();
-  await expect(page.getByRole('menuitem', { name: /Delete/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Move to trash/ })).toBeVisible();
 });
