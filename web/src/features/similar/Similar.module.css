@@ -1,0 +1,7 @@
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 3px; border-radius: 12px; background: #232a35; font-size: 12px; }
+.of { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
+.cut { width: 96px; }
+.n { min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; color: var(--mantine-color-text); }
+.part { color: var(--cs-muted); }
+.x { border: 0; background: none; color: var(--cs-muted); cursor: pointer; font-size: 14px; padding: 0 4px; }
+.x:hover, .x:focus-visible { color: var(--mantine-color-text); }

@@ -86,8 +86,12 @@ _idle_until = 0.0  # nothing was left to work out: not looked for again before t
 IDLE_S = 30
 
 
+_moved: set[int] = set()  # images whose file was not where its row said (moved a moment ago, or gone): passed over until the next arrival
+
+
 def wake() -> None:
     """Images arrived: the worker looks now, not at its next round."""
+    _moved.clear()
     _wake.set()
 
 
@@ -109,13 +113,22 @@ def work(thumb_dir: Path, batch: int = 20) -> int:
             continue
         todo = c.execute(f"""SELECT i.id, i.path, i.sha256 FROM images i WHERE i.missing IN {KEPT}
                              AND NOT EXISTS (SELECT 1 FROM looks l WHERE l.sha256 = i.sha256 AND l.measure = ?)
-                             ORDER BY i.id DESC LIMIT ?""", (m.id, batch)).fetchall()
+                             ORDER BY i.id DESC LIMIT ?""", (m.id, batch + len(_moved))).fetchall()
         out = []
         for r in todo:
+            if r["id"] in _moved:
+                continue
             v = None
             try:
                 with Image.open(thumbs.make(thumb_dir, Path(r["path"]), r["sha256"])) as im:
                     v = m.of(im.convert("RGB"))
+            except FileNotFoundError:  # moved since its row was read (a collection, the trash): the next round has its new place
+                again = c.execute("SELECT path FROM images WHERE id = ?", (r["id"],)).fetchone()
+                if again and again["path"] == r["path"]:
+                    _moved.add(r["id"])  # not moved: gone. Not asked about again until images arrive (a scan settles it)
+                else:
+                    _wake.set()
+                continue
             except Exception as e:  # noqa: BLE001 - a broken file: kept as "nothing to say", not tried again
                 log.debug("no %s for %s: %s", m.id, r["path"], e)
             out.append((r["sha256"], m.id, b"" if v is None else np.ascontiguousarray(v, dtype=m.dtype).tobytes(), time.time()))

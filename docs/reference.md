@@ -38,6 +38,24 @@ briefly.
 A page holds whole rows, never part of one. Rows are added until the page has at least 10 rows and at least 200
 images. Both numbers are your own settings, under Settings > Gallery > Pages.
 
+**Similar images.** Right-click an image and choose **Similar** to see the images that look like it, the closest
+first. There are three ways to compare:
+
+| Measure | Finds |
+|---|---|
+| Content | The same subject, style and mood, whatever the pose or framing |
+| Composition | The same layout, pose and colours, such as one seed with other settings |
+| Same picture | Re-runs, enhanced versions and copies of one image |
+
+While Similar is on, the toolbar shows the image being compared, the measure, and a slider for how close an image
+must be to stay in view: 100 is identical, 0 lets everything through. The × beside the slider ends it. Every other
+filter still applies, and you can sort the result another way.
+
+The slider starts at your own setting for each measure, under Settings > Gallery > Similar images. ComfyShelf
+prepares each image for comparing in the background, as it arrives. A percentage beside the slider means the library
+is still being worked through. Content compares what automatic scores keep of each image, so it is offered only
+once images have been scored.
+
 **Similar prompts.** A prompt changed by a dot or a word is a different prompt, so it gets a row of its own. To keep
 such variations together, set Settings > Gallery > Prompts > Similar prompts to the number of characters two prompts
 may differ by. Prompts that close then share one row wherever the gallery arranges images by prompt: Group by prompt,

@@ -1,5 +1,7 @@
 // The gallery's toolbar: mode, group by / compare axes, the prompt navigator, the count, pages, sort, size.
 import { ActiveLabels } from '../labels/ActiveLabels';
+import { SimilarChip } from '../similar/SimilarChip';
+import { SORT as BY_LIKENESS, useSimilar } from '../similar/similar';
 import { useEffect, useMemo, useState } from 'react';
 import { Group, Text } from '../../ui';
 import type { NavPrompt } from '../../api/types';
@@ -123,13 +125,15 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
     data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
   // the Sort list, as the attributes say: each one's place, and the heading some stand under (a submenu, A-Z)
   const sortable = (useAttributes() ?? []).filter(a => a.sorts).sort((a, b) => a.show.sort! - b.show.sort! || a.label.localeCompare(b.label));
-  const sorts = sortable.map(a => ({ value: a.key, label: a.label }));
+  const like = useSimilar();  // "Similar" is on: by closeness is one of the orders, and the first in the list
+  const likeness = like ? [{ value: BY_LIKENESS, label: 'Similarity' }] : [];
+  const sorts = [...likeness, ...sortable.map(a => ({ value: a.key, label: a.label }))];
   const sortNow = sorts.some(o => o.value === sort) ? sort : 'made';
   useEffect(() => { if (sorts.length && sortNow !== sort) set({ sort: sortNow }); }, [sorts.length, sortNow, sort, set]);  // a criterion no longer offered: the list is sorted by what the control says
   const sortMenu = (under: Element) => {
     const pick = (a: typeof sortable[number]) => ({ label: a.label, on: a.key === sortNow, run: () => set({ sort: a.key }) });
     const headings = [...new Set(sortable.map(a => a.show.sort_group).filter((g): g is string => !!g))];
-    showMenuAt(under, [...sortable.filter(a => !a.show.sort_group).map(pick), ...headings.map(h => ({ label: h, sub: sortable.filter(a => a.show.sort_group === h).map(pick) }))]);
+    showMenuAt(under, [...likeness.map(o => ({ label: o.label, on: o.value === sortNow, run: () => set({ sort: o.value, desc: true }) })), ...sortable.filter(a => !a.show.sort_group).map(pick), ...headings.map(h => ({ label: h, sub: sortable.filter(a => a.show.sort_group === h).map(pick) }))]);
   };
   const sortBy = <SortControl width={phone ? 96 : 120} value={sortNow} options={sorts} desc={desc} onPick={sortMenu}
     onChange={v => set({ sort: v })} onDirection={d => set({ desc: d })} />;
@@ -142,7 +146,7 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
     <div className={s.phone}>
       <Group gap={6} wrap="nowrap"><PhoneTools />{modeSeg}</Group>
       <Group gap={6} wrap="wrap">{axes}<ZPicker /><LayerBar />{sortBy}</Group>
-      <Group gap={6} wrap="wrap"><PromptNav nav={nav} focus={focus} /><ActiveLabels /><span className={s.sp} />{count}<Pager total={total} size={size} rows={rows} /></Group>
+      <Group gap={6} wrap="wrap"><PromptNav nav={nav} focus={focus} /><ActiveLabels /><SimilarChip /><span className={s.sp} />{count}<Pager total={total} size={size} rows={rows} /></Group>
     </div>
   );
   return (
@@ -153,6 +157,7 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
       <LayerBar />
       <PromptNav nav={nav} focus={focus} />
       <ActiveLabels />
+      <SimilarChip />
       <span className={s.sp} />
       {count}
       <Pager total={total} size={size} rows={rows} />

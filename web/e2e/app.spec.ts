@@ -1241,3 +1241,35 @@ test('a drag that never ends does not freeze the queue: jobs cancelled afterward
   await expect(page.getByText('3 jobs cancelled.')).toBeVisible();
   await expect(rows).toHaveCount(before - 3);
 });
+
+test('similar images: from an image\'s menu, by a measure; the closest first, a slider for how close, × ends it', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  const cards = page.locator('[data-gallery] [data-i]');
+  await expect(cards.first()).toBeVisible();
+  const all = await cards.count();
+  const third = await cards.nth(2).locator('img').getAttribute('src');
+  await expect.poll(async () => (await (await page.request.get('/api/similar/measures')).json())[2].ready).toBeGreaterThan(0);  // worked out in the background
+  await page.reload();
+  await cards.nth(2).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Similar' }).hover();
+  await expect(page.getByRole('menuitem', { name: 'Content' })).toBeDisabled();  // nothing scored here: nothing to compare
+  await page.getByRole('menuitem', { name: 'Same picture' }).click();
+  const chip = page.getByRole('group', { name: 'Similar' });
+  await expect(chip).toBeVisible();
+  await expect(cards.first().locator('img')).toHaveAttribute('src', third!);  // itself first: nothing is closer
+  await expect(page.getByRole('button', { name: 'Sort by' })).toHaveText('Similarity');
+  // anything goes at 0: every image, still the closest first
+  await chip.getByRole('slider').focus();
+  await page.keyboard.press('Home');
+  await expect(chip).toContainText('0');
+  await expect.poll(() => cards.count()).toBeGreaterThanOrEqual(Math.min(all, 10));
+  await expect(cards.first().locator('img')).toHaveAttribute('src', third!);
+  // another measure: its own setting again
+  await chip.getByLabel('Measure').click();
+  await page.getByRole('option', { name: 'Composition' }).click();
+  await expect(chip).toContainText('70');
+  await chip.getByRole('button', { name: 'Not similar' }).click();
+  await expect(chip).toBeHidden();
+  await expect.poll(() => cards.count()).toBe(all);
+  await expect(page.getByRole('button', { name: 'Sort by' })).toHaveText('Generated');
+});

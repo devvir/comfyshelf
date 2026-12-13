@@ -31,7 +31,7 @@ def test_filters(lib):
                          ("words in the prompt", {"q": "harbor umbrella"}), ("a CFG and steps", {"cfg": [1.4], "steps": [8]})):
         with timed(f"filters: a page for {name}", 0.5):
             got = lib.get("/api/images", limit=200, **params)
-        assert got["total"] > 0, name
+        assert 0 < got["total"] < IMAGES, name  # it narrowed: the filter was read
         with timed(f"filters: the counts with {name} picked", 0.5):
             lib.get("/api/facets", **params)
     assert facets["counts"]["total"] >= IMAGES

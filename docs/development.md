@@ -75,6 +75,8 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 
 **A job's own values** (`app/jobvalues.py`). A prompt's collection, tags and other prompt attributes live on the prompt only. What a job gives its image alone (stars, tags saying what was done to it) is kept as the own values of the job's queued row in the images table, so it is filtered, shown and counted like any image's value, and it is the image's when the file arrives.
 
+**Images that look alike** (`app/looks/`). A measure of likeness is one file there: what it keeps of an image (worked out from the thumbnail by the `looks` worker as images arrive) and how close two of those are, from 0 to 100. Comparing is done in memory with numpy; the gallery reads it through the SQL function `look_close`, so it filters, sorts and pages like any value (`app/attributes/modules/core_similar.py`). A new measure is a new file; a row in the settings (`Similar` in `app/prefs.py`) gives it a default each user can change.
+
 **Thumbnails** (`app/thumbs.py`). An image's thumbnail is made once, in the background, as a reaction to the image arriving (`app/listeners/thumbnails.py` asks, the thumbnails' worker makes it). The scan never makes them. The `/thumb` route makes one on the spot if the page asks first, and after a full scan the worker walks the library for images without one.
 
 **Files follow their collection** (`app/listeners/filing.py`). Code that changes a collection saves it and emits `image.changed`; it never moves files. The listener moves the files of the images concerned.

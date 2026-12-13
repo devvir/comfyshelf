@@ -16,15 +16,15 @@ def test_values_for_a_thousand_images(lib):
         lib.put("/api/attributes/tags/values", {"images": ids, "value": ["stress", "keeper"]})
         lib.settled()
     with timed("gallery: a page of the tagged ones", 0.5):
-        assert lib.get("/api/images", limit=200, tags=["stress"])["total"] >= MANY
+        assert lib.get("/api/images", limit=200, tag=["stress"])["total"] == MANY
     prompts = sorted({i["prompt_hash"] for i in lib.get("/api/images", limit=500, meta="with")["items"] if i["prompt_hash"]})[:40]
     with timed(f"{len(prompts)} prompts given a collection (their images' files move)", 5):
         lib.put("/api/attributes/collection/values", {"prompts": prompts, "value": "stress/set"})
         lib.settled()
         lib.wait()
     with timed("gallery: a page of that collection", 0.5):
-        there = lib.get("/api/images", limit=200, collection=["stress/set"])
-    assert there["total"] >= len(prompts) and all("stress/set" in i["path"] for i in there["items"])  # the files are where the collection says
+        there = lib.get("/api/images", limit=200, coll=["stress/set"])
+    assert len(prompts) <= there["total"] < IMAGES and all("stress/set" in i["path"] for i in there["items"])  # the files are where the collection says
     with timed("filters: the counts after all of that", 0.5):
         lib.get("/api/facets")
 

@@ -1,5 +1,6 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
+import { similarEntries } from '../similar/similar';
 import { moveOn, nextAfter } from '../../app/leave';
 import { K } from '../../api/keys';
 import { compareWith } from '../../store/session';
@@ -211,6 +212,7 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
         { label: `CFG ${num(it.cfg)} · steps ${it.steps}`, run: only({ cfg: [String(it.cfg)], steps: [String(it.steps)] }) },
         { label: `Sampler ${it.sampler} | ${it.scheduler}`, run: only({ sampler: [String(it.sampler)], scheduler: [String(it.scheduler)] }) }, '-',
         { label: 'Clear all filters', run: () => setFilters({}, '') }] },
+      ...similarEntries(it.id),
       { label: 'Prompt', sub: [
         { label: 'Copy hash', run: () => copy(shortHash(it.prompt_hash), 'Hash') },
         { label: 'Copy positive prompt', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).positive || '', 'Prompt') },
