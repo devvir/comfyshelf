@@ -194,6 +194,27 @@ Each phase ends with tests passing, `tools/check` green, a commit and a push.
   node.
 - Stress: a large queue with several engines, run by hand from time to time (the owner's rule for anything large).
 
+## Review (13 December 2026)
+
+A second reading of the plan, by the agent asked to build it. The base is sound: one engine per card, a queue that
+stays in the database, and one pure `pick()`. The points below change the design or its order. None is built yet.
+
+| # | Point | Proposed change |
+| --- | --- | --- |
+| 1 | The plan decides from fixed facts (a card's total memory, the models ComfyShelf last sent). The owner's aim is to decide from the cards' state at that moment: what else uses each card, and what ComfyShelf itself still holds there. | `pick()` takes a reading of each card taken just before: memory free on the card, memory held by its engine, and whether the engine still holds the models it was sent. Section 3 reads total memory "on start and refreshed slowly"; that is replaced. |
+| 2 | An engine cannot always see what other programs use. ComfyUI on an Intel card reports the card's size minus its own use, as far as is known, so another program on the card is invisible to it. | Read each card from the host as well (the driver's per-card and per-process figures), in one module with one reader per vendor. Check on the B70s what the `xe` driver exposes before relying on it. |
+| 3 | A broken engine finishes jobs fastest, by failing them, and would take most of the queue. | In phase 1: an engine that fails jobs in a row for its own reasons (out of memory, a crash, no answer) is set aside and shown as such. Its job goes back first in line. It is tried again after a pause. |
+| 4 | The file-name fix rewrites prefixes when a job is handed to an engine. | Name the files by the job when it is queued (`cs-<node>~<job>`). No two jobs then share a name on any engine, nothing is rewritten at hand-off, and `sent_with` drops the token. |
+| 5 | Each engine keeps its own copy of models in system memory. The owner's server has 64 GB. Two large models at once may not fit. | The reading in point 1 includes the machine's free memory. With too little, a second engine is not given a job that loads a model the first does not hold. |
+| 6 | Model affinity runs jobs out of the order shown. | The Queue shows the order jobs will run in, and affinity never passes over a job placed by hand. Affinity stays a setting, on by default. |
+| 7 | Intel detection counts integrated graphics (Core Ultra) as cards. | Only cards with their own memory get an engine. An integrated GPU is listed in `./shelf hardware` with the reason. |
+| 8 | "Fit" estimates need from file sizes. | Start with file sizes. Record the memory each graph really took, by graph signature, and prefer that once known. On two equal cards this rule changes nothing, so it comes last. |
+| 9 | Speed mode is a layout chosen at start, with a restart to change. | Keep the engines per card and add one more engine that sees every card. It is given a job only when the others are idle, after they free their memory. No restart, so the choice can be made per job. To be tested on the B70s first; costs system memory (point 5). |
+| 10 | `ENGINE_GPUS` in `.env` and a system setting both say which cards are used. | One place: the system setting. `./shelf` reads it. |
+
+Order of work after this review: phase 1 with points 3 and 4; phase 2 with points 2 and 7; phase 3 with points 1, 5, 6
+and 8; phase 4 as point 9.
+
 ## Open questions
 
 - Should root be able to pin a job to a card ("Run on")? Useful for testing; not needed for the goal.
