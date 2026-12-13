@@ -12,6 +12,7 @@ export function Lightbox({ title, count, index, onIndex, onClose, src, thumb, si
   const go = (by: number) => onIndex((index + by + count) % count);
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = e => {
+    if (e.key === 'Escape') { onClose(); return; }  // wherever the focus is (the picture just shown replaced what held it)
     if ((e.target as Element).closest?.('input, textarea, [contenteditable]') || count < 2) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
