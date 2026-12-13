@@ -1497,3 +1497,49 @@ test('a machine with two cards: two jobs run at once, each shown with its card; 
     await request.post('/api/test/engines?n=1');
   }
 });
+
+test('a pinned stack closes when one image of it is left; an image sent to the trash while trashed images are listed still counts', async ({ page, request }) => {
+  test.setTimeout(60_000);
+  const side = page.getByRole('complementary').first();
+  await page.getByRole('button', { name: 'none ▾' }).click();  // Stack by
+  await page.getByRole('menuitemcheckbox', { name: 'CFG' }).click();
+  await page.keyboard.press('Escape');
+  await page.mouse.move(2, 2);
+  const stacks = page.locator('button[title*=" variations: "]'), panel = page.locator('[data-stack-panel]');
+  const trash = async () => {
+    await page.keyboard.press('Delete');
+    await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
+  };
+  try {
+    // trashed images listed: the stack keeps every card, so it stays a stack however many are in the trash
+    await side.getByRole('button', { name: 'Trashed' }).click();
+    await expect(stacks.first()).toBeVisible();
+    await stacks.first().click();
+    await expect(panel).toHaveAttribute('data-pinned', /./);
+    const n = await panel.locator('[data-i]').count();
+    expect(n).toBeGreaterThan(1);
+    for (let i = 0; i < n - 1; i++) {
+      await panel.locator('[data-i]:not([data-trashed])').first().click();
+      await trash();
+      await expect(panel.locator('[data-trashed]')).toHaveCount(i + 1);
+    }
+    await expect(panel.locator('[data-i]')).toHaveCount(n);
+    await expect(panel).toHaveAttribute('data-pinned', /./);  // one image not in the trash, and still a stack: its cards are all here
+    await page.keyboard.press('Escape');
+    await request.post('/api/images/restore', { data: { all: true } });
+    await side.getByRole('button', { name: 'Trashed' }).click();
+    // trashed images not listed: each one sent to the trash leaves; with one left it is no longer a stack
+    await expect(page.locator('[data-trashed]')).toHaveCount(0);
+    await stacks.first().click();
+    await expect(panel).toHaveAttribute('data-pinned', /./);
+    const m = await panel.locator('[data-i]').count();
+    for (let left = m; left > 1; left--) {
+      await expect(panel.locator('[data-i]')).toHaveCount(left);
+      await panel.locator('[data-i]').first().click();
+      await trash();
+    }
+    await expect(panel).toHaveCount(0);  // closed by itself: the image left is a card of the gallery again
+  } finally {
+    await request.post('/api/images/restore', { data: { all: true } });
+  }
+});

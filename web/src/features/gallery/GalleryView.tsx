@@ -72,7 +72,10 @@ function Pinned({ view }: { view: React.RefObject<HTMLDivElement | null> }) {
   const st = pin ? stacks(cards, z, pin.except)[0] : undefined;
   const unpin = () => useSession.getState().set({ stack: null });
   useBackCloses(true, unpin);  // the browser's Back folds the stack
-  useEffect(() => { if (!st && all.length) unpin(); }, [st, all.length]);  // nothing of it left here (Z changed, its images deleted)
+  // no longer a stack: one image of it is left here, or none (its images deleted or moved out, Z changed). An image
+  // sent to the trash while trashed images are listed is still here, so it still counts
+  const left = cards.length;
+  useEffect(() => { if (all.length && left < 2) unpin(); }, [left, all.length]);
   if (!st || !box) return null;
   const draw = (it: CardT, tag?: string) => <Card key={it.id} it={it} i={cards.indexOf(it)} current={it.id === current} picked={picked.has(it.id)} tag={tag} />;
   return <>
