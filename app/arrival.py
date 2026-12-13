@@ -10,7 +10,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from . import comfymeta, db, events, placeholders, thumbs, workflow
+from . import comfymeta, db, events, placeholders, workflow
 from .attributes import creation
 from .states import IMG
 
@@ -48,17 +48,13 @@ def sent_with(path) -> dict | None:
     return want if isinstance(want, dict) and any(want.values()) else None
 
 
-def new_image(c: sqlite3.Connection, path: Path, sha: str, st, profile: int, thumb_dir: Path | None, told: events.Batch) -> tuple[int, str | None]:
+def new_image(c: sqlite3.Connection, path: Path, sha: str, st, profile: int, told: events.Batch) -> tuple[int, str | None]:
     """The image's row for a new file (st: its os.stat). (its id, what could not be read of it, if anything).
-    image.arrived is added to told, said by the caller once this is committed."""
-    # the slow part (reading the file, its thumbnail) first, with nothing written yet: the database is locked only
-    # for the few rows below, so the queue, ratings and labels never wait on a scan
+    image.arrived is added to told, said by the caller once this is committed. Its thumbnail is not made here
+    (thumbs.py): recording a library does not wait on drawing it."""
+    # the slow part (reading the file) first, with nothing written yet: the database is locked only for the few
+    # rows below, so the queue, ratings and labels never wait on a scan
     meta, graph_json, w, h, err, sig = parse_file(path)
-    if thumb_dir:
-        try:
-            thumbs.make(thumb_dir, path, sha)
-        except Exception:  # noqa: BLE001 - a broken file: the page shows what it can
-            pass
     now = time.time()
     vals = db.meta_values(meta)
     vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(path), missing=IMG.PRESENT, width=w, height=h,

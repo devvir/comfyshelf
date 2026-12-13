@@ -388,21 +388,25 @@ def test_images_folder_moved(lib, tmp_path):
     assert scanner.scan([new], [], log=lambda *_: None)["unchanged"] == 29
 
 
-def test_thumbnails_are_made_on_arrival_and_backfilled(lib, tmp_path):
+def test_a_scan_makes_no_thumbnails_the_background_pass_and_the_first_request_do(lib, tmp_path):
     from app import thumbs
     tdir = tmp_path / "thumbs"
-    s = scanner.scan([lib], [], log=lambda *_: None, thumb_dir=tdir)
+    s = scanner.scan([lib], [], log=lambda *_: None)
     c = db.connect()
-    shas = [r[0] for r in c.execute("SELECT sha256 FROM images")]
-    assert s["new"] and all(thumbs.path_of(tdir, h).exists() for h in shas)  # each arrival got one
-    for h in shas[:3]:
-        thumbs.path_of(tdir, h).unlink()
-    scanner.scan([lib], [], log=lambda *_: None)  # a full rescan: the backfill walks again
+    rows = c.execute("SELECT sha256, path FROM images").fetchall()
+    shas = [r[0] for r in rows]
+    assert s["new"] and not any(thumbs.path_of(tdir, h).exists() for h in shas)  # recorded, not drawn
+    assert thumbs.make(tdir, Path(rows[0]["path"]), shas[0]).exists()  # asked for (the page): made then, once
     n = 0
+    while db.get_setting(c, "thumbs_before") != "0":  # the pass after a full scan: every other one
+        n += thumbs.backfill(tdir, batch=2)
+    assert n == len(shas) - 1 and all(thumbs.path_of(tdir, h).exists() for h in shas)
+    assert thumbs.backfill(tdir) == 0  # done: nothing more
+    thumbs.path_of(tdir, shas[1]).unlink()
+    scanner.scan([lib], [], log=lambda *_: None)  # a full rescan: the pass walks again
     while db.get_setting(c, "thumbs_before") != "0":
         n += thumbs.backfill(tdir, batch=2)
-    assert n == 3 and all(thumbs.path_of(tdir, h).exists() for h in shas)
-    assert thumbs.backfill(tdir) == 0  # done: nothing more
+    assert thumbs.path_of(tdir, shas[1]).exists()
 
 
 def test_a_piece_of_work_is_kept_whole_or_undone(tmp_path):

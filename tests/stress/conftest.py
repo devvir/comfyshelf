@@ -118,7 +118,7 @@ def lib():
     context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
     with TestClient(web.app) as client:
         library = Library(client, engine)
-        with timed(f"scan {IMAGES} new images", 0.03 * IMAGES):
+        with timed(f"scan {IMAGES} new images (recorded; their thumbnails come after)", 0.008 * IMAGES):
             library.post("/api/jobs/scan")
             library.wait()
         assert library.get("/api/facets")["counts"]["total"] >= IMAGES

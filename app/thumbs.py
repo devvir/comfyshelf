@@ -1,5 +1,7 @@
-"""Thumbnails (448 px WebP, by content hash, in .shelf/app/thumbs): made when an image arrives, so the gallery
-never waits on a full-size decode; the ones the library had before are filled in by a quiet background pass."""
+"""Thumbnails (448 px WebP, by content hash, in .shelf/app/thumbs). Each is made once: the moment the page first
+asks for it (the /thumb route), or before that by a quiet background pass that walks the library after every full
+scan. A scan never makes them: it records what is on disk, thousands of files in the time a few hundred thumbnails
+take, and the images are in the gallery at once."""
 from __future__ import annotations
 
 import logging

@@ -7,6 +7,12 @@ def test_pages(lib):
     with timed("gallery: first page, newest first", 0.5):
         first = lib.get("/api/images", limit=200)
     assert first["total"] >= IMAGES and len(first["items"]) == 200
+    with timed("gallery: a page's 200 thumbnails, each made as it is first asked for", 10):
+        for i in first["items"]:
+            assert lib.client.get(f"/thumb/{i['id']}", params={"v": i["v"]}).status_code == 200
+    with timed("gallery: the same 200 thumbnails again", 1.5):
+        for i in first["items"]:
+            lib.client.get(f"/thumb/{i['id']}", params={"v": i["v"]})
     with timed("gallery: a page from the middle", 0.5):
         lib.get("/api/images", limit=200, offset=IMAGES // 2)
     for sort in ("made", "prompt", "model", "seed", "cfg", "steps", "dimensions", "collection"):

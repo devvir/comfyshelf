@@ -42,8 +42,7 @@ def walk(roots: list[Path], exclude: list[str]) -> list[Path]:
     return out
 
 
-def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None, quick: bool = False,
-         thumb_dir: Path | None = None) -> dict:
+def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Callable[[int, int], None] | None = None, quick: bool = False) -> dict:
     """quick: no look for files that disappeared (the watch of the staging folder, every second). A full scan
     walks everything under the roots and finds what went missing."""
     from . import users
@@ -108,7 +107,7 @@ def scan(roots: list[Path], exclude: list[str], log: Log = print, progress: Call
             told.add("image.arrived", src["profile"], id=cur.lastrowid, sha=sha, prompt_hash=src.get("prompt_hash"), gen_sig=src.get("gen_sig"))
             stats["copies"] += 1
         else:
-            _iid, err = arrival.new_image(c, p, sha, st, space(p), thumb_dir, told)
+            _iid, err = arrival.new_image(c, p, sha, st, space(p), told)
             stats["new"] += 1
             if err:
                 stats["errors"] += 1
