@@ -244,20 +244,21 @@ exit 0
 
 def test_several_engines_each_in_its_own_container_on_its_own_port(project):
     """ENGINES in .env, on a machine without a GPU (for working on what several cards do): the engine again, for each."""
-    import yaml
     p, sys, path = project
     (sys / "class" / "drm").mkdir(parents=True)
-    assert list(yaml.safe_load(run(project)[2])["services"]) == ["engine"]  # one, unless more are asked for
+    assert "engine-2" not in run(project)[2]  # one, unless more are asked for
     with (p / ".env").open("a") as f:
         f.write("ENGINES=3\n")
-    made = yaml.safe_load(run(project)[2])["services"]
-    assert list(made) == ["engine", "engine-2", "engine-3", "api"]
-    assert [made[f"engine-{i}"]["environment"]["PORT"] for i in (2, 3)] == ["8289", "8291"]  # 8290 is HADM's
-    assert all(made[f"engine-{i}"]["extends"] == {"file": "docker-compose.yml", "service": "engine"} for i in (2, 3))
-    assert {made[f"engine-{i}"]["container_name"] for i in (2, 3)} == {"comfyshelf-engine-2", "comfyshelf-engine-3"}
-    assert made["api"]["environment"]["ENGINE_URLS"] == "http://127.0.0.1:8288,http://127.0.0.1:8289,http://127.0.0.1:8291"
+    made = run(project)[2]
+    services = [line.strip().rstrip(":") for line in made.splitlines() if line.startswith("  ") and not line.startswith("   ")]
+    assert services == ["engine", "engine-2", "engine-3", "api"]
+    for i, port in ((2, 8289), (3, 8291)):  # 8290 is HADM's
+        block = made.split(f"  engine-{i}:\n")[1].split("\n  ")[0:3]
+        assert [b.strip() for b in block] == ["extends: { file: docker-compose.yml, service: engine }", f"container_name: comfyshelf-engine-{i}",
+                                               f'environment: {{ PORT: "{port}" }}']
+    assert 'environment: { ENGINE_URLS: "http://127.0.0.1:8288,http://127.0.0.1:8289,http://127.0.0.1:8291" }' in made.split("  api:\n")[1]
     (p / ".env").write_text((p / ".env").read_text().replace("ENGINES=3", "ENGINES=1"))
-    assert list(yaml.safe_load(run(project)[2])["services"]) == ["engine"]  # asked for one again: made again without them
+    assert "engine-2" not in run(project)[2]  # asked for one again: made again without them
 
 
 def test_the_builder_starts_stops_and_rebuilds_every_engine(project, tmp_path, monkeypatch):

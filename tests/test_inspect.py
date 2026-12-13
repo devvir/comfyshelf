@@ -119,7 +119,9 @@ def _done(c):
         if c.get("/api/comfy/status").json()["ours"] == 0:
             break
         time.sleep(0.05)
-    from app import events
+    from app import events, jobqueue
+    with jobqueue._ticking:  # the tick that ended the job has said so (job.ended) before it lets go: saved first, said after
+        pass
     events.drain()
 
 
