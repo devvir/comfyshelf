@@ -17,6 +17,7 @@ import { session, windowOpen } from '../../store/session';
 import { useUi } from '../../store/ui';
 import {
   AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, SortControl, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField, usePhone } from '../../ui';
+import { SelectMode } from '../shell/SelectMode';
 import s from './QueueView.module.css';
 
 const PAGE = 100;
@@ -116,7 +117,12 @@ async function removeDups(d: QueueData) {
   if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
   act(() => ok(client.POST('/api/queue/cancel', { body: { ids: d.dups } })), r => `${r.cancelled} duplicate job${r.cancelled === 1 ? '' : 's'} removed.`);
 }
+let clicks: [string | null, string | null] = [null, null];  // the rows of the last two clicks: a double click is two on one row
+/** A double click on a job, not two quick clicks (or taps) on neighbours, nor two taps that pick in Select mode. */
+const twice = (id: string) => !session().selecting && clicks[0] === id && clicks[1] === id;
 function pick(id: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
+  clicks = [clicks[1], id];
+  if (session().selecting) e = { ctrlKey: true, shiftKey: false, metaKey: false };  // Select mode (a phone): a tap picks, like Ctrl+click
   const all = order(), st = useSel.getState();
   if (e.shiftKey && st.anchor && all.includes(st.anchor)) {
     const a = all.indexOf(st.anchor), b = all.indexOf(id), sel = e.ctrlKey || e.metaKey ? new Set(st.sel) : new Set<string>();
@@ -212,6 +218,7 @@ export function QueueView() {
 </Text>
         {d.dups.length > 0 && <Button size="compact-sm" tone="danger" title="Remove duplicate jobs"
           onClick={() => removeDups(d)}>Remove {d.dups.length} duplicate{d.dups.length > 1 ? 's' : ''}</Button>}
+        {phone && <SelectMode hint="A tap picks a job" onLeave={() => useSel.setState({ sel: new Set() })} />}
         <span style={{ flex: 1 }} />
         {pages > 1 && <Pager size={28} label={<>{d.offset + 1}–{Math.min(d.shown, d.offset + d.limit)} of {d.shown}</>} canPrev={!!page} canNext={page < pages - 1}
           onPrev={() => setOffset(Math.max(0, offset - PAGE))} onNext={() => setOffset(offset + PAGE)} />}
@@ -239,7 +246,7 @@ export function QueueView() {
               }}><td colSpan={phone ? 4 : 14}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
               <tr data-job data-id={j.id} className={s.job} aria-selected={st.sel.has(j.id)} data-sel={st.sel.has(j.id) || undefined} data-moving={(dragging && st.sel.has(j.id)) || undefined}
                 data-drop={drop?.id === j.id ? drop.to : undefined} draggable
-                onClick={e => pick(j.id, e)} onDoubleClick={() => session().set({ gen: { task: j.id } })}
+                onClick={e => pick(j.id, e)} onDoubleClick={() => { if (twice(j.id)) session().set({ gen: { task: j.id } }); }}
                 onContextMenu={e => { e.preventDefault(); menu(j, e.clientX, e.clientY); }}
                 onMouseDown={e => { if (e.shiftKey) e.preventDefault(); }}
                 onDragStart={e => {  // the selection if the row is in it, else that row: moved here, or its workflow opened in ComfyUI

@@ -12,6 +12,7 @@ import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager a
 import { useSession } from '../../store/session';
 import { useGalleryPage } from './useGallery';
 import { setFilters } from './actions';
+import { SelectMode } from '../shell/SelectMode';
 import s from './Toolbar.module.css';
 
 
@@ -106,11 +107,10 @@ export function Pager({ total, size, rows }: { total: number; size: number; rows
 
 /** A phone: the filters (a sheet) and Select mode (a tap picks), in place of the sidebar and Ctrl+click. */
 function PhoneTools() {
-  const n = useUi(u => narrowing(u)), selecting = useSession(x => x.selecting);
+  const n = useUi(u => narrowing(u));
   return <>
     <Button size="compact-sm" leftSection={<Icon name="filter" size={14} />} onClick={() => useSession.getState().set({ filters: true })}>Filters{n ? ` (${n})` : ''}</Button>
-    <Button size="compact-sm" tone={selecting ? 'primary' : undefined} leftSection={<Icon name="select" size={14} />} title="A tap picks a card"
-      onClick={() => useSession.getState().set({ selecting: !selecting, ...(selecting ? { picked: new Set() } : {}) })}>Select</Button>
+    <SelectMode hint="A tap picks a card" onLeave={() => useSession.getState().set({ picked: new Set() })} />
     <IconButton icon="fullscreen" label="Full screen" tip={false} onClick={() => useSession.getState().set({ clean: true })} />
   </>;
 }

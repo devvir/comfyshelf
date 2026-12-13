@@ -146,6 +146,17 @@ test('the queue on a phone: the running job and the list fit the screen; the res
   if (await page.getByRole('button', { name: 'Minimise preview' }).isVisible()) await page.getByRole('button', { name: 'Minimise preview' }).click();
   await page.getByRole('button', { name: 'Details' }).first().click();
   await expect(page.getByText(/steps · .*seed \d+/).first()).toBeVisible();
+  // Select mode: a tap picks a job, another adds it; the bar acts on them all. Left, nothing is picked
+  await rows.nth(0).tap(); await rows.nth(1).tap();
+  await expect(page.locator('tr[data-job][aria-selected="true"]')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await rows.nth(0).tap();
+  await expect(page.locator('tr[data-job][aria-selected="true"]')).toHaveCount(2);
+  await expect(page.getByRole('toolbar', { name: 'Selection' })).toContainText('2 selected');
+  await rows.nth(0).tap();
+  await expect(page.locator('tr[data-job][aria-selected="true"]')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await expect(page.locator('tr[data-job][aria-selected="true"]')).toHaveCount(0);
 });
 
 test('the gallery on a phone: full screen (one image per screen), filters picked by taps, the compare table\'s row names', async ({ page }) => {
