@@ -157,6 +157,26 @@ listeners, and marks the ones the page itself caused (it showed those already). 
 | `download.ended` | A model download ended |
 | `engine.stopped` | The engine stopped answering |
 
+### Actions that show at once
+
+An action that is expected to work changes the page first and tells the server second. Moving to the trash,
+deleting, rating, giving attributes, cancelling and moving jobs, pausing, and switches in Settings all work this
+way. If the server refuses, the page goes back to what it showed and a message says why.
+
+Every such action uses `hopeful(layers, request)` from `web/src/api/hopeful.ts`. A layer says what the action does to
+one kind of list. Layers stay in place until the server answers, so a list read again in the meantime does not show
+the old state.
+
+| To write | Where |
+|---|---|
+| A layer for the gallery's cards | `cardsChanged`, `cardsGone` in `web/src/api/cards.ts` |
+| A layer for a setting | `prefSet` in `web/src/api/prefs.ts` |
+| A layer for the queue | `web/src/features/queue/hopeful.ts` |
+| A layer for another list | `over(kind, change)`, beside the feature that owns the list |
+
+A layer must give the same result when it is applied twice. Actions that compute something first keep waiting for
+the server: queueing a task, Enhance, scans, installs and signing in.
+
 ## Tests
 
 ```bash

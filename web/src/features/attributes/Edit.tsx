@@ -9,7 +9,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Group, Loader } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
 import { queryClient, refresh, useFacetValues } from '../../api/queries';
-import type { Card } from '../../api/types';
+import { hopeful, over, type Layer } from '../../api/hopeful';
+import { K } from '../../api/keys';
+import type { Card, ImagesPage } from '../../api/types';
 import { session, useSession } from '../../store/session';
 import { settle } from '../../app/settle';
 import { Button, Dialog, FormGrid, FormRow, Notice, Tag, toast, toastError } from '../../ui';
@@ -70,6 +72,17 @@ function Field({ a, value, placeholder, onChange }: { a: Attribute; value: unkno
   return <EditorOf a={a} value={value} onChange={onChange} placeholder={placeholder} known={(data?.items ?? []).map(o => String(o.value))} />;
 }
 
+/** The cards a value was given to, showing it: as the server will say. */
+function valued(attr: string, value: unknown, which: (c: Card) => boolean, own: boolean): Layer[] {
+  const to = (c: Card): Card => which(c) ? { ...c, attrs: { ...c.attrs, [attr]: { value, own } },
+    ...(attr === 'collection' ? { collection: (value as string | null) ?? c.collection, own_collection: own } : {}),
+    ...(attr === 'tags' ? { tags: (value as string[] | null) ?? [], own_tags: own } : {}) } : c;
+  return [
+    over<ImagesPage | undefined>(K.images, d => d && (d.items.some(which) ? { ...d, items: d.items.map(to) } : d)),
+    over<Card | undefined>(K.image, d => d && to(d)),
+  ];
+}
+
 type Valued = { attrs?: Record<string, { value?: unknown; own?: boolean }> };  // a card
 
 /** What some prompts have in common (the server's), as a field starts: the value, or Mixed. */
@@ -124,25 +137,34 @@ export function EditAttribute() {
     setOverride(o => ({ ...o, [a.id]: false }));
     setChanges(c => { const x = { ...c }; if (overridden(a)) x[a.id] = { dropOverride: true }; else delete x[a.id]; return x; });
   };
+  // Saved: the window closes and the cards show the values at once (api/hopeful.ts), then the values are sent. Refused,
+  // the cards are as they were and the reason is said.
   const save = async () => {
-    try {
-      let named = false;  // a value given to the prompts: every image of them changed, not only those picked
-      for (const a of attrs) {
-        const ch = changes[a.id];
-        if (!ch) continue;
-        const put = (to: object) => ok(client.PUT('/api/attributes/{id}/values', { params: { path: { id: a.id } }, body: to }));
-        if (ch.dropOverride) await put({ images: images.map(i => i.id), inherit: true });
-        if (!('value' in ch)) continue;
+    const ids = images.map(i => i.id), mine = new Set(ids), ofPrompts = new Set(prompts);
+    const sends: { id: string; to: object }[] = [], layers: Layer[] = [];
+    let named = false;  // a value given to the prompts: every image of them changed, not only those picked
+    for (const a of attrs) {
+      const ch = changes[a.id];
+      if (!ch) continue;
+      if (ch.dropOverride) sends.push({ id: a.id, to: { images: ids, inherit: true } });  // (what the prompt has is not known here: the cards show it when the answer is in)
+      if ('value' in ch) {
         const value = !a.many && isEmpty(ch.value) ? null : typeof ch.value === 'string' ? ch.value.trim() : ch.value;
         const toPrompts = a.on_prompt && !isOverride(a);
         named ||= toPrompts;
-        await put({ ...(toPrompts ? { prompts } : { images: images.map(i => i.id) }), value });
+        sends.push({ id: a.id, to: { ...(toPrompts ? { prompts } : { images: ids }), value } });
+        layers.push(...valued(a.id, value, toPrompts ? c => !!c.prompt_hash && ofPrompts.has(c.prompt_hash) && !c.attrs?.[a.id]?.own : c => mine.has(c.id), !toPrompts));
       }
-      refresh.queue();
-      void queryClient.invalidateQueries({ queryKey: ['shared-attrs'] });
-      await settle(images.map(i => i.id), named ? prompts : []);  // a card changed out of the filters stays, dimmed
-      close(); toast('Saved');
+    }
+    close();
+    try {
+      await hopeful(layers, async () => {
+        for (const { id, to } of sends) await ok(client.PUT('/api/attributes/{id}/values', { params: { path: { id } }, body: to }));
+      });
+      toast('Saved');
     } catch (e) { toastError(e); }
+    refresh.queue();
+    void queryClient.invalidateQueries({ queryKey: ['shared-attrs'] });
+    await settle(ids, named ? prompts : []);  // a card changed out of the filters stays, dimmed
   };
   return <Dialog opened onClose={close} title={title} subtitle={sub} size={560}>
     <FormGrid>

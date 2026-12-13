@@ -2,6 +2,7 @@
 // each, single attributes on or off for everyone; attributes of one's own on the built-in types. Where each shows
 // (anyone, for themselves): the gallery's filters, the image menu, New task and the canvas, the Matrix and groups,
 // cards; and their order, the same wherever attributes are listed.
+import { hopeful, over, type Layer } from '../../api/hopeful';
 import { useState } from 'react';
 import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
@@ -19,17 +20,24 @@ const changed = () => { for (const k of ['attributes', 'facets', 'images', 'face
 const fail = (e: unknown) => toast(errorText(e));
 
 type All = NonNullable<ReturnType<typeof useAll>>;
+/** A change to what Settings lists of the attributes, as a layer for hopeful(). */
+const inAll = (change: (d: All) => All): Layer[] => [over<All | undefined>('attributes', d => d && change(d))];
 const typeLabel = (all: All, id: string) => all.types.find(t => t.id === id)?.label ?? id;
 const settingsOf = (all: All, id: string) => all.types.find(t => t.id === id)?.needs ?? [];
 
 function Modules() {
   const all = useAll();
   if (!all) return null;
+  // shown at once (api/hopeful.ts): refused, the switch is back and the reason is said
   const turnOne = async (id: string, enabled: boolean) => {
-    try { await ok(client.PUT('/api/attributes/{id}/enabled', { params: { path: { id } }, body: { enabled } })); changed(); } catch (e) { fail(e); }
+    try { await hopeful(inAll(d => ({ ...d, modules: d.modules.map(m => ({ ...m, attributes: m.attributes.map(a => a.id === id ? { ...a, enabled } : a) })) })),
+      () => ok(client.PUT('/api/attributes/{id}/enabled', { params: { path: { id } }, body: { enabled } }))); } catch (e) { fail(e); }
+    changed();
   };
   const turn = async (id: string, enabled: boolean) => {
-    try { await ok(client.PUT('/api/attributes/modules/{id}', { params: { path: { id } }, body: { enabled } })); changed(); } catch (e) { fail(e); }
+    try { await hopeful(inAll(d => ({ ...d, modules: d.modules.map(m => m.id === id ? { ...m, enabled } : m) })),
+      () => ok(client.PUT('/api/attributes/modules/{id}', { params: { path: { id } }, body: { enabled } }))); } catch (e) { fail(e); }
+    changed();
   };
   const remove = async (id: string, label: string) => {
     if (!await ask({ title: `Remove ${label}?`, action: 'Remove', danger: true,
@@ -141,8 +149,9 @@ function Mine() {
 type Show = Attribute['show'];
 const save = async (a: Attribute, show: Show) => {
   // shown at once: a second tick in the same row starts from this one, not from what the server last said
-  queryClient.setQueriesData<{ attributes: Attribute[] }>({ queryKey: ['attributes'] }, d => d && { ...d, attributes: d.attributes.map(x => x.id === a.id ? { ...x, show } : x) });
-  try { await ok(client.PUT('/api/attributes/{id}/show', { params: { path: { id: a.id } }, body: show })); changed(); } catch (e) { fail(e); }
+  try { await hopeful(inAll(d => ({ ...d, attributes: d.attributes.map(x => x.id === a.id ? { ...x, show } : x) })),
+    () => ok(client.PUT('/api/attributes/{id}/show', { params: { path: { id: a.id } }, body: show }))); } catch (e) { fail(e); }
+  changed();
 };
 
 // each place attributes can show, and what it means

@@ -68,10 +68,6 @@ export async function download(f: ModelFile, folder: string) {
   await ok(client.POST('/api/explore/downloads', { body: { url: f.url, folder, filename: f.name } }));
   await queryClient.invalidateQueries({ queryKey: ['explore-downloads'] });
 }
-export async function cancelDownload(id: string) {
-  await ok(client.DELETE('/api/explore/downloads/{did}', { params: { path: { did: id } } }));
-  await queryClient.invalidateQueries({ queryKey: ['explore-downloads'] });
-}
 
 export const size = (n: number) => !n ? '' : n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n >= 2 ** 20 ? `${Math.round(n / 2 ** 20)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 export const count = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : String(n);

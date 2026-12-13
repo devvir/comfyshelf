@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { Group, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
+import { hopeful, over } from '../../api/hopeful';
+import { prefSet } from '../../api/prefs';
 import { queryClient, usePrefs } from '../../api/queries';
 import type { SettingsPageDef } from '../../app/settingsPages';
 import { Button, FormRow, FormSection, Hint, Table, Tag, toast, Toggle } from '../../ui';
@@ -13,7 +15,9 @@ import { canInstall, canPush, install, installed, ios, myEndpoint, onOffer, secu
 import { useUi } from '../../store/ui';
 
 const KEY = ['notify'];
-const useNotify = () => useQuery({ queryKey: KEY, queryFn: () => ok(client.GET('/api/notify')) });
+const read = () => ok(client.GET('/api/notify'));
+type Notify = Awaited<ReturnType<typeof read>>;
+const useNotify = () => useQuery({ queryKey: KEY, queryFn: read });
 const again = () => queryClient.invalidateQueries({ queryKey: KEY });
 const when = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : 'not yet');
 const NEEDS_HTTPS = 'Notifications need a secure address. Turn on Tailscale in Settings > Access.';
@@ -71,7 +75,9 @@ function Events() {
   const { data } = useNotify();
   if (!data) return null;
   const set = async (event: string, on: boolean) => {
-    try { await ok(client.PUT('/api/notify/events/{event}', { params: { path: { event } }, body: { on } })); await again(); } catch (e) { toast(errorText(e)); }
+    try { await hopeful([over<Notify | undefined>(KEY[0], d => d && { ...d, events: d.events.map(e => e.id === event ? { ...e, on } : e) })],
+      () => ok(client.PUT('/api/notify/events/{event}', { params: { path: { event } }, body: { on } }))); } catch (e) { toast(errorText(e)); }
+    void again();
   };
   return <FormSection title="Notify me about" labelWidth={200}>
     {data.events.map(e => <FormRow key={e.id} label={e.label}>
@@ -85,8 +91,10 @@ function Devices() {
   useEffect(() => { void myEndpoint().then(setMine); }, [data]);
   if (!data?.devices.length) return null;
   const remove = async (id: number, endpoint: string) => {
-    try { if (endpoint === mine) await turnOff(id); else await ok(client.DELETE('/api/notify/devices/{id}', { params: { path: { id } } })); await again(); }
+    try { await hopeful([over<Notify | undefined>(KEY[0], d => d && { ...d, devices: d.devices.filter(x => x.id !== id) })],
+      async (): Promise<unknown> => endpoint === mine ? turnOff(id) : ok(client.DELETE('/api/notify/devices/{id}', { params: { path: { id } } }))); }
     catch (e) { toast(errorText(e)); }
+    void again();
   };
   return <FormSection title="Your devices"><FormRow full><Table>
     <thead><tr><th>Device</th><th>Last notified</th><th></th></tr></thead>
@@ -103,8 +111,9 @@ function Push() {
   const prefs = usePrefs();
   const on = prefs.data?.find(p => p.key === 'notify.push.on')?.value !== false;
   const put = async (value: boolean) => {
-    try { await ok(client.PUT('/api/prefs', { body: { key: 'notify.push.on', value } })); queryClient.invalidateQueries({ queryKey: [K.prefs] }); await again(); }
+    try { await hopeful(prefSet('notify.push.on', value), () => ok(client.PUT('/api/prefs', { body: { key: 'notify.push.on', value } }))); }
     catch (e) { toast(errorText(e)); }
+    void queryClient.invalidateQueries({ queryKey: [K.prefs] }); void again();
   };
   return <FormSection title="For everyone" labelWidth={200}>
     <FormRow label="Push services" hint="Delivered encrypted by Google, Apple or Mozilla">

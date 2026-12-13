@@ -1,5 +1,7 @@
 // Settings > Access: your password, how far the page reaches (root), the guest (root), signing out.
 // Settings > Users (root): the people who may sign in and the shared spaces they may use.
+import { hopeful } from '../../api/hopeful';
+import { prefSet } from '../../api/prefs';
 import { useState } from 'react';
 import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
@@ -53,7 +55,7 @@ function Reach({ has }: { has: boolean }) {
     await Promise.all(['reach', 'build'].map(k => queryClient.refetchQueries({ queryKey: [k] })));
   };
   const pref = (key: string) => prefs.data?.find(p => p.key === key);
-  const put = async (key: string, value: unknown) => { try { await ok(client.PUT('/api/prefs', { body: { key, value } })); refresh(); } catch (e) { toast(errorText(e)); } };
+  const put = async (key: string, value: unknown) => { try { await hopeful(prefSet(key, value), () => ok(client.PUT('/api/prefs', { body: { key, value } }))); } catch (e) { toast(errorText(e)); } refresh(); };
   const guestOn = !!pref('access.guest.on')?.value;
   return <>
     <FormSection title="Where from" labelWidth={200}>

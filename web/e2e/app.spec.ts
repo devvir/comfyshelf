@@ -1302,7 +1302,7 @@ test('similar images: a view of its own over the gallery, whatever its filters; 
   await expect.poll(() => cards.count()).toBe(narrowed);
 });
 
-test('doing things at once: a cancelled job and a deleted image are gone before the server answers; refused, they are back with the reason', async ({ page }) => {
+test('doing things at once: a cancelled job and a deleted image are gone before the server answers; refused, they are back with the reason', async ({ page, request }) => {
   await page.goto('/#tab=gallery');
   const cards = page.locator('[data-gallery] [data-i]');
   await cards.first().click({ button: 'right' });
@@ -1350,6 +1350,11 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await expect(page.getByText('The disk is full.')).toBeVisible();
   await expect(rows).toHaveCount(n - 1);
   fail = false; slow = 3000;
+  // the queue as the next test expects it: running, with nothing waiting
+  await page.unroute('**/api/queue/cancel'); await page.unroute('**/api/queue/paused');
+  const left = await (await request.get('/api/queue')).json();
+  await request.post('/api/queue/cancel', { data: { ids: left.ids } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
   // the gallery: stars show at once; a deleted image is gone at once
   await page.getByRole('tab', { name: /^Gallery/ }).click();
   const made = page.locator('[data-gallery] [data-i]:not([data-making])');  // (the queue's jobs have cards too: not those)
@@ -1358,6 +1363,19 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await made.nth(1).click();
   await page.keyboard.press('4');
   await expect(made.nth(1)).toContainText('★★★★', { timeout: 800 });
+  // attributes: the window closes at once, and the side panel shows the value before the server has answered
+  await page.route('**/api/attributes/*/values', held);
+  await made.nth(1).click({ button: 'right' });
+  await menu(page).getByText('Attributes...').click();
+  const win = page.getByRole('dialog', { name: 'Attributes' });
+  await win.getByRole('button', { name: 'Override' }).first().click();
+  await win.getByLabel('Collection').fill('at-once');
+  await win.getByRole('button', { name: 'Save' }).click();
+  await expect(win).toBeHidden({ timeout: 800 });
+  await details(made.nth(1));
+  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('at-once')).toBeVisible({ timeout: 1500 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Saved')).toBeVisible({ timeout: 6000 });
   await made.first().click();
   await page.keyboard.press('Delete');
   await page.getByRole('dialog', { name: 'Move 1 image to the trash?' }).getByRole('button', { name: 'Move to trash' }).click();
@@ -1371,14 +1389,21 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await page.getByRole('dialog', { name: 'Move 1 image to the trash?' }).getByRole('button', { name: 'Move to trash' }).click();
   await expect(made.first().locator('img')).not.toHaveAttribute('src', next!, { timeout: 500 });
   await expect(page.getByText('The disk is full.')).toBeVisible();
-  await expect(made.first().locator('img')).toHaveAttribute('src', next!);
+  await expect(made.first().locator('img')).toHaveAttribute('src', next!);  await expect(made.first().locator('img')).toHaveAttribute('src', next!);
+  await request.post('/api/images/restore', { data: { all: true } });  // the library as it was
 });
 
 test('Delete is offered under Move to trash when a key is held: the image is deleted, not kept in the trash', async ({ page, request }) => {
   await page.goto('/#tab=gallery');
   const inTrash = (await (await request.get('/api/images', { params: { meta: 'trash' } })).json()).total;
   const made = page.locator('[data-gallery] [data-i]:not([data-making])');
+  // three images made for this test (the newest are first): the library is as it was once they are deleted
   await expect(made.first()).toBeVisible();
+  const before = await made.count();
+  const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+  await request.post('/api/test/engine?paused=false&seconds=0.1');
+  await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '555001-555003' } });
+  await expect(made).toHaveCount(before + 3, { timeout: 30_000 });
   const n = await made.count();
   await made.first().click({ button: 'right' });
   await expect(menu(page).getByText('Move to trash...')).toBeVisible();
@@ -1400,5 +1425,5 @@ test('Delete is offered under Move to trash when a key is held: the image is del
   await made.first().click({ button: 'right' });
   await menu(page).getByText('Move to trash...').click({ modifiers: ['Shift'] });
   await page.getByRole('dialog', { name: 'Delete 1 image?' }).getByRole('button', { name: 'Delete' }).click();
-  await expect(made).toHaveCount(n - 3);
+  await expect(made).toHaveCount(before);
 });

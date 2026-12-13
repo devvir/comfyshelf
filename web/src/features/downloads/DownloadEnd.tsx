@@ -1,6 +1,7 @@
 // How a model download ended, wherever downloads are listed (Explore, Tools > Model downloads): what went wrong in a
 // sentence, Retry and Remove, and when a site asked for an account key, where to make one and where it goes.
 import { client, errorText, ok } from '../../api/client';
+import { hopeful, over } from '../../api/hopeful';
 import { queryClient } from '../../api/queries';
 import { K } from '../../api/keys';
 import type { components } from '../../api/schema';
@@ -17,9 +18,12 @@ export async function retryDownload(d: Download) {
   await again();
 }
 
-/** A download on its way stops; one that ended leaves the list. */
+/** A download on its way stops; one that ended leaves the list. Shown at once in every list of downloads. */
 export async function removeDownload(d: Download) {
-  try { await ok(client.DELETE('/api/explore/downloads/{did}', { params: { path: { did: d.id } } })); } catch (e) { toast(errorText(e)); }
+  const going = d.state === 'downloading' || d.state === 'queued';
+  const change = (ds: Download[] | undefined) => going ? ds?.map(x => x.id === d.id ? { ...x, state: 'cancelled' } : x) : ds?.filter(x => x.id !== d.id);
+  try { await hopeful([over('explore-downloads', change), over(K.downloads, change)], () => ok(client.DELETE('/api/explore/downloads/{did}', { params: { path: { did: d.id } } }))); }
+  catch (e) { toast(errorText(e)); }
   await again();
 }
 

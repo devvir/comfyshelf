@@ -295,7 +295,7 @@ def main(port: int) -> None:
     def reset():
         """The server as each test expects to find it, whatever the test before left behind (a failed test tidies
         nothing): the stand-in engine holding an empty queue, no jobs, the settings, labels and attributes of the start, the
-        models folder as it was, and no image made since."""
+        models folder as it was, nothing in the trash, and no image made since."""
         from app import explore, jobqueue, manager, queue as queue_view
         with fc.lock:
             fc.pending.clear()
@@ -324,6 +324,9 @@ def main(port: int) -> None:
         from app import attributes, counts
         attributes.reload()  # the attributes and modules of the start, whatever a failed test left defined
         counts.setup(c)
+        from app import trash
+        for (profile,) in c.execute("SELECT DISTINCT profile FROM images WHERE trashed IS NOT NULL").fetchall():
+            trash.restore(c, settings, profile, None)  # an image a test left in the trash: back in the gallery
         return unmake()
     web_app.app.add_api_route("/api/test/reset", reset, methods=["POST"])
     web_app.app.router.routes.insert(0, web_app.app.router.routes.pop())

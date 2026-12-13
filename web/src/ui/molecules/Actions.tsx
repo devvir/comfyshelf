@@ -48,7 +48,7 @@ export function InlineEdit({ value, save, placeholder, label, named, suggestions
   useEffect(() => { setV(value); setSaved(false); sent.current = null; }, [value]);
   const commit = (text = v) => {
     const x = text.trim(); if (x === value || x === sent.current) return;
-    sent.current = x; save(x).then(() => setSaved(true), toastError);
+    sent.current = x; save(x).then(() => setSaved(true), e => { sent.current = null; setV(value); toastError(e); });  // refused: as it was, with the reason
   };
   const p = { size: 'xs' as const, value: v, label, 'aria-label': named, placeholder, maxLength, w, title: v, classNames: { input: saved ? s.saved : undefined } };
   const blurOnEnter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.defaultPrevented) (e.currentTarget as HTMLInputElement).blur(); };

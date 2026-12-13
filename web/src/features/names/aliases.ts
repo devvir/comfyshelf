@@ -2,14 +2,19 @@
 // a category, and keeping the sidebar's selection on what was renamed.
 import { client, ok } from '../../api/client';
 import { refresh } from '../../api/queries';
-import type { Card } from '../../api/types';
+import { hopeful, over } from '../../api/hopeful';
+import { K } from '../../api/keys';
+import type { Card, ImagesPage } from '../../api/types';
 import { toast } from '../../ui';
 import { session } from '../../store/session';
 import { ui } from '../../store/ui';
 
 /** oldValues: the sidebar values these prompts had, so a selected entry that merged or split stays selected. */
 export async function saveAlias(hashes: string[], alias: string, oldValues: string[] = []) {
-  const r = await ok(client.PUT('/api/prompts', { body: { hashes, alias } }));
+  // the cards of these prompts show the name at once (api/hopeful.ts); the lists follow with the answer
+  const these = new Set(hashes), named = (c: Card): Card => c.prompt_hash && these.has(c.prompt_hash) ? { ...c, prompt_alias: alias.trim() || null } : c;
+  const r = await hopeful([over<ImagesPage | undefined>(K.images, d => d && { ...d, items: d.items.map(named) }), over<Card | undefined>(K.image, d => d && named(d))],
+    () => ok(client.PUT('/api/prompts', { body: { hashes, alias } })));
   const sel = ui().f.prompt || [];
   if (oldValues.some(v => sel.includes(v)))
     ui().set({ f: { ...ui().f, prompt: sel.filter(v => !oldValues.includes(v)).concat(r.alias ? ['alias:' + r.alias] : hashes) } });

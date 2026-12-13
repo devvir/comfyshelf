@@ -2,7 +2,7 @@
 // (found and downloaded into your models folder), ComfyUI's release; changes are applied by rebuilding the engine.
 // Import brings in a ComfyUI install (models, images, workflows, inputs, node packs): the builder runs ./shelf import.
 import { matches, useToolSearch } from '../../app/tools';
-import { DownloadEnd } from '../downloads/DownloadEnd';
+import { DownloadEnd, removeDownload } from '../downloads/DownloadEnd';
 import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
@@ -13,7 +13,7 @@ import { ModelSearch } from './ModelSearch';
 import { QueueImport } from './QueueImport';
 import { ImportRows } from './ImportRows';
 import { BuildLog, task } from './BuildLog';
-import { addPack, addPackByUrl, apply, bringIn, cancelDownload, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
+import { addPack, addPackByUrl, apply, bringIn, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import s from './ManagerView.module.css';
@@ -100,7 +100,7 @@ function Models() {
           <td><Code>{d.folder}/{d.filename}</Code></td>
           <td className={s.progress} data-row>{d.state === 'downloading' ? <><ProgressBar value={d.total ? 100 * d.done / d.total : 0} />
             <Hint>{size(d.done)}{d.total ? ` of ${size(d.total)}` : ''}</Hint></> : d.state === 'done' ? <span className="ok">done</span> : <DownloadEnd d={d} />}</td>
-          <td className={s.actions} data-end>{(d.state === 'downloading' || d.state === 'queued') && <Button size="xs" onClick={() => cancelDownload(d.id)}>Cancel</Button>}</td>
+          <td className={s.actions} data-end>{(d.state === 'downloading' || d.state === 'queued') && <Button size="xs" onClick={() => removeDownload(d)}>Cancel</Button>}</td>
         </tr>)}
         {!dl?.length && <tr><td className="muted">{tq && every?.length ? 'No download matches the search.' : 'None yet'}</td></tr>}
       </tbody>

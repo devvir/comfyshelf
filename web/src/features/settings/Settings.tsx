@@ -1,5 +1,7 @@
 // The settings window (the gear): a page per part of the app, its settings under headings. A change is saved
 // and applies at once.
+import { hopeful } from '../../api/hopeful';
+import { prefSet } from '../../api/prefs';
 import { matches, useToolSearch } from '../../app/tools';
 import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
@@ -34,13 +36,17 @@ function Setting({ p, off }: { p: Pref; off: boolean }) {
   const save = async (value: unknown) => {
     if (p.ask && value === true && !await ask({ title: p.label, message: p.ask, action: 'Download' })) { setV(local(p, p.value)); return; }
     try {
-      const r = await ok(client.PUT('/api/prefs', { body: { key: p.key, value } }));
+      // every view that reads the setting has it at once (api/hopeful.ts); Auto (null) is whatever the server then says
+      const r = await hopeful(value === null ? [] : prefSet(p.key, value), () => ok(client.PUT('/api/prefs', { body: { key: p.key, value } })));
       queryClient.setQueryData<Pref[]>([K.prefs], ps => ps?.map(x => x.key === p.key ? { ...x, value: r.value, set: r.set ?? x.set } : x));
       setV(local(p, r.value));  // as stored (tidied, or the default)
       setStatus({ ok: true }); setTimeout(() => setStatus(x => x.ok ? {} : x), 1200);
       APPLY[p.key]?.();
       if (p.kind === 'preset' || hasPreset(p.group)) refresh.prefs();  // a preset sets its page; a change may make it Custom
-    } catch (e) { setStatus({ error: errorText(e) }); }
+    } catch (e) {
+      setStatus({ error: errorText(e) });
+      if (typeof value === 'boolean') setV(local(p, p.value));  // a switch shows what is set; text stays as typed, to be corrected
+    }
   };
   const field = <kind.Field p={p} v={v} setV={setV} save={save} off={off} listed={listed} error={!!status.error} />;
   return <FormRow label={p.label} hint={p.hint} status={status} disabled={off}

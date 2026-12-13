@@ -61,11 +61,6 @@ export async function download(url: string, folder: string, filename?: string) {
   queryClient.invalidateQueries({ queryKey: [K.downloads] });
 }
 
-export async function cancelDownload(id: string) {
-  try { await ok(client.DELETE('/api/manager/downloads/{did}', { params: { path: { did: id } } })); } catch (e) { toastError(e); }
-  queryClient.invalidateQueries({ queryKey: [K.downloads] });
-}
-
 export async function engineDo(action: 'start' | 'stop' | 'restart') {
   if (action !== 'start' && !await ask({ title: action === 'stop' ? 'Stop the engine?' : 'Restart the engine?', message: 'Any running job will be cancelled.', action: action === 'stop' ? 'Stop' : 'Restart', danger: action === 'stop' }))
     return;
