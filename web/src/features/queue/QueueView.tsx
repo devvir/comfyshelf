@@ -18,6 +18,8 @@ import { useUi } from '../../store/ui';
 import {
   AliasText, ask, Button, EngineNotice, dragGhost, Dropdown, ExpandButton, IconButton, menuOpen, Pager, ProgressBar, SectionTitle, SelectionBar, showMenu, SortControl, Table, tableText, TabView, Tag, TextField, Tip, toast, toastError, ToolbarField, usePhone } from '../../ui';
 import { SelectMode } from '../shell/SelectMode';
+import { hopeful, type Layer } from '../../api/hopeful';
+import { jobsGone, jobsMoved, queuePaused } from './hopeful';
 import s from './QueueView.module.css';
 
 const PAGE = 100;
@@ -71,16 +73,13 @@ function Running({ j }: { j: QueueJob }) {
 
 // Play/pause (pausing lets the running job finish) and stop (pauses now; the running job goes back to the top).
 function Playback({ d }: { d: QueueData }) {
-  const [busy, setBusy] = useState(false);
-  const run = async (f: () => Promise<unknown>) => {
-    setBusy(true);
-    try { await f(); refresh.queue(); } catch (e) { toastError(e); } finally { setBusy(false); }
-  };
+  // shown at once: the button is the other one before the server has answered (refused, it is back, with the reason)
+  const run = (layers: Layer[], f: () => Promise<unknown>) => act(layers, f);
   return <Group gap={2} wrap="nowrap">
     <IconButton icon={d.paused ? 'play' : 'pause'} label={d.paused ? 'Resume' : 'Pause'} tip={d.paused ? 'Resume' : 'Pause after this job'}
-      disabled={busy} onClick={() => run(() => ok(client.PUT('/api/queue/paused', { body: { paused: !d.paused } })))} />
-    <IconButton icon="stop" label="Stop" tip="Stop now" disabled={busy || !d.running}
-      onClick={() => run(() => ok(client.POST('/api/queue/stop')))} />
+      onClick={() => run(queuePaused(!d.paused), () => ok(client.PUT('/api/queue/paused', { body: { paused: !d.paused } })))} />
+    <IconButton icon="stop" label="Stop" tip="Stop now" disabled={!d.running}
+      onClick={() => run(queuePaused(true), () => ok(client.POST('/api/queue/stop')))} />
   </Group>;
 }
 
@@ -95,27 +94,33 @@ const useSel = create<Sel>(() => ({ sel: new Set(), anchor: null, focus: null, o
 const order = () => qState.data?.ids || [];  // every job shown (all pages), in the order listed
 const selected = () => order().filter(i => useSel.getState().sel.has(i));  // as listed: moved as one block in this order
 
-async function act<T>(fn: () => Promise<T>, done?: (r: T) => string) {
-  try { const r = await fn(); if (done) toast(done(r)); } catch (e) { toastError(e); }
+// The queue's actions are shown at once and then made (api/hopeful.ts): refused, the list is put back and the
+// reason is said. The list is read again afterwards either way.
+async function act<T>(layers: Layer[], fn: () => Promise<T>, done?: (r: T) => string | null) {
+  try { const r = await hopeful(layers, fn); const said = done?.(r); if (said) toast(said); } catch (e) { toastError(e); }
   finally { refresh.queue(); }
 }
+/** The list is in the queue's own order (not sorted, searched or grouped): a move shows where the job goes. */
+const inQueueOrder = () => { const u = useUi.getState(); return !u.qsort && !u.qq && !u.qgroup; };
 function move(ids: string[], to: string, ref?: string) {
   if (!runsQueue()) return;
   if (!ids.length) return;
-  return act(() => ok(client.POST('/api/queue/move', { body: { ids, to, ref } })), r => `${r.moved} job${r.moved === 1 ? '' : 's'} moved.${r.skipped ? ` ${r.skipped} had already started.` : ''}`);
+  // said only when it did not go as shown: the list itself is the answer
+  return act(jobsMoved(ids, to, ref, inQueueOrder()), () => ok(client.POST('/api/queue/move', { body: { ids, to, ref } })),
+    r => r.skipped ? `${r.moved} job${r.moved === 1 ? '' : 's'} moved. ${r.skipped} had already started.` : inQueueOrder() ? null : `${r.moved} job${r.moved === 1 ? '' : 's'} moved.`);
 }
 async function cancel(ids: string[]) {
   const n = `${ids.length} job${ids.length > 1 ? 's' : ''}`;
   if (!ids.length || !await ask({ title: `Cancel ${n}?`, message: ids.length === 1 ? 'The job will be removed from the queue.' : `The ${ids.length} jobs will be removed from the queue.`, action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
   const sel = new Set(useSel.getState().sel); ids.forEach(i => sel.delete(i)); useSel.setState({ sel });
-  return act(() => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${r.cancelled} job${r.cancelled === 1 ? '' : 's'} cancelled.`);
+  return act(jobsGone(ids), () => ok(client.POST('/api/queue/cancel', { body: { ids } })), r => `${r.cancelled} job${r.cancelled === 1 ? '' : 's'} cancelled.`);
 }
 async function removeDups(d: QueueData) {
   const made = d.dups.length - d.repeats;
   const why = [d.repeats && `${d.repeats} job${d.repeats === 1 ? ' repeats' : 's repeat'} a job ahead in the queue`, made && `the image${made === 1 ? '' : 's'} of ${made} job${made === 1 ? ' is' : 's are'} already in the gallery`].filter(Boolean).join('. ');
   const n = `${d.dups.length} duplicate job${d.dups.length > 1 ? 's' : ''}`;
   if (!await ask({ title: `Remove ${n}?`, message: why.charAt(0).toUpperCase() + why.slice(1) + '.', action: 'Remove', danger: true })) return;
-  act(() => ok(client.POST('/api/queue/cancel', { body: { ids: d.dups } })), r => `${r.cancelled} duplicate job${r.cancelled === 1 ? '' : 's'} removed.`);
+  act(jobsGone(d.dups), () => ok(client.POST('/api/queue/cancel', { body: { ids: d.dups } })), r => `${r.cancelled} duplicate job${r.cancelled === 1 ? '' : 's'} removed.`);
 }
 let clicks: [string | null, string | null] = [null, null];  // the rows of the last two clicks: a double click is two on one row
 /** A double click on a job, not two quick clicks (or taps) on neighbours, nor two taps that pick in Select mode. */

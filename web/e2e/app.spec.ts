@@ -1301,3 +1301,75 @@ test('similar images: a view of its own over the gallery, whatever its filters; 
   await expect(chip).toBeHidden();
   await expect.poll(() => cards.count()).toBe(narrowed);
 });
+
+test('doing things at once: a cancelled job and a deleted image are gone before the server answers; refused, they are back with the reason', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  const cards = page.locator('[data-gallery] [data-i]');
+  await cards.first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('New task...').click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Queue \d+ jobs/ }).click();
+  await expect(page.getByText(/jobs queued/)).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: /^Queue/ }).click();
+  const rows = page.locator('tr[data-job]');
+  await expect(rows.nth(3)).toBeVisible();
+  // the server takes its time: the page does not wait for it
+  let slow = 3000, fail = false;
+  const held = async (route: import('@playwright/test').Route) => {
+    await new Promise(r => setTimeout(r, slow));
+    if (fail) await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'The disk is full.' }) });
+    else await route.continue();
+  };
+  await page.route('**/api/queue/cancel', held);
+  await page.route('**/api/queue/move', held);
+  await page.route('**/api/queue/paused', held);
+  await page.route('**/api/images/delete', held);
+  await page.route('**/api/images/rate', held);
+  const n = await rows.count(), last = await rows.nth(n - 1).getAttribute('data-job');
+  // pause: the button is the other one at once
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible({ timeout: 800 });
+  // a job moved to the top is there at once
+  await rows.nth(n - 1).click();
+  await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Top' }).click();
+  await expect(rows.first()).toHaveAttribute('data-job', last!, { timeout: 800 });
+  // a job cancelled is gone at once, and stays gone while the queue is read again and again
+  await rows.nth(2).click();
+  await page.keyboard.press('Delete');
+  await page.getByRole('dialog', { name: 'Cancel 1 job?' }).getByRole('button', { name: 'Cancel 1 job' }).click();
+  await expect(rows).toHaveCount(n - 1, { timeout: 800 });
+  await page.waitForTimeout(2500);  // the queue is read every two seconds meanwhile
+  await expect(rows).toHaveCount(n - 1);
+  await expect(page.getByText('1 job cancelled.')).toBeVisible();
+  // refused: the job is back, and the reason is said
+  fail = true; slow = 600;
+  await rows.nth(1).click();
+  await page.keyboard.press('Delete');
+  await page.getByRole('dialog', { name: 'Cancel 1 job?' }).getByRole('button', { name: 'Cancel 1 job' }).click();
+  await expect(rows).toHaveCount(n - 2, { timeout: 500 });
+  await expect(page.getByText('The disk is full.')).toBeVisible();
+  await expect(rows).toHaveCount(n - 1);
+  fail = false; slow = 3000;
+  // the gallery: stars show at once; a deleted image is gone at once
+  await page.getByRole('tab', { name: /^Gallery/ }).click();
+  const made = page.locator('[data-gallery] [data-i]:not([data-making])');  // (the queue's jobs have cards too: not those)
+  await expect(made.first()).toBeVisible();
+  const total = await made.count(), first = await made.first().locator('img').getAttribute('src');
+  await made.nth(1).click();
+  await page.keyboard.press('4');
+  await expect(made.nth(1)).toContainText('★★★★', { timeout: 800 });
+  await made.first().click();
+  await page.keyboard.press('Delete');
+  await page.getByRole('dialog', { name: 'Delete 1 image?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(made.first().locator('img')).not.toHaveAttribute('src', first!, { timeout: 800 });
+  await expect(page.getByText('1 image moved to the trash.')).toBeVisible({ timeout: 6000 });
+  await expect.poll(() => made.count()).toBe(total - 1);
+  fail = true; slow = 600;
+  const next = await made.first().locator('img').getAttribute('src');
+  await made.first().click();
+  await page.keyboard.press('Delete');
+  await page.getByRole('dialog', { name: 'Delete 1 image?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(made.first().locator('img')).not.toHaveAttribute('src', next!, { timeout: 500 });
+  await expect(page.getByText('The disk is full.')).toBeVisible();
+  await expect(made.first().locator('img')).toHaveAttribute('src', next!);
+});

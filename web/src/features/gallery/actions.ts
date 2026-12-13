@@ -1,12 +1,13 @@
 // What can be done to images: select (like files), move between them, open the side panel, stars,
 // delete, and their menu.
+import { cardsChanged, cardsGone } from '../../api/cards';
+import { hopeful } from '../../api/hopeful';
 import { similarEntries } from '../similar/similar';
 import { moveOn, nextAfter } from '../../app/leave';
-import { K } from '../../api/keys';
 import { compareWith } from '../../store/session';
 import { client, ok } from '../../api/client';
-import { lookOnly, queryClient, refresh } from '../../api/queries';
-import type { Card, ImagesPage } from '../../api/types';
+import { lookOnly, refresh } from '../../api/queries';
+import type { Card } from '../../api/types';
 import { ask, copy, isTouch, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { num, shortHash, stars } from '../../lib/format';
 import { known } from '../attributes/api';
@@ -115,19 +116,15 @@ export function newTask(it: Card, all: Card[] = [it]) {
 }
 
 // ------------------------------------------------ stars
-function patchCards(ids: number[], patch: Partial<Card>) {
-  const set = new Set(ids);
-  queryClient.setQueriesData<ImagesPage>({ queryKey: [K.images] }, d => d && { ...d, items: d.items.map(x => set.has(x.id) ? { ...x, ...patch } : x) });
-  for (const id of ids) queryClient.setQueryData<Card>([K.image, id], d => d && { ...d, ...patch });
-}
+// Stars, deleting and restoring are shown at once and then made (api/hopeful.ts): if the server refuses, the cards
+// are put back as they were and the reason is said.
 
 /** Stars for some images; the same stars again take them off. */
 export async function rateItems(all: Card[], n: number) {
   if (!all.length) return;
   const to = all.every(x => x.stars === n) ? 0 : n, ids = all.map(x => x.id);  // a job's card is rated like any image: it is one, not generated yet
-  try { await ok(client.POST('/api/images/rate', { body: { ids, stars: to } })); } catch (e) { return toastError(e); }
-  patchCards(ids, { stars: to });
   if (ids.length > 1) toast(to ? `${stars(to)} · ${ids.length} images` : `Stars off · ${ids.length} images`);
+  try { await hopeful(cardsChanged(ids, { stars: to }), () => ok(client.POST('/api/images/rate', { body: { ids, stars: to } }))); } catch (e) { return toastError(e); }
   await settle(ids);
 }
 export const rate = (n: number) => rateItems(targets(), n);
@@ -135,6 +132,8 @@ export const rate = (n: number) => rateItems(targets(), n);
 // ------------------------------------------------ delete
 /** The images are in the trash (the Trash view, or trashed ones shown with the rest): restored or deleted for good. */
 export const inTrash = (its: Card[]) => ui().p.meta === 'trash' || (its.length > 0 && its.every(x => !!x.trashed));
+/** Trashed images are listed with the others (not only present ones): one sent to the trash stays, marked. */
+const trashShown = () => !!ui().p.trashed || ui().p.meta === 'trash';
 
 /** Delete, as the view means it: to the trash, or for good when the images are already there. */
 export async function deleteImages(all: Card[]) {
@@ -143,24 +142,25 @@ export async function deleteImages(all: Card[]) {
   const its = made.filter(x => !x.trashed);  // with others: those in the trash already stay there
   const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
   if (!its.length || !await ask({ title: `Delete ${n}?`, message: its.length > 1 ? `The ${its.length} images will be sent to the trash.` : 'The image will be sent to the trash.', action: 'Delete', danger: true })) return;
-  const to = nextAfter(its.map(x => x.id));
+  const ids = its.map(x => x.id), was = { picked: session().picked, current: session().current, detail: session().detail };
+  moveOn(nextAfter(ids));
   try {
     // the server checks each file is still the version shown here
-    const r = await ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } }));
+    const r = await hopeful(trashShown() ? cardsChanged(ids, { trashed: Date.now() / 1000 }) : cardsGone(ids),
+      () => ok(client.POST('/api/images/delete', { body: { items: its.map(x => ({ id: x.id, v: x.v })) } })));
     toast(`${r.trashed} image${r.trashed === 1 ? '' : 's'} moved to the trash.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`);
-  } catch (e) { return toastError(e); }
-  moveOn(to);
+  } catch (e) { session().set(was); toastError(e); }
   refresh.images();
 }
 
 /** Trashed images back in the gallery (the file to where it was). */
 export async function restoreImages(its: Card[]) {
-  const to = ui().p.meta === 'trash' ? nextAfter(its.map(x => x.id)) : undefined;  // shown with the others: it stays where it is
+  const ids = its.map(x => x.id), only = ui().p.meta === 'trash', was = { picked: session().picked, current: session().current, detail: session().detail };
+  moveOn(only ? nextAfter(ids) : undefined);  // shown with the others: it stays where it is
   try {
-    const r = await ok(client.POST('/api/images/restore', { body: { ids: its.map(x => x.id) } }));
+    const r = await hopeful(only ? cardsGone(ids) : cardsChanged(ids, { trashed: null }), () => ok(client.POST('/api/images/restore', { body: { ids } })));
     toast(`${r.restored} image${r.restored === 1 ? '' : 's'} restored.${r.gone ? ` ${r.gone} no longer in the trash.` : ''}`);
-  } catch (e) { return toastError(e); }
-  moveOn(to);
+  } catch (e) { session().set(was); toastError(e); }
   refresh.images();
 }
 
