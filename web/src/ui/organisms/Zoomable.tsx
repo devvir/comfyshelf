@@ -2,7 +2,8 @@
 // in the corner (on hover). The view stays while the image's src changes (the live preview's frames). With
 // onSwipe, a finger swept across the image at its natural size reports its direction (the next or previous one).
 // With beside too (the images on either side), the image follows the finger and its neighbour comes in next to
-// it: let go past a third of the way, or flick, and it takes over; otherwise the image springs back.
+// it: let go past a third of the way, or flick, and it takes over; otherwise the image springs back. Zoomed in, a
+// finger pans the image first; pulled on past its edge, the same happens, and the image that comes in is whole.
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Button, IconButton } from '../atoms';
 import s from './Zoomable.module.css';
@@ -14,7 +15,7 @@ export interface ZoomApi { in: () => void; out: () => void; reset: () => void; s
 
 interface Props extends React.HTMLAttributes<HTMLDivElement> {
   src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode;
-  onSwipe?: (to: 'left' | 'right') => void;  // one finger swept across, not zoomed in
+  onSwipe?: (to: 'left' | 'right') => void;  // one finger swept across (zoomed in: pulled on past the image's edge)
   full?: string | null;  // the full-size file, when src is a lighter picture of it: fetched once zoomed in, then shown in its place
   placeholder?: string | null;  // a small picture of src, shown until src has loaded (a new src then starts empty, not on the last one)
   beside?: { left?: Beside | null; right?: Beside | null };  // what a swipe would bring in from each side (shown while dragging)
@@ -31,6 +32,7 @@ interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?:
 
 export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, beside, placeholder, bare, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const edge = useRef({ dx: 0, t: 0 });  // zoomed in: how far a finger has pulled past the image's edge, and since when
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
   const z = useRef({ s: 1, x: 0, y: 0 });
   const [pct, setPct] = useState('1×');
@@ -131,19 +133,25 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
     last.current = gesture();
     if (pts.current.size) return;
     setPanning(false);
-    const w = sweep.current; sweep.current = null;
-    if (!w || !onSwipe) return;
-    const dx = e.clientX - w.x, dy = e.clientY - w.y;
+    const w = sweep.current, pull = edge.current; sweep.current = null; edge.current = { dx: 0, t: 0 };
+    if (!onSwipe || (!w && !pull.dx)) return;
+    // across: from where the finger came down, or (zoomed in) only what it pulled past the image's edge
+    const dx = w ? e.clientX - w.x : pull.dx, dy = w ? e.clientY - w.y : 0, since = w ? w.t : pull.t;
     if (!beside) {  // nothing to show beside: the swipe alone
-      if (e.type === 'pointerup' && Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) onSwipe(dx < 0 ? 'left' : 'right');
+      if (slide) setSlide(null);
+      if (e.type === 'pointerup' && Math.abs(dx) >= SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) {
+        if (z.current.s > 1) { z.current.s = 1; apply(); }  // the next one is whole
+        onSwipe(dx < 0 ? 'left' : 'right');
+      }
       return;
     }
     if (!slide) return;
-    const to = dx < 0 ? 'left' : 'right', width = box.current!.clientWidth, speed = Math.abs(dx) / Math.max(1, e.timeStamp - w.t);
+    const to = dx < 0 ? 'left' : 'right', width = box.current!.clientWidth, speed = Math.abs(dx) / Math.max(1, e.timeStamp - since);
     const take = e.type === 'pointerup' && !!incoming(dx) && (Math.abs(dx) > width * TAKE || (Math.abs(dx) > FLICK_MIN && speed > FLICK));
     clearTimeout(slideT.current);
     if (take) {
       const nb = incoming(dx)!;
+      if (z.current.s > 1) { z.current.s = 1; apply(); }  // the one that comes in is whole
       setSlide({ dx: to === 'left' ? -width : width, settle: true, taken: to, from: show, nb });
       owed.current = { to, nb };
       slideT.current = setTimeout(() => { report(); slideT.current = setTimeout(() => setSlide(null), 2000); }, SLIDE_MS);  // (at the latest: an image that never loads)
@@ -170,6 +178,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
           setSlide(null);
         }
         sweep.current = !pts.current.size && z.current.s === 1 && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+        edge.current = { dx: 0, t: 0 };
         pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         e.currentTarget.setPointerCapture(e.pointerId);
         setPanning(true);
@@ -179,9 +188,30 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
         if (!pts.current.has(e.pointerId)) return;
         pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const g = gesture()!, l = last.current!, v = z.current;
+        if (v.s > 1 && pts.current.size === 1 && onSwipe && e.pointerType !== 'mouse') {
+          // zoomed in, one finger: the image pans as far as it goes; what the finger moves past that pulls the image
+          // off its place (the next one coming in), and moving back gives that up before the image pans again
+          const pull = edge.current;
+          let dx = g.x - l.x;
+          if (pull.dx) {
+            const n = pull.dx + dx;
+            if (n * pull.dx > 0) { pull.dx = n; dx = 0; } else { pull.dx = 0; dx = n; }
+          }
+          const from = v.x;
+          v.x += dx; v.y += g.y - l.y;
+          apply();
+          let past = dx - (v.x - from);
+          if (Math.abs(past) < 0.01) past = 0;  // the sum's rounding, not a pull
+          if (past && !pull.dx) pull.t = e.timeStamp;
+          pull.dx += past;
+          sweep.current = null;
+          if (pull.dx || slide) setSlide(pull.dx ? { dx: !beside || incoming(pull.dx) ? pull.dx : pull.dx / 4 } : null);
+          last.current = g;
+          return;
+        }
         v.x += g.x - l.x; v.y += g.y - l.y;
         if (g.d && l.d) zoomAt(g.d / l.d, g.x, g.y); else apply();
-        if (v.s > 1 || pts.current.size > 1) { sweep.current = null; if (slide) setSlide(null); }
+        if (v.s > 1 || pts.current.size > 1) { sweep.current = null; edge.current = { dx: 0, t: 0 }; if (slide) setSlide(null); }
         const w = sweep.current;
         if (w && beside) {  // the image follows the finger; with nothing on that side it gives a little, no more
           const dx = g.x - w.x, dy = g.y - w.y;
