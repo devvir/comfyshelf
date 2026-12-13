@@ -2332,3 +2332,17 @@ def test_an_engine_that_went_away_is_asked_again_when_it_is_back():
         assert "/object_info" not in client._cache
     finally:
         mon.stop(); ws.shutdown(); srv.shutdown()
+
+
+def test_several_loras_picked_find_images_with_any_of_them():
+    """The LoRA filter, like every other: two picked show the images that use either, "(none)" those with no LoRA."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        if c.get("/api/facets").json()["counts"]["total"] == 0:
+            make_demo(TMP / "images")
+            c.post("/api/jobs/scan"); _wait(c)
+        total = lambda **p: c.get("/api/images", params={"limit": 1, **p}).json()["total"]  # noqa: E731
+        names = sorted({lo["name"] for i in c.get("/api/images", params={"limit": 500, "meta": "with"}).json()["items"] for lo in i["loras"]})
+        a, none = total(lora=[names[0]]), total(lora=["(none)"])
+        assert a > 0 and none > 0
+        assert total(lora=[names[0], "(none)"]) == a + none  # either, not both (which no image is)

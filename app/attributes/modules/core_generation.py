@@ -28,7 +28,7 @@ def _lora_where(attr, f):
         else:
             w.append("lora_names LIKE ?")
             a.append(f"%|{name}|%")
-    return " AND ".join(w), a
+    return "(" + " OR ".join(w) + ")", a  # several picked: images with any of them, like every other filter
 
 
 def _lora_values(attr, c, extra):
