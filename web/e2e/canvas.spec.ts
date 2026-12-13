@@ -731,3 +731,25 @@ test("ComfyUI's canvas toolbar: select or hand, the minimap, the links", async (
   await page.keyboard.press('v');
   await expect(page.getByRole('button', { name: 'Hand' })).toBeVisible();
 });
+
+test('a node is dragged by its title like the rest of its bar; the toolbox is away while it moves', async ({ page }) => {
+  await page.locator('[data-i]').first().click({ button: 'right' });
+  await page.getByRole('menu').getByText('Open in canvas').click();
+  const node = nodes(page).filter({ hasText: 'Save Image' }).first(), title = node.locator('[data-title]'), box = page.getByRole('toolbar', { name: 'Selected nodes' });
+  await node.locator('header').click({ position: { x: 60, y: 6 } });
+  await expect(box).toBeVisible();
+  const was = (await node.boundingBox())!, t = (await title.boundingBox())!;
+  await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);  // on the words themselves
+  await page.mouse.down();
+  await page.mouse.move(t.x + t.width / 2 + 30, t.y + 40, { steps: 4 });
+  await expect(box).toHaveCount(0);
+  await page.mouse.move(t.x + t.width / 2 + 60, t.y + 80, { steps: 4 });
+  await page.mouse.up();
+  const now = (await node.boundingBox())!;
+  expect(now.x - was.x).toBeGreaterThan(40);
+  expect(now.y - was.y).toBeGreaterThan(40);
+  await expect(box).toBeVisible();  // back when the node is dropped
+  await expect(node.getByLabel('Title')).toHaveCount(0);  // a drag is not a rename
+  await title.dblclick();
+  await expect(page.getByLabel('Title')).toBeVisible();  // a double click still is
+});

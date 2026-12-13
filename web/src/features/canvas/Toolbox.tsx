@@ -6,14 +6,15 @@ import { IconButton, showMenuAt } from '../../ui';
 import { alignNodes, colorMenu, convertToSubgraph, deleteNodes, drawn, groupNodes, nodeMenu, toggleMode } from './menus';
 import { BYPASSED, type NodeDef } from './doc';
 import { run } from './actions';
-import { canvas, useCanvas, useGraph } from './store';
+import { canvas, useCanvas, useDragging, useGraph } from './store';
 import s from './Canvas.module.css';
 
 export function Toolbox() {
   const picked = useCanvas(c => c.picked), path = useCanvas(c => c.path), g = useGraph();
   const { data } = useCanvasNodes();
+  const dragging = useDragging(d => d.on);
   const ids = picked.filter(id => g.nodes.some(n => n.id === id));
-  if (!ids.length) return null;
+  if (!ids.length || dragging) return null;  // not over nodes on the move
   const outs = ids.filter(id => { const n = g.nodes.find(x => x.id === id); return !!(n && (data?.nodes[n.type] as unknown as NodeDef | undefined)?.output_node); });
   const many = ids.length > 1;
   return <NodeToolbar nodeId={ids.map(String)} isVisible position={Position.Top} offset={10}>

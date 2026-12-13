@@ -46,6 +46,9 @@ export interface CanvasState {
   set: (p: Partial<CanvasState>) => void;
 }
 
+/** Nodes are being dragged: what floats over them (the selection's toolbox) is out of the way meanwhile. */
+export const useDragging = create(() => ({ on: false }));
+
 export const useCanvas = create<CanvasState>()(persist(set => ({
   id: 1, others: [], order: [1],
   wf: empty(), name: null, dirty: false, opened: 0, path: [], picked: [], run: null, search: null, templates: false, needs: 0, count: 1, past: [], future: [], view: { minimap: true, links: true, hand: false },

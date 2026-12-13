@@ -14,7 +14,7 @@ import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } f
 import { LinkEdge } from './Link';
 import { Toolbox } from './Toolbox';
 import { MissingBar } from './Missing';
-import { canvas, commit, commitGraph, edit, graph, prepared, useCanvas, useGraph } from './store';
+import { canvas, commit, commitGraph, edit, graph, prepared, useCanvas, useDragging, useGraph } from './store';
 import { addIO, graphAt, withGraph } from './subgraph';
 import s from './Canvas.module.css';
 import { addNodeAt, center, live, setView } from './live';
@@ -148,6 +148,7 @@ export function Flow() {
   const inGroup = useRef<{ group: number; start: [number, number]; nodes: [number, [number, number]][] } | null>(null);
   const cloning = useRef(false);  // Alt held as the drag began: copies go where the nodes are dropped, the nodes stay
   const onNodeDragStart = useCallback((e: { altKey?: boolean }, node: Node) => {
+    useDragging.setState({ on: true });
     cloning.current = !!e.altKey && !node.id.startsWith('g:');
     if (!node.id.startsWith('g:')) { inGroup.current = null; return; }
     const i = +node.id.slice(2), g = graph().groups![i], [gx, gy, gw, gh] = g.bounding;
@@ -161,6 +162,7 @@ export function Flow() {
     setNodes(ns => ns.map(n => at.has(+n.id) ? { ...n, position: { x: at.get(+n.id)![0] + dx, y: at.get(+n.id)![1] + dy - TITLE } } : n));
   }, []);
   const onNodeDragStop = useCallback((_: unknown, _node: Node, dragged: Node[]) => {
+    useDragging.setState({ on: false });
     if (cloning.current) {
       cloning.current = false;
       const ids = dragged.filter(d => !d.id.startsWith('g:')).map(d => +d.id), wf = prepared(), clip = copyOf(wf, ids);
