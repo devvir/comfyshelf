@@ -776,3 +776,10 @@ def test_the_queue_lists_every_running_job_and_shares_the_waiting_ones_out_betwe
     assert abs(a - b) < e / 2 and d - a > e / 2  # the next two start together, one on each engine; the third after one of them
     assert snap["done_at"] - snap["now"] < 3.5 * e  # five jobs on two engines: three jobs' time, not five
     jobqueue.stop(c, all_)
+
+
+def test_the_app_has_an_engine_for_each_address_the_launcher_gives(monkeypatch):
+    monkeypatch.delenv("ENGINE_URLS", raising=False)
+    assert engines.urls("http://127.0.0.1:8188") == ["http://127.0.0.1:8188"]  # one: the address in the settings
+    monkeypatch.setenv("ENGINE_URLS", "http://127.0.0.1:8288, http://127.0.0.1:8289")
+    assert engines.urls("http://127.0.0.1:8188") == ["http://127.0.0.1:8288", "http://127.0.0.1:8289"]

@@ -25,6 +25,7 @@
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 #   ./shelf dev [-d]   for working on ComfyShelf: the code in app/ and web/ runs as it is edited, with hot reload
 #                      (compose.dev.yml); ./shelf puts the built images back
+#                      ENGINES=2 in .env (on a machine without a GPU): two engines, to work on what several cards do
 set -e
 cd "$(dirname "$0")"
 
@@ -184,7 +185,7 @@ describe() {  # what a hardware choice means, in a few words
 gid() { stat -c %g "$1" 2>/dev/null; }
 
 seen_now() {  # what the choice of hardware rests on: looked at again when any of it changes
-  printf '%s' "$(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
+  printf '%s' "engines=$(port ENGINES) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
 }
 
 # The base image as this version of ComfyShelf names it, written again on every run: a base updated in the code
@@ -222,6 +223,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
         echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
       *) echo "    {}" ;;
     esac
+    [ "$hw" = cpu ] && more_engines "$(port ENGINES)"   # for working on ComfyShelf: several engines without several cards
   } > compose.hardware.yml.new   # whole or not at all: a question left unanswered leaves the file as it was
   mv compose.hardware.yml.new compose.hardware.yml
   setenv ENGINE_BASE "$base"; setenv TORCH "$torch"; setenv HW_ARGS "$args"
@@ -229,6 +231,36 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
   setenv COMPOSE_FILE docker-compose.yml:compose.hardware.yml
   setenv COMFY_ARGS "$(port COMFY_ARGS | sed -e 's/--cpu//g' -e 's/  */ /g' -e 's/^ //;s/ $//')"   # the hardware's own come with it
   say "The engine will use $(describe "$hw")$( [ "$hw" = cpu ] || echo ' (the first build downloads a few GB)')."
+}
+
+engine_ports() {  # N: a port for each engine, from ENGINE_PORT up, passing those ComfyShelf's other parts answer on
+  n=$1 p=$(port ENGINE_PORT); p=${p:-8288}; taken=" $(port PORT) $(port API_PORT) $(port BUILDER_PORT) $(port HADM_PORT) 8290 "
+  out=
+  while [ "$n" -gt 0 ]; do
+    case $taken in *" $p "*) ;; *) out="${out:+$out,}$p"; n=$((n - 1)) ;; esac
+    p=$((p + 1))
+  done
+  echo "$out"
+}
+
+more_engines() {  # N: the services of the engines after the first (engine-2, engine-3...), and their addresses for the API.
+                  # Each is the engine again, in its own container, on its own port (docs/multi-gpu.md)
+  n=${1:-1}
+  case $n in ''|*[!0-9]*) n=1 ;; esac
+  [ "$n" -gt 1 ] || return 0
+  ports=$(engine_ports "$n") urls= i=1
+  for p in $(echo "$ports" | tr , ' '); do
+    urls="${urls:+$urls,}http://127.0.0.1:$p"
+    if [ "$i" -gt 1 ]; then
+      echo "  engine-$i:"
+      echo "    extends: { file: docker-compose.yml, service: engine }"
+      echo "    container_name: comfyshelf-engine-$i"
+      echo "    environment: { PORT: \"$p\" }"
+    fi
+    i=$((i + 1))
+  done
+  echo "  api:"
+  echo "    environment: { ENGINE_URLS: \"$urls\" }"
 }
 
 setenv() {  # KEY VALUE: set in .env (added if missing). The value is written as is, never read as a command or a pattern

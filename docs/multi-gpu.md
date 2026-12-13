@@ -1,9 +1,21 @@
 # Multi-GPU: one engine per card
 
-Design plan for using every GPU in the machine. **Status: proposed, not built.** Written for the agent that will
-review and implement it, not for users. Review it first: disagree in the "Open questions" section (or with the
-owner) before building, and keep this document in step with what is built. The user-facing description goes in
-[reference.md](reference.md) once it exists.
+Design plan for using every GPU in the machine. Written for the agents that review and build it, not for users.
+Keep this document in step with what is built. The user-facing description goes in [reference.md](reference.md) once
+the feature runs on real cards.
+
+**Status (13 December 2026).** The plan was reviewed and the review answered (both below); where they differ from
+the design, the review and its reply hold. Phase 1 is built except for its last two lines:
+
+| Phase 1 | State |
+| --- | --- |
+| The queue feeds every engine; a job's row says which engine runs it (`app/engines.py`, `app/dispatch.py`, `app/jobqueue.py`) | Built, tested on two stand-in engines |
+| Stop, cancel, an engine that restarts, an engine set aside after failures of its own | Built, tested |
+| Files named by node and job | Built, tested |
+| The Queue, the status and the previews list every running job; root sees the card | Built. The preview box still shows one job at a time |
+| `ENGINES=2` in `.env` on a machine without a GPU starts two engines (`./shelf`) | Built. The file `./shelf` writes is tested; the containers were not started here (no Docker where this was built) |
+| The Manager and the builder act on every engine | Not built: they restart and rebuild the first engine only |
+| A browser test with two engines | Not built |
 
 ## Goal
 
