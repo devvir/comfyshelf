@@ -4,7 +4,7 @@ import { client, ok } from '../api/client';
 import { queryClient, refresh } from '../api/queries';
 import type { ImagesPage } from '../api/types';
 import { session } from '../store/session';
-import { filterQuery, ui } from '../store/ui';
+import { listQuery, ui } from '../store/ui';
 
 /** Images just changed (stars, a collection, any attribute), or prompts (every image of each): their cards as they
  *  are now, the counts and lists that show them. A card no longer matching the filters stays where it is, dimmed
@@ -19,8 +19,9 @@ export async function settle(changed: number[], prompts: string[] = []) {
   if (!ids.length) return;
   const u = ui();
   const shownIds = ids.filter(id => onPages.has(id));
+  const { sort: _s, desc: _d, ...listed } = listQuery(u);  // which of them are still listed: the order does not matter
   try {
-    const r = await ok(client.POST('/api/images/still', { params: { query: { ...filterQuery(u), focus: u.focus[u.mode] || '' } }, body: { ids: shownIds } }));
+    const r = await ok(client.POST('/api/images/still', { params: { query: listed }, body: { ids: shownIds } }));
     const now = new Map(r.items.map(x => [x.id, x]));
     queryClient.setQueriesData<ImagesPage>({ queryKey: [K.images] }, d => d && { ...d, items: d.items.map(x => now.get(x.id) ?? x) });
     void queryClient.invalidateQueries({ queryKey: [K.images], refetchType: 'none' });  // kept as shown now; fetched again when next asked for

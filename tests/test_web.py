@@ -2418,6 +2418,8 @@ def test_similar_images_by_each_measure_the_closest_first():
         assert like("same", likecut=90) == ["a.png", "a-retouched.png"]     # the others are not the same picture
         assert like("composition", likecut=0)[:3] == ["a.png", "a-retouched.png", "a-warmer.png"] and like("composition", likecut=60) == ["a.png", "a-retouched.png", "a-warmer.png"]
         assert like("same") == like("same", likecut=ms["same"]["cut"])      # left out: the user's setting
+        near = {n["id"]: n["count"] for n in c.get(f"/api/similar/{a}").json()}  # the side panel's numbers: the others that close
+        assert near == {"content": None, "composition": len(like("composition")) - 1, "same": 1}
         # Content: what the scores keep. Nothing scored: nothing is like it; scored: by their embeddings
         assert like("content", likecut=0) == []
         shas = {n: db.connect().execute("SELECT sha256 FROM images WHERE id = ?", (i,)).fetchone()[0] for n, i in ids.items()}

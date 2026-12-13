@@ -43,6 +43,7 @@ class Measure:
     default: int               # how close counts, unless the user set another (0-100)
     dtype: str = "uint8"       # what a kept value is made of
     stored: bool = True        # kept in the looks table, worked out by this app (else read from where it is: rows)
+    size: int = 0              # the bytes of a kept value: one of another length is from an older way of working it out, and is worked out again
 
     def of(self, small: Image.Image) -> np.ndarray | None:
         """What is kept for an image, from its thumbnail (RGB); None: nothing can be said of it."""
@@ -52,10 +53,14 @@ class Measure:
         """How close each row of all_ is to one: 0 to 100."""
         raise NotImplementedError
 
+    def ready(self, values: np.ndarray) -> np.ndarray:
+        """Every image's value as close() wants it (all_), made once when the values are read."""
+        return values
+
     def rows(self, c: sqlite3.Connection, profile: int) -> list[tuple[int, bytes]]:
         """A space's images that have a value: (image id, the value). A measure kept elsewhere reads its own."""
         return c.execute(f"""SELECT i.id, l.v FROM images i JOIN looks l ON l.sha256 = i.sha256 AND l.measure = ?
-                             WHERE i.profile = ? AND i.missing IN {KEPT} AND length(l.v) > 0""", (self.id, profile)).fetchall()
+                             WHERE i.profile = ? AND i.missing IN {KEPT} AND length(l.v) = ?""", (self.id, profile, self.size)).fetchall()
 
     def stamp(self, c: sqlite3.Connection, profile: int) -> tuple:
         """Changes when rows() would: what was read is kept until then."""
@@ -112,8 +117,8 @@ def work(thumb_dir: Path, batch: int = 20) -> int:
         if not m.stored:
             continue
         todo = c.execute(f"""SELECT i.id, i.path, i.sha256 FROM images i WHERE i.missing IN {KEPT}
-                             AND NOT EXISTS (SELECT 1 FROM looks l WHERE l.sha256 = i.sha256 AND l.measure = ?)
-                             ORDER BY i.id DESC LIMIT ?""", (m.id, batch + len(_moved))).fetchall()
+                             AND NOT EXISTS (SELECT 1 FROM looks l WHERE l.sha256 = i.sha256 AND l.measure = ? AND length(l.v) IN (0, ?))
+                             ORDER BY i.id DESC LIMIT ?""", (m.id, m.size, batch + len(_moved))).fetchall()
         out = []
         for r in todo:
             if r["id"] in _moved:
@@ -172,9 +177,10 @@ def _table(c: sqlite3.Connection, profile: int, m: Measure) -> tuple[np.ndarray,
         return hit[1], hit[2]
     rows = m.rows(c, profile)
     width = max((len(r[1]) for r in rows), default=0)
-    rows = [r for r in rows if len(r[1]) == width]  # (a value of another length: of an older way of working it out)
+    rows = [r for r in rows if len(r[1]) == width]  # (a measure kept elsewhere: only the values of one length compare)
     ids = np.fromiter((r[0] for r in rows), dtype=np.int64, count=len(rows))
     vals = np.frombuffer(b"".join(r[1] for r in rows), dtype=m.dtype).reshape(len(rows), -1) if rows else np.zeros((0, 0), dtype=m.dtype)
+    vals = m.ready(vals) if len(rows) else vals
     _tables[(profile, m.id)] = (now, ids, vals)
     return ids, vals
 
@@ -197,6 +203,14 @@ def compare(c: sqlite3.Connection, profile: int, image_id: int, mid: str) -> str
             _asked.popitem(last=False)
     _asked.move_to_end(name)
     return name
+
+
+def near(c: sqlite3.Connection, profile: int, image_id: int, mid: str, cut: float) -> int | None:
+    """How many other images of the space are at least this close to this one (None: it cannot be compared yet)."""
+    name = compare(c, profile, image_id, mid)
+    if name is None:
+        return None
+    return sum(1 for i, v in _asked[name].items() if v >= cut and i != image_id)
 
 
 def _close(image_id: int, name: str) -> float | None:

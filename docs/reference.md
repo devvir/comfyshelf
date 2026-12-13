@@ -47,9 +47,13 @@ first. There are three ways to compare:
 | Composition | The same layout, pose and colours, such as one seed with other settings |
 | Same picture | Re-runs, enhanced versions and copies of one image |
 
-While Similar is on, the toolbar shows the image being compared, the measure, and a slider for how close an image
-must be to stay in view: 100 is identical, 0 lets everything through. The × beside the slider ends it. Every other
-filter still applies, and you can sort the result another way.
+Similar is a view of its own over the gallery. It compares the image with every image of your space, whatever the
+sidebar's filters say, and the filters wait as they were. The toolbar shows the image being compared, the measure,
+and a slider for how close an image must be to stay in view: 100 is identical, 0 lets everything through. The ×
+beside the slider, or the browser's Back, returns to the gallery as it was, on the page it was on.
+
+The side panel has a **Similar** group for the image shown: how many images are close to it by each measure. Click
+a number to open them.
 
 The slider starts at your own setting for each measure, under Settings > Gallery > Similar images. ComfyShelf
 prepares each image for comparing in the background, as it arrives. A percentage beside the slider means the library

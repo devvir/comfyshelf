@@ -26,6 +26,7 @@ export interface UiState {
   group: string;                                  // gallery: group by this field ('' none)
   focus: { gallery: string; compare: string | null }; // one exact prompt per mode ('' all; null: not picked yet)
   sort: string; desc: boolean; thumb: number;   // sort: an attribute's key (made: when generated); desc: falling
+  like: Like | null;        // "Similar" is open: the gallery lists the images like one, and nothing else (features/similar)
   // panels
   side: number; dw: number; mw: number; pvw: number;
   dh: number;  // a phone: the side panel's picture, in % of the screen's height
@@ -40,6 +41,10 @@ export interface UiState {
   set: (p: Partial<UiState>) => void;
 }
 
+/** The images like one (id), by a measure (by), at least this close (cut, 0-100; null: the user's setting for the
+ *  measure), in an order of their own (the closest first, unless another is picked). */
+export interface Like { id: number; by: string; cut: number | null; sort: string; desc: boolean }
+
 const LEGACY = ['meta', 'starsby', 'seeds', 'made', 'tagmode'];
 
 // a field: one of AXES, or an attribute's id (kept even before the attributes are loaded; one gone shows as none)
@@ -51,7 +56,7 @@ export const useUi = create<UiState>()(persist(set => ({
   tab: 'start',
   f: {}, p: { meta: 'with', tagmode: 'all' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
-  sort: 'made', desc: true, thumb: 200,
+  sort: 'made', desc: true, thumb: 200, like: null,
   side: 300, dw: 980, mw: 340, pvw: 300, dh: 50,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
   modelsTab: 'denoisers', tool: '',
@@ -66,6 +71,7 @@ export const useUi = create<UiState>()(persist(set => ({
     const old = (saved ?? {}) as Partial<UiState> & Record<string, unknown>;
     const s = { ...cur, ...old };
     for (const k of LEGACY) if (typeof old[k] === 'string') { s.p = { ...s.p, [k]: old[k] as string }; delete (s as Record<string, unknown>)[k]; }  // kept by an earlier version, beside f
+    if (s.p.like || s.p.likeby || s.p.likecut) { const { like: _a, likeby: _b, likecut: _c, ...rest } = s.p; s.p = rest; }  // Similar, while it was one of the filters
     s.x = axList(s.x); if (!s.x.length) s.x = ['model'];
     s.y = axList(s.y).filter(a => !s.x.includes(a));
     if (s.sort === 'new' || s.sort === 'old') { s.desc = s.sort === 'new'; s.sort = 'made'; }  // newest and oldest, before the direction was its own
@@ -109,6 +115,14 @@ export function setAxes(x: string[], y: string[], z = ui().z) {
 /** The sidebar's filters as query parameters (not the focused prompt). */
 export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'p'>) {
   return { ...s.f, ...s.p, q: s.q };
+}
+
+/** What the gallery lists, as query parameters: its filters, the focused prompt and its order. While "Similar" is
+ *  open: the images like one, in that view's own order, and none of the filters. Everything that reads or acts on
+ *  "what is shown" (the pages, Select all, a batch for everything shown) asks this, so they agree. */
+export function listQuery(s: Pick<UiState, 'f' | 'q' | 'p' | 'like' | 'focus' | 'mode' | 'sort' | 'desc'>) {
+  if (s.like) return { like: String(s.like.id), likeby: s.like.by, ...(s.like.cut == null ? {} : { likecut: String(s.like.cut) }), focus: '', sort: s.like.sort, desc: s.like.desc };
+  return { ...filterQuery(s), focus: s.focus[s.mode] || '', sort: s.sort, desc: s.desc };
 }
 
 /** One of the values attributes' filters read (p): a seed range, all or any... */

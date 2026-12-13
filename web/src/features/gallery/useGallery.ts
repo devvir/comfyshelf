@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
 import { useImages, usePref, usePromptNav } from '../../api/queries';
 import type { Card, NavPrompt } from '../../api/types';
-import { filterQuery, focusOn, useUi } from '../../store/ui';
+import { filterQuery, listQuery, focusOn, useUi } from '../../store/ui';
 import { session, useSession } from '../../store/session';
 import { inPin, type Pin } from '../../lib/stack';
 
@@ -24,41 +24,48 @@ export function useGallery() {
   const page = useGalleryPage(p => p.page);
   const cmp = u.mode === 'compare';
   const filters = useMemo(() => filterQuery(u), [u.f, u.q, u.p]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // what is listed: the filters, the focused prompt and the order; or, while Similar is open, the images like one
+  const list = useMemo(() => listQuery(u), [u.f, u.q, u.p, u.like, u.focus, u.mode, u.sort, u.desc]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const like = !!u.like;
   const nav = usePromptNav(filters, cmp ? u.x.join(',') : '');
   const navList = useMemo(() => (nav.data || []).filter(p => !cmp || p.span >= 2), [nav.data, cmp]);
-  const focus = u.focus[u.mode];
-  const valid = !!nav.data && !nav.isPlaceholderData && (focus === '' ? true : focus !== null && navList.some(p => p.hash === focus));
+  const focus = like ? '' : u.focus[u.mode];
+  const valid = like || (!!nav.data && !nav.isPlaceholderData && (focus === '' ? true : focus !== null && navList.some(p => p.hash === focus)));
 
   // a prompt no longer listed falls back: gallery to All, compare to its first prompt (also the first time).
   // Compare takes that prompt's own axes once; if those leave it out too, the next one is taken as it is.
   const fixed = useRef(false);
   useEffect(() => {
-    if (!nav.data || nav.isPlaceholderData) return;
+    if (like || !nav.data || nav.isPlaceholderData) return;
     if (valid) { fixed.current = false; return; }
     const to = cmp ? navList[0]?.hash || '' : '';
     if (!fixed.current && cmp) { fixed.current = true; focusOn({ focus: to }); }
     else useUi.getState().set({ focus: { ...useUi.getState().focus, [u.mode]: to } });
-  }, [nav.data, nav.isPlaceholderData, valid, cmp, navList, u.mode]);
+  }, [like, nav.data, nav.isPlaceholderData, valid, cmp, navList, u.mode]);
 
   const size = pageSize(u.mode);
   // in rows (grouped, or the Matrix's rows) a page is whole rows, in the gallery's order (the server ranks them)
   const rows = (cmp ? u.x : u.group ? [u.group] : []).join(',');
   const minRows = usePref<number>('gallery.pages.min_rows') ?? 10, minImages = usePref<number>('gallery.pages.min_images') ?? 200;
   const params = useMemo(() => rows
-    ? { ...filters, focus: focus || '', sort: u.sort, desc: u.desc, rows, page, min_rows: minRows, min_images: minImages }
-    : { ...filters, focus: focus || '', sort: u.sort, desc: u.desc, limit: size, offset: page * size },
-  [filters, focus, u.sort, u.desc, size, page, rows, minRows, minImages]);
+    ? { ...list, rows, page, min_rows: minRows, min_images: minImages }
+    : { ...list, limit: size, offset: page * size },
+  [list, size, page, rows, minRows, minImages]);
   const images = useImages(params, valid);
 
-  // new filters, focus, order: the first page, nothing selected
-  const key = JSON.stringify([filters, focus, u.sort, u.desc, u.mode, rows]);
-  const lastKey = useRef(key);
+  // something else listed (filters, focus, order): the first page, nothing selected. Similar opened over the gallery
+  // remembers the page it was opened from, and closing it returns there
+  const key = JSON.stringify([list, u.mode, rows]);
+  const lastKey = useRef(key), wasLike = useRef(like), from = useRef(0);
   useEffect(() => {
     if (lastKey.current === key) return;
     lastKey.current = key;
-    useGalleryPage.setState({ page: 0 });
+    const opened = like && !wasLike.current, closed = !like && wasLike.current;
+    wasLike.current = like;
+    if (opened) from.current = useGalleryPage.getState().page;
+    useGalleryPage.setState({ page: closed ? from.current : 0 });
     session().set({ picked: new Set(), anchor: null, stack: null, stale: new Set() });
-  }, [key]);
+  }, [key]);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { session().set({ picked: new Set(), stack: null, stale: new Set() }); }, [page]);
   // the gallery fetched again (Refresh, new images): cards that left the filters are gone, nothing is dimmed
   const fetching = images.isFetching, wasFetching = useRef(false);

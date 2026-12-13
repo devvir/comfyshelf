@@ -1,1 +1,3 @@
 .side { overflow: auto; padding: 12px 14px 40px; background: var(--cs-gloss), var(--cs-panel); scrollbar-gutter: stable; height: 100%; }
+/* Similar is open: it lists the images like one, whatever the filters say. They wait, as they were */
+.side[data-off] { opacity: .4; }

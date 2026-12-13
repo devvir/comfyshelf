@@ -1242,43 +1242,54 @@ test('a drag that never ends does not freeze the queue: jobs cancelled afterward
   await expect(rows).toHaveCount(before - 3);
 });
 
-test('similar images: from an image\'s menu, by a measure; the closest first, a slider for how close, × ends it', async ({ page }) => {
+test('similar images: a view of its own over the gallery, whatever its filters; a slider for how close; Back returns to the gallery as it was', async ({ page }) => {
   await page.goto('/#tab=gallery');
   const cards = page.locator('[data-gallery] [data-i]');
   await expect(cards.first()).toBeVisible();
   const all = await cards.count();
-  const third = await cards.nth(2).locator('img').getAttribute('src');
   await expect.poll(async () => (await (await page.request.get('/api/similar/measures')).json())[2].ready).toBeGreaterThan(0);  // worked out in the background
   await page.reload();
-  await cards.nth(2).click({ button: 'right' });
+  // the gallery narrowed by a filter: Similar does not go by it, and leaves it as it is
+  await cards.first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Show only' }).hover();
+  await page.getByRole('menuitem', { name: /^Seed / }).click();
+  await expect.poll(() => cards.count()).toBeLessThan(all);
+  const narrowed = await cards.count();
+  const first = await cards.first().locator('img').getAttribute('src');
+  await cards.first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Similar' }).hover();
   await expect(page.getByRole('menuitem', { name: 'Content' })).toBeDisabled();  // nothing scored here: nothing to compare
   await page.getByRole('menuitem', { name: 'Same picture' }).click();
   const chip = page.getByRole('group', { name: 'Similar' });
   await expect(chip).toBeVisible();
-  await expect(cards.first().locator('img')).toHaveAttribute('src', third!);  // itself first: nothing is closer
+  await expect(cards.first().locator('img')).toHaveAttribute('src', first!);  // itself first: nothing is closer
   await expect(page.getByRole('button', { name: 'Sort by' })).toHaveText('Similarity');
-  // anything goes at 0: every image, still the closest first
+  // anything goes at 0: every image of the library (not only the filter's), still the closest first
   await chip.getByRole('slider').focus();
   await page.keyboard.press('Home');
   await expect(chip).toContainText('0');
-  await expect.poll(() => cards.count()).toBeGreaterThanOrEqual(Math.min(all, 10));
-  await expect(cards.first().locator('img')).toHaveAttribute('src', third!);
+  await expect.poll(() => cards.count()).toBeGreaterThan(narrowed);
+  await expect(cards.first().locator('img')).toHaveAttribute('src', first!);
   // another measure: its own setting again
   await chip.getByLabel('Measure').click();
   await page.getByRole('option', { name: 'Composition' }).click();
   await expect(chip).toContainText('70');
-  await chip.getByRole('button', { name: 'Not similar' }).click();
+  // Back: the gallery as it was, its filter and its order
+  await page.goBack();
   await expect(chip).toBeHidden();
-  await expect.poll(() => cards.count()).toBe(all);
+  await expect.poll(() => cards.count()).toBe(narrowed);
   await expect(page.getByRole('button', { name: 'Sort by' })).toHaveText('Generated');
-  // an image with nothing known of how it was made is compared like any other: by how it looks
-  await page.getByText('without', { exact: true }).click();
-  await expect(cards).toHaveCount(1);
-  await cards.first().click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Similar' }).hover();
-  await page.getByRole('menuitem', { name: 'Composition' }).click();
+  // the side panel says how many images are like this one, by each measure; a click opens them
+  await cards.first().hover();
+  await cards.first().getByRole('button', { name: 'Details' }).click();
+  const panel = page.getByRole('complementary', { name: 'Image details' });
+  const same = panel.getByRole('button', { name: /^Same picture \d+$/ });
+  await expect(same).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^Content/ })).toBeDisabled();
+  await same.click();  // (the demo has several images that are one picture but for a word on it)
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(chip).toBeVisible();
-  await expect(cards).toHaveCount(1);  // itself: the others shown here are none (only images without metadata are listed)
-  await chip.getByRole('button', { name: 'Not similar' }).click();
+  await chip.getByRole('button', { name: 'Close Similar' }).click();
+  await expect(chip).toBeHidden();
+  await expect.poll(() => cards.count()).toBe(narrowed);
 });

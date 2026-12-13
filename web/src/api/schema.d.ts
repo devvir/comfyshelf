@@ -2393,6 +2393,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/similar/{iid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Near
+         * @description How many images of the space look like this one, by each measure, as close as the user's setting says
+         *     (count: None while the image, or the measure, has nothing to compare yet).
+         */
+        get: operations["near_api_similar__iid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -4920,6 +4941,17 @@ export interface components {
             hash: string;
             /** Span */
             span: number;
+        };
+        /** Near */
+        Near: {
+            /** Count */
+            count: number | null;
+            /** Cut */
+            cut: number;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** NewUser */
         NewUser: {
@@ -10318,6 +10350,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Measure"][];
+                };
+            };
+        };
+    };
+    near_api_similar__iid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Near"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

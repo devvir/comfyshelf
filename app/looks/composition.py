@@ -23,4 +23,4 @@ class Composition(Measure):
         return 100.0 * (1.0 - apart / FAR)
 
 
-MEASURE = Composition("composition", "Composition", "the same layout, pose and colours", 20, default=70)
+MEASURE = Composition("composition", "Composition", "the same layout, pose and colours", 20, default=70, size=GRID * GRID * 3)

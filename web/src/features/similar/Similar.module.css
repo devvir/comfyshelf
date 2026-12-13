@@ -5,3 +5,10 @@
 .part { color: var(--cs-muted); }
 .x { border: 0; background: none; color: var(--cs-muted); cursor: pointer; font-size: 14px; padding: 0 4px; }
 .x:hover, .x:focus-visible { color: var(--mantine-color-text); }
+.what { font-weight: 600; color: var(--mantine-color-text); }
+/* the side panel: a measure and how many images are that close, opened by a click */
+.near { display: flex; flex-wrap: wrap; gap: 6px; }
+.near button { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 9px; border-radius: 10px; border: 1px solid var(--cs-line); background: none; color: var(--mantine-color-text); font: inherit; font-size: 12px; cursor: pointer; }
+.near button:hover:not(:disabled), .near button:focus-visible { border-color: var(--cs-acc); }
+.near button:disabled { color: var(--cs-muted); cursor: default; }
+.near b { font-variant-numeric: tabular-nums; }

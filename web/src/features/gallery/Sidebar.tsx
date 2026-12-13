@@ -39,7 +39,7 @@ export function Sidebar() {
 
   if (!F || !attrs) return <aside className={s.side} />;
   return (
-    <aside className={s.side}>
+    <aside className={s.side} inert={u.like ? true : undefined} data-off={u.like ? '' : undefined} title={u.like ? 'Filters do not apply in Similar' : undefined}>
       <Search />
       {inSidebar(attrs).filter(a => !a.fixed || F.values[a.key]?.items.length).map(a => <FilterOf key={a.id} a={a} F={F} />)}
     </aside>

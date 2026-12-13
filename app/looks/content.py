@@ -13,12 +13,12 @@ UNALIKE = 0.5  # the likeness of two unrelated generated images (CLIP calls any 
 
 
 class Content(Measure):
+    def ready(self, values: np.ndarray) -> np.ndarray:
+        a = values.astype(np.float32)  # each of length one: likeness is then a product
+        return a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-6)
+
     def close(self, one: np.ndarray, all_: np.ndarray) -> np.ndarray:
-        a = all_.astype(np.float32)
-        a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-6)
-        o = one.astype(np.float32)
-        alike = a @ (o / max(float(np.linalg.norm(o)), 1e-6))
-        return 100.0 * (alike - UNALIKE) / (1.0 - UNALIKE)
+        return 100.0 * (all_ @ one - UNALIKE) / (1.0 - UNALIKE)
 
     def rows(self, c: sqlite3.Connection, profile: int) -> list[tuple[int, bytes]]:
         return c.execute(f"""SELECT i.id, s.emb FROM images i JOIN scores s ON s.sha256 = i.sha256

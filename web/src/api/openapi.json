@@ -7389,6 +7389,42 @@
     "title": "NavPrompt",
     "type": "object"
    },
+   "Near": {
+    "additionalProperties": false,
+    "properties": {
+     "count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Count"
+     },
+     "cut": {
+      "title": "Cut",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "cut",
+     "count"
+    ],
+    "title": "Near",
+    "type": "object"
+   },
    "NewUser": {
     "additionalProperties": false,
     "properties": {
@@ -17863,6 +17899,50 @@
      }
     },
     "summary": "Measures"
+   }
+  },
+  "/api/similar/{iid}": {
+   "get": {
+    "description": "How many images of the space look like this one, by each measure, as close as the user's setting says\n(count: None while the image, or the measure, has nothing to compare yet).",
+    "operationId": "near_api_similar__iid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Near"
+         },
+         "title": "Response Near Api Similar  Iid  Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Near"
    }
   },
   "/api/users": {

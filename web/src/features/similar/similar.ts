@@ -1,12 +1,12 @@
-// Similar images: the gallery narrowed to the images that look like one, the closest first. What is asked for is
-// three of the filters' values (like: the image, likeby: the measure, likecut: how close counts), kept with the
-// other filters: every list that reads the filters reads them. While it is on, the gallery is sorted by closeness
-// (the Sort list offers "Similarity" then, and any other order can be picked).
+// Similar images: a view of the gallery of its own. It lists the images that look like one, the closest first, and
+// nothing else: the sidebar's filters are left as they are and do not apply. Closing it (×, or Back) returns to the
+// gallery as it was, on the page it was on (useGallery). What is asked for is one value in the store (ui.like); everything that
+// lists "what the gallery shows" reads it through listQuery.
 import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
-import { ui, useUi } from '../../store/ui';
+import { ui, useUi, type Like } from '../../store/ui';
 import type { MenuEntry } from '../../ui';
 
 export type Measure = components['schemas']['Measure'];
@@ -17,26 +17,19 @@ const KEY = ['similar', 'measures'];
 export const useMeasures = () => useQuery({ queryKey: KEY, queryFn: () => ok(client.GET('/api/similar/measures')), staleTime: 15_000 });
 const measures = () => queryClient.getQueryData<Measure[]>(KEY) ?? [];
 
-/** What is asked for now: the image, the measure, and how close counts (null: the setting for that measure). */
-export function useSimilar() {
-  const like = useUi(u => u.p.like || ''), by = useUi(u => u.p.likeby || ''), cut = useUi(u => u.p.likecut ?? '');
-  return like ? { id: Number(like), by: by || 'content', cut: cut === '' ? null : Number(cut) } : null;
-}
+/** How many images look like this one, by each measure (the side panel). */
+export const useNear = (id: number) => useQuery({ queryKey: ['similar', 'near', id], queryFn: () => ok(client.GET('/api/similar/{iid}', { params: { path: { iid: id } } })), staleTime: 15_000 });
 
-const without = (p: Record<string, string>) => { const { like: _a, likeby: _b, likecut: _c, ...rest } = p; return rest; };
+export const useSimilar = () => useUi(u => u.like);
 
-/** The images like this one, by a measure: the closest first, as close as the setting says. */
-export function showSimilar(id: number, by: string) {
-  const s = ui();
-  s.set({ p: { ...without(s.p), like: String(id), likeby: by }, sort: SORT, desc: true });
-}
+/** Open the images like this one, by a measure: the closest first, as close as the setting says. */
+export const showSimilar = (id: number, by: string) => ui().set({ like: { id, by, cut: null, sort: SORT, desc: true } });
+const change = (to: Partial<Like>) => { const s = ui(); if (s.like) s.set({ like: { ...s.like, ...to } }); };
 /** Another measure for the same image: back to that measure's own setting. */
-export const setMeasure = (by: string) => { const s = ui(); if (s.p.like) s.set({ p: { ...without(s.p), like: s.p.like, likeby: by } }); };
-export const setCut = (cut: number) => { const s = ui(); s.set({ p: { ...s.p, likecut: String(cut) } }); };
-export function clearSimilar() {
-  const s = ui();
-  s.set({ p: without(s.p), ...(s.sort === SORT ? { sort: 'made', desc: true } : {}) });
-}
+export const setMeasure = (by: string) => change({ by, cut: null });
+export const setCut = (cut: number) => change({ cut });
+export const setOrder = (to: { sort?: string; desc?: boolean }) => change(to);
+export const closeSimilar = () => ui().set({ like: null });
 
 /** "Similar" in an image's menu: one entry per measure; one that can compare nothing yet says so. */
 export function similarEntries(id: number): MenuEntry[] {
