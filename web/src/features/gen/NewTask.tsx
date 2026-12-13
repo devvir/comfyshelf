@@ -154,7 +154,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const { plan, planError, checking, setPlanError, again } = usePlan(body, blocked);
 
   // queueing; pressed while another model loads, it queues that one
-  const [sending, setSending] = useState(false);
+  // sent: the form as it was when everything it asks for was queued. Until the form changes there is nothing more to queue
+  const [sending, setSending] = useState(false), [sentKey, setSentKey] = useState<string | null>(null);
   const sent = useRef<string | null>(null), pending = useRef<boolean | null>(null);
   const send = async (front: boolean) => {
     if (tq.isFetching) { pending.current = front; return; }
@@ -166,6 +167,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       const r = await ok(client.POST('/api/gen/submit', { body: { ...body, ...labels, front } }));
       if (r.error && !r.sent) throw new Error(r.error);
       sent.current = key;
+      if (!r.error && !r.failed) setSentKey(key);  // all of it is queued: done, until the form changes
       const skipped = r.skipped_existing + r.skipped_queued;
       toast(`${r.sent} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} skipped as duplicates.` : ''}${r.failed ? ` ${r.failed} could not be queued.` : ''}`);
       if (r.error) toast(`Queueing stopped: ${r.error}`);
@@ -174,6 +176,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
     } catch (e) { setPlanError(errorText(e)); }
     finally { setSending(false); }
   };
+  const done = !sending && !!body && sentKey === JSON.stringify(body);  // queued as it is: the button stays done while the plan is read again
   // ...once the form fits it: sent a render earlier, it would be the form of the model before
   useEffect(() => { if (!tq.isFetching && t && formOf === t && pending.current != null) { const f = pending.current; pending.current = null; send(f); } }, [tq.isFetching, t, formOf]);  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -323,10 +326,10 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         </FormGrid>
       </DialogLayout>
     </DialogBody>
-    <QueueFooter onClose={close} onQueue={send} onEscape={() => { if (!useSession.getState().alias) close(); }} minWidth={150}
+    <QueueFooter onClose={close} onQueue={f => { if (!done) void send(f); }} onEscape={() => { if (!useSession.getState().alias) close(); }} minWidth={150}
       status={blocked && t ? <div>ComfyUI is missing files this job needs.</div> : <PlanLine plan={plan} error={planError} checking={checking} />}
-      disabled={blocked || sending || (!!plan && !plan.send) || (!plan && !checking)}
-      label={plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
+      busy={sending} disabled={blocked || done || (!!plan && !plan.send) || (!plan && !checking)}
+      label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
   </>;
 }
 

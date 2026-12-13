@@ -1543,3 +1543,35 @@ test('a pinned stack closes when one image of it is left; an image sent to the t
     await request.post('/api/images/restore', { data: { all: true } });
   }
 });
+
+test('Queue in New task: working looks unlike nothing to do, and once queued it stays done until the form changes', async ({ page, request }) => {
+  await cards(page).first().click();
+  await page.keyboard.press(' ');
+  const win = page.getByRole('dialog', { name: 'New task' });
+  await win.getByRole('textbox', { name: 'CFG' }).fill('3.3');  // something new to queue
+  const main = win.locator('button[data-autofocus]');
+  await expect(main).toHaveText(/Queue 1 job/);
+  // the server takes its time, to queue and to say what is new afterwards
+  await page.route('**/api/gen/submit', async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue(); });
+  await page.route('**/api/gen/plan', async r => { await new Promise(x => setTimeout(x, 1200)); await r.continue(); });
+  // every state the button goes through from the press on, sampled in the page
+  await page.evaluate(() => {
+    const b = document.querySelector<HTMLButtonElement>('[role="dialog"] button[data-autofocus]')!, w = window as unknown as { __seen: string[] };
+    w.__seen = [];
+    const note = () => { const s = b.hasAttribute('data-loading') ? 'working' : b.disabled ? 'done' : 'ready'; if (w.__seen.at(-1) !== s) w.__seen.push(s); };
+    new MutationObserver(note).observe(b, { attributes: true, childList: true, subtree: true, characterData: true });
+  });
+  await main.click();
+  await expect(main).toHaveAttribute('data-loading', /./);  // working: a spinner, not the look of nothing to do
+  await expect(main).not.toHaveAttribute('data-disabled', /./);  // (not pressable meanwhile, but not drawn as disabled)
+  await expect(page.getByText('1 job queued')).toBeVisible();
+  await expect(main).toBeDisabled();
+  await expect(main).toHaveText('Nothing new');
+  await page.waitForTimeout(2000);  // while what is new is worked out again, and after
+  expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen)).toEqual(['working', 'done']);  // never ready in between
+  await win.getByRole('textbox', { name: 'CFG' }).fill('3.4');  // the form changed: something to queue again
+  await expect(main).toBeEnabled({ timeout: 6000 });
+  await expect(main).toHaveText(/Queue 1 job/);
+  const q = await (await request.get('/api/queue')).json();
+  await request.post('/api/queue/cancel', { data: { ids: q.ids } });
+});

@@ -506,7 +506,8 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
         for pid, own in ids:
             jobvalues.give(c, pid, profile, own)
     ids = [pid for pid, _ in ids]
-    jobqueue.tick(c, client)
+    c.commit()  # the jobs are in the queue whatever the engine does next
+    jobqueue.tick_soon(client)  # handed over now, without this request waiting on a busy engine
     failed = c.execute(f"SELECT error FROM queue WHERE state = '{JOB.FAILED}' AND id IN (%s)" % ",".join("?" * len(ids)), ids).fetchone() if ids else None
     return len(ids), ids, failed[0] if failed else None
 

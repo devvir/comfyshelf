@@ -21,6 +21,7 @@ def graph(seed, model="SDXL/juggernautXL.safetensors", steps=20, size=1024):
 
 @pytest.fixture
 def env(tmp_path):
+    import app.context  # noqa: F401 - the app's own database is opened when this is first loaded: before the test's, not in the middle of it
     events.load()  # what reacts to a job's end (the estimates): as in the app, whatever ran before this test. Before the database is opened: loading them opens the app's own
     db._local.__dict__.clear()
     db.init(tmp_path / "t.sqlite")
@@ -604,6 +605,7 @@ def test_the_queue_search_finds_words_in_any_case_and_any_order_in_all_a_job_say
 @pytest.fixture
 def two(tmp_path):
     """Two engines, as a machine with two cards has."""
+    import app.context  # noqa: F401
     events.load()
     db._local.__dict__.clear()
     db.init(tmp_path / "t.sqlite")
@@ -940,3 +942,30 @@ def test_different_cards_keep_their_own_durations(two, monkeypatch):
     jobqueue.stop(c, all_)
     all_.all[1].label = "Arc Pro B70 (2)"
     assert not engines.mixed()  # two of a kind: one estimate serves both
+
+
+def test_a_request_that_queues_does_not_wait_on_a_busy_engine(env, monkeypatch):
+    """Queueing hands the first job over at once, but an engine that takes seconds to answer (it is generating) does
+    not hold the request: the tick goes on beside it."""
+    c, fc, client = env
+    asked = client.queue
+
+    def slow():
+        time.sleep(1.2)
+        return asked()
+    monkeypatch.setattr(client, "queue", slow)
+    pid = jobqueue.add(c, graph(1))
+    jobqueue.set_paused(c, False)
+    t0 = time.time()
+    jobqueue.tick_soon(client)
+    assert time.time() - t0 < 0.8 and jobqueue.running(c) is None  # back at once; the engine has not answered yet
+    t0 = time.time()
+    while not jobqueue.running(c):
+        assert time.time() - t0 < 5, "the tick did not go on"
+        time.sleep(0.05)
+    assert jobqueue.running(c)["id"] == pid
+    monkeypatch.setattr(client, "queue", asked)
+    t0 = time.time()
+    jobqueue.add(c, graph(2))
+    jobqueue.tick_soon(client)  # an engine that answers at once: settled within the moment the request waits
+    assert time.time() - t0 < 0.5

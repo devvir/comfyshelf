@@ -7,14 +7,16 @@ import { Button, Code, GhostButton, Icon, IconButton, Link, Notice, Suggest, Tex
 import { toastError } from '../notify';
 import s from './Actions.module.css';
 
-/** The window's main button: queues at the end. The button beside it queues at the top (so does Shift+click). */
-export function QueueButton({ label, disabled, onQueue, minWidth = 110 }: { label: string; disabled?: boolean; onQueue: (front: boolean) => void; minWidth?: number }) {
+/** The window's main button: queues at the end. The button beside it queues at the top (so does Shift+click).
+ *  busy: the request is on its way. The button shows it is working (a spinner), which is not how it looks with
+ *  nothing to do (disabled). A second press meanwhile does nothing. */
+export function QueueButton({ label, disabled, busy, onQueue, minWidth = 110 }: { label: string; disabled?: boolean; busy?: boolean; onQueue: (front: boolean) => void; minWidth?: number }) {
   return <Group gap={2} wrap="nowrap">
     <Tip label="Ctrl+Enter">
-      <Button tone="primary" miw={minWidth} data-autofocus disabled={disabled} className={s.queue} onClick={e => onQueue(e.shiftKey)}>{label}</Button>
+      <Button tone="primary" miw={minWidth} data-autofocus disabled={disabled && !busy} loading={busy} aria-busy={busy || undefined} className={s.queue} onClick={e => onQueue(e.shiftKey)}>{label}</Button>
     </Tip>
     <Tip label="Queue at the top (Shift+Enter)">
-      <Button tone="primary" px={9} aria-label="Queue at the top" disabled={disabled} className={s.front} onClick={() => onQueue(true)}><Icon name="top" size={18} /></Button>
+      <Button tone="primary" px={9} aria-label="Queue at the top" disabled={disabled || busy} className={s.front} onClick={() => onQueue(true)}><Icon name="top" size={18} /></Button>
     </Tip>
   </Group>;
 }

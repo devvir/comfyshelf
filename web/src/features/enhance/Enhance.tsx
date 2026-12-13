@@ -118,7 +118,7 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
         <FormRow label="Seed">{scope === 'one' ? <NumberField kind="seed" value={seed} onChange={setSeed} /> : <Text size="sm" c="dimmed">Each image's own</Text>}</FormRow>
       </FormGrid>
     </DialogLayout></DialogBody>
-    <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={blocked(t) || sending} onQueue={send} onClose={onClose}
+    <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={blocked(t)} busy={sending} onQueue={send} onClose={onClose}
       status={blocked(t) ? 'ComfyUI is missing files this job needs.' : error ? <span className="bad">{error}</span> : n > 1 ? <small>Finished images are skipped</small> : ''} />
   </>;
 }

@@ -70,8 +70,8 @@ export function DialogBody({ children }: { children: React.ReactNode }) {
 }
 
 /** The bottom line of a queueing window. status: what Queue would do (or why it can't). */
-export function QueueFooter({ status, onClose, label, disabled, onQueue, onEscape, minWidth }: {
-  status: React.ReactNode; onClose: () => void; label: string; disabled?: boolean; onQueue: (front: boolean) => void;
+export function QueueFooter({ status, onClose, label, disabled, busy, onQueue, onEscape, minWidth }: {
+  status: React.ReactNode; onClose: () => void; label: string; disabled?: boolean; busy?: boolean /* queueing now */; onQueue: (front: boolean) => void;
   onEscape?: () => void; minWidth?: number }) {
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = e => {
@@ -83,6 +83,6 @@ export function QueueFooter({ status, onClose, label, disabled, onQueue, onEscap
   return <footer className={s.foot}>
     <div className={s.status}>{status}</div>
     <Button onClick={onClose}>Close</Button>
-    <QueueButton label={label} disabled={disabled} onQueue={onQueue} minWidth={minWidth} />
+    <QueueButton label={label} disabled={disabled} busy={busy} onQueue={onQueue} minWidth={minWidth} />
   </footer>;
 }

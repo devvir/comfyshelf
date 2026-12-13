@@ -63,7 +63,7 @@ function Form({ t, it, sel, onClose }: { t: InspectInfo; it: number; sel: number
       {chosen.length > 1 && <div className={s.rule}><FormRow label="Flag when">
         <Segmented size="sm" w="max-content" value={rule} onChange={v => setRule(v as typeof rule)} data={RULES} /></FormRow></div>}
     </DialogBody>
-    <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={blocked || sending} onQueue={send} onClose={onClose} status={status} />
+    <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={blocked} busy={sending} onQueue={send} onClose={onClose} status={status} />
   </>;
 }
 
