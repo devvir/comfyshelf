@@ -2376,6 +2376,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/similar/measures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Measures */
+        get: operations["measures_api_similar_measures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -4696,6 +4713,21 @@ export interface components {
              * @default 1
              */
             strength?: number;
+        };
+        /** Measure */
+        Measure: {
+            /** About */
+            about: string;
+            /** Cut */
+            cut: number;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Of */
+            of: number;
+            /** Ready */
+            ready: number;
         };
         /** Missing */
         Missing: {
@@ -7883,6 +7915,9 @@ export interface operations {
                 seeds?: string;
                 flaws_mode?: string;
                 tagmode?: string;
+                like?: string;
+                likeby?: string;
+                likecut?: string;
                 starsby?: string;
                 made?: string;
                 meta?: string;
@@ -8122,6 +8157,9 @@ export interface operations {
                 seeds?: string;
                 flaws_mode?: string;
                 tagmode?: string;
+                like?: string;
+                likeby?: string;
+                likecut?: string;
                 starsby?: string;
                 made?: string;
                 meta?: string;
@@ -8250,6 +8288,9 @@ export interface operations {
                 seeds?: string;
                 flaws_mode?: string;
                 tagmode?: string;
+                like?: string;
+                likeby?: string;
+                likecut?: string;
                 starsby?: string;
                 made?: string;
                 meta?: string;
@@ -8375,6 +8416,9 @@ export interface operations {
                 seeds?: string;
                 flaws_mode?: string;
                 tagmode?: string;
+                like?: string;
+                likeby?: string;
+                likecut?: string;
                 starsby?: string;
                 made?: string;
                 meta?: string;
@@ -9857,6 +9901,9 @@ export interface operations {
                 seeds?: string;
                 flaws_mode?: string;
                 tagmode?: string;
+                like?: string;
+                likeby?: string;
+                likecut?: string;
                 starsby?: string;
                 made?: string;
                 meta?: string;
@@ -10251,6 +10298,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    measures_api_similar_measures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Measure"][];
                 };
             };
         };

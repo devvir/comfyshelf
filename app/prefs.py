@@ -192,11 +192,20 @@ class Prompts(Section):
     similar: int = S(0, "Similar prompts", "int", "characters apart, shown as one; 0: off", ge=0, le=200)
 
 
+class Similar(Section):
+    # "Similar" shows the images at least this close to one (0: anything, 100: the same); the slider on the page
+    # starts here. One row per measure of likeness (looks/): a measure without a row uses its own default
+    content: int = S(75, "Content", "int", "how close counts; 0-100", ge=0, le=100)
+    composition: int = S(70, "Composition", "int", "how close counts; 0-100", ge=0, le=100)
+    same: int = S(80, "Same picture", "int", "how close counts; 0-100", ge=0, le=100)
+
+
 class Gallery(Page):
     model_config = page("Gallery", "gallery")
     scores: Scores = section(Scores, "Scores")
     pages: Pages = section(Pages, "Pages")
     prompts: Prompts = section(Prompts, "Prompts")
+    similar: Similar = section(Similar, "Similar images")
 
 
 class SeedPrefs(Section):
@@ -541,7 +550,7 @@ def put(path: str, value: Any) -> Any:
 
 
 # ---------------------------------------------------------------- a user's own settings
-USER = ("new_task.", "gallery.pages.", "gallery.prompts.")  # these belong to each user and affect only that user; every other setting is the system's (root's)
+USER = ("new_task.", "gallery.pages.", "gallery.prompts.", "gallery.similar.")  # these belong to each user and affect only that user; every other setting is the system's (root's)
 
 
 def own(path: str) -> bool:

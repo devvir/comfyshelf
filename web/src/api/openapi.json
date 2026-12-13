@@ -6730,6 +6730,45 @@
     "title": "LoraIn",
     "type": "object"
    },
+   "Measure": {
+    "additionalProperties": false,
+    "properties": {
+     "about": {
+      "title": "About",
+      "type": "string"
+     },
+     "cut": {
+      "title": "Cut",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "of": {
+      "title": "Of",
+      "type": "integer"
+     },
+     "ready": {
+      "title": "Ready",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "about",
+     "cut",
+     "ready",
+     "of"
+    ],
+    "title": "Measure",
+    "type": "object"
+   },
    "Missing": {
     "additionalProperties": false,
     "properties": {
@@ -13337,6 +13376,36 @@
      },
      {
       "in": "query",
+      "name": "like",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Like",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likeby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likeby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likecut",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likecut",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "starsby",
       "required": false,
       "schema": {
@@ -14092,6 +14161,36 @@
      },
      {
       "in": "query",
+      "name": "like",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Like",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likeby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likeby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likecut",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likecut",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "starsby",
       "required": false,
       "schema": {
@@ -14561,6 +14660,36 @@
      },
      {
       "in": "query",
+      "name": "like",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Like",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likeby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likeby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likecut",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likecut",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "starsby",
       "required": false,
       "schema": {
@@ -14989,6 +15118,36 @@
       "schema": {
        "default": "any",
        "title": "Tagmode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "like",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Like",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likeby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likeby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likecut",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likecut",
        "type": "string"
       }
      },
@@ -17063,6 +17222,36 @@
      },
      {
       "in": "query",
+      "name": "like",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Like",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likeby",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likeby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "likecut",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Likecut",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "starsby",
       "required": false,
       "schema": {
@@ -17652,6 +17841,28 @@
      }
     },
     "summary": "Workflow"
+   }
+  },
+  "/api/similar/measures": {
+   "get": {
+    "operationId": "measures_api_similar_measures_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Measure"
+         },
+         "title": "Response Measures Api Similar Measures Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Measures"
    }
   },
   "/api/users": {

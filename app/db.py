@@ -91,6 +91,14 @@ CREATE TABLE IF NOT EXISTS ratings (   -- unused since migration 11: stars are p
   at     REAL
 );
 
+CREATE TABLE IF NOT EXISTS looks (     -- what each measure of likeness keeps of an image, by content (see looks/)
+  sha256  TEXT NOT NULL,
+  measure TEXT NOT NULL,               -- the measure: a file in app/looks
+  v       BLOB NOT NULL,               -- its value (empty: nothing could be said of the file)
+  at      REAL,
+  PRIMARY KEY (sha256, measure)
+);
+
 CREATE TABLE IF NOT EXISTS scores (    -- automatic scores, by content (see scores.py)
   sha256    TEXT PRIMARY KEY,
   model     TEXT NOT NULL,             -- the scorer: another one scores again
@@ -459,6 +467,8 @@ def connect() -> sqlite3.Connection:
         c.create_function("natkey", 1, natkey, deterministic=True)  # text in natural order (sorting.py)
         from . import similar
         similar.register(c)  # prompt_kin: a prompt's group of similar prompts (similar.py)
+        from . import looks
+        looks.register(c)  # look_close: how close an image is to another (looks/)
         _local.conn = c
     return c
 

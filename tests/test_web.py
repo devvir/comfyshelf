@@ -2370,3 +2370,68 @@ def test_an_image_that_arrives_gets_its_thumbnail_in_the_background(monkeypatch)
                 break
             time.sleep(0.1)
         assert small.exists()
+
+
+def test_similar_images_by_each_measure_the_closest_first():
+    """"Similar" narrows the gallery to the images that look like one and puts the closest first. Composition and
+    Same picture are worked out in the background from the thumbnails; Content reads what the scores keep."""
+    import app.web as web
+    import numpy as np
+    from PIL import Image, ImageDraw
+    from app import context, looks
+    from tests.samples import graph
+
+    def picture(name, coarse, fine, seed, speck=False):
+        """A picture with a layout (large patches of colour: coarse) and detail of its own on top (fine)."""
+        from PIL.PngImagePlugin import PngInfo
+        big = lambda a: np.asarray(Image.fromarray(a.astype(np.uint8)).resize((448, 576), Image.Resampling.BICUBIC), dtype=np.float32)  # noqa: E731
+        im = big(np.random.default_rng(coarse).integers(0, 255, (5, 4, 3))) + big(np.random.default_rng(fine).integers(-60, 60, (20, 16, 3)) + 128) - 128
+        out = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8))
+        if speck:
+            ImageDraw.Draw(out).ellipse([100, 260, 116, 276], fill=(255, 255, 255))
+        info = PngInfo()
+        info.add_text("prompt", json.dumps(graph(seed=seed, scene="similar pictures")))
+        (TMP / "images" / "alike").mkdir(parents=True, exist_ok=True)
+        out.save(TMP / "images" / "alike" / name, pnginfo=info)
+
+    picture("a.png", 1, 1, 660001)
+    picture("a-retouched.png", 1, 1, 660002, speck=True)  # the same picture, a speck added
+    picture("a-warmer.png", 1, 2, 660003)                 # the same layout, other detail
+    picture("b.png", 3, 3, 660004)                        # another picture
+    with TestClient(web.app) as c:
+        c.post("/api/jobs/scan"); _wait(c)
+        name = lambda i: i["path"].rsplit("/", 1)[-1]  # noqa: E731
+        ids = {name(i): i["id"] for i in c.get("/api/images", params={"seed": [660001, 660002, 660003, 660004], "meta": "with"}).json()["items"]}
+        assert len(ids) == 4
+        looks.wake()  # (what the images arriving does, and then what the worker does: here now, not a moment later)
+        while looks.work(context.settings.thumb_dir):
+            pass
+        ms = {m["id"]: m for m in c.get("/api/similar/measures").json()}
+        assert list(ms) == ["content", "composition", "same"] and ms["same"]["ready"] >= 4 and ms["composition"]["ready"] >= 4
+        a = ids["a.png"]
+
+        def like(by, **more):
+            r = c.get("/api/images", params={"like": a, "likeby": by, "sort": "similar", "desc": True, "limit": 50, **more})  # "similar": a way to sort that is not in the Sort list
+            assert r.status_code == 200, r.text
+            return [name(i) for i in r.json()["items"]]
+        assert like("same", likecut=0)[:2] == ["a.png", "a-retouched.png"]  # itself, then the one a speck apart
+        assert like("same", likecut=90) == ["a.png", "a-retouched.png"]     # the others are not the same picture
+        assert like("composition", likecut=0)[:3] == ["a.png", "a-retouched.png", "a-warmer.png"] and like("composition", likecut=60) == ["a.png", "a-retouched.png", "a-warmer.png"]
+        assert like("same") == like("same", likecut=ms["same"]["cut"])      # left out: the user's setting
+        # Content: what the scores keep. Nothing scored: nothing is like it; scored: by their embeddings
+        assert like("content", likecut=0) == []
+        shas = {n: db.connect().execute("SELECT sha256 FROM images WHERE id = ?", (i,)).fetchone()[0] for n, i in ids.items()}
+        embs = {"a.png": [1, 0, 0], "a-retouched.png": [0.99, 0.1, 0], "a-warmer.png": [0.8, 0.6, 0], "b.png": [0.2, 0.1, 0.97]}
+        con = db.connect()
+        for n, e in embs.items():
+            v = np.zeros(768, dtype=np.float16)
+            v[:3] = e
+            con.execute("INSERT OR REPLACE INTO scores (sha256, model, aesthetic, match, emb, at) VALUES (?, 'test', 5, NULL, ?, ?)", (shas[n], v.tobytes(), time.time()))
+        con.commit()
+        assert like("content", likecut=0)[:4] == ["a.png", "a-retouched.png", "a-warmer.png", "b.png"] and like("content", likecut=50) == ["a.png", "a-retouched.png", "a-warmer.png"]
+        # the rest of the gallery works as ever on top of it: another filter, the counts
+        assert like("same", likecut=0, seed=[660004]) == ["b.png"]
+        assert c.get("/api/facets", params={"like": a, "likeby": "same", "likecut": 90}).status_code == 200
+        assert c.get("/api/images", params={"like": a, "likeby": "nothing"}).status_code == 400
+        con.execute("DELETE FROM scores WHERE model = 'test'")
+        con.commit()

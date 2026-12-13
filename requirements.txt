@@ -5,6 +5,8 @@ uvicorn==0.34.0
 pillow==11.1.0
 watchfiles==1.0.4
 websockets==14.1
+# images compared in bulk (images that look alike)
+numpy==2.5.5
 # how far apart two prompts are (similar prompts shown as one)
 rapidfuzz==3.14.7
 # notifications on devices (Web Push: encrypted, signed)
