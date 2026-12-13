@@ -28,10 +28,6 @@ const cardIndex = (e: React.SyntheticEvent) => {
   return el ? +el.dataset.i! : -1;
 };
 
-const PRESS_MS = 500, PRESS_SLACK = 10;  // a long press on a card (touch): its menu; a finger that moves is scrolling
-let press: { i: number; x: number; y: number; t: number; fired?: boolean } | null = null;
-const unpress = () => { if (press) window.clearTimeout(press.t); press = null; };
-
 let tabbedAt = -1e9;  // when Tab was last pressed
 window.addEventListener('keydown', e => { if (e.key === 'Tab') tabbedAt = performance.now(); }, true);
 
@@ -43,23 +39,8 @@ const cardEvents = {
     else if (i >= 0) clickCard(i, e);
     else if (!on.closest('button, a, input')) clickOutside();
   },
-  onClickCapture: (e: React.MouseEvent) => { if (press?.fired) { e.stopPropagation(); e.preventDefault(); unpress(); } },  // the tap that ended a long press
   onDoubleClick: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0 && !(e.target as Element).closest('[data-details]')) doubleClickCard(i); },
-  onContextMenu: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); if (!press?.fired) cardMenu(i, e.clientX, e.clientY); } },
-  onPointerDown: (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse' || (e.target as Element).closest('[data-stack]')) return;  // a stack's own long press unfolds it
-    const i = cardIndex(e); if (i < 0) return;
-    unpress();
-    const x = e.clientX, y = e.clientY;
-    press = { i, x, y, t: window.setTimeout(() => {
-      if (!press) return;
-      press.fired = true; cardMenu(i, x, y);
-      window.setTimeout(() => { if (press?.fired) press = null; }, 800);  // no tap followed (iOS): the next click is an ordinary one
-    }, PRESS_MS) };
-  },
-  onPointerMove: (e: React.PointerEvent) => { if (press && !press.fired && Math.hypot(e.clientX - press.x, e.clientY - press.y) > PRESS_SLACK) unpress(); },
-  onPointerUp: () => { if (press && !press.fired) unpress(); },
-  onPointerCancel: unpress,
+  onContextMenu: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); cardMenu(i, e.clientX, e.clientY); } },  // a finger held on it too (lib/press.ts)
   onDragStart: (e: React.DragEvent) => {  // a card dragged out (onto ComfyUI: its workflow) carries the full image, named as on disk
     const it = galleryItems()[cardIndex(e)]; if (!it) return;
     dragToComfy(e, imageUrl(it.id, it.path));

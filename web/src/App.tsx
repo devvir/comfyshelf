@@ -5,6 +5,7 @@ import { TOOLS } from './app/tools';
 import { WINDOWS } from './app/windows';
 import { goTool } from './app/nav';
 import { useEffect } from 'react';
+import { longPressIsRightClick } from './lib/press';
 import { Header } from './features/shell/Header';
 import { TabBar } from './features/shell/TabBar';
 import { LogDrawer } from './features/shell/LogDrawer';
@@ -18,6 +19,7 @@ import s from './App.module.css';
 
 export function App() {
   const id = useUi(u => u.tab);
+  useEffect(longPressIsRightClick, []);  // a finger held still: the menu a right click shows
   useEffect(() => { if (!TABS.some(t => t.id === id) && TOOLS.some(t => t.id === id)) goTool(id); }, [id]);  // a tab that became a tool
   const tab = tabOf(id), phone = usePhone();
   return (

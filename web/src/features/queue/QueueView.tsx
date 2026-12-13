@@ -245,7 +245,7 @@ export function QueueView() {
                 const sel = e.ctrlKey || e.metaKey ? new Set(st.sel) : new Set<string>(); head.ids.forEach(i => sel.add(i)); useSel.setState({ sel });
               }}><td colSpan={phone ? 4 : 14}><b>{head.key}</b> <small className="muted">{head.count} job{head.count > 1 ? 's' : ''}{head.seconds != null ? ` · ${dur(head.seconds)}` : ''}</small></td></tr>}
               <tr data-job data-id={j.id} className={s.job} aria-selected={st.sel.has(j.id)} data-sel={st.sel.has(j.id) || undefined} data-moving={(dragging && st.sel.has(j.id)) || undefined}
-                data-drop={drop?.id === j.id ? drop.to : undefined} draggable
+                data-drop={drop?.id === j.id ? drop.to : undefined} draggable={!phone}
                 onClick={e => pick(j.id, e)} onDoubleClick={() => { if (twice(j.id)) session().set({ gen: { task: j.id } }); }}
                 onContextMenu={e => { e.preventDefault(); menu(j, e.clientX, e.clientY); }}
                 onMouseDown={e => { if (e.shiftKey) e.preventDefault(); }}
@@ -290,8 +290,9 @@ export function QueueView() {
       {st.sel.size > 0 && <SelectionBar count={st.sel.size} actions={[
         ...(runsQueue() ? [{ label: 'Top', title: 'Run first', run: () => move(selected(), 'top') }, { label: 'Up', run: () => move(selected(), 'up') },
           { label: 'Down', run: () => move(selected(), 'down') }, { label: 'Bottom', title: 'Run last', run: () => move(selected(), 'bottom') }] : []),
-        ...(st.sel.size > 1 ? [{ label: 'New task...', run: () => session().set({ gen: { task: selected()[0], tasks: selected() } }) }] : []),
+        { label: 'New task...', run: () => session().set({ gen: st.sel.size > 1 ? { task: selected()[0], tasks: selected() } : { task: selected()[0] } }) },
         ...jobEntries(selected()), { label: 'Cancel', danger: true, run: () => cancel(selected()) },
+        ...(st.sel.size < d.ids.length ? [{ label: 'Select all', run: () => useSel.setState({ sel: new Set(d.ids) }) }] : []),
         { label: 'Clear selection', run: () => useSel.setState({ sel: new Set() }) }]} />}
     </TabView>
   );

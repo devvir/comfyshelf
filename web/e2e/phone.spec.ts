@@ -149,6 +149,17 @@ test('the queue on a phone: the running job and the list fit the screen; the res
   // Select mode: a tap picks a job, another adds it; the bar acts on them all. Left, nothing is picked
   await rows.nth(0).tap(); await rows.nth(1).tap();
   await expect(page.locator('tr[data-job][aria-selected="true"]')).toHaveCount(1);
+  // one job tapped: the bar starts a new task from it
+  const bar = page.getByRole('toolbar', { name: 'Selection' });
+  await bar.getByRole('button', { name: 'New task...' }).click();
+  await expect(page.getByRole('dialog', { name: 'New task' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'New task' }).getByRole('button', { name: 'Close' }).click();
+  // a finger held on a job: its menu (what a right click shows)
+  const box = (await rows.nth(2).boundingBox())!;
+  await rows.nth(2).dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, clientX: box.x + 60, clientY: box.y + 10 });
+  await expect(page.getByRole('menuitem', { name: 'New task...' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await rows.nth(1).tap();
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await rows.nth(0).tap();
   await expect(page.locator('tr[data-job][aria-selected="true"]')).toHaveCount(2);

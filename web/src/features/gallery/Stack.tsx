@@ -67,7 +67,7 @@ export const Stack = memo(function Stack({ st, layers, layer, index, except, wit
   }
   const open = !!at && !anyPinned;
   const top = st.cards.find(c => c.id === current) ?? st.cards[0];  // the arrows walk through a stack's cards: the one they are on comes to the top
-  return <div ref={root} className={s.stack} data-stack data-cell={st.cards.map(c => index.get(c)).join()} data-open={open || undefined}
+  return <div ref={root} className={s.stack} data-stack data-press="own" data-cell={st.cards.map(c => index.get(c)).join()} data-open={open || undefined}
     onPointerEnter={e => { if (e.pointerType === 'mouse' && !open && !anyPinned) arm(); }}
     onPointerOver={() => { if (open) disarm(); }}  // on the stack or on its preview (back from it, too): the preview stays
     onPointerLeave={() => (open ? leave() : disarm())}
