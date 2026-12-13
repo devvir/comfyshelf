@@ -162,6 +162,25 @@ cd web && npx playwright install chromium && npm run e2e   # the page in a brows
 python -m tests.samples demo_images   # a folder of fake ComfyUI PNGs to play with
 ```
 
+### Stress tests
+
+`tools/stress` runs the app with a large library and long batches, and times each large action against a budget: the
+scan, a gallery page however it is sorted or filtered, the Matrix's rows, a New task of 1,000 jobs counted and
+queued, the queue listed, moved and cancelled, and stars, tags, collections and the trash for hundreds of images.
+It ends with a table of the times, the closest to its budget first, and fails if any went over.
+
+```bash
+tools/stress                 # 5,000 images, batches of 1,000 jobs: about two minutes
+tools/stress 20000           # that many images
+tools/stress 20000 gallery   # one area only
+STRESS_SLOW=3 tools/stress   # every budget three times as long, for a slow or busy machine
+```
+
+Run them by hand from time to time, and after a change to how images are queried or jobs are queued. The normal
+test run and CI never run them; the `Stress` workflow on GitHub starts only when asked (`gh workflow run Stress`).
+An area is one file, `tests/stress/stress_<area>.py`, found by its name. The budgets are for an ordinary laptop that
+is doing nothing else.
+
 The Python tests check every route's answer against what it declares, that every route says who may call it
 (`app/may.py`), and that the generated frontend types are current (`npm run api` after an API change). Every run
 uses its own temporary folders, and each test can run alone. The browser tests put the server back as it was before
