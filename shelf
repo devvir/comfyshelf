@@ -114,6 +114,27 @@ gpus() {  # each display device: vendor:device (PCI ids), one per line
   done | sort
 }
 
+cards_of() {  # HW: the cards of this hardware that get an engine each, one per line: "cardN renderDNNN" (the names
+              # of the card's device files; "-" where it has none). Intel: only cards with memory of their own
+              # (Arc A, B and Pro B), unless the machine has none (then its integrated GPU, as one).
+  case $1 in intel) want='0x8086' own='0x\(56\|e2\)' ;; nvidia) want='0x10de' own= ;; amd) want='0x1002' own= ;; *) return 0 ;; esac
+  all=$(for d in "$SYS"/class/drm/card[0-9]*; do
+    case ${d##*/} in *-*) continue ;; esac
+    [ -r "$d/device/vendor" ] || continue
+    [ "$(cat "$d/device/vendor")" = "$want" ] || continue
+    render=$(ls "$d/device/drm" 2>/dev/null | grep '^renderD' | head -1)
+    printf '%s %s %s\n' "${d##*/}" "${render:--}" "$(cat "$d/device/device")"
+  done | sort -V)
+  picked=$all
+  if [ -n "$own" ] && printf '%s\n' "$all" | grep -q " $own"; then picked=$(printf '%s\n' "$all" | grep " $own"); fi
+  # which of them root wants used: .shelf/engine/cards holds their numbers (1 2 ...), one line; without it, all
+  if [ -s .shelf/engine/cards ]; then
+    keep=" $(tr -s ', \n' ' ' < .shelf/engine/cards) "
+    picked=$(printf '%s\n' "$picked" | awk -v keep="$keep" 'index(keep, " " NR " ")')
+  fi
+  printf '%s\n' "$picked" | awk 'NF {print $1, $2}'
+}
+
 nvidia_docker() { docker info 2>/dev/null | grep -qi 'runtimes:.*nvidia'; }
 
 # NVIDIA: PyTorch comes built for one CUDA version. The newer build (cu132) needs driver 580 or later and a card from
@@ -185,7 +206,7 @@ describe() {  # what a hardware choice means, in a few words
 gid() { stat -c %g "$1" 2>/dev/null; }
 
 seen_now() {  # what the choice of hardware rests on: looked at again when any of it changes
-  printf '%s' "engines=$(port ENGINES) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
+  printf '%s' "engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' < .shelf/engine/cards 2>/dev/null || true) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
 }
 
 # The base image as this version of ComfyShelf names it, written again on every run: a base updated in the code
@@ -205,25 +226,37 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
     if [ "$hw" = "$(port HW_USED)" ] && [ "$seen" = "$(port HW_SEEN)" ] && [ -f compose.hardware.yml ]; then base_now; return; fi
   fi
   base=$(base_of "$hw") torch=cpu args=--cpu
+  cards=$(cards_of "$hw"); n=$(printf '%s\n' "$cards" | grep -c . || true)
   {
     echo "# Made by ./shelf for this machine ($hw): not kept in git, made again when the GPUs change"
     echo "services:"
     echo "  engine:"
     case $hw in
-      intel)
-        torch=xpu args=
-        echo "    devices: [/dev/dri:/dev/dri]"
-        echo "    group_add: [\"$(gid /dev/dri/renderD128 || echo 0)\", \"$(gid /dev/dri/card0 || gid /dev/dri/card1 || echo 0)\"]" ;;
-      nvidia)
-        torch=$(nvidia_build) args=
-        echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }" ;;
-      amd)
-        torch=preinstalled args=
-        echo "    devices: [/dev/kfd:/dev/kfd, /dev/dri:/dev/dri]"
-        echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
-      *) echo "    {}" ;;
+      intel) torch=xpu args= ;;
+      nvidia) torch=$(nvidia_build) args= ;;
+      amd) torch=preinstalled args= ;;
     esac
-    if [ "$hw" = cpu ]; then more_engines "$(port ENGINES)"; fi   # for working on ComfyShelf: several engines without several cards
+    if [ "$hw" = cpu ]; then
+      echo "    {}"
+      more_engines "$(port ENGINES)"   # for working on ComfyShelf: several engines without several cards
+    elif [ "$n" -le 1 ]; then card_devices "$hw" all   # one card (or none told apart): the engine sees what there is, as ever
+    else   # several cards: an engine for each, which sees its own card and no other (docs/multi-gpu.md)
+      ports=$(engine_ports "$n") urls= i=1
+      printf '%s\n' "$cards" | while read -r card render; do
+        p=$(echo "$ports" | cut -d, -f"$i")
+        if [ "$i" -gt 1 ]; then
+          echo "  engine-$i:"
+          echo "    extends: { file: docker-compose.yml, service: engine }"
+          echo "    container_name: comfyshelf-engine-$i"
+          echo "    environment: { PORT: \"$p\" }"
+        fi
+        card_devices "$hw" "$card" "$render" "$((i - 1))"
+        i=$((i + 1))
+      done
+      for p in $(echo "$ports" | tr , ' '); do urls="${urls:+$urls,}http://127.0.0.1:$p"; done
+      echo "  api:"
+      echo "    environment: { ENGINE_URLS: \"$urls\" }"
+    fi
   } > compose.hardware.yml.new   # whole or not at all: a question left unanswered leaves the file as it was
   mv compose.hardware.yml.new compose.hardware.yml
   setenv ENGINE_BASE "$base"; setenv TORCH "$torch"; setenv HW_ARGS "$args"
@@ -231,6 +264,22 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
   setenv COMPOSE_FILE docker-compose.yml:compose.hardware.yml
   setenv COMFY_ARGS "$(port COMFY_ARGS | sed -e 's/--cpu//g' -e 's/  */ /g' -e 's/^ //;s/ $//')"   # the hardware's own come with it
   say "The engine will use $(describe "$hw")$( [ "$hw" = cpu ] || echo ' (the first build downloads a few GB)')."
+}
+
+card_devices() {  # HW CARD [RENDER INDEX]: what lets an engine's container use a card. CARD all: every card of the machine
+  case $1 in
+    intel)
+      if [ "$2" = all ]; then echo "    devices: [/dev/dri:/dev/dri]"
+      else echo "    devices: [$( [ "$3" = - ] || printf '/dev/dri/%s:/dev/dri/%s, ' "$3" "$3")/dev/dri/$2:/dev/dri/$2]"; fi
+      echo "    group_add: [\"$(gid /dev/dri/renderD128 || echo 0)\", \"$(gid /dev/dri/card0 || gid /dev/dri/card1 || echo 0)\"]" ;;
+    nvidia)
+      if [ "$2" = all ]; then echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }"
+      else echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, device_ids: [\"$4\"], capabilities: [gpu] }] } } }"; fi ;;
+    amd)
+      if [ "$2" = all ]; then echo "    devices: [/dev/kfd:/dev/kfd, /dev/dri:/dev/dri]"
+      else echo "    devices: [/dev/kfd:/dev/kfd$( [ "$3" = - ] || printf ', /dev/dri/%s:/dev/dri/%s' "$3" "$3"), /dev/dri/$2:/dev/dri/$2]"; fi
+      echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
+  esac
 }
 
 engine_ports() {  # N: a port for each engine, from ENGINE_PORT up, passing those ComfyShelf's other parts answer on
@@ -601,7 +650,9 @@ case "$cmd" in
   status) dc ps ;;
   logs) dc logs -f --tail 200 "$@" ;;
   import) import_any "$@" ;;
-  hardware) setup; say "GPUs found: $(gpu_names)."; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)." ;;
+  hardware) setup; say "GPUs found: $(gpu_names)."; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)."
+    n=$(cards_of "$(port HW_USED)" | grep -c . || true)
+    if [ "$n" -gt 1 ]; then say "$n cards have an engine each. To use only some, write their numbers in .shelf/engine/cards (for example: 1), then ./shelf again."; fi ;;
   scan|move|undo|reparse|canvas-check) dc exec api python -m app "$cmd" "$@" ;;
   help|-h|--help) sed -n '2,/^set -e/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//' ;;
   *) die "Unknown command $cmd. Run ./shelf help for the list." ;;

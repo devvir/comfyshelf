@@ -902,3 +902,14 @@ def test_a_job_out_of_memory_on_one_card_is_given_once_to_a_card_with_more_room(
     c.commit()
     wait_done(c, all_, 3)
     assert c.execute("SELECT state FROM queue WHERE id = ?", (again,)).fetchone()[0] == "failed"
+
+
+def test_a_card_is_named_as_its_engine_names_its_device(two):
+    c, fcs, all_ = two
+    fcs[0].devices = [{"name": "xpu:0 Intel(R) Arc(TM) Pro B70 Graphics", "type": "xpu", "vram_total": 32 * GB, "vram_free": 30 * GB}]
+    fcs[1].devices = [{"name": "cuda:0 NVIDIA GeForce RTX 4070 : cudaMallocAsync", "type": "cuda"}]
+    assert [engines.name(e, i) for i, e in enumerate(all_)] == ["Arc Pro B70 (1)", "RTX 4070 (2)"]
+    fcs[0].devices = []
+    assert engines.name(all_.all[0], 0) == "Arc Pro B70 (1)"  # asked once
+    other = engines.Engine("gpu2", comfy.Client("http://127.0.0.1:9"))
+    assert engines.name(other, 2) == "Card 3"  # not answering: numbered until it does

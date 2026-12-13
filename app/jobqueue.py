@@ -507,9 +507,10 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
     if eng.aside:
         return  # it kept failing jobs: left alone for a while (engines.py)
     if not alone and count_waiting(c) and not paused(c):
-        for e in all_:  # each card as it is now (asked without the queue's lock, at most once a second each)
+        for i, e in enumerate(all_):  # each card as it is now (asked without the queue's lock, at most once a second each)
             if not e.silent_since:
                 engines.look(e)
+                engines.name(e, i)
     with _lock:
         if paused(c):
             return

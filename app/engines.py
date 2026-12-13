@@ -74,6 +74,22 @@ class Engine:
             self.aside_until, self.failed, self.why = time.time() + seconds, 0, why
 
 
+def name(eng: Engine, index: int) -> str:
+    """The card's name as people see it: what the engine itself says its device is, with its number ("Arc Pro B70
+    (2)"). Asked once, when the engine first answers; until then, and for an engine that names no device: "Card 2"."""
+    if not eng.label and not eng.silent_since:
+        try:
+            devices = (eng.client.get("/system_stats", cache_s=3600) or {}).get("devices") or []
+            said = str(devices[0].get("name") or "") if devices else ""
+        except Exception:  # noqa: BLE001 - not answering: asked again later
+            said = ""
+        said = re.sub(r"^\w+:\d+\s*", "", said).split(" : ")[0]  # "xpu:0 Intel(R) Arc(TM) Pro B70 Graphics" / "cuda:0 NVIDIA GeForce RTX 4070 : cudaMallocAsync"
+        said = re.sub(r"\((R|TM)\)", "", said).replace("Intel ", "").replace("NVIDIA GeForce ", "").replace(" Graphics", "").strip()
+        if said:
+            eng.label = f"{said} ({index + 1})"
+    return eng.label or f"Card {index + 1}"
+
+
 def look(eng: Engine, fresh: bool = False) -> None:
     """What the engine says it holds now (comfy.Client.state, asked at most once a second): its card's room, and
     that it holds nothing when it has let its models go (root freed its memory, another program needed the card)."""

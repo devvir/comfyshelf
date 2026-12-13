@@ -35,6 +35,8 @@ def gpu(sys: Path, card: str, vendor: str, device: str):
     (d / "vendor").write_text(vendor + "\n")
     (d / "device").write_text(device + "\n")
     (sys / "class" / "drm" / f"{card}-HDMI-A-1").mkdir()  # a connector, not a device
+    (d / "drm" / card).mkdir(parents=True)  # the card's device files, as the kernel lists them
+    (d / "drm" / f"renderD{128 + int(card[4:])}").mkdir()
 
 
 def run(project, **env):
@@ -64,15 +66,75 @@ def test_a_base_updated_in_the_code_reaches_a_machine_set_up_before(project):
     assert env["ENGINE_BASE"] == API_PYTHON and "Looking at this machine's hardware" not in said
 
 
-def test_two_intel_arc_cards_build_the_engine_for_intel(project):
+def test_one_intel_arc_card_is_one_engine_that_sees_it(project):
     gpu(project[1], "card0", "0x8086", "0xe223")
-    gpu(project[1], "card1", "0x8086", "0xe223")
     said, env, compose = run(project)
     assert (env["HW_USED"], env["TORCH"], env["HW_ARGS"]) == ("intel", "xpu", "")
-    assert env["ENGINE_BASE"].startswith("intel/compute-runtime:") and "/dev/dri:/dev/dri" in compose
+    assert env["ENGINE_BASE"].startswith("intel/compute-runtime:") and "/dev/dri:/dev/dri" in compose and "engine-2" not in compose
     assert "Intel GPU" in said
     again, _, _ = run(project)  # nothing changed: nothing to say
     assert "Looking" not in again
+
+
+def _services(compose: str) -> dict[str, list[str]]:
+    """The file ./shelf wrote, as each service's lines."""
+    out: dict[str, list[str]] = {}
+    for line in compose.splitlines():
+        if line.startswith("  ") and not line.startswith("   "):
+            out[line.strip().rstrip(":")] = []
+        elif line.startswith("    "):
+            out[list(out)[-1]].append(line.strip())
+    return out
+
+
+def test_two_intel_arc_cards_get_an_engine_each_that_sees_only_its_card(project):
+    p, sys, _ = project
+    gpu(sys, "card0", "0x8086", "0xe223")
+    gpu(sys, "card1", "0x8086", "0xe223")
+    said, env, compose = run(project)
+    assert (env["HW_USED"], env["TORCH"]) == ("intel", "xpu")
+    made = _services(compose)
+    assert list(made) == ["engine", "engine-2", "api"]
+    assert "devices: [/dev/dri/renderD128:/dev/dri/renderD128, /dev/dri/card0:/dev/dri/card0]" in made["engine"]
+    assert "devices: [/dev/dri/renderD129:/dev/dri/renderD129, /dev/dri/card1:/dev/dri/card1]" in made["engine-2"]
+    assert "/dev/dri:/dev/dri" not in compose  # neither sees the whole folder
+    assert made["engine-2"][:3] == ["extends: { file: docker-compose.yml, service: engine }", "container_name: comfyshelf-engine-2", 'environment: { PORT: "8289" }']
+    assert made["api"] == ['environment: { ENGINE_URLS: "http://127.0.0.1:8288,http://127.0.0.1:8289" }']
+    assert "2 cards have an engine each" in said
+    # root keeps a card for something else (.shelf/engine/cards: the numbers of those to use): one engine, on that card alone
+    (p / ".shelf" / "engine").mkdir(parents=True, exist_ok=True)
+    (p / ".shelf" / "engine" / "cards").write_text("2\n")
+    said, _, compose = run(project)
+    assert "engine-2" not in compose and "Looking at this machine's hardware" in said  # looked at again: the choice changed
+    (p / ".shelf" / "engine" / "cards").unlink()
+    assert "engine-2" in run(project)[2]
+
+
+def test_an_integrated_gpu_beside_arc_cards_gets_no_engine(project):
+    """A Core Ultra's own graphics and two Arc cards: the cards get the engines."""
+    sys = project[1]
+    gpu(sys, "card0", "0x8086", "0x7d55")  # integrated
+    gpu(sys, "card1", "0x8086", "0xe223")
+    gpu(sys, "card2", "0x8086", "0xe223")
+    made = _services(run(project)[2])
+    assert list(made) == ["engine", "engine-2", "api"]
+    assert "/dev/dri/card1:/dev/dri/card1" in made["engine"][0] and "/dev/dri/card2:/dev/dri/card2" in made["engine-2"][3]
+    assert "card0" not in "".join(made["engine"] + made["engine-2"])
+
+
+def test_an_integrated_gpu_alone_is_the_one_engine(project):
+    gpu(project[1], "card0", "0x8086", "0x7d55")
+    _, env, compose = run(project)
+    assert env["HW_USED"] == "intel" and "/dev/dri:/dev/dri" in compose and "engine-2" not in compose
+
+
+def test_two_nvidia_cards_get_an_engine_each_by_number(project, tmp_path):
+    made = _services(run(project, **_nvidia(project, tmp_path, "595.45.04", "NVIDIA GeForce RTX 4070"))[2])
+    assert list(made) == ["engine"] and "count: all" in made["engine"][0]  # one card: every card, as ever
+    gpu(project[1], "card1", "0x10de", "0x2684")
+    made = _services(run(project, **_nvidia(project, tmp_path, "595.45.04", "NVIDIA GeForce RTX 4070"))[2])
+    assert list(made) == ["engine", "engine-2", "api"]
+    assert 'device_ids: ["0"]' in made["engine"][0] and 'device_ids: ["1"]' in made["engine-2"][3]
 
 
 def test_an_old_intel_igpu_or_nvidia_without_dockers_toolkit_is_the_cpu(project):

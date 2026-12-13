@@ -17,6 +17,15 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | The Manager and the builder act on every engine | Built: one build, every engine started, stopped or restarted (tested with a stand-in Docker). The Manager's status and log still show the first engine only |
 | A browser test with two engines | Built: two jobs at once, each with its card, in the Queue and the gallery; Stop puts both back |
 
+| Phase 2 | State |
+| --- | --- |
+| `./shelf` writes an engine for each card, each seeing only its card's device files (Intel, AMD) or its card by number (NVIDIA) | Built, tested against a made-up `/sys`. Not run on real cards |
+| Only cards with memory of their own get an engine; an integrated GPU beside them gets none | Built for Intel, by PCI id prefix (Arc A, B, Pro B). The reply asked for the driver's word instead: not done |
+| Which cards are used: `.shelf/engine/cards` (their numbers) | Built in `./shelf`. No setting in the page writes the file yet |
+| A card's name: what its engine says its device is, with its number | Built, tested |
+| `ZE_AFFINITY_MASK` as a second guard on Intel | Left out: with one device file in the container it should not be needed, and a wrong mask would put both engines on one card. To settle on the B70s |
+| On the owner's two B70s: each engine reports one card, two jobs on different cards | Not done: needs the machine |
+
 | Phase 3 | State |
 | --- | --- |
 | `pick()`: same model first, a fresh model for a card with none, the starvation guard, the window (`app/dispatch.py`) | Built, each rule tested. No job is exempt from being passed over |
