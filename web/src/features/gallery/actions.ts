@@ -135,13 +135,13 @@ export const inTrash = (its: Card[]) => ui().p.meta === 'trash' || (its.length >
 /** Trashed images are listed with the others (not only present ones): one sent to the trash stays, marked. */
 const trashShown = () => !!ui().p.trashed || ui().p.meta === 'trash';
 
-/** Delete, as the view means it: to the trash, or for good when the images are already there. */
-export async function deleteImages(all: Card[]) {
+/** Images to the trash; or deleted, not kept there (forGood, and always for images that are in the trash already). */
+export async function deleteImages(all: Card[], forGood = false) {
   const made = all.filter(x => !x.making);  // an image not generated yet has no file: its job is cancelled from its own menu
-  if (inTrash(made)) return destroyImages(made);
+  if (forGood || inTrash(made)) return destroyImages(made);
   const its = made.filter(x => !x.trashed);  // with others: those in the trash already stay there
   const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
-  if (!its.length || !await ask({ title: `Delete ${n}?`, message: its.length > 1 ? `The ${its.length} images will be sent to the trash.` : 'The image will be sent to the trash.', action: 'Delete', danger: true })) return;
+  if (!its.length || !await ask({ title: `Move ${n} to the trash?`, message: its.length > 1 ? `The ${its.length} images will be moved to the trash.` : 'The image will be moved to the trash.', action: 'Move to trash', danger: true })) return;
   const ids = its.map(x => x.id), was = { picked: session().picked, current: session().current, detail: session().detail };
   moveOn(nextAfter(ids));
   try {
@@ -185,7 +185,8 @@ export function addToFilters(key: string, label: string, values: string[]) {
 
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
  * (Enhance, Show only, Prompt) open beside it, so the menu itself stays short. */
-export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
+/** more: Shift or Ctrl was held when the menu was asked for. Delete is offered too, under Move to trash. */
+export function imageMenu(it: Card, picked: Card[], x: number, y: number, more = false) {
   const all = picked, sel = picked.filter(c => !c.making);  // New task takes an image being made too (its job); the rest act on files
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
@@ -230,19 +231,18 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number) {
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',
-    ...(inTrash(sel)
-      ? [{ label: n > 1 ? `Restore ${n} images` : 'Restore image', run: () => restoreImages(sel) },
-         { label: n > 1 ? `Delete ${n} images permanently...` : 'Delete image permanently...', danger: true, run: () => destroyImages(sel) }]
-      : [{ label: n > 1 ? `Delete ${n} images...` : 'Delete image...', danger: true, run: () => deleteImages(sel) }]));
+    ...(inTrash(sel) ? [{ label: n > 1 ? `Restore ${n} images` : 'Restore image', run: () => restoreImages(sel) }]
+      : [{ label: n > 1 ? `Move ${n} images to trash...` : 'Move to trash...', title: 'Delete', danger: true, run: (e: MenuEvent) => deleteImages(sel, e.shiftKey) }]),  // Shift held on it: deleted, as in a file manager
+    ...(more || inTrash(sel) ? [{ label: n > 1 ? `Delete ${n} images...` : 'Delete...', title: 'Shift+Delete', danger: true, run: () => deleteImages(sel, true) }] : []));
   showMenu(x, y, E);
 }
 
 /** Right-click on card i: an unselected card is selected alone first. */
-export function cardMenu(i: number, x: number, y: number) {
+export function cardMenu(i: number, x: number, y: number, more = false) {
   const s = session(), items = galleryItems(), it = items[i];
   if (!it) return;
   if (it.making) return taskMenu(it.making, x, y);  // being made: its job's menu
   if (!s.picked.has(it.id)) s.set({ picked: new Set([it.id]), anchor: i });
   const picked = session().picked;
-  imageMenu(it, items.filter(c => picked.has(c.id)), x, y);
+  imageMenu(it, items.filter(c => picked.has(c.id)), x, y, more);
 }

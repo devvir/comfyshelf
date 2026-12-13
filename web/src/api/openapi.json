@@ -1805,6 +1805,11 @@
    },
    "DeleteIn": {
     "properties": {
+     "for_good": {
+      "default": false,
+      "title": "For Good",
+      "type": "boolean"
+     },
      "items": {
       "items": {
        "$ref": "#/components/schemas/Shown"
@@ -1830,6 +1835,11 @@
       "title": "Changed",
       "type": "integer"
      },
+     "destroyed": {
+      "default": 0,
+      "title": "Destroyed",
+      "type": "integer"
+     },
      "read_only": {
       "title": "Read Only",
       "type": "integer"
@@ -1841,6 +1851,14 @@
      "trashed": {
       "title": "Trashed",
       "type": "integer"
+     },
+     "unused_collections": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Unused Collections",
+      "type": "array"
      }
     },
     "required": [
@@ -14333,7 +14351,7 @@
   },
   "/api/images/delete": {
    "post": {
-    "description": "Images to the trash (trash.py). Only what the page showed.",
+    "description": "Images to the trash (trash.py), or deleted for good at once (for_good). Only what the page showed: for good\ntoo, as the same checks are made first (the file is the one shown, and not in a read-only folder).",
     "operationId": "delete_images_api_images_delete_post",
     "requestBody": {
      "content": {

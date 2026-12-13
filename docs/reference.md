@@ -153,17 +153,28 @@ panel shows the score and how well the image matches its prompt.
 
 ### Deleting and the trash
 
-Delete moves the files to the trash. Each image keeps its stars, tags and settings there. The **trash** view is in
-the Images filter. A right click on an image there offers **Restore** and **Delete permanently**.
-**Empty trash** deletes everything in the trash.
+**Move to trash** (or the Delete key) moves the files to the trash. Each image keeps its stars, tags and settings
+there. The **trash** view is in the Images filter. A right click on an image there offers **Restore** and
+**Delete**. **Empty trash** deletes everything in the trash.
 
-When the last image of a prompt is deleted permanently and no job is queued with it, the prompt's collection, tags
-and other values are deleted with it. When no image or queued job is left in a collection, ComfyShelf offers to
-delete the collection.
+**Delete** removes the files for good, and it cannot be undone. To delete an image without sending it to the trash
+first, hold a key while you right click, and **Delete** appears under **Move to trash**. Holding Shift while you
+choose **Move to trash** deletes too, and so does Shift+Delete on the keyboard.
+
+| | Key to hold with the right click |
+|---|---|
+| Windows, Linux | Shift, Ctrl or Alt |
+| Mac | Shift or Option |
+
+Firefox shows its own menu on Shift + right click. Use Ctrl or Alt there.
+
+When the last image of a prompt is deleted and no job is queued with it, the prompt's collection, tags and other
+values are deleted with it. When no image or queued job is left in a collection, ComfyShelf offers to delete the
+collection.
 
 **Trashed** in the Images filter shows the images in the trash among the others, greyed out. Restore and Delete
-permanently work on them there too. An image in the trash is greyed in the side panel as well. Hover over it to see
-it in colour.
+work on them there too. An image in the trash is greyed in the side panel as well. Hover over it to see it in
+colour.
 
 ### Queued jobs in the gallery
 

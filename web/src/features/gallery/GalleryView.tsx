@@ -15,12 +15,12 @@ import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, Segmented, SelectionBar, dragGhost, usePhone } from '../../ui';
-import { destroyImages } from '../../app/destroy';
 import { cardMenu, clickCard, clickOutside, deleteImages, doubleClickCard, openDetail, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
 import { useBackCloses } from '../../lib/back';
+import { heldForMore } from '../../lib/held';
 import s from './GalleryView.module.css';
 
 const cardIndex = (e: React.SyntheticEvent) => {
@@ -40,7 +40,7 @@ const cardEvents = {
     else if (!on.closest('button, a, input')) clickOutside();
   },
   onDoubleClick: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0 && !(e.target as Element).closest('[data-details]')) doubleClickCard(i); },
-  onContextMenu: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); cardMenu(i, e.clientX, e.clientY); } },  // a finger held on it too (lib/press.ts)
+  onContextMenu: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); cardMenu(i, e.clientX, e.clientY, heldForMore(e)); } },  // a finger held on it too (lib/press.ts)
   onDragStart: (e: React.DragEvent) => {  // a card dragged out (onto ComfyUI: its workflow) carries the full image, named as on disk
     const it = galleryItems()[cardIndex(e)]; if (!it) return;
     dragToComfy(e, imageUrl(it.id, it.path));
@@ -141,8 +141,8 @@ export function GalleryView() {
         ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: () => newTask(sel[0], sel) }] : []),
         ...(made.length === 2 ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),
         // a phone has no right click: what the image menu holds is here too
-        ...(phone ? [...imageEntries(made), ...(inTrash(sel) ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete permanently...', danger: true, run: () => destroyImages(sel) }]
-          : [{ label: 'Delete...', danger: true, run: () => deleteImages(sel) }])] : []),
+        ...(phone ? [...imageEntries(made), ...(inTrash(sel) ? [{ label: 'Restore', run: () => restoreImages(sel) }, { label: 'Delete...', danger: true, run: () => deleteImages(sel, true) }]
+          : [{ label: 'Move to trash...', danger: true, run: () => deleteImages(sel) }])] : []),
         ...(sel.length < g.items.length ? [{ label: 'Select all', run: selectAll }] : []),
         { label: 'Clear selection', run: () => useSession.getState().set({ picked: new Set() }) }]}>
         {!phone && <label className={s.shift} title="What Shift+click selects between two images">Multi-select:

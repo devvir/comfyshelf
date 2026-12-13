@@ -2118,6 +2118,25 @@ def test_wrong_passwords_wait_and_keys_stay_with_their_site(monkeypatch):
     assert "Authorization" not in away.headers and same.headers.get("Authorization") == "Bearer KEY"
 
 
+def test_delete_for_good_skips_the_trash_with_the_same_checks():
+    """for_good: the files are gone and nothing is left in the trash. A file that is not the one the page showed is
+    kept, as for the trash. An image in the trash already is deleted too, from where it is."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        items = c.get("/api/images", params={"limit": 4, "sort": "old"}).json()["items"]
+        before, paths = c.get("/api/images").json()["total"], [Path(c.get(f"/api/images/{i['id']}").json()["full_path"]) for i in items]
+        shown = [{"id": i["id"], "v": i["v"]} for i in items]
+        in_trash = c.get("/api/images", params={"meta": "trash"}).json()["total"]
+        assert c.post("/api/images/delete", json={"items": shown[:1]}).json()["trashed"] == 1  # one is in the trash already
+        stale = {"id": items[3]["id"], "v": "000000000000"}
+        r = c.post("/api/images/delete", json={"items": shown[:3] + [stale], "for_good": True}).json()
+        assert r["destroyed"] == 3 and r["trashed"] == 2 and r["changed"] == 1
+        assert not any(p.exists() for p in paths[:3]) and paths[3].exists()
+        assert c.get("/api/images").json()["total"] == before - 3
+        assert c.get("/api/images", params={"meta": "trash"}).json()["total"] == in_trash  # none of them is kept there
+        assert c.get(f"/api/images/{items[0]['id']}").status_code == 404
+
+
 def test_an_image_deleted_for_good_leaves_nothing_behind():
     """listeners/purge.py: its thumbnail, scores, stars and notes go with it."""
     import app.web as web

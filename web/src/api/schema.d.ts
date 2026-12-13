@@ -1245,7 +1245,8 @@ export interface paths {
         put?: never;
         /**
          * Delete Images
-         * @description Images to the trash (trash.py). Only what the page showed.
+         * @description Images to the trash (trash.py), or deleted for good at once (for_good). Only what the page showed: for good
+         *     too, as the same checks are made first (the file is the one shown, and not in a read-only folder).
          */
         post: operations["delete_images_api_images_delete_post"];
         delete?: never;
@@ -3294,6 +3295,11 @@ export interface components {
         };
         /** DeleteIn */
         DeleteIn: {
+            /**
+             * For Good
+             * @default false
+             */
+            for_good?: boolean;
             /** Items */
             items: components["schemas"]["Shown"][];
         };
@@ -3303,12 +3309,22 @@ export interface components {
             already_gone: number;
             /** Changed */
             changed: number;
+            /**
+             * Destroyed
+             * @default 0
+             */
+            destroyed?: number;
             /** Read Only */
             read_only: number;
             /** Trash */
             trash: string;
             /** Trashed */
             trashed: number;
+            /**
+             * Unused Collections
+             * @default []
+             */
+            unused_collections?: string[];
         };
         /** Destroyed */
         Destroyed: {

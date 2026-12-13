@@ -26,6 +26,7 @@ import { setDetailZoom } from './zoomRef';
 import { PANEL_SECTIONS } from '../../app/panelSections';
 import { modelKv, samplingKv } from './facts';
 
+import { heldForMore } from '../../lib/held';
 import s from './DetailPanel.module.css';
 
 /** A side panel group, open or closed as you left it. */
@@ -190,10 +191,10 @@ export function DetailPanel() {
   const src = job ? frame : file && phone ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
   const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: light(it.file), thumb: it.thumb } : null; };
   // what a right click on the picture shows (More actions, too): the same menu as its card, for this image alone; a running task's own
-  const menu = (x: number, y: number) => {
+  const menu = (x: number, y: number, more = false) => {
     if (job) { taskMenu(job, x, y, true); return true; }
     const it = imageId != null ? galleryItems().find(c => c.id === imageId) || d : null;
-    if (it) imageMenu(it, [it], x, y);
+    if (it) imageMenu(it, [it], x, y, more);
     return !!it;
   };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
@@ -220,7 +221,7 @@ export function DetailPanel() {
           if (phone) setBare(b => !b);  // a phone: the picture alone, or with its buttons and details again
           else set({ gen: job ? { task: job } : { image: (target as { id: number }).id } });
         }}
-        onContextMenu={e => { if (menu(e.clientX, e.clientY)) e.preventDefault(); }}>
+        onContextMenu={e => { if (menu(e.clientX, e.clientY, heldForMore(e))) e.preventDefault(); }}>
         {!(phone && bare) && <Group gap={6} className={s.nav} data-nozoom>
           {target.kind === 'image' && <>
             <IconButton icon="prev" tone="default" size={34} label="Previous" keys="←" onClick={() => walk('left', false)} />

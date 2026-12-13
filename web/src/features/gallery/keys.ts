@@ -54,7 +54,7 @@ export const keys: KeysDef = {
       newTask(it, s.picked.has(it.id) && s.picked.size > 1 ? items.filter(x => s.picked.has(x.id)) : [it]);
       return true;
     }
-    if (e.key === 'Delete' && targets().length) { e.preventDefault(); deleteImages(targets()); return true; }
+    if (e.key === 'Delete' && targets().length) { e.preventDefault(); deleteImages(targets(), e.shiftKey); return true; }  // Shift: not kept in the trash
     if (/^[1-5]$/.test(e.key) && !e.shiftKey && known().some(a => a.id === 'stars')) { e.preventDefault(); rate(+e.key); return true; }
     return false;
   },

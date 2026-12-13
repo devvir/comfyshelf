@@ -140,6 +140,8 @@ class Deleted(Out):
     changed: int
     read_only: int  # in a read-only folder (images made before): kept
     trash: str
+    destroyed: int = 0  # deleted for good (asked with for_good): those sent to the trash here, and those there already
+    unused_collections: list[str] = []  # as Destroyed
 
 
 class Restored(Out):

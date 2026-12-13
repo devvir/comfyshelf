@@ -29,13 +29,15 @@ def _move(src: Path, dst: Path) -> None:
 def delete(c: sqlite3.Connection, settings: Settings, profile: int, shown: list[tuple[int, str]]) -> dict:
     """Images to the trash. shown: (id, the content version the page showed). Only what the page showed: a file
     whose content isn't that version is left alone. An image waiting in the queue is not one to delete (its job is
-    cancelled instead). {trashed, already_gone, changed, read_only, trash}"""
+    cancelled instead), and one in the trash already stays as it is. {trashed, already_gone, changed, read_only, trash}"""
     from .scanner import sha256_file
     batch = folder(settings) / time.strftime("%Y%m%d-%H%M%S")
     moved, gone, changed, kept = 0, 0, 0, 0
     now, trashed, deleted = time.time(), [], []
     for iid, v in shown:
-        r = c.execute(f"SELECT path, sha256 FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = ?", (iid, profile)).fetchone()
+        r = c.execute(f"SELECT path, sha256, missing FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = ?", (iid, profile)).fetchone()
+        if r and r["missing"] == IMG.TRASHED:  # there already
+            continue
         if not r or not v or not r["sha256"].startswith(v):
             changed += 1
             continue

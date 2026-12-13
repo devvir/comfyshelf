@@ -84,7 +84,7 @@ test('deleting the side panel\'s image moves it on to the next one; the last one
   await expect(panel).toBeVisible();
   const next = await card(2);
   await page.keyboard.press('Delete');
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
   await expect(shown(page, 27)).toBeVisible();
   await expect.poll(inPanel).toBe(next);  // the next image, as → would show
   const before = await card(25), last = await card(26);
@@ -92,7 +92,7 @@ test('deleting the side panel\'s image moves it on to the next one; the last one
   await details(cards(page).last());
   await expect.poll(inPanel).toBe(last);
   await page.keyboard.press('Delete');
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
   await expect(shown(page, 26)).toBeVisible();
   await expect.poll(inPanel).toBe(before);  // the last one: the one before it, as ←
   const trashed = (await (await request.get('/api/images', { params: { meta: 'trash' } })).json()).items.map((x: { id: number }) => x.id);
@@ -169,19 +169,19 @@ test('the card menu, and its submenus open beside it', async ({ page }) => {
 
 test('delete asks in the app, Esc keeps the image', async ({ page }) => {
   await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Delete image...').click();
+  await menu(page).getByText('Move to trash...').click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Delete 1 image?')).toBeVisible();
+  await expect(dialog.getByText('Move 1 image to the trash?')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByText('28 images')).toBeVisible();
 });
 
-test('a deleted image is in the trash: restored from there, or deleted permanently', async ({ page }) => {
+test('an image moved to the trash is listed there, and restored from there', async ({ page }) => {
   const side = page.getByRole('complementary').first();
   await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Delete image...').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await menu(page).getByText('Move to trash...').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
   await expect(shown(page, 27)).toBeVisible();
   await side.getByRole('button', { name: 'trash 1' }).click();
   await expect(cards(page)).toHaveCount(1);
@@ -227,8 +227,8 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await expect(shown(page, 28)).toBeVisible();
   // a deleted image: with the rest, greyed, when Trashed is on; restored from there
   await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Delete image...').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await menu(page).getByText('Move to trash...').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
   await expect(shown(page, 27)).toBeVisible();
   await side.getByRole('button', { name: 'Trashed' }).click();
   await expect(shown(page, 28)).toBeVisible();
@@ -1360,7 +1360,7 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   await expect(made.nth(1)).toContainText('★★★★', { timeout: 800 });
   await made.first().click();
   await page.keyboard.press('Delete');
-  await page.getByRole('dialog', { name: 'Delete 1 image?' }).getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog', { name: 'Move 1 image to the trash?' }).getByRole('button', { name: 'Move to trash' }).click();
   await expect(made.first().locator('img')).not.toHaveAttribute('src', first!, { timeout: 800 });
   await expect(page.getByText('1 image moved to the trash.')).toBeVisible({ timeout: 6000 });
   await expect.poll(() => made.count()).toBe(total - 1);
@@ -1368,8 +1368,37 @@ test('doing things at once: a cancelled job and a deleted image are gone before 
   const next = await made.first().locator('img').getAttribute('src');
   await made.first().click();
   await page.keyboard.press('Delete');
-  await page.getByRole('dialog', { name: 'Delete 1 image?' }).getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog', { name: 'Move 1 image to the trash?' }).getByRole('button', { name: 'Move to trash' }).click();
   await expect(made.first().locator('img')).not.toHaveAttribute('src', next!, { timeout: 500 });
   await expect(page.getByText('The disk is full.')).toBeVisible();
   await expect(made.first().locator('img')).toHaveAttribute('src', next!);
+});
+
+test('Delete is offered under Move to trash when a key is held: the image is deleted, not kept in the trash', async ({ page, request }) => {
+  await page.goto('/#tab=gallery');
+  const inTrash = (await (await request.get('/api/images', { params: { meta: 'trash' } })).json()).total;
+  const made = page.locator('[data-gallery] [data-i]:not([data-making])');
+  await expect(made.first()).toBeVisible();
+  const n = await made.count();
+  await made.first().click({ button: 'right' });
+  await expect(menu(page).getByText('Move to trash...')).toBeVisible();
+  await expect(menu(page).getByText('Delete...', { exact: true })).toHaveCount(0);  // not without the key
+  await page.keyboard.press('Escape');
+  await made.first().click({ button: 'right', modifiers: ['Alt'] });
+  await expect(menu(page).getByText('Move to trash...')).toBeVisible();
+  await menu(page).getByText('Delete...', { exact: true }).click();
+  await page.getByRole('dialog', { name: 'Delete 1 image?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('1 image deleted.')).toBeVisible();
+  await expect(made).toHaveCount(n - 1);
+  // Shift+Delete: the same, from the keyboard
+  await made.first().click();
+  await page.keyboard.press('Shift+Delete');
+  await page.getByRole('dialog', { name: 'Delete 1 image?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(made).toHaveCount(n - 2);
+  expect((await (await request.get('/api/images', { params: { meta: 'trash' } })).json()).total).toBe(inTrash);  // none of them is kept there
+  // Shift held while Move to trash is chosen: the same, as in a file manager
+  await made.first().click({ button: 'right' });
+  await menu(page).getByText('Move to trash...').click({ modifiers: ['Shift'] });
+  await page.getByRole('dialog', { name: 'Delete 1 image?' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(made).toHaveCount(n - 3);
 });

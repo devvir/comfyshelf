@@ -161,6 +161,7 @@ class Shown(BaseModel):
 
 class DeleteIn(BaseModel):
     items: list[Shown]
+    for_good: bool = False  # deleted at once, not kept in the trash
 
 
 class RateIn(BaseModel):
@@ -177,9 +178,12 @@ def rate_images(body: RateIn):
 
 @router.post("/api/images/delete", response_model=S.Deleted)
 def delete_images(body: DeleteIn):
-    """Images to the trash (trash.py). Only what the page showed."""
-    r = trash.delete(db.connect(), settings, users.profile_id(), [(it.id, it.v) for it in body.items])
-    return {**r, "trash": rel(str(r["trash"]))}
+    """Images to the trash (trash.py), or deleted for good at once (for_good). Only what the page showed: for good
+    too, as the same checks are made first (the file is the one shown, and not in a read-only folder)."""
+    c, profile = db.connect(), users.profile_id()
+    r = trash.delete(c, settings, profile, [(it.id, it.v) for it in body.items])
+    gone = trash.destroy(c, settings, profile, [it.id for it in body.items]) if body.for_good else {}
+    return {**r, **gone, "trash": rel(str(r["trash"]))}
 
 
 class TrashIn(BaseModel):
