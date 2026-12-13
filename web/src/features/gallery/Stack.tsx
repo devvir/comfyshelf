@@ -83,7 +83,7 @@ export const Stack = memo(function Stack({ st, layers, layer, index, except, wit
       if (inPreview && it) clickCard(st.cards.indexOf(it), e);  // from here on the gallery's cards are the stack's
     }}>
     {st.cards.filter(c => c !== top).slice(0, 2).map((it, i) => <div key={it.id} className={s.behind} data-k={i + 1} aria-hidden><img src={it.thumb} alt="" draggable={false} loading="lazy" /></div>)}
-    <div className={s.top}>{draw(top, tagOf(top))}</div>
+    <div className={s.top}>{draw(top)}</div>{/* no layer value on the pile: beside the count it reads as a second count */}
     <button type="button" className={s.count} title={`${st.cards.length} variations: ${st.layers.join(', ')}`} onClick={e => { e.stopPropagation(); pin(); }}>{st.cards.length}</button>
     {open && at && <Preview st={st} at={at} draw={draw} onEnter={disarm} onLeave={leave} onPin={pin} />}
   </div>;
