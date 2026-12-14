@@ -1386,8 +1386,11 @@ test('the Matrix: Shift+click down a column takes the cells of that column, not 
   await page.getByText('Matrix', { exact: true }).click();
   const table = page.locator('[data-gallery] table');
   await expect(table.locator('[data-i]').first()).toBeVisible();
-  // the table as drawn: which cards each cell holds
-  const grid = await table.evaluate(t => [...(t as HTMLTableElement).rows].map(tr => [...tr.cells].map(td => td.tagName === 'TD' ? [...td.querySelectorAll('[data-i]')].map(c => (c as HTMLElement).dataset.i!) : null)));
+  // the table as drawn: which cards each cell holds, once it has stopped changing (the Matrix's own page arriving)
+  const drawn = () => table.evaluate(t => [...(t as HTMLTableElement).rows].map(tr => [...tr.cells].map(td => td.tagName === 'TD' ? [...td.querySelectorAll('[data-i]')].map(c => (c as HTMLElement).dataset.i!) : null)));
+  let was = '';
+  await expect.poll(async () => { const now = JSON.stringify(await drawn()), same = now === was; was = now; return same; }, { intervals: [300] }).toBe(true);
+  const grid = JSON.parse(was) as (string[] | null)[][];
   const rows = grid.map((r, i) => ({ i, tds: r })).filter(r => r.tds.some(c => c && c.length));
   const cols = [...new Set(rows.flatMap(r => r.tds.map((c, k) => c && c.length ? k : -1).filter(k => k >= 0)))].sort((a, b) => a - b);
   expect(rows.length).toBeGreaterThan(1);
