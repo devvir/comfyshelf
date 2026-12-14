@@ -24,6 +24,7 @@ TABLE = """CREATE TABLE IF NOT EXISTS attribute_values (   -- values of attribut
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_attribute_values ON attribute_values(profile, attr, kind, target, value);
 CREATE INDEX IF NOT EXISTS ix_attribute_values ON attribute_values(profile, attr, value);
+CREATE INDEX IF NOT EXISTS ix_attribute_values_target ON attribute_values(target);   -- everything one image or job has (jobvalues.py)
 """
 
 

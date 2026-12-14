@@ -832,7 +832,8 @@ export interface paths {
         };
         /**
          * Get Engines
-         * @description Each engine: running a job, idle, set aside after failures of its own, or not answering.
+         * @description Each engine: running a job, idle, set aside after failures of its own, or not answering. Its memory as last
+         *     known: the engines are asked again beside the request, for the next one (the page asks every few seconds).
          */
         get: operations["get_engines_api_engines_get"];
         put?: never;

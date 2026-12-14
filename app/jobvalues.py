@@ -67,7 +67,7 @@ def of_many(c: sqlite3.Connection, pids: list[str], profile: int | None = None) 
     shas = list(by_sha)
     for i in range(0, len(shas), 500):
         chunk = shas[i:i + 500]
-        w = "" if profile is None else f" AND profile = {int(profile)}"
+        w = "" if profile is None else f" AND +profile = {int(profile)}"  # (looked up by target: the space has every value)
         for attr, target, value in c.execute(f"""SELECT attr, target, value FROM attribute_values WHERE kind = 'image' AND value IS NOT NULL{w}
                                                 AND target IN ({','.join('?' * len(chunk))}) ORDER BY rowid""", chunk):
             a = known.get(attr)

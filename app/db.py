@@ -227,6 +227,7 @@ CREATE INDEX IF NOT EXISTS ix_durations_finished ON durations(finished);   -- th
 CREATE INDEX IF NOT EXISTS ix_moves_batch ON moves(batch);                 -- a move undone
 CREATE INDEX IF NOT EXISTS ix_moves_image ON moves(image_id);            -- an image deleted for good: its moves with it
 CREATE INDEX IF NOT EXISTS ix_moves_src ON moves(src);                     -- an output looked up by where the engine saved it
+CREATE INDEX IF NOT EXISTS ix_queue_user ON queue(user, state, position);  -- a user's jobs (their space's limits: jobqueue.add)
 """
 SCHEMA += MORE_INDEXES
 SCHEMA += storage.TABLE + defined.TABLE  # attributes people give, and those root defines (app/attributes)

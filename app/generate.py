@@ -280,7 +280,8 @@ def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
     for i in range(0, len(sigs), 500):
         chunk = sigs[i:i + 500]
         q = ",".join("?" * len(chunk))
-        have |= {r[0] for r in c.execute(f"SELECT gen_sig FROM images WHERE missing = {IMG.PRESENT} AND profile=? AND gen_sig IN ({q})", [users.profile_id(), *chunk])}  # made in this space
+        # (by signature, not by space: the space's own index would read every image it has)
+        have |= {r[0] for r in c.execute(f"SELECT gen_sig FROM images INDEXED BY ix_images_sig WHERE missing = {IMG.PRESENT} AND profile=? AND gen_sig IN ({q})", [users.profile_id(), *chunk])}  # made in this space
         queued |= {r[0] for r in c.execute(f"""SELECT s.gen_sig FROM submissions s JOIN queue j ON j.id = s.prompt_id
                    WHERE j.profile = ? AND s.gen_sig IN ({q})
                    AND (s.status='queued' OR (s.status='done' AND s.created > ?))""", [users.profile_id(), *chunk, time.time() - DONE_GRACE])}  # in this space's queue
