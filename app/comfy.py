@@ -5,6 +5,7 @@ Endpoints used: GET /object_info/<Node>, POST /prompt, GET /queue, GET /history/
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import urllib.error
@@ -138,8 +139,31 @@ class Client:
         except ValueError:
             return None
 
+    # ---- the engine's folders. Where this process has them (Docker: ComfyUI's input and user folders are
+    # ComfyShelf's too), files are written there directly: saving a workflow or giving a job its image is then a
+    # file write, and never waits for an engine that is busy generating. Against a ComfyUI elsewhere, they are sent.
+    def _own(self, folder: str) -> Path | None:
+        """The engine's folder as this process has it, when it can write there; else None."""
+        p = self.models_dir.parent / folder if self.models_dir else None
+        return p if p is not None and p.is_dir() and os.access(p, os.W_OK) else None
+
+    @staticmethod
+    def _under(base: Path, path: str) -> Path:
+        p = (base / path).resolve()
+        if base.resolve() not in p.parents:
+            raise ComfyError(f"{path} is not a file of that folder.")
+        return p
+
     def put_user_file(self, path: str, data: dict) -> None:
         """Write a JSON file into ComfyUI's user data (replacing one of that name)."""
+        own = self._own("user")
+        if own:
+            p = self._under(own / "default", path)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_name(p.name + ".part")
+            tmp.write_text(json.dumps(data, indent=1))
+            tmp.replace(p)  # whole or not at all
+            return
         req = urllib.request.Request(self.url + "/userdata/" + urllib.parse.quote(path, safe="") + "?overwrite=true&full_info=true",
                                      data=json.dumps(data, indent=1).encode(), method="POST", headers={"content-type": "application/json"})
         try:
@@ -160,11 +184,26 @@ class Client:
 
     def move_user_file(self, src: str, dest: str) -> None:
         """Rename a file in ComfyUI's user data (never over another)."""
+        own = self._own("user")
+        if own:
+            a, b = self._under(own / "default", src), self._under(own / "default", dest)
+            if not a.is_file() or b.exists():
+                raise ComfyError(f"ComfyUI could not rename {src}.")
+            b.parent.mkdir(parents=True, exist_ok=True)
+            a.rename(b)
+            return
         q = lambda x: urllib.parse.quote(x, safe="")  # noqa: E731
         self._user_call("POST", f"/userdata/{q(src)}/move/{q(dest)}?overwrite=false", f"rename {src}")
 
     def delete_user_file(self, path: str) -> None:
         """Delete a file from ComfyUI's user data."""
+        own = self._own("user")
+        if own:
+            p = self._under(own / "default", path)
+            if not p.is_file():
+                raise ComfyError(f"ComfyUI could not delete {path}.")
+            p.unlink()
+            return
         self._user_call("DELETE", "/userdata/" + urllib.parse.quote(path, safe=""), f"delete {path}")
 
     def object_info(self, cache_s: float = 60) -> dict:
@@ -219,6 +258,16 @@ class Client:
 
     def upload(self, data: bytes, name: str, mime: str = "image/png", overwrite: bool = True) -> str:
         """A file into ComfyUI's input folder; returns its name there (renamed if one exists and not overwriting)."""
+        own = self._own("input")
+        if own:
+            p, n = self._under(own, Path(name).name), 1
+            while p.exists() and not overwrite:  # as ComfyUI names a second one: "name (1).png"
+                p, n = own / f"{Path(name).stem} ({n}){Path(name).suffix}", n + 1
+            tmp = p.with_name(p.name + ".part")
+            tmp.write_bytes(data)
+            tmp.replace(p)
+            self._cache = {k: v for k, v in self._cache.items() if not k.startswith("/object_info")}  # as below
+            return p.name
         boundary = uuid.uuid4().hex
         part = lambda field, value: f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"\r\n\r\n{value}\r\n".encode()
         body = (part("type", "input") + part("overwrite", "true" if overwrite else "false")

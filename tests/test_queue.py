@@ -1,5 +1,6 @@
 """ComfyShelf's own queue (jobqueue.py) and the Queue tab over it (queue.py): jobs in order, handed to the engine one
 at a time; moving, pausing, stopping, cancelling; estimates; what survives a restart."""
+import json
 import time
 
 import pytest
@@ -992,3 +993,31 @@ def test_cancel_and_stop_from_a_request_do_not_wait_for_the_engine(env, monkeypa
     while a not in fc.interrupted:
         assert time.time() - t0 < 5, "the running job's engine was not told"
         time.sleep(0.05)
+
+
+def test_the_engines_folders_are_written_directly_where_comfyshelf_has_them(tmp_path):
+    """Docker: ComfyUI's input and user folders are ComfyShelf's too. A job's image and a saved workflow are file
+    writes there, with no engine asked (this one answers nothing at all)."""
+    root = tmp_path / "comfyui"
+    for d in ("models", "input", "user"):
+        (root / d).mkdir(parents=True)
+    client = comfy.Client("http://127.0.0.1:9", models_dir=root / "models")  # nothing listens there
+    assert client.upload(b"png-bytes", "shelf-abc.png") == "shelf-abc.png" and (root / "input" / "shelf-abc.png").read_bytes() == b"png-bytes"
+    assert client.upload(b"new", "shelf-abc.png") == "shelf-abc.png" and (root / "input" / "shelf-abc.png").read_bytes() == b"new"  # replaced
+    assert client.upload(b"other", "shelf-abc.png", overwrite=False) == "shelf-abc (1).png"  # kept apart, named as ComfyUI would
+    assert client.upload(b"x", "../../escape.png") == "escape.png" and not (tmp_path / "escape.png").exists()  # only ever into the folder
+    client.put_user_file("workflows/a/one.json", {"nodes": []})
+    assert json.loads((root / "user" / "default" / "workflows" / "a" / "one.json").read_text()) == {"nodes": []}
+    client.move_user_file("workflows/a/one.json", "workflows/b/two.json")
+    assert (root / "user" / "default" / "workflows" / "b" / "two.json").is_file() and not (root / "user" / "default" / "workflows" / "a" / "one.json").exists()
+    client.put_user_file("workflows/b/three.json", {})
+    for bad in (lambda: client.move_user_file("workflows/b/two.json", "workflows/b/three.json"),  # never over another
+                lambda: client.delete_user_file("workflows/none.json"), lambda: client.put_user_file("../../../out.json", {})):
+        with pytest.raises(comfy.ComfyError):
+            bad()
+    client.delete_user_file("workflows/b/two.json")
+    assert not (root / "user" / "default" / "workflows" / "b" / "two.json").exists()
+    # a ComfyUI elsewhere (no folders here): sent to it, as before
+    away = comfy.Client("http://127.0.0.1:9")
+    with pytest.raises(comfy.ComfyError, match="not reachable"):
+        away.upload(b"x", "a.png")

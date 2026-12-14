@@ -56,6 +56,10 @@ feature being built, rewrite it.
 - Nothing shifts under the cursor. A bar or panel that appears must not push content.
 - Every action has a visible control. Keyboard shortcuts are a convenience, never the only way.
 - Docker images are self-contained. What runs is what was built and tested.
+- A request does its own part and answers. Adding to the queue, pausing, cancelling and saving a file are ComfyShelf's
+  own work: they never wait for an engine. What an engine must be told (take the next job, stop this one) is the
+  queue's worker's, or is told beside the request (`jobqueue.wake`, `jobqueue.tell`). Before adding a call to the
+  engine inside a request, ask what the request would wait on if the engine took ten seconds to answer.
 - One-off migrations or data fixes go on a throwaway branch, not on main.
 - After an API or schema change: `npm run api` in `web/`, then `tsc`.
 - Before a push, run `tools/check` (the tests the changed files call for; name browser specs to run only those).
