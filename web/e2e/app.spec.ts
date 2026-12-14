@@ -1887,9 +1887,11 @@ test('a row dragged past the bottom of the gallery scrolls it, and goes in a row
   const rows0 = await rowNames(), last = table.locator('tbody th').last();
   expect(await view.evaluate(el => el.scrollHeight > el.clientHeight + 100)).toBe(true);  // the last row out of view
   await expect(last).not.toBeInViewport();
-  const grip = (await table.locator('tbody th').first().getByRole('button', { name: /^Move / }).boundingBox())!, box = (await view.boundingBox())!;
-  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  const start = table.locator('tbody th').first().getByRole('button', { name: /^Move / });
+  await start.hover();  // once the rows have settled (the images still arriving move them)
+  const grip = (await start.boundingBox())!, box = (await view.boundingBox())!;
   await page.mouse.down();
+  await expect(table.locator('tbody tr[data-sorting]')).toHaveCount(1);  // the drag is under way
   await page.mouse.move(grip.x + grip.width / 2, box.y + box.height + 30, { steps: 4 });  // past the bottom, held there
   await expect.poll(() => view.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1), { timeout: 10_000 }).toBe(true);
   await page.mouse.move(grip.x + grip.width / 2, box.y + box.height - 40, { steps: 3 });  // on the last row, below its middle
