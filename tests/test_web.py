@@ -2384,6 +2384,35 @@ def test_similar_prompts_share_a_row_and_exact_ones_stay_apart_elsewhere():
             c.put("/api/prefs", json={"key": "gallery.prompts.similar", "value": None})
 
 
+def test_rows_sorted_by_one_of_their_fields_stay_together():
+    """Rows by prompt and steps, sorted by prompt: a prompt's rows side by side (fewer steps first), also when the
+    prompt stands for similar ones that only some of its rows have."""
+    import app.web as web
+    from tests.samples import graph, write_png
+    scene = "zebra standing in a field"
+    made = ((scene, 8, 32000), (scene + ".", 8, 32001), (scene, 10, 32002), (scene + ", at noon with low clouds", 8, 32003))
+    with TestClient(web.app) as c:
+        if c.get("/api/facets").json()["counts"]["total"] == 0:
+            make_demo(TMP / "images")
+        for i, (s, steps, seed) in enumerate(made):
+            write_png(TMP / "images" / "zebra" / f"z{i}.png", graph(seed=seed, scene=s, steps=steps))
+        c.post("/api/jobs/scan"); _wait(c)
+        try:
+            c.put("/api/prefs", json={"key": "gallery.prompts.similar", "value": 2})
+            for desc in (True, False):
+                items = c.get("/api/images", params={"rows": "prompt,steps", "min_rows": 1000, "min_images": 1, "meta": "with",
+                                                     "sort": "prompt", "desc": desc, "seed": [m[2] for m in made]}).json()["items"]
+                rows = list(dict.fromkeys(((i["prompt_group"] or {}).get("hash") or i["prompt_hash"], i["steps"]) for i in items))
+                assert len(rows) == 3, rows
+                prompts = [r[0] for r in rows]
+                twice = next(p for p in prompts if prompts.count(p) == 2)
+                at = [i for i, p in enumerate(prompts) if p == twice]
+                assert at[1] == at[0] + 1, rows  # the zebra's two rows side by side
+                assert [rows[i][1] for i in at] == [8, 10], rows  # fewer steps first
+        finally:
+            c.put("/api/prefs", json={"key": "gallery.prompts.similar", "value": None})
+
+
 def test_an_engine_that_went_away_is_asked_again_when_it_is_back():
     """What the engine offers is kept and given at once for a while (comfy.Client.get). When the monitor loses the
     engine (it stopped, or restarts with other packs), nothing kept is given again."""

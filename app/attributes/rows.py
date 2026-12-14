@@ -33,6 +33,34 @@ def _edge(f, sort: str, desc: bool) -> str:
     return f"{'max' if desc else 'min'}({key})"
 
 
+def _key(sort: str) -> str:
+    return sorting.DEFAULT if sort in ("new", "old", "") else sort
+
+
+def _image_key(f, key: str, desc: bool) -> str:
+    """SQL: what an image sorts by for an attribute (its value as the gallery arranges it, when it has no sort key)."""
+    a = by_key(key)
+    return a.hooks.key(a, f, desc) if a and a.hooks.key else (axis_sql(key) or "made_at")
+
+
+def _by_own_field(c, f, where: str, args: list, fields: list[str], sort: str, desc: bool, row: str, tie: str) -> list:
+    """Rows sorted by one of their own fields: each value of it takes its place from the edge image of all the rows
+    that have it, so they stay together (the prompt's rows, whatever else they differ by, side by side, also when a
+    prompt stands for several similar ones). Among them, the other fields in their own order (8 steps before 10),
+    then as rows tie otherwise."""
+    d = "DESC" if desc else "ASC"
+    own = axis_sql(sort)
+    rest = [k for k in fields if k != sort]
+    others = "".join(f", min({_image_key(f, k, False)}) AS o{i}" for i, k in enumerate(rest))
+    then = "".join(f"o{i} ASC NULLS LAST, " for i in range(len(rest)))
+    return [(r[0], r[1]) for r in c.execute(
+        f"""SELECT rk, n FROM (SELECT {row} AS rk, {own} AS av, {tie.split(' ')[0]} AS t, count(*) AS n{others}
+                               FROM images WHERE {where} GROUP BY rk) x
+            JOIN (SELECT {own} AS v, {'max' if desc else 'min'}({_image_key(f, sort, desc)}) AS r FROM images WHERE {where} GROUP BY v) y
+              ON x.av IS y.v
+            ORDER BY r {d} NULLS LAST, av, {then}t {tie.split(' ')[1]}, rk""", args + args)]
+
+
 def ranked(c, f, where: str, args: list, fields: list[str], sort: str, desc: bool) -> list[tuple[str, int]]:
     """Every row of the filtered images, in order: (its key, how many images)."""
     row = row_sql(fields)
@@ -46,6 +74,8 @@ def ranked(c, f, where: str, args: list, fields: list[str], sort: str, desc: boo
     tie = f"{'max' if desc else 'min'}(id) {d}" if by_time else "max(made_at) DESC"
 
     def work():
+        if _key(sort) in fields:  # sorted by one of the row's own fields: its rows together (_by_own_field)
+            return _by_own_field(c, f, where, args, fields, _key(sort), desc, row, tie)
         return [(r[0], r[1]) for r in c.execute(
             f"""SELECT rk, n FROM (SELECT {row} AS rk, {_edge(f, sort, desc)} AS r, {tie.split(' ')[0]} AS t, count(*) AS n
                                    FROM images WHERE {where} GROUP BY rk)

@@ -31,6 +31,8 @@ image, such as LoRAs, sorts by its lowest value when ascending and its highest w
 **Rows.** A grouped Grid and the Matrix sort their rows too. Each row takes its place from one of its images: the
 one at the edge the order starts from. With Generated descending, the row with the newest image comes first. With
 Generated ascending, the row with the oldest image comes first. Inside a row, the images follow the same order.
+When the sort is one of the row's own fields, such as Prompt for rows by prompt and steps, the rows with the same
+value stay together. Among them, the other fields go in their own order, for example 8 steps before 10.
 Columns keep the order of their values. An image still being generated counts as the newest, so its row moves to
 the top as soon as the job starts. Rows that change places slide to their new place, and the one that rose glows
 briefly.
