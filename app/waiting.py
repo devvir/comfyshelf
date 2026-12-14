@@ -23,37 +23,64 @@ from .states import JOB
 TABLE = "temp.waiting"
 ID = "-q.rowid"  # a waiting job's id as a card, from its row of the queue
 
-_read: dict[str, dict] = {}      # job id -> its image's columns
-_held = threading.local()        # .jobs: what this thread's connection has in its table
+_read: dict[str, dict] = {}      # job id -> its image's columns (without the workflow: graph() reads it from the queue)
+_reading = threading.Lock()      # _read is shared by every request's thread
+_held = threading.local()        # .conn, .mark, .jobs ({job: card}): what this thread's connection has in its table
+
+
+def _mark(c: sqlite3.Connection) -> tuple:
+    """Which jobs wait, in a few numbers read from the queue's index alone: a new job, one that started, was
+    cancelled or went back in line each changes them."""
+    return tuple(c.execute(f"SELECT COUNT(*), TOTAL(rowid), TOTAL(rowid * rowid) FROM queue WHERE state = '{JOB.WAITING}'").fetchone())
 
 
 def table(c: sqlite3.Connection) -> str:
-    """The table of the waiting jobs, as they are now. Its name, to read FROM."""
-    ids = [r[0] for r in c.execute(f"SELECT id FROM queue WHERE state = '{JOB.WAITING}' ORDER BY rowid")]
-    now = (id(c), tuple(ids))
-    if getattr(_held, "jobs", None) == now:
+    """The table of the waiting jobs, as they are now. Its name, to read FROM. Brought up to date only when the
+    waiting jobs changed, and then only by the jobs that came and went."""
+    mark = _mark(c)
+    if getattr(_held, "conn", None) == id(c) and getattr(_held, "mark", None) == mark:
         return TABLE
     c.execute("CREATE TEMP TABLE IF NOT EXISTS waiting AS SELECT * FROM main.images WHERE 0")
     c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_id ON waiting(id)")
     c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_sha ON waiting(sha256)")
     c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_prompt ON waiting(prompt_hash)")
-    new = [i for i in ids if i not in _read]
-    for at in range(0, len(new), 500):
-        part = new[at:at + 500]
-        for row in c.execute(f"SELECT q.rowid AS card, q.*, {placeholders.SIG} FROM queue q WHERE q.id IN ({','.join('?' * len(part))})", part).fetchall():
-            _read[row["id"]] = {**placeholders.values(row)[0], "id": -row["card"]}
-    if len(_read) > len(ids) + 2000:  # jobs that left the queue: forgotten now and then
-        waiting = set(ids)
-        for k in [k for k in _read if k not in waiting]:
-            _read.pop(k, None)
-    rows = [_read[i] for i in ids if i in _read]
-    c.execute(f"DELETE FROM {TABLE}")
+    held: dict[str, int] = _held.jobs if getattr(_held, "conn", None) == id(c) else {}  # job id -> its card's id
+    if c.execute(f"SELECT COUNT(*) FROM {TABLE}").fetchone()[0] != len(held):  # another connection's, or not as thought
+        c.execute(f"DELETE FROM {TABLE}")
+        held = {}
+    ids = [r[0] for r in c.execute(f"SELECT id FROM queue WHERE state = '{JOB.WAITING}'")]
+    now = set(ids)
+    new = [i for i in ids if i not in held]
+    with _reading:
+        unread = [i for i in new if i not in _read]
+    for at in range(0, len(unread), 500):
+        part = unread[at:at + 500]
+        got = {row["id"]: {**placeholders.values(row)[0], "id": -row["card"], "graph_json": None}
+               for row in c.execute(f"SELECT q.rowid AS card, q.*, {placeholders.SIG} FROM queue q WHERE q.id IN ({','.join('?' * len(part))})", part).fetchall()}
+        with _reading:
+            _read.update(got)
+    with _reading:
+        rows = [_read[i] for i in new if i in _read]
+        if len(_read) > len(ids) + 2000:  # jobs that left the queue: forgotten now and then
+            for k in [k for k in list(_read) if k not in now]:
+                _read.pop(k, None)
+    gone = [held.pop(j) for j in list(held) if j not in now]
+    if gone:
+        c.executemany(f"DELETE FROM {TABLE} WHERE id = ?", [(x,) for x in gone])
     if rows:
         cols = list(rows[0])
         c.executemany(f"INSERT INTO {TABLE}({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", [tuple(r[k] for k in cols) for r in rows])
+        held |= {i: _read[i]["id"] for i in new if i in _read}
     c.commit()  # (only this connection's table in memory was written)
-    _held.jobs = now
+    _held.conn, _held.jobs, _held.mark = id(c), held, mark
     return TABLE
+
+
+def graph(c: sqlite3.Connection, card: int) -> str | None:
+    """A waiting job's workflow as its card describes it (its card's id), worked out from its row of the queue: the
+    table does not keep it."""
+    r = c.execute(f"SELECT q.rowid AS card, q.*, {placeholders.SIG} FROM queue q WHERE q.rowid = ? AND q.state = '{JOB.WAITING}'", (-card,)).fetchone()
+    return placeholders.values(r)[0]["graph_json"] if r else None
 
 
 def source(c: sqlite3.Connection) -> str:
@@ -91,7 +118,12 @@ def jobs_of(c: sqlite3.Connection, ids: list[int], profile: int) -> dict[int, st
 
 def has_prompt(c: sqlite3.Connection, profile: int, prompt_hash: str) -> bool:
     """A job of this prompt waits in a space."""
-    return c.execute(f"SELECT 1 FROM {table(c)} WHERE profile = ? AND prompt_hash = ? LIMIT 1", (profile, prompt_hash)).fetchone() is not None
+    return prompt_hash in prompts(c, profile)
+
+
+def prompts(c: sqlite3.Connection, profile: int) -> set[str]:
+    """The prompts a job waits for in a space: asked once, for a loop over many."""
+    return {r[0] for r in c.execute(f"SELECT DISTINCT prompt_hash FROM {table(c)} WHERE profile = ? AND prompt_hash IS NOT NULL", (profile,))}
 
 
 def shown(f) -> bool:

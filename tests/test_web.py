@@ -282,8 +282,9 @@ def _batch(c, fc):
     # each job, read as its image-to-be, carries the job's signature (kept from when it was sent): the same as its graph's
     from app import waiting, workflow as _wf
     conn = db.connect()
-    rows = conn.execute("SELECT gen_sig, graph_json FROM %s WHERE sha256 IN (%s)" % (waiting.table(conn), ",".join("?" * 6)), ["job-" + p for p in r["prompt_ids"]]).fetchall()
-    assert len(rows) >= 5 and all(x["gen_sig"] == _wf.signature(json.loads(x["graph_json"])) for x in rows)  # (one may be running by now)
+    rows = conn.execute("SELECT id, gen_sig FROM %s WHERE sha256 IN (%s)" % (waiting.table(conn), ",".join("?" * 6)), ["job-" + p for p in r["prompt_ids"]]).fetchall()
+    sigs = [(x["gen_sig"], waiting.graph(conn, x["id"])) for x in rows]
+    assert len(rows) >= 5 and all(sig == _wf.signature(json.loads(g)) for sig, g in sigs if g)  # (one may be running by now: no longer waiting)
     graphs = [json.loads(g[0]) for g in db.connect().execute("SELECT graph FROM queue WHERE id IN (%s)" % ",".join("?" * 6), r["prompt_ids"])]
     steps = {x["inputs"]["steps"] for g in graphs for x in g.values() if x["class_type"].startswith("KSampler") and "steps" in x["inputs"]}
     assert len(graphs) == 6 and steps == {5}, [{k: v["class_type"] for k, v in g.items()} for g in graphs][:1]  # set for all
@@ -2541,12 +2542,13 @@ def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
             total -= 2  # counted below as images plus the four jobs
             # every page, walked: each card once, in the gallery's order, never more than a page's size
             for sort_, desc_ in (("new", "true"), ("seed", "false")):
-                seen = []
-                for off in range(0, total + 4, 3):
+                seen, every = [], page(limit=1, sort=sort_, desc=desc_, queued="1")["total"]  # the library as it is now
+                assert every >= total + 4
+                for off in range(0, every, 3):
                     items = page(limit=3, offset=off, sort=sort_, desc=desc_, queued="1")["items"]
                     assert len(items) <= 3
                     seen += items
-                assert len(seen) == total + 4 and len({x["id"] for x in seen}) == total + 4, sort_
+                assert len(seen) == every and len({x["id"] for x in seen}) == every, sort_
                 if sort_ == "seed":
                     known = [x["seed"] for x in seen if x["seed"] is not None]
                     assert known == sorted(known)

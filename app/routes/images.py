@@ -193,6 +193,8 @@ def image_detail(iid: int):
                       FROM {waiting.source(c) if iid < 0 else "images"} WHERE id=? AND {in_space()}""", (iid,)).fetchone()  # (a negative id: a waiting job's card)
     if not r:
         raise HTTPException(404)
+    if iid < 0:
+        r = {**dict(r), "graph_json": waiting.graph(c, iid)}  # the table does not keep a job's workflow
     card = cards(c)
     d = card(r)
     d.update(positive=r["positive"], positive_g=r["positive_g"], positive_l=r["positive_l"], negative=r["negative"],
@@ -216,6 +218,8 @@ def image_detail(iid: int):
 def image_graph(iid: int):
     c = db.connect()
     r = c.execute(f"SELECT graph_json FROM {waiting.source(c) if iid < 0 else 'images'} WHERE id=? AND {in_space()}", (iid,)).fetchone()  # (a negative id: a waiting job's card)
+    if r is not None and iid < 0:
+        r = {"graph_json": waiting.graph(c, iid)}  # the table does not keep a job's workflow: the queue has it
     if not r:
         raise HTTPException(404)
     return Response(r["graph_json"] or "null", media_type="application/json")

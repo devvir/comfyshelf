@@ -140,7 +140,8 @@ def in_use(c: sqlite3.Connection, profile: int, name: str) -> bool:
 def _waited_for(c: sqlite3.Connection, profile: int, name: str) -> bool:
     """A job waits in the queue for a prompt of this collection."""
     from . import waiting
-    return any(waiting.has_prompt(c, profile, r[0]) for r in c.execute(
+    waits = waiting.prompts(c, profile)
+    return any(r[0] in waits for r in c.execute(
         "SELECT target FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value = ?", (profile, name)).fetchall())
 
 
@@ -148,9 +149,12 @@ def forget_prompts(c: sqlite3.Connection, profile: int, hashes) -> int:
     """Prompts of a space with nothing left of them: no image (in the trash or missing too, or being generated) and
     no job waiting. Their collection, tags and every other value go, and the prompt itself. How many went."""
     from . import waiting
-    n = 0
+    n, waits = 0, None
     for h in {x for x in hashes if x}:
-        if c.execute("SELECT 1 FROM images WHERE profile = ? AND prompt_hash = ? LIMIT 1", (profile, h)).fetchone() or waiting.has_prompt(c, profile, h):
+        if c.execute("SELECT 1 FROM images WHERE profile = ? AND prompt_hash = ? LIMIT 1", (profile, h)).fetchone():
+            continue
+        waits = waiting.prompts(c, profile) if waits is None else waits  # asked once, and only when it matters
+        if h in waits:
             continue
         c.execute("DELETE FROM attribute_values WHERE profile = ? AND kind = 'prompt' AND target = ?", (profile, h))
         n += c.execute("DELETE FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).rowcount

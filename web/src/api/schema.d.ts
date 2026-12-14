@@ -1264,8 +1264,8 @@ export interface paths {
         /**
          * Images
          * @description A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). A job that is running is
-         *     among them, as the image it is making (app/placeholders.py). The jobs that wait are read and placed among the
-         *     page's images only when the filter asks for them (queued: app/waiting.py); they are no part of what makes a page.
+         *     among them, as the image it is making (app/placeholders.py). The jobs that wait are read only when the filter asks
+         *     for them (queued: app/waiting.py); they then count in pages as images do.
          *     rows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole
          *     rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.
          */
