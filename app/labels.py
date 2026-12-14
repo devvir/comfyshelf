@@ -134,18 +134,23 @@ def in_use(c: sqlite3.Connection, profile: int, name: str) -> bool:
                         WHERE v.profile = ? AND v.attr = 'collection' AND v.kind = 'prompt' AND v.value = ?
                         AND NOT EXISTS (SELECT 1 FROM attribute_values o WHERE o.profile = i.profile AND o.attr = 'collection'
                                         AND o.kind = 'image' AND o.target = i.sha256)
-                        LIMIT 1""", (profile, name, profile, name)).fetchone() is not None
+                        LIMIT 1""", (profile, name, profile, name)).fetchone() is not None or _waited_for(c, profile, name)
+
+
+def _waited_for(c: sqlite3.Connection, profile: int, name: str) -> bool:
+    """A job waits in the queue for a prompt of this collection."""
+    from . import waiting
+    return any(waiting.has_prompt(c, profile, r[0]) for r in c.execute(
+        "SELECT target FROM attribute_values WHERE profile = ? AND attr = 'collection' AND kind = 'prompt' AND value = ?", (profile, name)).fetchall())
 
 
 def forget_prompts(c: sqlite3.Connection, profile: int, hashes) -> int:
-    """Prompts of a space with nothing left of them: no image (in the trash or missing too) and no job waiting or
-    running (placeholders.py keeps those as rows). Their collection, tags and every other value go, and the prompt
-    itself. How many went."""
-    from . import placeholders
-    placeholders.sync(c)  # a job just queued is a row before this looks
+    """Prompts of a space with nothing left of them: no image (in the trash or missing too, or being generated) and
+    no job waiting. Their collection, tags and every other value go, and the prompt itself. How many went."""
+    from . import waiting
     n = 0
     for h in {x for x in hashes if x}:
-        if c.execute("SELECT 1 FROM images WHERE profile = ? AND prompt_hash = ? LIMIT 1", (profile, h)).fetchone():
+        if c.execute("SELECT 1 FROM images WHERE profile = ? AND prompt_hash = ? LIMIT 1", (profile, h)).fetchone() or waiting.has_prompt(c, profile, h):
             continue
         c.execute("DELETE FROM attribute_values WHERE profile = ? AND kind = 'prompt' AND target = ?", (profile, h))
         n += c.execute("DELETE FROM prompts WHERE profile = ? AND hash = ?", (profile, h)).rowcount
@@ -179,12 +184,12 @@ def collections(c: sqlite3.Connection) -> list[dict]:
     P = users.profile_id()
     # counted from the collections' side (each finds its images by index); what has none is in the default one
     listed = storage.listing(c, "collection", True, P)
-    named, queued = {r["name"]: r["n"] for r in listed}, {r["name"]: r.get("queued", 0) for r in listed}
+    named = {r["name"]: r["n"] for r in listed}
     total = c.execute(f"SELECT COUNT(*) FROM images WHERE missing = {IMG.PRESENT} AND profile = ?", (P,)).fetchone()[0]
     rest = total - sum(named.values())
     if rest > 0:
         named[DEFAULT] = named.get(DEFAULT, 0) + rest
-    return [{"name": k, "n": n, **({"queued": queued[k]} if queued.get(k) else {})} for k, n in sorted(named.items())]
+    return [{"name": k, "n": n} for k, n in sorted(named.items())]
 
 
 def overview(c: sqlite3.Connection, limit: int | None = 400) -> dict:

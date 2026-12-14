@@ -3449,11 +3449,6 @@
       ],
       "title": "Label"
      },
-     "queued": {
-      "default": 0,
-      "title": "Queued",
-      "type": "integer"
-     },
      "value": {
       "anyOf": [
        {
@@ -6413,11 +6408,6 @@
      "name": {
       "title": "Name",
       "type": "string"
-     },
-     "queued": {
-      "default": 0,
-      "title": "Queued",
-      "type": "integer"
      }
     },
     "required": [
@@ -14181,7 +14171,7 @@
   },
   "/api/images": {
    "get": {
-    "description": "A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). The jobs queued for\nimages are among them, as those images (app/placeholders.py), unless the filter leaves them out.\nrows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole\nrows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.",
+    "description": "A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). A job that is running is\namong them, as the image it is making (app/placeholders.py). The jobs that wait are read and placed among the\npage's images only when the filter asks for them (queued: app/waiting.py); they are no part of what makes a page.\nrows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole\nrows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.",
     "operationId": "images_api_images_get",
     "parameters": [
      {
@@ -17972,7 +17962,7 @@
   },
   "/api/queue/images": {
    "post": {
-    "description": "These jobs' images, as the gallery's cards: a job's image is a row of the gallery from the moment it is queued\n(generated or not), so what is done to an image (its attributes, its stars) is done to a job's the same way.",
+    "description": "These jobs' images, as the gallery's cards (a waiting job's is read from the job: waiting.py), so what is done\nto an image (its attributes, its stars) is done to a job's the same way.",
     "operationId": "job_images_api_queue_images_post",
     "requestBody": {
      "content": {

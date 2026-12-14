@@ -65,7 +65,6 @@ class LabelCount(Out):
     name: str
     n: int
     last: float | None = None
-    queued: int = 0  # jobs waiting in the queue that will have it
 
 
 class Forgotten(Out):

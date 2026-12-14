@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from .. import Attribute, Hooks, Module, Param, Show
 from ..columns import entries, listed, searched
-from ...placeholders import PREFIX
-from ...states import IMG, JOB, sql_in
+from ...states import IMG
 
 S = "system"
 AUTO = {"waiting": "waiting", "passed": "would pass", "failed": "below the minimums", "queued": "enhanced", "error": "not queued", "skipped": "skipped"}
@@ -34,22 +33,17 @@ def _check_made(spec: str) -> None:
     parse_made(spec)
 
 
-# a job's image being generated (its job running, or just done and its file on its way): placeholders.py
-# (the job is found by its id, cut from the row's sha: the queue's own index, one look for each image)
-_GENERATING = (f"EXISTS (SELECT 1 FROM queue q WHERE q.id = substr(images.sha256, {len(PREFIX) + 1}) AND images.sha256 LIKE '{PREFIX}%'"
-               f" AND q.state IN {sql_in((JOB.RUNNING, JOB.DONE))})")
-
-
 def _meta_where(attr, f):
     """Present images (or, asked for, the missing ones), or those in the trash; with metadata, without, or all. With
-    the present ones: always the image being generated, the jobs waiting for theirs (queued: "1"), and those in the
-    trash (trashed: "1")."""
+    the present ones: always the image being generated (the one kind of row in the queued state: placeholders.py),
+    and those in the trash (trashed: "1"). The jobs that wait (queued: "1") are not rows of the library: the
+    gallery reads them beside its images (waiting.py), and read as images they are in the queued state too."""
     meta = f.extra.get("meta", "")
     if meta == "trash" or f.missing:
         w, a = ["missing = ?"], [IMG.TRASHED if meta == "trash" else IMG.MISSING]
     else:
-        states = [IMG.PRESENT, *([IMG.QUEUED] if f.extra.get("queued", "") == "1" else []), *([IMG.TRASHED] if f.extra.get("trashed", "") == "1" else [])]
-        w = [f"(missing IN ({','.join('?' * len(states))}) OR (missing = {IMG.QUEUED} AND {_GENERATING}))"]
+        states = [IMG.PRESENT, IMG.QUEUED, *([IMG.TRASHED] if f.extra.get("trashed", "") == "1" else [])]
+        w = [f"missing IN ({','.join('?' * len(states))})"]
         a = states
     if meta == "with":
         w.append("has_meta = 1")

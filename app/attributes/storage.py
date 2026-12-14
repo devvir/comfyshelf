@@ -6,6 +6,7 @@ else its prompt's. An image's own "none" is one row whose value is NULL.
 stored() gives an attribute kept here its hooks: its filter, its values with counts, reading and setting it."""
 from __future__ import annotations
 
+import contextvars
 import sqlite3
 import time
 from collections.abc import Callable
@@ -81,21 +82,27 @@ def drop_own(c: sqlite3.Connection, attr: str, profile: int, shas: list[str]) ->
 
 def listing(c: sqlite3.Connection, attr: str, on_prompt: bool, profile: int, limit: int | None = None) -> list[dict]:
     """Every value the images of a space have (their own, else their prompt's), with how many have it (n) and when the
-    newest was made, the most recent first; values that differ only in case are one. A value only jobs waiting in
-    the queue have so far is there too, with how many (queued), so it can be filtered by at once. Read from the
-    values' side: each value row finds its images by index."""
-    theirs = (f"""UNION ALL SELECT i.id, i.made_at, v.value, i.missing FROM attribute_values v JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile
-                 WHERE v.profile = :p AND v.attr = :a AND v.kind = 'prompt' AND v.value IS NOT NULL AND i.missing IN ({IMG.PRESENT}, {IMG.QUEUED}) AND NOT {own(attr, "i")}"""
+    newest was made, the most recent first; values that differ only in case are one. A value given to a prompt that
+    has no image yet (its jobs wait in the queue) is there too, with none, so it can be picked at once. Read from
+    the values' side: each value row finds its images by index."""
+    theirs = (f"""UNION ALL SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile
+                 WHERE v.profile = :p AND v.attr = :a AND v.kind = 'prompt' AND v.value IS NOT NULL AND i.missing = {IMG.PRESENT} AND NOT {own(attr, "i")}
+                 UNION ALL SELECT NULL, v.at, v.value FROM attribute_values v
+                 WHERE v.profile = :p AND v.attr = :a AND v.kind = 'prompt' AND v.value IS NOT NULL
+                 AND NOT EXISTS (SELECT 1 FROM images i WHERE i.prompt_hash = v.target AND i.profile = v.profile AND i.missing = {IMG.PRESENT})"""
               if on_prompt else "")
     from .. import counts
-    work = lambda: [dict(r) for r in c.execute(f"""SELECT value AS name, COUNT(DISTINCT CASE WHEN missing = {IMG.PRESENT} THEN id END) AS n,
-                                             COUNT(DISTINCT CASE WHEN missing = {IMG.QUEUED} THEN id END) AS queued, MAX(made_at) AS last FROM (
-                                             SELECT i.id, i.made_at, v.value, i.missing FROM attribute_values v JOIN images i ON i.sha256 = v.target AND i.profile = v.profile
-                                             WHERE v.profile = :p AND v.attr = :a AND v.kind = 'image' AND v.value IS NOT NULL AND i.missing IN ({IMG.PRESENT}, {IMG.QUEUED})
+    work = lambda: [dict(r) for r in c.execute(f"""SELECT value AS name, COUNT(DISTINCT id) AS n, MAX(made_at) AS last FROM (
+                                             SELECT i.id, i.made_at, v.value FROM attribute_values v JOIN images i ON i.sha256 = v.target AND i.profile = v.profile
+                                             WHERE v.profile = :p AND v.attr = :a AND v.kind = 'image' AND v.value IS NOT NULL AND i.missing = {IMG.PRESENT}
                                              {theirs})
                                            GROUP BY lower(value) ORDER BY last DESC LIMIT :n""", {"p": profile, "a": attr, "n": -1 if limit is None else limit})]
     # a library of 100,000 images takes most of a second to count: kept until an image or a value changes
     return [dict(r) for r in counts.kept(c, attr, ("listing", on_prompt, profile, limit), work)]
+
+
+# the table a filter is written over: the images, or the waiting jobs read as images (waiting.py: reading)
+SOURCE: contextvars.ContextVar[str] = contextvars.ContextVar("filter_source", default="images")
 
 
 def _having(attr: str, on_prompt: bool, cond: str, args: list) -> tuple[str, list]:
@@ -105,11 +112,11 @@ def _having(attr: str, on_prompt: bool, cond: str, args: list) -> tuple[str, lis
     keeps that order, values first."""
     from .. import users
     P = int(users.profile_id())
-    mine = (f"SELECT i.id FROM attribute_values v CROSS JOIN images i ON i.sha256 = v.target AND i.profile = v.profile"
+    mine = (f"SELECT i.id FROM attribute_values v CROSS JOIN {SOURCE.get()} i ON i.sha256 = v.target AND i.profile = v.profile"
             f" WHERE v.profile = {P} AND v.attr = '{attr}' AND v.kind = 'image' AND ({cond})")
     if not on_prompt:
         return f"images.id IN ({mine})", list(args)
-    theirs = (f"SELECT i.id FROM attribute_values v CROSS JOIN images i ON i.prompt_hash = v.target AND i.profile = v.profile"
+    theirs = (f"SELECT i.id FROM attribute_values v CROSS JOIN {SOURCE.get()} i ON i.prompt_hash = v.target AND i.profile = v.profile"
               f" WHERE v.profile = {P} AND v.attr = '{attr}' AND v.kind = 'prompt' AND ({cond}) AND NOT {own(attr, 'i')}")
     return f"images.id IN ({mine} UNION {theirs})", [*args, *args]
 
@@ -172,7 +179,7 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
 
     def values(attr, c, extra):
         from .. import users
-        return [{"value": r["name"], "count": r["n"], "label": None, "queued": r.get("queued", 0)} for r in listing(c, attr_id, on_prompt, users.profile_id())]
+        return [{"value": r["name"], "count": r["n"], "label": None} for r in listing(c, attr_id, on_prompt, users.profile_id())]
 
     def read(attr, r):
         key = f"a_{attr_id}"

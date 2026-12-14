@@ -279,10 +279,11 @@ def _batch(c, fc):
     n = len(fc.received)
     r = c.post("/api/gen/submit", json=body).json()
     assert r["sent"] == 6 and len(fc.received) <= n + 1  # queued here; the engine is handed one at a time
-    # each job's image-to-be carries the job's signature (kept from when it was sent): the same as its graph's
-    from app import workflow as _wf
-    rows = db.connect().execute("SELECT gen_sig, graph_json FROM images WHERE sha256 IN (%s)" % ",".join("?" * 6), ["job-" + p for p in r["prompt_ids"]]).fetchall()
-    assert rows and all(x["gen_sig"] == _wf.signature(json.loads(x["graph_json"])) for x in rows)
+    # each job, read as its image-to-be, carries the job's signature (kept from when it was sent): the same as its graph's
+    from app import waiting, workflow as _wf
+    conn = db.connect()
+    rows = conn.execute("SELECT gen_sig, graph_json FROM %s WHERE sha256 IN (%s)" % (waiting.table(conn), ",".join("?" * 6)), ["job-" + p for p in r["prompt_ids"]]).fetchall()
+    assert len(rows) >= 5 and all(x["gen_sig"] == _wf.signature(json.loads(x["graph_json"])) for x in rows)  # (one may be running by now)
     graphs = [json.loads(g[0]) for g in db.connect().execute("SELECT graph FROM queue WHERE id IN (%s)" % ",".join("?" * 6), r["prompt_ids"])]
     steps = {x["inputs"]["steps"] for g in graphs for x in g.values() if x["class_type"].startswith("KSampler") and "steps" in x["inputs"]}
     assert len(graphs) == 6 and steps == {5}, [{k: v["class_type"] for k, v in g.items()} for g in graphs][:1]  # set for all
@@ -2495,3 +2496,61 @@ def test_the_gallery_search_ignores_case_also_of_accented_letters():
         total = lambda q: c.get("/api/images", params={"q": q, "seed": [771201], "meta": "with"}).json()["total"]  # noqa: E731
         assert [total(q) for q in ("niña", "NIÑA", "café", "CAFÉ", "Luz Cálida", "ACCENTS/N1", "playa")] == [1, 1, 1, 1, 1, 1, 0]
         assert c.get("/api/facets/prompt", params={"q": "NIÑA EN UN CAFÉ"}).json()["total"] == 1
+
+
+def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
+    """A waiting job is in no page of the gallery until "Queued" is on. Then each is placed among the page's
+    images by the gallery's order, and in its row when the gallery is in rows. The jobs change no page: the total
+    and the number of pages are the images'. A job's card can be rated, read again and opened like an image's."""
+    import app.web as web
+    from app import comfy, context, jobqueue
+    from tests.fake_comfy import FakeComfy
+    _fresh_queue()
+    con = db.connect()
+    jobqueue.set_paused(con, True)
+    srv = FakeComfy(TMP / "images" / ".staging").serve()
+    context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    try:
+        with TestClient(web.app) as c:
+            page = lambda **kw: c.get("/api/images", params={"meta": "with", **kw}).json()  # noqa: E731
+            src = page(limit=1, sort="new")["items"][0]
+            before = con.execute("SELECT COUNT(*) FROM images").fetchone()[0]
+            r = c.post("/api/gen/submit", json={"image_id": src["id"], "seed_mode": "list", "seed_spec": "900001, 900002"}).json()
+            assert r["sent"] == 2 and con.execute("SELECT COUNT(*) FROM images").fetchone()[0] == before  # nothing written for them
+            plain, total = page(limit=5, sort="new"), page(limit=5, sort="new")["total"]
+            assert not any(x.get("making") for x in plain["items"]) and len(plain["items"]) == 5
+            first = page(limit=5, sort="new", queued="1")
+            jobs = [x for x in first["items"] if x.get("making")]
+            assert first["total"] == total and len(first["items"]) == 7  # the page's five images, and the jobs
+            assert [x["making"] for x in first["items"][:2]] == r["prompt_ids"][::-1] and {x["seed"] for x in jobs} == {900001, 900002}  # the newest first: ahead of every image
+            assert all(x["id"] < 0 and x["thumb"] == "" and x["prompt_hash"] == src["prompt_hash"] for x in jobs)
+            assert not any(x.get("making") for x in page(limit=5, offset=5, sort="new", queued="1")["items"])  # the first page's, not every page's
+            old = page(limit=5, sort="old", queued="1")
+            assert not any(x.get("making") for x in old["items"])  # the oldest first: the jobs are at the far end
+            last = page(limit=5, offset=(total - 1) // 5 * 5, sort="old", queued="1")["items"]
+            assert [x.get("making") for x in last[-2:]] == r["prompt_ids"]
+            by_seed = page(limit=1000, sort="seed", desc="false", queued="1")["items"]
+            assert [x["seed"] for x in by_seed if x["seed"] is not None] == sorted(x["seed"] for x in by_seed if x["seed"] is not None)  # among the images, by the order
+            # in rows (by prompt): the jobs are in their prompt's row, and the pages are as without them
+            rows = page(rows="prompt", sort="new", min_rows=1, min_images=1)
+            with_jobs = page(rows="prompt", sort="new", min_rows=1, min_images=1, queued="1")
+            assert with_jobs["pages"] == rows["pages"] and with_jobs["total"] == rows["total"]
+            mine = [x for x in with_jobs["items"] if x.get("making")]
+            if any(x["prompt_hash"] == src["prompt_hash"] for x in rows["items"]):
+                assert len(mine) == 2 and {x["row"] for x in mine} == {x["row"] for x in with_jobs["items"] if x["prompt_hash"] == src["prompt_hash"] and not x.get("making")}
+            # a filter the jobs do not meet leaves them out; one they meet keeps them
+            assert not any(x.get("making") for x in page(seeds="1-5", queued="1")["items"])
+            assert len([x for x in page(seeds="900001", queued="1")["items"] if x.get("making")]) == 1
+            # a job's card: rated, read again, opened
+            jid = jobs[0]["id"]
+            assert c.post("/api/images/rate", json={"ids": [jid], "stars": 4}).json()["rated"] == 1
+            still = c.post("/api/images/still", params={"meta": "with", "queued": "1"}, json={"ids": [jid]}).json()
+            assert still["items"][0]["stars"] == 4 and still["out"] == []
+            assert c.get(f"/api/images/{jid}").json()["seed"] == jobs[0]["seed"]
+            assert c.post("/api/queue/images", json={"ids": [jobs[0]["making"]]}).json()["items"][0]["id"] == jid
+            assert c.post("/api/queue/cancel", json={"ids": r["prompt_ids"]}).status_code < 300
+            assert not any(x.get("making") for x in page(limit=5, sort="new", queued="1")["items"])
+            assert not con.execute("SELECT 1 FROM attribute_values WHERE target LIKE 'job-%'").fetchone()  # the rating went with its job
+    finally:
+        srv.shutdown()
+        _fresh_queue()

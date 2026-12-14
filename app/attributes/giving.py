@@ -21,6 +21,12 @@ def give(c: sqlite3.Connection, a: Attribute, profile: int, *, prompts: list[str
     if prompts and not a.on_prompt:
         raise ValueError(f"{a.label} is given to images, not to prompts.")
     prompts, images, jobs = list(prompts), list(images), list(jobs)
+    if any(i < 0 for i in images):  # waiting jobs, given a value from their cards (waiting.py): as jobs
+        from .. import waiting
+        cards = waiting.jobs_of(c, images, profile)
+        images, jobs = [i for i in images if i > 0], [*jobs, *(j for j in cards.values() if j not in jobs)]
+    else:
+        cards = {}
     if images and a.on_prompt and not inherit:  # an image not generated yet has nothing of its own over its prompt: the prompt's
         soon = [(r[0], r[1]) for r in c.execute(f"SELECT id, prompt_hash FROM images WHERE missing = {IMG.QUEUED} AND profile = ? AND id IN ({','.join('?' * len(images))})",
                                                 [profile, *images])]
@@ -37,5 +43,5 @@ def give(c: sqlite3.Connection, a: Attribute, profile: int, *, prompts: list[str
     if prompts or images:
         a.hooks.set(a, c, {"prompts": prompts, "images": images, "jobs": []}, value, inherit)
     c.commit()
-    if told or images:
-        events.emit("image.changed", profile, ids=images, prompts=sorted(set(told)), what=a.id)
+    if told or images or cards:
+        events.emit("image.changed", profile, ids=[*images, *cards], prompts=sorted(set(told)), what=a.id)

@@ -342,22 +342,25 @@ def test_the_engine_down_changes_nothing(env):
 
 
 def test_an_image_being_generated_is_the_newest_by_date(env):
-    """A job's image dates from when the job was queued while it waits, and from when the job started once it
-    runs: sorted by date, the one being generated comes before images that finished while it waited."""
-    from app import placeholders
+    """A job that runs has a row of the gallery, dated from when the job started: sorted by date, the one being
+    generated comes before images that finished while it waited. A job that waits has no row: read as the image
+    it will be (waiting.py), it dates from when it was queued."""
+    from app import placeholders, waiting
     c, fc, client = env
     fc.run_seconds = 30  # the first job keeps running
     a = jobqueue.add(c, graph(41))
     b = jobqueue.add(c, graph(42))
+    assert not c.execute("SELECT 1 FROM images").fetchone()  # queued: nothing in the library
     c.execute("UPDATE queue SET created_at = created_at - 1000 WHERE id IN (?, ?)", (a, b))
-    c.execute("UPDATE images SET made_at = made_at - 1000 WHERE sha256 IN (?, ?)", (placeholders.sha_of(a), placeholders.sha_of(b)))
     c.commit()
     jobqueue.set_paused(c, False, client)  # the first is handed to the engine
     jobqueue.tick(c, client)
-    made = lambda pid: c.execute("SELECT made_at FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()[0]  # noqa: E731
+    made = lambda pid: c.execute("SELECT made_at FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()  # noqa: E731
     row = lambda pid: c.execute("SELECT state, started_at, created_at FROM queue WHERE id = ?", (pid,)).fetchone()  # noqa: E731
-    assert row(a)["state"] == "running" and made(a) == row(a)["started_at"] > row(a)["created_at"]
-    assert row(b)["state"] == "waiting" and made(b) == row(b)["created_at"]
+    assert row(a)["state"] == "running" and made(a)[0] == row(a)["started_at"] > row(a)["created_at"]
+    assert row(b)["state"] == "waiting" and made(b) is None
+    there = c.execute(f"SELECT id, sha256, made_at, seed FROM {waiting.table(c)}").fetchall()
+    assert [(r["sha256"], r["made_at"], r["seed"]) for r in there] == [(placeholders.sha_of(b), row(b)["created_at"], 42)] and there[0]["id"] < 0
 
 
 def test_a_job_s_own_values_are_its_queued_row_s(env):
@@ -423,6 +426,9 @@ def test_a_job_s_files_say_what_it_has_when_it_is_handed_over(env):
     a.hooks.set(a, c, {"prompts": [], "images": [], "jobs": [pid]}, "Beta", False)  # as PUT /api/attributes/collection/values does
     assert jobqueue._handed(c, row())["extra_pnginfo"]["comfyshelf"] == {"labels": {jobqueue.mark(save): {"collection": "Beta"}}}  # a rating is its user's: not said by the file
     sig = workflow.signature(json.loads(row()["graph"]))
+    assert placeholders.arrived(c, sig, 0, {"sha256": "sha-9", "missing": 0, "path": "x/cs-9_00001_.png"}) is None  # it waits: no row is its
+    c.execute("UPDATE queue SET state = 'running', started_at = 5 WHERE id = ?", (pid,))
+    placeholders.sync(c)  # it runs: its row, with what the job was given while it waited
     iid = placeholders.arrived(c, sig, 0, {"sha256": "sha-9", "missing": 0, "path": "x/cs-9_00001_.png"})
     c.commit()
     assert iid is not None  # ours: the queued row became the image
@@ -512,36 +518,60 @@ def test_by_size_each_size_is_one_run_of_rows():
     assert [j["size"] for j in sorted(jobs, key=SORTS["size"])] == [None, "512×512", "832×1216", "832×1216", "1216×832", "1216×832", "1024×1024"]
 
 
-def test_a_queued_job_is_its_image_not_generated_yet(env):
-    """Each waiting or running job is a row of the gallery in the queued state, with its settings and its prompt's
-    values, so filters, counts and the collections list include it; it goes when the job does."""
-    from app import counts, labels, placeholders
+def test_a_waiting_job_is_only_in_the_queue(env):
+    """A job that waits writes nothing to the library, at the moment it is queued or at any tick. Read as the image
+    it will be, it has its settings and its prompt's values. A collection only waiting jobs have is listed."""
+    from app import counts, labels, placeholders, waiting
     c, fc, client = env
+    jobqueue.set_paused(c, True, client)
     pid = jobqueue.add(c, graph(77, size=832))
-    tick(c, client)  # the queue's tick keeps the rows in step
-    row = c.execute("SELECT * FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()
-    assert row["missing"] == placeholders.QUEUED and row["seed"] == 77 and (row["width"], row["height"]) == (832, 832)
-    labels.set_prompts(c, [row["prompt_hash"]], "brand/new", profile=0); c.commit()
-    assert {"name": "brand/new", "n": 0, "queued": 1} in labels.collections(c)  # a collection only queued jobs have: listed, to filter by
-    assert counts.of(c, "image", profile=0).get("queued") == 1 and not counts.of(c, "image", profile=0).get("all")  # not a file
-    assert placeholders.sync(c) is False  # in step: nothing to do
-    jobqueue.cancel(c, client, [pid])
+    jobqueue.queued(c)
     tick(c, client)
-    assert c.execute("SELECT 1 FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone() is None
-    assert not counts.of(c, "image", profile=0).get("queued")
+    assert not c.execute("SELECT 1 FROM images").fetchone() and placeholders.sync(c) is False
+    row = c.execute(f"SELECT * FROM {waiting.table(c)}").fetchone()
+    assert row["missing"] == placeholders.QUEUED and row["seed"] == 77 and (row["width"], row["height"]) == (832, 832)
+    assert waiting.jobs_of(c, [row["id"], 5], 0) == {row["id"]: pid} and jobqueue.image_of(c, c.execute("SELECT * FROM queue").fetchone()) == row["id"]
+    assert jobqueue.prompts_of(c, [pid]) == [row["prompt_hash"]]  # its prompt, known from the job
+    labels.set_prompts(c, [row["prompt_hash"]], "brand/new", profile=0); c.commit()
+    assert {"name": "brand/new", "n": 0} in labels.collections(c)  # a collection only waiting jobs have: listed, to filter by
+    assert not counts.of(c, "image", profile=0).get("all")  # not a file
+    jobqueue.cancel(c, client, [pid])
+    assert not c.execute(f"SELECT 1 FROM {waiting.table(c)}").fetchone()
+
+
+def test_a_waiting_job_s_own_values_go_with_it(env):
+    """Stars given to a job that waits are kept under the name its row will have. Cancelled, the job loses them;
+    started, its row has them; stopped to run later, it keeps them though its row goes."""
+    from app import jobvalues, placeholders
+    from app.attributes import storage
+    c, fc, client = env
+    jobqueue.set_paused(c, True, client)
+    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    for pid in (a, b):
+        assert jobvalues.give(c, pid, 0, {"stars": 4})
+    c.commit()
+    jobqueue.cancel(c, client, [a])
+    assert storage.image_values(c, "stars", 0, placeholders.sha_of(a)) is None
+    c.execute("UPDATE queue SET state = 'running', started_at = 5 WHERE id = ?", (b,))
+    assert placeholders.sync(c) and c.execute("SELECT 1 FROM images WHERE sha256 = ?", (placeholders.sha_of(b),)).fetchone()
+    c.execute("UPDATE queue SET state = 'waiting', started_at = NULL WHERE id = ?", (b,))
+    assert placeholders.sync(c) and not c.execute("SELECT 1 FROM images").fetchone()
+    assert storage.image_values(c, "stars", 0, placeholders.sha_of(b)) == [4]
 
 
 def test_a_collection_nothing_uses_can_be_deleted(env):
-    """A collection prompts are filed under, with no image (in the trash or queued too) in it: offered for deleting
-    after images are deleted for good; deleting it takes it off the prompts."""
-    from app import labels, placeholders
+    """A collection prompts are filed under, with no image (in the trash too) and no waiting job in it: offered for
+    deleting after images are deleted for good; deleting it takes it off the prompts."""
+    from app import comfymeta, labels
     c, fc, client = env
-    pid = jobqueue.add(c, graph(5))
-    tick(c, client)
-    h = c.execute("SELECT prompt_hash FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()[0]
+    jobqueue.set_paused(c, True, client)
+    g = graph(5)
+    pid = jobqueue.add(c, g)
+    h = comfymeta.parse_graph(g)["prompt_hash"]
+    c.execute("INSERT OR IGNORE INTO prompts (profile, hash, text) VALUES (0, ?, 'x')", (h,))
     labels.set_prompts(c, [h], "soon/empty", ["kept"], profile=0); c.commit()
-    assert labels.unused(c, 0, ["soon/empty"]) == []  # a queued job is in it
-    assert labels.forget_prompts(c, 0, [h]) == 0  # queued: its prompt keeps everything
+    assert labels.unused(c, 0, ["soon/empty"]) == []  # a waiting job is in it
+    assert labels.forget_prompts(c, 0, [h]) == 0  # waiting: its prompt keeps everything
     jobqueue.cancel(c, client, [pid])
     tick(c, client)
     assert labels.unused(c, 0, ["soon/empty", "default", ""]) == ["soon/empty"]

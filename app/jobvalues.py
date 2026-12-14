@@ -5,9 +5,10 @@ they live, and a job's are given to its prompt when it is queued (attributes/cre
 belongs to the image alone: stars given while it waits or is being generated, how it was enhanced, any attribute
 set on images.
 
-They are kept as the own values of the job's queued row (placeholders.py): the same table and the same code as any
-image's own values. So the gallery shows them while the job waits, every filter works on them, and they are the
-image's the moment its file arrives (placeholders.arrived keeps the row and its values). Nothing else stores them."""
+They are kept as own values of the job's image-to-be (attribute_values, under placeholders.sha_of(job)): the same
+table and the same code as any image's own values. A waiting job has no row in the gallery, and needs none for this.
+The row it gets when it starts has that name, so the values are the row's, and they are the image's the moment its
+file arrives (placeholders.arrived moves them). A job cancelled while it waits loses them (forget)."""
 from __future__ import annotations
 
 import sqlite3
@@ -24,24 +25,27 @@ def _ownable() -> dict:
     return {a.id: a for a in attributes.all() if not a.on_prompt and (a.hooks.stored or a.id == RATED)}
 
 
-def _row(c: sqlite3.Connection, pid: str) -> bool:
-    """The job's queued row is there (made now for a job queued a moment ago)."""
-    sha = placeholders.sha_of(pid)
-    if c.execute("SELECT 1 FROM images WHERE sha256 = ?", (sha,)).fetchone():
-        return True
-    placeholders.sync(c)
-    return c.execute("SELECT 1 FROM images WHERE sha256 = ?", (sha,)).fetchone() is not None
+def _there(c: sqlite3.Connection, pid: str) -> bool:
+    """The job still has an image to come: it waits or runs, or its file is on its way."""
+    from .states import ACTIVE, sql_in
+    return (c.execute(f"SELECT 1 FROM queue WHERE id = ? AND state IN {sql_in(ACTIVE)}", (pid,)).fetchone() is not None
+            or c.execute("SELECT 1 FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone() is not None)
+
+
+def forget(c: sqlite3.Connection, pids: list[str]) -> None:
+    """Jobs that will make no image (cancelled while waiting): what they were given goes."""
+    c.executemany("DELETE FROM attribute_values WHERE kind = 'image' AND target = ?", [(placeholders.sha_of(p),) for p in pids])
 
 
 def give(c: sqlite3.Connection, pid: str, profile: int, values: dict) -> bool:
     """A job's own values, each in place of what it had of that attribute (None, "" or []: none of its own). Values
-    that are a prompt's are left out: they are not a job's to keep. False when the job has no queued row any more
+    that are a prompt's are left out: they are not a job's to keep. False when the job has no image to come any more
     (it ended, or its image arrived: the image is the one to give them to)."""
     known = _ownable()
     mine = {k: v for k, v in (values or {}).items() if k in known}
     if not mine:
         return True
-    if not _row(c, pid):
+    if not _there(c, pid):
         return False
     sha = placeholders.sha_of(pid)
     for k, v in mine.items():

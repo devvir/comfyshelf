@@ -24,7 +24,13 @@ const closeOn = (on: (d: DetailTarget) => boolean) => {
   if (on(session().detail)) session().set({ detail: null });
   for (const tab of Object.keys(kept)) if (on(kept[tab])) kept[tab] = null;
 };
-onEvent('job.ended', e => { if (e.data.state === 'cancelled') closeOn(d => d?.kind === 'task' && d.id === e.data.id); });
+// (a job that waited was shown by its card, which has an id of its own: card)
+onEvent('job.ended', e => {
+  if (e.data.state !== 'cancelled') return;
+  const card = e.data.card as number | undefined;
+  closeOn(d => d?.kind === 'task' ? d.id === e.data.id
+    : card != null && (d?.kind === 'image' ? d.id === card : d?.kind === 'current' && session().current === card));
+});
 onEvent('image.gone', e => {
   const ids = (e.data.ids as number[] | undefined) ?? [];
   if (e.data.how === 'unqueued') closeOn(d => d?.kind === 'image' ? ids.includes(d.id) : d?.kind === 'current' && ids.includes(session().current ?? -1));

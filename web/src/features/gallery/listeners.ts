@@ -7,6 +7,7 @@
 // library) follow at most every few seconds.
 import { refresh } from '../../api/queries';
 import { gathered, onEvent, spaced } from '../../lib/events';
+import { useUi } from '../../store/ui';
 
 const again = gathered(() => void refresh.images());  // a scan says many at once: read once
 const page = gathered(() => void refresh.arrived());
@@ -14,5 +15,7 @@ const around = spaced(() => void refresh.counts(), 8000);
 onEvent(['image.gone', 'image.restored', 'image.changed', 'stream.back'], e => { if (!e.mine) again(); });
 // a filed image follows each arriving one (the same image, moved into its folder): the same light read
 onEvent(['image.arrived', 'image.moved'], e => { if (!e.mine) { page(); around(); } });
-// jobs are images not generated yet (app/placeholders.py): queued, started (the live preview), ended
+// a job that starts is an image being made (app/placeholders.py): its card, the live preview, then the image
 onEvent(['image.queued', 'job.started', 'job.ended'], () => { page(); around(); });
+// a job that waits is only in the queue. The gallery reads the waiting jobs when "Queued" is on, and only then
+onEvent('job.queued', () => { if (useUi.getState().p.queued === '1') page(); around(); });

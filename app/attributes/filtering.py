@@ -45,8 +45,9 @@ class Filter:
     def starsby(self) -> str:
         return self.extra.get("starsby", "")
 
-    def order(self, sort: str, desc: bool | None = None) -> str:
-        """The gallery's order: by an attribute (its key hook, sorting.py), rising or falling. "new" and "old" are
+    def keys(self, sort: str, desc: bool | None = None) -> list[tuple[str, bool, bool]]:
+        """The gallery's order, as what it compares, first to last: (SQL over an image, falling, images without a
+        value last either way). By an attribute (its key hook, sorting.py), rising or falling. "new" and "old" are
         the generated time, falling and rising (the names of before). An attribute that cannot sort: the newest
         first."""
         from . import sorting
@@ -54,11 +55,15 @@ class Filter:
             sort, desc = sorting.DEFAULT, sort != "old" if desc is None else desc
         a = attributes.by_key(sort)
         if not a or not a.hooks.key:
-            return "made_at DESC, id DESC"
+            return [("made_at", True, False), ("id", True, False)]
         desc = True if desc is None else desc
         if a.id == sorting.DEFAULT:  # its own index, both ways
-            return f"made_at {'DESC' if desc else 'ASC'}, id {'DESC' if desc else 'ASC'}"
-        return sorting.order(a.hooks.key(a, self, desc), desc)
+            return [("made_at", desc, False), ("id", desc, False)]
+        return [(a.hooks.key(a, self, desc), desc, True), ("made_at", True, False), ("id", True, False)]
+
+    def order(self, sort: str, desc: bool | None = None) -> str:
+        """The gallery's order, as an ORDER BY (keys)."""
+        return ", ".join(f"{k} {'DESC' if d else 'ASC'}{' NULLS LAST' if last else ''}" for k, d, last in self.keys(sort, desc))
 
     def where(self) -> tuple[str, list]:
         from .. import users

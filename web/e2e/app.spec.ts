@@ -207,7 +207,8 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await expect(side.getByRole('button', { name: 'Queued 2' })).toBeVisible();  // waiting: shown when asked
   await expect(shown(page, 28)).toBeVisible();
   await side.getByRole('button', { name: /^Queued/ }).click();
-  await expect(shown(page, 30)).toBeVisible();
+  await expect(cards(page)).toHaveCount(30);  // the jobs' cards, among the images
+  await expect(shown(page, 28)).toBeVisible();  // (they are not images: the count is the images')
   await expect(page.locator('[data-queued]').getByText('Queued', { exact: true })).toHaveCount(2);
   await details(page.locator('[data-i][data-queued]').first());  // its side panel: its settings, and no other job's picture
   await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('Waiting in the queue')).toBeVisible();
@@ -219,7 +220,7 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await menu(page).getByText('Cancel this job').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel job' }).click();
   await expect(page.locator('[data-i][data-queued]')).toHaveCount(1);
-  await expect(shown(page, 29)).toBeVisible();
+  await expect(cards(page)).toHaveCount(29);
   await side.getByRole('button', { name: /^Queued/ }).click();
   await expect(shown(page, 28)).toBeVisible();
   await request.post('/api/queue/cancel', { data: { ids: r.prompt_ids } });

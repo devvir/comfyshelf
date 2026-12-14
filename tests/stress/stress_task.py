@@ -31,7 +31,8 @@ def test_count_queue_and_work_the_queue(lib):
     # one more job, with all those waiting: adding to a queue costs the same however long the queue is
     one = {"image_id": body["image_ids"][0], "seed_mode": "list", "seed_spec": "990001", "size": [832, 1216]}
     from app import db, placeholders
-    with timed(f"queue: the gallery's queued images kept in step, {sent['sent']} waiting (at every tick, and at every job queued)", 0.1):
+    assert db.connect().execute(f"SELECT COUNT(*) FROM images WHERE missing = {placeholders.QUEUED}").fetchone()[0] <= 1  # only a running job has a row
+    with timed(f"queue: the running jobs' images kept in step, {sent['sent']} waiting (at every tick)", 0.02):
         placeholders.sync(db.connect())
     with timed(f"new task: counting one job, {sent['sent']} waiting", 0.3):
         lib.post("/api/gen/plan", one)
@@ -51,7 +52,11 @@ def test_count_queue_and_work_the_queue(lib):
         lib.get("/api/queue", offset=max(0, len(ids) - 100))
     with timed("queue: grouped by prompt", 1):
         lib.get("/api/queue", group="prompt")
-    with timed("gallery: a page with the queued images shown", 0.5):
+    with timed("gallery: a page without the waiting jobs", 0.3):
+        lib.get("/api/images", limit=200)
+    with timed("gallery: a page with the waiting jobs shown, read for the first time", 3):
+        lib.get("/api/images", limit=200, queued="1")
+    with timed("gallery: a page with the waiting jobs shown, again", 1):
         lib.get("/api/images", limit=200, queued="1")
     some = ids[len(ids) // 2:][:300]
     with timed(f"queue: {len(some)} jobs moved to the top", 1):

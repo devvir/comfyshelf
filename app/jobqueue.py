@@ -77,13 +77,16 @@ def in_space(graph: dict, slug: str, job: str = "") -> dict:
 
 
 def image_of(c, row, graph: dict | None = None) -> int | None:
-    """A job's image: its row in the gallery. While the job waits or runs that is its queued row (placeholders.py),
-    which becomes the image when the file arrives, id kept; for a finished job, the image (the first, when it made
-    several). None: no image (it failed, was cancelled, or made none)."""
-    from . import placeholders, workflow
+    """A job's image, as the id of its card. While the job runs that is its row in the gallery (placeholders.py),
+    which becomes the image when the file arrives, id kept; while it waits, the card it has when the waiting jobs
+    are read (waiting.py: a negative id); for a finished job, the image (the first, when it made several). None: no
+    image (it failed, was cancelled, or made none)."""
+    from . import placeholders, waiting, workflow
     r = c.execute("SELECT id FROM images WHERE sha256 = ?", (placeholders.sha_of(row["id"]),)).fetchone()
     if r:
         return r[0]
+    if row["state"] == JOB.WAITING:
+        return waiting.card_id(c, row["id"])
     if row["state"] != JOB.DONE:
         return None
     sig = workflow.signature(graph if graph is not None else json.loads(row["graph"]))
@@ -272,18 +275,20 @@ def _cancel_waiting(c, ids: list[str] | None) -> list:
     once. A job that is no longer waiting (it ran, it ended) is left as it is. The rows cancelled."""
     gone: list = []
     if ids is None:
-        gone = c.execute(f"SELECT id, profile FROM queue WHERE state = '{JOB.WAITING}'").fetchall()
+        gone = c.execute(f"SELECT id, profile, rowid AS card FROM queue WHERE state = '{JOB.WAITING}'").fetchall()
         c.execute(f"UPDATE queue SET state = '{JOB.CANCELLED}', error='cancelled', finished_at=? WHERE state = '{JOB.WAITING}'", (time.time(),))
     for i in range(0, len(ids or []), 900):
         chunk = ids[i:i + 900]
         q = ",".join("?" * len(chunk))
-        gone += c.execute(f"SELECT id, profile FROM queue WHERE state = '{JOB.WAITING}' AND id IN ({q})", chunk).fetchall()
+        gone += c.execute(f"SELECT id, profile, rowid AS card FROM queue WHERE state = '{JOB.WAITING}' AND id IN ({q})", chunk).fetchall()
         c.execute(f"UPDATE queue SET state = '{JOB.CANCELLED}', error='cancelled', finished_at=? WHERE state = '{JOB.WAITING}' AND id IN ({q})", [time.time(), *chunk])
     _record(c, [r["id"] for r in gone], JOB.CANCELLED, "cancelled")
+    from . import jobvalues
+    jobvalues.forget(c, [r["id"] for r in gone])
     _trim(c)
     c.commit()
     for r in gone:
-        events.emit("job.ended", r["profile"], id=r["id"], state=JOB.CANCELLED, error="cancelled")
+        events.emit("job.ended", r["profile"], id=r["id"], state=JOB.CANCELLED, error="cancelled", card=-r["card"])  # card: its id as a card (waiting.py)
     if gone and not busy(c):
         _emptied(c)
     return gone
@@ -353,7 +358,7 @@ def tick(c, client) -> None:
             _tick(c, eng, all_)
         from . import placeholders
         with _lock:
-            placeholders.sync(c)  # the gallery's queued images, as the queue is now
+            placeholders.sync(c)  # the running jobs' rows in the gallery
     finally:
         _ticking.release()
 
@@ -482,11 +487,8 @@ def tell(what: Callable[[], object]) -> None:
 
 
 def queued(c) -> None:
-    """Jobs were just added: the gallery has their images-to-be now (the queue's own work, no engine in it), and
-    the worker is asked to hand jobs over. Called by what queues, after its writes are saved."""
-    from . import placeholders
-    with _lock:
-        placeholders.sync(c)
+    """Jobs were just added: the worker is asked to hand jobs over. Nothing else is done for a job that waits.
+    Called by what queues, after its writes are saved."""
     wake()
 
 
@@ -687,7 +689,7 @@ def cancel(c, client, ids: list[str], wait: bool = True) -> dict:
         at_work = {r["id"] for r in runs}
         gone = _cancel_waiting(c, [p for p in wanted if p not in at_work])
         from . import placeholders
-        placeholders.sync(c)  # their images-to-be leave the gallery now, not at the next tick
+        placeholders.sync(c)  # a running job's row leaves the gallery now, not at the next tick
     def interrupt():  # the engines are asked with the queue free for others
         for r in runs:
             all_.of(r).client.interrupt(r["id"])
@@ -749,11 +751,8 @@ def stop(c, client) -> dict:
 
 def clear(c) -> int:
     """Every waiting job cancelled."""
-    from . import placeholders
     with _lock:
-        n = len(_cancel_waiting(c, None))
-        placeholders.sync(c)
-        return n
+        return len(_cancel_waiting(c, None))
 
 
 def prompts_of(c, ids: list[str]) -> list[str]:

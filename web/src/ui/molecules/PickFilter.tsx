@@ -57,7 +57,7 @@ export function PickFilter({ label, picked, onChange, options, onQuery, labelOf 
         <Combobox.Options>
           {shown.length ? shown.map(o => <Combobox.Option key={o.value} value={o.value} className={s.opt} data-on={picked.includes(o.value) || undefined}
             onMouseDown={e => { add.current = e.ctrlKey || e.metaKey || isTouch(); }} onTouchStart={() => { add.current = true; }}>
-            <span className={s.optText}>{o.label ?? o.value}</span>{o.count != null && <small className={s.n}>{o.count}{o.queued ? ` · ${o.queued} queued` : ''}</small>}
+            <span className={s.optText}>{o.label ?? o.value}</span>{o.count != null && <small className={s.n}>{o.count}</small>}
           </Combobox.Option>) : <Combobox.Empty>{q ? 'No match' : 'Nothing yet'}</Combobox.Empty>}
         </Combobox.Options>
       </Combobox.Dropdown>

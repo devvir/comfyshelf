@@ -182,11 +182,15 @@ The image being generated is always in the gallery, with its live preview. When 
 card's place.
 
 **Queued** in the Images filter also shows the jobs waiting in the queue, as the images they will generate. It is
-off by default. These cards have their settings and their prompt's collection and tags, so every filter, sort and
-group includes them. A right click on one opens its job's menu. Stars given to a queued job go to its image.
+off by default. These cards have their settings and their prompt's collection and tags, so the filters apply to
+them, and each card sits where its image will: in its row and column, and in its place in the order. A right click
+on one opens its job's menu. Stars given to a queued job go to its image.
 
-The collections and tags lists include values that so far only queued jobs have, with how many are queued. You can
-filter by a new collection right after queueing jobs for it.
+Queued cards are added to the page you are looking at. They do not count as images, so the number of images and
+the number of pages stay the same with **Queued** on or off.
+
+The collections and tags lists include values that so far only queued jobs have. You can filter by a new
+collection right after queueing jobs for it.
 
 ### Opening an image in ComfyUI
 

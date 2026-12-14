@@ -1242,8 +1242,9 @@ export interface paths {
         };
         /**
          * Images
-         * @description A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). The jobs queued for
-         *     images are among them, as those images (app/placeholders.py), unless the filter leaves them out.
+         * @description A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). A job that is running is
+         *     among them, as the image it is making (app/placeholders.py). The jobs that wait are read and placed among the
+         *     page's images only when the filter asks for them (queued: app/waiting.py); they are no part of what makes a page.
          *     rows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole
          *     rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.
          */
@@ -2292,8 +2293,8 @@ export interface paths {
         put?: never;
         /**
          * Job Images
-         * @description These jobs' images, as the gallery's cards: a job's image is a row of the gallery from the moment it is queued
-         *     (generated or not), so what is done to an image (its attributes, its stars) is done to a job's the same way.
+         * @description These jobs' images, as the gallery's cards (a waiting job's is read from the job: waiting.py), so what is done
+         *     to an image (its attributes, its stars) is done to a job's the same way.
          */
         post: operations["job_images_api_queue_images_post"];
         delete?: never;
@@ -3841,11 +3842,6 @@ export interface components {
             count: number;
             /** Label */
             label?: string | null;
-            /**
-             * Queued
-             * @default 0
-             */
-            queued?: number;
             /** Value */
             value: string | number;
         };
@@ -4720,11 +4716,6 @@ export interface components {
             n: number;
             /** Name */
             name: string;
-            /**
-             * Queued
-             * @default 0
-             */
-            queued?: number;
         };
         /** Labels */
         Labels: {

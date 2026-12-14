@@ -124,8 +124,9 @@ class JobsIn(BaseModel):
 
 @router.post("/api/queue/images", response_model=S.JobImages)
 def job_images(body: JobsIn):
-    """These jobs' images, as the gallery's cards: a job's image is a row of the gallery from the moment it is queued
-    (generated or not), so what is done to an image (its attributes, its stars) is done to a job's the same way."""
+    """These jobs' images, as the gallery's cards (a waiting job's is read from the job: waiting.py), so what is done
+    to an image (its attributes, its stars) is done to a job's the same way."""
+    from .. import waiting
     from ..query import card_cols, cards
     c, ids = db.connect(), _own(body.ids)
     rows = [c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone() for pid in ids]
@@ -133,5 +134,8 @@ def job_images(body: JobsIn):
     if not iids:
         return {"items": []}
     card = cards(c)
-    got = c.execute(f"SELECT {card_cols()} FROM images WHERE id IN ({','.join('?' * len(iids))})", iids).fetchall()
+    marks = ",".join("?" * len(iids))
+    got = c.execute(f"SELECT {card_cols()} FROM images WHERE id IN ({marks})", iids).fetchall()
+    if any(i < 0 for i in iids):
+        got += c.execute(f"SELECT {card_cols()} FROM {waiting.source(c)} WHERE id IN ({marks})", iids).fetchall()
     return {"items": [card(r) for r in got]}
