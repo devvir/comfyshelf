@@ -204,13 +204,17 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
             by_kind[k] = Estimator(c, card=k)
         return by_kind[k] if k else est
 
-    def job(r, state):
+    # what a waiting job says (its prompt, model, settings) is written out for the page shown only, unless the search,
+    # the sort or the grouping reads it of every job: at 5,000 jobs that is most of a refresh's work
+    every = bool(q.strip()) or (sort in SORTS and sort != "takes") or group in GROUPS
+
+    def job(r, state, described=True):
         s = _what(c, r["id"])
         base = {"id": r["id"], "number": r["position"], "state": state, "ours": True, "source": r["source"] or "ComfyShelf",
                 "estimate": est_of(r, state).seconds(s["key"]), "space": spaces.get(r["profile"])}
         if not mine(r):  # another space's job: its place in line, and nothing that names it
             return base | {"id": "other", "other": True}
-        return base | _public(s, nm)
+        return base | _public(s, nm) if described else base
 
     runs, free_at = [], []  # free_at: when each engine at work is free again (None: not known)
     for run_row in run_rows:
@@ -241,7 +245,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         first.setdefault(sigs[run_row["id"]], run["id"])
     jobs, unknown = [], 0
     for pos, r in enumerate(pending, 1):
-        j = job(r, "pending")
+        j = job(r, "pending", every)
         j["pos"] = pos  # its place in the queue, whatever the list's sort or filter
         if root and n_engines > 1 and r["pin"]:
             j["pin"], j["card"] = r["pin"], cards.get(r["pin"])  # root said which card runs it
@@ -275,6 +279,9 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         groups = [{"key": k, "count": len(js), "ids": [j["id"] for j in js],
                    "seconds": sum(j["estimate"] for j in js) if all(j["estimate"] is not None for j in js) else None} for k, js in by.items()]
     offset = max(0, min(offset, max(0, len(shown) - 1)))
+    if not every:
+        for j in shown[offset:offset + limit]:
+            j |= _public(_what(c, j["id"]), nm)
     clock = max(free) if all(f is not None for f in free) else None  # when the last engine is done
     return {"running": runs, "pending": shown[offset:offset + limit], "ids": [j["id"] for j in shown],
             "total": len(jobs), "shown": len(shown), "offset": offset, "limit": limit,
