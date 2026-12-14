@@ -2557,3 +2557,33 @@ def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
     finally:
         srv.shutdown()
         _fresh_queue()
+
+
+def test_a_model_is_deleted_from_the_models_folder_unless_the_queue_needs_it(tmp_path, monkeypatch):
+    """Tools > Models, Delete: the file goes from the models folder. Refused while a job in the queue loads it, and
+    for a name that points outside the folder."""
+    import app.web as web
+    from app import comfy, context, jobqueue
+    _fresh_queue()
+    models = tmp_path / "models"
+    for f in ("checkpoints/sub/gone.safetensors", "loras/style.safetensors", "checkpoints/kept.safetensors"):
+        (models / f).parent.mkdir(parents=True, exist_ok=True)
+        (models / f).write_bytes(b"x")
+    (tmp_path / "secret.txt").write_text("x")
+    monkeypatch.setattr(context, "comfy_client", comfy.Client("http://127.0.0.1:9", models_dir=models))
+    con = db.connect()
+    jobqueue.set_paused(con, True)
+    try:
+        with TestClient(web.app) as c:
+            rm = lambda kind, file: c.post("/api/models/delete", json={"kind": kind, "file": file})  # noqa: E731
+            assert rm("model", "sub/gone.safetensors").status_code == 200 and not (models / "checkpoints/sub/gone.safetensors").exists()
+            assert rm("model", "sub/gone.safetensors").status_code == 404
+            assert rm("lora", "../../secret.txt").status_code == 404 and (tmp_path / "secret.txt").exists()
+            assert rm("lora", "style.safetensors").status_code == 200
+            pid = jobqueue.add(con, {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "kept.safetensors"}}})
+            r = rm("model", "kept.safetensors")
+            assert r.status_code == 409 and r.json()["detail"] == "1 queued job uses this model. Cancel the job first." and (models / "checkpoints/kept.safetensors").exists()
+            jobqueue.cancel(con, None, [pid])
+            assert rm("model", "kept.safetensors").status_code == 200
+    finally:
+        _fresh_queue()

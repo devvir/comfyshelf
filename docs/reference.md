@@ -387,6 +387,10 @@ image, and every field can be changed:
 **Families.** A model's family comes from its folder, such as `SDXL/`, `Pony/` or `Flux.2/`, then from its file
 name. Set it by hand in Tools > Models when ComfyShelf guesses wrong.
 
+**Deleting a model.** Root can delete a model file in Tools > Models with the bin at the end of its row. The file is
+removed from the models folder for good. Images made with it stay in the gallery. A model that queued jobs still
+need cannot be deleted until those jobs are cancelled or done.
+
 **Workflows.** The 📂 button opens any API-format workflow from ComfyUI's `user/default/workflows/` folder. A
 workflow made for another family than the model's is refused. **Save to … workflows** keeps the workflow as one of the
 family's own.

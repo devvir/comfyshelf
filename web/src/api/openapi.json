@@ -1955,27 +1955,6 @@
     "title": "Defined",
     "type": "object"
    },
-   "DeleteIn": {
-    "properties": {
-     "for_good": {
-      "default": false,
-      "title": "For Good",
-      "type": "boolean"
-     },
-     "items": {
-      "items": {
-       "$ref": "#/components/schemas/Shown"
-      },
-      "title": "Items",
-      "type": "array"
-     }
-    },
-    "required": [
-     "items"
-    ],
-    "title": "DeleteIn",
-    "type": "object"
-   },
    "Deleted": {
     "additionalProperties": false,
     "properties": {
@@ -10911,6 +10890,27 @@
     "title": "DownloadIn",
     "type": "object"
    },
+   "app__routes__images__DeleteIn": {
+    "properties": {
+     "for_good": {
+      "default": false,
+      "title": "For Good",
+      "type": "boolean"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Shown"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "DeleteIn",
+    "type": "object"
+   },
    "app__routes__inspect__DownloadIn": {
     "properties": {
      "checker": {
@@ -10956,6 +10956,24 @@
      "folder"
     ],
     "title": "DownloadIn",
+    "type": "object"
+   },
+   "app__routes__models__DeleteIn": {
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "file"
+    ],
+    "title": "DeleteIn",
     "type": "object"
    },
    "app__routes__queue__IdsIn": {
@@ -14691,7 +14709,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/DeleteIn"
+        "$ref": "#/components/schemas/app__routes__images__DeleteIn"
        }
       }
      },
@@ -17003,6 +17021,45 @@
      }
     },
     "summary": "Models"
+   }
+  },
+  "/api/models/delete": {
+   "post": {
+    "description": "A model file deleted from the models folder. Refused while jobs in the queue need it. The images made with\nit stay as they are.",
+    "operationId": "delete_model_api_models_delete_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/app__routes__models__DeleteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Model"
    }
   },
   "/api/models/family": {

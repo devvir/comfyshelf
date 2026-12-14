@@ -1987,6 +1987,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Model
+         * @description A model file deleted from the models folder. Refused while jobs in the queue need it. The images made with
+         *     it stay as they are.
+         */
+        post: operations["delete_model_api_models_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/family": {
         parameters: {
             query?: never;
@@ -3420,16 +3441,6 @@ export interface components {
         Defined: {
             /** Id */
             id: string;
-        };
-        /** DeleteIn */
-        DeleteIn: {
-            /**
-             * For Good
-             * @default false
-             */
-            for_good?: boolean;
-            /** Items */
-            items: components["schemas"]["Shown"][];
         };
         /** Deleted */
         Deleted: {
@@ -6122,6 +6133,16 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** DeleteIn */
+        app__routes__images__DeleteIn: {
+            /**
+             * For Good
+             * @default false
+             */
+            for_good?: boolean;
+            /** Items */
+            items: components["schemas"]["Shown"][];
+        };
         /** DownloadIn */
         app__routes__inspect__DownloadIn: {
             /** Checker */
@@ -6137,6 +6158,13 @@ export interface components {
             folder: string;
             /** Url */
             url: string;
+        };
+        /** DeleteIn */
+        app__routes__models__DeleteIn: {
+            /** File */
+            file: string;
+            /** Kind */
+            kind: string;
         };
         /** IdsIn */
         app__routes__queue__IdsIn: {
@@ -8452,7 +8480,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DeleteIn"];
+                "application/json": components["schemas"]["app__routes__images__DeleteIn"];
             };
         };
         responses: {
@@ -9807,6 +9835,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Models"];
+                };
+            };
+        };
+    };
+    delete_model_api_models_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__routes__models__DeleteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

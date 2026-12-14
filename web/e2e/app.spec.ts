@@ -1685,3 +1685,15 @@ test('an enhanced image is described as its original, and stacks with it by Enha
   const panel = page.locator('[data-stack-panel]');
   await expect(panel.locator('[data-i]')).toHaveCount(2);
 });
+
+test('Tools > Models: root can delete a model file, after being told what goes', async ({ page }) => {
+  await page.goto('/#tab=tools&tool=models');
+  await page.getByRole('button', { name: /SDXL/ }).first().click();  // a family's files
+  const del = page.getByRole('button', { name: 'Delete' }).first();
+  await expect(del).toBeVisible();
+  await del.click();
+  const ask = page.getByRole('dialog');
+  await expect(ask.getByText(/^The file is deleted from the models folder and cannot be restored\./)).toBeVisible();
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toHaveCount(0);
+});

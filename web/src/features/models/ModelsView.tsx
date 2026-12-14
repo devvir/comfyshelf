@@ -6,7 +6,8 @@ import { refresh, useModels } from '../../api/queries';
 import type { ModelFile } from '../../api/types';
 import { baseName } from '../../lib/format';
 import { useUi } from '../../store/ui';
-import { Accordion, CopyWords, Dropdown, InlineEdit, Notice, Segmented, TabView, Table, tableText, toast, toastError } from '../../ui';
+import { Accordion, CopyWords, Dropdown, IconButton, InlineEdit, Notice, Segmented, TabView, Table, ask, tableText, toast, toastError } from '../../ui';
+import { isRoot } from '../../app/who';
 import { NoteInput } from '../names/NoteInput';
 import { matches, useToolSearch } from '../../app/tools';
 
@@ -22,13 +23,22 @@ function FamilyPick({ r, fams }: { r: ModelFile; fams: Record<string, string> })
 }
 
 const COLS: Record<string, string[]> = { denoisers: ['', '140px', '230px', '80px', '220px', '25%'], loras: ['', '200px', '70px', '20%', '180px', '16%'], others: ['', '30%', '220px', '30%'] };
+const END = '44px';  // the column of a row's own button (Delete), for root
+
+/** A model file deleted from the models folder, once confirmed. kind: model, lora, vae or text_encoder. */
+async function remove(kind: string, r: ModelFile) {
+  const made = r.images ? ` ${r.images} image${r.images === 1 ? ' was' : 's were'} made with this file. The images stay.` : '';
+  if (!await ask({ title: `Delete ${baseName(r.file)}?`, message: `The file is deleted from the models folder and cannot be restored.${made}`, action: 'Delete', danger: true })) return;
+  try { await ok(client.POST('/api/models/delete', { body: { kind, file: r.file } })); toast(`${baseName(r.file)} deleted.`); } catch (e) { toastError(e); }
+  refresh.models();
+}
 
 export function ModelsView() {
   const sub = useUi(u => u.modelsTab), open = useUi(u => u.openGroups), set = useUi(u => u.set);
   const { data: m, error } = useModels();
   const fams = Object.fromEntries(m?.families || []);
   const den = sub === 'denoisers';
-  const q = useToolSearch();
+  const q = useToolSearch(), root = isRoot();
   const all = !m ? [] : sub === 'others'
     ? m.others.map(g => ({ key: g.kind, label: g.label, files: g.files, kind: g.kind }))
     : (den ? m.denoisers : m.loras).map(g => ({ key: g.key || '?', label: g.label, files: g.files, kind: den ? 'model' : 'lora' }));
@@ -45,14 +55,15 @@ export function ModelsView() {
       {groups.map(g => <Accordion.Item key={g.key} value={g.key}>
         <Accordion.Control>{g.label} <Text span size="sm" c="dimmed">{g.files.length}</Text></Accordion.Control>
         <Accordion.Panel>
-          <Table fixed stacked><colgroup>{COLS[sub].map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}</colgroup>
-            <thead><tr>{head.map(h => <th key={h}>{h}</th>)}</tr></thead>
+          <Table fixed stacked><colgroup>{[...COLS[sub], ...(root ? [END] : [])].map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}</colgroup>
+            <thead><tr>{head.map(h => <th key={h}>{h}</th>)}{root && <th aria-label="Delete" />}</tr></thead>
             <tbody>{g.files.map(r => <tr key={r.file}>
               <td className="mono" title={r.file} data-row>{sub === 'others' ? r.file : baseName(r.file)}{sub !== 'others' && r.file !== baseName(r.file) && <div className={tableText.folder}>{r.file.slice(0, -baseName(r.file).length)}</div>}</td>
               {sub === 'others' ? <td className={tableText.prompt} data-row data-label="Used by">{r.used_by?.join(', ') || <span className="muted">—</span>}</td> : <>
                 {den && <td className="mono">{r.kind}</td>}<td data-label="Family"><FamilyPick r={r} fams={fams} /></td><td className="mono" data-label="Images">{r.images}</td>
                 {!den && <td data-label="Trigger words">{r.words?.length ? <CopyWords words={r.words} what="Trigger word" /> : <span className="muted">—</span>}</td>}</>}
               <td data-label="Short name"><Alias kind={g.kind} r={r} /></td><td data-label="Note"><NoteInput kind={g.kind} name={r.short} note={r.note} /></td>
+              {root && <td data-end><IconButton icon="trash" iconSize={16} size="sm" label="Delete" onClick={() => remove(g.kind, r)} /></td>}
             </tr>)}</tbody></Table>
         </Accordion.Panel>
       </Accordion.Item>)}

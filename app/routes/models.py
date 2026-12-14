@@ -1,14 +1,18 @@
 """The Models tab: denoisers and LoRAs by family, VAEs and text encoders, with short names."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from .. import comfy, context, db, families, may, shelf, users
 from ..explore import mine
 from ..comfymeta import strip_ext
 
 from .. import schemas as S
-from ..states import IMG
+from ..states import ACTIVE, IMG, sql_in
 
 router = APIRouter(dependencies=[may.anyone])
 OTHERS = {"vae": ("VAEs", (("VAELoader", "vae_name"),)),
@@ -70,3 +74,49 @@ def models():
            for k, (label, _l) in OTHERS.items()]
     return {"denoisers": _group(den), "loras": _group(lo), "others": oth,
             "families": [[k, f.label] for k, f in families.FAMILIES.items()]}
+
+
+# where each kind of model is kept, under the models folder (a file is named from one of them, as ComfyUI lists it)
+FOLDERS = {"model": ("checkpoints", "diffusion_models", "unet"), "lora": ("loras",), "vae": ("vae",), "text_encoder": ("text_encoders", "clip")}
+
+
+class DeleteIn(BaseModel):
+    kind: str  # model | lora | vae | text_encoder
+    file: str  # as listed: its name, with its folders below the kind's own
+
+
+def _in_queue(c, file: str) -> int:
+    """How many jobs waiting or running load this file."""
+    n = 0
+    for (graph,) in c.execute(f"SELECT graph FROM queue WHERE state IN {sql_in(ACTIVE)} AND instr(graph, ?) > 0", (json.dumps(file)[1:-1],)):
+        nodes = json.loads(graph).values()
+        n += any(v == file for node in nodes if isinstance(node, dict) for v in (node.get("inputs") or {}).values())
+    return n
+
+
+@router.post("/api/models/delete", response_model=S.Ok, dependencies=[may.root])
+def delete_model(body: DeleteIn):
+    """A model file deleted from the models folder. Refused while jobs in the queue need it. The images made with
+    it stay as they are."""
+    client = context.comfy_client
+    base = client.models_dir
+    if body.kind not in FOLDERS or not base:
+        raise HTTPException(400, "ComfyShelf cannot reach the models folder from here.")
+    found = None
+    if ".." not in Path(body.file).parts and not Path(body.file).is_absolute():
+        found = next((p for p in (base / folder / body.file for folder in FOLDERS[body.kind]) if p.is_file() or p.is_symlink()), None)
+    if found is None:
+        raise HTTPException(404, "This file is no longer in the models folder.")
+    c = db.connect()
+    n = _in_queue(c, body.file)
+    if n:
+        raise HTTPException(409, f"{n} queued job{'s' if n != 1 else ''} use{'s' if n == 1 else ''} this model. Cancel the job{'s' if n != 1 else ''} first.")
+    try:
+        found.unlink()  # (a link to a file of another install: the link goes, the other install keeps its file)
+    except OSError as e:
+        raise HTTPException(400, f"The file could not be deleted: {e.strerror or e}.") from None
+    from .. import engines
+    for e in (engines.machine.all if engines.machine else []):
+        e.client.restarting()  # the engines list their models again: nothing kept from before
+    client.restarting()
+    return {"ok": True}

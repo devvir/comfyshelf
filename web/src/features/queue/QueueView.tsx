@@ -5,7 +5,7 @@ import { Group, Text } from '../../ui';
 import { useDebouncedCallback } from '../../ui';
 import { create } from 'zustand';
 import { client, ok } from '../../api/client';
-import { queryClient, refresh, useQueue, useStatus } from '../../api/queries';
+import { refresh, useQueue, useStatus } from '../../api/queries';
 import type { QueueData, QueueJob } from '../../api/types';
 import { at, dur } from '../../lib/format';
 import { dragToComfy, jobWorkflowUrl } from '../../lib/comfy';
@@ -21,6 +21,7 @@ import { SelectMode } from '../shell/SelectMode';
 import { hopeful, type Layer } from '../../api/hopeful';
 import { jobsGone, jobsMoved, queuePaused } from './hopeful';
 import { CardStrip, runOnEntries, useCards } from './Cards';
+import { isRoot } from '../../app/who';
 import s from './QueueView.module.css';
 
 const PAGE = 100;
@@ -85,7 +86,7 @@ function Playback({ d }: { d: QueueData }) {
 }
 
 /** root runs the queue (its order, pausing, stopping); a user adds, sees and removes their own jobs. */
-const runsQueue = () => { const a = queryClient.getQueryData<{ user?: { role?: string } | null }>(['access']); return !a?.user || a.user.role === 'root'; };
+const runsQueue = isRoot;
 
 // ---------------------------------------------------------------- state outside React: the menus and keys use it too
 const qState = { data: null as QueueData | null };
