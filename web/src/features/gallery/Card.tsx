@@ -61,7 +61,7 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
           {line}{line && how ? <br /> : null}{how}
         </> : <><div className="bad">{it.parse_error || 'no metadata'}</div>{it.path}</>}
         {extra && <div className={s.attrs}>{extra}</div>}
-        <button type="button" className={s.select} title={picked ? 'Remove from selection' : 'Add to selection'} tabIndex={-1} data-select><Icon name="select" size={18} /> {picked ? 'Selected' : 'Select'}</button>
+        <button type="button" className={s.select} title={picked ? 'Remove from selection' : 'Add to selection'} tabIndex={-1} data-select><Icon name="select" size={14} /> {picked ? 'Selected' : 'Select'}</button>
       </div>
     </div>
   );

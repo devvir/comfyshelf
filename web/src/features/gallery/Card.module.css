@@ -45,12 +45,12 @@
 .making { position: absolute; top: 6px; right: 6px; padding: 1px 8px; border-radius: 999px; font: 600 11px system-ui, sans-serif;
   background: rgba(14, 16, 20, .85); color: var(--cs-acc2); border: 1px solid var(--cs-acc2); pointer-events: none; }
 
-/* selects the card: over the card's own details while the pointer is on the card. A click anywhere else on the
-   card opens its side panel. A touch screen has Select mode instead. */
-.select { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer;
-  font: 600 13px system-ui, sans-serif; color: #fff; background: rgba(10, 12, 16, .86); opacity: 0; transition: opacity .12s; }
+/* selects the card: a small button in the card's bottom right corner while the pointer is on the card. A click
+   anywhere else on the card opens its side panel. A touch screen has Select mode instead. */
+.select { position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #46505e; font: 600 12px system-ui, sans-serif; color: #fff; background: rgba(10, 12, 16, .9); opacity: 0; transition: opacity .12s; }
 .card:hover .select, .select:focus-visible { opacity: 1; }
-.select:hover { color: var(--cs-acc2); background: rgba(10, 12, 16, .94); }
+.select:hover { color: var(--cs-acc2); border-color: var(--cs-acc2); }
 /* Ctrl or Shift held (lib/held.ts): a click on the card selects by itself, the caption included */
 :global(html[data-picking]) .card .select { opacity: 0; pointer-events: none; }
 .card { cursor: pointer; }
