@@ -253,6 +253,9 @@ def _finish(c, pid: str, state: str, error: str | None = None) -> None:
     r = c.execute("SELECT profile FROM queue WHERE id=?", (pid,)).fetchone()
     c.execute("UPDATE queue SET state=?, error=?, finished_at=? WHERE id=?", (state, error, now, pid))
     _record(c, [pid], state, error)
+    if state != JOB.DONE:  # no image will come: what the job was given goes (one refused before it ran has no row to take it)
+        from . import jobvalues
+        jobvalues.forget(c, [pid])
     _trim(c)
     c.commit()
     if state == JOB.DONE:

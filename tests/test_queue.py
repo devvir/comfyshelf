@@ -1252,3 +1252,37 @@ def test_an_engine_that_hangs_does_not_hold_up_the_other_card(two, monkeypatch):
     assert time.time() - t0 < 0.4 and on(c, ids[0]) == "gpu0"
     time.sleep(0.05)
     assert hung.probing  # asked on a thread of its own
+
+
+def test_a_job_that_starts_or_goes_back_in_line_says_which_card_it_had(env, monkeypatch):
+    """The page moves its side panel and selection from a waiting job's card to the row of the image it is making,
+    and back: the events say which card became which."""
+    from app import events, placeholders, waiting
+    c, fc, client = env
+    jobqueue.set_paused(c, True, client)
+    b = jobqueue.add(c, graph(1))
+    c.commit()
+    card = waiting.card_id(c, b)
+    said = []
+    monkeypatch.setattr(events, "emit", lambda name, profile=None, /, **d: said.append((name, d)))
+    c.execute("UPDATE queue SET state = 'running', started_at = 5 WHERE id = ?", (b,))
+    assert placeholders.sync(c)
+    row = c.execute("SELECT id FROM images WHERE sha256 = ?", (placeholders.sha_of(b),)).fetchone()[0]
+    assert said == [("image.queued", {"ids": [row], "was": [[card, row]]})]
+    said.clear()
+    c.execute("UPDATE queue SET state = 'waiting', started_at = NULL WHERE id = ?", (b,))
+    assert placeholders.sync(c)
+    assert said == [("image.gone", {"ids": [row], "how": "unqueued", "was": [[row, card]]})]
+
+
+def test_a_job_the_engine_refuses_loses_what_it_was_given(env):
+    """A job that fails before it runs never gets a row in the gallery: its stars must not stay behind."""
+    from app import jobvalues, placeholders
+    from app.attributes import storage
+    c, fc, client = env
+    jobqueue.set_paused(c, True, client)
+    a = jobqueue.add(c, graph(1))
+    assert jobvalues.give(c, a, 0, {"stars": 4})
+    c.commit()
+    jobqueue._finish(c, a, jobqueue.JOB.FAILED, "a node is missing")
+    assert storage.image_values(c, "stars", 0, placeholders.sha_of(a)) is None

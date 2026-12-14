@@ -31,7 +31,21 @@ onEvent('job.ended', e => {
   closeOn(d => d?.kind === 'task' ? d.id === e.data.id
     : card != null && (d?.kind === 'image' ? d.id === card : d?.kind === 'current' && session().current === card));
 });
+// A job changed card: it started (its waiting card became the row of the image it is generating), or went back in line
+// (the other way). The side panel, the outlined card and the selection follow it from the one card to the other.
+const follow = (pairs: number[][]): Set<number> => {
+  const to = new Map(pairs.map(([a, b]) => [a, b] as const));
+  if (!to.size) return new Set();
+  const move = (d: DetailTarget): DetailTarget => d?.kind === 'image' && to.has(d.id) ? { kind: 'image', id: to.get(d.id)! } : d;
+  const s = session();
+  const picked = [...s.picked].some(i => to.has(i)) ? new Set([...s.picked].map(i => to.get(i) ?? i)) : s.picked;
+  s.set({ detail: move(s.detail), current: s.current != null ? to.get(s.current) ?? s.current : s.current, picked });
+  for (const tab of Object.keys(kept)) kept[tab] = move(kept[tab]);
+  return new Set(to.keys());
+};
+onEvent('image.queued', e => { follow((e.data.was as number[][] | undefined) ?? []); });
 onEvent('image.gone', e => {
-  const ids = (e.data.ids as number[] | undefined) ?? [];
+  const moved = follow((e.data.was as number[][] | undefined) ?? []);
+  const ids = ((e.data.ids as number[] | undefined) ?? []).filter(i => !moved.has(i));  // a card followed elsewhere is not closed
   if (e.data.how === 'unqueued') closeOn(d => d?.kind === 'image' ? ids.includes(d.id) : d?.kind === 'current' && ids.includes(session().current ?? -1));
 });

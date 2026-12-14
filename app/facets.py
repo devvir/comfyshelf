@@ -56,7 +56,8 @@ def _with_jobs(c, f: ImageFilter, rows: list[dict], w: str, a: list, cols: list[
     jobs have is listed, and what a prompt has to compare includes its jobs' values."""
     from . import waiting
     wj, aj = waiting.where(f)
-    value = " || '|' || ".join(f"coalesce(CAST({x} AS TEXT), '')" for x in cols) if cols else "''"
+    # counted as prompt_nav counts images: one field, a missing value is not a value; several, their combination
+    value = (cols[0] if len(cols) == 1 else " || '|' || ".join(f"coalesce({x}, '')" for x in cols)) if cols else "''"
     jobs = c.execute(f"SELECT prompt_hash h, {value} v, COUNT(*) n, MAX(made_at) last FROM {waiting.source(c)} WHERE {wj} AND prompt_hash IS NOT NULL GROUP BY 1, 2", aj).fetchall()
     if not jobs:
         return rows
@@ -74,7 +75,7 @@ def _with_jobs(c, f: ImageFilter, rows: list[dict], w: str, a: list, cols: list[
         for r in c.execute(f"SELECT prompt_hash h, {value} v FROM images WHERE {w} AND prompt_hash IN ({','.join('?' * len(part))}) GROUP BY 1, 2", a + part):
             seen[r["h"]].add(r["v"])
     for h in hashes:
-        by[h]["span"] = len(seen[h] | theirs[h]) if cols else 1
+        by[h]["span"] = len((seen[h] | theirs[h]) - {None}) if cols else 1
     return list(by.values())
 
 

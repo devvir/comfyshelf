@@ -139,7 +139,7 @@ export function GalleryView() {
       </div>
       {pinned && <Pinned view={view} />}
       <Clean items={g.items} more={g.page + 1 < g.pages} />
-      {g.pages > 1 && <div className={s.pager}><Pager total={g.total} size={g.size} rows={g.rows} /></div>}
+      {g.pages > 1 && <div className={s.pager}><Pager size={g.size} rows={g.rows} /></div>}
       {sel.length > 0 && <SelectionBar count={sel.length} actions={[
         ...(sel.some(x => x.has_meta || x.making) ? [{ label: 'New task...', run: () => newTask(sel[0], sel) }] : []),
         ...(made.length === 2 ? [{ label: 'Compare', run: () => compareWith(made[0], made[1]) }] : []),

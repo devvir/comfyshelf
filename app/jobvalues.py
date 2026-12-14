@@ -33,7 +33,7 @@ def _there(c: sqlite3.Connection, pid: str) -> bool:
 
 
 def forget(c: sqlite3.Connection, pids: list[str]) -> None:
-    """Jobs that will make no image (cancelled while waiting): what they were given goes."""
+    """Jobs that will make no image (cancelled, or failed): what they were given goes."""
     c.executemany("DELETE FROM attribute_values WHERE kind = 'image' AND target = ?", [(placeholders.sha_of(p),) for p in pids])
 
 

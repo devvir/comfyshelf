@@ -34,7 +34,7 @@ def images(f: ImageFilter = Depends(image_filter), sort: str = "made", desc: boo
            rows: str = "", page: int = 0, min_rows: int = 10, min_images: int = 200):
     """A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). A job that is running is
     among them, as the image it is making (app/placeholders.py). The jobs that wait are read only when the filter asks
-    for them (queued: app/waiting.py); they then count in pages as images do.
+    for them (queued: app/waiting.py); they then count in pages as images do, but not in total (the images).
     rows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole
     rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used."""
     if rows:
@@ -52,9 +52,7 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
     if row is None:
         raise HTTPException(400, "The gallery cannot be arranged in rows by those fields.")
     ranked = rows_mod.ranked(c, f, w, a, fields, sort, desc)
-    cuts = rows_mod.pages(ranked, min_rows, min_images)
-    page = min(page, len(cuts) - 1)
-    keys = [k for k, _ in ranked[cuts[page][0]:cuts[page][1]]]
+    total = sum(n for _, n in ranked)  # the images: the jobs are not counted as images, though they count in pages
     order = f.keys(sort, desc)
     jobs_in: dict = {}  # the waiting jobs shown: how many in each row
     if waiting.shown(f):
@@ -71,7 +69,6 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
     cuts = rows_mod.pages(ranked, min_rows, min_images)
     page = min(page, len(cuts) - 1)
     keys = [k for k, _ in ranked[cuts[page][0]:cuts[page][1]]]
-    total = sum(n for _, n in ranked)
     if not keys:
         return {"total": total, "items": [], "pages": len(cuts), "page": page}
     at = {k: i for i, k in enumerate(keys)}
@@ -104,7 +101,7 @@ def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int) -> dict
     """A page of the gallery: the next limit after offset. With the waiting jobs asked for, images and jobs are one
     list in the gallery's order, and pages are cut over both: a page never holds more than limit cards, however many
     jobs wait."""
-    c, limit = db.connect(), min(limit, 1000)
+    c, limit = db.connect(), max(1, min(limit, 1000))
     w, a = f.where()
     total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
     order, osql = f.keys(sort, desc), f.order(sort, desc)
@@ -114,7 +111,7 @@ def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int) -> dict
         # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
         rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {osql} LIMIT ? OFFSET ?)
                              ORDER BY {osql}""", a + [limit, offset]).fetchall()
-        return {"total": total, "items": [card(r) for r in rows]}
+        return {"total": total, "items": [card(r) for r in rows], "pages": max(1, -(-total // limit))}
     # the jobs' order values only (a few columns each), then where this page starts in each list: jo jobs and
     # offset - jo images come before it (the merge's own rule: an image first, unless a job comes strictly before it)
     wj, aj = waiting.where(f)
@@ -138,7 +135,7 @@ def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int) -> dict
     ids = [r["id"] for r in jk[jo:jo + limit]]
     jobs = c.execute(f"SELECT {card_cols()}{kcols} FROM {waiting.TABLE} AS images WHERE id IN ({','.join('?' * len(ids))}) ORDER BY {osql}", ids).fetchall() if ids else []
     rows = waiting.among(ims, jobs, order)[:limit]
-    return {"total": total + n_j, "items": [card(r) for r in rows]}
+    return {"total": total, "items": [card(r) for r in rows], "pages": max(1, -(-(total + n_j) // limit))}
 
 
 class StillIn(BaseModel):

@@ -109,9 +109,9 @@ class ImageDetail(Card):
 
 
 class ImagesPage(Out):
-    total: int
+    total: int                 # the images (waiting jobs shown are not counted)
     items: list[Card]
-    pages: int | None = None   # in rows: how many pages of whole rows
+    pages: int | None = None   # how many pages, the waiting jobs shown counted in (in rows: pages of whole rows)
     page: int | None = None    # in rows: the page given (the last one, when one past it was asked for)
 
 

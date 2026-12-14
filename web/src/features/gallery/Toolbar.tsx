@@ -100,10 +100,10 @@ export function turnPage(d: number) {
 }
 
 /** rows: pages of whole rows, so of no fixed size: no range of images. */
-export function Pager({ total, size, rows }: { total: number; size: number; rows?: boolean }) {
-  const page = useGalleryPage(p => p.page), pages = useGalleryPage(p => p.pages);
+export function Pager({ size, rows }: { size: number; rows?: boolean }) {
+  const page = useGalleryPage(p => p.page), pages = useGalleryPage(p => p.pages), n = useGalleryPage(p => p.items.length);
   if (pages < 2) return null;
-  const a = page * size + 1, b = Math.min(total, a + size - 1);
+  const a = page * size + 1, b = a + Math.max(0, n - 1);  // the cards on this page
   return <PagerUi label={<>page {page + 1} of {pages}{rows ? null : <> <small>({a}–{b})</small></>}</>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => turnPage(-1)} onNext={() => turnPage(1)} keys="Ctrl+← / →" />;
 }
 
@@ -149,7 +149,7 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
     <div className={s.phone}>
       <Group gap={6} wrap="nowrap"><PhoneTools />{modeSeg}</Group>
       <Group gap={6} wrap="wrap">{axes}<ZPicker /><LayerBar />{sortBy}</Group>
-      <Group gap={6} wrap="wrap">{!like && <><PromptNav nav={nav} focus={focus} /><ActiveLabels /></>}<SimilarChip /><span className={s.sp} />{count}<Pager total={total} size={size} rows={rows} /></Group>
+      <Group gap={6} wrap="wrap">{!like && <><PromptNav nav={nav} focus={focus} /><ActiveLabels /></>}<SimilarChip /><span className={s.sp} />{count}<Pager size={size} rows={rows} /></Group>
     </div>
   );
   return (
@@ -162,7 +162,7 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
       <SimilarChip />
       <span className={s.sp} />
       {count}
-      <Pager total={total} size={size} rows={rows} />
+      <Pager size={size} rows={rows} />
       <ToolbarField label="Sort">{sortBy}</ToolbarField>
       <ToolbarField label="Size"><Slider w={110} min={120} max={420} step={20} value={t} onChange={v => { setT(v); set({ thumb: v }); }} /></ToolbarField>
     </Group>

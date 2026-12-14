@@ -286,6 +286,29 @@ test("new task: the collection and tags are the prompt's, locked until the promp
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('a waiting job\'s side panel follows it when it starts: it stays open, on the image being made', async ({ page, request }) => {
+  test.setTimeout(60_000);
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  await request.post('/api/queue/cancel', { data: { ids: await all() } });
+  await request.put('/api/queue/paused', { data: { paused: true } });
+  await request.post('/api/test/engine?paused=false&seconds=20');
+  const it = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
+  const r = await (await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '9101' } })).json();
+  try {
+    const side = page.getByRole('complementary').first(), panel = page.getByRole('complementary', { name: 'Image details' });
+    await side.getByRole('button', { name: /^Queued/ }).click();
+    await details(page.locator('[data-i][data-queued]').first());
+    await expect(panel.getByText('Waiting in the queue')).toBeVisible();
+    await request.put('/api/queue/paused', { data: { paused: false } });  // it starts: its card is now the image being made
+    await expect(panel.getByText('Generating')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-i][data-making][data-current]')).toHaveCount(1);
+  } finally {
+    await request.post('/api/queue/cancel', { data: { ids: [...r.prompt_ids, ...await all()] } });
+    await request.post('/api/test/engine?paused=false&seconds=0.2');
+    await request.put('/api/queue/paused', { data: { paused: false } });
+  }
+});
+
 test('a new task queues its jobs, cancelling one asks first', async ({ page, request }) => {
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('New task...').click();
