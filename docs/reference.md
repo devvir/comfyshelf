@@ -796,6 +796,8 @@ The engine's tools share a bar. It shows the state of the build and its log, and
 
 ## Access
 
+### Signing in
+
 You are root, the owner. On the first visit the page asks for a password. A password is optional while only this
 machine can reach the page.
 
@@ -807,47 +809,75 @@ machine can reach the page.
 - After five wrong passwords in a row, signing in waits before the next try, and waits longer each time.
 - If you forget root's password, run `./shelf password` on the machine. The command removes the password.
 
-**Reach** (Settings > Access, root) says who can open the page:
+### Who gets in, and how they get there
 
-| Reach | Who can open the page |
+Two separate settings decide whether a device can open ComfyShelf:
+
+- **Reach** decides who may use this machine's own address: the machine itself, your home network, or anyone.
+- **Tailscale** is a private route of its own, for your own devices only. While it is on, your Tailscale devices
+  get in from anywhere, whatever Reach says.
+
+**Reach** (Settings > Access, root):
+
+| Reach | Who can open the page at this machine's address |
 |---|---|
 | This machine only | Browsers on the machine ComfyShelf runs on |
-| The local network | Devices on your network. Requests from public addresses are refused |
+| The local network | Devices on your home network too. Requests from public addresses are refused |
 | Everywhere | Any address. Root needs a password |
 
-The page's address on your network is shown in Settings > Access.
+**The ways to reach the page:**
+
+| Way | Address | Who can use it | Works with Reach |
+|---|---|---|---|
+| On this machine | `http://localhost:8865` | You, at the machine | Any |
+| Your home network | `http://192.168.x.x:8865` (shown in Settings > Access) | Devices on your network | The local network or Everywhere |
+| Tailscale | `https://comfyshelf.<your tailnet>.ts.net` | Only your own devices, signed in to your Tailscale account, from anywhere | Any, This machine only included |
+| A tunnel such as ngrok, or a port forwarded on your router | A public address | Anyone who has the address | Everywhere only |
+
+Only the HTTPS addresses allow installing the app and sending notifications: Tailscale's, or a tunnel's. See
+"Install and notifications" below.
+
+**Which to choose:**
+
+- Only you, at the machine: This machine only, Tailscale off.
+- You, from any device at home: The local network.
+- You, from your own devices anywhere, with the app installed: Tailscale. Reach can stay as it is.
+- Other people outside your home: Everywhere, a root password, and a tunnel. The guest (below) lets visitors in
+  without a password, with limits.
+
+**Tunnels.** ComfyShelf does not open your router. With [ngrok](https://ngrok.com) installed, running
+`ngrok http 8865` on this machine gives the page a public HTTPS address. ComfyShelf shows it under From outside.
+Anyone with that address can reach the page, so visitors through a tunnel count as coming from outside: they get
+in only when Reach is Everywhere, and then only with a password or as the guest. A free ngrok address changes
+each time ngrok starts.
 
 **ComfyShelf's own services** (the engine, the builder and HADM) answer only on this machine, and only to
 ComfyShelf. Each request must carry a key that `./shelf` creates at the first start and keeps in `.env`. Only the
 owner of `.env` can read that file. Other users and programs on the machine cannot use the engine or the builder.
 
-ComfyShelf does not open your router. Reaching the page from outside your network takes a port forwarded to this
-machine, or a tunnel. With [ngrok](https://ngrok.com) installed, running `ngrok http 8865` on this machine is
-enough. ComfyShelf then shows the tunnel's address under From outside. Visitors who arrive through a tunnel count
-as coming from outside, so they get in only when the reach is Everywhere.
-
 ## Install and notifications
 
 ComfyShelf can be installed as an app, with its own window and icon, and it can send notifications to your
-devices, even while it is closed. Browsers allow both only on a secure address (HTTPS), or on the machine
-ComfyShelf runs on. From another device, the address on your network (`http://...:8865`) is not secure, so use
-Tailscale.
+devices, even while it is closed. Browsers allow both only on a secure address (HTTPS), or at `localhost` on the
+machine ComfyShelf runs on. The address on your home network (`http://...:8865`) is not secure, so a phone cannot
+install the app from it. Use Tailscale.
 
-**Tailscale** gives ComfyShelf a secure address that only your own devices can reach, at home or away. Turn it on in
-Settings > Access, Tailscale (root, with a password set), or with `./shelf tailscale on`.
+**Setting up Tailscale.** Tailscale is free for personal use. It needs a root password.
 
-1. The first time, sign this machine in to Tailscale with the button (or the link `./shelf tailscale on` prints).
-2. If Tailscale says HTTPS certificates are off, turn on HTTPS Certificates on the DNS page of Tailscale's admin
+1. Turn it on in Settings > Access, Tailscale, or run `./shelf tailscale on`.
+2. The first time, sign this machine in to Tailscale with the button, or with the link the command prints.
+3. If Tailscale says HTTPS certificates are off, turn on HTTPS Certificates on the DNS page of Tailscale's admin
    console, at login.tailscale.com/admin/dns.
-3. Install Tailscale on your phone or laptop and sign in to the same account.
-4. Open the address shown, like `https://comfyshelf.your-tailnet.ts.net`.
+4. Install the Tailscale app on your phone or laptop and sign in to the same account.
+5. Open the address shown in Settings > Access, like `https://comfyshelf.your-tailnet.ts.net`.
 
-Devices on your tailnet count as your local network. `./shelf tailscale status` says how it is, and
-`./shelf tailscale off` stops it; its sign-in is kept for next time. It runs as a container of its own, beside
-any Tailscale this machine already runs.
+`./shelf tailscale status` says how it is. `./shelf tailscale off` turns it off, and your Tailscale devices can no
+longer reach ComfyShelf; the sign-in is kept for next time. Tailscale runs as a container of its own, beside any
+Tailscale this machine already runs.
 
-**Installing.** Settings > App and notifications, This device, Install. On an iPhone or iPad, use Safari's
-Share button, then Add to Home Screen.
+**Installing.** Open the Tailscale address on the device, then Settings > App and notifications, This device,
+Install. In Chrome, the menu's Install app does the same. On an iPhone or iPad, use Safari's Share button, then
+Add to Home Screen.
 
 **Notifications.** In the same place, turn on Notifications on this device. The browser asks for permission first.
 Send a test checks that one arrives. On an iPhone or iPad, install the app first: Apple allows notifications only

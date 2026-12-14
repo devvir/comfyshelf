@@ -1304,6 +1304,7 @@ def test_reach_through_a_tunnel(monkeypatch):
     assert access.from_here("100.101.102.103") and access.from_here("fd7a:115c:a1e0::1") and not access.from_here("100.128.0.1")  # a tailnet: your devices
     for lv, public, lan, name in (("local", False, True, True), ("lan", False, True, False), ("everywhere", True, True, True)):
         monkeypatch.setattr(access, "level", lambda lv=lv: lv)
+        assert access.reachable(ip({"x-forwarded-for": "100.101.102.103"}, "127.0.0.1"))  # your Tailscale devices, at every reach (docs: Access)
         assert (access.reachable("8.8.4.4"), access.reachable("192.168.0.7"), access.reachable("testclient")) == (public, lan, name)
     monkeypatch.setenv("WEB_PORT", "8865")
     reply = {"tunnels": [{"public_url": "http://ab12.ngrok-free.app", "config": {"addr": "http://localhost:8865"}},

@@ -43,6 +43,7 @@ function Password({ has, root }: { has: boolean; root: boolean }) {
 function Reach({ has }: { has: boolean }) {
   const { data, error } = useQuery({ queryKey: ['reach'], queryFn: () => ok(client.GET('/api/access/reach')), staleTime: 0, refetchInterval: 5000 });  // a tunnel started meanwhile shows
   const { data: build } = useBuild();
+  const { data: ts } = useQuery({ queryKey: ['tailscale'], queryFn: () => ok(client.GET('/api/access/tailscale')), refetchInterval: 4000 });
   const prefs = usePrefs();
   const busy = !!build?.running && build.task === 'remote';
   // the menu shows the new choice at once, with a spinner until it is applied (the page's server restarts with it);
@@ -59,7 +60,7 @@ function Reach({ has }: { has: boolean }) {
   const guestOn = !!pref('access.guest.on')?.value;
   return <>
     <FormSection title="Where from" labelWidth={200}>
-      <FormRow label="Reach" hint={busy ? 'Applying...' : error ? errorText(error) : undefined}>
+      <FormRow label="Reach" hint={busy ? 'Applying...' : error ? errorText(error) : ts && ts.state !== 'off' && ts.state !== 'unavailable' ? 'Tailscale devices: always' : undefined}>
         <Dropdown w={220} value={data?.level || 'local'} onChange={set} data={LEVELS} disabled={!data} busy={busy} aria-label="Reach" /></FormRow>
       {data?.level !== 'local' && data?.address && <FormRow label="On your network"><Code>{data.address}</Code></FormRow>}
       {data?.level === 'everywhere' && <FormRow label="From outside">
