@@ -54,6 +54,7 @@ class Engine:
     short: str | None = None      # the models of the last job that ran out of memory on it (no card had more room)
     probe_at: float = 0.0         # while not answering: when it is asked again, beside the queue (probe)
     probing: bool = False
+    looking: bool = False         # look_later: being asked on a thread of its own
 
     @property
     def aside(self) -> bool:
@@ -137,10 +138,11 @@ def service(index: int) -> str:
     return "engine" if index == 0 else f"engine-{index + 1}"
 
 
-def name(eng: Engine, index: int) -> str:
+def name(eng: Engine, index: int, ask: bool = True) -> str:
     """The card's name as people see it: what the engine itself says its device is, with its number ("Arc Pro B70
-    (2)"). Asked once, when the engine first answers; until then, and for an engine that names no device: "Card 2"."""
-    if not eng.label and not eng.silent_since:
+    (2)"). Asked once, when the engine first answers; until then, and for an engine that names no device: "Card 2".
+    ask=False: the name known, the engine not asked (a request: look_later asks it)."""
+    if ask and not eng.label and not eng.silent_since:
         try:
             devices = (eng.client.get("/system_stats", cache_s=3600) or {}).get("devices") or []
             said = str(devices[0].get("name") or "") if devices else ""
@@ -183,6 +185,24 @@ def look(eng: Engine, fresh: bool = False) -> None:
     eng.room = eng.free + held if eng.free is not None else None
     if not loaded:
         eng.models = frozenset()
+
+
+def look_later(eng: Engine, index: int) -> None:
+    """look and name, on a thread of its own: for a request that shows the cards as they are known and must not wait
+    on an engine. What the engine says is there for the next request."""
+    if eng.looking or eng.silent_since:
+        return
+    eng.looking = True
+
+    def run() -> None:
+        try:
+            look(eng)
+            name(eng, index)
+        except Exception:  # noqa: BLE001 - not answering: the queue's worker notices and says so
+            pass
+        finally:
+            eng.looking = False
+    threading.Thread(target=run, daemon=True, name=f"look-{eng.id}").start()
 
 
 def short_of_memory(error: str | None) -> bool:

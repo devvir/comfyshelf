@@ -12,21 +12,21 @@ router = APIRouter(dependencies=[may.root])
 
 @router.get("/api/engines", response_model=list[S.CardEngine])
 def get_engines():
-    """Each engine: running a job, idle, set aside after failures of its own, or not answering."""
+    """Each engine: running a job, idle, set aside after failures of its own, or not answering. Its memory as last
+    known: the engines are asked again beside the request, for the next one (the page asks every few seconds)."""
     all_ = engines.machine
     if all_ is None:
         return []
     c = db.connect()
     runs, off = jobqueue.running_jobs(c), engines.stopped(c)
     if len(all_) > 1:
-        for e in all_:
-            if not e.silent_since:
-                engines.look(e)  # as the cards are now (asked at most once a second each)
+        for i, e in enumerate(all_):
+            engines.look_later(e, i)
     out = []
     for i, e in enumerate(all_):
         job = next((r["id"] for r in runs if all_.of(r) is e), None)
         state = "stopped" if e.id in off else "aside" if e.aside else "silent" if e.silent_since else "running" if job else "idle"
-        out.append({"id": e.id, "label": engines.name(e, i) if len(all_) > 1 else e.label or e.id, "state": state, "job": job, "why": e.why if e.aside else None,
+        out.append({"id": e.id, "label": engines.name(e, i, ask=False) if len(all_) > 1 else e.label or e.id, "state": state, "job": job, "why": e.why if e.aside else None,
                     "again": e.aside_until if e.aside else None, "models": sorted(e.models or ()), "free": e.free, "total": e.total})
     return out
 

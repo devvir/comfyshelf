@@ -1288,3 +1288,19 @@ def test_a_job_the_engine_refuses_loses_what_it_was_given(env):
     c.commit()
     jobqueue._finish(c, a, jobqueue.JOB.FAILED, "a node is missing")
     assert storage.image_values(c, "stars", 0, placeholders.sha_of(a)) is None
+
+
+def test_the_cards_list_does_not_wait_on_a_slow_engine(two, monkeypatch):
+    """The cards' list answers with what is known; the engines are asked beside it, for the next time."""
+    from app.routes import engines as route
+    c, fcs, all_ = two
+    monkeypatch.setattr(engines, "machine", all_)
+    slow = all_.all[1]
+    monkeypatch.setattr(slow.client, "_req", lambda *a, **k: (time.sleep(0.5), {"card": {"free": 7, "total": 9}, "loaded": []})[1])
+    t0 = time.time()
+    first = route.get_engines()
+    assert time.time() - t0 < 0.3 and first[1]["free"] is None
+    deadline = time.time() + 3
+    while slow.looking and time.time() < deadline:
+        time.sleep(0.05)
+    assert route.get_engines()[1]["free"] == 7
