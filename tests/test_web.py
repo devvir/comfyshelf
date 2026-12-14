@@ -2653,3 +2653,14 @@ def test_rows_in_a_custom_order():
         want = [ids[-1]]
         again = list(dict.fromkeys(x["row_id"] for x in get(sort="custom", custom=",".join(want + ["ffffffff"]))["items"]))
         assert again[:1] == want and again[1:] == [i for i in ids if i not in want]  # an id no row has changes nothing
+
+
+def test_the_preview_says_what_a_running_node_is_doing():
+    """The preview's pill names the stage: standard nodes by what they do, any other by its title."""
+    from app import live
+    g = {"1": {"class_type": "VAEDecode"}, "2": {"class_type": "KSamplerAdvanced"}, "3": {"class_type": "CheckpointLoaderSimple"},
+         "4": {"class_type": "LoraLoaderModelOnly"}, "5": {"class_type": "CLIPTextEncodeSDXL"}, "6": {"class_type": "VAEEncodeTiled"},
+         "7": {"class_type": "SaveImage"}, "8": {"class_type": "SomePackNode", "_meta": {"title": "Remove background"}}}
+    assert [live._stage(g, k) for k in "12345678"] == ["VAE decode", "Sampling", "Loading model", "Loading LoRA", "Encoding prompt",
+                                                    "VAE encode", "Saving", "Remove background"]
+    assert live._stage(g, None) is None and live._stage(g, "99") is None

@@ -14,6 +14,7 @@ class LiveProgress(Out):
     prompt_id: str
     node: str | None
     node_title: str | None = None
+    stage: str | None = None   # what the node is doing, in a word or two (VAE decode, Sampling...), else its title
     value: int
     max: int
     elapsed: float

@@ -49,6 +49,8 @@ export function LivePreview() {
   const own = useFrame(runs.length > 1 ? st?.running_id : null);
   const url = runs.length > 1 ? own : latest;
   const steps = pr && pr.max ? `${pr.value}/${pr.max}` : '';
+  // the box closed: what the engine is doing now, so a glance tells where the job is (Sampling 4/20, VAE decode...)
+  const doing = t?.running && pr ? [pr.stage ?? pr.node_title, steps].filter(Boolean).join(' ') : t?.running ? 'Running' : '';
   let line = '';
   if (t?.running && pr) line = [pr.node_title, steps, speed(pr.sec_per_step ?? undefined), pr.left != null ? `${clockDur(pr.left)} left` : ''].filter(Boolean).join(' · ');
   else if (t?.running) line = `Running ${clockDur(t.elapsed)}${t.ours ? '' : ' · queued in ComfyUI'}`;
@@ -61,7 +63,7 @@ export function LivePreview() {
   useEffect(() => { addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, []);
   if (!open) return (
     <button className={s.pill} data-busy={q > 0 || undefined} onClick={openPreview} title="Show the live preview">
-      ▴ Preview {steps && <span>· {steps}</span>} {q > 0 && <span>· {q} queued</span>}
+      ▴ Preview {doing && <span>· {doing}</span>} {q > 0 && <span>· {q} queued</span>}
     </button>
   );
   return (

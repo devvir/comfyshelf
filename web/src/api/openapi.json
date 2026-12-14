@@ -6575,6 +6575,17 @@
       ],
       "title": "Sec Per Step"
      },
+     "stage": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stage"
+     },
      "value": {
       "title": "Value",
       "type": "integer"

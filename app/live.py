@@ -3,6 +3,8 @@ preview image: from the websocket (every task's, with ComfyShelf's engine; again
 elsewhere fall back to ComfyUI-bleh's last preview, when it has one)."""
 from __future__ import annotations
 
+import re
+
 import hashlib
 import time
 
@@ -55,6 +57,23 @@ def summary(c, graph: dict) -> dict:
     return named(parse(graph), *names(c))
 
 
+# what a node of a standard kind is doing, in a word or two, by its class (the first that matches): the preview's pill
+# says it while the box is closed. Any other node: its title.
+STAGES = [(re.compile(p), name) for p, name in (
+    (r"^VAEDecode", "VAE decode"), (r"^VAEEncode", "VAE encode"), (r"Lora", "Loading LoRA"),
+    (r"^(CheckpointLoader|UNETLoader|unCLIPCheckpointLoader|ImageOnlyCheckpointLoader|DiffusersLoader)", "Loading model"),
+    (r"^(CLIPLoader|DualCLIPLoader|TripleCLIPLoader|QuadrupleCLIPLoader)", "Loading text encoder"), (r"^VAELoader", "Loading VAE"),
+    (r"TextEncode", "Encoding prompt"), (r"Sampler|^SamplerCustom", "Sampling"), (r"Detailer", "Detailing"), (r"ControlNet", "ControlNet"),
+    (r"Upscale", "Upscaling"), (r"^LoadImage", "Loading image"), (r"^(SaveImage|PreviewImage|Save)", "Saving"))]
+
+
+def _stage(graph: dict, node: str | None) -> str | None:
+    """What a running node is doing, in a word or two (STAGES), else its title."""
+    n = graph.get(node or "") if node else None
+    kind = n.get("class_type", "") if isinstance(n, dict) else ""
+    return next((name for p, name in STAGES if p.search(kind)), None) or _node_title(graph, node)
+
+
 def _node_title(graph: dict, node: str | None) -> str | None:
     n = graph.get(node or "") if node else None
     return ((n.get("_meta") or {}).get("title") or n.get("class_type")) if isinstance(n, dict) else None
@@ -96,6 +115,7 @@ def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None, wh
     lt = snap["task"] if snap["task"] and snap["task"]["prompt_id"] == running_id else None
     if lt:
         lt["node_title"] = _node_title(t["graph"], lt["node"])
+        lt["stage"] = _stage(t["graph"], lt["node"])
     task = {"prompt_id": last, "running": last == running_id, "ours": is_ours(c, last),
             "elapsed": lt["elapsed"] if lt else now - t["since"], **named(t["summary"], *names(c))}
     return {"task": task, "live": {"connected": snap["connected"], "progress": lt}}

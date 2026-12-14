@@ -302,6 +302,11 @@ test('a waiting job\'s side panel follows it when it starts: it stays open, on t
     await request.put('/api/queue/paused', { data: { paused: false } });  // it starts: its card is now the image being made
     await expect(panel.getByText('Generating')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('[data-i][data-making][data-current]')).toHaveCount(1);
+    // the preview closed: its pill says what the engine is doing
+    await page.keyboard.press('Escape');
+    const pv = page.getByLabel('Live preview'), pill = page.getByTitle('Show the live preview');
+    if (await pv.isVisible()) { await pv.locator('header').click(); await page.keyboard.press('Escape'); }
+    await expect(pill).toContainText(/Sampling \d+\/\d+/, { timeout: 15_000 });
   } finally {
     await request.post('/api/queue/cancel', { data: { ids: [...r.prompt_ids, ...await all()] } });
     await request.post('/api/test/engine?paused=false&seconds=0.2');

@@ -4835,6 +4835,8 @@ export interface components {
             prompt_id: string;
             /** Sec Per Step */
             sec_per_step: number | null;
+            /** Stage */
+            stage?: string | null;
             /** Value */
             value: number;
         };
