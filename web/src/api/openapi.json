@@ -1024,6 +1024,20 @@
       "title": "Loras",
       "type": "array"
      },
+     "made_size": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Made Size"
+     },
      "making": {
       "anyOf": [
        {
@@ -4956,6 +4970,20 @@
        }
       ],
       "title": "Made At"
+     },
+     "made_size": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Made Size"
      },
      "making": {
       "anyOf": [

@@ -31,7 +31,9 @@ def job_of(sha: str | None) -> str | None:
 def _insert(c: sqlite3.Connection, row) -> int:
     from . import comfymeta, db, live, workflow
     from .attributes import creation
-    graph = json.loads(row["graph"])
+    from . import made
+    ran = json.loads(row["graph"])
+    graph = made.of_extra(row["extra"] if "extra" in row.keys() else None) or ran  # an enhance job: described as its image will be (made.py)
     try:
         meta = comfymeta.parse_graph(graph)
     except Exception:  # noqa: BLE001 - a workflow we don't understand: shown without its settings
@@ -41,7 +43,7 @@ def _insert(c: sqlite3.Connection, row) -> int:
     vals = db.meta_values(meta)
     vals.update(sha256=sha, size=0, mtime_ns=0, path=f"job:{row['id']}", missing=QUEUED, width=int(w) if w.isdigit() else None,
                 height=int(hgt) if hgt.isdigit() else None, made_at=row["created_at"] or now, first_seen=now, last_seen=now, parse_error=None,
-                graph_json=row["graph"], gen_sig=row["sig"] or workflow.signature(graph), profile=row["profile"])
+                graph_json=json.dumps(graph), gen_sig=row["sig"] or workflow.signature(graph), profile=row["profile"])
     cur = c.execute(f"INSERT INTO images({','.join(vals)}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
     db.remember_prompt(c, meta, row["profile"])
     creation.computed(c, sha, vals.get("prompt_hash"), row["profile"], {**vals, "meta": meta})

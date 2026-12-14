@@ -420,3 +420,77 @@ def test_signatures_of_a_list_of_seeds_are_each_graphs_own_signature(tmp_path):
         assert len(set(got)) == len(seeds)
         seen += 1
     assert seen >= 10
+
+
+def test_an_enhanced_image_is_described_by_the_workflow_that_makes_it_in_one_go(env, tmp_path):
+    """made.py: an image generated from text, then enhanced with another seed and enlarged. The job that made the
+    file starts from the upload; the file also carries the workflow that makes it from nothing, and that workflow
+    describes it: the original's prompt, model, seed, steps, sampler and size. An enhance of an enhance goes on."""
+    from PIL import Image, PngImagePlugin
+
+    from app import arrival, comfymeta, enhance, made
+    from app.anatomy import Anatomy
+    src = graph()
+    m0 = comfymeta.parse_graph(src)
+    opts = {"seed": 2, "steps": {"textures": {"upscaler": None, "scale": 1.5}}}
+    ran = enhance.build(src, "textures", "shelf-a.png", (832, 1216), opts)
+    whole = enhance.build(src, "textures", None, (832, 1216), opts)
+    assert made.from_text(src) and not made.from_text(ran) and made.from_text(whole)  # the job loads a picture; the whole workflow loads none
+    kinds = [n["class_type"] for n in whole.values()]
+    loaded = lambda g: {n["inputs"].get("image") for n in g.values() if n["class_type"] == "LoadImage"}  # noqa: E731
+    assert "shelf-a.png" in loaded(ran) and loaded(whole) == loaded(src)  # no upload in it: only the pictures that guided the generation
+    assert kinds.count("KSampler") == 2 and "EmptyLatentImage" in kinds and kinds.count("SaveImage") == 1
+    a = Anatomy(whole)
+    assert a.warnings == [] and whole[a.sampler]["inputs"]["seed"] == m0["seed"]  # two samplers, one after the other: the first describes it
+    pass_ = next(n["inputs"] for k, n in whole.items() if n["class_type"] == "KSampler" and k != a.sampler)
+    assert pass_["seed"] == 2 and pass_["denoise"] == 0.35  # the pass is all there, with its own seed
+    m1, mr = comfymeta.parse_graph(whole), comfymeta.parse_graph(ran)
+    same = ("prompt_hash", "model", "seed", "steps", "cfg", "sampler", "scheduler", "denoise")
+    assert {k: m1[k] for k in same} == {k: m0[k] for k in same} and m1["loras"] == m0["loras"]
+    assert mr["seed"] == 2 and mr["denoise"] == 0.35  # what the job alone would have said: the pass's
+    # the file: ComfyUI writes the job it ran; ComfyShelf's text carries the whole workflow, kept beside its labels
+    ex = made.in_extra(whole)
+    assert made.of_extra(json.dumps(ex)) == whole and made.of_extra(None) is None and made.of_extra("{}") is None
+    info = PngImagePlugin.PngInfo()
+    info.add_text("prompt", json.dumps(ran))
+    info.add_text("comfyshelf", json.dumps({"made": whole, "labels": {"9": {"collection": "kept"}}}))
+    Image.new("RGB", (1248, 1824)).save(tmp_path / "enhanced.png", pnginfo=info)
+    meta, graph_json, w, h, err, sig = arrival.parse_file(tmp_path / "enhanced.png")
+    assert err is None and (w, h) == (1248, 1824) and json.loads(graph_json) == whole and sig == workflow.signature(whole)
+    assert {k: meta[k] for k in same} == {k: m0[k] for k in same} and (meta["gen_w"], meta["gen_h"]) == (896, 1152)  # as its original, its size too (the generation's own)
+    # enhanced again, from what it is described by: the workflow grows by a pass, and still begins with the generation
+    spec = {"FaceDetailer": {"name": "FaceDetailer", "input": {"required": __import__("tests.fake_comfy", fromlist=["FACE_DETAILER"]).FACE_DETAILER}}}
+    again = enhance.build(whole, "face", None, (1248, 1824), {"steps": {"face": {"detector": "bbox/face_yolov8m.pt"}}}, spec)
+    kinds = [n["class_type"] for n in again.values()]
+    assert kinds.count("KSampler") == 2 and kinds.count("FaceDetailer") == 1 and loaded(again) == loaded(src)
+    assert Anatomy(again).warnings == [] and comfymeta.parse_graph(again)["seed"] == m0["seed"]
+    fd = next(n["inputs"] for n in again.values() if n["class_type"] == "FaceDetailer")
+    assert fd["seed"] == m0["seed"]  # a pass with no seed given takes the picture's own: the generation's
+    # a file without the text, or one whose job began from a picture that is not a generation's: its own job, as before
+    plain = PngImagePlugin.PngInfo()
+    plain.add_text("prompt", json.dumps(ran))
+    Image.new("RGB", (1248, 1824)).save(tmp_path / "old.png", pnginfo=plain)
+    meta, graph_json, *_ = arrival.parse_file(tmp_path / "old.png")
+    assert meta["seed"] == 2 and json.loads(graph_json) == ran and "gen_w" not in meta
+    s = Anatomy(src).sampler  # the same workflow starting from a photo: no generation to go back to
+    img2img = {**src, "90": {"class_type": "LoadImage", "inputs": {"image": "photo.png"}}, "91": {"class_type": "VAEEncode", "inputs": {"pixels": ["90", 0], "vae": ["1", 2]}},
+               s: {**src[s], "inputs": {**src[s]["inputs"], "latent_image": ["91", 0]}}}
+    assert not made.from_text(img2img)
+    # samplers side by side (not one feeding the other) are still said to be several
+    side = {**src, "77": {**src[Anatomy(src).sampler], "inputs": {**src[Anatomy(src).sampler]["inputs"], "seed": 9}}}
+    assert Anatomy(side).warnings
+
+
+def test_a_job_keeps_what_it_carries_for_its_file_beside_the_labels(env):
+    """jobqueue._handed: the whole workflow an enhance job carries (made.py) goes to the engine with the labels of the
+    moment, neither replacing the other."""
+    from app import made
+    root, fc, client = env
+    c = db.connect()
+    whole = graph()
+    pid = jobqueue.add(c, graph(), extra=made.in_extra(whole))
+    row = dict(c.execute("SELECT * FROM queue WHERE id = ?", (pid,)).fetchone())
+    ours = jobqueue._handed(c, row)["extra_pnginfo"]["comfyshelf"]
+    assert ours["made"] == whole
+    plain = jobqueue.add(c, graph())
+    assert "comfyshelf" not in (jobqueue._handed(c, dict(c.execute("SELECT * FROM queue WHERE id = ?", (plain,)).fetchone())).get("extra_pnginfo") or {})

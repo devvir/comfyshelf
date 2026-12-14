@@ -86,7 +86,9 @@ MODULE = Module("core_generation", "Generation", builtin=True, required=True, at
     Attribute("seed", "Seed", "number", G, show=Show(sidebar=110, panel=True, axis=True, card=True, sort=70, sort_group="Sampling"),
               hooks=col("seed", int, limit=6, order="n DESC, last DESC", ranges="seeds")),
     Attribute("dims", "Dimensions", "text", G, show=Show(panel=True, axis=True, sort=20),
-              hooks=replace(col("dims", limit=10, order="n DESC, last DESC", watch=("width", "height"),
-                                value="CASE WHEN I.width IS NULL OR I.height IS NULL THEN NULL ELSE I.width || 'x' || I.height END"),
-                            axis=lambda a: "coalesce(width, 0) || 'x' || coalesce(height, 0)", key=lambda a, f, desc: "width * height * 65536 + width")),  # by pixels, then width: each size together
+              # the size the picture was generated at: an image a later pass enlarged is described as its original (made.py)
+              hooks=replace(col("dims", limit=10, order="n DESC, last DESC", watch=("width", "height", "gen_w", "gen_h"),
+                                value="CASE WHEN I.width IS NULL OR I.height IS NULL THEN NULL ELSE coalesce(I.gen_w, I.width) || 'x' || coalesce(I.gen_h, I.height) END"),
+                            axis=lambda a: "coalesce(gen_w, width, 0) || 'x' || coalesce(gen_h, height, 0)",
+                            key=lambda a, f, desc: "coalesce(gen_w, width) * coalesce(gen_h, height) * 65536 + coalesce(gen_w, width)")),  # by pixels, then width: each size together
 ))

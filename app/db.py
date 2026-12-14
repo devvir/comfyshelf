@@ -36,7 +36,9 @@ CREATE TABLE IF NOT EXISTS images (
   graph_json  TEXT,               -- the full API graph, for the detail view
   gen_sig     TEXT,               -- signature of the graph (workflow.signature), to skip duplicate jobs
   family      TEXT,               -- model family of the workflow (anatomy.FAMILIES): sdxl, flux, chroma...
-  profile     INTEGER NOT NULL DEFAULT 0  -- whose space it is in (profiles.id; 0: root's own)
+  profile     INTEGER NOT NULL DEFAULT 0, -- whose space it is in (profiles.id; 0: root's own)
+  gen_w       INTEGER,            -- the size it was generated at, where a later pass enlarged it (made.py); NULL: the file's
+  gen_h       INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_images_sha ON images(sha256);
 CREATE INDEX IF NOT EXISTS ix_images_profile ON images(profile, missing, made_at);
@@ -486,7 +488,7 @@ def connect() -> sqlite3.Connection:
 
 
 META_COLS = ("family", "model", "model_file", "seed", "steps", "cfg", "sampler", "scheduler", "denoise",
-             "positive", "positive_g", "positive_l", "negative", "prompt_hash")
+             "positive", "positive_g", "positive_l", "negative", "prompt_hash", "gen_w", "gen_h")
 
 
 def meta_values(meta: dict | None) -> dict:

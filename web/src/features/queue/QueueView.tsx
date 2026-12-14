@@ -147,7 +147,7 @@ export function QueueView() {
   const { data: engine } = useStatus();
   // which jobs run is what the status says (what the cards and the live preview go by): the list is read again the
   // moment that changes, and a running row is shown while the status says that job runs (an engine that does not answer: as listed)
-  const runningIds = (engine?.running_ids ?? []).join();
+  const runningIds = (engine?.running_ids ?? (engine?.running_id ? [engine.running_id] : [])).join();
   useEffect(() => { void refresh.queue(); }, [runningIds]);
   const running = (d?.running ?? []).filter(j => engine?.ok === false || runningIds.split(',').includes(j.id));
   // the room the running jobs take is kept once taken: a job that ends does not pull the list up under the pointer

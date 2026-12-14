@@ -22,7 +22,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from . import comfy, comfymeta, db, engine_files, jobqueue, jobvalues, pipeline, prefs, workflow, users
+from . import comfy, comfymeta, db, engine_files, jobqueue, jobvalues, made, pipeline, prefs, workflow, users
 from .generate import MAX_JOBS, GenError, _taken
 from .graph import Graph, check as check_graph
 from .states import IMG
@@ -85,9 +85,11 @@ def _prefix(graph: dict) -> str:
                  if n.get("class_type") == "SaveImage" and isinstance(n.get("inputs", {}).get("filename_prefix"), str)), "ComfyUI")
 
 
-def build(src: dict, kind: str | list[str], image: str, size: tuple[int, int], opts: dict, nodes: dict | None = None) -> dict:
+def build(src: dict, kind: str | list[str], image: str | None, size: tuple[int, int], opts: dict, nodes: dict | None = None) -> dict:
     """The enhance job: the image's workflow (its loaders, LoRAs, encoders), then the steps (pipeline.py) from
     the uploaded image. kind: a menu entry, or the steps in order. image: its name in ComfyUI's input folder;
+    None: the steps start from the picture the image's own workflow makes, which gives the workflow that makes the
+    enhanced image in one go (made.py: what the file is described by; the job itself starts from the upload);
     size: its width and height. opts: seed (None: the image's), model (a checkpoint for the pass, with loras:
     [{name, strength}] and sampling: {sampler_name, scheduler, steps, cfg}; none: the image's own model and
     sampling), steps: {step: {denoise, add (words added to the prompt), face: detector; textures: scale,
@@ -105,7 +107,9 @@ def build(src: dict, kind: str | list[str], image: str, size: tuple[int, int], o
         p = pipeline.other_model(g, src, p, opts["model"], opts.get("loras") or [], {**OTHER_MODEL, **set_}, size)
     elif set_:
         p = replace(p, sampling={**p.sampling, **set_})
-    img = pipeline.load_image(g, image)
+    img = pipeline.load_image(g, image) if image is not None else made.source(g)
+    if img is None:
+        raise GenError("The image's workflow saves no picture.")
     which = opts.get("profile") or "manual"
     for step in order:
         o = {**defaults(step, which), **{k: v for k, v in ((opts.get("steps") or {}).get(step) or {}).items() if v is not None}}
@@ -195,7 +199,10 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             if not path.exists():
                 raise GenError("The image file was not found. Rescan the library.")
             name = f"shelf-{r['sha256'][:16]}{path.suffix.lower() or '.png'}"  # one upload per image, whatever is done with it
-            graph = build(json.loads(r["graph_json"]), order, name, (r["width"], r["height"]), opts, nodes)
+            src = json.loads(r["graph_json"])
+            graph = build(src, order, name, (r["width"], r["height"]), opts, nodes)
+            # an image that began as a generation from text: the workflow that makes the result in one go (made.py)
+            whole = build(src, order, None, (r["width"], r["height"]), opts, nodes) if made.from_text(src) else None
             problems = check_graph(graph, client.node)
             if problems:
                 raise GenError("; ".join(problems[:3]))
@@ -204,7 +211,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             reasons[str(e)] += 1
             out["items"].append({"id": iid, "status": "failed", "reason": str(e), "prompt_id": None})
             continue
-        sig = workflow.signature(graph)
+        sig = workflow.signature(whole or graph)  # the image's own, as it will be described (made.py)
         done, queued = _taken(c, [sig])
         if sig in done or sig in queued or sig in seen:
             st = "exists" if sig in done else "queued"
@@ -212,13 +219,13 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
             out["items"].append({"id": iid, "status": st, "reason": "done already" if st == "exists" else "queued already", "prompt_id": None})
             continue
         seen.add(sig)
-        jobs.append((r, path, name, graph))
+        jobs.append((r, path, name, graph, whole))
     out["reasons"] = [f"{n} × {why}" if n > 1 else why for why, n in reasons.most_common(4)]
     front = bool(req.get("front"))
     batch = uuid.uuid4().hex
     sent: dict[int, str] = {}
     # each job sent to the front goes ahead of the previous ones: send in reverse to keep the order
-    for r, path, name, graph in (reversed(jobs) if front else jobs):
+    for r, path, name, graph, whole in (reversed(jobs) if front else jobs):
         try:
             uploaded = client.upload_image(path, name)
             engine_files.record(c, "input", [uploaded], users.profile_id())
@@ -233,8 +240,8 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         from .attributes import creation
         from .attributes.modules import core_post
         given = {**creation.to_prompt(c, graph, creation.of_image(c, r["id"], users.profile_id()), users.profile_id(), fill=True), core_post.ID: how_enhanced}
-        sub = (workflow.signature(graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id())
-        pid = jobqueue.add(c, graph, front=front, also=lambda pid, sub=sub: c.execute(
+        sub = (workflow.signature(whole or graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id())
+        pid = jobqueue.add(c, graph, extra=made.in_extra(whole), front=front, also=lambda pid, sub=sub: c.execute(
             "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub)))
         jobvalues.give(c, pid, users.profile_id(), given)
         sent[r["id"]] = pid

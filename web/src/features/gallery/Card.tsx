@@ -8,6 +8,7 @@ import { useSession } from '../../store/session';
 import { useIsRunning } from '../../api/queries';
 import { useFrame } from '../preview/frames';
 import { AliasText, Icon } from '../../ui';
+import { sizeMade } from '../../lib/compare';
 import s from './Card.module.css';
 
 /** Where the image is: its own collection when it has one (marked, as in the side panel), else its prompt's name. */
@@ -40,7 +41,7 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
   const shown = useOnCards(), on = (id: string) => (',' + shown + ',').includes(',' + id + ','), strength = on('lora_strength');
   const loras = on('lora') || strength ? it.loras.map(l => `${l.alias || l.name}${strength && l.strength != null ? ' ' + num(l.strength) : ''}`).join('+') : '';
   const head = [on('model') && (it.model_alias || it.model), loras].filter(Boolean).join(' | ');
-  const line = [on('steps') && `S=${num(it.steps)}`, on('seed') && `Z=${num(it.seed)}`, on('cfg') && `CFG=${num(it.cfg)}`, on('dims') && it.width && it.height && `${it.width}×${it.height}`].filter(Boolean).join(' ');
+  const line = [on('steps') && `S=${num(it.steps)}`, on('seed') && `Z=${num(it.seed)}`, on('cfg') && `CFG=${num(it.cfg)}`, on('dims') && sizeMade(it)].filter(Boolean).join(' ');
   const how = [on('sampler') && it.sampler, on('scheduler') && it.scheduler].filter(Boolean).join(' | ');
   const extra = onCards().filter(a => it.attrs?.[a.id]).map(a => `${a.label}: ${textOf(a, it.attrs![a.id].value)}`).join(' · ');
   return (

@@ -16,6 +16,10 @@ const custom = (a: string) => !AXES.some(([v]) => v === a);
 
 /** The fields to compare, group and stack by: those above, then the attributes people give that are axes (Settings),
  *  each where the user shows it. */
+/** The size a picture was generated at ("832×1216"): an image a later pass enlarged is described as its original; null: not known. */
+export const sizeMade = (it: { width?: number | null; height?: number | null; made_size?: number[] | null }): string | null =>
+  it.made_size ? `${it.made_size[0]}×${it.made_size[1]}` : it.width && it.height ? `${it.width}×${it.height}` : null;
+
 export function axes(): [string, string][] {
   const all = attrs(), on = (id: string) => all.find(a => a.id === id)?.show.axis ?? true;
   return [...AXES.filter(([v]) => on(v)), ...all.filter(a => a.show.axis && a.settable && custom(a.id)).map(a => [a.id, a.label] as [string, string])];
@@ -40,7 +44,7 @@ export function fieldValue(it: Card, a: string): string {
   if (a === 'model') return it.model_alias || it.model || 'NA';
   if (a === 'lora') return it.loras.map(l => l.alias || l.name).join(' + ') || 'no LoRA';
   if (a === 'lora_strength') return it.loras.map(l => `${l.alias || l.name} ${l.strength == null ? '?' : num(l.strength)}`).join(' + ') || 'no LoRA';
-  if (a === 'dims') return it.width && it.height ? `${it.width}×${it.height}` : 'NA';
+  if (a === 'dims') return sizeMade(it) ?? 'NA';
   return num((it as unknown as Record<string, unknown>)[a]);
 }
 

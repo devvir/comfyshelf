@@ -42,8 +42,14 @@ class Anatomy:
             or sorted((k for k, n in self.nodes.items() if n["class_type"] in DETAILERS), key=lambda x: (len(x), x))
         if not ks:
             raise ParseError("no sampler (KSampler or SamplerCustom) in the graph")
-        self.warnings = [f"{len(ks)} samplers found, used node {ks[0]}"] if len(ks) > 1 else []
-        self.sampler = ks[0]
+        # an image generated, then enhanced (made.py): the later samplers start from the first one's decoded picture.
+        # The sampler with nothing decoded before it makes the picture, and is the one that describes it. Samplers
+        # that share a latent (a schedule split in two) or stand side by side: the first by number, and said so
+        decoded = lambda k: any(self.nodes[b]["class_type"].startswith("VAEDecode") for b in self._behind(k) if b in self.nodes)  # noqa: E731
+        first = [k for k in ks if not decoded(k)] if len(ks) > 1 else ks
+        first = first or ks
+        self.warnings = [f"{len(first)} samplers found, used node {first[0]}"] if len(first) > 1 else []
+        self.sampler = first[0]
         self.slots: dict[str, Slot] = {}
         self.model_link = self.positive_link = self.negative_link = None
         node = self.nodes[self.sampler]
@@ -247,6 +253,16 @@ class Anatomy:
             w, h = self.latent_size() or (0, 0)
             return "sdxl" if w * h >= 0.6 * 1024 * 1024 else "sd15" if w * h else "sdxl"
         return model_family or "other"
+
+    def _behind(self, nid: str) -> set[str]:
+        """Every node a node's inputs come from, however far back."""
+        seen, todo = set(), [nid]
+        while todo:
+            for v in (self.nodes.get(todo.pop(), {}).get("inputs") or {}).values():
+                if _is_link(v) and str(v[0]) not in seen:
+                    seen.add(str(v[0]))
+                    todo.append(str(v[0]))
+        return seen
 
     @property
     def plain(self) -> bool:

@@ -226,7 +226,7 @@ def _legacy(path):
     import re
     import sqlite3
     sql = db.SCHEMA.replace(" AUTOINCREMENT", "")
-    sql = re.sub(r"(graph_json  TEXT),(.*\n)  gen_sig .*\n  family .*\n  profile .*\n", r"\1\2", sql)
+    sql = re.sub(r"(graph_json  TEXT),(.*\n)  gen_sig .*\n  family .*\n  profile .*\n  gen_w .*\n  gen_h .*\n", r"\1\2", sql)
     sql = re.sub(r"(error       TEXT),\n  profile .*\n  user .*\n  engine .*\n  pin .*\n  skips .*\n  why .*\n  retried .*\n", r"\1\n", sql)  # the queue before spaces and engines
     sql = sql[:sql.index("CREATE TABLE IF NOT EXISTS users (")]  # no users or spaces yet
     sql = re.sub(r"(error      TEXT),\n  kind .*\n  batch .*\n  labels .*\n  profile .*\n", r"\1\n", sql)

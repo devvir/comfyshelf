@@ -3071,6 +3071,8 @@ export interface components {
             id: number;
             /** Loras */
             loras: components["schemas"]["Lora"][];
+            /** Made Size */
+            made_size?: number[] | null;
             /** Making */
             making?: string | null;
             /** Model */
@@ -4294,6 +4296,8 @@ export interface components {
             loras: components["schemas"]["Lora"][];
             /** Made At */
             made_at: number | null;
+            /** Made Size */
+            made_size?: number[] | null;
             /** Making */
             making?: string | null;
             /** Match */

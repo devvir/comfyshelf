@@ -323,9 +323,12 @@ def _handed(c, row) -> dict:
     from .attributes import creation
     ex = json.loads(row["extra"] or "{}")
     said = creation.in_file(c, row)
-    info = {k: v for k, v in (ex.get("extra_pnginfo") or {}).items() if k != "comfyshelf"}
+    info = dict(ex.get("extra_pnginfo") or {})
+    ours = {k: v for k, v in (info.pop("comfyshelf", None) or {}).items() if k != "labels"}  # what the job carries of ours (made.py), kept
     if said:
-        info["comfyshelf"] = {"labels": said}
+        ours["labels"] = said
+    if ours:
+        info["comfyshelf"] = ours
     if info:
         ex["extra_pnginfo"] = info
     else:

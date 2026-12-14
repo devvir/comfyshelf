@@ -53,7 +53,7 @@ const statusQuery = {
 };
 export const useStatus = () => useQuery(statusQuery);
 /** Whether this job is running now, as the status says (a card or a row asks; it is drawn again only when the answer changes). */
-export const useIsRunning = (job: string | null | undefined) => useQuery({ ...statusQuery, select: d => !!job && (d.running_ids ?? []).includes(job) }).data ?? false;
+export const useIsRunning = (job: string | null | undefined) => useQuery({ ...statusQuery, select: d => !!job && (d.running_ids ?? (d.running_id ? [d.running_id] : [])).includes(job) }).data ?? false;  // (a server from before several engines names one job)
 export const useJobs = () => useQuery({
   queryKey: [K.jobs], queryFn: () => ok(client.GET('/api/jobs')), refetchInterval: q => q.state.data?.running ? 700 : 3000, staleTime: 0,
 });

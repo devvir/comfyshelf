@@ -427,6 +427,18 @@ in **Enhanced**: `face`, `people`, `everything`, and with upscaling `face-upscal
 sidebar appears once an image has a value. Use it to compare the results of one way of enhancing. New task opened
 from an enhanced image does not carry the value.
 
+**An enhanced image is described as its original is.** When the original was generated from a prompt, the enhanced
+image shows the original's prompt, model, LoRAs, seed, steps, CFG, sampler and size. The enhancement's own seed and
+settings do not replace them. So the two images sit in the same row and column of the gallery and the Matrix, and
+differ only in **Enhanced**. Stack by **Enhanced** to fold an original and its enhanced versions into one card.
+
+The file carries the whole workflow: the generation, followed by each enhancement. **Full graph** in the side panel
+shows it, and **Open in canvas** opens it. Run as it is, it makes the enhanced image again from nothing. The file's
+real size, after any upscaling, is under **File** in the side panel.
+
+This applies to images that began as a generation from a prompt. An image that began from another picture, or one
+enhanced before this was added, is described by its own enhancement as before.
+
 ### Automatic enhancement
 
 Tools > **Auto enhance** enhances the best new images without being asked. Each new image is judged once it has

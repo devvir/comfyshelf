@@ -10,7 +10,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from . import comfymeta, db, events, placeholders, workflow
+from . import comfymeta, db, events, made, placeholders, workflow
 from .attributes import creation
 from .states import IMG
 
@@ -24,12 +24,32 @@ def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | N
     if graph is None:
         return None, None, w, h, "no ComfyUI metadata", None
     sig = workflow.signature(graph)
+    whole = _made(path) if not made.from_text(graph) else None
+    if whole:  # generated, then enhanced: described by the workflow that makes it in one go (made.py), signature included
+        try:
+            meta = comfymeta.parse_graph(whole)
+            gw, gh = made.size(whole) or (None, None)
+            if (gw, gh) != (w, h):
+                meta["gen_w"], meta["gen_h"] = gw, gh
+            return meta, json.dumps(whole), w, h, None, workflow.signature(whole)
+        except Exception:  # noqa: BLE001 - not a workflow we can read: the file's own job describes it, as before
+            pass
     try:
         return comfymeta.parse_graph(graph), json.dumps(graph), w, h, None, sig
     except comfymeta.ParseError as e:
         return None, json.dumps(graph), w, h, str(e), sig
     except Exception as e:  # odd graphs should never stop a scan
         return None, json.dumps(graph), w, h, f"parser error: {e!r}", sig
+
+
+def _made(path) -> dict | None:
+    """The workflow a file says makes it in one go (made.py), when it carries one."""
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            return made.of_text(im.info.get("comfyshelf"))
+    except (OSError, ValueError, TypeError):
+        return None
 
 
 def sent_with(path) -> dict | None:

@@ -507,7 +507,16 @@ def _enhance(c, fc, it):
         time.sleep(0.05)
     c.post("/api/jobs/watch"); _wait(c)  # what the jobs made, indexed and filed (the app's own watch says nothing)
     made = c.get("/api/images", params={"prompt": [it["prompt_hash"]], "sort": "new"}).json()["items"]
-    assert any(c.get(f"/api/images/{x['id']}").json().get("denoise") == 0.3 for x in made)  # the result files under the same prompt
+    # the result files under the same prompt, and is described as its original is (made.py): the same seed, steps and
+    # sampler, though its job was a light pass with its own. What was done to it is its Enhanced value
+    faces = [x for x in made if (x["attrs"].get("enhanced") or {}).get("value") == "face"]
+    assert faces, [x["attrs"].get("enhanced") for x in made]
+    for x in faces:
+        d = c.get(f"/api/images/{x['id']}").json()
+        assert (x["seed"], x["steps"], x["cfg"], x["sampler"]) == (it["seed"], it["steps"], it["cfg"], it["sampler"]) and d.get("denoise") != 0.3
+        whole = c.get(f"/api/images/{x['id']}/graph").json()
+        kinds = [n["class_type"] for n in whole.values()]
+        assert "FaceDetailer" in kinds and "EmptyLatentImage" in kinds and kinds.count("KSampler") == 1  # the workflow that makes it in one go
 
 
 def _idle(c):
@@ -2193,7 +2202,8 @@ def test_dimensions_and_lora_strength_narrow_the_gallery():
         items = c.get("/api/images", params={"limit": 200, "meta": "with"}).json()["items"]
         dims = {}
         for i in items:
-            dims.setdefault(f"{i['width']}x{i['height']}", []).append(i)
+            w, h = i["made_size"] or (i["width"], i["height"])  # the size it was generated at (an enhanced image: its original's)
+            dims.setdefault(f"{w}x{h}", []).append(i)
         f = c.get("/api/facets").json()["values"]["dims"]
         assert {str(o["value"]): o["count"] for o in f["items"]} == {k: len(v) for k, v in dims.items()} and f["total"] == len(dims)
         size, those = max(dims.items(), key=lambda kv: len(kv[1]))
@@ -2211,7 +2221,8 @@ def test_dimensions_and_lora_strength_narrow_the_gallery():
         assert ids(lstr=f"{s:g}", dims=[size]) == with_s & {i["id"] for i in those}
         assert c.get("/api/images", params={"lstr": "strong"}).status_code == 400
         # by dimensions: fewer pixels first, and at the same number of pixels by width, so each size is one run
-        by = [(i["width"] * i["height"], i["width"]) for i in c.get("/api/images", params={"limit": 200, "meta": "with", "sort": "dims", "desc": False}).json()["items"]]
+        size = lambda i: i["made_size"] or (i["width"], i["height"])  # noqa: E731
+        by = [(size(i)[0] * size(i)[1], size(i)[0]) for i in c.get("/api/images", params={"limit": 200, "meta": "with", "sort": "dims", "desc": False}).json()["items"]]
         assert by == sorted(by)
         a = {x["id"]: x for x in c.get("/api/attributes").json()["attributes"]}
         assert a["dims"]["filter"] and a["lora_strength"]["filter"] and a["lora_strength"]["params"][0]["name"] == "lstr"
@@ -2265,7 +2276,7 @@ def test_the_gallery_sorts_by_any_attribute_that_can_in_both_directions():
         assert made == [i["id"] for i in page(sort="new")] == [i["id"] for i in page(sort="made", desc=True)]
         assert [i["id"] for i in page(sort="old")] == [i["id"] for i in page(sort="made", desc=False)]
         for key, value in (("seed", lambda i: i["seed"]), ("steps", lambda i: i["steps"]), ("cfg", lambda i: i["cfg"]),
-                           ("dims", lambda i: i["width"] * i["height"]), ("sampler", lambda i: natkey(i["sampler"])),
+                           ("dims", lambda i: (i["made_size"] or (i["width"], i["height"]))[0] * (i["made_size"] or (i["width"], i["height"]))[1]), ("sampler", lambda i: natkey(i["sampler"])),
                            ("prompt", lambda i: natkey(text[i["id"]]))):
             for desc in (False, True):
                 got = [value(i) for i in page(sort=key, desc=desc)]

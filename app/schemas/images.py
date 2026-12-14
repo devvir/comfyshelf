@@ -34,6 +34,7 @@ class Card(Out):
     file: str
     path: str
     width: int | None
+    made_size: list[int] | None = None  # the size it was generated at, where a later pass enlarged it (made.py); None: the file's
     height: int | None
     model: str | None
     model_alias: str | None
