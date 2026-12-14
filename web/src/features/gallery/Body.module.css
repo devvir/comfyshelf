@@ -8,13 +8,28 @@
   background: var(--mantine-color-body); font: 600 12px var(--cs-mono); color: var(--cs-acc);
 }
 .matrix td { vertical-align: top; padding: 0; }
-.matrix th.r { position: sticky; left: -16px; vertical-align: top; padding-top: 16px; min-width: 180px; white-space: nowrap; }  /* each part of its name on a line: as wide as the longest */
+.matrix th.r { position: sticky; left: 0; vertical-align: top; padding-top: 16px; min-width: 180px; white-space: nowrap; }  /* each part of its name on a line: as wide as the longest; kept at the left edge while the table scrolls sideways */
+.matrix th.corner { left: 0; z-index: 2; }
+/* scrolled sideways (useFolded): the names give way to a strip at the left edge, the first part of each written
+   upwards, the whole name on hover. The column keeps its width: the images pass under where the names were. */
+.strip { display: none; }
+.matrix[data-folded] th.r, .matrix[data-folded] th.corner { background: transparent !important; backdrop-filter: none; pointer-events: none; }
+.matrix[data-folded] th.r > .rname, .matrix[data-folded] th.corner > span { visibility: hidden; }
+.matrix[data-folded] .strip { position: absolute; inset: 0 auto 0 0; width: var(--strip, 26px); display: flex; align-items: flex-start; justify-content: center; pointer-events: auto;
+  border-right: 1px solid #2c3340; box-shadow: 4px 0 10px rgba(0, 0, 0, .35); }
+/* at the top of its row, and kept in view while a tall row scrolls past (under the column names); each field a line,
+   read upwards, the first at the left */
+.strip > span { position: sticky; top: calc(var(--toolbar-h, 0px) + 40px); writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden; max-height: 60vh; padding: 10px 0; }
+.strip > span > span { display: block; line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
 .rname { display: flex; gap: 4px; align-items: flex-start; }
 .lines { display: inline-flex; flex-direction: column; gap: 1px; }
 .matrix[data-phone] .lines > span, .group .lines > span { white-space: normal; overflow-wrap: anywhere; }
 /* one row per value: a line, and every other row a shade lighter, so each starts clearly */
 .matrix tbody tr > * { border-top: 1px solid #232832; }
-.matrix tbody tr:nth-child(odd) > td, .matrix tbody tr:nth-child(odd) > th.r { background: #12161c; }
+.matrix tbody tr:nth-child(odd) > td { background: #12161c; }
+/* the row names over the images that scroll under them: a little see-through, blurred, rather than a hard edge */
+.matrix th.r, .matrix[data-folded] .strip { background: color-mix(in srgb, var(--mantine-color-body) 74%, transparent); backdrop-filter: blur(8px); }
+.matrix tbody tr:nth-child(odd) > th.r, .matrix[data-folded] tbody tr:nth-child(odd) .strip { background: color-mix(in srgb, #12161c 74%, transparent); }
 /* A cell far from the screen is not laid out or painted (a table of a thousand images scrolls like a short one). The
  * cell keeps the padding, so a card's selection ring is inside what is painted; its glow where the browser allows. */
 .cell {

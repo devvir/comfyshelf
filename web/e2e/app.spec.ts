@@ -1859,3 +1859,25 @@ test('the Matrix sorted Custom: rows and columns dragged into place, kept when a
   await expect.poll(rowNames).toEqual(rows1);
   await pickSort('Generated');
 });
+
+test('the Matrix scrolled sideways: row names stay in view, then fold to a strip with each field, whole on hover', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('comfyshelf'))!; const s = JSON.parse(localStorage[k]); Object.assign(s.state, { x: ['prompt', 'model'], y: ['steps'], axes: {}, mode: 'compare', thumb: 300, focus: { gallery: '', compare: '' } }); localStorage[k] = JSON.stringify(s); });
+  await page.reload();
+  const table = page.locator('[data-gallery] table'), view = page.locator('[data-scroll]').first(), name = table.locator('tbody th').first();
+  await expect(table.locator('[data-i]').first()).toBeVisible();
+  expect(await name.locator('[class*=rname]').evaluate(el => (el as HTMLElement).innerText)).toMatch(/^#[0-9a-f]{8}\n\S/);  // the hash, then the model on a line of its own
+  const edge = async () => (await view.boundingBox())!.x;
+  await view.evaluate(el => { el.scrollLeft = 60; });
+  await expect(table).not.toHaveAttribute('data-folded', /./);
+  expect(Math.round((await name.boundingBox())!.x)).toBe(Math.round(await edge()));  // pinned at the edge, whole
+  await view.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await expect(table).toHaveAttribute('data-folded', /./);  // the first column of images reached the strip: folded
+  const strip = name.locator('[class*=strip] > span');
+  await expect(strip.locator('span')).toHaveText([/^#[0-9a-f]{8}$/, /\S/]);  // each field a line: the prompt by its hash, the model
+  await strip.hover();
+  await expect(page.getByRole('tooltip')).toContainText(/#[0-9a-f]{8}/);
+  await view.evaluate(el => { el.scrollLeft = 0; });
+  await expect(table).not.toHaveAttribute('data-folded', /./);  // back: the names again
+  await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('comfyshelf'))!; const s = JSON.parse(localStorage[k]); Object.assign(s.state, { x: ['model'], y: ['seed'], mode: 'gallery', thumb: 200 }); localStorage[k] = JSON.stringify(s); });
+});

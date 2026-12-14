@@ -46,7 +46,10 @@ use the arrow keys. In the Matrix the columns have grips too, dragged left or ri
   sort and then Custom again brings it back.
 - Custom keeps up to 1,200 rows in order.
 
-**Row names.** Each part of a row's name is on a line of its own: the prompt, the model, and each LoRA.
+**Row names.** Each part of a row's name is on a line of its own: the prompt's hash, its name, the model, and each
+LoRA. In the Matrix the names stay at the left edge while the table scrolls sideways, and the images pass under
+them. Once the first column of images reaches the left edge, the names fold to a narrow strip: one line per row field,
+written upwards. Point at the strip to see the whole name. Scrolling back unfolds them.
 
 A page holds whole rows, never part of one. Rows are added until the page has at least 10 rows and at least 200
 images. Both numbers are your own settings, under Settings > Gallery > Pages.

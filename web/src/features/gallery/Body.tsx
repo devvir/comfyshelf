@@ -1,13 +1,13 @@
 // The gallery's images: a grid, groups by a field, or the compare table (X values as rows, Y as columns). With Z
 // fields picked, variations of one picture stack into one card (Stack.tsx). Sorted Custom, the rows (and the
 // table's columns) are put in order by dragging their names; the order is kept on this device, per arrangement.
-import { Fragment, memo, useMemo, useRef } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Card as CardT } from '../../api/types';
-import { axisLabel, bucket, cellKey, distinct, fieldValue, valueOf } from '../../lib/compare';
+import { EXACT_PROMPT, axisLabel, bucket, cellKey, distinct, fieldValue, valueOf } from '../../lib/compare';
 import { layersOf, stacks } from '../../lib/stack';
 import { useSession } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
-import { SortHandle, useFlip, usePhone, useSortable } from '../../ui';
+import { SortHandle, Tip, useFlip, usePhone, useSortable } from '../../ui';
 import { Card } from './Card';
 import { Stack } from './Stack';
 import { CUSTOM, MAX_PLACED, useGalleryPage } from './useGallery';
@@ -45,9 +45,45 @@ function Grid({ items, index, within }: { items: CardT[]; index: Index; within?:
 
 /** A row's name: each field on a line of its own, and each LoRA too. There is room across, beside a row of images,
  * and none to waste on wrapping. */
+const nameLines = (it: CardT, a: string | string[]) => (Array.isArray(a) ? a : [a]).flatMap(f => {
+  if ((f === 'lora' || f === 'lora_strength') && it.loras.length) return fieldValue(it, f).split(' + ');
+  if (f === 'prompt' || f === EXACT_PROMPT) {  // the hash, then the prompt's name (and how many like it) under it
+    const g = f === 'prompt' ? it.prompt_group : null, hash = g ? g.hash : it.prompt_hash, alias = g ? g.alias : it.prompt_alias;
+    return hash ? [`#${hash.slice(0, 8)}`, ...(alias ? [alias] : []), ...(g ? [`+${g.prompts - 1} similar`] : [])] : ['no prompt'];
+  }
+  return [fieldValue(it, f)];
+});
+
 function RowName({ it, a }: { it: CardT; a: string | string[] }) {
-  const lines = (Array.isArray(a) ? a : [a]).flatMap(f => (f === 'lora' || f === 'lora_strength') && it.loras.length ? fieldValue(it, f).split(' + ') : [fieldValue(it, f)]);
-  return <span className={s.lines}>{lines.map((l, i) => <span key={i}>{l}</span>)}</span>;
+  return <span className={s.lines}>{nameLines(it, a).map((l, i) => <span key={i}>{l}</span>)}</span>;
+}
+
+/** A row's fields, one line each, as the folded strip shows them: a prompt by its hash, LoRAs together. */
+const shortParts = (it: CardT, a: string | string[]) => [a].flat().map(f => f === 'prompt' || f === EXACT_PROMPT ? nameLines(it, f)[0] : fieldValue(it, f));
+
+/** px: the row names folded to a strip, a line for each of its fields (three at most) */
+const narrow = (fields: number) => 10 + 16 * fields;
+
+/** Scrolled sideways far enough that the first column of images reaches the folded strip: the row names fold to it,
+ *  and unfold when scrolled back. Nothing is laid out again: the column keeps its width, and only what covers the
+ *  images changes. */
+function useFolded(table: React.RefObject<HTMLTableElement | null>, on: boolean, width: number) {
+  const [folded, setFolded] = useState(false);
+  useEffect(() => {
+    const t = table.current, view = t?.closest<HTMLElement>('[data-scroll]') ?? t?.parentElement;
+    if (!t || !view || !on) { setFolded(false); return; }
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      const first = t.querySelector<HTMLElement>('tbody td');
+      if (first) setFolded(first.getBoundingClientRect().left - view.getBoundingClientRect().left <= width);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(look); };
+    view.addEventListener('scroll', onScroll, { passive: true });
+    look();
+    return () => { view.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
+  }, [table, on, width]);
+  return folded;
 }
 
 const sorted = (u: { sort: string; like: unknown }) => u.sort === CUSTOM && !u.like;
@@ -104,12 +140,14 @@ function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string
   useFlip(box);  // a row that changes place (a new image puts it first) slides there
   const cells = (r: string) => C.map(c =>
     <td key={c}><div className={s.cell}><Cards items={by.get(r + '\u0000' + c) || EMPTY} index={index} except={except} within={within} /></div></td>);
-  return <table ref={box} className={s.matrix} data-phone={phone || undefined}>
-    <thead><tr>{!phone && <th>{axisLabel(x)} \ {axisLabel(y)}</th>}{C.map(c => <th key={c} {...(custom ? colOrder.row(c) : {})}>
+  const folded = useFolded(box, !phone, narrow(x.length));
+  return <table ref={box} className={s.matrix} data-phone={phone || undefined} data-folded={folded || undefined} style={{ '--strip': narrow(x.length) + 'px' } as React.CSSProperties}>
+    <thead><tr>{!phone && <th className={s.corner}><span>{axisLabel(x)} \ {axisLabel(y)}</span></th>}{C.map(c => <th key={c} {...(custom ? colOrder.row(c) : {})}>
       {custom && <SortHandle {...colOrder.handle(c, `Move ${c}`)} />}{c}</th>)}</tr></thead>
     <tbody>{R.map(r => phone
       ? <Fragment key={r}><tr {...rowProps(r, s.named)} data-flip={r + '\u0000name'}><th colSpan={C.length}><span>{grip(r)}<RowName it={first.get(r)!} a={x} /></span></th></tr><tr {...rowProps(r)} data-flip={r}>{cells(r)}</tr></Fragment>
-      : <tr key={r} {...rowProps(r)} data-flip={r}><th className={s.r}><div className={s.rname}>{grip(r)}<RowName it={first.get(r)!} a={x} /></div></th>{cells(r)}</tr>)}</tbody>
+      : <tr key={r} {...rowProps(r)} data-flip={r}><th className={s.r}><div className={s.rname}>{grip(r)}<RowName it={first.get(r)!} a={x} /></div>
+          <Tip label={<RowName it={first.get(r)!} a={x} />}><span className={s.strip} aria-hidden={!folded}><span>{shortParts(first.get(r)!, x).map((l, i) => <span key={i}>{l}</span>)}</span></span></Tip></th>{cells(r)}</tr>)}</tbody>
   </table>;
 }
 
