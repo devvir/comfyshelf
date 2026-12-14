@@ -33,12 +33,13 @@ def _insert(c: sqlite3.Connection, row) -> int:
     from .attributes import creation
     from . import made
     ran = json.loads(row["graph"])
-    graph = made.of_extra(row["extra"] if "extra" in row.keys() else None) or ran  # an enhance job: described as its image will be (made.py)
+    said = made.read_extra(row["extra"] if "extra" in row.keys() else None)  # an enhance job: described as its image will be (made.py)
+    graph = said[0] if said else ran
     try:
         meta = comfymeta.parse_graph(graph)
     except Exception:  # noqa: BLE001 - a workflow we don't understand: shown without its settings
         meta = None
-    w, _, hgt = (live._latent_size(graph) or "").partition("×")
+    w, _, hgt = (f"{said[1][0]}×{said[1][1]}" if said and said[1] else live._latent_size(graph) or "").partition("×")
     sha, now = sha_of(row["id"]), time.time()
     vals = db.meta_values(meta)
     vals.update(sha256=sha, size=0, mtime_ns=0, path=f"job:{row['id']}", missing=QUEUED, width=int(w) if w.isdigit() else None,

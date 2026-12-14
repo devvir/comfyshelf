@@ -24,11 +24,12 @@ def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | N
     if graph is None:
         return None, None, w, h, "no ComfyUI metadata", None
     sig = workflow.signature(graph)
-    whole = _made(path) if not made.from_text(graph) else None
-    if whole:  # generated, then enhanced: described by the workflow that makes it in one go (made.py), signature included
+    said = _made(path) if not made.from_text(graph) else None
+    if said:  # generated, then enhanced: described by the workflow that makes it in one go (made.py), signature included
+        whole, began = said
         try:
             meta = comfymeta.parse_graph(whole)
-            gw, gh = made.size(whole) or (None, None)
+            gw, gh = began or (None, None)
             if (gw, gh) != (w, h):
                 meta["gen_w"], meta["gen_h"] = gw, gh
             return meta, json.dumps(whole), w, h, None, workflow.signature(whole)
@@ -42,12 +43,12 @@ def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | N
         return None, json.dumps(graph), w, h, f"parser error: {e!r}", sig
 
 
-def _made(path) -> dict | None:
-    """The workflow a file says makes it in one go (made.py), when it carries one."""
+def _made(path):
+    """(the workflow a file says makes it in one go, the size it began at) (made.py), when it carries one."""
     from PIL import Image
     try:
         with Image.open(path) as im:
-            return made.of_text(im.info.get("comfyshelf"))
+            return made.read_text(im.info.get("comfyshelf"))
     except (OSError, ValueError, TypeError):
         return None
 

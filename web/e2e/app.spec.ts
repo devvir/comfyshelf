@@ -1575,3 +1575,28 @@ test('Queue in New task: working looks unlike nothing to do, and once queued it 
   const q = await (await request.get('/api/queue')).json();
   await request.post('/api/queue/cancel', { data: { ids: q.ids } });
 });
+
+test('an enhanced image is described as its original, and stacks with it by Enhanced', async ({ page, request }) => {
+  test.setTimeout(60_000);
+  const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+  await request.put('/api/queue/paused', { data: { paused: false } });
+  await request.post('/api/test/engine?paused=false&seconds=0.2');
+  const sent = await (await request.post('/api/enhance', { data: { image_ids: [it.id], kind: 'textures', seed: it.seed + 1 } })).json();  // another seed for the pass
+  expect(sent.sent).toBe(1);
+  const same = async () => ((await (await request.get('/api/images', { params: { limit: 200, meta: 'with', prompt: [it.prompt_hash] } })).json()).items as
+    { id: number; seed: number; steps: number; cfg: number; sampler: string; attrs: Record<string, { value: unknown }> }[]).filter(x => x.attrs.enhanced?.value === 'textures');
+  await expect.poll(async () => (await same()).length, { timeout: 30_000 }).toBe(1);
+  const made = (await same())[0];
+  expect([made.seed, made.steps, made.cfg, made.sampler]).toEqual([it.seed, it.steps, it.cfg, it.sampler]);  // the original's, not the pass's
+  // Stack by Enhanced: the original and its enhanced version fold into one card
+  await page.goto('/#tab=gallery');
+  await page.getByRole('button', { name: 'none ▾' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Enhanced' }).click();
+  await page.keyboard.press('Escape');
+  await page.mouse.move(2, 2);
+  const stack = page.locator('button[title="2 variations: none, textures"], button[title="2 variations: textures, none"]');
+  await expect(stack).toHaveCount(1);
+  await stack.click();
+  const panel = page.locator('[data-stack-panel]');
+  await expect(panel.locator('[data-i]')).toHaveCount(2);
+});

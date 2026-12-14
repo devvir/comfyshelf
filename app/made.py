@@ -50,32 +50,48 @@ def from_text(graph: dict) -> bool:
     return not any(_LOADS.search(str(a.nodes[k].get("class_type", ""))) for k in before if k in a.nodes) and source(a.g) is not None
 
 
-def in_extra(made: dict | None) -> dict:
-    """A job's extra data carrying the workflow its file is described by (jobqueue.add's extra)."""
-    return {"extra_pnginfo": {"comfyshelf": {KEY: made}}} if made else {}
+SIZE = "made_size"
+
+
+def in_extra(made: dict | None, size: tuple[int, int] | None = None) -> dict:
+    """A job's extra data carrying the workflow its file is described by (jobqueue.add's extra), and the size of the
+    picture it began as (the original's own: a later pass may enlarge the file)."""
+    return {"extra_pnginfo": {"comfyshelf": {KEY: made, **({SIZE: list(size)} if size and all(size) else {})}}} if made else {}
+
+
+def _read(ours) -> tuple[dict, tuple[int, int] | None] | None:
+    if not isinstance(ours, dict) or not isinstance(ours.get(KEY), dict) or not ours[KEY]:
+        return None
+    s = ours.get(SIZE)
+    ok = isinstance(s, list) and len(s) == 2 and all(isinstance(x, int) and x > 0 for x in s)
+    return ours[KEY], (s[0], s[1]) if ok else size(ours[KEY])
 
 
 def of_extra(extra: str | dict | None) -> dict | None:
     """The workflow a job's file will be described by, from the job's extra data; None: its own."""
+    got = read_extra(extra)
+    return got[0] if got else None
+
+
+def read_extra(extra: str | dict | None) -> tuple[dict, tuple[int, int] | None] | None:
+    """(the workflow, the size the picture began at), from a job's extra data; None: the job describes its file."""
     try:
         ex = json.loads(extra) if isinstance(extra, str) else (extra or {})
-        got = ((ex.get("extra_pnginfo") or {}).get("comfyshelf") or {}).get(KEY)
+        return _read((ex.get("extra_pnginfo") or {}).get("comfyshelf"))
     except (ValueError, AttributeError):
         return None
-    return got if isinstance(got, dict) and got else None
 
 
-def of_text(comfyshelf_text: str | None) -> dict | None:
+def read_text(comfyshelf_text: str | None) -> tuple[dict, tuple[int, int] | None] | None:
     """The same, from a file's "comfyshelf" text."""
     try:
-        got = (json.loads(comfyshelf_text or "null") or {}).get(KEY)
+        return _read(json.loads(comfyshelf_text or "null"))
     except (ValueError, AttributeError):
         return None
-    return got if isinstance(got, dict) and got else None
 
 
 def size(graph: dict) -> tuple[int, int] | None:
-    """The size the picture was generated at (its empty latent's), which a later pass may have enlarged."""
+    """The size a workflow generates at (its empty latent's): what a file made before sizes were kept goes by."""
     for n in graph.values():
         i = n.get("inputs", {}) if isinstance(n, dict) else {}
         if "Latent" in str(n.get("class_type", "")) and isinstance(i.get("width"), int) and isinstance(i.get("height"), int):

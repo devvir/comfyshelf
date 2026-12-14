@@ -241,7 +241,8 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
         from .attributes.modules import core_post
         given = {**creation.to_prompt(c, graph, creation.of_image(c, r["id"], users.profile_id()), users.profile_id(), fill=True), core_post.ID: how_enhanced}
         sub = (workflow.signature(whole or graph), r["id"], seed, time.time(), "auto" if which == "auto" else "enhance", batch, users.profile_id())
-        pid = jobqueue.add(c, graph, extra=made.in_extra(whole), front=front, also=lambda pid, sub=sub: c.execute(
+        began = (r["gen_w"] or r["width"], r["gen_h"] or r["height"])  # the size of the picture it began as: its original's
+        pid = jobqueue.add(c, graph, extra=made.in_extra(whole, began), front=front, also=lambda pid, sub=sub: c.execute(
             "INSERT INTO submissions(prompt_id, gen_sig, source_id, seed, created, kind, batch, profile) VALUES (?,?,?,?,?,?,?,?)", (pid, *sub)))
         jobvalues.give(c, pid, users.profile_id(), given)
         sent[r["id"]] = pid

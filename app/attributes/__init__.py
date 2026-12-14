@@ -106,7 +106,7 @@ class Attribute:
         d = asdict(self)
         d.pop("hooks")
         return {**d, "key": self.key, "filter": self.hooks.where is not None, "picks": self.hooks.picks, "values": self.hooks.facet is not None,
-                "settable": self.hooks.set is not None, "sorts": self.hooks.key is not None and self.show.sort is not None,
+                "settable": self.hooks.set is not None, "valued": self.hooks.read is not None, "sorts": self.hooks.key is not None and self.show.sort is not None,
                 "params": [{"name": p.name, "default": p.default, "narrows": p.narrows} for p in self.hooks.params]}
 
 

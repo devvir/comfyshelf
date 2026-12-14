@@ -449,15 +449,16 @@ def test_an_enhanced_image_is_described_by_the_workflow_that_makes_it_in_one_go(
     assert {k: m1[k] for k in same} == {k: m0[k] for k in same} and m1["loras"] == m0["loras"]
     assert mr["seed"] == 2 and mr["denoise"] == 0.35  # what the job alone would have said: the pass's
     # the file: ComfyUI writes the job it ran; ComfyShelf's text carries the whole workflow, kept beside its labels
-    ex = made.in_extra(whole)
+    ex = made.in_extra(whole, (832, 1216))
     assert made.of_extra(json.dumps(ex)) == whole and made.of_extra(None) is None and made.of_extra("{}") is None
+    assert made.read_extra(ex)[1] == (832, 1216) and made.read_extra(made.in_extra(whole))[1] == (896, 1152)  # the size kept, else the workflow's latent
     info = PngImagePlugin.PngInfo()
     info.add_text("prompt", json.dumps(ran))
-    info.add_text("comfyshelf", json.dumps({"made": whole, "labels": {"9": {"collection": "kept"}}}))
+    info.add_text("comfyshelf", json.dumps({**ex["extra_pnginfo"]["comfyshelf"], "labels": {"9": {"collection": "kept"}}}))
     Image.new("RGB", (1248, 1824)).save(tmp_path / "enhanced.png", pnginfo=info)
     meta, graph_json, w, h, err, sig = arrival.parse_file(tmp_path / "enhanced.png")
     assert err is None and (w, h) == (1248, 1824) and json.loads(graph_json) == whole and sig == workflow.signature(whole)
-    assert {k: meta[k] for k in same} == {k: m0[k] for k in same} and (meta["gen_w"], meta["gen_h"]) == (896, 1152)  # as its original, its size too (the generation's own)
+    assert {k: meta[k] for k in same} == {k: m0[k] for k in same} and (meta["gen_w"], meta["gen_h"]) == (832, 1216)  # as its original, its size too (the original picture's own)
     # enhanced again, from what it is described by: the workflow grows by a pass, and still begins with the generation
     spec = {"FaceDetailer": {"name": "FaceDetailer", "input": {"required": __import__("tests.fake_comfy", fromlist=["FACE_DETAILER"]).FACE_DETAILER}}}
     again = enhance.build(whole, "face", None, (1248, 1824), {"steps": {"face": {"detector": "bbox/face_yolov8m.pt"}}}, spec)

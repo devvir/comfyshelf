@@ -14,15 +14,15 @@ type Attr = components['schemas']['Attribute'];
 const attrs = () => queryClient.getQueryData<{ attributes: Attr[] }>(['attributes'])?.attributes ?? [];
 const custom = (a: string) => !AXES.some(([v]) => v === a);
 
-/** The fields to compare, group and stack by: those above, then the attributes people give that are axes (Settings),
- *  each where the user shows it. */
 /** The size a picture was generated at ("832×1216"): an image a later pass enlarged is described as its original; null: not known. */
 export const sizeMade = (it: { width?: number | null; height?: number | null; made_size?: number[] | null }): string | null =>
   it.made_size ? `${it.made_size[0]}×${it.made_size[1]}` : it.width && it.height ? `${it.width}×${it.height}` : null;
 
+/** The fields to compare, group and stack by: those above, then the attributes whose value a card carries (those
+ *  people give, and those the app gives: Enhanced) that are axes (Settings), each where the user shows it. */
 export function axes(): [string, string][] {
   const all = attrs(), on = (id: string) => all.find(a => a.id === id)?.show.axis ?? true;
-  return [...AXES.filter(([v]) => on(v)), ...all.filter(a => a.show.axis && a.settable && custom(a.id)).map(a => [a.id, a.label] as [string, string])];
+  return [...AXES.filter(([v]) => on(v)), ...all.filter(a => a.show.axis && (a.settable || a.valued) && custom(a.id)).map(a => [a.id, a.label] as [string, string])];
 }
 
 const fieldLabel = (a: string) => (axes().find(([v]) => v === a) || AXES.find(([v]) => v === a) || [a, attrs().find(x => x.id === a)?.label ?? a])[1];

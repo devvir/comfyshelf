@@ -2814,6 +2814,11 @@ export interface components {
             sorts?: boolean;
             /** Type */
             type: string;
+            /**
+             * Valued
+             * @default false
+             */
+            valued?: boolean;
             /** Values */
             values: boolean;
         };

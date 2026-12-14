@@ -225,6 +225,11 @@
       "title": "Type",
       "type": "string"
      },
+     "valued": {
+      "default": false,
+      "title": "Valued",
+      "type": "boolean"
+     },
      "values": {
       "title": "Values",
       "type": "boolean"
