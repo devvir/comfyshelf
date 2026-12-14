@@ -230,15 +230,15 @@ jobs:
           grep -qi '^content-type: text/event-stream' /tmp/events.txt && ! grep -qi '^content-encoding: gzip' /tmp/events.txt
       - name: The Manager adds a node pack, the builder rebuilds the engine with it
         run: |
-          web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288
+          web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288 key="X-Shelf-Token: $(sed -n 's/^SHELF_TOKEN=//p' .env)"
           curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert d['pending']['known'] and not d['pending']['added'], d; assert all(p['loaded'] for p in d['packs']), d"
           curl -sf -X POST $web/api/manager/packs -H 'content-type: application/json' -d '{"url": "https://github.com/evanspearman/ComfyMath"}'
           curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert d['pending']['added'] == ['https://github.com/evanspearman/ComfyMath'], d"
           curl -sf -X POST $web/api/manager/apply
           for i in $(seq 300); do curl -sf $web/api/manager/build > /tmp/build.json && grep -q '"running":false' /tmp/build.json && break; sleep 3; done
           python3 -c "import json; d = json.load(open('/tmp/build.json')); print('\n'.join(d['log'][-30:])); assert d['ok'], d['step']"
-          for i in $(seq 120); do curl -sf $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt && break; sleep 2; done
-          curl -sf $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt
+          for i in $(seq 120); do curl -sf -H "$key" $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt && break; sleep 2; done
+          curl -sf -H "$key" $engine/object_info/CM_BoolToInt | grep -q CM_BoolToInt
           curl -sf $web/api/manager/engine | python3 -c "import json, sys; d = json.load(sys.stdin); assert not d['pending']['added'] and all(p['loaded'] for p in d['packs']), d"
       - name: The Manager's Import brings in a ComfyUI install (the builder runs ./shelf import here)
         run: |
@@ -260,13 +260,13 @@ jobs:
           python3 -c "import json; d = json.load(open('/tmp/e.json')); assert d['pending']['added'] == ['https://github.com/someone/Some-Pack'], d['pending']"
       - name: The engine stopped and started from the page (the builder does it)
         run: |
-          web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288
+          web=http://127.0.0.1:8865 engine=http://127.0.0.1:8288 key="X-Shelf-Token: $(sed -n 's/^SHELF_TOKEN=//p' .env)"
           wait() { for i in $(seq 60); do curl -sf $web/api/manager/build > /tmp/b.json && grep -q '"running":false' /tmp/b.json && break; sleep 2; done; grep -q '"ok":true' /tmp/b.json; }
           curl -sf -X POST $web/api/manager/engine/stop && wait
-          ! curl -sf --max-time 5 $engine/system_stats
+          ! curl -sf -H "$key" --max-time 5 $engine/system_stats
           curl -sf -X POST $web/api/manager/engine/start && wait
-          for i in $(seq 60); do curl -sf $engine/system_stats > /dev/null && break; sleep 2; done
-          curl -sf $engine/system_stats > /dev/null
+          for i in $(seq 60); do curl -sf -H "$key" $engine/system_stats > /dev/null && break; sleep 2; done
+          curl -sf -H "$key" $engine/system_stats > /dev/null
       - name: The page's reach set from the page, and back (root needs a password first; the builder sets WEB_HOST and restarts the page)
         run: |
           web=http://127.0.0.1:8865 ip=$(hostname -I | awk '{print $1}') jar=/tmp/jar

@@ -1,6 +1,6 @@
 // The jobs ComfyUI's own page makes from workflow files: each file loaded into the page the engine serves, then
 // app.graphToPrompt(), as pressing Queue does. For checking app/canvas.py against the page (tools/conformance.py).
-//   node scripts/page-jobs.mjs http://127.0.0.1:8288 <folder of workflow files> <out.json>
+//   node scripts/page-jobs.mjs "http://127.0.0.1:8288/?shelf_token=<the key>" <folder of workflow files> <out.json>  (./shelf comfyui prints the address)
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { chromium } from '@playwright/test';
