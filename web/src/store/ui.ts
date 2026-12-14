@@ -117,8 +117,15 @@ export function setAxes(x: string[], y: string[], z = ui().z) {
 }
 
 /** The sidebar's filters as query parameters (not the focused prompt). */
+/** The any/all switches' names in the address, each with the filter it reads (an attribute an image has several of:
+ *  features/attributes/api.ts fills this in when the attributes load). */
+export const matchModes = new Map<string, string>();
+
+/** The filters as query parameters. An any/all switch is left out while its filter has fewer than two values picked:
+ *  it changes nothing then, so turning it does not read the gallery again. */
 export function filterQuery(s: Pick<UiState, 'f' | 'q' | 'p'>) {
-  return { ...s.f, ...s.p, q: s.q };
+  const p = Object.fromEntries(Object.entries(s.p).filter(([k]) => !matchModes.has(k) || (s.f[matchModes.get(k)!]?.length ?? 0) > 1));
+  return { ...s.f, ...p, q: s.q };
 }
 
 /** What the gallery lists, as query parameters: its filters, the focused prompt and its order. While "Similar" is

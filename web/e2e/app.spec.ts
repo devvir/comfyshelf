@@ -167,6 +167,12 @@ test('a filter of something an image has several of matches any or all of the pi
   await expect(lora.getByRole('group', { name: 'Match' })).toBeVisible();
   await expect(side.locator('section').filter({ has: page.getByLabel('Search steps') }).getByRole('group', { name: 'Match' })).toHaveCount(0);  // one value per image: no switch
   await expect(lora.getByRole('button', { name: 'Any of them' })).toHaveAttribute('aria-pressed', 'true');  // the default
+  let asked = 0;
+  page.on('request', r => { if (/\/api\/(images|facets|prompt-nav)\b/.test(r.url())) asked++; });
+  await lora.getByRole('button', { name: 'All of them' }).click();  // nothing picked: all or any shows the same, nothing is read again
+  await lora.getByRole('button', { name: 'Any of them' }).click();
+  await page.waitForTimeout(600);
+  expect(asked).toBe(0);
   const items = (await (await request.get('/api/images', { params: { limit: 1000, meta: 'with' } })).json()).items as { loras: { name: string }[] }[];
   const name = items.find(x => x.loras.length)!.loras[0].name;
   const search = page.getByLabel('Search lora');

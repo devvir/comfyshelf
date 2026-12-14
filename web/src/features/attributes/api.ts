@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
 import type { components } from '../../api/schema';
-import type { UiState } from '../../store/ui';
+import { matchModes, type UiState } from '../../store/ui';
 import { loadPages } from './plugins';
 
 export type Attribute = components['schemas']['Attribute'];
@@ -15,6 +15,8 @@ const KEY = ['attributes'];
 const load = async () => {
   const got = await ok(client.GET('/api/attributes'));
   await loadPages(got.modules.filter(m => m.enabled && m.page).map(m => m.page!));
+  matchModes.clear();
+  for (const a of got.attributes) for (const p of a.params) if (p.mode) matchModes.set(p.name, a.key);
   return got;
 };
 export const loadAll = load;
