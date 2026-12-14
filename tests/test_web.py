@@ -2500,8 +2500,9 @@ def test_the_gallery_search_ignores_case_also_of_accented_letters():
 
 def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
     """A waiting job is in no page of the gallery until "Queued" is on. Then each is placed among the page's
-    images by the gallery's order, and in its row when the gallery is in rows. The jobs change no page: the total
-    and the number of pages are the images'. A job's card can be rated, read again and opened like an image's."""
+    images by the gallery's order, and in its row when the gallery is in rows. Jobs count in pages as images do: a
+    page never holds more than its size, however many jobs wait. A job's card can be rated, read again and opened
+    like an image's."""
     import app.web as web
     from app import comfy, context, jobqueue
     from tests.fake_comfy import FakeComfy
@@ -2521,28 +2522,46 @@ def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
             assert not any(x.get("making") for x in plain["items"]) and len(plain["items"]) == 5
             first = page(limit=5, sort="new", queued="1")
             jobs = [x for x in first["items"] if x.get("making")]
-            assert first["total"] == total and len(first["items"]) == 7  # the page's five images, and the jobs
+            assert first["total"] == total + 2 and len(first["items"]) == 5  # the two jobs, then three images
             assert [x["making"] for x in first["items"][:2]] == r["prompt_ids"][::-1] and {x["seed"] for x in jobs} == {900001, 900002}  # the newest first: ahead of every image
             assert all(x["id"] < 0 and x["thumb"] == "" and x["prompt_hash"] == src["prompt_hash"] for x in jobs)
             assert not any(x.get("making") for x in page(limit=5, offset=5, sort="new", queued="1")["items"])  # the first page's, not every page's
             old = page(limit=5, sort="old", queued="1")
             assert not any(x.get("making") for x in old["items"])  # the oldest first: the jobs are at the far end
-            last = page(limit=5, offset=(total - 1) // 5 * 5, sort="old", queued="1")["items"]
+            last = page(limit=5, offset=(total + 1) // 5 * 5, sort="old", queued="1")["items"]
             assert [x.get("making") for x in last[-2:]] == r["prompt_ids"]
             by_seed = page(limit=1000, sort="seed", desc="false", queued="1")["items"]
             assert [x["seed"] for x in by_seed if x["seed"] is not None] == sorted(x["seed"] for x in by_seed if x["seed"] is not None)  # among the images, by the order
-            # in rows (by prompt): the jobs are in their prompt's row, and the pages are as without them
+            # jobs that fall between images: seeds amid the images' own
+            seeds = sorted({x["seed"] for x in page(limit=1000, sort="seed", desc="false")["items"] if x["seed"] is not None})
+            assert len(seeds) >= 2
+            mid = [seeds[0] + 1, seeds[0] + 2]  # after the lowest seed's images, before the next seed's
+            more = c.post("/api/gen/submit", json={"image_id": src["id"], "seed_mode": "list", "seed_spec": ", ".join(map(str, mid))}).json()
+            r["prompt_ids"] += more["prompt_ids"]
+            total -= 2  # counted below as images plus the four jobs
+            # every page, walked: each card once, in the gallery's order, never more than a page's size
+            for sort_, desc_ in (("new", "true"), ("seed", "false")):
+                seen = []
+                for off in range(0, total + 4, 3):
+                    items = page(limit=3, offset=off, sort=sort_, desc=desc_, queued="1")["items"]
+                    assert len(items) <= 3
+                    seen += items
+                assert len(seen) == total + 4 and len({x["id"] for x in seen}) == total + 4, sort_
+                if sort_ == "seed":
+                    known = [x["seed"] for x in seen if x["seed"] is not None]
+                    assert known == sorted(known)
+            # in rows (by prompt): the jobs are in their prompt's row, and count in it
             rows = page(rows="prompt", sort="new", min_rows=1, min_images=1)
             with_jobs = page(rows="prompt", sort="new", min_rows=1, min_images=1, queued="1")
-            assert with_jobs["pages"] == rows["pages"] and with_jobs["total"] == rows["total"]
+            assert with_jobs["pages"] == rows["pages"] and with_jobs["total"] == rows["total"] + 4
             mine = [x for x in with_jobs["items"] if x.get("making")]
             if any(x["prompt_hash"] == src["prompt_hash"] for x in rows["items"]):
-                assert len(mine) == 2 and {x["row"] for x in mine} == {x["row"] for x in with_jobs["items"] if x["prompt_hash"] == src["prompt_hash"] and not x.get("making")}
+                assert len(mine) == 4 and {x["row"] for x in mine} == {x["row"] for x in with_jobs["items"] if x["prompt_hash"] == src["prompt_hash"] and not x.get("making")}
             # the prompt navigator counts them in when they are shown: what the prompt has to compare includes their seeds
             nav = lambda **kw: next(p for p in c.get("/api/prompt-nav", params={"meta": "with", "axis": "seed", **kw}).json() if p["hash"] == src["prompt_hash"])  # noqa: E731
-            assert (nav(queued="1")["count"], nav(queued="1")["span"]) == (nav()["count"] + 2, nav()["span"] + 2)
+            assert (nav(queued="1")["count"], nav(queued="1")["span"]) == (nav()["count"] + 4, nav()["span"] + 4)
             # a filter the jobs do not meet leaves them out; one they meet keeps them
-            assert not any(x.get("making") for x in page(seeds="1-5", queued="1")["items"])
+            assert not any(x.get("making") for x in page(seeds=f"{max(mid) + 1}-{max(mid) + 3}", queued="1")["items"])
             assert len([x for x in page(seeds="900001", queued="1")["items"] if x.get("making")]) == 1
             # a job's card: rated, read again, opened
             jid = jobs[0]["id"]

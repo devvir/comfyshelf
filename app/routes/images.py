@@ -33,8 +33,8 @@ def own_ids(c, ids: list[int]) -> list[int]:
 def images(f: ImageFilter = Depends(image_filter), sort: str = "made", desc: bool | None = None, limit: int = 200, offset: int = 0,
            rows: str = "", page: int = 0, min_rows: int = 10, min_images: int = 200):
     """A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). A job that is running is
-    among them, as the image it is making (app/placeholders.py). The jobs that wait are read and placed among the
-    page's images only when the filter asks for them (queued: app/waiting.py); they are no part of what makes a page.
+    among them, as the image it is making (app/placeholders.py). The jobs that wait are read only when the filter asks
+    for them (queued: app/waiting.py); they then count in pages as images do.
     rows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole
     rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used."""
     if rows:
@@ -55,58 +55,90 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
     cuts = rows_mod.pages(ranked, min_rows, min_images)
     page = min(page, len(cuts) - 1)
     keys = [k for k, _ in ranked[cuts[page][0]:cuts[page][1]]]
+    order = f.keys(sort, desc)
+    jobs_in: dict = {}  # the waiting jobs shown: how many in each row
+    if waiting.shown(f):
+        # a waiting job counts in its row, as an image does; a row only jobs have is placed as the newest (first) with
+        # the newest first, and after the rest in any other order. Then pages are cut over both, so no page holds
+        # more than its rows
+        wj, aj = waiting.where(f)
+        for (k,) in c.execute(f"SELECT {row} FROM {waiting.source(c)} WHERE {wj} ORDER BY {f.order(sort, desc)}", aj):
+            jobs_in[k] = jobs_in.get(k, 0) + 1
+        known = {k for k, _ in ranked}
+        fresh = [(k, 0) for k in jobs_in if k not in known]
+        top = order[0][0] == "made_at" and order[0][1]
+        ranked = [(k, n + jobs_in.get(k, 0)) for k, n in ((fresh + ranked) if top else (ranked + fresh))]
+    cuts = rows_mod.pages(ranked, min_rows, min_images)
+    page = min(page, len(cuts) - 1)
+    keys = [k for k, _ in ranked[cuts[page][0]:cuts[page][1]]]
     total = sum(n for _, n in ranked)
-    if not keys and not waiting.shown(f):
+    if not keys:
         return {"total": total, "items": [], "pages": len(cuts), "page": page}
     at = {k: i for i, k in enumerate(keys)}
     card = cards(c)
-    order = f.keys(sort, desc)
     found: list = []
     for i in range(0, len(keys), 500):  # SQLite's limit on parameters
         part = keys[i:i + 500]
         q = f"SELECT {card_cols()}, {row} AS rk_{waiting.key_cols(order)} FROM images WHERE {w} AND {row} IN ({','.join('?' * len(part))}) ORDER BY {f.order(sort, desc)}"
         found += c.execute(q, a + part).fetchall()
-    fresh: list = []  # rows only waiting jobs have
-    if waiting.shown(f):
+    with_jobs = [k for k in keys if k in jobs_in]
+    if with_jobs:
         wj, aj = waiting.where(f)
-        jobs = c.execute(f"SELECT {card_cols()}, {row} AS rk_{waiting.key_cols(order)} FROM {waiting.source(c)} WHERE {wj} ORDER BY {f.order(sort, desc)}", aj).fetchall()
-        found = waiting.among(found, [j for j in jobs if j["rk_"] in at], order)
-        known = {k for k, _ in ranked}
-        # a row no image is in yet has no place among the pages: with the newest first it is the newest (the first
-        # page, at the top); in any other order it is at the end of the last page
-        top = order[0][0] == "made_at" and order[0][1]
-        if page == (0 if top else len(cuts) - 1):
-            new = list(dict.fromkeys(j["rk_"] for j in jobs if j["rk_"] not in known))
-            shift = len(new) if top else 0
-            at = {k: i + shift for k, i in at.items()} | {k: (i if top else len(at) + i) for i, k in enumerate(new)}
-            fresh = [j for j in jobs if j["rk_"] not in known]
-    out = [(at[r["rk_"]], card(r) | {"row": at[r["rk_"]]}) for r in [*found, *fresh]]
+        jobs: list = []
+        for i in range(0, len(with_jobs), 500):
+            part = with_jobs[i:i + 500]
+            jobs += c.execute(f"""SELECT {card_cols()}, {row} AS rk_{waiting.key_cols(order)} FROM {waiting.source(c)}
+                                  WHERE {wj} AND {row} IN ({','.join('?' * len(part))}) ORDER BY {f.order(sort, desc)}""", aj + part).fetchall()
+        by_row: dict = {}
+        for r in found:
+            by_row.setdefault(r["rk_"], ([], []))[0].append(r)
+        for r in jobs:
+            by_row.setdefault(r["rk_"], ([], []))[1].append(r)
+        found = [r for k in keys if k in by_row for r in waiting.among(*by_row[k], order)]  # within a row, the gallery's order
+    out = [(at[r["rk_"]], card(r) | {"row": at[r["rk_"]]}) for r in found]
     out.sort(key=lambda x: x[0])  # by row; within one, as the query gave them (the gallery's order)
     return {"total": total, "items": [x[1] for x in out], "pages": len(cuts), "page": page}
 
 
 def _in_images(f, sort: str, desc: bool | None, limit: int, offset: int) -> dict:
-    """A page of images, the next limit after offset. With the waiting jobs asked for, each is placed among the
-    page's images by the gallery's order: the jobs are no part of what makes a page."""
+    """A page of the gallery: the next limit after offset. With the waiting jobs asked for, images and jobs are one
+    list in the gallery's order, and pages are cut over both: a page never holds more than limit cards, however many
+    jobs wait."""
     c, limit = db.connect(), min(limit, 1000)
     w, a = f.where()
     total = c.execute(f"SELECT COUNT(*) FROM images WHERE {w}", a).fetchone()[0]
-    order, jobs = f.keys(sort, desc), waiting.shown(f)
-    # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
-    # (with jobs to place, one image more: the next page's first, which says where this page's jobs end)
-    rows = c.execute(f"""SELECT {card_cols()}{waiting.key_cols(order)} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {f.order(sort, desc)} LIMIT ? OFFSET ?)
-                         ORDER BY {f.order(sort, desc)}""", a + [limit + (1 if jobs else 0), offset]).fetchall()
-    if jobs:
-        nxt, rows = rows[limit:], rows[:limit]
-        wj, aj = waiting.where(f)
-        queued = c.execute(f"SELECT {card_cols()}{waiting.key_cols(order)} FROM {waiting.source(c)} WHERE {wj} ORDER BY {f.order(sort, desc)}", aj).fetchall()
-        rows = waiting.among(rows + nxt, queued, order)
-        if nxt:  # what comes after the next page's first image is a later page's
-            rows = rows[:next(i for i, r in enumerate(rows) if r["id"] == nxt[0]["id"])]
-        if offset:  # what comes before this page's first image was the page before's
-            rows = rows[next((i for i, r in enumerate(rows) if not waiting.is_job(r)), len(rows)):]
+    order, osql = f.keys(sort, desc), f.order(sort, desc)
+    kcols = waiting.key_cols(order)
     card = cards(c)
-    return {"total": total, "items": [card(r) for r in rows]}
+    if not waiting.shown(f):
+        # the page's ids first (from the indexes), then the cards: their looked-up columns only for the page's rows
+        rows = c.execute(f"""SELECT {card_cols()} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {osql} LIMIT ? OFFSET ?)
+                             ORDER BY {osql}""", a + [limit, offset]).fetchall()
+        return {"total": total, "items": [card(r) for r in rows]}
+    # the jobs' order values only (a few columns each), then where this page starts in each list: jo jobs and
+    # offset - jo images come before it (the merge's own rule: an image first, unless a job comes strictly before it)
+    wj, aj = waiting.where(f)
+    jk = c.execute(f"SELECT id{kcols} FROM {waiting.source(c)} WHERE {wj} ORDER BY {osql}", aj).fetchall()
+    n_j = len(jk)
+    lo, hi = max(0, offset - total), min(offset, n_j)
+    # the images that may be the last one before the page (offset - hi - 1 to offset - lo - 1), their order values only
+    base = max(0, offset - hi - 1)
+    ik = c.execute(f"SELECT id{kcols} FROM images WHERE {w} ORDER BY {osql} LIMIT ? OFFSET ?", a + [offset - lo - base, base]).fetchall() if hi > lo else []
+    while lo < hi:  # the smallest jo whose next job does not come before the image just taken
+        jo = (lo + hi) // 2
+        io = offset - jo
+        prev = ik[io - 1 - base] if io > 0 and 0 <= io - 1 - base < len(ik) else None
+        if prev is not None and jo < n_j and waiting._before(jk[jo], prev, order):
+            lo = jo + 1  # that job comes before an image already taken: more jobs are before the page
+        else:
+            hi = jo
+    jo, io = lo, offset - lo
+    ims = c.execute(f"""SELECT {card_cols()}{kcols} FROM images WHERE id IN (SELECT id FROM images WHERE {w} ORDER BY {osql} LIMIT ? OFFSET ?)
+                        ORDER BY {osql}""", a + [limit, io]).fetchall()
+    ids = [r["id"] for r in jk[jo:jo + limit]]
+    jobs = c.execute(f"SELECT {card_cols()}{kcols} FROM {waiting.TABLE} AS images WHERE id IN ({','.join('?' * len(ids))}) ORDER BY {osql}", ids).fetchall() if ids else []
+    rows = waiting.among(ims, jobs, order)[:limit]
+    return {"total": total + n_j, "items": [card(r) for r in rows]}
 
 
 class StillIn(BaseModel):
