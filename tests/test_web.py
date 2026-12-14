@@ -218,8 +218,25 @@ def test_generate_and_preview_endpoints():
             body = {"image_id": it["id"], "seed_mode": "list", "seed_spec": f"{it['seed']}, 11, 12"}
             p = c.post("/api/gen/plan", json=body).json()
             assert p["send"] == 2 and p["exist"] == 1
-            r = c.post("/api/gen/submit", json=body).json()
-            assert r["sent"] == 2
+            # queueing is a write to the queue: the request never asks the engine anything. Here the engine takes
+            # seconds to answer anything at all, and the jobs are queued at once all the same
+            import threading
+            asked, real = [], context.comfy_client._req
+
+            def slow(*a, **kw):
+                asked.append(threading.current_thread().name)
+                if a[:2] != ("GET", "/object_info"):
+                    time.sleep(1.5)
+                return real(*a, **kw)
+            context.comfy_client._req = slow
+            try:
+                del asked[:]
+                t0 = time.time()
+                r = c.post("/api/gen/submit", json=body).json()
+                took = time.time() - t0
+            finally:
+                context.comfy_client._req = real
+            assert r["sent"] == 2 and took < 1.0, took
             assert c.post("/api/gen/plan", json=body).json()["queued"] == 2
             # from nothing (a prompt brought from elsewhere): a plain workflow with a model the engine has
             assert c.get("/api/gen/template").status_code == 400

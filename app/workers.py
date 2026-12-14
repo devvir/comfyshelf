@@ -37,6 +37,7 @@ class Loop:
     def __init__(self, name: str, every: float | Callable[[], float], fn: Callable[[], None]):
         self.name, self._every, self._fn = name, every, fn
         self._stop = threading.Event()
+        self._wake = threading.Event()
         self._thread: threading.Thread | None = None
         self.rounds, self.last, self.error = 0, None, None
 
@@ -45,8 +46,16 @@ class Loop:
         self._thread = threading.Thread(target=self._run, name=self.name, daemon=True)
         self._thread.start()
 
+    def wake(self) -> None:
+        """The next round now, not when its time comes (there is work: a job was queued). Returns at once."""
+        self._wake.set()
+
     def _run(self) -> None:
-        while not self._stop.wait(self._every() if callable(self._every) else self._every):
+        while True:
+            self._wake.wait(self._every() if callable(self._every) else self._every)
+            self._wake.clear()
+            if self._stop.is_set():
+                break
             try:
                 from . import db
                 db.owned(self._fn)()  # a failed round leaves nothing half-written or locked
@@ -58,6 +67,7 @@ class Loop:
 
     def stop(self) -> None:
         self._stop.set()
+        self._wake.set()
         if self._thread and self._thread is not threading.current_thread():
             self._thread.join(10)
 

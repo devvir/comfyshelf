@@ -35,7 +35,6 @@ def test_signature_ignores_node_numbers_and_how_numbers_are_written():
     g3[k]["inputs"]["cfg"] = float(g3[k]["inputs"]["cfg"])
     g3[k]["inputs"]["steps"] = float(g3[k]["inputs"]["steps"])
     assert workflow.signature(g3) == a
-    from app import jobqueue
     saver = {"class_type": "Image Save", "inputs": {"images": [k, 0], "filename_prefix": "x"}}  # another node pack's save node
     assert workflow.signature(jobqueue.in_space({**g, "90": saver}, "root")) == workflow.signature(jobqueue.in_space({**g, "91": saver}, "root"))
     g3[k]["inputs"]["cfg"] = g3[k]["inputs"]["cfg"] + 0.5
@@ -131,6 +130,7 @@ def test_submit_then_queued_then_done_then_scanned(env):
     c = db.connect()
     row = _template()
     res = generate.submit(c, row, {"seed_mode": "list", "seed_spec": "1-3, 123456"}, client)
+    jobqueue.tick(db.connect(), client)  # the queue's worker, woken by the new jobs
     assert res["sent"] == 3 and res["skipped_existing"] == 1 and len(fc.received) == 1  # queued here; the engine gets one at a time
     # the same request again: everything is queued or done already
     again = generate.plan(c, row, {"seed_mode": "list", "seed_spec": "1-3"})
@@ -166,8 +166,10 @@ def test_comfy_rejection_is_reported(env):
     root, fc, client = env
     fc.reject = {"error": {"message": "Prompt outputs failed validation"}, "node_errors": {"1": {"class_type": "CheckpointLoaderSimple", "errors": [{"message": "Value not in list", "details": "ckpt_name: 'x' not in [...]"}]}}}
     res = generate.submit(db.connect(), _template(), {"seed_mode": "list", "seed_spec": "77"}, client)
-    assert res["sent"] == 1 and "Value not in list" in res["error"]  # queued, handed over, refused: failed in the queue
-    assert db.connect().execute("SELECT state FROM queue").fetchone()[0] == "failed"
+    jobqueue.tick(db.connect(), client)  # the queue's worker, woken by the new jobs
+    assert res["sent"] == 1 and res["error"] is None  # queued: queueing asks the engine nothing
+    r = db.connect().execute("SELECT state, error FROM queue").fetchone()
+    assert r["state"] == "failed" and "Value not in list" in r["error"]  # handed over by the worker, refused: failed in the Queue, with why
 
 
 def test_template_info_lists_options(env):
@@ -192,9 +194,10 @@ def test_front_of_queue_keeps_seed_order(env):
     fc.run_seconds = 0.5
     row = _template()
     generate.submit(c, row, {"seed_mode": "list", "seed_spec": "500-502"}, client)      # tail
+    jobqueue.tick(db.connect(), client)  # the queue's worker, woken by the new jobs
     time.sleep(0.1)                                                                       # 500 starts running
     generate.submit(c, row, {"seed_mode": "list", "seed_spec": "900-902", "front": True}, client)
-    from app import jobqueue
+    jobqueue.tick(db.connect(), client)  # the queue's worker, woken by the new jobs
     order = [json.loads(r["graph"])["18"]["inputs"]["seed"] for r in jobqueue.waiting(c)]
     assert order == [900, 901, 902, 501, 502]
 
@@ -211,8 +214,8 @@ def test_running_task_as_template_and_cancel(env):
     root, fc, client = env
     c = db.connect()
     fc.run_seconds = 3
-    from app import jobqueue
     generate.submit(c, _template(), {"seed_mode": "list", "seed_spec": "4000"}, client)
+    jobqueue.tick(db.connect(), client)  # the queue's worker, woken by the new jobs
     for _ in range(50):
         if fc.running:
             break
@@ -324,10 +327,10 @@ def test_loras_of_a_new_task_added_to_its_own_or_in_their_place(env):
 
 def test_a_job_has_one_state_written_when_it_ends(env):
     """What was sent takes its end in the same change as the queue's: no later look brings the two together."""
-    from app import jobqueue
     root, fc, client = env
     c = db.connect()
     res = generate.submit(c, _template(), {"seed_mode": "list", "seed_spec": "501-503"}, client)
+    jobqueue.tick(db.connect(), client)  # the queue's worker, woken by the new jobs
     assert res["sent"] == 3
     state = lambda: sorted(r[0] for r in c.execute(f"SELECT status FROM submissions WHERE prompt_id IN ({','.join('?' * 3)})", res["prompt_ids"]))
     assert state() == ["queued"] * 3

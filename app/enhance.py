@@ -242,4 +242,7 @@ def submit(c, ids: list[int], kind: str | list[str], req: dict, client: comfy.Cl
     out["items"] += [{"id": r["id"], "status": "sent", "reason": None, "prompt_id": sent[r["id"]]} if r["id"] in sent
                      else {"id": r["id"], "status": "not_sent", "reason": out["error"], "prompt_id": None} for r, *_ in jobs]
     out["not_sent"] = len(jobs) - out["sent"]
+    if out["sent"]:
+        c.commit()
+        jobqueue.queued(c)  # the worker hands them over; queueing asks the engine nothing
     return out

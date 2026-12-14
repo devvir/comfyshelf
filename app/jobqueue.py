@@ -455,20 +455,23 @@ def _ram_free() -> int | None:
     return None
 
 
-def tick_soon(client, wait: float = 0.3) -> None:
-    """A tick now, without making the caller wait for the engine: a request that queued jobs wants them handed over
-    at once, but an engine busy generating can take seconds to answer, and the page is waiting for the request. The
-    tick runs beside it; the caller waits a moment (wait), so an engine that answers at once has taken or refused
-    the first job by the time the request ends. Otherwise the queue's worker goes on from there."""
-    def run():
-        try:
-            db.owned(lambda: tick(db.connect(), client))()
-        except Exception:  # noqa: BLE001 - the worker's next tick does it
-            import logging
-            logging.getLogger(__name__).exception("tick_soon")
-    t = threading.Thread(target=run, daemon=True, name="tick-now")
-    t.start()
-    t.join(wait)
+def _nobody() -> None:
+    pass
+
+
+# Queueing a job is a write to the queue and nothing else: it never talks to an engine, and never waits for one.
+# Handing jobs to engines is the queue's worker's (background/queue.py). What queues a job calls wake(), so the
+# worker looks now, not at its next half second. The worker puts its own wake here when the app starts.
+wake: Callable[[], None] = _nobody
+
+
+def queued(c) -> None:
+    """Jobs were just added: the gallery has their images-to-be now (the queue's own work, no engine in it), and
+    the worker is asked to hand jobs over. Called by what queues, after its writes are saved."""
+    from . import placeholders
+    with _lock:
+        placeholders.sync(c)
+    wake()
 
 
 def _running_on(c, eng: engines.Engine, all_: engines.Engines) -> dict | None:

@@ -944,28 +944,18 @@ def test_different_cards_keep_their_own_durations(two, monkeypatch):
     assert not engines.mixed()  # two of a kind: one estimate serves both
 
 
-def test_a_request_that_queues_does_not_wait_on_a_busy_engine(env, monkeypatch):
-    """Queueing hands the first job over at once, but an engine that takes seconds to answer (it is generating) does
-    not hold the request: the tick goes on beside it."""
-    c, fc, client = env
-    asked = client.queue
-
-    def slow():
-        time.sleep(1.2)
-        return asked()
-    monkeypatch.setattr(client, "queue", slow)
-    pid = jobqueue.add(c, graph(1))
-    jobqueue.set_paused(c, False)
-    t0 = time.time()
-    jobqueue.tick_soon(client)
-    assert time.time() - t0 < 0.8 and jobqueue.running(c) is None  # back at once; the engine has not answered yet
-    t0 = time.time()
-    while not jobqueue.running(c):
-        assert time.time() - t0 < 5, "the tick did not go on"
-        time.sleep(0.05)
-    assert jobqueue.running(c)["id"] == pid
-    monkeypatch.setattr(client, "queue", asked)
-    t0 = time.time()
-    jobqueue.add(c, graph(2))
-    jobqueue.tick_soon(client)  # an engine that answers at once: settled within the moment the request waits
-    assert time.time() - t0 < 0.5
+def test_the_worker_wakes_for_a_new_job_and_the_caller_does_not_wait():
+    """What queues a job asks the queue's worker for a round now (jobqueue.wake). The call returns at once."""
+    from app import workers
+    ran = []
+    loop = workers.Loop("t", 30, lambda: ran.append(time.time()))  # its own time would be half a minute away
+    loop.start()
+    try:
+        t0 = time.time()
+        loop.wake()
+        assert time.time() - t0 < 0.05
+        while not ran:
+            assert time.time() - t0 < 2, "the worker did not wake"
+            time.sleep(0.01)
+    finally:
+        loop.stop()

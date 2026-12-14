@@ -197,7 +197,7 @@ def run(body: RunIn):
     if given:
         creation.queued(c, pid, job, next(iter(given.values())), users.profile_id())
     c.commit()
-    jobqueue.tick_soon(context.comfy_client)  # at once, when an engine is free, without waiting on a busy one (the first engine stands for all: engines.some)
+    jobqueue.queued(c)  # queued: the queue's worker hands it to an engine
     return {"prompt_id": pid, "unused": unused}
 
 

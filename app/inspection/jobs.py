@@ -292,6 +292,9 @@ def submit(c, ids: list[int], req: dict, client: comfy.Client) -> dict:
         jobqueue.add(c, graph, front=front, also=also)
         out["sent"] += 1
     out["not_sent"] = len(jobs) - out["sent"]
+    if out["sent"]:
+        c.commit()
+        jobqueue.queued(c)  # the worker hands them over; queueing asks the engine nothing
     return out
 
 
