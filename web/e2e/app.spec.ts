@@ -216,7 +216,7 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await expect(shown(page, 28)).toBeVisible();  // (they are not images: the count is the images')
   await expect(page.locator('[data-queued]').getByText('Queued', { exact: true })).toHaveCount(2);
   await details(page.locator('[data-i][data-queued]').first());  // its side panel: its settings, and no other job's picture
-  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('Waiting in the queue')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Image details' }).getByText('Queued', { exact: true })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Image details' }).locator('img[data-main]')).toHaveCount(0);
   await page.getByRole('complementary', { name: 'Image details' }).getByText('Full graph').click();  // its whole workflow, as for an image
   await expect(page.getByRole('complementary', { name: 'Image details' }).getByText(/"class_type"/).first()).toBeVisible();
@@ -298,7 +298,7 @@ test('a waiting job\'s side panel follows it when it starts: it stays open, on t
     const side = page.getByRole('complementary').first(), panel = page.getByRole('complementary', { name: 'Image details' });
     await side.getByRole('button', { name: /^Queued/ }).click();
     await details(page.locator('[data-i][data-queued]').first());
-    await expect(panel.getByText('Waiting in the queue')).toBeVisible();
+    await expect(panel.getByText('Queued', { exact: true })).toBeVisible();
     await request.put('/api/queue/paused', { data: { paused: false } });  // it starts: its card is now the image being made
     await expect(panel.getByText('Generating')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('[data-i][data-making][data-current]')).toHaveCount(1);
@@ -1150,14 +1150,14 @@ test('the side panel is its tab\'s own: a queued job\'s has no picture box, open
     await expect(panel).toHaveCount(0);  // the gallery's panel stays in the gallery
     const row = page.locator(`tr[data-id="${made.prompt_ids[0]}"]`);
     await row.getByRole('button', { name: 'Side panel' }).click();
-    await expect(panel.getByText('Waiting in the queue')).toBeVisible();
+    await expect(panel.getByText('Queued', { exact: true })).toBeVisible();
     await expect(panel.locator('img')).toHaveCount(0);  // no picture yet: no box for one
     expect((await panel.boundingBox())!.width).toBeLessThan(520);
     await expect(row).not.toHaveAttribute('data-sel', /./);  // the button is not a click on the row
     await page.getByRole('tab', { name: 'Gallery' }).click();
     await expect(panel.locator('img[data-main]')).toBeVisible();  // as it was left
     await page.getByRole('tab', { name: 'Queue' }).click();
-    await expect(panel.getByText('Waiting in the queue')).toBeVisible();  // and the queue's, as it was left
+    await expect(panel.getByText('Queued', { exact: true })).toBeVisible();  // and the queue's, as it was left
     await request.post('/api/queue/cancel', { data: { ids: made.prompt_ids } });
     await expect(panel).toHaveCount(0);  // its job cancelled: nothing left to show
   } finally {

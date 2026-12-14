@@ -52,21 +52,44 @@ function AutoLine({ d }: { d: ImageDetail }) {
   </Group>;
 }
 
-/** New task, at the top right of the details. */
-const NewTask = ({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) =>
-  <Button tone="primary" size="compact-md" px={7} disabled={disabled} aria-label="New task..." title="New task" onClick={onClick}><Icon name="plus" size={18} /></Button>;
+/** The top row of the details: what this is on the left (its stars, or its job's state), its actions on the right,
+ * in one row and one size: Cancel job (an image still being made), New task (always), Close (when there is no
+ * picture, whose own bar has Close). */
+function Head({ children, cancel, onNew, newOff, onClose }: {
+  children: React.ReactNode; cancel?: string | null; onNew: () => void; newOff?: boolean; onClose?: () => void;
+}) {
+  return <Group justify="space-between" align="center" gap={8} data-head>
+    <div style={{ minWidth: 0 }}>{children}</div>
+    <Group gap={6} wrap="nowrap" style={{ flexShrink: 0, marginLeft: 'auto' }}>
+      {cancel && <Button size="compact-sm" tone="danger" onClick={() => cancelTask(cancel)}>Cancel job</Button>}
+      <Button tone="primary" size="compact-sm" px={6} disabled={newOff} aria-label="New task..." title="New task" onClick={onNew}><Icon name="plus" size={16} /></Button>
+      {onClose && <Button size="compact-sm" onClick={onClose} title="Close (Esc)">Close</Button>}
+    </Group>
+  </Group>;
+}
 
-function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
+/** The details still on their way (or what went wrong): with Close, where the top row would have it. */
+const Waiting = ({ onClose, children = 'Loading…', error }: { onClose?: () => void; children?: React.ReactNode; error?: boolean }) =>
+  <Group justify="space-between" wrap="nowrap" gap={8}>
+    <Text c={error ? 'red' : 'dimmed'}>{children}</Text>
+    {onClose && <Button size="compact-sm" onClick={onClose} title="Close (Esc)">Close</Button>}
+  </Group>;
+
+function ImageMeta({ d, card, onClose }: { d: ImageDetail; card: Card; onClose?: () => void }) {
   const set = useSession(x => x.set);
   const facts = [d.made_at ? dateTime(d.made_at) : null, d.aesthetic != null ? `aesthetic ${d.aesthetic.toFixed(2)}` : null,
     d.match != null ? `match ${d.match.toFixed(1)}` : null].filter(Boolean).join(' · ');
+  const stars = shownIn('stars', 'panel') ? <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} /> : null;
+  // an image being made: its job's state leads the top row, and the stars have a line of their own below it
   return <>
-    <Group justify="space-between" wrap="nowrap" align="flex-start" gap={8}>
-      {shownIn('stars', 'panel') ? <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} /> : <span />}
-      <NewTask disabled={!d.has_meta} onClick={() => set({ gen: d.making ? { task: d.making } : { image: d.id } })} />
-    </Group>
-    <Text size="xs" c="dimmed" mb="sm" title="When it was generated · aesthetic score (about 1-10) · prompt match">{facts}</Text>
-    {d.making ? <JobLine job={d.making} /> : <AutoLine d={d} />}
+    <Head cancel={d.making} newOff={!d.has_meta} onNew={() => set({ gen: d.making ? { task: d.making } : { image: d.id } })} onClose={onClose}>
+      {d.making ? <JobState job={d.making} /> : stars}
+    </Head>
+    {d.making && stars && <div style={{ marginTop: 6 }}>{stars}</div>}
+    <Text size="xs" c="dimmed" mb="sm" title="When it was generated · aesthetic score (about 1-10) · prompt match">
+      {d.making ? [facts, `job ${d.making.slice(0, 8)}`].filter(Boolean).join(' · ') : facts}
+    </Text>
+    {!d.making && <AutoLine d={d} />}
     {PANEL_SECTIONS.filter(x => !x.when || x.when(d)).map(x => <Part key={x.id} id={x.id} title={x.title} aside={x.aside?.(d)}><x.View d={d} /></Part>)}
     <FullGraph image={d.id} nodes={d.graph_nodes} />
   </>;
@@ -75,18 +98,14 @@ function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
 // a job that has no image (it ended without one): how it ended
 const TASK_STATE: Record<string, string> = { done: 'Done. No image was saved.', failed: 'Failed', cancelled: 'Cancelled' };
 
-/** An image not generated yet: where its job is, and the way to cancel it. */
-function JobLine({ job }: { job: string }) {
-  const running = useIsRunning(job);
-  return <Group gap={8} mb="xs" justify="space-between">
-    <Text size="sm">{running ? 'Generating' : 'Waiting in the queue'} <Text span size="xs" c="dimmed">· job {job.slice(0, 8)}</Text></Text>
-    <Button size="compact-sm" tone="danger" onClick={() => cancelTask(job)}>Cancel job</Button>
-  </Group>;
+/** An image not generated yet: where its job is. */
+function JobState({ job }: { job: string }) {
+  return <Text size="sm" fw={600}>{useIsRunning(job) ? 'Generating' : 'Queued'}</Text>;
 }
 
 /** An image being made (a queued job): its settings, and what its image will get (stars, attributes) as it arrives.
  *  Once its image is here, the panel shows that image. */
-function TaskMeta({ id }: { id: string }) {
+function TaskMeta({ id, onClose }: { id: string; onClose?: () => void }) {
   const { data: t, error } = useTask(id);
   const set = useSession(x => x.set);
   useEffect(() => {  // a job that has an image (from the moment it is queued, in its own space): the panel shows that image
@@ -95,13 +114,13 @@ function TaskMeta({ id }: { id: string }) {
     const card = ui().tab === 'gallery' && galleryItems().some(x => x.id === t.image_id);  // among the gallery's cards: that card
     set(card ? { current: t.image_id, detail: { kind: 'current' } } : { detail: { kind: 'image', id: t.image_id } });
   }, [t?.image_id, id, set]);
-  if (error) return <Text c="red">{String((error as Error).message)}</Text>;
-  if (!t || t.image_id != null) return <Text c="dimmed">Loading…</Text>;
+  if (error) return <Waiting onClose={onClose} error>{String((error as Error).message)}</Waiting>;
+  if (!t || t.image_id != null) return <Waiting onClose={onClose} />;
   return <>
-    <Group justify="space-between" wrap="nowrap" align="flex-start" gap={8} mb="xs">
+    <Head onNew={() => set({ gen: { task: id } })} onClose={onClose}>
       <Text size="sm">{TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
-      <NewTask onClick={() => set({ gen: { task: id } })} />
-    </Group>
+    </Head>
+    <div style={{ height: 8 }} />
     <Part id="model" title="Model"><KeyValues rows={modelKv(t)} /></Part>
     <Part id="sampling" title="Sampling"><KeyValues rows={[...samplingKv(t), ['size', t.size || '—']]} /></Part>
     <Part id="prompt" title="Prompt">
@@ -169,15 +188,14 @@ export function DetailPanel() {
     return !!it;
   };
   const beside = phone && here ? { left: side('left'), right: side('right') } : undefined;
-  const meta = target.kind === 'task' ? <TaskMeta id={target.id} /> : d && card ? <ImageMeta d={d} card={card} /> : <Text c="dimmed">Loading…</Text>;
-  if (job && !src) return (  // no picture yet: what is known of it, and no empty box beside it
+  const plain = !!job && !src;  // no picture yet: no picture bar either, so Close is in the details' top row
+  const close = plain ? closeDetail : undefined;
+  const meta = target.kind === 'task' ? <TaskMeta id={target.id} onClose={close} /> : d && card ? <ImageMeta d={d} card={card} onClose={close} /> : <Waiting onClose={close} />;
+  if (plain) return (  // no picture yet: what is known of it, and no empty box beside it
     <aside ref={panel} className={s.panel} aria-label="Image details" data-plain
       style={phone ? { gridTemplateRows: 'minmax(0, 1fr)' } : { width: metaW, gridTemplateColumns: 'minmax(0, 1fr)' }}
       onContextMenu={e => { e.preventDefault(); taskMenu(job, e.clientX, e.clientY, true); }}>
-      <div className={s.meta}>
-        <Group justify="flex-end" mb={8}><Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button></Group>
-        {meta}
-      </div>
+      <div className={s.meta}>{meta}</div>
     </aside>
   );
   return (
