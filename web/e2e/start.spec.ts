@@ -44,7 +44,9 @@ test('the tour walks the tabs; the canvas for those who know ComfyUI', async ({ 
 
 test('a ComfyUI found on the machine is offered once; brought in from there', async ({ page, request }) => {
   await request.post('/api/manager/import/offer', { data: { offered: false } });
-  await page.goto('/');  // opened again (a reload fails when the first load has not finished)
+  // opened again (a reload fails when the first load has not finished); on a busy runner the first load may still
+  // be going and abort this one: then once more, after it
+  await page.goto('/').catch(async () => { await page.waitForLoadState(); await page.goto('/'); });
   const offer = page.getByRole('dialog', { name: 'Import your ComfyUI?' });
   await expect(offer.getByText('340 files, 212G · copied, 90G free')).toBeVisible();
   await offer.getByRole('button', { name: 'Import', exact: true }).click();
