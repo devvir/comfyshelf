@@ -175,7 +175,9 @@ const trashShown = () => ui().p.trashed === '1';
 
 /** Images to the trash; or deleted, not kept there (forGood, and always for images that are in the trash already). */
 export async function deleteImages(all: Card[], forGood = false) {
-  const made = all.filter(x => !x.making);  // an image not generated yet has no file: its job is cancelled from its own menu
+  const jobs = all.filter(x => x.making), made = all.filter(x => !x.making);  // an image not generated yet has no file: its job is cancelled
+  if (jobs.length) await cancelJobs(jobs);
+  if (!made.length) return;
   if (forGood || inTrash(made)) return destroyImages(made);
   const its = made.filter(x => !x.trashed);  // with others: those in the trash already stay there
   const n = `${its.length} image${its.length > 1 ? 's' : ''}`;
@@ -189,6 +191,20 @@ export async function deleteImages(all: Card[], forGood = false) {
     toast(`${r.trashed} image${r.trashed === 1 ? '' : 's'} moved to the trash.${r.changed ? ` ${r.changed} kept because the file changed.` : ''}${r.read_only ? ` ${r.read_only} kept because the file is read-only.` : ''}`);
   } catch (e) { session().set(was); toastError(e); }
   refresh.images();
+}
+
+/** The jobs of cards not generated yet cancelled (Delete on queued cards): taken out of the queue, or stopped. */
+async function cancelJobs(cards: Card[]) {
+  const n = `${cards.length} job${cards.length > 1 ? 's' : ''}`;
+  if (!await ask({ title: `Cancel ${n}?`, message: cards.length === 1 ? 'The job will be cancelled.' : `The ${cards.length} jobs will be cancelled.`,
+    action: `Cancel ${n}`, danger: true, cancel: 'Keep' })) return;
+  const ids = cards.map(x => x.id), was = { picked: session().picked, current: session().current, detail: session().detail };
+  moveOn(nextAfter(ids));
+  try {
+    const r = await hopeful(cardsGone(ids), () => ok(client.POST('/api/queue/cancel', { body: { ids: cards.map(x => x.making!) } })));
+    toast(`${r.cancelled} job${r.cancelled === 1 ? '' : 's'} cancelled.`);
+  } catch (e) { session().set(was); toastError(e); }
+  refresh.queue(); refresh.images();
 }
 
 /** Trashed images back in the gallery (the file to where it was). */

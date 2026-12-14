@@ -295,6 +295,12 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel job' }).click();
   await expect(page.locator('[data-i][data-queued]')).toHaveCount(1);
   await expect(cards(page)).toHaveCount(29);
+  await pick(page.locator('[data-i][data-queued]'));  // Delete on a queued card: its job cancelled, as asked
+  await page.keyboard.press('Delete');
+  await page.getByRole('dialog', { name: 'Cancel 1 job?' }).getByRole('button', { name: 'Cancel 1 job' }).click();
+  await expect(page.locator('[data-i][data-queued]')).toHaveCount(0);
+  await expect(cards(page)).toHaveCount(28);
+  await expect(page.getByText('1 job cancelled.')).toBeVisible();
   await side.getByRole('button', { name: /^Queued/ }).click();
   await expect(shown(page, 28)).toBeVisible();
   await request.post('/api/queue/cancel', { data: { ids: r.prompt_ids } });

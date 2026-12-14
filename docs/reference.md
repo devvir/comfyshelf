@@ -248,7 +248,8 @@ at work is outlined, the sampler shows its preview, and each output node shows w
 **Queued** in the Images filter also shows the jobs waiting in the queue, as the images they will generate. It is
 off by default. These cards have their settings and their prompt's collection and tags, so the filters apply to
 them, and each card sits where its image will: in its row and column, and in its place in the order. A right click
-on one opens its job's menu. Stars given to a queued job go to its image.
+on one opens its job's menu. Stars given to a queued job go to its image. Delete on queued cards cancels their
+jobs, after asking.
 
 Queued cards are added to the page you are looking at. They do not count as images, so the number of images and
 the number of pages stay the same with **Queued** on or off.

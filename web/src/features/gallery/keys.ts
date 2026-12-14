@@ -1,5 +1,5 @@
 // The gallery's keys: arrows move between cards (Shift: select), Ctrl+A selects every card shown, Enter opens the
-// side panel, Space a new task, Delete deletes, 1-5 give stars; Esc folds an unfolded stack, then clears the
+// side panel, Space a new task, Delete deletes (a queued card: its job cancelled), 1-5 give stars; Esc folds an unfolded stack, then clears the
 // selection; PageUp and PageDown step through a stack's layers; Ctrl+arrows turn the page.
 import type { KeysDef } from '../../app/keys';
 import { known } from '../attributes/api';
