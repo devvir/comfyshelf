@@ -2538,6 +2538,9 @@ def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
             mine = [x for x in with_jobs["items"] if x.get("making")]
             if any(x["prompt_hash"] == src["prompt_hash"] for x in rows["items"]):
                 assert len(mine) == 2 and {x["row"] for x in mine} == {x["row"] for x in with_jobs["items"] if x["prompt_hash"] == src["prompt_hash"] and not x.get("making")}
+            # the prompt navigator counts them in when they are shown: what the prompt has to compare includes their seeds
+            nav = lambda **kw: next(p for p in c.get("/api/prompt-nav", params={"meta": "with", "axis": "seed", **kw}).json() if p["hash"] == src["prompt_hash"])  # noqa: E731
+            assert (nav(queued="1")["count"], nav(queued="1")["span"]) == (nav()["count"] + 2, nav()["span"] + 2)
             # a filter the jobs do not meet leaves them out; one they meet keeps them
             assert not any(x.get("making") for x in page(seeds="1-5", queued="1")["items"])
             assert len([x for x in page(seeds="900001", queued="1")["items"] if x.get("making")]) == 1

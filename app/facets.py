@@ -51,6 +51,33 @@ def totals(c) -> dict:
     }
 
 
+def _with_jobs(c, f: ImageFilter, rows: list[dict], w: str, a: list, cols: list[str]) -> list[dict]:
+    """The navigator's prompts with the waiting jobs counted in (the gallery shows them: waiting.py): a prompt only
+    jobs have is listed, and what a prompt has to compare includes its jobs' values."""
+    from . import waiting
+    wj, aj = waiting.where(f)
+    value = " || '|' || ".join(f"coalesce(CAST({x} AS TEXT), '')" for x in cols) if cols else "''"
+    jobs = c.execute(f"SELECT prompt_hash h, {value} v, COUNT(*) n, MAX(made_at) last FROM {waiting.source(c)} WHERE {wj} AND prompt_hash IS NOT NULL GROUP BY 1, 2", aj).fetchall()
+    if not jobs:
+        return rows
+    by = {r["h"]: r for r in rows}
+    theirs: dict[str, set] = {}
+    for j in jobs:
+        theirs.setdefault(j["h"], set()).add(j["v"])
+        r = by.setdefault(j["h"], {"h": j["h"], "n": 0, "span": 0, "last": 0})
+        r["n"] += j["n"]
+        r["last"] = max(r["last"] or 0, j["last"] or 0)
+    hashes = list(theirs)
+    seen: dict[str, set] = {h: set() for h in hashes}
+    for i in range(0, len(hashes), 500):  # their images' values: only these prompts are read again
+        part = hashes[i:i + 500]
+        for r in c.execute(f"SELECT prompt_hash h, {value} v FROM images WHERE {w} AND prompt_hash IN ({','.join('?' * len(part))}) GROUP BY 1, 2", a + part):
+            seen[r["h"]].add(r["v"])
+    for h in hashes:
+        by[h]["span"] = len(seen[h] | theirs[h]) if cols else 1
+    return list(by.values())
+
+
 def prompt_nav(c, f: ImageFilter, axis: str = "") -> list[dict]:
     """The exact prompts within a filter, for the prompt navigator: image count and, when an axis is
     given (what compare mode compares), how many different values of it each prompt has.
@@ -59,7 +86,11 @@ def prompt_nav(c, f: ImageFilter, axis: str = "") -> list[dict]:
     cols = [sql for sql in (axis_sql(x) for x in axis.split(",")) if sql]  # several fields: their combinations
     span = (f"COUNT(DISTINCT {cols[0]})" if len(cols) == 1
             else "COUNT(DISTINCT " + " || '|' || ".join(f"coalesce({c}, '')" for c in cols) + ")" if cols else "1")
-    rows = c.execute(f"""SELECT prompt_hash h, COUNT(*) n, {span} span, MAX(made_at) last FROM images
-                         WHERE {w} AND prompt_hash IS NOT NULL GROUP BY prompt_hash ORDER BY (span >= 2) DESC, last DESC""", a).fetchall()
+    rows = [dict(r) for r in c.execute(f"""SELECT prompt_hash h, COUNT(*) n, {span} span, MAX(made_at) last FROM images
+                         WHERE {w} AND prompt_hash IS NOT NULL GROUP BY prompt_hash""", a)]
+    from . import waiting
+    if waiting.shown(f):
+        rows = _with_jobs(c, f, rows, w, a, cols)
+    rows.sort(key=lambda r: (r["span"] < 2, -(r["last"] or 0)))
     pal = db.prompt_aliases(c)
     return [{"hash": r["h"], "count": r["n"], "span": r["span"], "alias": pal.get(r["h"])} for r in rows]
