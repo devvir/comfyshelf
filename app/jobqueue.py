@@ -506,6 +506,8 @@ def _silent(c, eng: engines.Engine) -> None:
 
 def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
     client, alone = eng.client, len(all_) == 1
+    if not alone and eng.id in engines.stopped(c):
+        return  # root stopped this card's engine: nothing to settle (its job went back in line), nothing to hand it
     with _lock:
         run = _running_on(c, eng, all_)
     if run:
@@ -747,6 +749,20 @@ def stop(c, client) -> dict:
                 c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, started_at=NULL, engine=NULL, why=NULL WHERE id=? AND state = '{JOB.RUNNING}'", (_top(c), run["id"]))
             c.commit()
     return {"stopped": runs[0]["id"], "requeued": runs[0]["id"], "all": [r["id"] for r in runs]}
+
+
+def release(c, eng_id: str) -> str | None:
+    """The job an engine runs goes back first in line, for any engine (the engine is being stopped). Its id."""
+    with _lock:
+        r = c.execute(f"SELECT id, profile FROM queue WHERE state = '{JOB.RUNNING}' AND engine = ?", (eng_id,)).fetchone()
+        if r is None:
+            return None
+        c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL, started_at=NULL WHERE id=?", (_top(c), r["id"]))
+        c.commit()
+        from . import placeholders
+        placeholders.sync(c)  # its image-to-be leaves the gallery
+    events.emit("job.queued", r["profile"], ids=[r["id"]])
+    return r["id"]
 
 
 def clear(c) -> int:

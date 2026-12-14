@@ -100,14 +100,25 @@ def test_two_intel_arc_cards_get_an_engine_each_that_sees_only_its_card(project)
     assert "/dev/dri:/dev/dri" not in compose  # neither sees the whole folder
     assert made["engine-2"][:3] == ["extends: { file: docker-compose.yml, service: engine }", "container_name: comfyshelf-engine-2", 'environment: { PORT: "8289" }']
     assert made["api"] == ['environment: { ENGINE_URLS: "http://127.0.0.1:8288,http://127.0.0.1:8289" }']
-    assert "2 cards have an engine each" in said
-    # root keeps a card for something else (.shelf/engine/cards: the numbers of those to use): one engine, on that card alone
-    (p / ".shelf" / "engine").mkdir(parents=True, exist_ok=True)
-    (p / ".shelf" / "engine" / "cards").write_text("2\n")
-    said, _, compose = run(project)
-    assert "engine-2" not in compose and "Looking at this machine's hardware" in said  # looked at again: the choice changed
-    (p / ".shelf" / "engine" / "cards").unlink()
-    assert "engine-2" in run(project)[2]
+    assert "Card 1 (card0): has an engine." in said and "Card 2 (card1): has an engine." in said and "./shelf cards 1 2" in said
+
+    def cards(*args):
+        out = subprocess.run(["sh", "shelf", "cards", *args], cwd=p, env={**os.environ, "PATH": project[2], "SYS_ROOT": str(sys)},
+                             capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        return out.returncode, out.stdout + out.stderr, (p / "compose.hardware.yml").read_text()
+    assert cards("--list")[1].split("\n")[:2] == ["1 used card0", "2 used card1"]
+    # root keeps a card for something else: one engine, which sees the card chosen and not the other
+    code, said, compose = cards("2")
+    made = _services(compose)
+    assert code == 0 and list(made) == ["engine"] and "Looking at this machine's hardware" in said  # looked at again: the choice changed
+    assert "devices: [/dev/dri/renderD129:/dev/dri/renderD129, /dev/dri/card1:/dev/dri/card1]" in made["engine"] and "card0" not in compose
+    assert cards("--list")[1].split("\n")[:2] == ["1 unused card0", "2 used card1"]
+    assert "Card 1 (card0): not used." in cards()[1]
+    code, said, compose = cards("3")
+    assert code != 0 and "There is no card 3." in said and "card0" not in compose  # refused: nothing changed
+    assert cards("x")[0] != 0
+    code, _, compose = cards("all")
+    assert code == 0 and "engine-2" in compose and cards("--list")[1].startswith("1 used card0\n2 used card1")
 
 
 def test_an_integrated_gpu_beside_arc_cards_gets_no_engine(project):
@@ -135,6 +146,11 @@ def test_two_nvidia_cards_get_an_engine_each_by_number(project, tmp_path):
     made = _services(run(project, **_nvidia(project, tmp_path, "595.45.04", "NVIDIA GeForce RTX 4070"))[2])
     assert list(made) == ["engine", "engine-2", "api"]
     assert 'device_ids: ["0"]' in made["engine"][0] and 'device_ids: ["1"]' in made["engine-2"][3]
+    # the second card alone: the one engine is given that card by its own number
+    (project[0] / ".shelf" / "engine").mkdir(parents=True, exist_ok=True)
+    (project[0] / ".shelf" / "engine" / "cards").write_text("2\n")
+    made = _services(run(project, **_nvidia(project, tmp_path, "595.45.04", "NVIDIA GeForce RTX 4070"))[2])
+    assert list(made) == ["engine"] and 'device_ids: ["1"]' in made["engine"][0]
 
 
 def test_an_old_intel_igpu_or_nvidia_without_dockers_toolkit_is_the_cpu(project):
@@ -354,6 +370,21 @@ exit 0
     ran = [c for c in calls.read_text().splitlines() if c != "compose config --services"]
     assert ran == ["compose stop engine engine-2 engine-10", "compose up -d --no-deps engine engine-2 engine-10", "compose restart engine engine-2 engine-10",
                    "compose --progress plain build engine", "compose up -d --no-deps engine engine-2 engine-10"]
+    # one card's engine alone (the Queue's and the Manager's Stop and Start for a card)
+    calls.write_text("")
+    for action in ("stop", "start"):
+        b.state["running"] = True
+        b.engine(action, "engine-2")
+        assert b.state["ok"], b.log
+    assert [c for c in calls.read_text().splitlines() if c != "compose config --services"] == ["compose stop engine-2", "compose up -d --no-deps engine-2"]
+    # which cards have an engine: asked of ./shelf on the machine, and set by it
+    monkeypatch.setattr(b, "on_host", lambda *a, **kw: ["sh", "-c", 'printf "1 used card0\\n2 unused card1\\n"'] if a == ("cards", "--list") else ["sh", "-c", f"echo shelf {' '.join(a)} >> {calls}"])
+    assert b.cards() == [{"n": 1, "used": True, "device": "card0"}, {"n": 2, "used": False, "device": "card1"}]
+    for want in ([2], "all"):
+        b.state["running"] = True
+        b.set_cards(want)
+        assert b.state["ok"], b.log
+    assert calls.read_text().splitlines()[-2:] == ["shelf cards 2", "shelf cards all"]
 
 
 def test_the_terminal_shows_what_matters(tmp_path):

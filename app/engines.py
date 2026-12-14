@@ -74,6 +74,29 @@ class Engine:
             self.aside_until, self.failed, self.why = time.time() + seconds, 0, why
 
 
+STOPPED = "engines_stopped"  # the setting: the engines root stopped (their ids), so the queue leaves them alone
+
+
+def stopped(c) -> set[str]:
+    """The engines root stopped (the Queue's and the Manager's Stop for one card)."""
+    from . import db
+    return {x for x in (db.get_setting(c, STOPPED) or "").split(",") if x}
+
+
+def set_stopped(c, eng_id: str | None, on: bool) -> None:
+    """One engine stopped by root, or started again (None: every one)."""
+    from . import db
+    now = stopped(c)
+    now = (now | {eng_id} if on else now - {eng_id}) if eng_id else ({e.id for e in machine} if on and machine else set())
+    db.set_setting(c, STOPPED, ",".join(sorted(now)))
+    c.commit()
+
+
+def service(index: int) -> str:
+    """The Docker service of the engine at a place in the list (./shelf names them: engine, engine-2, engine-3...)."""
+    return "engine" if index == 0 else f"engine-{index + 1}"
+
+
 def name(eng: Engine, index: int) -> str:
     """The card's name as people see it: what the engine itself says its device is, with its number ("Arc Pro B70
     (2)"). Asked once, when the engine first answers; until then, and for an engine that names no device: "Card 2"."""

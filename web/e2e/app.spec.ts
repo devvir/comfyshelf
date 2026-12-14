@@ -1553,6 +1553,30 @@ test('a machine with two cards: two jobs run at once, each shown with its card; 
     const q = await (await request.get('/api/queue')).json();
     expect(q.ids).toEqual(sent.prompt_ids);  // the two that ran are first again, as they were
     await request.post('/api/queue/cancel', { data: { ids: q.ids } });
+    // one card stopped: the queue gives it nothing, and the other card takes the jobs; started, it is idle again
+    await expect(strip.getByRole('listitem')).toHaveText([/Card A\s*Idle/, /Card B\s*Idle/]);
+    await strip.getByRole('button', { name: 'Stop Card B' }).click();
+    await expect(strip.getByRole('listitem').nth(1)).toHaveText(/Card B\s*Stopped/);
+    await request.put('/api/queue/paused', { data: { paused: false } });
+    const more = await (await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '661011-661012' } })).json();
+    await expect(runs).toHaveCount(1, { timeout: 15_000 });
+    await expect(runs.first().locator('[data-card]')).toHaveText('Card A');
+    await expect(page.locator('tr[data-job]')).toHaveCount(1);  // the second waits: it is not given to the stopped card
+    await strip.getByRole('button', { name: 'Start Card B' }).click();
+    await expect(runs).toHaveCount(2, { timeout: 15_000 });
+    await request.put('/api/queue/paused', { data: { paused: true } });
+    await request.post('/api/queue/stop');
+    await request.post('/api/queue/cancel', { data: { ids: more.prompt_ids } });
+    // the Manager: each card with its engine, and the choice of the cards that have one
+    await page.goto('/#tab=tools&tool=comfyui');
+    const table = page.locator('[data-cards]');
+    await expect(table.getByRole('row')).toHaveCount(2);
+    await expect(table.getByRole('button', { name: 'Log' })).toHaveCount(2);
+    await table.getByLabel('Use Card B').uncheck();
+    await page.getByRole('button', { name: 'Use these cards' }).click();
+    await expect(page.getByRole('dialog').getByText('ComfyShelf restarts with Card A.')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Change' }).click();
+    await expect(table.getByRole('row').nth(1).getByText('Not used')).toBeVisible();
   } finally {
     await request.put('/api/queue/paused', { data: { paused: false } });
     await request.post('/api/test/engines?n=1');

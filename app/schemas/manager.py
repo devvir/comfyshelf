@@ -25,6 +25,13 @@ class Pending(Out):
 class CardUp(Out):
     label: str  # the card's name
     up: bool    # its engine answers
+    id: str = ""  # the engine's id (gpu0...): its log, its start and stop
+
+
+class MachineCard(Out):
+    n: int        # its number among the machine's cards, from 1
+    used: bool    # it has an engine
+    label: str    # the card's name where its engine says it, else "Card N"
 
 
 class Running(Out):

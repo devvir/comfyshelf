@@ -33,7 +33,7 @@ def _cards() -> list[dict]:
             up = True
         except Exception:  # noqa: BLE001 - not answering
             up = False
-        out.append({"label": engines.name(e, i), "up": up})
+        out.append({"id": e.id, "label": engines.name(e, i), "up": up})
     return out
 
 
@@ -167,9 +167,61 @@ def queue_import_state():
 
 
 @router.post("/api/manager/engine/{action}", response_model=S.Ok, dependencies=[may.root])
-def engine_action(action: Literal["start", "stop", "restart"]):
-    """Start, stop or restart the engine (running jobs stop with it)."""
-    _m(lambda: manager.engine(action))
+def engine_action(action: Literal["start", "stop", "restart"], engine: str | None = None):
+    """Start, stop or restart the engine (running jobs stop with it). engine: one card's alone (its id, on a machine
+    with several). The queue leaves a stopped card alone until it is started, and the job it ran goes back first
+    in line for another card."""
+    from .. import db, engines, jobqueue
+    if engine is None:
+        _m(lambda: manager.engine(action))
+        if action != "stop" and engines.machine:
+            engines.set_stopped(db.connect(), None, False)  # started whole: every card is the queue's again
+        return {"ok": True}
+    all_ = engines.machine.all if engines.machine else []
+    at = next((i for i, e in enumerate(all_) if e.id == engine), None)
+    if at is None or len(all_) < 2:
+        raise HTTPException(404, "This machine has no such card.")
+    c = db.connect()
+    if action == "stop":
+        engines.set_stopped(c, engine, True)  # first: the queue hands it nothing more
+        jobqueue.release(c, engine)
+    try:
+        _m(lambda: manager.engine(action, engines.service(at)))
+    except HTTPException:
+        if action == "stop":
+            engines.set_stopped(c, engine, False)  # not stopped after all
+        raise
+    if action != "stop":
+        engines.set_stopped(c, engine, False)
+        all_[at].aside_until, all_[at].failed = 0.0, 0  # started by hand: tried again now
+        jobqueue.wake()
+    return {"ok": True}
+
+
+class CardsIn(BaseModel):
+    cards: list[int] = []  # the numbers of the cards that have an engine; none: every card
+
+
+@router.get("/api/manager/cards", response_model=list[S.MachineCard], dependencies=[may.root])
+def machine_cards():
+    """Every card of the machine that can have an engine, used or not. A used card has its engine's name for it."""
+    from .. import engines
+    found = _m(manager.cards)
+    all_ = engines.machine.all if engines.machine else []
+    used = [x for x in found if x["used"]]
+    names = {x["n"]: engines.name(all_[i], i) for i, x in enumerate(used) if i < len(all_) and len(used) == len(all_) and len(all_) > 1}
+    return [{"n": x["n"], "used": x["used"], "label": names.get(x["n"]) or f"Card {x['n']}"} for x in found]
+
+
+@router.put("/api/manager/cards", response_model=S.Ok, dependencies=[may.root])
+def set_machine_cards(body: CardsIn):
+    """Which cards have an engine. The engines are made again as this says and ComfyShelf restarts with them, so
+    every running job stops and goes back in line."""
+    found = _m(manager.cards)
+    want = sorted(set(body.cards))
+    if any(n < 1 or n > len(found) for n in want):
+        raise HTTPException(400, "This machine has no such card.")
+    _m(lambda: manager.set_cards("all" if not want or len(want) == len(found) else want))
     return {"ok": True}
 
 
@@ -257,10 +309,12 @@ def download_retry(did: str):
 
 
 @router.get("/api/manager/engine-log", response_model=S.EngineLog, dependencies=[may.root])
-def engine_log():
-    """What the engine has said lately (loading packs, errors)."""
+def engine_log(engine: str | None = None):
+    """What the engine has said lately (loading packs, errors). engine: one card's (its id); else the first's."""
+    from .. import engines
+    client = next((e.client for e in (engines.machine.all if engines.machine else []) if e.id == engine), context.comfy_client)
     try:
-        text = context.comfy_client.get("/internal/logs") or ""
+        text = client.get("/internal/logs") or ""
     except Exception:  # noqa: BLE001 — not running
         raise HTTPException(502, "The engine is not answering.") from None
     return {"text": str(text)[-200_000:]}

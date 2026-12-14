@@ -347,9 +347,28 @@ def local_packs() -> list[str]:
     return sorted(d.name for d in root.iterdir() if d.is_dir() and not d.name.startswith((".", "__"))) if root.is_dir() else []
 
 
-def engine(action: str) -> None:
-    """The engine started, stopped or restarted (by the builder)."""
-    code, body = _builder("POST", f"/engine/{action}")
+def cards() -> list[dict]:
+    """Every card of the machine that can have an engine, and whether it has one: [{n, used, device}] (the builder
+    asks ./shelf). [] where the builder is too old to say."""
+    code, body = _builder("GET", "/cards", timeout=130)
+    return body.get("cards") or [] if code < 300 else []
+
+
+def set_cards(want) -> None:
+    """Which cards have an engine: "all", or their numbers. The engines are made again, and the app with them."""
+    code, body = _builder("POST", "/cards", {"cards": want})
+    if code == 409:
+        raise ManagerError("A build is running. Try again when the build has finished.")
+    if code == 404:
+        raise ManagerError("The builder is too old to choose cards. Run ./shelf on the server to rebuild the builder.")
+    if code >= 300:
+        raise ManagerError(body.get("error") or f"The builder answered with error {code}.")
+
+
+def engine(action: str, service: str | None = None) -> None:
+    """The engine started, stopped or restarted (by the builder). service: one card's engine alone."""
+    from urllib.parse import quote
+    code, body = _builder("POST", f"/engine/{action}" + (f"?service={quote(service)}" if service else ""))
     if code == 409:
         raise ManagerError("A build is running. Try again when the build has finished.")
     if code >= 300:

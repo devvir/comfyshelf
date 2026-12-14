@@ -22,6 +22,7 @@
 #                           node packs (added to the engine's list: the Manager's Apply builds them in)
 #   ./shelf import [HOST:]SHELF_FOLDER    move another ComfyShelf here, over SSH from another machine: its database
 #                           (users, settings, labels, queue), images, models, workflows and node packs replace this one's
+#   ./shelf cards [all | N...]    a machine with several GPUs: which cards have an engine (no argument: the list)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 #   ./shelf dev [-d]   for working on ComfyShelf: the code in app/ and web/ runs as it is edited, with hot reload
 #                      (compose.dev.yml); ./shelf puts the built images back
@@ -114,9 +115,9 @@ gpus() {  # each display device: vendor:device (PCI ids), one per line
   done | sort
 }
 
-cards_of() {  # HW: the cards of this hardware that get an engine each, one per line: "cardN renderDNNN" (the names
-              # of the card's device files; "-" where it has none). Intel: only cards with memory of their own
-              # (Arc A, B and Pro B), unless the machine has none (then its integrated GPU, as one).
+cards_found() {  # HW: every card of this hardware that can have an engine, one per line: "cardN renderDNNN"
+                 # (the names of the card's device files; "-" where it has none). Intel: only cards with memory
+                 # of their own (Arc A, B and Pro B), unless the machine has none (then its integrated GPU, as one).
   case $1 in intel) want='0x8086' own='0x\(56\|e2\)' ;; nvidia) want='0x10de' own= ;; amd) want='0x1002' own= ;; *) return 0 ;; esac
   all=$(for d in "$SYS"/class/drm/card[0-9]*; do
     case ${d##*/} in *-*) continue ;; esac
@@ -127,12 +128,34 @@ cards_of() {  # HW: the cards of this hardware that get an engine each, one per 
   done | sort -V)
   picked=$all
   if [ -n "$own" ] && printf '%s\n' "$all" | grep -q " $own"; then picked=$(printf '%s\n' "$all" | grep " $own"); fi
-  # which of them root wants used: .shelf/engine/cards holds their numbers (1 2 ...), one line; without it, all
-  if [ -s .shelf/engine/cards ]; then
-    keep=" $(tr -s ', \n' ' ' < .shelf/engine/cards) "
-    picked=$(printf '%s\n' "$picked" | awk -v keep="$keep" 'index(keep, " " NR " ")')
-  fi
   printf '%s\n' "$picked" | awk 'NF {print $1, $2}'
+}
+
+cards_kept() {  # the numbers of the cards root wants used (" 1 2 "); empty: every card. .shelf/engine/cards holds them
+  [ -s .shelf/engine/cards ] && echo " $(tr -s ', \n' ' ' < .shelf/engine/cards) " || true
+}
+
+cards_of() {  # HW: the cards that get an engine each: "cardN renderDNNN INDEX" (INDEX: its place among the cards
+              # found, from 0, which is how NVIDIA names a card)
+  cards_found "$1" | awk -v keep="$(cards_kept)" 'NF && (keep == "" || index(keep, " " NR " ")) {print $1, $2, NR - 1}'
+}
+
+cards_set() {  # all | N...: which cards have an engine, then the engines as that says (the page's Cards, or by hand)
+  hw=$(port HW_USED); total=$(cards_found "$hw" | grep -c . || true)
+  [ "$total" -gt 1 ] || die "This machine has one card or none. There is nothing to choose."
+  if [ "$1" = all ]; then rm -f .shelf/engine/cards
+  else
+    for n in "$@"; do
+      case $n in ''|*[!0-9]*) die "./shelf cards all, or the numbers of the cards to use: ./shelf cards 1 2" ;; esac
+      if [ "$n" -lt 1 ] || [ "$n" -gt "$total" ]; then die "This machine has cards 1 to $total. There is no card $n."; fi
+    done
+    echo "$*" > .shelf/engine/cards
+  fi
+  up -d
+}
+
+cards_list() {  # every card found and whether it has an engine: "N used|unused cardN", one per line
+  cards_found "$(port HW_USED)" | awk -v keep="$(cards_kept)" 'NF {print NR, (keep == "" || index(keep, " " NR " ")) ? "used" : "unused", $1}'
 }
 
 nvidia_docker() { docker info 2>/dev/null | grep -qi 'runtimes:.*nvidia'; }
@@ -227,6 +250,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
   fi
   base=$(base_of "$hw") torch=cpu args=--cpu
   cards=$(cards_of "$hw"); n=$(printf '%s\n' "$cards" | grep -c . || true)
+  found=$(cards_found "$hw" | grep -c . || true)
   {
     echo "# Made by ./shelf for this machine ($hw): not kept in git, made again when the GPUs change"
     echo "services:"
@@ -239,10 +263,10 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
     if [ "$hw" = cpu ]; then
       echo "    {}"
       more_engines "$(port ENGINES)"   # for working on ComfyShelf: several engines without several cards
-    elif [ "$n" -le 1 ]; then card_devices "$hw" all   # one card (or none told apart): the engine sees what there is, as ever
-    else   # several cards: an engine for each, which sees its own card and no other (docs/multi-gpu.md)
+    elif [ "$found" -le 1 ] || [ "$n" -lt 1 ]; then card_devices "$hw" all   # one card (or none told apart): the engine sees what there is, as ever
+    else   # several cards: an engine for each one used, which sees its own card and no other (docs/multi-gpu.md)
       ports=$(engine_ports "$n") urls= i=1
-      printf '%s\n' "$cards" | while read -r card render; do
+      printf '%s\n' "$cards" | while read -r card render idx; do
         p=$(echo "$ports" | cut -d, -f"$i")
         if [ "$i" -gt 1 ]; then
           echo "  engine-$i:"
@@ -250,12 +274,14 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
           echo "    container_name: comfyshelf-engine-$i"
           echo "    environment: { PORT: \"$p\" }"
         fi
-        card_devices "$hw" "$card" "$render" "$((i - 1))"
+        card_devices "$hw" "$card" "$render" "$idx"
         i=$((i + 1))
       done
-      for p in $(echo "$ports" | tr , ' '); do urls="${urls:+$urls,}http://127.0.0.1:$p"; done
-      echo "  api:"
-      echo "    environment: { ENGINE_URLS: \"$urls\" }"
+      if [ "$n" -gt 1 ]; then
+        for p in $(echo "$ports" | tr , ' '); do urls="${urls:+$urls,}http://127.0.0.1:$p"; done
+        echo "  api:"
+        echo "    environment: { ENGINE_URLS: \"$urls\" }"
+      fi
     fi
   } > compose.hardware.yml.new   # whole or not at all: a question left unanswered leaves the file as it was
   mv compose.hardware.yml.new compose.hardware.yml
@@ -651,8 +677,12 @@ case "$cmd" in
   logs) dc logs -f --tail 200 "$@" ;;
   import) import_any "$@" ;;
   hardware) setup; say "GPUs found: $(gpu_names)."; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)."
-    n=$(cards_of "$(port HW_USED)" | grep -c . || true)
-    if [ "$n" -gt 1 ]; then say "$n cards have an engine each. To use only some, write their numbers in .shelf/engine/cards (for example: 1), then ./shelf again."; fi ;;
+    if [ "$(cards_found "$(port HW_USED)" | grep -c . || true)" -gt 1 ]; then
+      cards_list | while read -r n used card; do say "Card $n ($card): $( [ "$used" = used ] && echo "has an engine" || echo "not used")."; done
+      say "To choose the cards that are used: ./shelf cards 1 2, or ./shelf cards all. The page has the same choice in Tools > ComfyUI."
+    fi ;;
+  cards) setup
+    case ${1:-} in --list) cards_list ;; "") cards_list | while read -r n used card; do say "Card $n ($card): $( [ "$used" = used ] && echo "has an engine" || echo "not used")."; done ;; *) cards_set "$@" ;; esac ;;
   scan|move|undo|reparse|canvas-check) dc exec api python -m app "$cmd" "$@" ;;
   help|-h|--help) sed -n '2,/^set -e/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//' ;;
   *) die "Unknown command $cmd. Run ./shelf help for the list." ;;

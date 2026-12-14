@@ -6,7 +6,8 @@ import { hopeful, over } from '../../api/hopeful';
 import { K } from '../../api/keys';
 import { queryClient, refresh } from '../../api/queries';
 import type { QueueData } from '../../api/types';
-import { Group, type MenuEntry, Tag, Text, toastError } from '../../ui';
+import { Group, IconButton, type MenuEntry, Tag, Text, toastError } from '../../ui';
+import { cardDo } from '../manager/actions';
 import s from './QueueView.module.css';
 
 const KEY = ['engines'];
@@ -17,7 +18,7 @@ type Card = Awaited<ReturnType<typeof read>>[number];
 export const useCards = (root: boolean) => useQuery({ queryKey: KEY, queryFn: read, enabled: root, refetchInterval: 3000, staleTime: 0 }).data?.filter((_, __, all) => all.length > 1) ?? [];
 const cardsNow = () => { const all = queryClient.getQueryData<Card[]>(KEY) ?? []; return all.length > 1 ? all : []; };
 
-const STATE: Record<string, string> = { running: 'Running', idle: 'Idle', aside: 'Set aside', silent: 'Not answering' };
+const STATE: Record<string, string> = { running: 'Running', idle: 'Idle', aside: 'Set aside', silent: 'Not answering', stopped: 'Stopped' };
 const gb = (bytes: number) => (bytes / 2 ** 30).toFixed(bytes < 10 * 2 ** 30 ? 1 : 0);
 const short = (file: string) => file.split('/').pop()!.replace(/\.(safetensors|ckpt|gguf|pt)$/, '');
 
@@ -27,7 +28,9 @@ export function CardStrip({ cards }: { cards: Card[] }) {
   return <Group gap="lg" className={s.cards} role="list" aria-label="Cards">
     {cards.map(c => <span key={c.id} role="listitem" data-card-state={c.state}
       title={c.state === 'aside' ? c.why || undefined : c.models?.length ? `Loaded: ${c.models.map(short).join(', ')}` : undefined}>
-      <Tag>{c.label}</Tag> <Text span size="sm" c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{STATE[c.state] ?? c.state}{c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}</Text>
+      <Tag>{c.label}</Tag> <Text span size="sm" c={c.state === 'aside' || c.state === 'silent' ? 'red' : 'dimmed'}>{STATE[c.state] ?? c.state}{c.state !== 'stopped' && c.free != null && c.total ? ` · ${gb(c.free)} of ${gb(c.total)} GB free` : ''}</Text>
+      {c.state === 'stopped' ? <IconButton icon="play" iconSize={14} size={22} label={`Start ${c.label}`} onClick={() => cardDo('start', c)} />
+        : <IconButton icon="stop" iconSize={14} size={22} label={`Stop ${c.label}`} onClick={() => cardDo('stop', c, c.state === 'running')} />}
     </span>)}
   </Group>;
 }

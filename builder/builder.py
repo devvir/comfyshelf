@@ -91,11 +91,11 @@ def on_host(*args: str, env: dict[str, str] | None = None) -> list[str]:
 ENGINE = {"start": ("up", "-d", "--no-deps"), "stop": ("stop",), "restart": ("restart",)}
 
 
-def engine(action: str) -> None:
-    """The engines started, stopped or restarted, every one (the Manager's buttons)."""
+def engine(action: str, only: str | None = None) -> None:
+    """The engines started, stopped or restarted: every one (the Manager's buttons), or only one card's."""
     try:
         state["step"] = {"start": "starting", "stop": "stopping", "restart": "restarting"}[action]
-        state["ok"] = run(*ENGINE[action], *engines())
+        state["ok"] = run(*ENGINE[action], *([only] if only else engines()))
     except Exception as e:  # noqa: BLE001
         log.append(f"builder: {e}")
         state["ok"] = False
@@ -165,6 +165,29 @@ def set_tailscale(on: bool) -> None:
     try:
         state["step"] = "starting Tailscale" if on else "stopping Tailscale"
         state["ok"] = stream(on_host("tailscale", "on" if on else "off"))
+    except Exception as e:  # noqa: BLE001
+        log.append(f"builder: {e}")
+        state["ok"] = False
+    finally:
+        state.update(running=False, finished=time.time(), step=None)
+
+
+def cards() -> list[dict]:
+    """Every card of the machine that can have an engine, and whether it has one (./shelf cards --list)."""
+    p = subprocess.run(on_host("cards", "--list"), capture_output=True, text=True, timeout=120, env=ENV)
+    out = []
+    for line in p.stdout.splitlines():
+        m = re.fullmatch(r"(\d+) (used|unused) (\S+)", line.strip())
+        if m:
+            out.append({"n": int(m.group(1)), "used": m.group(2) == "used", "device": m.group(3)})
+    return out
+
+
+def set_cards(want) -> None:
+    """Which cards have an engine (./shelf cards): the engines are made as that says, and the app starts again with them."""
+    try:
+        state["step"] = "changing the cards"
+        state["ok"] = stream(on_host("cards", *(["all"] if want == "all" else [str(x) for x in want])))
     except Exception as e:  # noqa: BLE001
         log.append(f"builder: {e}")
         state["ok"] = False
@@ -249,6 +272,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, tailscale_state())
         if url.path == "/hadm":
             return self._json(200, hadm_state())
+        if url.path == "/cards":
+            return self._json(200, {"cards": cards()})
         if url.path != "/status":
             return self._json(404, {"error": "not found"})
         with lock:
@@ -269,10 +294,23 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/build":
             return self._start("build", build)
         if self.path.startswith("/engine/"):
-            action = self.path.rsplit("/", 1)[1]
+            url = urlsplit(self.path)
+            action = url.path.rsplit("/", 1)[1]
+            only = (parse_qs(url.query).get("service") or [None])[0]
             if action not in ENGINE:
                 return self._json(404, {"error": "start, stop or restart"})
-            return self._start("engine", engine, action)
+            if only and only not in engines():
+                return self._json(404, {"error": "This machine has no such engine."})
+            return self._start("engine", engine, action, only)
+        if self.path == "/cards":
+            n = int(self.headers.get("content-length") or 0)
+            try:
+                want = json.loads(self.rfile.read(n) or b"{}").get("cards")
+            except ValueError:
+                want = 0
+            if want != "all" and not (isinstance(want, list) and want and all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in want)):
+                return self._json(400, {"error": '{cards: "all"} or {cards: [1, 2]}'})
+            return self._start("cards", set_cards, want)
         if self.path == "/remote":
             n = int(self.headers.get("content-length") or 0)
             try:

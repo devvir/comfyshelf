@@ -671,6 +671,29 @@ def test_two_engines_run_two_jobs_at_once_each_job_on_one(two):
     assert all(n >= 2 for n in (len(fc.received) for fc in fcs))  # and both engines worked
 
 
+def test_a_card_root_stopped_gets_no_job_and_its_job_goes_back_first_in_line(two):
+    """One card's engine stopped by root: the job it ran is first in line again, for the other card; the queue
+    hands the stopped card nothing until it is started."""
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 30
+    a, b, x = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2)), jobqueue.add(c, graph(3))
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    assert {on(c, a), on(c, b)} == {"gpu0", "gpu1"}
+    mine = a if on(c, a) == "gpu1" else b
+    engines.set_stopped(c, "gpu1", True)
+    assert jobqueue.release(c, "gpu1") == mine and engines.stopped(c) == {"gpu1"}
+    row = lambda pid: c.execute("SELECT state, engine FROM queue WHERE id = ?", (pid,)).fetchone()[:]  # noqa: E731
+    assert row(mine) == ("waiting", None)
+    assert [r[0] for r in c.execute("SELECT id FROM queue WHERE state = 'waiting' ORDER BY position")] == [mine, x]  # first in line
+    n = len(fcs[1].received)
+    jobqueue.tick(c, all_)
+    assert len(fcs[1].received) == n and row(mine)[0] == "waiting"  # the stopped card takes nothing
+    engines.set_stopped(c, "gpu1", False)
+    assert engines.stopped(c) == set()
+
+
 def test_stop_puts_every_running_job_back_in_order_and_cancel_interrupts_on_its_engine(two):
     c, fcs, all_ = two
     for fc in fcs:

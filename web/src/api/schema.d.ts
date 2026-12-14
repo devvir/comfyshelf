@@ -1596,6 +1596,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manager/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Machine Cards
+         * @description Every card of the machine that can have an engine, used or not. A used card has its engine's name for it.
+         */
+        get: operations["machine_cards_api_manager_cards_get"];
+        /**
+         * Set Machine Cards
+         * @description Which cards have an engine. The engines are made again as this says and ComfyShelf restarts with them, so
+         *     every running job stops and goes back in line.
+         */
+        put: operations["set_machine_cards_api_manager_cards_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manager/catalog": {
         parameters: {
             query?: never;
@@ -1728,7 +1753,7 @@ export interface paths {
         };
         /**
          * Engine Log
-         * @description What the engine has said lately (loading packs, errors).
+         * @description What the engine has said lately (loading packs, errors). engine: one card's (its id); else the first's.
          */
         get: operations["engine_log_api_manager_engine_log_get"];
         put?: never;
@@ -1750,7 +1775,9 @@ export interface paths {
         put?: never;
         /**
          * Engine Action
-         * @description Start, stop or restart the engine (running jobs stop with it).
+         * @description Start, stop or restart the engine (running jobs stop with it). engine: one card's alone (its id, on a machine
+         *     with several). The queue leaves a stopped card alone until it is started, and the job it ran goes back first
+         *     in line for another card.
          */
         post: operations["engine_action_api_manager_engine__action__post"];
         delete?: never;
@@ -3156,10 +3183,23 @@ export interface components {
         };
         /** CardUp */
         CardUp: {
+            /**
+             * Id
+             * @default
+             */
+            id?: string;
             /** Label */
             label: string;
             /** Up */
             up: boolean;
+        };
+        /** CardsIn */
+        CardsIn: {
+            /**
+             * Cards
+             * @default []
+             */
+            cards?: number[];
         };
         /** CatalogModel */
         CatalogModel: {
@@ -4830,6 +4870,15 @@ export interface components {
              * @default 1
              */
             strength?: number;
+        };
+        /** MachineCard */
+        MachineCard: {
+            /** Label */
+            label: string;
+            /** N */
+            n: number;
+            /** Used */
+            used: boolean;
         };
         /** Measure */
         Measure: {
@@ -9019,6 +9068,59 @@ export interface operations {
             };
         };
     };
+    machine_cards_api_manager_cards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineCard"][];
+                };
+            };
+        };
+    };
+    set_machine_cards_api_manager_cards_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     catalog_api_manager_catalog_get: {
         parameters: {
             query?: {
@@ -9241,7 +9343,9 @@ export interface operations {
     };
     engine_log_api_manager_engine_log_get: {
         parameters: {
-            query?: never;
+            query?: {
+                engine?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9257,11 +9361,22 @@ export interface operations {
                     "application/json": components["schemas"]["EngineLog"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     engine_action_api_manager_engine__action__post: {
         parameters: {
-            query?: never;
+            query?: {
+                engine?: string | null;
+            };
             header?: never;
             path: {
                 action: "start" | "stop" | "restart";

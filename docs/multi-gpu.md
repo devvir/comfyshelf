@@ -21,7 +21,7 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | --- | --- |
 | `./shelf` writes an engine for each card, each seeing only its card's device files (Intel, AMD) or its card by number (NVIDIA) | Built, tested against a made-up `/sys`. Not run on real cards |
 | Only cards with memory of their own get an engine; an integrated GPU beside them gets none | Built for Intel, by PCI id prefix (Arc A, B, Pro B). The reply asked for the driver's word instead: not done |
-| Which cards are used: `.shelf/engine/cards` (their numbers) | Built in `./shelf`. No setting in the page writes the file yet |
+| Which cards are used: `.shelf/engine/cards` (their numbers) | Built: `./shelf cards [all \| N...]`, and Tools > ComfyUI in the page (the builder runs the command). A single card chosen out of several gets an engine that sees only that card |
 | A card's name: what its engine says its device is, with its number | Built, tested |
 | `ZE_AFFINITY_MASK` as a second guard on Intel | Left out: with one device file in the container it should not be needed, and a wrong mask would put both engines on one card. To settle on the B70s |
 | On the owner's two B70s: each engine reports one card, two jobs on different cards | Not done: needs the machine |
@@ -31,7 +31,7 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | `pick()`: same model first, a fresh model for a card with none, the starvation guard, the window (`app/dispatch.py`) | Built, each rule tested. No job is exempt from being passed over |
 | Why a job ran early, shown in the Queue; how often a job was passed over, kept on the job | Built. Shown to the job's own space |
 | Run on: root keeps waiting jobs for one card, or frees them again | Built (menu in the Queue, tested in a browser) |
-| The cards strip in the Queue: each card running, idle, set aside or not answering | Built for root. No start/stop for one card yet |
+| The cards strip in the Queue: each card running, idle, stopped, set aside or not answering | Built for root, with Stop and Start for one card (the queue leaves a stopped card alone; its job goes back first in line) |
 | Settings: prefer the loaded model, look ahead, passed over at most, set aside after, try again after | Built (Settings, ComfyUI, Several cards) |
 | What an engine holds | The models of the last job it took, and nothing once the engine says it holds none. `GET /comfyshelf/state` inside the engine reports the models loaded, the card's memory and a job's peak (`engine/comfyshelf_live/state.py`). Tested against stand-ins for ComfyUI and PyTorch; not run inside a real engine |
 | Fit by the room a card has now (free, plus what its engine holds) | Built, tested. A job's need is the peak its models were seen to take, else their files' sizes |
@@ -39,8 +39,11 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | A job out of memory on one card is given once to a card with more room | Built, tested |
 | The cards strip shows each card's free memory | Built |
 | Estimates of duration per kind of card | Built, tested: a running job on a machine with different cards is estimated from its own kind |
-| The Manager shows whether each card's engine runs | Built. The engine log is still the first engine's |
-| A setting in the page for which cards are used; start and stop of one card | Not built |
+| The Manager shows whether each card's engine runs | Built, with each engine's own log |
+| A setting in the page for which cards are used; start and stop of one card | Built (tested with stand-ins for Docker and the builder; not run on real cards) |
+
+Phase 4 (Speed mode) is not started. The reply to the review makes it wait for measurements on the B70s: whether
+the CFG Split node works on Intel at all, and what freeing and reloading the per-card engines costs.
 
 ## Goal
 

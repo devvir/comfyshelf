@@ -14,6 +14,10 @@ os.environ.update(SCAN_DIRS=str(TMP / "images"), APP_DATA_DIR=str(TMP / "data"),
 SHA = "c" * 40
 
 
+ASKED: list = []  # what the stand-in builder was asked to do to one card's engine, or to the choice of cards
+CARDS = [{"n": 1, "used": True, "device": "card0"}, {"n": 2, "used": True, "device": "card1"}]  # the machine's cards, as that builder lists them
+
+
 def manager_world(on_built=lambda packs: None) -> None:
     """The engine's config as ./shelf makes it (built as set), ComfyUI-Manager's lists (a few made-up
     entries, as if fetched today), and a builder that "builds" in a second."""
@@ -51,6 +55,8 @@ def manager_world(on_built=lambda packs: None) -> None:
     ts = {"state": "off"}  # the page's Tailscale node: asks to be signed in, then runs
     state = {"running": False, "ok": None, "started": None, "finished": None, "step": None, "task": None, "log": []}
 
+    asked, cards = ASKED, CARDS
+
     class Builder(BaseHTTPRequestHandler):
         def do_POST(self):
             if self.path == "/remote":
@@ -65,6 +71,18 @@ def manager_world(on_built=lambda packs: None) -> None:
                 ts.clear()
                 ts.update({"state": "login", "login": "https://login.tailscale.com/a/e2e"} if on else {"state": "off"})
                 state.update(running=False, ok=True, step=None, task="tailscale", log=[])
+                self.send_response(202)
+                self.end_headers()
+                self.wfile.write(b"{}")
+                return
+            if self.path.startswith("/engine/") or self.path == "/cards":  # one card's engine, or which cards are used: done at once
+                n = int(self.headers.get("content-length") or 0)
+                asked.append((self.path, json.loads(self.rfile.read(n) or b"{}")))
+                if self.path == "/cards":
+                    want = asked[-1][1].get("cards")
+                    for card in cards:
+                        card["used"] = want == "all" or card["n"] in want
+                state.update(running=False, ok=True, step=None, task="engine", log=[])
                 self.send_response(202)
                 self.end_headers()
                 self.wfile.write(b"{}")
@@ -106,6 +124,9 @@ def manager_world(on_built=lambda packs: None) -> None:
                     if ts["seen"] >= 2:
                         ts.clear()
                         ts.update(state="running", address="https://comfyshelf.tail-e2e.ts.net")
+                return
+            if self.path.startswith("/cards"):
+                self.wfile.write(json.dumps({"cards": cards}).encode())
                 return
             if self.path.startswith("/import/find"):
                 self.wfile.write(json.dumps({"folders": ["/srv/ComfyUI", "/home/me/ComfyUI"]}).encode())
@@ -267,6 +288,10 @@ def main(port: int) -> None:
     second: dict = {}
 
     def engines(n: int = 1, seconds: float = 20):
+        from app import db as db_
+        engines_.set_stopped(db_.connect(), None, False)  # every card the queue's again
+        for card in CARDS:
+            card["used"] = True
         if n < 2:
             engines_.machine = one
             return {"engines": 1}

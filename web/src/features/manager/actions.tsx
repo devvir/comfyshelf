@@ -67,6 +67,23 @@ export async function engineDo(action: 'start' | 'stop' | 'restart') {
   await tryIt(() => ok(client.POST('/api/manager/engine/{action}', { params: { path: { action } } })));
 }
 
+/** One card's engine started or stopped (a machine with several cards). busy: the card runs a job now. */
+export async function cardDo(action: 'start' | 'stop', card: { id: string; label: string }, busy = false) {
+  if (action === 'stop' && busy && !await ask({ title: `Stop ${card.label}?`, message: `The job running on ${card.label} goes back to the front of the queue.`, action: 'Stop', danger: true }))
+    return;
+  await tryIt(() => ok(client.POST('/api/manager/engine/{action}', { params: { path: { action }, query: { engine: card.id } } })));
+  void queryClient.invalidateQueries({ queryKey: ['engines'] });
+}
+
+/** Which cards have an engine. ComfyShelf restarts with them. */
+export async function changeCards(cards: number[], labels: string[]) {
+  if (!await ask({ title: 'Change the cards in use?', message: `ComfyShelf restarts with ${labels.join(' and ')}. Every running job stops and goes back to the queue.`, action: 'Change' }))
+    return false;
+  await tryIt(() => ok(client.PUT('/api/manager/cards', { body: { cards } })));
+  void queryClient.invalidateQueries({ queryKey: ['machine-cards'] });
+  return true;
+}
+
 export async function freeMemory() {
   try { await ok(client.POST('/api/manager/free')); toast('Models unloaded from the GPU'); } catch (e) { toastError(e); }
 }

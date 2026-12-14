@@ -573,6 +573,15 @@ A job taken ahead of others says why in the Queue, for example *Same model*.
 Root sees each card above the queue, with what it is doing and how much of its memory is free. Root can also keep
 waiting jobs for one card: right click the jobs, then **Run on**. **Any card** frees them again.
 
+**Stopping one card.** The button beside a card above the queue stops that card's engine, for example to use the
+card for something else for a while. The job running on the card goes back to the front of the queue, and the other
+cards carry on. The same button starts the card again.
+
+**Choosing the cards.** Tools > ComfyUI lists every card of the machine. Untick a card and press **Use these
+cards** to run ComfyShelf without it. ComfyShelf restarts, and running jobs go back to the queue. The same list has
+each card's engine log. From a terminal, `./shelf cards` lists the cards, `./shelf cards 1` uses only the first,
+and `./shelf cards all` uses every card.
+
 | Setting (Settings, ComfyUI, Several cards) | Default |
 |---|---|
 | Prefer the loaded model | On |

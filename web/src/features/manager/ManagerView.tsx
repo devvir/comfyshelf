@@ -9,6 +9,7 @@ import { Group } from '../../ui';
 import { queryClient, useBuild, useDownloads, useEngine, usePackCatalog, useReleases } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, ProgressBar, SectionTitle, TabView, Table, Tag, TextBlock, TextField } from '../../ui';
+import { Cards } from './Cards';
 import { ModelSearch } from './ModelSearch';
 import { QueueImport } from './QueueImport';
 import { ImportRows } from './ImportRows';
@@ -115,11 +116,10 @@ function ComfyUI() {
   const { data: build } = useBuild();
   const { data: e } = useEngine(!!build?.running);
   const { data: rel, error } = useReleases(true);
-  const [pick, setPick] = useState<string | null>(null), [log, setLog] = useState(false);
+  const [pick, setPick] = useState<string | null>(null), [log, setLog] = useState<boolean | { id: string; label: string }>(false);
   return <>
     <SectionTitle>ComfyUI</SectionTitle>
-    <KeyValues rows={[['Release', e?.comfyui ?? '?'], ['Running', e?.running.up ? e.running.version ?? '?' : 'not running'],
-      ...(e?.running.cards?.length ? [['Cards', e.running.cards.map(c => `${c.label}: ${c.up ? 'running' : 'not running'}`).join(' · ')] as [string, string]] : [])]} />
+    <KeyValues rows={[['Release', e?.comfyui ?? '?'], ['Running', e?.running.up ? e.running.version ?? '?' : 'not running']]} />
     <Group mt="md" gap="sm">
       <Dropdown w={220} placeholder="Another release" data={rel ?? []} value={pick} onChange={setPick} aria-label="Release" />
       <Button disabled={!pick || pick === e?.comfyui} onClick={() => pick && setRelease(pick)}>Use it</Button>
@@ -132,7 +132,8 @@ function ComfyUI() {
         : <Button tone="primary" onClick={() => engineDo('start')} disabled={!!build?.running}>Start</Button>}
       <Button onClick={() => setLog(true)}>Engine log</Button><Button onClick={freeMemory} disabled={!e?.running.up} title="Unload models from the GPU">Free memory</Button>
     </Group>
-    <EngineLog opened={log} onClose={() => setLog(false)} />
+    <Cards engines={e?.running.cards ?? []} busy={!!build?.running} onLog={setLog} />
+    <EngineLog opened={!!log} card={typeof log === 'object' ? log : undefined} onClose={() => setLog(false)} />
   </>;
 }
 
@@ -168,9 +169,11 @@ function Import() {
   </>;
 }
 
-function EngineLog({ opened, onClose }: { opened: boolean; onClose: () => void }) {
-  const { data, error } = useQuery({ queryKey: ['engine-log'], queryFn: () => ok(client.GET('/api/manager/engine-log')), enabled: opened, staleTime: 0, refetchInterval: opened ? 2000 : false });
-  return <Dialog opened={opened} onClose={onClose} title="Engine log" size={1000}>
+/** What an engine has said lately. card: one card's engine, on a machine with several (else the first engine's). */
+function EngineLog({ opened, card, onClose }: { opened: boolean; card?: { id: string; label: string }; onClose: () => void }) {
+  const { data, error } = useQuery({ queryKey: ['engine-log', card?.id ?? ''], queryFn: () => ok(client.GET('/api/manager/engine-log', { params: { query: card ? { engine: card.id } : {} } })),
+    enabled: opened, staleTime: 0, refetchInterval: opened ? 2000 : false });
+  return <Dialog opened={opened} onClose={onClose} title={card ? `Engine log: ${card.label}` : 'Engine log'} size={1000}>
     <TextBlock maxHeight="65vh" follow>{error ? String((error as Error).message) : data?.text.split('\n').slice(-600).join('\n') ?? ''}</TextBlock>
   </Dialog>;
 }

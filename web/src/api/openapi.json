@@ -1350,6 +1350,11 @@
    "CardUp": {
     "additionalProperties": false,
     "properties": {
+     "id": {
+      "default": "",
+      "title": "Id",
+      "type": "string"
+     },
      "label": {
       "title": "Label",
       "type": "string"
@@ -1364,6 +1369,20 @@
      "up"
     ],
     "title": "CardUp",
+    "type": "object"
+   },
+   "CardsIn": {
+    "properties": {
+     "cards": {
+      "default": [],
+      "items": {
+       "type": "integer"
+      },
+      "title": "Cards",
+      "type": "array"
+     }
+    },
+    "title": "CardsIn",
     "type": "object"
    },
    "CatalogModel": {
@@ -6883,6 +6902,30 @@
      "name"
     ],
     "title": "LoraIn",
+    "type": "object"
+   },
+   "MachineCard": {
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "used": {
+      "title": "Used",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "n",
+     "used",
+     "label"
+    ],
+    "title": "MachineCard",
     "type": "object"
    },
    "Measure": {
@@ -16030,6 +16073,66 @@
     "summary": "Build"
    }
   },
+  "/api/manager/cards": {
+   "get": {
+    "description": "Every card of the machine that can have an engine, used or not. A used card has its engine's name for it.",
+    "operationId": "machine_cards_api_manager_cards_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/MachineCard"
+         },
+         "title": "Response Machine Cards Api Manager Cards Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Machine Cards"
+   },
+   "put": {
+    "description": "Which cards have an engine. The engines are made again as this says and ComfyShelf restarts with them, so\nevery running job stops and goes back in line.",
+    "operationId": "set_machine_cards_api_manager_cards_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CardsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Machine Cards"
+   }
+  },
   "/api/manager/catalog": {
    "get": {
     "operationId": "catalog_api_manager_catalog_get",
@@ -16301,8 +16404,26 @@
   },
   "/api/manager/engine-log": {
    "get": {
-    "description": "What the engine has said lately (loading packs, errors).",
+    "description": "What the engine has said lately (loading packs, errors). engine: one card's (its id); else the first's.",
     "operationId": "engine_log_api_manager_engine_log_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "engine",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Engine"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -16313,6 +16434,16 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      }
     },
     "summary": "Engine Log"
@@ -16320,7 +16451,7 @@
   },
   "/api/manager/engine/{action}": {
    "post": {
-    "description": "Start, stop or restart the engine (running jobs stop with it).",
+    "description": "Start, stop or restart the engine (running jobs stop with it). engine: one card's alone (its id, on a machine\nwith several). The queue leaves a stopped card alone until it is started, and the job it ran goes back first\nin line for another card.",
     "operationId": "engine_action_api_manager_engine__action__post",
     "parameters": [
      {
@@ -16335,6 +16466,22 @@
        ],
        "title": "Action",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "engine",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Engine"
       }
      }
     ],

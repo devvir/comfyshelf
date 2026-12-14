@@ -17,7 +17,7 @@ def get_engines():
     if all_ is None:
         return []
     c = db.connect()
-    runs = jobqueue.running_jobs(c)
+    runs, off = jobqueue.running_jobs(c), engines.stopped(c)
     if len(all_) > 1:
         for e in all_:
             if not e.silent_since:
@@ -25,7 +25,7 @@ def get_engines():
     out = []
     for i, e in enumerate(all_):
         job = next((r["id"] for r in runs if all_.of(r) is e), None)
-        state = "aside" if e.aside else "silent" if e.silent_since else "running" if job else "idle"
+        state = "stopped" if e.id in off else "aside" if e.aside else "silent" if e.silent_since else "running" if job else "idle"
         out.append({"id": e.id, "label": engines.name(e, i) if len(all_) > 1 else e.label or e.id, "state": state, "job": job, "why": e.why if e.aside else None,
                     "again": e.aside_until if e.aside else None, "models": sorted(e.models or ()), "free": e.free, "total": e.total})
     return out
