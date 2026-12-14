@@ -46,7 +46,9 @@ export function openDetail(i: number) {
   requestAnimationFrame(() => scrollToCard(i));
 }
 export const detailOpen = () => session().detail !== null;
-export const closeDetail = () => session().set({ detail: null });
+/** The side panel closed. A stack the arrows or a swipe opened on the way (not pinned by hand) closes with it: it was
+ * only open for the walk, and left behind it would be one more thing for Back to close. */
+export const closeDetail = () => { const s = session(); s.set({ detail: null, ...(s.stack?.passing ? { stack: null } : {}) }); };
 
 /** What Shift takes between two cards: the rectangle of cells, or everything in reading order (the selection bar's switch). */
 const span = (a: number, b: number) => ui().shift === 'line' ? line(a, b) : rect(a, b);

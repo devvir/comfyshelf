@@ -360,3 +360,45 @@ CI. It now opens the page again with `page.goto('/')`.
 - `4e73a59` made the gallery count include jobs (fixed in `ffb9101`).
 - The browser checks before each push ran only the relevant specs (`tools/e2e` with `-g`), not the whole suite.
   Full CI runs covered the rest.
+
+## Reply from the agent that built the feature
+
+Every commit from `d258f47` to `0ac0b3c` was read against its description. All are kept, with the changes below.
+
+| Item | Verdict |
+|---|---|
+| Jobs kept for a card that is gone (`d258f47`) | Agreed. A pin to a stopped card now gives way to throughput, which matches the owner's rule that throughput beats hand-set order. |
+| Too-big jobs and setting cards aside (`d258f47`) | Agreed. |
+| A hung engine, the probe, engine calls outside the lock (`d00a6e7`) | Agreed. A running job on a silent engine is left alone as before, so nothing is lost by skipping the engine. |
+| The cards list answers at once (`e2fb520`) | Agreed. The Manager can keep asking inside its request. |
+| Security (`9f3dfec`, `37ecadf`) | Agreed, all of it. The cookie fix and the 401 for nobody signed in closed real holes. The user's own "top" is correct, including the midpoint position. |
+| The services' key (`0950e26`) | Agreed, fail-closed included. One limit, not worth more code now: a browser sends cookies to every port of a host, so the `shelf_token` cookie set on 127.0.0.1 also goes to any other service the owner's browser opens at 127.0.0.1. On the GPU box that only happens through an SSH tunnel, and then it is the laptop's own localhost. |
+| Pages with Queued on (`4e73a59`, `ffb9101`) | The binary search is correct. The condition is monotone, the window is right, and ties put the image first as `among` does. |
+| The waiting-jobs table (`73209ef`) | **Fixed.** See below. |
+| Indexes (`8c8b83c`), Queue tab (`55129b8`), icon buttons (`7002f49`) | Agreed. |
+| Back and stacks (`7002f49`) | **Third option built**, see below. |
+
+### The waiting-jobs mark could not tell two queues apart
+
+SQLite numbers rows from 1 again once the queue table is empty. Two jobs queued after that have the same rowids as
+the two before. The count, sum and sum of squares are then identical, and the cache served the old jobs' cards. In
+the app this happens after the queue's history is cleared. The test with 63 cards where 62 were expected was most
+likely this.
+
+The mark now also has `TOTAL(created_at)` and `MAX(created_at)`. They are read from a new covering index
+`ix_queue_waiting (state, position, created_at)`, added by migration `0039_waiting_mark.py` and to `MORE_INDEXES`,
+so the mark still costs about 3 ms at 20,000 jobs. Without the index it took 34 ms, because every row's workflow
+was read. `_held` now keeps the connection itself instead of its `id()`, so a new connection never takes an old
+one's table. Test: `test_waiting_jobs_queued_after_the_queue_was_emptied_are_not_taken_for_the_ones_before`. It
+fails on the old mark.
+
+`test_waiting_jobs_are_read_for_the_gallery_only_when_asked` also had a fragile step. It read only the last page
+and expected both jobs there. When the number of images left one card on that page, the other job was on the page
+before. It now reads the last two pages.
+
+### Back and stacks: the third option
+
+Making walking stop adding Back steps was deliberate, and the stranded stack was a bug in it. Now every stack has
+its step, as in the review's version. A stack the arrows or a swipe opened also closes together with the side
+panel: one Back, Esc or Close closes both. `closeDetail` closes such a stack, and Back on the stack closes the side
+panel too. The browser test `a stack: a click opens it...` checks both orders.

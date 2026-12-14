@@ -1304,3 +1304,17 @@ def test_the_cards_list_does_not_wait_on_a_slow_engine(two, monkeypatch):
     while slow.looking and time.time() < deadline:
         time.sleep(0.05)
     assert route.get_engines()[1]["free"] == 7
+
+
+def test_waiting_jobs_queued_after_the_queue_was_emptied_are_not_taken_for_the_ones_before(env):
+    """Row numbers start again from 1 once the queue table is empty: two jobs queued then have the numbers of the two
+    before them. The waiting jobs' table must still be read again (waiting.py: its mark)."""
+    from app import waiting
+    c, fc, client = env
+    jobqueue.set_paused(c, True, client)
+    a, b = jobqueue.add(c, graph(11)), jobqueue.add(c, graph(12))
+    assert {r["seed"] for r in c.execute(f"SELECT seed FROM {waiting.table(c)}")} == {11, 12}
+    c.execute("DELETE FROM queue")
+    c.commit()
+    jobqueue.add(c, graph(21)), jobqueue.add(c, graph(22))
+    assert {r["seed"] for r in c.execute(f"SELECT seed FROM {waiting.table(c)}")} == {21, 22}

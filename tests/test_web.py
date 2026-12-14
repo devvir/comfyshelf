@@ -2541,7 +2541,8 @@ def test_waiting_jobs_are_read_for_the_gallery_only_when_asked():
             assert not any(x.get("making") for x in page(limit=5, offset=5, sort="new", queued="1")["items"])  # the first page's, not every page's
             old = page(limit=5, sort="old", queued="1")
             assert not any(x.get("making") for x in old["items"])  # the oldest first: the jobs are at the far end
-            last = page(limit=5, offset=(total + 1) // 5 * 5, sort="old", queued="1")["items"]
+            at = (total + 1) // 5 * 5  # the last page; with one card on it, the other job ends the page before
+            last = page(limit=5, offset=max(0, at - 5), sort="old", queued="1")["items"] + page(limit=5, offset=at, sort="old", queued="1")["items"]
             assert [x.get("making") for x in last[-2:]] == r["prompt_ids"]
             by_seed = page(limit=1000, sort="seed", desc="false", queued="1")["items"]
             assert [x["seed"] for x in by_seed if x["seed"] is not None] == sorted(x["seed"] for x in by_seed if x["seed"] is not None)  # among the images, by the order

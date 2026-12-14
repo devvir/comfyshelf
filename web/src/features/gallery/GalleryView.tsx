@@ -15,7 +15,7 @@ import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, Segmented, SelectionBar, dragGhost, usePhone } from '../../ui';
-import { cardMenu, clickCard, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
+import { cardMenu, clickCard, closeDetail, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
@@ -71,7 +71,9 @@ function Pinned({ view }: { view: React.RefObject<HTMLDivElement | null> }) {
   const pin = useSession(x => x.stack), all = useGalleryPage(p => p.items);
   const st = pin ? stacks(cards, z, pin.except)[0] : undefined;
   const unpin = () => useSession.getState().set({ stack: null });
-  useBackCloses(true, unpin);  // the browser's Back folds the stack, however it opened (the arrows or a swipe walking out of it take its step back)
+  // the browser's Back folds the stack. One the arrows or a swipe opened closes together with the side panel (one Back
+  // for both, as closeDetail does it the other way round); walking out of it takes its step back
+  useBackCloses(true, () => { const s = useSession.getState(); if (s.stack?.passing && s.detail) closeDetail(); else unpin(); });
   // no longer a stack: one image of it is left here, or none (its images deleted or moved out, Z changed). An image
   // sent to the trash while trashed images are listed is still here, so it still counts
   const left = cards.length;

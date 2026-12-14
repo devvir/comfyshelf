@@ -25,26 +25,29 @@ ID = "-q.rowid"  # a waiting job's id as a card, from its row of the queue
 
 _read: dict[str, dict] = {}      # job id -> its image's columns (without the workflow: graph() reads it from the queue)
 _reading = threading.Lock()      # _read is shared by every request's thread
-_held = threading.local()        # .conn, .mark, .jobs ({job: card}): what this thread's connection has in its table
+_held = threading.local()        # .conn (the connection itself: an id() can be a new connection's once the old one is
+                                 # gone), .mark, .jobs ({job: card}): what this thread's connection has in its table
 
 
 def _mark(c: sqlite3.Connection) -> tuple:
-    """Which jobs wait, in a few numbers read from the queue's index alone: a new job, one that started, was
-    cancelled or went back in line each changes them."""
-    return tuple(c.execute(f"SELECT COUNT(*), TOTAL(rowid), TOTAL(rowid * rowid) FROM queue WHERE state = '{JOB.WAITING}'").fetchone())
+    """Which jobs wait, in a few numbers read from an index alone (ix_queue_waiting): a new job, one that started, was
+    cancelled or went back in line each changes them. When each was queued is among them: row numbers alone are
+    used again once the queue is emptied, and the jobs queued after that would look like the ones before."""
+    return tuple(c.execute(f"""SELECT COUNT(*), TOTAL(rowid), TOTAL(rowid * rowid), TOTAL(created_at), MAX(created_at)
+                               FROM queue INDEXED BY ix_queue_waiting WHERE state = '{JOB.WAITING}'""").fetchone())
 
 
 def table(c: sqlite3.Connection) -> str:
     """The table of the waiting jobs, as they are now. Its name, to read FROM. Brought up to date only when the
     waiting jobs changed, and then only by the jobs that came and went."""
     mark = _mark(c)
-    if getattr(_held, "conn", None) == id(c) and getattr(_held, "mark", None) == mark:
+    if getattr(_held, "conn", None) is c and getattr(_held, "mark", None) == mark:
         return TABLE
     c.execute("CREATE TEMP TABLE IF NOT EXISTS waiting AS SELECT * FROM main.images WHERE 0")
     c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_id ON waiting(id)")
     c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_sha ON waiting(sha256)")
     c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_prompt ON waiting(prompt_hash)")
-    held: dict[str, int] = _held.jobs if getattr(_held, "conn", None) == id(c) else {}  # job id -> its card's id
+    held: dict[str, int] = _held.jobs if getattr(_held, "conn", None) is c else {}  # job id -> its card's id
     if c.execute(f"SELECT COUNT(*) FROM {TABLE}").fetchone()[0] != len(held):  # another connection's, or not as thought
         c.execute(f"DELETE FROM {TABLE}")
         held = {}
@@ -72,7 +75,7 @@ def table(c: sqlite3.Connection) -> str:
         c.executemany(f"INSERT INTO {TABLE}({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", [tuple(r[k] for k in cols) for r in rows])
         held |= {i: _read[i]["id"] for i in new if i in _read}
     c.commit()  # (only this connection's table in memory was written)
-    _held.conn, _held.jobs, _held.mark = id(c), held, mark
+    _held.conn, _held.jobs, _held.mark = c, held, mark
     return TABLE
 
 

@@ -1240,6 +1240,26 @@ test('a stack: a click opens it, Select or Ctrl+click picks it whole; the arrows
   await page.goBack();
   await expect(panel).toHaveCount(0);
   await expect(stack).toBeVisible();
+  // walked into with the side panel open: one Back closes the side panel and the stack together, and the gallery stays
+  const details = page.getByRole('complementary', { name: 'Image details' });
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(details).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(ours).toHaveCount(1);
+  await page.goBack();
+  await expect(details).toHaveCount(0);
+  await expect(ours).toHaveCount(0);
+  await expect(stack).toBeVisible();
+  // and Esc on the side panel does the same
+  await page.keyboard.press('Enter');
+  await expect(details).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await expect(ours).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(details).toHaveCount(0);
+  await expect(ours).toHaveCount(0);
 });
 
 test('tags: Enter or Tab makes the typed word a tag and keeps the field; with nothing typed they act as usual', async ({ page }) => {
