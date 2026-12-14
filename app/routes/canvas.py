@@ -229,7 +229,9 @@ def run_state(prompt_id: str):
     row = db.connect().execute("SELECT state FROM queue WHERE id = ?", (prompt_id,)).fetchone()
     if row and row["state"] in (JOB.CANCELLED, JOB.FAILED) and not r["finished"]:  # taken out of the queue before it ran
         r = {**r, "finished": True, "cancelled": True}
-    live = context.monitor.snapshot().get("task") or {}
+    elif row and row["state"] == JOB.DONE and not r["finished"]:  # over before this server watched it: nothing more to follow
+        r = {**r, "finished": True}
+    live = context.monitor.snapshot(prompt_id).get("task") or {}  # this job's engine's (several cards run several)
     progress = {"value": live["value"], "max": live["max"]} if live.get("prompt_id") == prompt_id and live.get("max") else None
     return {**r, "progress": progress}
 

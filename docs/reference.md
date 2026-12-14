@@ -670,7 +670,8 @@ a subgraph and back, and a subgraph opens on a canvas of its own. A node that lo
 painted mask.
 
 **Running.** Run shows each node's progress, the sampler's preview and the images the nodes generated. The count
-beside Run repeats the run, and the seeds move on each time.
+beside Run repeats the run, and the seeds move on each time. A job opened from the queue or from the card of the image being generated
+shows the same while it runs.
 
 **Missing nodes and models.** When the workflow needs something the engine lacks, a notice over the canvas lists
 it. Missing node packs can be ticked and installed from there. Installing rebuilds and restarts the engine. For a

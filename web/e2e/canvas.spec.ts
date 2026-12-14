@@ -499,6 +499,30 @@ test('a run shows the node at work and the sampler\'s preview, for every run of 
   }
 });
 
+test('a job opened from its forming card shows the node at work and the sampler\'s preview', async ({ page, request }) => {
+  await request.post('/api/queue/cancel', { data: { ids: (await (await request.get('/api/queue')).json()).pending.map((j: { id: string }) => j.id) } });
+  const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
+  const items = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items;
+  const made = await (await request.post('/api/gen/submit', { data: { image_id: items[0].id, seed_mode: 'list', seed_spec: '987002' } })).json();
+  const pid = made.prompt_ids[0] as string;
+  await request.post('/api/test/engine?paused=false&seconds=4');
+  try {
+    await page.goto('/#tab=gallery');
+    const card = page.locator(`[data-i][data-making="${pid}"]`);
+    await expect(card.getByText('In progress')).toBeVisible({ timeout: 15_000 });
+    await card.click({ button: 'right' });
+    await page.getByRole('menu').getByText('Open in canvas').click();
+    const sampler = nodes(page).filter({ hasText: 'KSampler' }).first().locator('> div').first();
+    await expect(sampler).toHaveClass(/running/, { timeout: 15_000 });
+    await expect(sampler.getByAltText('Preview')).toBeVisible();
+    await expect(sampler).not.toHaveClass(/running/, { timeout: 20_000 });
+    await expect(nodes(page).filter({ hasText: 'Save Image' }).first().locator('img')).toBeVisible();
+  } finally {
+    await request.post('/api/test/engine?paused=true');
+    await expect.poll(async () => { await request.post('/api/test/unmake'); return total(); }, { timeout: 15_000 }).toBe(before);
+  }
+});
+
 test('Ctrl+Z in a field of a node undoes the typing, as in any field; on the canvas it undoes the last change', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
   await page.getByRole('menu').getByText('Open in canvas').click();

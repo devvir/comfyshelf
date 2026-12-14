@@ -127,18 +127,19 @@ function Frame({ n, extra, onFile, children }: { n: WfNode; selected?: boolean; 
   </div>;
 }
 
-/** The running node's latest sampler preview. */
+/** The running node's latest sampler preview: of the job this tab follows (another card may be running another). */
 function LivePreview({ step }: { step: number }) {
   const [url, setUrl] = useState<string | null>(null);
+  const job = useCanvas(st => st.run?.pid ?? '');
   useEffect(() => {
     let gone = false, made: string | null = null;
-    fetch('/api/comfy/preview', { cache: 'no-store' }).then(r => r.status === 200 ? r.blob() : null).then(b => {
+    fetch(`/api/comfy/preview?${new URLSearchParams({ job })}`, { cache: 'no-store' }).then(r => r.status === 200 ? r.blob() : null).then(b => {
       if (!b || gone) return;
       made = URL.createObjectURL(b);
       setUrl(old => { if (old) URL.revokeObjectURL(old); return made; });
     }).catch(() => {});
     return () => { gone = true; };
-  }, [step]);
+  }, [step, job]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   return url ? <div className={s.images}><img src={url} alt="Preview" /></div> : null;
 }

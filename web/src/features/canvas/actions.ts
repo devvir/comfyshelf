@@ -21,7 +21,7 @@ function show(wf: Workflow, name: string | null) {
 export const showWorkflow = (wf: unknown) => show(wf as Workflow, null);
 
 const tryOpen = async (load: () => Promise<unknown>, name: string | null) => {
-  try { show(await load() as Workflow, name); } catch (e) { toastError(e); }
+  try { show(await load() as Workflow, name); return true; } catch (e) { toastError(e); return false; }
 };
 
 /** A tab closed. One with unsaved changes asks first, as ComfyUI: save it, close it anyway, or keep it open. */
@@ -45,12 +45,18 @@ export async function close(id: number) {
 export const openNew = () => tryOpen(async () => empty(), null);
 export const openSaved = (path: string) => tryOpen(() => ok(client.GET('/api/canvas/workflow', { params: { query: { path } } })), path);
 export const openImage = (iid: number) => tryOpen(() => ok(client.GET('/api/canvas/image/{iid}', { params: { path: { iid } } })), null);
-/** A queued, running or finished job's workflow (its layout when the canvas queued it). */
-export const openJob = (pid: string) => tryOpen(async () => {
-  const r = await fetch(`/api/queue/${pid}/workflow/job.json`);
-  if (!r.ok) throw new Error('That job is no longer in the queue.');
-  return ok(client.POST('/api/canvas/open', { body: { data: await r.json() } }));
-}, null);
+/** A queued, running or finished job's workflow (its layout when the canvas queued it), followed as a run of the
+ *  canvas's own is: the node at work outlined, the sampler's preview, what each node made. */
+export const openJob = async (pid: string) => {
+  const opened = await tryOpen(async () => {
+    const r = await fetch(`/api/queue/${pid}/workflow/job.json`);
+    if (!r.ok) throw new Error('That job is no longer in the queue.');
+    return ok(client.POST('/api/canvas/open', { body: { data: await r.json() } }));
+  }, null);
+  if (!opened) return;
+  canvas().set({ run: { pid, state: null } });
+  void follow([pid]);
+};
 /** A template on the canvas; what it needs that's missing (models, nodes) offered at once. */
 export const openTemplate = async (path: string, _title?: string) => {
   await tryOpen(async () => {
