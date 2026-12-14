@@ -198,7 +198,7 @@ export function QueueView() {
         session().set({ gen: sel.length > 1 ? { task, tasks: sel } : { task } });
       } else if (e.key === 'Delete' && x.sel.size) { e.preventDefault(); cancel(selected()); }
       else if (e.key === 'Escape' && x.sel.size) useSel.setState({ sel: new Set() });
-      else if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); useSel.setState({ sel: new Set(qState.data.ids) }); }
+      else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); useSel.setState({ sel: new Set(qState.data.ids) }); }
       else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); move(selected(), e.key === 'ArrowUp' ? 'up' : 'down'); }
       else if (!e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); walk(e.key === 'ArrowUp' ? -1 : 1, e.shiftKey); }
     };
