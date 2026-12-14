@@ -21,6 +21,7 @@ services:
       COMFY_ARGS: ${COMFY_ARGS:---preview-method taesd --use-pytorch-cross-attention}
       ENGINE_CACHE: ${ENGINE_CACHE:-auto}
       CPU_PRECISION: ${CPU_PRECISION:-auto}
+      SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # asked of every request (app/shelf_token.py)
     volumes:
       - ./models:/models:ro
       - ./output:/comfy/output
@@ -45,6 +46,7 @@ services:
       WEB_PORT: ${PORT:-8865}               # the page's port: to recognise a tunnel to it (app/tunnel.py)
       ENGINE_CONFIG: /engine
       BUILDER_URL: http://127.0.0.1:${BUILDER_PORT:-8866}
+      SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # sent to the engines, the builder and HADM (app/shelf_token.py)
     volumes:
       - ./output:/comfyui/output
       - ./input:/comfyui/input
@@ -74,6 +76,7 @@ services:
       PGID: ${PGID:-1000}
       DOCKER_GID: ${DOCKER_GID:-0}
       BUILDER_IMAGE: comfyshelf-builder:latest
+      SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # asked of every request (app/shelf_token.py)
     volumes:
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
       - ${PROJECT_DIR}:${PROJECT_DIR}:ro
@@ -108,6 +111,7 @@ services:
     network_mode: host
     environment:
       PORT: ${HADM_PORT:-8290}
+      SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # asked of every request (app/shelf_token.py)
     volumes:
       - ./models:/models:ro
     restart: unless-stopped

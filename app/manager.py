@@ -19,6 +19,7 @@ import urllib.request
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
+from . import shelf_token
 
 MANAGER_RAW = "https://raw.githubusercontent.com/Comfy-Org/ComfyUI-Manager/main/"
 LISTS = {"nodes": "custom-node-list.json", "node_map": "extension-node-map.json", "models": "model-list.json", "stats": "github-stats.json"}
@@ -281,7 +282,7 @@ def update_pack(url: str) -> Pack:
 def _builder(method: str, path: str, body: dict | None = None, timeout: float = 10) -> tuple[int, dict]:
     base = os.environ.get("BUILDER_URL") or "http://127.0.0.1:8866"
     data = json.dumps(body).encode() if body is not None else b"" if method == "POST" else None
-    req = urllib.request.Request(base + path, method=method, data=data, headers={"content-type": "application/json"})
+    req = urllib.request.Request(base + path, method=method, data=data, headers={"content-type": "application/json", **shelf_token.headers()})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read() or b"{}")

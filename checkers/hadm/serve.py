@@ -9,6 +9,7 @@ weights instead: CI checks the build that way, without downloading them.
 """
 from __future__ import annotations
 
+import hmac
 import io
 import json
 import os
@@ -78,7 +79,18 @@ def detect(kind: str, data: bytes, threshold: float) -> list[dict]:
             for b, s, c in zip(boxes, scores, classes) if s >= threshold]
 
 
+# the key the API and the engine send (app/shelf_token.py): any user or program on this machine reaches this port.
+# Unset (CI's --check): nothing asked
+TOKEN = os.environ.get("SHELF_TOKEN", "")
+
+
 class Handler(BaseHTTPRequestHandler):
+    def _refused(self) -> bool:
+        if TOKEN and not hmac.compare_digest(self.headers.get("x-shelf-token") or "", TOKEN):
+            self._json(401, {"error": "Only ComfyShelf talks to HADM."})
+            return True
+        return False
+
     def _json(self, code: int, body: dict) -> None:
         b = json.dumps(body).encode()
         self.send_response(code)
@@ -88,11 +100,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
+        if self._refused():
+            return
         if urlsplit(self.path).path != "/health":
             return self._json(404, {"error": "not found"})
         self._json(200, {"ok": True, "device": device(), "weights": {k: RANDOM or os.path.isfile(weights(k)) for k in WEIGHTS}})
 
     def do_POST(self):
+        if self._refused():
+            return
         u = urlsplit(self.path)
         if u.path != "/detect":
             return self._json(404, {"error": "not found"})

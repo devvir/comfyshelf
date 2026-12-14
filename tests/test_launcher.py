@@ -675,3 +675,19 @@ def test_the_engines_cache_follows_the_hardware_and_the_setting(tmp_path, hw, ca
     got = [" ".join(args[i:i + (2 if a in ("--cache-lru", "--cache-ram") else 1)]) for i, a in enumerate(args) if a.startswith("--cache")]
     assert got == [x for x in (want, comfy) if x]
     assert ("not one of" in out.stderr) == (cache == "nonsense")
+
+
+def test_the_services_key_is_made_once_and_env_is_its_owners_only(project):
+    """SHELF_TOKEN (app/shelf_token.py): the engines, the builder and HADM ask it of every request. Made the first time,
+    kept after; .env, which holds it, readable by its owner only."""
+    (project[1] / "class" / "drm").mkdir(parents=True)
+    (project[0] / ".env").chmod(0o644)  # an install from before the key
+    _, env, _ = run(project)
+    key = env["SHELF_TOKEN"]
+    assert len(key) == 48 and int(key, 16) >= 0
+    assert (project[0] / ".env").stat().st_mode & 0o777 == 0o600
+    assert run(project)[1]["SHELF_TOKEN"] == key
+    p, sys, path = project
+    said = subprocess.run(["sh", "shelf", "comfyui"], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)},
+                          capture_output=True, text=True, timeout=60).stdout
+    assert f"http://127.0.0.1:8288/?shelf_token={key}" in said

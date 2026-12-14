@@ -11,7 +11,7 @@ For people who change the code. What the app does for its users is in the [refer
 Four containers, each built with everything it needs (what runs is what was built and tested):
 
 - `engine`: ComfyUI's backend, built from `.shelf/engine/` and `custom_nodes/` (`comfyui.txt`: the release; `packs.txt`: the node packs; made
-  from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too). It reads the
+  from `engine/` the first time, then the Manager's), on port 8288 (ComfyUI's own page is there too: `./shelf comfyui` prints its link). It reads the
   models folder; its output, input and user folders are `output/`, `input/`, `user/`. It's built for the machine's GPU:
   `./shelf` looks at the hardware each time it starts (Intel Arc, NVIDIA, AMD, or none: the CPU) and, when it
   changes, builds the engine with that GPU's runtime and PyTorch and gives it the device (`compose.hardware.yml`, made

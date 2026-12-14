@@ -13,6 +13,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
+from . import shelf_token
 
 class ComfyError(Exception):
     """starting: the engine's machine answers but nothing listens yet (connection refused): ComfyUI is starting up,
@@ -60,7 +61,7 @@ class Client:
 
     def _req(self, method: str, path: str, body: dict | None = None):
         data = json.dumps(body).encode() if body is not None else None
-        req = urllib.request.Request(self.url + path, data=data, method=method, headers={"content-type": "application/json"})
+        req = urllib.request.Request(self.url + path, data=data, method=method, headers={"content-type": "application/json", **shelf_token.headers()})
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 raw = r.read()
@@ -78,7 +79,7 @@ class Client:
     def get_raw(self, path: str) -> tuple[int, bytes, dict]:
         """(status, body, headers) without raising on HTTP errors; raises ComfyError when unreachable."""
         try:
-            with urllib.request.urlopen(self.url + path, timeout=self.timeout) as r:
+            with urllib.request.urlopen(urllib.request.Request(self.url + path, headers=shelf_token.headers()), timeout=self.timeout) as r:
                 return r.status, r.read(), dict(r.headers)
         except urllib.error.HTTPError as e:
             return e.code, e.read(), dict(e.headers)
@@ -165,7 +166,7 @@ class Client:
             tmp.replace(p)  # whole or not at all
             return
         req = urllib.request.Request(self.url + "/userdata/" + urllib.parse.quote(path, safe="") + "?overwrite=true&full_info=true",
-                                     data=json.dumps(data, indent=1).encode(), method="POST", headers={"content-type": "application/json"})
+                                     data=json.dumps(data, indent=1).encode(), method="POST", headers={"content-type": "application/json", **shelf_token.headers()})
         try:
             urllib.request.urlopen(req, timeout=self.timeout).read()
         except urllib.error.HTTPError:
@@ -174,7 +175,7 @@ class Client:
             raise ComfyError(f"ComfyUI is not reachable at {self.url}.") from None
 
     def _user_call(self, method: str, path: str, what: str) -> None:
-        req = urllib.request.Request(self.url + path, data=b"" if method == "POST" else None, method=method)
+        req = urllib.request.Request(self.url + path, data=b"" if method == "POST" else None, method=method, headers=shelf_token.headers())
         try:
             urllib.request.urlopen(req, timeout=self.timeout).read()
         except urllib.error.HTTPError:
@@ -274,7 +275,7 @@ class Client:
                 + f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{name}\"\r\n"
                   f"Content-Type: {mime}\r\n\r\n".encode() + data + f"\r\n--{boundary}--\r\n".encode())
         req = urllib.request.Request(self.url + "/upload/image", data=body, method="POST",
-                                     headers={"content-type": f"multipart/form-data; boundary={boundary}"})
+                                     headers={"content-type": f"multipart/form-data; boundary={boundary}", **shelf_token.headers()})
         try:
             with urllib.request.urlopen(req, timeout=max(self.timeout, 60)) as r:
                 out = json.loads(r.read())

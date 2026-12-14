@@ -554,6 +554,9 @@ The list shows 100 jobs per page. Selecting, filtering and grouping cover the wh
 
 **Other users** see only their own jobs, as waiting or running. They can add jobs and cancel their own.
 
+**ComfyUI's own page** is on the engine's port, on this machine only. Run `./shelf comfyui` to get its link. The
+link holds the engine's key, so do not share it. The browser keeps the key after the first visit.
+
 **Jobs queued in ComfyUI's own page** show their settings and the time they have run. ComfyUI sends progress and
 previews only to the page that queued a job. A preview for those jobs needs
 [ComfyUI-bleh](https://github.com/blepping/ComfyUI-bleh), with `publish_last_preview: true` in its
@@ -814,6 +817,10 @@ machine can reach the page.
 
 The page's address on your network is shown in Settings > Access.
 
+**ComfyShelf's own services** (the engine, the builder and HADM) answer only on this machine, and only to
+ComfyShelf. Each request must carry a key that `./shelf` creates at the first start and keeps in `.env`. Only the
+owner of `.env` can read that file. Other users and programs on the machine cannot use the engine or the builder.
+
 ComfyShelf does not open your router. Reaching the page from outside your network takes a port forwarded to this
 machine, or a tunnel. With [ngrok](https://ngrok.com) installed, running `ngrok http 8865` on this machine is
 enough. ComfyShelf then shows the tunnel's address under From outside. Visitors who arrive through a tunnel count
@@ -1047,6 +1054,7 @@ Reading the database there needs Python 3 on that machine, or ComfyShelf running
 | `tailscale on`, `off`, `status` | A secure address for your own devices |
 | `hadm on`, `off`, `status` | Installs HADM, a checker of Inspect, or stops it |
 | `hardware` | Says which GPUs were found and what the engine uses |
+| `comfyui` | Prints the link to ComfyUI's own page |
 | `import [FOLDER]` | Imports a ComfyUI install |
 | `import [HOST:]FOLDER` | Moves another ComfyShelf here. See [Moving to another machine](#moving-to-another-machine) |
 | `scan` | Rescans the library now |
@@ -1106,6 +1114,7 @@ user. Short names and notes for models and LoRAs are also each user's own.
 | `ENGINE_CACHE` | `auto` | What the engine keeps between jobs. See below |
 | `CPU_PRECISION` | `auto` | On the CPU, models stay at the precision their files store, often half: half the memory. `full` widens them, as ComfyUI does |
 | `COMFY_ARGS` | preview and attention options | ComfyUI's own options |
+| `SHELF_TOKEN` | made by `./shelf` | The key the engine, the builder and HADM ask for. Keep it secret |
 | `PUID`, `PGID` | your user | The containers write files as this user |
 
 `ENGINE_CACHE` decides what the engine keeps from one job for the next:

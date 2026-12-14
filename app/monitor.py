@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable
 
 from websockets.sync.client import connect
+from . import shelf_token
 
 log = logging.getLogger("comfyshelf.monitor")
 PREVIEW_IMAGE = 1                 # binary event: 4 bytes type, 4 bytes format (1 JPEG, 2 PNG), image
@@ -66,7 +67,7 @@ class Monitor:
         while not self._stop.is_set():
             self._moved.clear()
             try:
-                with connect(self.ws_url, open_timeout=5, max_size=2 ** 25) as ws:
+                with connect(self.ws_url, open_timeout=5, max_size=2 ** 25, additional_headers=shelf_token.headers()) as ws:
                     with self.lock:
                         self.connected, self.error = True, None
                     wait = 1.0

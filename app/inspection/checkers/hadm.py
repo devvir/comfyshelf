@@ -15,6 +15,7 @@ import urllib.request
 
 from .. import Checker, File, Model, Needs, Option, Result
 from ..flaws import known
+from ... import shelf_token
 
 NODE = "ShelfHADM"
 URL = os.environ.get("HADM_URL", "http://127.0.0.1:8290")
@@ -34,7 +35,7 @@ def health() -> dict | None:
     if time.time() - _health[0] < 5:
         return _health[1]
     try:
-        with urllib.request.urlopen(URL + "/health", timeout=2) as r:
+        with urllib.request.urlopen(urllib.request.Request(URL + "/health", headers=shelf_token.headers()), timeout=2) as r:
             got = json.loads(r.read())
     except (OSError, ValueError):
         got = None

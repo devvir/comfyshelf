@@ -2,6 +2,8 @@
 sampler previews only to the page that queued it. This sends them to ComfyShelf as well (its connections' ids
 start with "comfyshelf-"), so ComfyShelf follows every task live, wherever it was queued: its own pages, ComfyUI's
 page on the engine's port, a script."""
+import os
+
 import server
 
 PREFIX = "comfyshelf-"
@@ -24,6 +26,13 @@ def also_to_shelf(prompt_server) -> None:
 
 if getattr(server.PromptServer, "instance", None) is not None:  # not when a script imports this (the engine checks)
     also_to_shelf(server.PromptServer.instance)
+    try:  # the key every request must carry (key.py), when ComfyShelf set one (SHELF_TOKEN; ./shelf always does)
+        if os.environ.get("SHELF_TOKEN"):
+            from .key import ask_the_key
+            ask_the_key(server.PromptServer.instance)
+    except Exception as e:  # noqa: BLE001 - an engine open to every program on the machine must not run: it stops, and says why
+        print(f"comfyshelf_live: the engine cannot ask for ComfyShelf's key ({e}). It stops rather than run without it.", flush=True)
+        os._exit(1)
 
 
 def tidy_after_a_stopped_job() -> None:

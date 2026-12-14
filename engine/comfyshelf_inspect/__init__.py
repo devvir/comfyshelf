@@ -191,7 +191,8 @@ class ShelfHADM:
             if not on:
                 continue
             req = urllib.request.Request(f"{url}/detect?kind={kind}&threshold={threshold}", data=buf.getvalue(), method="POST",
-                                         headers={"content-type": "application/octet-stream"})
+                                         headers={"content-type": "application/octet-stream",  # the key HADM asks (app/shelf_token.py)
+                                                  **({"X-Shelf-Token": os.environ["SHELF_TOKEN"]} if os.environ.get("SHELF_TOKEN") else {})})
             try:
                 with urllib.request.urlopen(req, timeout=600) as r:
                     out["boxes"][kind] = json.loads(r.read())["boxes"]

@@ -10,6 +10,7 @@ GET /hadm says whether HADM's container runs (Inspect's checker); POST /hadm {on
 It also brings in a ComfyUI install (the Manager's Import): GET /import?folder= says what that would do, POST /import
 does it. Both run ./shelf import on this machine itself (in a container that sees its whole disk, as you), so paths
 are yours and models are hard-linked where they can be."""
+import hmac
 import json
 import os
 import re
@@ -22,6 +23,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 PORT = int(os.environ.get("PORT", "8866"))
+# the key the API sends (app/shelf_token.py): any user or program on this machine reaches this port, and the builder
+# runs Docker (root on this machine). Unset (tests): nothing asked
+TOKEN = os.environ.get("SHELF_TOKEN", "")
 CONFIG = Path(os.environ["ENGINE_CONFIG"])
 state = {"running": False, "ok": None, "started": None, "finished": None, "step": None, "task": None}
 log: list[str] = []
@@ -257,6 +261,16 @@ class Handler(BaseHTTPRequestHandler):
         site = self.headers.get("sec-fetch-site")
         return bool(self.headers.get("origin")) or (site is not None and site != "none") or (self.headers.get("host") or "") not in LOCAL_HOSTS
 
+    def _refused(self) -> bool:
+        """Answered with an error when the request is not the app's: from a web page, or without the key."""
+        if self._from_a_page():
+            self._json(403, {"error": "Only the app talks to the builder."})
+            return True
+        if TOKEN and not hmac.compare_digest(self.headers.get("x-shelf-token") or "", TOKEN):
+            self._json(401, {"error": "Only the app talks to the builder."})
+            return True
+        return False
+
     def _json(self, code: int, body: dict) -> None:
         data = json.dumps(body).encode()
         self.send_response(code)
@@ -266,8 +280,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self._from_a_page():
-            return self._json(403, {"error": "Only the app talks to the builder."})
+        if self._refused():
+            return
         url = urlsplit(self.path)
         if url.path == "/import/find":
             p = subprocess.run(on_host("import", "--find"), capture_output=True, text=True, timeout=300, env=ENV)
@@ -300,8 +314,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(202, {"started": True})
 
     def do_POST(self):
-        if self._from_a_page():
-            return self._json(403, {"error": "Only the app talks to the builder."})
+        if self._refused():
+            return
         if self.path == "/build":
             return self._start("build", build)
         if self.path.startswith("/engine/"):

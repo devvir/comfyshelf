@@ -17,6 +17,7 @@
 #   ./shelf status     what's running
 #   ./shelf logs [engine|api|web|builder]    what they say (follows; Ctrl+C to leave)
 #   ./shelf hardware   what it found here, and what the engine uses (it looks again each time it starts)
+#   ./shelf comfyui    the link to ComfyUI's own page, on this machine (it holds the key the engine asks for)
 #   ./shelf import [COMFYUI_FOLDER] (or Tools > Import)    import a ComfyUI install (found, or this one): its models and images (linked
 #                           when on the same disk, else copied), workflows, inputs, and
 #                           node packs (added to the engine's list: the Manager's Apply builds them in)
@@ -51,6 +52,10 @@ FOLDERS="models custom_nodes output input user user/templates .shelf/app .shelf/
 
 setup() {  # .env the first time (nothing to answer), the folders (an older install's moved into place)
   [ -f .env ] || sed -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
+  # the key ComfyShelf's own services (the engines, the builder, HADM) ask of every request: other users and programs
+  # on this machine reach their ports, and the builder runs Docker. Made once; .env is readable by its owner only
+  chmod 600 .env
+  [ -n "$(port SHELF_TOKEN)" ] || setenv SHELF_TOKEN "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
   relayout
   for f in $FOLDERS; do mkdir -p "$f"; done
   for f in $MODEL_FOLDERS; do mkdir -p "models/$f"; done
@@ -697,6 +702,8 @@ case "$cmd" in
       "") dc exec api python -m app password --clear && say "Root's password is removed. The page asks for a new password at the next visit." ;;
       *) die "./shelf password, or ./shelf password set" ;;
     esac ;;
+  comfyui) setup; say "ComfyUI's own page, on this machine: http://127.0.0.1:$(port ENGINE_PORT)/?shelf_token=$(port SHELF_TOKEN)"
+           say "The link holds the engine's key. Do not share it." ;;
   stop|down) dc down ;;
   restart) dc down && up ;;
   status) dc ps ;;
