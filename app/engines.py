@@ -74,6 +74,15 @@ class Engine:
             self.aside_until, self.failed, self.why = time.time() + seconds, 0, why
 
 
+SHARED = "all"            # the id of the engine that sees every card (queue.engine of a job given all of them)
+EVERY = "Every card"      # that engine's name, as people see it
+
+
+def shared_url() -> str | None:
+    """The address of the engine that sees every card (./shelf writes ENGINE_ALL_URL on a machine with several)."""
+    return os.environ.get("ENGINE_ALL_URL", "").strip() or None
+
+
 STOPPED = "engines_stopped"  # the setting: the engines root stopped (their ids), so the queue leaves them alone
 
 
@@ -119,6 +128,8 @@ def kind(engine_id: str | None) -> str | None:
     all_ = machine.all if machine else []
     if len(all_) < 2:
         return None
+    if engine_id == SHARED:
+        return EVERY  # a job on every card is timed apart: it says nothing of how long one card takes
     e = next((e for e in all_ if e.id == engine_id), None)
     return re.sub(r" \(\d+\)$", "", e.label) if e and e.label else None
 
@@ -152,6 +163,7 @@ def its_own(error: str | None) -> bool:
 class Engines:
     """The machine's engines, in order (the first is the one everything that is not a job asks: nodes, models)."""
     all: list[Engine] = field(default_factory=list)
+    shared: Engine | None = None  # one more engine that sees every card, for a job given all of them (speed.py); not one of all
 
     def __iter__(self):
         return iter(self.all)
@@ -166,6 +178,8 @@ class Engines:
     def of(self, row) -> Engine:
         """The engine a job runs on (its row's engine; a job from before engines were counted: the first)."""
         eid = (row or {}).get("engine") if isinstance(row, dict) else None
+        if eid == SHARED and self.shared is not None:
+            return self.shared
         return next((e for e in self.all if e.id == eid), self.all[0])
 
 
@@ -177,7 +191,7 @@ class Monitors:
         self.all = all_
 
     def _each(self):
-        return [e.monitor for e in self.all if e.monitor is not None]
+        return [e.monitor for e in [*self.all, *([self.all.shared] if self.all.shared else [])] if e.monitor is not None]
 
     def start(self) -> None:
         for m in self._each():

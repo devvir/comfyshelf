@@ -42,8 +42,15 @@ the design, the review and its reply hold. Phase 1 is built except for its last 
 | The Manager shows whether each card's engine runs | Built, with each engine's own log |
 | A setting in the page for which cards are used; start and stop of one card | Built (tested with stand-ins for Docker and the builder; not run on real cards) |
 
-Phase 4 (Speed mode) is not started. The reply to the review makes it wait for measurements on the B70s: whether
-the CFG Split node works on Intel at all, and what freeing and reloading the per-card engines costs.
+| Phase 4 | State |
+| --- | --- |
+| One more engine that sees every card used (`engine-all`, under the Compose profile `speed`, so it is not started with the rest) | Built in `./shelf`, tested against a made-up `/sys`. The builder starts and stops it by name |
+| A job alone in the queue is given every card: the cards' engines free their memory, the split node goes before each sampler with CFG above 1, the job runs on `engine-all`, which frees its memory when the job ends (`app/speed.py`) | Built, tested on stand-in engines. Off by default: Settings, ComfyUI, Several cards |
+| Only jobs expected to run longer than a setting (20 s), by the Estimator; unknown durations are tried | Built |
+| A job the shared engine refuses or fails for its own reasons runs on one card, and every card is left alone for five minutes | Built, tested |
+| The image is described without the node (`speed.unsplit` in `arrival.py`), so its signature is the job's | Built, tested |
+| The Queue says Every card on the job and beside the cards (Ready, or Not available and why) | Built |
+| On the owner's two B70s: does the node work on Intel, and what do freeing and reloading cost | Not done: needs the machine. The reply asked for this before building; the owner chose to build first and find out on the cards |
 
 ## Goal
 

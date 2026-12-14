@@ -23,6 +23,8 @@ def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | N
         return None, None, None, None, f"unreadable: {e}", None
     if graph is None:
         return None, None, w, h, "no ComfyUI metadata", None
+    from . import speed
+    graph = speed.unsplit(graph)  # made on every card: the same image as one card makes, described the same
     sig = workflow.signature(graph)
     said = _made(path) if not made.from_text(graph) else None
     if said:  # generated, then enhanced: described by the workflow that makes it in one go (made.py), signature included

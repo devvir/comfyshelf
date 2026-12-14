@@ -354,8 +354,23 @@ def tick(c, client) -> None:
         return
     try:
         all_ = engines.some(client)
-        for eng in all_:
-            _tick(c, eng, all_)
+        every = all_.shared
+        if every is not None:  # a machine with several cards: one job may have them all (speed.py)
+            from . import speed
+            speed.keep(all_)
+            _tick(c, every, all_, settle_only=True)
+            with _lock:
+                run = _running_on(c, every, all_)
+                if run and every.silent_since and every.silent() > engines.SILENT_SECONDS:  # that engine went away: its job is any card's again
+                    c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL, started_at=NULL WHERE id=?", (_top(c), run["id"]))
+                    c.commit()
+                    speed.failed("the engine for every card stopped answering")
+                    run = None
+            if run is None and not speed.take(c, all_):
+                every = None  # no job has every card: each card's engine goes on with its own
+        if every is None:
+            for eng in all_:
+                _tick(c, eng, all_)
         from . import placeholders
         with _lock:
             placeholders.sync(c)  # the running jobs' rows in the gallery
@@ -504,7 +519,8 @@ def _silent(c, eng: engines.Engine) -> None:
             c.commit()
 
 
-def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
+def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = False) -> None:
+    """settle_only: the engine that sees every card. Its job is settled here; what it is handed is speed.take's."""
     client, alone = eng.client, len(all_) == 1
     if not alone and eng.id in engines.stopped(c):
         return  # root stopped this card's engine: nothing to settle (its job went back in line), nothing to hand it
@@ -532,10 +548,20 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
                 elif ended[0] == JOB.FAILED and engines.its_own(ended[1]):
                     eng.fault(ended[1] or "", alone)
                     eng.models = frozenset()  # what it held is gone with the failure, or in doubt
+                    if settle_only:  # on every card: tried once on one card instead (speed.py)
+                        from . import speed
+                        speed.failed(ended[1])
+                        speed.free(eng)
+                        c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL, started_at=NULL WHERE id=?", (_top(c), run["id"]))
+                        c.commit()
+                        return
                     if _again(c, run, eng, all_):  # given to a card with more room, once
                         return
                 _finish(c, run["id"], *ended)
                 c.commit()
+                if settle_only:  # the cards are their own engines' again
+                    from . import speed
+                    speed.free(eng)
             elif not queued:  # the engine forgot it: restarted. Back first in line, for any engine
                 eng.fault("The engine restarted while a job was running.", alone)
                 eng.models = frozenset()  # restarted: it holds nothing
@@ -543,7 +569,7 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines) -> None:
                 c.commit()
             else:
                 return
-    if eng.aside:
+    if settle_only or eng.aside:
         return  # it kept failing jobs: left alone for a while (engines.py)
     if not alone and count_waiting(c) and not paused(c):
         for i, e in enumerate(all_):  # each card as it is now (asked without the queue's lock, at most once a second each)

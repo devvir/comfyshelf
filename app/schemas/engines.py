@@ -14,3 +14,9 @@ class CardEngine(Out):
     models: list[str] = []   # the model files it has loaded
     free: int | None = None    # bytes free on the card (None: the engine does not say)
     total: int | None = None   # the card's memory in bytes
+
+
+class Speed(Out):
+    on: bool                # root turned it on (Settings, ComfyUI, Several cards)
+    ready: bool             # a job alone in the queue can be given every card now
+    why: str | None = None  # on and not ready: why, in a sentence

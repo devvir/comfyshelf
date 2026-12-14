@@ -586,6 +586,20 @@ cards** to run ComfyShelf without it. ComfyShelf restarts, and running jobs go b
 each card's engine log. From a terminal, `./shelf cards` lists the cards, `./shelf cards 1` uses only the first,
 and `./shelf cards all` uses every card.
 
+**Every card on one job (experimental).** Turn on **Every card on one job** in Settings, ComfyUI, Several cards. A
+job that is alone in the queue, with nothing running, then uses every card at once, which can make it up to twice
+as fast. The Queue shows **Every card** on such a job, with the reason *Alone in the queue*.
+
+- It only helps a job with CFG above 1. A job with CFG 1 runs on one card as before.
+- With two or more jobs waiting, each card takes its own job, which finishes the queue sooner.
+- The cards must be of one kind.
+- Short jobs stay on one card: see **Only for jobs longer than**.
+- ComfyUI documents this for matching NVIDIA cards. On other cards it may not work. A job that fails this way runs
+  again on one card, and ComfyShelf waits five minutes before it tries every card again.
+
+While the setting is on, root sees **Every card** beside the cards above the queue: *Ready*, or *Not available*
+with the reason when the pointer is on it.
+
 | Setting (Settings, ComfyUI, Several cards) | Default |
 |---|---|
 | Prefer the loaded model | On |
@@ -593,6 +607,8 @@ and `./shelf cards all` uses every card.
 | Passed over at most | 10 times |
 | Set a card aside after | 3 failures in a row |
 | Try the card again after | 60 seconds |
+| Every card on one job | Off |
+| Only for jobs longer than | 20 seconds |
 
 A card whose engine keeps failing is set aside and tried again later. Its jobs go to the other cards meanwhile.
 

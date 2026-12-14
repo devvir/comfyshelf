@@ -279,8 +279,17 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
       done
       if [ "$n" -gt 1 ]; then
         for p in $(echo "$ports" | tr , ' '); do urls="${urls:+$urls,}http://127.0.0.1:$p"; done
+        # one more engine, which sees every card: for a job that is given all of them (Speed, docs/multi-gpu.md). It
+        # is not started with the rest (its profile): the app has the builder start it when Speed is turned on
+        all_port=$(engine_ports "$((n + 1))" | cut -d, -f"$((n + 1))")
+        echo "  engine-all:"
+        echo "    extends: { file: docker-compose.yml, service: engine }"
+        echo "    container_name: comfyshelf-engine-all"
+        echo "    profiles: [speed]"
+        echo "    environment: { PORT: \"$all_port\" }"
+        cards_devices "$hw" "$cards"
         echo "  api:"
-        echo "    environment: { ENGINE_URLS: \"$urls\" }"
+        echo "    environment: { ENGINE_URLS: \"$urls\", ENGINE_ALL_URL: \"http://127.0.0.1:$all_port\" }"
       fi
     fi
   } > compose.hardware.yml.new   # whole or not at all: a question left unanswered leaves the file as it was
@@ -304,6 +313,22 @@ card_devices() {  # HW CARD [RENDER INDEX]: what lets an engine's container use 
     amd)
       if [ "$2" = all ]; then echo "    devices: [/dev/kfd:/dev/kfd, /dev/dri:/dev/dri]"
       else echo "    devices: [/dev/kfd:/dev/kfd$( [ "$3" = - ] || printf ', /dev/dri/%s:/dev/dri/%s' "$3" "$3"), /dev/dri/$2:/dev/dri/$2]"; fi
+      echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
+  esac
+}
+
+cards_devices() {  # HW CARDS (cards_of's lines): what lets one engine's container use these cards, and no other
+  files=$(printf '%s\n' "$2" | while read -r card render _; do
+    [ "$render" = - ] || printf '/dev/dri/%s:/dev/dri/%s, ' "$render" "$render"; printf '/dev/dri/%s:/dev/dri/%s, ' "$card" "$card"; done | sed 's/, $//')
+  case $1 in
+    intel)
+      echo "    devices: [$files]"
+      echo "    group_add: [\"$(gid /dev/dri/renderD128 || echo 0)\", \"$(gid /dev/dri/card0 || gid /dev/dri/card1 || echo 0)\"]" ;;
+    nvidia)
+      ids=$(printf '%s\n' "$2" | awk 'NF {printf "%s\"%s\"", (n++ ? ", " : ""), $3}')
+      echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, device_ids: [$ids], capabilities: [gpu] }] } } }" ;;
+    amd)
+      echo "    devices: [/dev/kfd:/dev/kfd, $files]"
       echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
   esac
 }

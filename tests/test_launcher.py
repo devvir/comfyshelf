@@ -94,12 +94,16 @@ def test_two_intel_arc_cards_get_an_engine_each_that_sees_only_its_card(project)
     said, env, compose = run(project)
     assert (env["HW_USED"], env["TORCH"]) == ("intel", "xpu")
     made = _services(compose)
-    assert list(made) == ["engine", "engine-2", "api"]
+    assert list(made) == ["engine", "engine-2", "engine-all", "api"]
     assert "devices: [/dev/dri/renderD128:/dev/dri/renderD128, /dev/dri/card0:/dev/dri/card0]" in made["engine"]
     assert "devices: [/dev/dri/renderD129:/dev/dri/renderD129, /dev/dri/card1:/dev/dri/card1]" in made["engine-2"]
-    assert "/dev/dri:/dev/dri" not in compose  # neither sees the whole folder
+    assert not any("/dev/dri:/dev/dri" in x for x in made["engine"] + made["engine-2"])  # neither sees the whole folder
     assert made["engine-2"][:3] == ["extends: { file: docker-compose.yml, service: engine }", "container_name: comfyshelf-engine-2", 'environment: { PORT: "8289" }']
-    assert made["api"] == ['environment: { ENGINE_URLS: "http://127.0.0.1:8288,http://127.0.0.1:8289" }']
+    # one more engine that sees every card, for a job given all of them (Speed): not started with the others
+    assert made["engine-all"][:5] == ["extends: { file: docker-compose.yml, service: engine }", "container_name: comfyshelf-engine-all", "profiles: [speed]",
+                                      'environment: { PORT: "8291" }',  # (8290 is HADM's)
+                                      "devices: [/dev/dri/renderD128:/dev/dri/renderD128, /dev/dri/card0:/dev/dri/card0, /dev/dri/renderD129:/dev/dri/renderD129, /dev/dri/card1:/dev/dri/card1]"]
+    assert made["api"] == ['environment: { ENGINE_URLS: "http://127.0.0.1:8288,http://127.0.0.1:8289", ENGINE_ALL_URL: "http://127.0.0.1:8291" }']
     assert "Card 1 (card0): has an engine." in said and "Card 2 (card1): has an engine." in said and "./shelf cards 1 2" in said
 
     def cards(*args):
@@ -128,9 +132,9 @@ def test_an_integrated_gpu_beside_arc_cards_gets_no_engine(project):
     gpu(sys, "card1", "0x8086", "0xe223")
     gpu(sys, "card2", "0x8086", "0xe223")
     made = _services(run(project)[2])
-    assert list(made) == ["engine", "engine-2", "api"]
+    assert list(made) == ["engine", "engine-2", "engine-all", "api"]
     assert "/dev/dri/card1:/dev/dri/card1" in made["engine"][0] and "/dev/dri/card2:/dev/dri/card2" in made["engine-2"][3]
-    assert "card0" not in "".join(made["engine"] + made["engine-2"])
+    assert "card0" not in "".join(made["engine"] + made["engine-2"] + made["engine-all"])  # the engine for every card sees the cards, not the integrated GPU
 
 
 def test_an_integrated_gpu_alone_is_the_one_engine(project):
@@ -144,8 +148,8 @@ def test_two_nvidia_cards_get_an_engine_each_by_number(project, tmp_path):
     assert list(made) == ["engine"] and "count: all" in made["engine"][0]  # one card: every card, as ever
     gpu(project[1], "card1", "0x10de", "0x2684")
     made = _services(run(project, **_nvidia(project, tmp_path, "595.45.04", "NVIDIA GeForce RTX 4070"))[2])
-    assert list(made) == ["engine", "engine-2", "api"]
-    assert 'device_ids: ["0"]' in made["engine"][0] and 'device_ids: ["1"]' in made["engine-2"][3]
+    assert list(made) == ["engine", "engine-2", "engine-all", "api"]
+    assert 'device_ids: ["0"]' in made["engine"][0] and 'device_ids: ["1"]' in made["engine-2"][3] and 'device_ids: ["0", "1"]' in made["engine-all"][4]
     # the second card alone: the one engine is given that card by its own number
     (project[0] / ".shelf" / "engine").mkdir(parents=True, exist_ok=True)
     (project[0] / ".shelf" / "engine" / "cards").write_text("2\n")
@@ -367,7 +371,7 @@ exit 0
     b.state["running"] = True
     b.build()
     assert b.state["ok"], b.log
-    ran = [c for c in calls.read_text().splitlines() if c != "compose config --services"]
+    ran = [c for c in calls.read_text().splitlines() if c != "compose config --services" and not c.startswith("inspect ")]
     assert ran == ["compose stop engine engine-2 engine-10", "compose up -d --no-deps engine engine-2 engine-10", "compose restart engine engine-2 engine-10",
                    "compose --progress plain build engine", "compose up -d --no-deps engine engine-2 engine-10"]
     # one card's engine alone (the Queue's and the Manager's Stop and Start for a card)
@@ -377,6 +381,13 @@ exit 0
         b.engine(action, "engine-2")
         assert b.state["ok"], b.log
     assert [c for c in calls.read_text().splitlines() if c != "compose config --services"] == ["compose stop engine-2", "compose up -d --no-deps engine-2"]
+    # the engine that sees every card (Speed) is under a profile: started and stopped by name, with the profile
+    calls.write_text("")
+    for action in ("start", "stop"):
+        b.state["running"] = True
+        b.engine(action, b.SHARED)
+        assert b.state["ok"], b.log
+    assert calls.read_text().splitlines() == ["compose --profile speed up -d --no-deps engine-all", "compose --profile speed stop engine-all"]
     # which cards have an engine: asked of ./shelf on the machine, and set by it
     monkeypatch.setattr(b, "on_host", lambda *a, **kw: ["sh", "-c", 'printf "1 used card0\\n2 unused card1\\n"'] if a == ("cards", "--list") else ["sh", "-c", f"echo shelf {' '.join(a)} >> {calls}"])
     assert b.cards() == [{"n": 1, "used": True, "device": "card0"}, {"n": 2, "used": False, "device": "card1"}]

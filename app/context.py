@@ -35,7 +35,11 @@ def _engines() -> engines_.Engines:
     for i, url in enumerate(engines_.urls(prefs.now().comfy.server.url)):
         client = comfy.Client(url, client_id=cid, models_dir=models)
         out.append(engines_.Engine(f"gpu{i}", client, monitor=Monitor(url, cid, lost=client.restarting)))
-    return engines_.Engines(out)
+    every, shared = engines_.shared_url() if len(out) > 1 else None, None
+    if every:  # the engine that sees every card (speed.py): there, though it runs only while Speed is on
+        client = comfy.Client(every, client_id=cid, models_dir=models)
+        shared = engines_.Engine(engines_.SHARED, client, engines_.EVERY, Monitor(every, cid, lost=client.restarting))
+    return engines_.Engines(out, shared)
 
 
 engines = engines_.machine = _engines()

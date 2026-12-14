@@ -1074,3 +1074,96 @@ def test_the_engines_folders_are_written_directly_where_comfyshelf_has_them(tmp_
     away = comfy.Client("http://127.0.0.1:9")
     with pytest.raises(comfy.ComfyError, match="not reachable"):
         away.upload(b"x", "a.png")
+
+
+@pytest.fixture
+def three(two, tmp_path, monkeypatch):
+    """Two cards with an engine each, and one more engine that sees both (Speed)."""
+    from app import prefs, speed
+    c, fcs, all_ = two
+    every = FakeComfy(tmp_path / "out-all", run_seconds=0.3)
+    srv = every.serve()
+    all_.shared = engines.Engine(engines.SHARED, comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}"), engines.EVERY)
+    now = prefs.now()
+    cards = now.comfy.cards.model_copy(update={"speed": True, "speed_after": 0})
+    monkeypatch.setattr(prefs, "now", lambda: now.model_copy(update={"comfy": now.comfy.model_copy(update={"cards": cards})}))
+    monkeypatch.setattr(speed, "_not_before", 0.0)
+    yield c, fcs, every, all_
+    srv.shutdown()
+
+
+def test_a_job_alone_in_the_queue_is_given_every_card(three):
+    """Speed: one job waiting and nothing running. The cards' engines free their memory, and the job goes to the
+    engine that sees every card, with the split node before its sampler. Two jobs waiting: one for each card."""
+    from app import dispatch, speed
+    c, fcs, every, all_ = three
+    g = graph(1)
+    pid = jobqueue.add(c, g)
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    row = c.execute("SELECT state, engine, why FROM queue WHERE id = ?", (pid,)).fetchone()[:]
+    assert row == ("running", engines.SHARED, dispatch.EVERY)
+    assert [len(fc.received) for fc in fcs] == [0, 0] and all(getattr(fc, "freed", False) for fc in fcs)
+    sent = every.received[-1]
+    node = next(n for n in sent.values() if n["class_type"] == speed.NODE)
+    sampler = next(n for n in sent.values() if n["class_type"] == "KSampler")
+    assert node["inputs"]["max_gpus"] == 2 and sampler["inputs"]["model"][0].startswith(speed.PREFIX)
+    assert speed.unsplit(sent) == json.loads(c.execute("SELECT graph FROM queue WHERE id = ?", (pid,)).fetchone()[0])  # without the node: the job's own workflow
+    more = jobqueue.add(c, graph(2))  # queued meanwhile: it waits for the cards
+    jobqueue.tick(c, all_)
+    assert c.execute("SELECT state FROM queue WHERE id = ?", (more,)).fetchone()[0] == "waiting" and [len(fc.received) for fc in fcs] == [0, 0]
+    wait_done(c, all_, 2)
+    assert every.freed  # done: the cards are their own engines' again
+    assert len(every.received) == 2 and sum(len(fc.received) for fc in fcs) == 0  # the second was alone in its turn: every card too
+    # two waiting: a job for each card, none for every card
+    a, b = jobqueue.add(c, graph(3)), jobqueue.add(c, graph(4))
+    jobqueue.tick(c, all_)
+    assert {on(c, a), on(c, b)} == {"gpu0", "gpu1"} and len(every.received) == 2
+    wait_done(c, all_, 4)
+
+
+def test_every_card_is_only_for_jobs_that_gain(three, monkeypatch):
+    """CFG 1 gains nothing; a job kept for one card stays there; a short job is not worth freeing the cards for;
+    Speed off: never. A job the engine for every card fails for its own reasons runs on one card instead."""
+    from app import prefs, speed
+    c, fcs, every, all_ = three
+    jobqueue.set_paused(c, False)
+    flat = graph(1)
+    next(n for n in flat.values() if n["class_type"] == "KSampler")["inputs"]["cfg"] = 1
+    assert speed.split(flat, 2) is None
+    p1 = jobqueue.add(c, flat)
+    jobqueue.tick(c, all_)
+    assert on(c, p1) in ("gpu0", "gpu1")
+    wait_done(c, all_, 1)
+    p2 = jobqueue.add(c, graph(2))
+    jobqueue.pin(c, [p2], "gpu1")
+    jobqueue.tick(c, all_)
+    assert on(c, p2) == "gpu1"
+    wait_done(c, all_, 2)
+    assert len(every.received) == 0
+    # the engine for every card fails the job (out of memory): the job is first in line again and runs on one card
+    every.fails = "Allocation on device failed: out of memory"
+    p3 = jobqueue.add(c, graph(3))
+    jobqueue.tick(c, all_)
+    assert on(c, p3) == engines.SHARED
+    wait_done(c, all_, 3)
+    assert c.execute("SELECT state, engine FROM queue WHERE id = ?", (p3,)).fetchone()[:][0] == "done" and on(c, p3) in ("gpu0", "gpu1")
+    assert len(every.received) == 1 and speed._not_before > time.time()  # left alone for a while
+    monkeypatch.setattr(speed, "_not_before", 0.0)
+    every.fails = ""
+    now = prefs.now()
+    off = now.comfy.cards.model_copy(update={"speed": False})
+    monkeypatch.setattr(prefs, "now", lambda: now.model_copy(update={"comfy": now.comfy.model_copy(update={"cards": off})}))
+    p4 = jobqueue.add(c, graph(4))
+    jobqueue.tick(c, all_)
+    assert on(c, p4) in ("gpu0", "gpu1") and len(every.received) == 1
+    wait_done(c, all_, 4)
+
+
+def test_an_image_made_on_every_card_is_described_as_one_card_makes_it():
+    """The split node is not part of what the image is: taken out, the workflow and its signature are the job's."""
+    from app import speed, workflow
+    g = graph(9)
+    both = speed.split(g, 2)
+    assert both is not None and len(both) == len(g) + 1 and speed.unsplit(both) == g
+    assert workflow.signature(speed.unsplit(both)) == workflow.signature(g) and speed.unsplit(g) is g

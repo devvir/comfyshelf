@@ -9971,6 +9971,36 @@
     "title": "SignIn",
     "type": "object"
    },
+   "Speed": {
+    "additionalProperties": false,
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "ready": {
+      "title": "Ready",
+      "type": "boolean"
+     },
+     "why": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Why"
+     }
+    },
+    "required": [
+     "on",
+     "ready"
+    ],
+    "title": "Speed",
+    "type": "object"
+   },
    "StillIn": {
     "properties": {
      "ids": {
@@ -12816,6 +12846,25 @@
      }
     },
     "summary": "Get Engines"
+   }
+  },
+  "/api/engines/speed": {
+   "get": {
+    "description": "Every card on one job (speed.py): whether root turned it on, and whether a job can be given every card now\n(when not, why).",
+    "operationId": "get_speed_api_engines_speed_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Speed"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Speed"
    }
   },
   "/api/enhance": {

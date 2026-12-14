@@ -187,6 +187,7 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     from . import engines
     machine = engines.machine.all if engines.machine else []
     n_engines, cards = max(1, len(machine)), {e.id: e.label or f"Card {i + 1}" for i, e in enumerate(machine)}
+    cards[engines.SHARED] = engines.EVERY  # a job given every card (speed.py)
     # the space the request is in (users.py): its own jobs in full; another space's job only takes its place in line
     w = users.current()
     P, root = users.profile_id(), (w.root if w else True)

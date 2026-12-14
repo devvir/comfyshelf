@@ -29,3 +29,14 @@ def get_engines():
         out.append({"id": e.id, "label": engines.name(e, i) if len(all_) > 1 else e.label or e.id, "state": state, "job": job, "why": e.why if e.aside else None,
                     "again": e.aside_until if e.aside else None, "models": sorted(e.models or ()), "free": e.free, "total": e.total})
     return out
+
+
+@router.get("/api/engines/speed", response_model=S.Speed)
+def get_speed():
+    """Every card on one job (speed.py): whether root turned it on, and whether a job can be given every card now
+    (when not, why)."""
+    from .. import speed
+    if engines.machine is None or len(engines.machine) < 2:
+        return {"on": False, "ready": False, "why": None}
+    ready, why = speed.state(engines.machine) if speed.on() else (False, None)
+    return {"on": speed.on(), "ready": ready, "why": why}

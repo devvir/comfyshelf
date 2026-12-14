@@ -843,6 +843,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/engines/speed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Speed
+         * @description Every card on one job (speed.py): whether root turned it on, and whether a job can be given every card now
+         *     (when not, why).
+         */
+        get: operations["get_speed_api_engines_speed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/enhance": {
         parameters: {
             query?: never;
@@ -5853,6 +5874,15 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** Speed */
+        Speed: {
+            /** On */
+            on: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Why */
+            why?: string | null;
+        };
         /** StillIn */
         StillIn: {
             /**
@@ -7678,6 +7708,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CardEngine"][];
+                };
+            };
+        };
+    };
+    get_speed_api_engines_speed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Speed"];
                 };
             };
         };

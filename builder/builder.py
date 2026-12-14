@@ -56,13 +56,24 @@ def engines() -> list[str]:
     return ["engine", *more]
 
 
+SHARED = "engine-all"  # the engine that sees every card (Speed): ./shelf writes it under a profile, so it starts only when asked
+
+
+def shared_runs() -> bool:
+    p = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", "comfyshelf-engine-all"], capture_output=True, text=True, env=ENV)
+    return p.stdout.strip() == "true"
+
+
 def build() -> None:
     try:
         state["step"] = "building"
         ok = run("--progress", "plain", "build", "engine")
         if ok:
             state["step"] = "restarting"
+            again = shared_runs()
             ok = run("up", "-d", "--no-deps", *engines())
+            if ok and again:  # it was running: the new build for it too
+                ok = run("--profile", "speed", "up", "-d", "--no-deps", SHARED)
         if ok:
             built = CONFIG / "built"
             built.mkdir(exist_ok=True)
@@ -95,7 +106,7 @@ def engine(action: str, only: str | None = None) -> None:
     """The engines started, stopped or restarted: every one (the Manager's buttons), or only one card's."""
     try:
         state["step"] = {"start": "starting", "stop": "stopping", "restart": "restarting"}[action]
-        state["ok"] = run(*ENGINE[action], *([only] if only else engines()))
+        state["ok"] = run(*(["--profile", "speed"] if only == SHARED else []), *ENGINE[action], *([only] if only else engines()))
     except Exception as e:  # noqa: BLE001
         log.append(f"builder: {e}")
         state["ok"] = False
@@ -299,7 +310,7 @@ class Handler(BaseHTTPRequestHandler):
             only = (parse_qs(url.query).get("service") or [None])[0]
             if action not in ENGINE:
                 return self._json(404, {"error": "start, stop or restart"})
-            if only and only not in engines():
+            if only and only != SHARED and only not in engines():
                 return self._json(404, {"error": "This machine has no such engine."})
             return self._start("engine", engine, action, only)
         if self.path == "/cards":

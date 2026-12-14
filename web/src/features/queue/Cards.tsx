@@ -22,8 +22,12 @@ const STATE: Record<string, string> = { running: 'Running', idle: 'Idle', aside:
 const gb = (bytes: number) => (bytes / 2 ** 30).toFixed(bytes < 10 * 2 ** 30 ? 1 : 0);
 const short = (file: string) => file.split('/').pop()!.replace(/\.(safetensors|ckpt|gguf|pt)$/, '');
 
+/** Every card on one job (experimental, a setting): on, and whether a job could be given every card now. */
+const useSpeed = (on: boolean) => useQuery({ queryKey: [...KEY, 'speed'], queryFn: () => ok(client.GET('/api/engines/speed')), enabled: on, refetchInterval: 15_000, staleTime: 0 }).data;
+
 /** Each card and what it is doing. */
 export function CardStrip({ cards }: { cards: Card[] }) {
+  const speed = useSpeed(cards.length > 1);
   if (!cards.length) return null;
   return <Group gap="lg" className={s.cards} role="list" aria-label="Cards">
     {cards.map(c => <span key={c.id} role="listitem" data-card-state={c.state}
@@ -32,6 +36,9 @@ export function CardStrip({ cards }: { cards: Card[] }) {
       {c.state === 'stopped' ? <IconButton icon="play" iconSize={14} size={22} label={`Start ${c.label}`} onClick={() => cardDo('start', c)} />
         : <IconButton icon="stop" iconSize={14} size={22} label={`Stop ${c.label}`} onClick={() => cardDo('stop', c, c.state === 'running')} />}
     </span>)}
+    {speed?.on && <span role="listitem" data-speed title={speed.why || undefined}>
+      <Tag>Every card</Tag> <Text span size="sm" c={speed.ready ? 'dimmed' : 'red'}>{speed.ready ? 'Ready' : 'Not available'}</Text>
+    </span>}
   </Group>;
 }
 

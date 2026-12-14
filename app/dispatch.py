@@ -14,6 +14,7 @@ WAITED = "Waited long"
 PINNED = "Run on this card"
 FITS = "Fits this card"
 RETRIED = "Out of memory on another card"
+EVERY = "Alone in the queue"  # given every card (speed.py)
 
 # the inputs of loader nodes that name a model file. LoRAs are left out: small, and quick to change
 MODEL_INPUTS = ("ckpt_name", "unet_name", "vae_name", "clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4")

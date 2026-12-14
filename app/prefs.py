@@ -161,6 +161,8 @@ class Cards(Section):  # a machine with several cards: which waiting job a free 
     max_skips: int = S(10, "Passed over at most", "int", "times", ge=0, le=1000)
     fails: int = S(3, "Set a card aside after", "int", "failures in a row", ge=1, le=100)
     aside: int = S(60, "Try the card again after", "int", "seconds", ge=1, le=86400)
+    speed: Bool = S(False, "Every card on one job", "bool", "experimental")
+    speed_after: int = S(20, "Only for jobs longer than", "int", "seconds", ge=0, le=86400)
 
 
 class Comfy(Page):
