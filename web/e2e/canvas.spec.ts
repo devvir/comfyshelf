@@ -499,7 +499,7 @@ test('a run shows the node at work and the sampler\'s preview, for every run of 
   }
 });
 
-test('a job opened from its forming card shows the node at work and the sampler\'s preview', async ({ page, request }) => {
+test('a job opened from its forming card (its menu, or dropped on the canvas) shows the node at work and the sampler\'s preview', async ({ page, request }) => {
   await request.post('/api/queue/cancel', { data: { ids: (await (await request.get('/api/queue')).json()).pending.map((j: { id: string }) => j.id) } });
   const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
   const items = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items;
@@ -516,6 +516,12 @@ test('a job opened from its forming card shows the node at work and the sampler\
     await expect(sampler).toHaveClass(/running/, { timeout: 15_000 });
     await expect(sampler.getByAltText('Preview')).toBeVisible();
     await expect(sampler).not.toHaveClass(/running/, { timeout: 20_000 });
+    await expect(nodes(page).filter({ hasText: 'Save Image' }).first().locator('img')).toBeVisible();
+    // the same card dropped on the canvas opens the job too, with what it made
+    const tabs = page.getByRole('tablist', { name: 'Open workflows' }).getByRole('tab'), open = await tabs.count();
+    await page.locator('.react-flow__pane').first().evaluate((el, id) => { const t = new DataTransfer(); t.setData('application/x-comfyshelf-job', id); t.setData('text/uri-list', '/api/file/1/x.png');
+      el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: t })); }, pid);
+    await expect(tabs).toHaveCount(open + 1);
     await expect(nodes(page).filter({ hasText: 'Save Image' }).first().locator('img')).toBeVisible();
   } finally {
     await request.post('/api/test/engine?paused=true');

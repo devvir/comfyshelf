@@ -1,4 +1,5 @@
 // The gallery: toolbar, images (clicks, menus and drags handled once for every card), pages, selection bar.
+import { JOB_DRAG } from '../canvas/actions';
 import { useFind } from '../../app/find';
 import { compareWith } from '../../store/session';
 import { imageEntries } from '../attributes/Edit';
@@ -44,6 +45,7 @@ const cardEvents = {
   onDragStart: (e: React.DragEvent) => {  // a card dragged out (onto ComfyUI: its workflow) carries the full image, named as on disk
     const it = galleryItems()[cardIndex(e)]; if (!it) return;
     dragToComfy(e, imageUrl(it.id, it.path));
+    if (it.making) e.dataTransfer.setData(JOB_DRAG, it.making);  // being made: our canvas opens its job, followed as it runs
     e.dataTransfer.effectAllowed = 'copy';
     dragGhost(e, { img: (e.target as Element).querySelector('img') });
   },

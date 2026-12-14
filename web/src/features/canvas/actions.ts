@@ -45,6 +45,8 @@ export async function close(id: number) {
 export const openNew = () => tryOpen(async () => empty(), null);
 export const openSaved = (path: string) => tryOpen(() => ok(client.GET('/api/canvas/workflow', { params: { query: { path } } })), path);
 export const openImage = (iid: number) => tryOpen(() => ok(client.GET('/api/canvas/image/{iid}', { params: { path: { iid } } })), null);
+/** What a gallery card of an image being made carries when dragged: its job's id. */
+export const JOB_DRAG = 'application/x-comfyshelf-job';
 /** A queued, running or finished job's workflow (its layout when the canvas queued it), followed as a run of the
  *  canvas's own is: the node at work outlined, the sampler's preview, what each node made. */
 export const openJob = async (pid: string) => {

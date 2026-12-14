@@ -7,7 +7,7 @@ import '@xyflow/react/dist/style.css';
 import { useCanvasNodes } from '../../api/queries';
 import { Button, Icon, showMenu } from '../../ui';
 import { BYPASSED, SUB_IN, SUB_OUT, type CanvasWidget, connect, copyOf, disconnect, fits, inputSpecs, linkOf, move, MUTED, paste, specType, xy, type NodeDef, type Workflow } from './doc';
-import { openFile, openImage } from './actions';
+import { JOB_DRAG, openFile, openImage, openJob } from './actions';
 import { deleteNodes, groupMenu, nodeMenu } from './menus';
 import { addNode, VIRTUAL, type From, type To } from './adding';
 import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } from './Nodes';
@@ -274,10 +274,10 @@ export function Flow() {
 
   // ---- dropping files and gallery images
   const onDrop = (e: React.DragEvent) => {
-    const f = e.dataTransfer.files[0], uri = e.dataTransfer.getData('text/uri-list');
+    const f = e.dataTransfer.files[0], uri = e.dataTransfer.getData('text/uri-list'), job = e.dataTransfer.getData(JOB_DRAG);
     const img = /\/file\/(\d+)\//.exec(uri ?? '');
-    if (f || img) e.preventDefault();
-    if (f) void openFile(f); else if (img) void openImage(+img[1]);
+    if (f || img || job) e.preventDefault();
+    if (f) void openFile(f); else if (job) void openJob(job); else if (img) void openImage(+img[1]);
   };
 
   const look = useCanvas(c => c.view), hand = look.hand;
