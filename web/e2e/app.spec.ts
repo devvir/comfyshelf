@@ -13,8 +13,11 @@ const cards = (page: Page) => page.locator('[data-i]');
 const menu = (page: Page) => page.getByRole('menu');
 /** A click on a card's picture: its side panel. */
 const details = async (card: Locator) => { await card.click({ position: { x: 24, y: 24 } }); };
-/** A card's Select button (shown over its caption on hover): the card added to the selection, or taken out. */
-const pick = async (card: Locator, o: { modifiers?: ('Shift')[] } = {}) => { await card.hover(); await card.locator('[data-select]').click(o); };
+/** A card's Select button (shown in its corner on hover): the card added to the selection, or taken out. */
+const pick = async (card: Locator, o: { modifiers?: ('Shift')[] } = {}) => {
+  if (o.modifiers) return card.click({ position: { x: 24, y: 24 }, ...o });  // with Shift held the button is out of the way: the click on the card selects
+  await card.hover(); await card.locator('[data-select]').click();
+};
 /** The gallery's count, alone: the sidebar's note ("28 images, 27 with metadata") holds the same words, and while
  * its counts are read again it can show the number the gallery is waited for. */
 const shown = (page: Page, n: number) => page.getByText(`${n} images`, { exact: true });
