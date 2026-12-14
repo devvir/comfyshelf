@@ -62,14 +62,17 @@ def sync(c: sqlite3.Connection) -> bool:
         added.setdefault(row["profile"], []).append(_insert(c, row))
     # an image being generated dates from when its job started: by date it is the newest, ahead of what finished
     # while it waited (a waiting one keeps the time it was queued)
-    began = c.execute(f"""SELECT i.id, i.profile, q.started_at FROM images i JOIN queue q ON '{PREFIX}' || q.id = i.sha256
-                          WHERE i.missing = {QUEUED} AND q.state = '{JOB.RUNNING}' AND q.started_at IS NOT NULL
+    # (a queued row's job is found by the job's id, cut from the row's sha: the queue's own index. Matched the other
+    # way round, by the sha built from each job's id, every queued row was compared with every job: with thousands
+    # waiting, seconds of work at every tick and at every job queued)
+    began = c.execute(f"""SELECT i.id, i.profile, q.started_at FROM queue q JOIN images i ON i.sha256 = '{PREFIX}' || q.id
+                          WHERE q.state = '{JOB.RUNNING}' AND q.started_at IS NOT NULL AND i.missing = {QUEUED}
                           AND q.started_at IS NOT i.made_at""").fetchall()
     for iid, _profile, at in began:
         c.execute("UPDATE images SET made_at = ? WHERE id = ?", (at, iid))
     gone: dict[int, list[int]] = {}
     for r in c.execute(f"""SELECT i.id, i.profile, i.sha256 FROM images i WHERE i.missing = {QUEUED} AND NOT EXISTS (
-                             SELECT 1 FROM queue q WHERE '{PREFIX}' || q.id = i.sha256
+                             SELECT 1 FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})
                              AND (q.state IN {sql_in(ACTIVE)} OR (q.state = '{JOB.DONE}' AND q.finished_at > ?)))""", (time.time() - ARRIVES_WITHIN,)).fetchall():
         _drop(c, r["id"], r["sha256"], r["profile"])
         gone.setdefault(r["profile"], []).append(r["id"])

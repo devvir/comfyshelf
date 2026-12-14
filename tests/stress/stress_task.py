@@ -28,6 +28,19 @@ def test_count_queue_and_work_the_queue(lib):
         again = lib.post("/api/gen/plan", body)
     assert again["send"] == 0 and again["queued"] == sent["sent"]
 
+    # one more job, with all those waiting: adding to a queue costs the same however long the queue is
+    one = {"image_id": body["image_ids"][0], "seed_mode": "list", "seed_spec": "990001", "size": [832, 1216]}
+    from app import db, placeholders
+    with timed(f"queue: the gallery's queued images kept in step, {sent['sent']} waiting (at every tick, and at every job queued)", 0.1):
+        placeholders.sync(db.connect())
+    with timed(f"new task: counting one job, {sent['sent']} waiting", 0.3):
+        lib.post("/api/gen/plan", one)
+    with timed(f"new task: queueing one job, {sent['sent']} waiting", 0.1):
+        assert lib.post("/api/gen/submit", one)["sent"] == 1
+    one["seed_spec"] = "990002"
+    with timed(f"new task: queueing one more job, {sent['sent']} waiting", 0.1):
+        assert lib.post("/api/gen/submit", one)["sent"] == 1
+
     with timed("queue: the first page, the first time (every new job read once)", 2):
         q = lib.get("/api/queue")
     with timed("queue: the first page, as the tab asks for it every two seconds", 0.3):

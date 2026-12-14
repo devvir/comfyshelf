@@ -35,7 +35,8 @@ def _check_made(spec: str) -> None:
 
 
 # a job's image being generated (its job running, or just done and its file on its way): placeholders.py
-_GENERATING = (f"EXISTS (SELECT 1 FROM queue q WHERE '{PREFIX}' || q.id = images.sha256"
+# (the job is found by its id, cut from the row's sha: the queue's own index, one look for each image)
+_GENERATING = (f"EXISTS (SELECT 1 FROM queue q WHERE q.id = substr(images.sha256, {len(PREFIX) + 1}) AND images.sha256 LIKE '{PREFIX}%'"
                f" AND q.state IN {sql_in((JOB.RUNNING, JOB.DONE))})")
 
 
