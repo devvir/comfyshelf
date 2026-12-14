@@ -108,7 +108,7 @@ picked, the gallery shows images with any of them; the top bar offers Any or All
 A click on an image opens its side panel. To select an image, move the pointer over it and click **Select**, which
 appears over its caption. Click it again to take the image out of the selection.
 
-Ctrl+click also adds or removes an image. Shift+click selects the rectangle of the grid between the first image and
+Ctrl+click also adds or removes an image. While Ctrl or Shift is held, **Select** stays hidden and a click anywhere on the image selects. Shift+click selects the rectangle of the grid between the first image and
 the one clicked: its rows and its columns, not everything in between.
 
 A click on a stack opens it, to select among its images. **Select**, Ctrl+click or Shift+click on a stack selects

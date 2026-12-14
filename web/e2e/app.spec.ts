@@ -1073,6 +1073,16 @@ test('selecting: a click opens the side panel; Select or Ctrl adds, Shift takes 
   await expect(picked).toHaveCount(1);
   await expect(panel).toHaveCount(0);
   await expect(cards(page).nth(0).getByRole('button', { name: 'Selected' })).toBeVisible();
+  await cards(page).nth(2).hover();  // Ctrl or Shift held: Select is out of the way, and a click on the caption selects
+  await expect(cards(page).nth(2).locator('[data-select]')).toHaveCSS('opacity', '1');
+  await page.keyboard.down('Control');
+  await expect(cards(page).nth(2).locator('[data-select]')).toHaveCSS('opacity', '0');
+  await cards(page).nth(2).locator('[class*="cap"]').click({ modifiers: ['Control'] });
+  await expect(picked).toHaveCount(2);
+  await cards(page).nth(2).locator('[class*="cap"]').click({ modifiers: ['Control'] });
+  await page.keyboard.up('Control');
+  await expect(picked).toHaveCount(1);
+  await expect(cards(page).nth(2).locator('[data-select]')).toHaveCSS('opacity', '1');
   await pick(cards(page).nth(1));  // another: added
   await expect(picked).toHaveCount(2);
   await pick(cards(page).nth(1));  // again: taken out

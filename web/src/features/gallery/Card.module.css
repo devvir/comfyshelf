@@ -51,5 +51,7 @@
   font: 600 13px system-ui, sans-serif; color: #fff; background: rgba(10, 12, 16, .86); opacity: 0; transition: opacity .12s; }
 .card:hover .select, .select:focus-visible { opacity: 1; }
 .select:hover { color: var(--cs-acc2); background: rgba(10, 12, 16, .94); }
+/* Ctrl or Shift held (lib/held.ts): a click on the card selects by itself, the caption included */
+:global(html[data-picking]) .card .select { opacity: 0; pointer-events: none; }
 .card { cursor: pointer; }
 @media (hover: none) { .select { display: none; } }
