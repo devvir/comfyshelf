@@ -176,7 +176,7 @@ export function QueueView() {
   // gone (ran, cancelled) or filtered out: no longer selected
   useEffect(() => { if (!d) return; const ids = new Set(d.ids); const sel = [...st.sel].filter(i => ids.has(i)); if (sel.length < st.sel.size) useSel.setState({ sel: new Set(sel) }); if (d.offset !== offset) setOffset(d.offset); }, [d]);  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // keys: Delete cancels, Esc clears, Ctrl+A every page, arrows move the selection (Shift: grow it), Alt+arrows move the jobs
+  // keys: Space a new task (as in the gallery), Delete cancels, Esc clears, Ctrl+A every page, arrows move the selection (Shift: grow it), Alt+arrows move the jobs
   useEffect(() => {
     const walk = (by: number, extend: boolean) => {
       const all = order(), x = useSel.getState(), sel = selected();
@@ -192,7 +192,11 @@ export function QueueView() {
     const onKey = (e: KeyboardEvent) => {
       if (!qState.data || windowOpen() || menuOpen() || (e.target instanceof Element && e.target.closest('input, textarea, select'))) return;
       const x = useSel.getState();
-      if (e.key === 'Delete' && x.sel.size) { e.preventDefault(); cancel(selected()); }
+      if (e.key === ' ' && x.sel.size && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof Element && e.target.closest('button, a, summary, [role=button]'))) {
+        e.preventDefault();  // for the selection: the job in focus first
+        const sel = selected(), task = x.focus && x.sel.has(x.focus) ? x.focus : sel[0];
+        session().set({ gen: sel.length > 1 ? { task, tasks: sel } : { task } });
+      } else if (e.key === 'Delete' && x.sel.size) { e.preventDefault(); cancel(selected()); }
       else if (e.key === 'Escape' && x.sel.size) useSel.setState({ sel: new Set() });
       else if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); useSel.setState({ sel: new Set(qState.data.ids) }); }
       else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.sel.size) { e.preventDefault(); move(selected(), e.key === 'ArrowUp' ? 'up' : 'down'); }

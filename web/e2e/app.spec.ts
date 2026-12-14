@@ -1432,6 +1432,10 @@ test('a drag that never ends does not freeze the queue: jobs cancelled afterward
   await page.mouse.move(300, 300); await page.mouse.move(320, 320);
   await rows.nth(1).click(); await rows.nth(3).click({ modifiers: ['Shift'] });
   const before = await rows.count();
+  await page.keyboard.press(' ');  // Space: a new task from the selected jobs, as in the gallery
+  await expect(dialog.getByRole('button', { name: /^Queue \d+ jobs/ })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
   await page.keyboard.press('Delete');
   await confirm.getByRole('button', { name: /Cancel 3 jobs/ }).click();
   await expect(page.getByText('3 jobs cancelled.')).toBeVisible();

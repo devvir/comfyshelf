@@ -578,6 +578,7 @@ click opens New task from the job.
 | To | Use |
 |---|---|
 | Select jobs | Click, Ctrl+click, Shift+click, Ctrl+A, or a group's header |
+| New task from jobs | Space, a double click, or **New task...** in the selection bar |
 | Cancel jobs | Delete, or Cancel in the selection bar |
 | Sort the list | Order, or a column header. Sorting changes the list, not the queue |
 | Filter and group | By prompt, model, LoRA, family or seed |
