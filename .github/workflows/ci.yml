@@ -187,7 +187,7 @@ jobs:
           test "$(stat -c %a .env)" = 600
           # ComfyUI's own page: the link ./shelf comfyui prints gives the browser a cookie, and the page then opens
           link=$(./shelf comfyui | sed -n 's/.*\(http:[^ ]*\).*/\1/p' | head -1)
-          curl -sf -c /tmp/jar -o /dev/null -L "$link" && curl -sf -b /tmp/jar http://127.0.0.1:8288/ | grep -qi '<html')
+          curl -sf -c /tmp/jar -o /dev/null -L "$link" && curl -sf -b /tmp/jar http://127.0.0.1:8288/ | grep -qi '<html'
       - name: A task queued elsewhere (as ComfyUI's page would) is followed live here too (engine/comfyshelf_live)
         run: |
           engine=http://127.0.0.1:8288 web=http://127.0.0.1:8865 key="X-Shelf-Token: $(sed -n 's/^SHELF_TOKEN=//p' .env)"
