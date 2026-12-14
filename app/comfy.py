@@ -16,6 +16,14 @@ import uuid
 from pathlib import Path
 from . import shelf_token
 
+def _load(keep: Path | None) -> dict:
+    try:
+        said = json.loads(keep.read_text()) if keep else {}
+        return said if isinstance(said, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 class ComfyError(Exception):
     """starting: the engine's machine answers but nothing listens yet (connection refused): ComfyUI is starting up,
     not down. The page shows a wait instead of an error."""
@@ -37,6 +45,7 @@ MODEL_FOLDERS = {"ckpt_name": ("checkpoints",), "unet_name": ("diffusion_models"
 
 
 
+NODE = "/object_info/"  # a node's own definition (its lists of models, samplers...): what is kept across restarts
 STALE_S = 1800  # how old a kept answer may be and still be given while a new one is fetched
 
 
@@ -45,7 +54,8 @@ class Client:
     missed: frozenset | set = frozenset()  # a view from known(): what it was asked and the engine never said
     _needed: frozenset | set = frozenset()  # a view from known(): what it asks for now when never said
 
-    def __init__(self, url: str, timeout: float = 8.0, client_id: str | None = None, models_dir: Path | None = None):
+    def __init__(self, url: str, timeout: float = 8.0, client_id: str | None = None, models_dir: Path | None = None,
+                 keep: Path | None = None):
         self.url = url.rstrip("/")
         self.models_dir = models_dir  # to leave out empty placeholder files (a note that a model was tried and deleted)
         # tasks queued with this id send their progress and previews to the websocket with the same id
@@ -53,16 +63,45 @@ class Client:
         self.timeout = timeout
         self._cache: dict[str, tuple[float, object]] = {}
         self._refreshing: set[str] = set()
+        # what the engine said about its nodes before this run of ComfyShelf, or before the engine restarted: given by
+        # views (known()) until the engine says it again, so New task never waits on an engine that is starting
+        self._keep, self._saving = keep, {"due": False}
+        self._before: dict[str, object] = _load(keep)
 
     def set_url(self, url: str) -> None:
         """Another ComfyUI (the setting changed): nothing cached from the old one."""
         self.url = url.rstrip("/")
         self._cache.clear()
+        self._before.clear()
 
     def restarting(self) -> None:
         """The engine went away (the monitor lost it): the one that comes back may offer other nodes and models, so
-        nothing kept from before is given again."""
+        nothing kept from before is given as current. Views (known()) still give it until the engine answers again."""
+        self._before.update({p: v for p, (_, v) in self._cache.items() if p.startswith(NODE)})
         self._cache.clear()
+
+    def drop(self) -> None:
+        """What the engine offers changed under it (a model deleted): nothing it said before is given again."""
+        self._cache.clear()
+        self._before.clear()
+
+    def _store(self, path: str, v) -> None:
+        """An answer kept; a node's definition also written to the keep file (a second later, once for a burst)."""
+        self._cache[path] = (time.time(), v)
+        if not self._keep or not path.startswith(NODE) or self._saving["due"]:
+            return
+        self._saving["due"] = True
+
+        def save():
+            self._saving["due"] = False
+            said = {**self._before, **{p: v for p, (_, v) in list(self._cache.items()) if p.startswith(NODE)}}
+            try:
+                tmp = self._keep.with_suffix(".tmp")
+                tmp.write_text(json.dumps(said))
+                os.replace(tmp, self._keep)
+            except OSError:
+                pass  # not kept: the next run asks the engine, as it would have anyway
+        threading.Timer(1.0, save).start()
 
     def _req(self, method: str, path: str, body: dict | None = None):
         data = json.dumps(body).encode() if body is not None else None
@@ -102,9 +141,10 @@ class Client:
         return view
 
     def get(self, path: str, cache_s: float = 0):
-        """cache_s: an answer this recent is good as it is. An older one (up to STALE_S) is still given at once, and
-        asked for again behind the scenes: what ComfyUI offers changes rarely, and an engine busy generating can
-        take seconds to say it again. 0: always asked now (what was just installed)."""
+        """cache_s: an answer this recent is good as it is. An older one (up to STALE_S), or a node's definition said
+        before ComfyShelf or the engine restarted, is still given at once, and asked for again behind the scenes:
+        what ComfyUI offers changes rarely, and an engine busy generating or starting can take seconds to say it
+        again. 0: always asked now (what was just installed)."""
         if self._seen is not None:
             return self._kept(path, cache_s)
         if cache_s:
@@ -115,17 +155,23 @@ class Client:
             if hit and age < STALE_S:
                 self._refresh(path)
                 return hit[1]
+            if not hit and path in self._before:  # said before a restart: given at once, and asked for again
+                self._refresh(path)
+                return self._before[path]
         v = self._req("GET", path)
         if cache_s:
-            self._cache[path] = (time.time(), v)
+            self._store(path, v)
         return v
 
     def _kept(self, path: str, cache_s: float):
         """A view's answer (known()): the kept one whatever its age, None when there is none. Never waits."""
         if path not in self._seen:
             hit = self._cache.get(path)
+            if not hit and path in self._before:  # said before a restart: given while the engine says it again
+                hit = (0.0, self._before[path])
             if not hit and path in self._needed:
-                hit = self._cache[path] = (time.time(), self._req("GET", path))
+                self._store(path, self._req("GET", path))
+                hit = self._cache[path]
             if not hit or time.time() - hit[0] >= cache_s:
                 self._refresh(path)
             if not hit:
@@ -141,7 +187,7 @@ class Client:
 
         def run():
             try:
-                self._cache[path] = (time.time(), self._req("GET", path))
+                self._store(path, self._req("GET", path))
             except ComfyError:
                 pass  # not answering: what is kept stays, and the next call that must have it says so
             finally:

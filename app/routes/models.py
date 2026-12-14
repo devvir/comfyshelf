@@ -120,6 +120,6 @@ def delete_model(body: DeleteIn):
         raise HTTPException(400, f"The file could not be deleted: {e.strerror or e}.") from None
     from .. import engines
     for e in (engines.machine.all if engines.machine else []):
-        e.client.restarting()  # the engines list their models again: nothing kept from before
-    client.restarting()
+        e.client.drop()  # the engines list their models again: nothing kept from before
+    client.drop()
     return {"ok": True}

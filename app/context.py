@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from pathlib import Path
 
 from . import comfy, config, db, prefs, reindex
 from . import engines as engines_
@@ -28,17 +29,22 @@ def _client_id() -> str:
     return cid
 
 
+def _keep(name: str) -> Path:
+    """Where an engine's node definitions are kept between runs (comfy.Client keep)."""
+    return settings.data_dir / f"engine-{name}-nodes.json"
+
+
 def _engines() -> engines_.Engines:
     """One engine for each address (engines.urls: one for each card, as ./shelf set them up), each with its client
     and its live side. They share one client id, so a job's events reach us whichever engine runs it."""
     cid, models = _client_id(), settings.comfy_dir / "models" if settings.comfy_dir else None
     out = []
     for i, url in enumerate(engines_.urls(prefs.now().comfy.server.url)):
-        client = comfy.Client(url, client_id=cid, models_dir=models)
+        client = comfy.Client(url, client_id=cid, models_dir=models, keep=_keep(f"gpu{i}"))
         out.append(engines_.Engine(f"gpu{i}", client, monitor=Monitor(url, cid, lost=client.restarting)))
     every, shared = engines_.shared_url() if len(out) > 1 else None, None
     if every:  # the engine that sees every card (speed.py): there, though it runs only while Speed is on
-        client = comfy.Client(every, client_id=cid, models_dir=models)
+        client = comfy.Client(every, client_id=cid, models_dir=models, keep=_keep(engines_.SHARED))
         shared = engines_.Engine(engines_.SHARED, client, engines_.EVERY, Monitor(every, cid, lost=client.restarting))
     if len(out) > 1 or db.get_setting(db.connect(), engines_.KNOWN) is not None:
         engines_.renumbered(db.connect(), os.environ.get("ENGINE_CARDS", "").strip() or ",".join(e.client.url for e in out))
