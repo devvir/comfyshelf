@@ -101,14 +101,17 @@ def status(c, client: comfy.Client, monitor: Monitor, running_id: str | None, wh
     return {"task": task, "live": {"connected": snap["connected"], "progress": lt}}
 
 
-def preview(client: comfy.Client, monitor: Monitor, running_id: str | None = None, ours_running: bool = False, last: str | None = None):
+def preview(client: comfy.Client, monitor: Monitor, running_id: str | None = None, ours_running: bool = False, last: str | None = None,
+            bleh: bool = True):
     """(status, body, mime, etag, refresh_ms, job). Ours: the websocket's latest frame. Others: bleh's,
     but not the picture left over from the previous task. job: the job the frame is of.
-    running_id: the running job asked about (None: none runs); last: the task last seen, whose final frame shows while idle."""
+    running_id: the running job asked about (None: none runs); last: the task last seen, whose final frame shows while idle.
+    bleh False: no frame from bleh. bleh shows whatever any engine's sampler drew last, whoever's job it is, so only
+    root is shown it."""
     f = monitor.latest_frame(running_id or last)  # idle: the last task's final frame, if it was ours
     if f:
         return 200, f["data"], f["mime"], f'"ws-{f["n"]}"', 1000, running_id or last
-    if running_id and ours_running:
+    if running_id and ours_running or not bleh:
         return 204, b"", None, None, 1000, None  # ours, before its first step: nothing to show yet
     code, body, headers = client.get_raw("/bleh/last_preview")
     if code == 404:

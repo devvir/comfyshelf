@@ -42,6 +42,8 @@ export async function runJob(name: string, dryRun = false) {
 export function Header() {
   const tab = useUi(u => u.tab), set = useUi(u => u.set);
   const { data: job } = useJobs();
+  const { data: access } = useAccess();
+  const root = !access?.user || access.user.role === 'root';  // scanning and moving work on every space's files: root's
   const shown = useJobToasts(job);
   const running = !!job?.running && !job.auto;  // the app's own watch runs every few seconds: not shown
   const tool = (label: string, icon: IconName, onClick: (e: React.MouseEvent) => void, busy = false, disabled = false) =>
@@ -60,7 +62,7 @@ export function Header() {
         <ProgressBar w={120} value={job!.running ? (job!.total ? 100 * job!.done / job!.total : 0) : 100} /></span>}
       <Space />
       <span className={s.tools}>
-        {tool('Rescan the library', 'scan', () => runJob('scan+move'), running && !job?.auto, running && !job?.auto)}
+        {root && tool('Rescan the library', 'scan', () => runJob('scan+move'), running && !job?.auto, running && !job?.auto)}
         {tool('Log', 'log', () => useSession.getState().set({ log: !useSession.getState().log }))}
         {tool('Settings', 'settings', () => useSession.getState().set({ settings: true }))}
       </span>

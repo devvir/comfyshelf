@@ -140,6 +140,17 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
             raise PermissionError(f"The guest can have {g.max_waiting} jobs waiting. Wait for a job to finish.")
         if today >= g.max_per_day:
             raise PermissionError(f"The guest can queue {g.max_per_day} jobs a day. Today's limit is reached.")
+    at = None  # a place in line worked out here (a user's own front)
+    if w and not w.root and (front or after):  # the order is root's: a user's "at the top" is ahead of their own jobs only
+        mine = after and c.execute("SELECT 1 FROM queue WHERE id = ? AND user = ?", (after, w.user["id"])).fetchone()
+        after = after if mine else None
+        if front and not after:
+            r = c.execute(f"SELECT MIN(position) FROM queue WHERE user = ? AND state = '{JOB.WAITING}'", (w.user["id"],)).fetchone()[0]
+            if r is None:
+                front = False  # none waiting: at the end, as everyone's
+            else:
+                prev = c.execute(f"SELECT MAX(position) FROM queue WHERE state = '{JOB.WAITING}' AND position < ?", (r,)).fetchone()[0]
+                front, at = False, (r - 1.0 if prev is None else (prev + r) / 2)
     pid = str(uuid.uuid4())
     ex = dict(extra or {})
     if workflow is not None:
@@ -150,7 +161,7 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
         c.commit()  # what the caller wrote for this job is kept now: nothing written is held while waiting for the lock (see batch)
     with _lock:
         c.execute("INSERT INTO queue (id, position, state, graph, extra, created_at, source, profile, user) VALUES (?,?,?,?,?,?,?,?,?)",
-                  (pid, (_behind(c, after) if after else None) or (_top(c) if front else _bottom(c)), JOB.WAITING, json.dumps(graph), json.dumps(ex),
+                  (pid, (_behind(c, after) if after else None) or (_top(c) if front else at if at is not None else _bottom(c)), JOB.WAITING, json.dumps(graph), json.dumps(ex),
                    time.time(), source, profile, user))
         if also:
             also(pid)

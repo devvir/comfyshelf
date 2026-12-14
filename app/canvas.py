@@ -53,7 +53,7 @@ def input_specs(d: dict) -> list[tuple[str, list]]:
 
 
 DYNAMIC_COMBO = "COMFY_DYNAMICCOMBO_V3"  # a list whose choice adds its own inputs (named "list.input")
-UPLOADS_OF = ("image_upload", "video_upload", "animated_image_upload", "audio_upload", "file_upload")
+from .graph import UPLOADS as UPLOADS_OF  # noqa: E402 - one list: what the canvas offers is what a job is checked against
 
 
 def _is_widget(spec: list) -> bool:

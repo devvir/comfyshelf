@@ -11,7 +11,7 @@ from .. import schemas as S
 router = APIRouter(dependencies=[may.anyone])
 
 
-@router.post("/api/jobs/{name}", response_model=S.JobStarted, dependencies=[may.member])
+@router.post("/api/jobs/{name}", response_model=S.JobStarted, dependencies=[may.root])
 def run_job(name: str, dry_run: bool = False):
     if name not in ("scan", "move", "scan+move", "watch"):
         raise HTTPException(404)

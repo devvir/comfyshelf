@@ -25,21 +25,30 @@ async def _anyone() -> None:
     return None
 
 
-async def _member() -> None:
+def _someone():
+    """Who the request is from. A guard on a route that may be reached without signing in (access's own) refuses
+    nobody signed in, rather than letting the route decide."""
     w = users.current()
-    if w and w.guest:
+    if w is None:
+        raise HTTPException(401, "Sign in to continue.")
+    return w
+
+
+async def _member() -> None:
+    w = _someone()
+    if w.guest:
         raise HTTPException(403, "The guest cannot do this.")
 
 
 async def _root() -> None:
-    w = users.current()
-    if w and not w.root:
+    w = _someone()
+    if not w.root:
         raise HTTPException(403, "Only root can do this.")
 
 
 async def _adds() -> None:
-    w = users.current()
-    if w and not w.can_add:
+    w = _someone()
+    if not w.can_add:
         raise HTTPException(403, f"This space belongs to {w.profile['name']}. Root can look at its images and delete them, and change nothing else in it.")
 
 

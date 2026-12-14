@@ -1216,3 +1216,22 @@ def test_choosing_other_cards_lets_go_of_what_was_kept_by_card(two):
     assert c.execute("SELECT pin FROM queue WHERE id = ?", (a,)).fetchone()[0] == "gpu1" and engines.stopped(c) == {"gpu0"}
     engines.renumbered(c, "card2")  # gpu0 is another card now
     assert c.execute("SELECT pin FROM queue WHERE id = ?", (a,)).fetchone()[0] is None and engines.stopped(c) == set()
+
+
+def test_a_users_job_at_the_top_goes_ahead_of_their_own_jobs_only(env):
+    """The queue's order is root's: a user's "at the top" (and "after") puts a job ahead of that user's own waiting
+    jobs, never ahead of anyone else's. Root's goes first in line."""
+    from app import users
+    c = env[0]
+    root_first = jobqueue.add(c, graph(1))
+    u, _ = users.create_user(c, "Pat")
+    pat = users.Who(u, users.own_profile(c, u))
+    t = users.who.set(pat)
+    try:
+        mine = jobqueue.add(c, graph(2))
+        top = jobqueue.add(c, graph(3), front=True)
+        not_mine = jobqueue.add(c, graph(4), after=root_first)
+    finally:
+        users.who.reset(t)
+    first = jobqueue.add(c, graph(5), front=True)  # root's
+    assert jobqueue.waiting_ids(c) == [first, root_first, top, mine, not_mine]

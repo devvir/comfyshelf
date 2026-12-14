@@ -142,7 +142,7 @@ def _title(nid: str, n: dict) -> str:
     return f"{t} ({nid})"
 
 
-UPLOADS = ("image_upload", "video_upload", "audio_upload", "animated_image_upload")  # inputs naming a file in the input folder
+UPLOADS = ("image_upload", "video_upload", "audio_upload", "animated_image_upload", "file_upload")  # inputs naming a file in the input folder
 
 
 def used(graph: dict, defs: Defs, only: list[str] | None = None) -> dict:

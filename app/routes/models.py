@@ -104,7 +104,8 @@ def delete_model(body: DeleteIn):
         raise HTTPException(400, "ComfyShelf cannot reach the models folder from here.")
     found = None
     if ".." not in Path(body.file).parts and not Path(body.file).is_absolute():
-        found = next((p for p in (base / folder / body.file for folder in FOLDERS[body.kind]) if p.is_file() or p.is_symlink()), None)
+        found = next((p for p in (base / folder / body.file for folder in FOLDERS[body.kind]) if (p.is_file() or p.is_symlink())
+                      and p.parent.resolve().is_relative_to(base.resolve())), None)  # not through a linked folder to elsewhere
     if found is None:
         raise HTTPException(404, "This file is no longer in the models folder.")
     c = db.connect()

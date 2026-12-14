@@ -287,7 +287,8 @@ def comfy_preview(request: Request, job: str = ""):
             return Response(status_code=204, headers={"x-refresh-ms": "2000", "Cache-Control": "no-store"})
         now = other
     code, body, mime, etag, refresh, job = _errors(lambda: live.preview(context.comfy_client, context.monitor, now, live.is_ours(c, now),
-                                                                         live.last_seen(users.profile_id())))
+                                                                         live.last_seen(users.profile_id()),
+                                                                         bleh=bool(users.current() and users.current().root)))
     if code == 200 and not users.sees_job(db.connect(), job):  # the last job's frame, kept while idle: its space's only
         return Response(status_code=204, headers={"x-refresh-ms": "2000", "Cache-Control": "no-store"})
     h = {"x-refresh-ms": str(refresh), "Cache-Control": "no-store", **({"x-job": job} if job else {})}  # whose frame it is

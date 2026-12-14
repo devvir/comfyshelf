@@ -2587,3 +2587,16 @@ def test_a_model_is_deleted_from_the_models_folder_unless_the_queue_needs_it(tmp
             assert rm("model", "kept.safetensors").status_code == 200
     finally:
         _fresh_queue()
+
+
+def test_a_cookie_that_is_no_session_does_not_skip_the_checks_on_root_without_a_password():
+    """Root without a password is signed in by default from this machine, at its own address. A made-up cookie must
+    not lift either check (another device; a site's own name, as with DNS rebinding)."""
+    import app.web as web
+    from app import access
+    access.forget()
+    with TestClient(web.app) as c:
+        c.cookies.set(access.COOKIE, "x")
+        assert c.get("/api/users", headers={"x-real-ip": "192.168.1.50"}).status_code == 401
+        assert c.get("/api/users", headers={"host": "attacker.example:8865"}).status_code == 403
+        assert c.get("/api/users").status_code == 200  # this machine, its own address: as without the cookie
