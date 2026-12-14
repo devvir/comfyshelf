@@ -37,6 +37,12 @@ test('the gallery on a phone: tab bar, filters sheet, Select mode, a long press,
   const panel = page.getByRole('complementary', { name: 'Image details' });
   await expect(panel).toBeVisible();
   expect((await panel.boundingBox())!.width).toBe(390);
+  // the picture's zoom bar and the panel's own buttons do not cover each other
+  const close = (await panel.getByRole('button', { name: 'Close' }).boundingBox())!, zbar = (await panel.locator('[data-ztools]').boundingBox())!;
+  expect(zbar.y >= close.y + close.height || zbar.y + zbar.height <= close.y || zbar.x >= close.x + close.width).toBe(true);
+  // a selection's bar stays under the panel, which fills the screen
+  const selBar = page.getByRole('toolbar', { name: 'Selection' });
+  if (await selBar.count()) expect(await selBar.evaluate(el => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[role="toolbar"]') === el; })).toBe(false);
   // a finger swept left across the picture: the next image; right: back
   const cdp = await page.context().newCDPSession(page);
   const drag = async (x0: number, y0: number, x1: number, y1: number) => {

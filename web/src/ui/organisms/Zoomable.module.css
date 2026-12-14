@@ -9,6 +9,8 @@
 .box:hover .tools, .tools:focus-within { opacity: 1; }
 .pct { font: 12px var(--cs-mono); color: #ccc; min-width: 34px; text-align: center; }
 @media (hover: none) { .tools { opacity: .75; } }  /* touch: always there, a little see-through */
+/* a narrow screen: at the bottom, where nothing else sits (the top has the page's own buttons over the picture) */
+@media (max-width: 48em) { .tools { top: auto; bottom: 8px; } }
 /* a swipe: the image follows the finger (--dx), its neighbour beside it; let go, and they slide to rest */
 .box[data-slide] > img[data-main] { translate: var(--dx) 0; }
 .box[data-slide="fade"] > img[data-main] { translate: none; }  /* in place, under the neighbour's layer */
