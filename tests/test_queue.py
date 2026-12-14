@@ -1312,7 +1312,7 @@ def test_waiting_jobs_queued_after_the_queue_was_emptied_are_not_taken_for_the_o
     from app import waiting
     c, fc, client = env
     jobqueue.set_paused(c, True, client)
-    a, b = jobqueue.add(c, graph(11)), jobqueue.add(c, graph(12))
+    jobqueue.add(c, graph(11)), jobqueue.add(c, graph(12))
     assert {r["seed"] for r in c.execute(f"SELECT seed FROM {waiting.table(c)}")} == {11, 12}
     c.execute("DELETE FROM queue")
     c.commit()
