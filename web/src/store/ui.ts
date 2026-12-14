@@ -78,7 +78,8 @@ export const useUi = create<UiState>()(persist(set => ({
     if (s.p.like || s.p.likeby || s.p.likecut) { const { like: _a, likeby: _b, likecut: _c, ...rest } = s.p; s.p = rest; }  // Similar, while it was one of the filters
     s.x = axList(s.x); if (!s.x.length) s.x = ['model'];
     s.y = axList(s.y).filter(a => !s.x.includes(a));
-    if (s.sort === 'new' || s.sort === 'old') { s.desc = s.sort === 'new'; s.sort = 'made'; }  // newest and oldest, before the direction was its own
+    if (s.sort === 'new' || s.sort === 'old') { s.desc = s.sort === 'new'; s.sort = 'made'; }
+    if (s.p.meta === 'trash') s.p = { ...s.p, meta: '', kept: '0', trashed: '1', queued: '' };  // the Trash view, before Kept, Queued and Trashed were switches  // newest and oldest, before the direction was its own
     return s;
   },
 }));

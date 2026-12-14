@@ -2700,3 +2700,14 @@ def test_a_filter_of_several_values_per_image_matches_any_or_all():
         both = [one, "(none)"]  # no image has a LoRA and none
         assert n(lora=both) == n(lora=one) + n(lora="(none)") and n(lora=both, lora_mode="all") == 0
         assert n(lora=one, lora_mode="all") == n(lora=one)
+
+
+def test_kept_queued_and_trashed_are_three_switches():
+    """Kept (on by default), Queued and Trashed each add their images; the trash alone is Trashed alone. An older
+    address's meta=trash still means the trash alone. All off: nothing."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        n = lambda **kw: c.get("/api/images", params={"meta": "", "limit": 1, **kw}).json()["total"]  # noqa: E731
+        kept, trash = n(), n(kept="0", trashed="1")
+        assert n(trashed="1") == kept + trash and n(kept="0") == 0
+        assert n(meta="trash") == trash

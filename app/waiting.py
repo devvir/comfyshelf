@@ -131,7 +131,8 @@ def prompts(c: sqlite3.Connection, profile: int) -> set[str]:
 
 def shown(f) -> bool:
     """The gallery was asked for the waiting jobs too ("Queued" on, and not the trash or the missing files)."""
-    return f.extra.get("queued", "") == "1" and f.extra.get("meta", "") != "trash" and not f.missing
+    from .attributes.modules.core_status import shown as switches
+    return switches(f.extra)[1] and not f.missing
 
 
 def key_cols(keys: list) -> str:

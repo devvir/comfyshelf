@@ -13944,6 +13944,16 @@
      },
      {
       "in": "query",
+      "name": "kept",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Kept",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "queued",
       "required": false,
       "schema": {
@@ -14749,6 +14759,16 @@
      },
      {
       "in": "query",
+      "name": "kept",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Kept",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "queued",
       "required": false,
       "schema": {
@@ -15258,6 +15278,16 @@
      },
      {
       "in": "query",
+      "name": "kept",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Kept",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "queued",
       "required": false,
       "schema": {
@@ -15726,6 +15756,16 @@
       "schema": {
        "default": "",
        "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kept",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Kept",
        "type": "string"
       }
      },
@@ -17978,6 +18018,16 @@
       "schema": {
        "default": "",
        "title": "Meta",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kept",
+      "required": false,
+      "schema": {
+       "default": "1",
+       "title": "Kept",
        "type": "string"
       }
      },

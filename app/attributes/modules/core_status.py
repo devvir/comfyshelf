@@ -33,16 +33,28 @@ def _check_made(spec: str) -> None:
     parse_made(spec)
 
 
+def shown(extra: dict) -> tuple[bool, bool, bool, str]:
+    """Which images the gallery shows, three switches of their own: kept (in the library, not the trash; on unless
+    "0"), queued (the jobs waiting for theirs: waiting.py) and trashed; and meta (with metadata, without, or all).
+    An older address's meta "trash" is the trash alone."""
+    meta = extra.get("meta", "")
+    if meta == "trash":
+        return False, False, True, ""
+    return extra.get("kept", "1") != "0", extra.get("queued", "") == "1", extra.get("trashed", "") == "1", meta
+
+
 def _meta_where(attr, f):
-    """Present images (or, asked for, the missing ones), or those in the trash; with metadata, without, or all. With
-    the present ones: always the image being generated (the one kind of row in the queued state: placeholders.py),
-    and those in the trash (trashed: "1"). The jobs that wait (queued: "1") are not rows of the library: the
-    gallery reads them beside its images (waiting.py), and read as images they are in the queued state too."""
-    meta = f.extra.get("meta", "")
-    if meta == "trash" or f.missing:
-        w, a = ["missing = ?"], [IMG.TRASHED if meta == "trash" else IMG.MISSING]
+    """The images of the switches that are on (shown): kept, in the trash, or (asked for) the missing ones; with
+    metadata, without, or all. The image being generated (the one kind of row in the queued state: placeholders.py)
+    is there with the kept ones or the queued ones. The jobs that wait are not rows of the library: the gallery reads
+    them beside its images (waiting.py), and read as images they are in the queued state too."""
+    kept, queued, trashed, meta = shown(f.extra)
+    if f.missing:
+        w, a = ["missing = ?"], [IMG.MISSING]
     else:
-        states = [IMG.PRESENT, IMG.QUEUED, *([IMG.TRASHED] if f.extra.get("trashed", "") == "1" else [])]
+        states = [*([IMG.PRESENT] if kept else []), *([IMG.QUEUED] if kept or queued else []), *([IMG.TRASHED] if trashed else [])]
+        if not states:
+            return "0", []
         w = [f"missing IN ({','.join('?' * len(states))})"]
         a = states
     if meta == "with":
@@ -63,6 +75,6 @@ MODULE = Module("core_status", "Status", builtin=True, required=True, attributes
                           counts=_auto_counts(), tables={"auto": ("I.id = {r}.image_id", ("image_id", "state"))})),
     Attribute("made", "Generated", "date", S, show=Show(sidebar=120, panel=True, sort=10),
               hooks=Hooks(where=_made_where, picks=False, params=(Param("made", check=_check_made, narrows=True),), key=lambda a, f, desc: "made_at")),
-    Attribute("meta", "Images", "choice", S, required=True, options={"choices": {"with": "with metadata", "without": "without", "": "all", "trash": "trash"}, "default": "with"},
-              show=Show(sidebar=130), hooks=Hooks(where=_meta_where, picks=False, params=(Param("meta"), Param("queued"), Param("trashed")))),
+    Attribute("meta", "Images", "choice", S, required=True, options={"choices": {"with": "with metadata", "without": "without", "": "all"}, "default": "with"},
+              show=Show(sidebar=130), hooks=Hooks(where=_meta_where, picks=False, params=(Param("meta"), Param("kept", "1"), Param("queued"), Param("trashed")))),
 ))

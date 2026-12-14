@@ -252,13 +252,18 @@ test('an image moved to the trash is listed there, and restored from there', asy
   await menu(page).getByText('Move to trash...').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
   await expect(shown(page, 27)).toBeVisible();
-  await side.getByRole('button', { name: 'trash 1' }).click();
+  // the trash alone: Trashed on, Kept off (three switches of their own)
+  await side.getByRole('button', { name: 'Trashed 1' }).click();
+  await expect(cards(page)).toHaveCount(28);  // kept and trashed together
+  await side.getByRole('button', { name: /^Kept/ }).click();
   await expect(cards(page)).toHaveCount(1);
-  await expect(side.getByText('1 in the trash')).toBeVisible();
+  await expect(side.getByRole('button', { name: 'Empty trash' })).toBeVisible();
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Restore image').click();
   await expect(cards(page)).toHaveCount(0);
-  await side.getByRole('button', { name: 'with metadata' }).click();
+  await side.getByRole('button', { name: 'Trashed' }).click();  // all three off: nothing, and the page says why
+  await expect(page.getByText('Kept, Queued and Trashed are all off.')).toBeVisible();
+  await side.getByRole('button', { name: /^Kept/ }).click();
   await expect(shown(page, 28)).toBeVisible();
   // made between two days: the dates narrow the gallery; clear brings it back
   await side.getByLabel('Generated from').fill('2000-01-01');
@@ -300,7 +305,7 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await menu(page).getByText('Move to trash...').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
   await expect(shown(page, 27)).toBeVisible();
-  await side.getByRole('button', { name: 'Trashed' }).click();
+  await side.getByRole('button', { name: /^Trashed/ }).click();
   await expect(shown(page, 28)).toBeVisible();
   const gone = page.locator('[data-i][data-trashed]');
   await expect(gone).toHaveCount(1);
@@ -310,7 +315,7 @@ test('queued jobs are in the gallery as the images they will be; trashed images 
   await gone.click({ button: 'right' });
   await menu(page).getByText('Restore image').click();
   await expect(gone).toHaveCount(0);
-  await side.getByRole('button', { name: 'Trashed' }).click();
+  await side.getByRole('button', { name: /^Trashed/ }).click();
   await expect(shown(page, 28)).toBeVisible();
 });
 
@@ -1721,7 +1726,7 @@ test('a pinned stack closes when one image of it is left; an image sent to the t
   };
   try {
     // trashed images listed: the stack keeps every card, so it stays a stack however many are in the trash
-    await side.getByRole('button', { name: 'Trashed' }).click();
+    await side.getByRole('button', { name: /^Trashed/ }).click();
     await expect(stacks.first()).toBeVisible();
     await stacks.first().click();
     await expect(panel).toHaveAttribute('data-pinned', /./);
@@ -1736,7 +1741,7 @@ test('a pinned stack closes when one image of it is left; an image sent to the t
     await expect(panel).toHaveAttribute('data-pinned', /./);  // one image not in the trash, and still a stack: its cards are all here
     await page.keyboard.press('Escape');
     await request.post('/api/images/restore', { data: { all: true } });
-    await side.getByRole('button', { name: 'Trashed' }).click();
+    await side.getByRole('button', { name: /^Trashed/ }).click();
     // trashed images not listed: each one sent to the trash leaves; with one left it is no longer a stack
     await expect(page.locator('[data-trashed]')).toHaveCount(0);
     await stacks.first().click();

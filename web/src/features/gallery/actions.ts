@@ -18,7 +18,7 @@ import { galleryItems, useGalleryPage } from './useGallery';
 import { PASS } from './Stack';
 import { settle } from '../../app/settle';
 import { destroyImages } from '../../app/destroy';
-import { openImage } from '../canvas/actions';
+import { openImage, openJob } from '../canvas/actions';
 import { taskMenu } from '../preview/comfy';
 import { cellBeyond, cellOf, line, neighbour, rect, scrollToCard } from './nav';
 
@@ -166,10 +166,12 @@ export async function rateItems(all: Card[], n: number) {
 export const rate = (n: number) => rateItems(targets(), n);
 
 // ------------------------------------------------ delete
-/** The images are in the trash (the Trash view, or trashed ones shown with the rest): restored or deleted for good. */
-export const inTrash = (its: Card[]) => ui().p.meta === 'trash' || (its.length > 0 && its.every(x => !!x.trashed));
-/** Trashed images are listed with the others (not only present ones): one sent to the trash stays, marked. */
-const trashShown = () => !!ui().p.trashed || ui().p.meta === 'trash';
+/** The gallery shows the trash alone (Trashed on, Kept off). */
+export const trashOnly = (p = ui().p) => p.trashed === '1' && p.kept === '0';
+/** The images are in the trash (the trash alone shown, or trashed ones among the rest): restored or deleted for good. */
+export const inTrash = (its: Card[]) => trashOnly() || (its.length > 0 && its.every(x => !!x.trashed));
+/** Trashed images are listed: one sent to the trash stays, marked. */
+const trashShown = () => ui().p.trashed === '1';
 
 /** Images to the trash; or deleted, not kept there (forGood, and always for images that are in the trash already). */
 export async function deleteImages(all: Card[], forGood = false) {
@@ -191,7 +193,7 @@ export async function deleteImages(all: Card[], forGood = false) {
 
 /** Trashed images back in the gallery (the file to where it was). */
 export async function restoreImages(its: Card[]) {
-  const ids = its.map(x => x.id), only = ui().p.meta === 'trash', was = { picked: session().picked, current: session().current, detail: session().detail };
+  const ids = its.map(x => x.id), only = ui().p.kept === '0', was = { picked: session().picked, current: session().current, detail: session().detail };
   moveOn(only ? nextAfter(ids) : undefined);  // shown with the others: it stays where it is
   try {
     const r = await hopeful(only ? cardsGone(ids) : cardsChanged(ids, { trashed: null }), () => ok(client.POST('/api/images/restore', { body: { ids } })));
@@ -263,7 +265,8 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
     '-');
   if (!look) E.push(...imageEntries(many ? sel : [it]), '-');
   E.push({ label: 'Select all', title: 'Ctrl+A', run: selectAll }, '-',
-    ...(it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),
+    ...(it.making ? [{ label: 'Open in canvas', run: () => openJob(it.making!) }]  // being made: its job, followed as it runs
+      : it.has_meta ? [{ label: 'Open in canvas', run: () => openImage(it.id) }] : []),
     { label: 'Open full size', run: () => window.open(it.file, '_blank', 'noopener') },
     { label: 'Copy file path', run: async () => copy((await ok(client.GET('/api/images/{iid}', { params: { path: { iid: it.id } } }))).full_path, 'Path') },
     '-',

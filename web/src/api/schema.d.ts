@@ -8268,6 +8268,7 @@ export interface operations {
                 starsby?: string;
                 made?: string;
                 meta?: string;
+                kept?: string;
                 queued?: string;
                 trashed?: string;
                 q?: string;
@@ -8512,6 +8513,7 @@ export interface operations {
                 starsby?: string;
                 made?: string;
                 meta?: string;
+                kept?: string;
                 queued?: string;
                 trashed?: string;
                 q?: string;
@@ -8644,6 +8646,7 @@ export interface operations {
                 starsby?: string;
                 made?: string;
                 meta?: string;
+                kept?: string;
                 queued?: string;
                 trashed?: string;
                 q?: string;
@@ -8773,6 +8776,7 @@ export interface operations {
                 starsby?: string;
                 made?: string;
                 meta?: string;
+                kept?: string;
                 queued?: string;
                 trashed?: string;
                 q?: string;
@@ -10358,6 +10362,7 @@ export interface operations {
                 starsby?: string;
                 made?: string;
                 meta?: string;
+                kept?: string;
                 queued?: string;
                 trashed?: string;
                 q?: string;

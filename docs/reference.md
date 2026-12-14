@@ -205,8 +205,8 @@ panel shows the score and how well the image matches its prompt.
 ### Deleting and the trash
 
 **Move to trash** (or the Delete key) moves the files to the trash. Each image keeps its stars, tags and settings
-there. The **trash** view is in the Images filter. A right click on an image there offers **Restore** and
-**Delete**. **Empty trash** deletes everything in the trash.
+there. To see the trash, turn on **Trashed** and turn off **Kept** in the Images filter. A right click on an image
+there offers **Restore** and **Delete**. **Empty trash** deletes everything in the trash.
 
 **Delete** removes the files for good, and it cannot be undone. To delete an image without sending it to the trash
 first, hold a key while you right click, and **Delete** appears under **Move to trash**. Holding Shift while you
@@ -223,14 +223,23 @@ When the last image of a prompt is deleted and no job is queued with it, the pro
 values are deleted with it. When no image or queued job is left in a collection, ComfyShelf offers to delete the
 collection.
 
-**Trashed** in the Images filter shows the images in the trash among the others, greyed out. Restore and Delete
+The Images filter has three switches, and any of them can be on:
+
+| Switch | Shows |
+|---|---|
+| Kept | The images in the library, and the image being generated. On by default. |
+| Queued | The jobs waiting in the queue, as the images they will generate. |
+| Trashed | The images in the trash, greyed out. |
+
+With **Kept** and **Trashed** both on, the trash shows among the other images. Restore and Delete
 work on them there too. An image in the trash is greyed in the side panel as well. Hover over it to see it in
 colour.
 
 ### Queued jobs in the gallery
 
-The image being generated is always in the gallery, with its live preview. When it arrives, the image takes the
-card's place.
+The image being generated is in the gallery while **Kept** is on, with its live preview. When it arrives, the image
+takes the card's place. **Open in canvas** on its card opens its workflow and follows the job as it runs: the node
+at work is outlined, the sampler shows its preview, and each output node shows what it made.
 
 **Queued** in the Images filter also shows the jobs waiting in the queue, as the images they will generate. It is
 off by default. These cards have their settings and their prompt's collection and tags, so the filters apply to

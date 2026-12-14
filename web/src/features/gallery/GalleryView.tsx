@@ -15,7 +15,7 @@ import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, Segmented, SelectionBar, dragGhost, usePhone } from '../../ui';
-import { cardMenu, clickCard, closeDetail, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
+import { cardMenu, clickCard, closeDetail, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, newTask, restoreImages, selectAll, setFilters, trashOnly } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
@@ -97,7 +97,7 @@ function useSlow(on: boolean, ms = 120) {
 export function GalleryView() {
   const g = useGallery();
   useFind('gallery', () => session().set({ filters: true }));  // Ctrl+F on a phone: the filters, where the search is
-  const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => u.p.meta === 'trash');
+  const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => trashOnly(u.p)), none = useUi(u => u.p.kept === '0' && u.p.trashed !== '1' && u.p.queued !== '1');
   const filtered = useUi(u => narrowing(u) > 0);
   const shift = useUi(u => u.shift), setUi = useUi(u => u.set);
   const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);
@@ -137,7 +137,7 @@ export function GalleryView() {
       <div className={s.gal} role={g.items.length ? 'listbox' : undefined} aria-multiselectable={g.items.length ? true : undefined} aria-label="Images" data-gallery data-slow={slow || undefined} inert={pinned} {...cardEvents}>
         {g.items.length ? <Body items={g.items} mode={mode} group={group} x={x} y={y} />
           : !g.loading && <div className={s.empty}>{filtered ? <>No images match these filters<br /><br />
-            <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : trash ? 'The trash is empty.' : 'No images yet. New images appear here as soon as they are generated.'}</div>}
+            <Button onClick={() => setFilters({}, '')}>Clear all filters</Button></> : none ? 'Kept, Queued and Trashed are all off. Turn one on under Images to see its images.' : trash ? 'The trash is empty.' : 'No images yet. New images appear here as soon as they are generated.'}</div>}
       </div>
       {pinned && <Pinned view={view} />}
       <Clean items={g.items} more={g.page + 1 < g.pages} />
