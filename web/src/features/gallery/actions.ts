@@ -18,7 +18,7 @@ import { galleryItems, useGalleryPage } from './useGallery';
 import { PASS } from './Stack';
 import { settle } from '../../app/settle';
 import { destroyImages } from '../../app/destroy';
-import { openImage, openJob } from '../canvas/actions';
+import { openImage, openInpaint, openJob } from '../canvas/actions';
 import { taskMenu } from '../preview/comfy';
 import { cellBeyond, cellOf, line, neighbour, rect, scrollToCard } from './nav';
 
@@ -238,7 +238,8 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
     if (!look) E.push({ label: forAll ? `New task for ${all.length} images...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
       { label: many ? `Enhance ${n} images` : 'Enhance', sub: [
         enhance('face', 'Face...'), enhance('hands', 'Hands...'), enhance('people', 'People...'), enhance('textures', 'Textures...'), enhance('upscale', 'Upscale...'), '-',
-        enhance('all', 'Everything...')] },
+        enhance('all', 'Everything...'),
+        ...(many ? [] : ['-' as const, { label: 'Inpaint...', title: 'Opens in the canvas', run: () => openInpaint(it.id) }])] },
       '-');
     E.push(
       { label: 'Show only', sub: [

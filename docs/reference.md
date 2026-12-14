@@ -510,6 +510,14 @@ real size, after any upscaling, is under **File** in the side panel.
 This applies to images that began as a generation from a prompt. An image that began from another picture, or one
 enhanced before this was added, is described by its own enhancement as before.
 
+**Inpaint** draws part of an image again. Unlike the other enhancements, it queues nothing. It opens the canvas
+with a workflow that loads the image and keeps the image's model, LoRAs, prompt and settings.
+
+1. On the **Image to inpaint** node, click **Mask...** and paint over the part to draw again.
+2. Change the prompt or the denoise if you like. Denoise starts at 0.8. Lower values stay closer to what was
+   there.
+3. Click **Run**. Only the painted part changes. The rest of the image stays exactly as it was.
+
 ### Automatic enhancement
 
 Tools > **Auto enhance** enhances the best new images without being asked. Each new image is judged once it has

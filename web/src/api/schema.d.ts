@@ -498,6 +498,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/canvas/inpaint/{iid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inpaint Workflow
+         * @description The image's inpaint workflow, laid out for the canvas, with the image uploaded to ComfyUI's input folder.
+         */
+        get: operations["inpaint_workflow_api_canvas_inpaint__iid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/canvas/nodes": {
         parameters: {
             query?: never;
@@ -7112,6 +7132,39 @@ export interface operations {
         };
     };
     from_image_api_canvas_image__iid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inpaint_workflow_api_canvas_inpaint__iid__get: {
         parameters: {
             query?: never;
             header?: never;

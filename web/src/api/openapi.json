@@ -12168,6 +12168,48 @@
     "summary": "From Image"
    }
   },
+  "/api/canvas/inpaint/{iid}": {
+   "get": {
+    "description": "The image's inpaint workflow, laid out for the canvas, with the image uploaded to ComfyUI's input folder.",
+    "operationId": "inpaint_workflow_api_canvas_inpaint__iid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Inpaint Workflow Api Canvas Inpaint  Iid  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Inpaint Workflow"
+   }
+  },
   "/api/canvas/nodes": {
    "get": {
     "description": "Every node the engine has, with the widgets ComfyUI's page would make for each (in workflow files' order).",

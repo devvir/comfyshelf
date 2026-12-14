@@ -933,6 +933,16 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             r = c.get(f"/api/canvas/image/{img['id']}")
             assert r.status_code == 200, r.json()
             assert r.json()["nodes"] and r.json()["links"]
+            # Inpaint: the image on a Load Image node (uploaded to the engine), the masked part drawn again with the
+            # image's own model and prompt, the rest kept as it was
+            wf = c.get(f"/api/canvas/inpaint/{img['id']}").json()
+            kinds = [n["type"] for n in wf["nodes"]]
+            for k in ("LoadImage", "SetLatentNoiseMask", "KSampler", "ImageCompositeMasked", "SaveImage", "CLIPTextEncode"):
+                assert k in kinds, (k, kinds)
+            assert "EmptyLatentImage" not in kinds
+            load = next(n for n in wf["nodes"] if n.get("title") == "Image to inpaint")
+            assert load["widgets_values"][0] in fc.uploads
+            assert c.get("/api/canvas/inpaint/999999").status_code == 404
             from tests import samples
             r = c.post("/api/canvas/open", json={"data": samples.graph(ckpt="juggernautXL_ragnarok.safetensors", loras=())})
             wf = r.json()  # a job (the API format) laid out, as a workflow file
@@ -997,7 +1007,9 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     break
                 time.sleep(0.05)
             soon = c.get("/api/images", params={"limit": 5}).json()  # being generated: shown always
-            assert soon["items"][0]["making"] == pid2, soon["items"][0]
+            assert soon["items"][0]["id"] == soon_id
+            # being generated, else just arrived (the scanner can be quicker than this test): the same row either way
+            assert soon["items"][0]["making"] in (pid2, None), soon["items"][0]
             assert soon["items"][0]["stars"] == 4 and soon["items"][0]["collection"] == "canvas/tests" and soon["items"][0]["seed"] == 424242
             assert c.get("/api/images", params={"limit": 5, "coll": "elsewhere"}).json()["total"] == 0  # not in these filters
             # in the queue the job has its collection at once: its prompt's

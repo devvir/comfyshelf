@@ -529,6 +529,20 @@ test('a job opened from its forming card (its menu, or dropped on the canvas) sh
   }
 });
 
+test('Enhance > Inpaint opens the image on the canvas, ready for a mask, with its prompt and model', async ({ page }) => {
+  const card = page.locator('[data-gallery] [data-i]:not([data-making])').first();
+  await card.click({ button: 'right' });
+  await page.getByRole('menu').getByText('Enhance', { exact: true }).hover();
+  await page.getByRole('menuitem', { name: 'Inpaint...' }).click();
+  await expect(page.getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true');
+  const load = nodes(page).filter({ hasText: 'Image to inpaint' });
+  await expect(load).toHaveCount(1);
+  await expect(load.locator('img').first()).toBeVisible();   // the image itself, uploaded to the engine
+  for (const t of ['Set Latent Noise Mask', 'KSampler', 'Image Composite Masked', 'Save Image'])
+    await expect(nodes(page).filter({ hasText: t }).first()).toBeVisible();
+  await expect(nodes(page).filter({ hasText: 'Empty Latent Image' })).toHaveCount(0);
+});
+
 test('Ctrl+Z in a field of a node undoes the typing, as in any field; on the canvas it undoes the last change', async ({ page }) => {
   await page.locator('[data-i]').first().click({ button: 'right' });
   await page.getByRole('menu').getByText('Open in canvas').click();

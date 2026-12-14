@@ -153,6 +153,16 @@ def img2img(g: Graph, p: Parts, img: Out, sampling: dict, add: str) -> Out:
     return g.add("VAEDecode", samples=ks, vae=p.vae)[0]
 
 
+def inpaint(g: Graph, p: Parts, img: Out, mask: Out, sampling: dict) -> Out:
+    """The masked part of the image drawn again from the prompt; the rest kept as it was, pixel for pixel."""
+    pos, neg = conditioning(g, p, "")
+    lat = g.add("VAEEncode", pixels=img, vae=p.vae)
+    noisy = g.add("SetLatentNoiseMask", samples=lat, mask=mask)
+    ks = g.add("KSampler", model=p.model, positive=pos, negative=neg, latent_image=noisy, **sampling)
+    new = g.add("VAEDecode", samples=ks, vae=p.vae)
+    return g.add("ImageCompositeMasked", destination=img, source=new, x=0, y=0, resize_source=False, mask=mask)[0]
+
+
 def save(g: Graph, img: Out, prefix: str) -> Node:
     return g.add("SaveImage", images=img, filename_prefix=prefix)
 

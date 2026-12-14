@@ -3,7 +3,7 @@
 import { K } from '../../api/keys';
 import { ApiError, client, ok } from '../../api/client';
 import { queryClient } from '../../api/queries';
-import { ask, askText, choose, toast, toastError } from '../../ui';
+import { ask, askText, choose, toast, toastError, working } from '../../ui';
 import { ui } from '../../store/ui';
 import { afterRun, empty, type NodeDef, type Workflow } from './doc';
 import { readWorkflowFile } from './png';
@@ -21,7 +21,8 @@ function show(wf: Workflow, name: string | null) {
 export const showWorkflow = (wf: unknown) => show(wf as Workflow, null);
 
 const tryOpen = async (load: () => Promise<unknown>, name: string | null) => {
-  try { show(await load() as Workflow, name); return true; } catch (e) { toastError(e); return false; }
+  const done = working('Opening the workflow');
+  try { const wf = await load() as Workflow; done(); show(wf, name); return true; } catch (e) { done(); toastError(e); return false; }
 };
 
 /** A tab closed. One with unsaved changes asks first, as ComfyUI: save it, close it anyway, or keep it open. */
@@ -45,6 +46,8 @@ export async function close(id: number) {
 export const openNew = () => tryOpen(async () => empty(), null);
 export const openSaved = (path: string) => tryOpen(() => ok(client.GET('/api/canvas/workflow', { params: { query: { path } } })), path);
 export const openImage = (iid: number) => tryOpen(() => ok(client.GET('/api/canvas/image/{iid}', { params: { path: { iid } } })), null);
+/** An image's inpaint workflow (Enhance > Inpaint): the image loaded for a mask, its prompt and model; run from the canvas. */
+export const openInpaint = (iid: number) => tryOpen(() => ok(client.GET('/api/canvas/inpaint/{iid}', { params: { path: { iid } } })), null);
 /** What a gallery card of an image being made carries when dragged: its job's id. */
 export const JOB_DRAG = 'application/x-comfyshelf-job';
 /** A queued, running or finished job's workflow (its layout when the canvas queued it), followed as a run of the

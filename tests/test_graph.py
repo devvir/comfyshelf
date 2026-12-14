@@ -70,3 +70,20 @@ def test_enhance_jobs_check_out(tmp_path):
     for kind in ("face", "textures", "all", ["face", "textures", "upscale"]):
         g = enhance.build(src, kind, "in.png", (832, 1216), {"steps": steps}, {"FaceDetailer": face})
         assert check(g, defs.get) == [], kind
+
+
+def test_an_inpaint_workflow_keeps_the_image_prompt_and_model():
+    """Inpaint: the image's loaders, prompt and sampling; its empty latent gives way to the loaded image, masked."""
+    from app import inpaint
+    from tests import samples
+    src = samples.graph(ckpt="juggernautXL_ragnarok.safetensors", loras=())
+    g = inpaint.graph(src, "shelf-abc.png")
+    by = {n["class_type"]: n for n in g.values()}
+    assert "EmptyLatentImage" not in by and by["LoadImage"]["inputs"]["image"] == "shelf-abc.png"
+    ks = by["KSampler"]["inputs"]
+    old = next(n["inputs"] for n in src.values() if n["class_type"] == "KSampler")
+    assert ks["seed"] == old["seed"] and ks["steps"] == old["steps"] and ks["denoise"] == inpaint.DENOISE
+    assert g[ks["latent_image"][0]]["class_type"] == "SetLatentNoiseMask"
+    assert by["CheckpointLoaderSimple"]["inputs"]["ckpt_name"] == "juggernautXL_ragnarok.safetensors"
+    comp = by["ImageCompositeMasked"]["inputs"]
+    assert comp["mask"] == [comp["destination"][0], 1]  # the painted mask: only that part changes
