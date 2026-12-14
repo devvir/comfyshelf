@@ -33,7 +33,7 @@ def table(c: sqlite3.Connection) -> str:
     now = (id(c), tuple(ids))
     if getattr(_held, "jobs", None) == now:
         return TABLE
-    c.execute(f"CREATE TEMP TABLE IF NOT EXISTS waiting AS SELECT * FROM main.images WHERE 0")
+    c.execute("CREATE TEMP TABLE IF NOT EXISTS waiting AS SELECT * FROM main.images WHERE 0")
     c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_id ON waiting(id)")
     c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_sha ON waiting(sha256)")
     c.execute("CREATE INDEX IF NOT EXISTS temp.waiting_prompt ON waiting(prompt_hash)")
