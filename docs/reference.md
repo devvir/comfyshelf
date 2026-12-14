@@ -38,6 +38,8 @@ briefly.
 **Custom.** A grouped Grid and the Matrix also offer **Custom** in the Sort list, to put rows in any order, for
 example to see two rows next to each other. Each row's name then has a grip: drag it up or down, or focus it and
 use the arrow keys. In the Matrix the columns have grips too, dragged left or right.
+Hold a row near the top or bottom of the gallery, or past it, and the gallery scrolls to reach rows out of view.
+The further past the edge, the faster it scrolls.
 
 - The rows you have placed come first, in your order. Rows you have not placed follow, the newest first. New rows
   therefore appear after the ones you arranged.

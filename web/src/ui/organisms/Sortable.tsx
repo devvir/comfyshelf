@@ -2,7 +2,8 @@
 // shows where the row would go; nothing moves until it is let go. With the handle focused, the arrow keys move the
 // row one place, and Esc or letting go off the list leaves it where it was. Rows are drawn in sort.ids and marked
 // with sort.row(id); the list is told once, with the new order, which shows at once. axis 'x': a row of things put
-// in order left to right (columns): the line is at their side, and Left and Right move one.
+// in order left to right (columns): the line is at their side, and Left and Right move one. Held near the edge of
+// the list's scroll area, or past it, the area scrolls (faster the further out), so rows out of view can be reached.
 // A save that fails (onOrder throws) puts the rows back.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../atoms';
@@ -63,14 +64,31 @@ export function useSortable(given: string[], onOrder: (ids: string[]) => void | 
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     setDrag({ id, over: null, after: false });
-    const move = (m: PointerEvent) => {
-      const row = (document.elementFromPoint(m.clientX, m.clientY) as Element | null)?.closest<HTMLElement>('[data-sort-id]');
-      if (!row) return setDrag({ id, over: null, after: false });  // off the list: letting go there changes nothing
-      row.scrollIntoView({ block: 'nearest', inline: 'nearest' });  // a row half out of view comes in: the list follows the drag
+    const area = scroller(el, axis);
+    let at = { x: e.clientX, y: e.clientY }, frame = 0;
+    const aim = (scrolling: boolean) => {
+      const p = inside(area, axis, at);  // past an edge of the area: the row at that edge
+      const row = (document.elementFromPoint(p.x, p.y) as Element | null)?.closest<HTMLElement>('[data-sort-id]');
+      if (!row) {  // off the list: letting go there changes nothing; past an edge that scrolls, the aim stays
+        if (!scrolling) setDrag({ id, over: null, after: false });
+        return;
+      }
       const r = row.getBoundingClientRect();
-      setDrag({ id, over: row.dataset.sortId!, after: axis === 'x' ? m.clientX > r.left + r.width / 2 : m.clientY > r.top + r.height / 2 });
+      setDrag({ id, over: row.dataset.sortId!, after: axis === 'x' ? p.x > r.left + r.width / 2 : p.y > r.top + r.height / 2 });
     };
+    const tick = () => {  // the area scrolled while the pointer is held at its edge, moving or not
+      const by = speed(area, axis, at);
+      if (by) {
+        const before = axis === 'x' ? area.scrollLeft : area.scrollTop;
+        area.scrollBy(axis === 'x' ? { left: by } : { top: by });
+        if ((axis === 'x' ? area.scrollLeft : area.scrollTop) !== before) aim(true);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    const move = (m: PointerEvent) => { at = { x: m.clientX, y: m.clientY }; aim(speed(area, axis, at) !== 0); };
     const stop = () => {
+      cancelAnimationFrame(frame);
       for (const [k, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end], ['lostpointercapture', end]] as const) el.removeEventListener(k, f as EventListener);
       window.removeEventListener('keydown', esc, true);
       setDrag(null);
@@ -100,6 +118,52 @@ export function useSortable(given: string[], onOrder: (ids: string[]) => void | 
       'data-drop': drag && drag.over === id && drag.id !== id ? (drag.after ? 'after' : 'before') : undefined, className: s.row }),
     handle: (id, label) => ({ label, onPointerDown: e => start(id, e), onKeyDown: e => key(id, e) }),
   };
+}
+
+/** What a drag scrolls: the nearest ancestor that scrolls along the axis, else the page. */
+function scroller(el: HTMLElement, axis: 'x' | 'y'): HTMLElement {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p)[axis === 'x' ? 'overflowX' : 'overflowY'];
+    if ((o === 'auto' || o === 'scroll') && (axis === 'x' ? p.scrollWidth > p.clientWidth : p.scrollHeight > p.clientHeight)) return p;
+  }
+  return (document.scrollingElement as HTMLElement) ?? document.documentElement;
+}
+
+/** The part of the area the rows show in: its box, less the bars stuck at its top and bottom (a toolbar that stays
+ *  while the rest scrolls), so the edges that scroll are where the rows meet them. */
+function bounds(area: HTMLElement) {
+  const page = area === document.scrollingElement || area === document.documentElement;
+  const r = page ? { top: 0, left: 0, bottom: innerHeight, right: innerWidth } : area.getBoundingClientRect();
+  let { top, bottom } = r;
+  for (const c of Array.from((page ? document.body : area).children)) {
+    const st = getComputedStyle(c);
+    if (st.position !== 'sticky' && st.position !== 'fixed' || st.pointerEvents === 'none') continue;
+    const b = c.getBoundingClientRect();
+    if (!b.height || b.height > (r.bottom - r.top) / 2) continue;
+    if (st.top !== 'auto' && b.top <= r.top + 1) top = Math.max(top, b.bottom);
+    else if (st.bottom !== 'auto' && b.bottom >= r.bottom - 1) bottom = Math.min(bottom, b.top);
+  }
+  return { top, bottom, left: r.left, right: r.right };
+}
+
+/** The point, brought back inside the area along the axis. */
+function inside(area: HTMLElement, axis: 'x' | 'y', at: { x: number; y: number }) {
+  const r = bounds(area), [lo, hi] = axis === 'x' ? [r.left + 1, r.right - 2] : [r.top + 1, r.bottom - 2];
+  const v = Math.min(hi, Math.max(lo, axis === 'x' ? at.x : at.y));
+  return axis === 'x' ? { x: v, y: at.y } : { x: at.x, y: v };
+}
+
+/** Pixels to scroll this frame: none away from the edges; within EDGE of one, up to 16; past it, more the further
+ *  out, up to 64. */
+const EDGE = 56;
+function speed(area: HTMLElement, axis: 'x' | 'y', at: { x: number; y: number }): number {
+  const r = bounds(area);
+  const [lo, hi, v] = axis === 'x' ? [r.left, r.right, at.x] : [r.top, r.bottom, at.y];
+  const edge = Math.min(EDGE, (hi - lo) / 4);
+  const pull = v < lo + edge ? -(lo + edge - v) : v > hi - edge ? v - (hi - edge) : 0;
+  if (!pull) return 0;
+  const n = Math.abs(pull), px = n <= edge ? 16 * n / edge : Math.min(64, 16 + (n - edge) / 2);
+  return Math.sign(pull) * Math.max(1, Math.round(px));
 }
 
 /** The grip a row is dragged by. Its label says what it moves ("Move Tags"). */

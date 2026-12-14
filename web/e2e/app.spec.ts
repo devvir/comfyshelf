@@ -1871,6 +1871,41 @@ test('the Matrix sorted Custom: rows and columns dragged into place, kept when a
   await pickSort('Generated');
 });
 
+test('a row dragged past the bottom of the gallery scrolls it, and goes in a row that was out of view', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 520 });
+  await page.getByText('Matrix', { exact: true }).click();
+  const table = page.locator('[data-gallery] table'), view = page.locator('[data-scroll]').first();
+  await expect(table.locator('[data-i]').first()).toBeVisible();
+  const sortBy = page.getByRole('button', { name: 'Sort by' });
+  await sortBy.click(); await menu(page).getByRole('menuitem', { name: 'Custom', exact: true }).first().click();
+  const rowNames = () => table.locator('tbody th').evaluateAll(ths => ths.map(t => (t as HTMLElement).innerText.trim()));
+  const rows0 = await rowNames(), last = table.locator('tbody th').last();
+  expect(await view.evaluate(el => el.scrollHeight > el.clientHeight + 100)).toBe(true);  // the last row out of view
+  await expect(last).not.toBeInViewport();
+  const grip = (await table.locator('tbody th').first().getByRole('button', { name: /^Move / }).boundingBox())!, box = (await view.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, box.y + box.height + 30, { steps: 4 });  // past the bottom, held there
+  await expect.poll(() => view.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1), { timeout: 10_000 }).toBe(true);
+  await page.mouse.move(grip.x + grip.width / 2, box.y + box.height - 40, { steps: 3 });  // on the last row, below its middle
+  await page.mouse.up();
+  await expect.poll(rowNames).toEqual([...rows0.slice(1), rows0[0]]);
+  // and back up: held on the toolbar above the rows, the gallery scrolls up to the first
+  await table.locator('tbody tr').last().evaluate(tr => { const v = tr.closest('[data-scroll]')!; v.scrollTop += tr.getBoundingClientRect().top - v.getBoundingClientRect().top - 220; });
+  expect(await view.evaluate(el => el.scrollTop)).toBeGreaterThan(200);  // the first row's top out of view
+  const handle = last.getByRole('button', { name: /^Move / });
+  await handle.hover();  // once the rows have settled
+  const back = (await handle.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(back.x + back.width / 2, box.y + 40, { steps: 4 });
+  await expect.poll(() => view.evaluate(el => el.scrollTop), { timeout: 10_000 }).toBe(0);
+  const first = (await table.locator('tbody tr').first().boundingBox())!;
+  await page.mouse.move(back.x + back.width / 2, first.y + 20, { steps: 3 });
+  await page.mouse.up();
+  await expect.poll(rowNames).toEqual(rows0);
+  await sortBy.click(); await menu(page).getByRole('menuitem', { name: 'Generated', exact: true }).first().click();
+});
+
 test('the Matrix scrolled sideways: row names stay in view, then fold to a strip with each field, whole on hover', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 700 });
   await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('comfyshelf'))!; const s = JSON.parse(localStorage[k]); Object.assign(s.state, { x: ['prompt', 'model'], y: ['steps'], axes: {}, mode: 'compare', thumb: 300, focus: { gallery: '', compare: '' } }); localStorage[k] = JSON.stringify(s); });
