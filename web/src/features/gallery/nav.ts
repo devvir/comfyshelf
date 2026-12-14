@@ -1,4 +1,5 @@
-// Moving between cards with the arrows, by what is on screen: left/right in reading order, up/down to the
+// Moving between cards with the arrows, by what is on screen (a stack is one cell: the arrows open it and walk
+// through its cards, actions.ts): left/right in reading order, up/down to the
 // nearest card in the row above or below. The compare table is read like text: each row holds lines (the
 // first image of every cell, then the second ones...); left/right read along the lines, row by row; up/down
 // down each column (a cell's images, then the next row's), column by column.
@@ -11,7 +12,7 @@ export const cardEl = (i: number) => document.querySelector<HTMLElement>(`${GALL
 const cellEl = (card: HTMLElement) => card.closest<HTMLElement>('[data-cell]') ?? card;
 const members = (cell: HTMLElement) => cell.dataset.cell ? cell.dataset.cell.split(',').map(Number) : [+cell.dataset.i!];
 
-function inMatrix(cur: HTMLElement, dir: string): number {
+function inMatrix(cur: HTMLElement, dir: string): HTMLElement | null {
   const pos: { card: HTMLElement; r: number; c: number; k: number }[] = [];
   const table = cur.closest('table')!;
   [...table.rows].forEach((tr, r) => [...tr.cells].forEach((td, c) =>
@@ -20,14 +21,14 @@ function inMatrix(cur: HTMLElement, dir: string): number {
   const down = (a: typeof pos[0], b: typeof pos[0]) => a.c - b.c || a.r - b.r || a.k - b.k;
   pos.sort(dir === 'left' || dir === 'right' ? across : down);
   const n = pos.findIndex(p => p.card === cur) + (dir === 'right' || dir === 'down' ? 1 : -1);
-  return +(pos[n] || pos.find(p => p.card === cur)!).card.dataset.i!;
+  return pos[n]?.card ?? null;
 }
 
 /** The card next to card i in a direction (i itself at an edge; the first card when i isn't shown). */
 export function neighbour(i: number, dir: 'left' | 'right' | 'up' | 'down'): number {
   const cards = cardsShown(), cur = cards.find(c => +c.dataset.i! === i);
   if (!cur) return cards.length ? +cards[0].dataset.i! : -1;
-  if (cur.closest('table')) return inMatrix(cur, dir);
+  if (cur.closest('table')) return +(inMatrix(cur, dir) ?? cur).dataset.i!;
   if (dir === 'left' || dir === 'right') {
     const step = dir === 'right' ? 1 : -1, cell = members(cellEl(cur)), at = cell.indexOf(i) + step;
     if (cell[at] != null) return cell[at];  // inside a stack: its next card (it comes to the top)
@@ -36,13 +37,29 @@ export function neighbour(i: number, dir: 'left' | 'right' | 'up' | 'down'): num
     const into = members(cellEl(next));  // entered from the right: at its last card, so going back retraces the way
     return step > 0 ? into[0] : into[into.length - 1];
   }
+  return +(inLine(cards, cur, dir) ?? cur).dataset.i!;
+}
+
+/** The nearest card in the row above or below (null: there is none). */
+function inLine(cards: HTMLElement[], cur: HTMLElement, dir: 'up' | 'down'): HTMLElement | null {
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, isDown = dir === 'down';
   const cand = cards.map(c => ({ c, r: c.getBoundingClientRect() })).filter(({ r }) => isDown ? r.top >= a.bottom - 2 : r.bottom <= a.top + 2);
-  if (!cand.length) return i;
+  if (!cand.length) return null;
   const edge = isDown ? Math.min(...cand.map(x => x.r.top)) : Math.max(...cand.map(x => x.r.bottom));
   const row = cand.filter(({ r }) => isDown ? r.top < edge + a.height / 2 : r.bottom > edge - a.height / 2);
   row.sort((p, q) => Math.abs(p.r.left + p.r.width / 2 - ax) - Math.abs(q.r.left + q.r.width / 2 - ax));
-  return +row[0].c.dataset.i!;
+  return row[0].c;
+}
+
+/** The cell next to the one card i is in, in a direction: its element and its cards (null: there is none that way).
+ * behind: among the gallery's own cells while a stack stands open over it (i: a card of that stack, by its place in
+ * the page). */
+export function cellBeyond(i: number, dir: 'left' | 'right' | 'up' | 'down', behind = false): { cell: HTMLElement; cards: number[] } | null {
+  const cards = behind ? [...document.querySelectorAll<HTMLElement>(`${GALLERY}[inert] [data-i]`)] : cardsShown();
+  const cur = cards.find(c => members(cellEl(c)).includes(i));
+  if (!cur) return null;
+  const next = cur.closest('table') ? inMatrix(cur, dir) : dir === 'left' || dir === 'right' ? cards[cards.indexOf(cur) + (dir === 'right' ? 1 : -1)] ?? null : inLine(cards, cur, dir);
+  return next ? { cell: cellEl(next), cards: members(cellEl(next)) } : null;
 }
 
 /** The cards of the cell card i is in: a cell is picked whole. */

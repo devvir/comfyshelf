@@ -8,18 +8,19 @@ import { compareWith } from '../../store/session';
 import { client, ok } from '../../api/client';
 import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
-import { ask, copy, isTouch, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
+import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { num, shortHash, stars } from '../../lib/format';
 import { known } from '../attributes/api';
 import { imageEntries } from '../attributes/Edit';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
-import { galleryItems } from './useGallery';
+import { galleryItems, useGalleryPage } from './useGallery';
+import { PASS } from './Stack';
 import { settle } from '../../app/settle';
 import { destroyImages } from '../../app/destroy';
 import { openImage } from '../canvas/actions';
 import { taskMenu } from '../preview/comfy';
-import { cellOf, line, neighbour, rect, scrollToCard } from './nav';
+import { cellBeyond, cellOf, line, neighbour, rect, scrollToCard } from './nav';
 
 const indexOf = (id: number | null) => galleryItems().findIndex(x => x.id === id);
 
@@ -50,9 +51,33 @@ export const closeDetail = () => session().set({ detail: null });
 /** What Shift takes between two cards: the rectangle of cells, or everything in reading order (the selection bar's switch). */
 const span = (a: number, b: number) => ui().shift === 'line' ? line(a, b) : rect(a, b);
 
+/** One step of the arrows from cell to cell. A stack on the way opens over the gallery (not held: Stack.tsx), at
+ * its first card or, reached from after it, its last. The arrows then walk through its cards, and past its end they
+ * close it and go on to the next cell. A stack pinned by hand keeps the arrows in. True: the step was taken here
+ * (or there is nowhere to go); false: a step between the cards shown, as walk does it. */
+function step(dir: 'left' | 'right' | 'up' | 'down'): boolean {
+  const s = session(), page = useGalleryPage.getState().items, i = indexOf(s.current);
+  if (i < 0) return false;  // no current card yet: the first one
+  if (s.stack) {
+    if (neighbour(i, dir) !== i) return false;  // inside the open stack
+    if (!s.stack.passing) return true;  // pinned: its end is the end
+  }
+  const to = cellBeyond(page.findIndex(x => x.id === s.current), dir, !!s.stack);
+  if (!to) return true;
+  const forward = dir === 'right' || dir === 'down', many = to.cards.length > 1;
+  const it = page[many && !forward ? to.cards[to.cards.length - 1] : to.cards[0]];
+  if (!it) return true;
+  if (many) to.cell.dispatchEvent(new CustomEvent(PASS));  // the stack opens itself: it knows what it is made of
+  else if (s.stack) s.set({ stack: null });
+  session().set({ current: it.id, anchor: null, picked: new Set() });
+  requestAnimationFrame(() => scrollToCard(indexOf(it.id)));
+  return true;
+}
+
 /** Arrows: the next card; Shift+arrows: grow or shrink the selection from where it started (a rectangle of the
  * grid). The side panel, if open, follows. */
 export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
+  if (!extend && step(dir)) return;
   const s = session(), items = galleryItems(), i = indexOf(s.current), j = neighbour(i, dir);
   if (j < 0 || j === i) return;
   if (extend) {
@@ -62,47 +87,40 @@ export function walk(dir: 'left' | 'right' | 'up' | 'down', extend: boolean) {
   setCurrent(j);
 }
 
-/** A click on card i, like a file manager: it selects that cell alone; Ctrl adds or removes the cell; Shift selects
- * the rectangle of cells from where the selection started to here (Ctrl+Shift: adds it). A cell with several
- * images (a stack) is picked whole. The side panel, if open, follows; opening it is a double click, the card's own
- * button, Enter, or, on a touch screen, the tap itself (there Select mode picks). */
+/** A click on card i opens its side panel. With Ctrl or Shift it selects instead, like a file manager: Ctrl adds or
+ * removes the card's cell; Shift selects the rectangle of cells from where the selection started to here (Ctrl+Shift:
+ * adds it). A cell with several images (a stack) is picked whole. Without those keys, selecting is the card's own
+ * Select button (selectCard), or Select mode on a touch screen. */
 export function clickCard(i: number, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; detail: number }) {
   const s = session(), items = galleryItems(), it = items[i];
   if (!it || e.detail > 1) return;  // the second click of a double click is not a click: the double click is its own thing
-  before = { picked: s.picked, anchor: s.anchor };
   if (s.selecting) e = { ...e, ctrlKey: true, shiftKey: false };  // Select mode (a phone): a tap picks, like Ctrl+click
   const add = e.ctrlKey || e.metaKey, cell = ids(items, cellOf(i));
-  setCurrent(i);
   if (e.shiftKey && s.anchor != null) {
+    setCurrent(i);
     const picked = add ? new Set(s.picked) : new Set<number>();
     ids(items, span(s.anchor, i)).forEach(id => picked.add(id));
     return s.set({ picked });
   }
-  if (add) {
+  if (add || e.shiftKey) {
+    setCurrent(i);
     const picked = new Set(s.picked), had = cell.every(id => picked.has(id));
     cell.forEach(id => had ? picked.delete(id) : picked.add(id));
     return s.set({ anchor: i, picked });
   }
-  if (isTouch()) {  // a tap opens the side panel
-    s.set({ anchor: i, ...(s.picked.size ? { picked: new Set() } : {}) });
-    return openDetail(i);
-  }
-  s.set({ anchor: i, picked: new Set(cell) });
+  s.set({ anchor: i });  // the selection stays as it is: opening an image is not picking it
+  openDetail(i);
 }
+
+/** The card's Select button: its cell added to the selection, or taken out of it. With Shift, the cells from where
+ * the selection started to here are added. */
+export const selectCard = (i: number, e: { shiftKey: boolean }) => clickCard(i, { shiftKey: e.shiftKey, ctrlKey: true, metaKey: false, detail: 1 });
 
 /** A click in the gallery that is on no card: nothing is selected any more. */
 export const clickOutside = () => session().set({ detail: null, anchor: null, ...(session().picked.size ? { picked: new Set() } : {}) });
 
-/** A double click on a card: its side panel. */
-// the selection as it was before the last click: a double click begins with a click, and puts back what that changed
-let before: { picked: Set<number>; anchor: number | null } | null = null;
-
-/** A double click on a card: its side panel. The selection stays as it was before the double click. */
-export function doubleClickCard(i: number) {
-  if (before) session().set(before);
-  before = null;
-  openDetail(i);
-}
+/** A double click on a card: its side panel, as a click (the first click of the two opened it already). */
+export const doubleClickCard = (i: number) => openDetail(i);
 
 /** New task from a card, or from several (it: the one acted on). An image being made is its job: New task from that
  *  job, as from the live preview; picked with images, it is one more of the batch. */

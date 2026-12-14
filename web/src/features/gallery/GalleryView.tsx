@@ -15,7 +15,7 @@ import { useStackZoom } from './Stack';
 import { StackPanel, ZOOM } from './StackPanel';
 import { Toolbar, Pager } from './Toolbar';
 import { Button, Segmented, SelectionBar, dragGhost, usePhone } from '../../ui';
-import { cardMenu, clickCard, clickOutside, deleteImages, doubleClickCard, openDetail, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
+import { cardMenu, clickCard, selectCard, clickOutside, deleteImages, doubleClickCard, inTrash, newTask, restoreImages, selectAll, setFilters } from './actions';
 import { galleryItems, useGallery, useGalleryItems, useGalleryPage } from './useGallery';
 import { Clean } from './Clean';
 import { onPinch } from '../../lib/pinch';
@@ -35,11 +35,11 @@ window.addEventListener('keydown', e => { if (e.key === 'Tab') tabbedAt = perfor
 const cardEvents = {
   onClick: (e: React.MouseEvent) => {
     const i = cardIndex(e), on = e.target as Element;
-    if (i >= 0 && on.closest('[data-details]')) openDetail(i);  // the card's own button
+    if (i >= 0 && on.closest('[data-select]')) selectCard(i, e);  // the card's own button
     else if (i >= 0) clickCard(i, e);
     else if (!on.closest('button, a, input')) clickOutside();
   },
-  onDoubleClick: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0 && !(e.target as Element).closest('[data-details]')) doubleClickCard(i); },
+  onDoubleClick: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0 && !(e.target as Element).closest('[data-select]')) doubleClickCard(i); },
   onContextMenu: (e: React.MouseEvent) => { const i = cardIndex(e); if (i >= 0) { e.preventDefault(); cardMenu(i, e.clientX, e.clientY, heldForMore(e)); } },  // a finger held on it too (lib/press.ts)
   onDragStart: (e: React.DragEvent) => {  // a card dragged out (onto ComfyUI: its workflow) carries the full image, named as on disk
     const it = galleryItems()[cardIndex(e)]; if (!it) return;
@@ -80,7 +80,7 @@ function Pinned({ view }: { view: React.RefObject<HTMLDivElement | null> }) {
   const draw = (it: CardT, tag?: string) => <Card key={it.id} it={it} i={cards.indexOf(it)} current={it.id === current} picked={picked.has(it.id)} tag={tag} />;
   return <>
     <div className={s.backdrop} style={{ left: box.left, top: box.top, width: box.width, height: box.height }} onClick={unpin} />
-    <StackPanel st={st} z={z} zoom={zoom} pinned draw={draw} onPin={unpin} data-gallery className={s.pinned}
+    <StackPanel st={st} z={z} zoom={zoom} pinned held={!pin!.passing} draw={draw} onPin={pin!.passing ? () => useSession.getState().set({ stack: { ...pin!, passing: false } }) : unpin} data-gallery className={s.pinned}
       style={{ left: box.left + 16, top: box.top + 16, maxWidth: box.width - 32, maxHeight: box.height - 32 }} {...cardEvents} />
   </>;
 }

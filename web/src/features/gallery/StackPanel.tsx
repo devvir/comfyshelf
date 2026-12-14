@@ -14,8 +14,8 @@ import s from './StackPanel.module.css';
 
 export const ZOOM = { min: 120, max: 520, step: 20 };
 
-export function StackPanel({ st, z, zoom, pinned, draw, onPin, style, ...rest }: {
-  st: StackT; z: string[]; zoom: number; pinned: boolean; draw: (it: CardT, tag?: string) => React.ReactNode; onPin: () => void;
+export function StackPanel({ st, z, zoom, pinned, held = pinned, draw, onPin, style, ...rest }: {
+  st: StackT; z: string[]; zoom: number; pinned: boolean; held?: boolean; draw: (it: CardT, tag?: string) => React.ReactNode; onPin: () => void;
 } & React.ComponentPropsWithoutRef<'div'>) {
   const setZoom = (d: number) => useSession.getState().set({ stackZoom: Math.max(ZOOM.min, Math.min(ZOOM.max, zoom + d)) });
   const by = exact(z);  // a stack's cards differ by their own prompts, also where similar ones share a row
@@ -31,8 +31,9 @@ export function StackPanel({ st, z, zoom, pinned, draw, onPin, style, ...rest }:
       <span className={s.gap} />
       <IconButton icon="minus" label="Smaller" keys="Ctrl+wheel" size="sm" disabled={zoom <= ZOOM.min} onClick={() => setZoom(-ZOOM.step)} />
       <IconButton icon="plus" label="Larger" keys="Ctrl+wheel" size="sm" disabled={zoom >= ZOOM.max} onClick={() => setZoom(ZOOM.step)} />
-      <IconButton icon={pinned ? 'pinned' : 'pin'} label={pinned ? 'Unpin' : 'Pin'} keys={pinned ? 'Esc' : undefined}
-        size="sm" className={s.pin} data-on={pinned || undefined} onClick={onPin} />
+      {/* held: it stays open until it is closed. Open over the gallery but not held: the arrows walk on out of it */}
+      <IconButton icon={held ? 'pinned' : 'pin'} label={held ? 'Unpin' : 'Pin'} keys={held ? 'Esc' : undefined}
+        size="sm" className={s.pin} data-on={held || undefined} onClick={onPin} />
     </div>
     <div ref={body} className={s.body}
       onPointerDown={e => {  // dragging the space between cards pans

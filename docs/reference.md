@@ -105,10 +105,16 @@ picked, the gallery shows images with any of them; the top bar offers Any or All
 
 ### Selecting and the image menu
 
-Images select like files. A click selects one image. Ctrl+click adds or removes one. Shift+click selects the
-rectangle of the grid between the first image and the one clicked: its rows and its columns, not everything in
-between. A click on a stack opens it, to select among its images; Ctrl+click or Shift+click selects the stack whole. The
-arrow keys go through every image of a stack before they move on. A click between the images, or Esc, clears the selection. The bar that appears with a selection has
+A click on an image opens its side panel. To select an image, move the pointer over it and click **Select**, which
+appears over its caption. Click it again to take the image out of the selection.
+
+Ctrl+click also adds or removes an image. Shift+click selects the rectangle of the grid between the first image and
+the one clicked: its rows and its columns, not everything in between.
+
+A click on a stack opens it, to select among its images. **Select**, Ctrl+click or Shift+click on a stack selects
+the stack whole. A click between the images, or Esc, clears the selection.
+
+The bar that appears with a selection has
 **Multi-select: Block or Rows**. Rows makes Shift+click select everything from the first image to the one clicked, in
 reading order. Attributes, Collection and Delete are on the right click. A right click opens the image menu:
 
@@ -129,11 +135,14 @@ that differ only in those fields become one stack, with the first image on top.
 - Click the stack to pin the grid open. The grid then works like the gallery, limited to the stack's images. It has
   its own zoom. The pin in its header, Esc or a click outside closes it. New images of the stack appear in the open grid as
   they are generated, including the image in progress.
+- The arrow keys walk through a stack on their way. Reaching a stack opens its grid, each press moves to the next
+  image, and moving past the last image closes the grid and goes on to the next card. A grid you pinned yourself
+  keeps the arrows inside until you close it. The pin in the header pins a grid that the arrows opened.
 - **Layer** shows one value at a time in every stack, such as each CFG in turn.
 
 ### The side panel
 
-A double click on an image, **Details** (shown over its caption while the pointer is on it) or Enter opens the side panel, over the right side of the page. It shows the image and what is known about it.
+A click on an image, or Enter, opens the side panel, over the right side of the page. It shows the image and what is known about it.
 
 The image zooms with the wheel or a pinch and pans with a drag. Its top right corner has the −, + and Reset
 buttons, **Full screen** (the image over the whole screen, with the same zoom and pan) and **Open in a new tab**

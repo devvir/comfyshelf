@@ -40,7 +40,7 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
   // the caption: each value the user shows on cards (Settings > Attributes), in the caption's own places
   const shown = useOnCards(), on = (id: string) => (',' + shown + ',').includes(',' + id + ','), strength = on('lora_strength');
   const loras = on('lora') || strength ? it.loras.map(l => `${l.alias || l.name}${strength && l.strength != null ? ' ' + num(l.strength) : ''}`).join('+') : '';
-  const head = [on('model') && (it.model_alias || it.model), loras].filter(Boolean).join(' | ');
+  const head = on('model') && (it.model_alias || it.model) || '';  // (the LoRAs have a line of their own: beside the model they were cut off)
   const line = [on('steps') && `S=${num(it.steps)}`, on('seed') && `Z=${num(it.seed)}`, on('cfg') && `CFG=${num(it.cfg)}`, on('dims') && sizeMade(it)].filter(Boolean).join(' ');
   const how = [on('sampler') && it.sampler, on('scheduler') && it.scheduler].filter(Boolean).join(' | ');
   const extra = onCards().filter(a => it.attrs?.[a.id]).map(a => `${a.label}: ${textOf(a, it.attrs![a.id].value)}`).join(' · ');
@@ -57,10 +57,11 @@ export const Card = memo(function Card({ it, i, current, picked, tag }: { it: Ca
       <div className={s.cap}>
         {it.has_meta ? <>
           {(on('prompt') || head) && <div className={s.p}>{on('prompt') && <PromptTag it={it} />}{on('prompt') && head ? ' · ' : ''}{head}</div>}
+          {loras && <div className={s.p} title={loras} data-loras>{loras}</div>}
           {line}{line && how ? <br /> : null}{how}
         </> : <><div className="bad">{it.parse_error || 'no metadata'}</div>{it.path}</>}
         {extra && <div className={s.attrs}>{extra}</div>}
-        <button type="button" className={s.details} title="Open in the side panel (Enter)" tabIndex={-1} data-details><Icon name="details" size={18} /> Details</button>
+        <button type="button" className={s.select} title={picked ? 'Remove from selection' : 'Add to selection'} tabIndex={-1} data-select><Icon name="select" size={18} /> {picked ? 'Selected' : 'Select'}</button>
       </div>
     </div>
   );

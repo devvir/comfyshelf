@@ -45,10 +45,11 @@
 .making { position: absolute; top: 6px; right: 6px; padding: 1px 8px; border-radius: 999px; font: 600 11px system-ui, sans-serif;
   background: rgba(14, 16, 20, .85); color: var(--cs-acc2); border: 1px solid var(--cs-acc2); pointer-events: none; }
 
-/* opens the side panel: over the card's own details while the pointer is on the card (they are the short form of
-   what the panel shows). A touch screen opens the panel with a tap. */
-.details { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer;
+/* selects the card: over the card's own details while the pointer is on the card. A click anywhere else on the
+   card opens its side panel. A touch screen has Select mode instead. */
+.select { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer;
   font: 600 13px system-ui, sans-serif; color: #fff; background: rgba(10, 12, 16, .86); opacity: 0; transition: opacity .12s; }
-.card:hover .details, .details:focus-visible { opacity: 1; }
-.details:hover { color: var(--cs-acc2); background: rgba(10, 12, 16, .94); }
-@media (hover: none) { .details { display: none; } }
+.card:hover .select, .select:focus-visible { opacity: 1; }
+.select:hover { color: var(--cs-acc2); background: rgba(10, 12, 16, .94); }
+.card { cursor: pointer; }
+@media (hover: none) { .select { display: none; } }
