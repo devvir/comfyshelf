@@ -289,7 +289,8 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
         echo "    environment: { PORT: \"$all_port\" }"
         cards_devices "$hw" "$cards"
         echo "  api:"
-        echo "    environment: { ENGINE_URLS: \"$urls\", ENGINE_ALL_URL: \"http://127.0.0.1:$all_port\" }"
+        names=$(printf '%s\n' "$cards" | awk 'NF {printf "%s%s", (n++ ? "," : ""), $1}')   # which card each engine has: the app lets go of what it kept by engine when these change
+        echo "    environment: { ENGINE_URLS: \"$urls\", ENGINE_ALL_URL: \"http://127.0.0.1:$all_port\", ENGINE_CARDS: \"$names\" }"
       fi
     fi
   } > compose.hardware.yml.new   # whole or not at all: a question left unanswered leaves the file as it was

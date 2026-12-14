@@ -1167,3 +1167,52 @@ def test_an_image_made_on_every_card_is_described_as_one_card_makes_it():
     both = speed.split(g, 2)
     assert both is not None and len(both) == len(g) + 1 and speed.unsplit(both) == g
     assert workflow.signature(speed.unsplit(both)) == workflow.signature(g) and speed.unsplit(g) is g
+
+
+def test_jobs_too_big_for_every_card_fail_without_setting_the_cards_aside(two):
+    """Twenty seeds of a workflow too big for any card: each job fails, and the cards stay in use. Jobs of different
+    models failing one after the other still count against the card."""
+    c, fcs, all_ = two
+    eng = all_.all[0]
+    for _ in range(10):
+        eng.ran_short("big.safetensors", "out of memory", alone=False)
+    assert not eng.aside
+    for m in ("a", "b", "c"):
+        eng.ran_short(m, "out of memory", alone=False)
+    assert eng.aside
+
+
+def test_a_job_kept_for_a_stopped_or_missing_card_is_taken_by_another(two):
+    c, fcs, all_ = two
+    for fc in fcs:
+        fc.run_seconds = 30
+    kept = jobqueue.add(c, graph(1))
+    gone = jobqueue.add(c, graph(2))
+    jobqueue.pin(c, [kept], "gpu1")
+    c.execute("UPDATE queue SET pin = 'gpu7' WHERE id = ?", (gone,))  # a card the machine no longer has
+    c.commit()
+    engines.set_stopped(c, "gpu1", True)
+    jobqueue.set_paused(c, False)
+    jobqueue.tick(c, all_)
+    assert on(c, kept) == "gpu0"  # its card is stopped: the free card takes it
+    one = engines.Engines([all_.all[0]])
+    c.execute("UPDATE queue SET state = 'cancelled' WHERE id = ?", (kept,))
+    c.commit()
+    fcs[0].run_seconds = 0.1
+    wait_until = time.time() + 5
+    while on(c, gone) is None and time.time() < wait_until:
+        jobqueue.tick(c, one)
+        time.sleep(0.05)
+    assert on(c, gone) == "gpu0"
+
+
+def test_choosing_other_cards_lets_go_of_what_was_kept_by_card(two):
+    c, fcs, all_ = two
+    engines.renumbered(c, "card1,card2")
+    a = jobqueue.add(c, graph(1))
+    jobqueue.pin(c, [a], "gpu1")
+    engines.set_stopped(c, "gpu0", True)
+    engines.renumbered(c, "card1,card2")  # the same cards: nothing changes
+    assert c.execute("SELECT pin FROM queue WHERE id = ?", (a,)).fetchone()[0] == "gpu1" and engines.stopped(c) == {"gpu0"}
+    engines.renumbered(c, "card2")  # gpu0 is another card now
+    assert c.execute("SELECT pin FROM queue WHERE id = ?", (a,)).fetchone()[0] is None and engines.stopped(c) == set()

@@ -103,7 +103,7 @@ def test_two_intel_arc_cards_get_an_engine_each_that_sees_only_its_card(project)
     assert made["engine-all"][:5] == ["extends: { file: docker-compose.yml, service: engine }", "container_name: comfyshelf-engine-all", "profiles: [speed]",
                                       'environment: { PORT: "8291" }',  # (8290 is HADM's)
                                       "devices: [/dev/dri/renderD128:/dev/dri/renderD128, /dev/dri/card0:/dev/dri/card0, /dev/dri/renderD129:/dev/dri/renderD129, /dev/dri/card1:/dev/dri/card1]"]
-    assert made["api"] == ['environment: { ENGINE_URLS: "http://127.0.0.1:8288,http://127.0.0.1:8289", ENGINE_ALL_URL: "http://127.0.0.1:8291" }']
+    assert made["api"] == ['environment: { ENGINE_URLS: "http://127.0.0.1:8288,http://127.0.0.1:8289", ENGINE_ALL_URL: "http://127.0.0.1:8291", ENGINE_CARDS: "card0,card1" }']
     assert "Card 1 (card0): has an engine." in said and "Card 2 (card1): has an engine." in said and "./shelf cards 1 2" in said
 
     def cards(*args):

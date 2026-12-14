@@ -32,6 +32,7 @@ SILENT_SECONDS = 30.0  # an engine not answering for this long lets go of a job 
 
 # a job's error that says the engine could not do it (another engine might): the card's memory, the device itself
 _ITS_OWN = re.compile(r"out of memory|\boom\b|alloc|device lost|device-side|UR_RESULT|level.zero|cuda error|hip error", re.I)
+_MEMORY = re.compile(r"out of memory|\boom\b|alloc", re.I)  # of those: the card's memory was short
 
 
 @dataclass
@@ -49,6 +50,7 @@ class Engine:
     free: int | None = None       # bytes free on its card now
     total: int | None = None      # the card's memory
     peak: int | None = None       # the most the job it last ran took
+    short: str | None = None      # the models of the last job that ran out of memory on it (no card had more room)
 
     @property
     def aside(self) -> bool:
@@ -64,7 +66,15 @@ class Engine:
 
     def fine(self) -> None:
         """A job ended well on it."""
-        self.failed, self.why = 0, ""
+        self.failed, self.why, self.short = 0, "", None
+
+    def ran_short(self, models: str, why: str, alone: bool) -> None:
+        """A job ran out of memory here, and no card has more room. That is the job's failure when the job before it
+        failed the same way with the same models (twenty seeds of a workflow too big for any card must not set the
+        cards aside), and the engine's when jobs of different models fail one after the other."""
+        if models != self.short:
+            self.fault(why, alone)
+        self.short = models
 
     def fault(self, why: str, alone: bool) -> None:
         """A failure of its own. alone: it is the machine's only engine, which is never set aside."""
@@ -81,6 +91,24 @@ EVERY = "Every card"      # that engine's name, as people see it
 def shared_url() -> str | None:
     """The address of the engine that sees every card (./shelf writes ENGINE_ALL_URL on a machine with several)."""
     return os.environ.get("ENGINE_ALL_URL", "").strip() or None
+
+
+KNOWN = "engines_known"  # the setting: the cards the engines had when the app last started
+
+
+def renumbered(c, cards: str) -> None:
+    """An engine's id is its place in the list (gpu0, gpu1...). When root chooses other cards, an id names another card,
+    or none: the stopped cards, the jobs root kept for a card (Run on) and the jobs held for one are let go, so no job
+    waits for a card that is gone. cards: what tells the cards apart (./shelf's ENGINE_CARDS, else the addresses)."""
+    from . import db
+    was = db.get_setting(c, KNOWN)
+    if was == cards:
+        return
+    if was is not None:
+        db.set_setting(c, STOPPED, "")
+        c.execute("UPDATE queue SET pin = NULL, engine = NULL WHERE state = 'waiting'")
+    db.set_setting(c, KNOWN, cards)
+    c.commit()
 
 
 STOPPED = "engines_stopped"  # the setting: the engines root stopped (their ids), so the queue leaves them alone
@@ -152,6 +180,11 @@ def look(eng: Engine, fresh: bool = False) -> None:
     eng.room = eng.free + held if eng.free is not None else None
     if not loaded:
         eng.models = frozenset()
+
+
+def short_of_memory(error: str | None) -> bool:
+    """Does a failed job's error say the card's memory was short?"""
+    return bool(error and _MEMORY.search(error))
 
 
 def its_own(error: str | None) -> bool:

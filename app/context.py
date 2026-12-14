@@ -1,6 +1,7 @@
 """Process-wide objects shared by the routes: settings, the database, the engines (each ComfyUI's client and its monitor)."""
 from __future__ import annotations
 
+import os
 import uuid
 
 from . import comfy, config, db, prefs, reindex
@@ -39,6 +40,8 @@ def _engines() -> engines_.Engines:
     if every:  # the engine that sees every card (speed.py): there, though it runs only while Speed is on
         client = comfy.Client(every, client_id=cid, models_dir=models)
         shared = engines_.Engine(engines_.SHARED, client, engines_.EVERY, Monitor(every, cid, lost=client.restarting))
+    if len(out) > 1 or db.get_setting(db.connect(), engines_.KNOWN) is not None:
+        engines_.renumbered(db.connect(), os.environ.get("ENGINE_CARDS", "").strip() or ",".join(e.client.url for e in out))
     return engines_.Engines(out, shared)
 
 

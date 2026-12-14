@@ -546,17 +546,22 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
                     eng.fine()
                     _learn(c, eng, run["id"])
                 elif ended[0] == JOB.FAILED and engines.its_own(ended[1]):
-                    eng.fault(ended[1] or "", alone)
                     eng.models = frozenset()  # what it held is gone with the failure, or in doubt
                     if settle_only:  # on every card: tried once on one card instead (speed.py)
+                        eng.fault(ended[1] or "", alone)
                         from . import speed
                         speed.failed(ended[1])
                         speed.free(eng)
                         c.execute(f"UPDATE queue SET state = '{JOB.WAITING}', position=?, engine=NULL, why=NULL, started_at=NULL WHERE id=?", (_top(c), run["id"]))
                         c.commit()
                         return
-                    if _again(c, run, eng, all_):  # given to a card with more room, once
+                    if _again(c, run, eng, all_):  # given to a card with more room, once: this card was short of it
+                        eng.fault(ended[1] or "", alone)
                         return
+                    if engines.short_of_memory(ended[1]):  # no card has more room: the job's, unless jobs of other models fail too
+                        eng.ran_short(_key(_models(c, run["id"])), ended[1] or "", alone)
+                    else:
+                        eng.fault(ended[1] or "", alone)
                 _finish(c, run["id"], *ended)
                 c.commit()
                 if settle_only:  # the cards are their own engines' again
@@ -581,12 +586,15 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             return
         policy = _policy()
         rows = c.execute(f"SELECT id, engine, pin, skips FROM queue WHERE state = '{JOB.WAITING}' ORDER BY position, created_at LIMIT ?", (policy.window,)).fetchall()
+        # a job kept or held for a card that is stopped or not one of the machine's any more is any card's
+        usable = {e.id for e in all_} - (set() if alone else engines.stopped(c))
+        ok = lambda v: v if v in usable else None  # noqa: E731
         if alone:  # one engine: the line's order, as ever
-            line = [dispatch.Job(r["id"], r["engine"], pin=r["pin"]) for r in rows]
+            line = [dispatch.Job(r["id"], ok(r["engine"]), pin=ok(r["pin"])) for r in rows]
             took = dispatch.pick(line, eng.id, policy=policy)
         else:
             where = eng.client.models_dir
-            line = [dispatch.Job(r["id"], r["engine"], _models(c, r["id"]), r["pin"], r["skips"], _need(c, r["id"], where)) for r in rows]
+            line = [dispatch.Job(r["id"], ok(r["engine"]), _models(c, r["id"]), ok(r["pin"]), r["skips"], _need(c, r["id"], where)) for r in rows]
             at_work = {all_.of(r).id for r in running_jobs(c)}
             others = {e.id: dispatch.Card(_holds(c, e), e.room, e.id in at_work) for e in all_ if e is not eng}
             sizes = {m: _size(where, m) or 0 for j in line for m in j.models}
