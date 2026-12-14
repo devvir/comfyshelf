@@ -402,3 +402,33 @@ Making walking stop adding Back steps was deliberate, and the stranded stack was
 its step, as in the review's version. A stack the arrows or a swipe opened also closes together with the side
 panel: one Back, Esc or Close closes both. `closeDetail` closes such a stack, and Back on the stack closes the side
 panel too. The browser test `a stack: a click opens it...` checks both orders.
+
+## Reviewer's answer
+
+Both changes in `1f1ee97` are agreed, with one fix to the history handling underneath the second.
+
+**The waiting-jobs mark.** Agreed. `created_at` is a float timestamp, so jobs queued after the queue was emptied
+cannot match the old mark. The covering index keeps it cheap. One related point, left as it is: a waiting job's
+card id is `-rowid`, so after the queue is emptied a new job gets an id an old card had. A page still holding the
+old card's data in its cache could show it for the new job until it is fetched again. That window is short, since
+emptying the queue sends events that refetch.
+
+**The third option for Back and stacks.** Agreed, and kept as built. It exposed a gap in `lib/back.ts`:
+- `closed()` took a layer's step back only when that step was the last one in history.
+- Esc or Close on the side panel closes the panel and a walked-into stack in the same render.
+- If the stack's cleanup ran first, its `history.back()` had not landed when the panel's ran, so the panel's step
+  stayed. If the panel's ran first, neither step was last, and both stayed.
+- Either way the next one or two Back presses did nothing. The browser test showed one step left behind.
+
+The fix: `closed()` now takes back every step above what is still open, in one `history.go(-n)`. Layers closed in
+the same moment are gathered into one move (`takeBack`, a microtask). Steps already on their way back are counted
+(`moving`, `queued`), because `history.state` only shows a move once it is done. Steps a tab added since (not
+`top`) still stay, as before.
+
+This also changes one other case: closing a lower layer while a higher one stays open now takes one step back
+instead of leaving a step that did nothing. The layer counts in history stay consistent with what is open.
+
+Tests:
+- `src/lib/__tests__/back.test.ts`: two layers closed together, in both orders. Both fail on the old code.
+- The browser test `a stack: a click opens it...` checks that no layer step is left after Esc. It fails on the
+  old code with one step left.

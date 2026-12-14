@@ -1260,6 +1260,8 @@ test('a stack: a click opens it, Select or Ctrl+click picks it whole; the arrows
   await page.keyboard.press('Escape');
   await expect(details).toHaveCount(0);
   await expect(ours).toHaveCount(0);
+  // both their steps are out of the history: the next Back is not spent on nothing
+  await expect.poll(() => page.evaluate(() => (history.state?.top ? history.state.layers : 0) as number)).toBe(0);
 });
 
 test('tags: Enter or Tab makes the typed word a tag and keeps the field; with nothing typed they act as usual', async ({ page }) => {

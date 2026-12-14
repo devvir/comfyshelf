@@ -33,4 +33,30 @@ describe('Back', () => {
     await settle();
     expect([a.backs, b.backs]).toEqual([0, 1]);
   });
+
+  it('two layers closed together from the page take both their steps back: the next Back is not lost', async () => {
+    history.pushState({ tab: 'before' }, '');  // a page before: where the next Back must go
+    const panel = layer(), stack = layer();
+    await panel.show(true);
+    await stack.show(true);
+    expect((history.state as { layers?: number }).layers).toBe(2);
+    await act(async () => { await panel.show(false); await stack.show(false); });  // Esc on the side panel: the stack it opened closes with it
+    await settle();
+    expect((history.state as { layers?: number; tab?: string }).layers ?? 0).toBe(0);  // no step of theirs is left
+    expect((history.state as { tab?: string }).tab).toBe('before');
+    await act(async () => { await stack.show(false); await panel.show(false); });  // (and in the other order: nothing open, nothing moves)
+    await settle();
+    expect((history.state as { layers?: number }).layers ?? 0).toBe(0);
+  });
+
+  it('the same, in the other order', async () => {
+    history.pushState({ tab: 'before 2' }, '');
+    const panel = layer(), stack = layer();
+    await panel.show(true);
+    await stack.show(true);
+    await act(async () => { await stack.show(false); await panel.show(false); });
+    await settle();
+    expect((history.state as { layers?: number }).layers ?? 0).toBe(0);
+    expect((history.state as { tab?: string }).tab).toBe('before 2');
+  });
 });
