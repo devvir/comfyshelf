@@ -45,8 +45,11 @@ def _lora_values(attr, c, extra):
 
 
 def _prompt_key(attr, f, desc):
-    """A prompt sorts by its text (the positive prompt), in natural order. Its name is the collection's to sort by."""
-    return sorting.text("substr(images.positive, 1, 200)")  # enough to tell prompts apart, and quick to compare
+    """A prompt sorts by its text (the positive prompt), in natural order. Its name is the collection's to sort by.
+    The first 200 characters are compared (quick to compare); prompts that share them (one long preamble, then each
+    its own scene) then sort by their hash, so each prompt's images stay together. char(1) sorts before any letter:
+    a prompt that ends sooner still comes first."""
+    return f"{sorting.text('substr(images.positive, 1, 200)')} || char(1) || coalesce(images.prompt_hash, '')"
 
 
 def _strength_where(attr, f):

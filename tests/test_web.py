@@ -2411,6 +2411,23 @@ def test_rows_sorted_by_one_of_their_fields_stay_together():
                 assert [rows[i][1] for i in at] == [8, 10], rows  # fewer steps first
         finally:
             c.put("/api/prefs", json={"key": "gallery.prompts.similar", "value": None})
+        # prompts that share their first 200 characters (a long preamble, then each its own scene), made in turns:
+        # sorted by prompt, each one's images and rows still together
+        pre = "indoors, standing by a tall window in soft morning light, " * 4
+        turns = [(pre + "reading a book", 8, 33000), (pre + "drinking tea", 8, 33001), (pre + "reading a book", 10, 33002),
+                 (pre + "drinking tea", 10, 33003), (pre + "reading a book", 8, 33004)]
+        for i, (s, steps, seed) in enumerate(turns):
+            write_png(TMP / "images" / "pre" / f"p{i}.png", graph(seed=seed, scene=s, steps=steps))
+        c.post("/api/jobs/scan"); _wait(c)
+        seeds = [t[2] for t in turns]
+        for desc in (True, False):
+            grid = c.get("/api/images", params={"sort": "prompt", "desc": desc, "meta": "with", "seed": seeds, "limit": 50}).json()["items"]
+            hashes = [i["prompt_hash"] for i in grid]
+            assert len(hashes) == 5 and len(list(dict.fromkeys(hashes))) == 2 and hashes == sorted(hashes, key=hashes.index), hashes
+            items = c.get("/api/images", params={"rows": "prompt,steps", "min_rows": 1000, "min_images": 1, "meta": "with",
+                                                 "sort": "prompt", "desc": desc, "seed": seeds}).json()["items"]
+            rows = list(dict.fromkeys((i["prompt_hash"], i["steps"]) for i in items))
+            assert [r[0] for r in rows] == sorted((r[0] for r in rows), key=[r[0] for r in rows].index) and [r[1] for r in rows][:2] == [8, 10], rows
 
 
 def test_an_engine_that_went_away_is_asked_again_when_it_is_back():
