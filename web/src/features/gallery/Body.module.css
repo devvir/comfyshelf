@@ -8,7 +8,10 @@
   background: var(--mantine-color-body); font: 600 12px var(--cs-mono); color: var(--cs-acc);
 }
 .matrix td { vertical-align: top; padding: 0; }
-.matrix th.r { position: sticky; left: -16px; vertical-align: top; padding-top: 16px; min-width: 180px; max-width: 240px; white-space: normal; overflow-wrap: anywhere; }
+.matrix th.r { position: sticky; left: -16px; vertical-align: top; padding-top: 16px; min-width: 180px; white-space: nowrap; }  /* each part of its name on a line: as wide as the longest */
+.rname { display: flex; gap: 4px; align-items: flex-start; }
+.lines { display: inline-flex; flex-direction: column; gap: 1px; }
+.matrix[data-phone] .lines > span, .group .lines > span { white-space: normal; overflow-wrap: anywhere; }
 /* one row per value: a line, and every other row a shade lighter, so each starts clearly */
 .matrix tbody tr > * { border-top: 1px solid #232832; }
 .matrix tbody tr:nth-child(odd) > td, .matrix tbody tr:nth-child(odd) > th.r { background: #12161c; }

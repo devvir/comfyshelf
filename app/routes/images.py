@@ -1,6 +1,8 @@
 """The image list, one image's details, its files, deleting, and the prompt navigator."""
 from __future__ import annotations
 
+import hashlib
+
 import json
 from pathlib import Path
 
@@ -31,18 +33,29 @@ def own_ids(c, ids: list[int]) -> list[int]:
 
 @router.get("/api/images", response_model=S.ImagesPage)
 def images(f: ImageFilter = Depends(image_filter), sort: str = "made", desc: bool | None = None, limit: int = 200, offset: int = 0,
-           rows: str = "", page: int = 0, min_rows: int = 10, min_images: int = 200):
+           rows: str = "", page: int = 0, min_rows: int = 10, min_images: int = 200, custom: str = ""):
     """A page of the gallery, sorted by an attribute (sort: its key; desc: falling, the default). A job that is running is
     among them, as the image it is making (app/placeholders.py). The jobs that wait are read only when the filter asks
     for them (queued: app/waiting.py); they then count in pages as images do, but not in total (the images).
     rows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole
-    rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used."""
+    rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.
+    sort "custom": the rows in the order the user dragged them to (custom: their row_id, comma-separated, as the cards
+    give them), then every other row, the newest first. Within a row, and without rows, the newest first."""
+    order = [x for x in custom.split(",") if x] if sort == "custom" else None
+    if sort == "custom":
+        sort, desc = "made", True
     if rows:
-        return _in_rows(f, sort, desc, [k for k in rows.split(",") if k][:3], max(0, page), max(1, min_rows), max(1, min_images))
+        return _in_rows(f, sort, desc, [k for k in rows.split(",") if k][:3], max(0, page), max(1, min_rows), max(1, min_images), order)
     return _in_images(f, sort, desc, limit, offset)
 
 
-def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_rows: int, min_images: int) -> dict:
+def row_id(key) -> str:
+    """A row's short name, for the page to keep a custom order of rows by (a row's key can be long)."""
+    return hashlib.sha1(str(key).encode()).hexdigest()[:8]
+
+
+def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_rows: int, min_images: int,
+             custom: list[str] | None = None) -> dict:
     from ..attributes import rows as rows_mod
     if desc is None:
         desc = sort != "old"
@@ -66,6 +79,10 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
         fresh = [(k, 0) for k in jobs_in if k not in known]
         top = order[0][0] == "made_at" and order[0][1]
         ranked = [(k, n + jobs_in.get(k, 0)) for k, n in ((fresh + ranked) if top else (ranked + fresh))]
+    if custom is not None:  # the rows the user placed, in their order; the rest after them, as ranked
+        at_ = {r: i for i, r in enumerate(custom)}
+        placed = sorted((x for x in ranked if row_id(x[0]) in at_), key=lambda x: at_[row_id(x[0])])
+        ranked = placed + [x for x in ranked if row_id(x[0]) not in at_]
     cuts = rows_mod.pages(ranked, min_rows, min_images)
     page = min(page, len(cuts) - 1)
     keys = [k for k, _ in ranked[cuts[page][0]:cuts[page][1]]]
@@ -92,7 +109,7 @@ def _in_rows(f, sort: str, desc: bool | None, fields: list[str], page: int, min_
         for r in jobs:
             by_row.setdefault(r["rk_"], ([], []))[1].append(r)
         found = [r for k in keys if k in by_row for r in waiting.among(*by_row[k], order)]  # within a row, the gallery's order
-    out = [(at[r["rk_"]], card(r) | {"row": at[r["rk_"]]}) for r in found]
+    out = [(at[r["rk_"]], card(r) | {"row": at[r["rk_"]], "row_id": row_id(r["rk_"])}) for r in found]
     out.sort(key=lambda x: x[0])  # by row; within one, as the query gave them (the gallery's order)
     return {"total": total, "items": [x[1] for x in out], "pages": len(cuts), "page": page}
 

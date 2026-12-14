@@ -1270,6 +1270,8 @@ export interface paths {
          *     for them (queued: app/waiting.py); they then count in pages as images do, but not in total (the images).
          *     rows: the fields of the gallery's rows (a group, the Matrix's rows), comma-separated. With them a page is whole
          *     rows in the gallery's order (app/attributes/rows.py), page its number; limit and offset are not used.
+         *     sort "custom": the rows in the order the user dragged them to (custom: their row_id, comma-separated, as the cards
+         *     give them), then every other row, the newest first. Within a row, and without rows, the newest first.
          */
         get: operations["images_api_images_get"];
         put?: never;
@@ -3177,6 +3179,8 @@ export interface components {
             prompt_hash: string | null;
             /** Row */
             row?: number | null;
+            /** Row Id */
+            row_id?: string | null;
             /** Sampler */
             sampler: string | null;
             /** Scheduler */
@@ -4410,6 +4414,8 @@ export interface components {
             prompt_hash: string | null;
             /** Row */
             row?: number | null;
+            /** Row Id */
+            row_id?: string | null;
             /** Sampler */
             sampler: string | null;
             /** Scheduler */
@@ -8464,6 +8470,7 @@ export interface operations {
                 page?: number;
                 min_rows?: number;
                 min_images?: number;
+                custom?: string;
                 prompt?: string[];
                 model?: string[];
                 lora?: string[];

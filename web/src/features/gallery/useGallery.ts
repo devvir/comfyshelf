@@ -9,6 +9,8 @@ import { session, useSession } from '../../store/session';
 import { inPin, type Pin } from '../../lib/stack';
 
 export const pageSize = (mode: string) => mode === 'compare' ? 1000 : 200;
+export const CUSTOM = 'custom';  // the sort the user arranges by dragging (rows and columns)
+export const MAX_PLACED = 1200;  // rows kept in a custom order: what an address can carry
 /** The page shown, and its images (for the keys, menus and the side panel). */
 export const useGalleryPage = create<{ page: number; pages: number; items: Card[]; nav: NavPrompt[]; total: number }>(() => ({ page: 0, pages: 1, items: [], nav: [], total: 0 }));
 /** The cards the keys, clicks and menus act on: the page's, or the pinned stack's while one is pinned (StackPanel). */
@@ -47,10 +49,12 @@ export function useGallery() {
   // in rows (grouped, or the Matrix's rows) a page is whole rows, in the gallery's order (the server ranks them)
   const rows = (cmp ? u.x : u.group ? [u.group] : []).join(',');
   const minRows = usePref<number>('gallery.pages.min_rows') ?? 10, minImages = usePref<number>('gallery.pages.min_images') ?? 200;
+  // the Custom sort: the rows as arranged here, named to the server (it pages them in that order)
+  const custom = rows && list.sort === CUSTOM ? (u.rowOrder[rows] ?? []).slice(0, MAX_PLACED).join(',') : '';
   const params = useMemo(() => rows
-    ? { ...list, rows, page, min_rows: minRows, min_images: minImages }
+    ? { ...list, rows, page, min_rows: minRows, min_images: minImages, ...(custom ? { custom } : {}) }
     : { ...list, limit: size, offset: page * size },
-  [list, size, page, rows, minRows, minImages]);
+  [list, size, page, rows, minRows, minImages, custom]);
   const images = useImages(params, valid);
 
   // something else listed (filters, focus, order): the first page, nothing selected. Similar opened over the gallery

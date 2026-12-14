@@ -1760,3 +1760,39 @@ test('Tools > Models: root can delete a model file, after being told what goes',
   answer();
   await expect(del).not.toHaveAttribute('data-loading', 'true');
 });
+
+test('the Matrix sorted Custom: rows and columns dragged into place, kept when another sort is picked and Custom again', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await page.getByText('Matrix', { exact: true }).click();
+  const table = page.locator('[data-gallery] table');
+  await expect(table.locator('[data-i]').first()).toBeVisible();
+  const sortBy = page.getByRole('button', { name: 'Sort by' });
+  const pickSort = async (name: string) => { await sortBy.click(); await menu(page).getByRole('menuitem', { name, exact: true }).first().click(); await expect(sortBy).toHaveText(name); };
+  const rowNames = () => table.locator('tbody th').evaluateAll(ths => ths.map(t => (t as HTMLElement).innerText.trim()));
+  const colNames = () => table.locator('thead th').evaluateAll(ths => ths.slice(1).map(t => (t as HTMLElement).innerText.trim()));
+  await pickSort('Custom');
+  await expect(page.getByRole('button', { name: /^Sort direction/ })).toBeDisabled();  // an order of its own: no direction
+  const rows0 = await rowNames(), cols0 = await colNames();
+  expect(rows0.length).toBeGreaterThan(1);
+  // a row's name: each part on a line of its own, never wrapped
+  await expect(table.locator('tbody th').first()).toHaveCSS('white-space', 'nowrap');
+  // the first row one place down, with its handle and the keys (a drag does the same)
+  await table.locator('tbody th').first().getByRole('button', { name: /^Move / }).focus();
+  await page.keyboard.press('ArrowDown');
+  const rows1 = [rows0[1], rows0[0], ...rows0.slice(2)];
+  await expect.poll(rowNames).toEqual(rows1);
+  if (cols0.length > 1) {
+    await table.locator('thead th').nth(1).getByRole('button', { name: /^Move / }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(colNames).toEqual([cols0[1], cols0[0], ...cols0.slice(2)]);
+  }
+  // another sort, then Custom again: as it was left
+  await pickSort('Generated');
+  await expect(table.locator('tbody th').first().getByRole('button', { name: /^Move / })).toHaveCount(0);
+  await pickSort('Custom');
+  await expect.poll(rowNames).toEqual(rows1);
+  if (cols0.length > 1) await expect.poll(colNames).toEqual([cols0[1], cols0[0], ...cols0.slice(2)]);
+  await page.reload();  // kept on this device
+  await expect.poll(rowNames).toEqual(rows1);
+  await pickSort('Generated');
+});

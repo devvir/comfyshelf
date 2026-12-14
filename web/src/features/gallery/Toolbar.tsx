@@ -12,7 +12,7 @@ import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
 import { Button, Dropdown, GhostButton, Icon, IconButton, OrderedPicker, Pager as PagerUi, Segmented, Slider, SortControl, Tip, ToolbarField, copy, showMenuAt, usePhone } from '../../ui';
 import { useSession } from '../../store/session';
-import { useGalleryPage } from './useGallery';
+import { useGalleryPage, CUSTOM } from './useGallery';
 import { setFilters } from './actions';
 import { SelectMode } from '../shell/SelectMode';
 import s from './Toolbar.module.css';
@@ -130,15 +130,17 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
   const like = useSimilar();
   const order = like ? { sort: like.sort, desc: like.desc } : { sort, desc }, setSort = like ? setOrder : set;
   const likeness = like ? [{ value: BY_LIKENESS, label: 'Similarity' }] : [];
-  const sorts = [...likeness, ...sortable.map(a => ({ value: a.key, label: a.label }))];
+  // in rows (Matrix, or grouped): Custom, the order the user drags the rows (and the Matrix's columns) into
+  const custom = !like && (mode === 'compare' || !!group) ? [{ value: CUSTOM, label: 'Custom' }] : [];
+  const sorts = [...likeness, ...custom, ...sortable.map(a => ({ value: a.key, label: a.label }))];
   const sortNow = sorts.some(o => o.value === order.sort) ? order.sort : 'made';
   useEffect(() => { if (sorts.length && sortNow !== order.sort) setSort({ sort: sortNow }); }, [sorts.length, sortNow, order.sort, setSort]);  // a criterion no longer offered: the list is sorted by what the control says
   const sortMenu = (under: Element) => {
     const pick = (a: typeof sortable[number]) => ({ label: a.label, on: a.key === sortNow, run: () => setSort({ sort: a.key }) });
     const headings = [...new Set(sortable.map(a => a.show.sort_group).filter((g): g is string => !!g))];
-    showMenuAt(under, [...likeness.map(o => ({ label: o.label, on: o.value === sortNow, run: () => setSort({ sort: o.value, desc: true }) })), ...sortable.filter(a => !a.show.sort_group).map(pick), ...headings.map(h => ({ label: h, sub: sortable.filter(a => a.show.sort_group === h).map(pick) }))]);
+    showMenuAt(under, [...[...likeness, ...custom].map(o => ({ label: o.label, on: o.value === sortNow, run: () => setSort({ sort: o.value, desc: true }) })), ...sortable.filter(a => !a.show.sort_group).map(pick), ...headings.map(h => ({ label: h, sub: sortable.filter(a => a.show.sort_group === h).map(pick) }))]);
   };
-  const sortBy = <SortControl width={phone ? 96 : 120} value={sortNow} options={sorts} desc={order.desc} onPick={sortMenu}
+  const sortBy = <SortControl width={phone ? 96 : 120} value={sortNow} options={sorts} desc={order.desc} onPick={sortMenu} directionless={sortNow === CUSTOM}
     onChange={v => setSort({ sort: v })} onDirection={d => setSort({ desc: d })} />;
   const modeSeg = <Segmented size={phone ? 'xs' : 'sm'} value={mode} onChange={v => focusOn({ mode: v })} data={[['gallery', 'Grid'], ['compare', 'Matrix']]} />;
   const axes = mode === 'compare'

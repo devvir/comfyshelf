@@ -2639,3 +2639,17 @@ def test_a_cookie_that_is_no_session_does_not_skip_the_checks_on_root_without_a_
         assert c.get("/api/users", headers={"x-real-ip": "192.168.1.50"}).status_code == 401
         assert c.get("/api/users", headers={"host": "attacker.example:8865"}).status_code == 403
         assert c.get("/api/users").status_code == 200  # this machine, its own address: as without the cookie
+
+
+def test_rows_in_a_custom_order():
+    """Custom: the rows named first, in that order, then the others, the newest first. Each card says its row's id."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        get = lambda **kw: c.get("/api/images", params={"meta": "with", "rows": "prompt", "min_rows": 1000, "min_images": 1, **kw}).json()  # noqa: E731
+        base = get(sort="custom")
+        ids = list(dict.fromkeys(x["row_id"] for x in base["items"]))
+        assert len(ids) >= 2 and all(x["row_id"] for x in base["items"])
+        assert ids == list(dict.fromkeys(x["row_id"] for x in get(sort="made")["items"]))  # nothing placed: the newest first
+        want = [ids[-1]]
+        again = list(dict.fromkeys(x["row_id"] for x in get(sort="custom", custom=",".join(want + ["ffffffff"]))["items"]))
+        assert again[:1] == want and again[1:] == [i for i in ids if i not in want]  # an id no row has changes nothing

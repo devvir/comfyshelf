@@ -35,6 +35,19 @@ Columns keep the order of their values. An image still being generated counts as
 the top as soon as the job starts. Rows that change places slide to their new place, and the one that rose glows
 briefly.
 
+**Custom.** A grouped Grid and the Matrix also offer **Custom** in the Sort list, to put rows in any order, for
+example to see two rows next to each other. Each row's name then has a grip: drag it up or down, or focus it and
+use the arrow keys. In the Matrix the columns have grips too, dragged left or right.
+
+- The rows you have placed come first, in your order. Rows you have not placed follow, the newest first. New rows
+  therefore appear after the ones you arranged.
+- Inside a row, the images show the newest first.
+- The order is kept on this device, separately for each choice of row fields and column fields. Picking another
+  sort and then Custom again brings it back.
+- Custom keeps up to 1,200 rows in order.
+
+**Row names.** Each part of a row's name is on a line of its own: the prompt, the model, and each LoRA.
+
 A page holds whole rows, never part of one. Rows are added until the page has at least 10 rows and at least 200
 images. Both numbers are your own settings, under Settings > Gallery > Pages.
 

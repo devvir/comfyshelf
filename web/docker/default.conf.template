@@ -5,6 +5,8 @@ server {
 
     # text is sent compressed: the page's own files, and the API's lists (a few thousand prompts or cards are
     # megabytes otherwise, which a phone away from home waits for). The event stream is left as it is.
+    large_client_header_buffers 4 32k;  # a gallery in a custom order names its rows in the address (up to 1,200)
+
     gzip on;
     gzip_proxied any;
     gzip_min_length 1024;

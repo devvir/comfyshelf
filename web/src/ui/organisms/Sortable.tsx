@@ -1,7 +1,8 @@
 // A list put in order by dragging: each row has a handle (SortHandle). Drag it with the mouse or a finger and a line
 // shows where the row would go; nothing moves until it is let go. With the handle focused, the arrow keys move the
 // row one place, and Esc or letting go off the list leaves it where it was. Rows are drawn in sort.ids and marked
-// with sort.row(id); the list is told once, with the new order, which shows at once.
+// with sort.row(id); the list is told once, with the new order, which shows at once. axis 'x': a row of things put
+// in order left to right (columns): the line is at their side, and Left and Right move one.
 // A save that fails (onOrder throws) puts the rows back.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../atoms';
@@ -17,7 +18,7 @@ export interface Sorting {
 }
 export interface SortHandleProps { label: string; onPointerDown: (e: React.PointerEvent) => void; onKeyDown: (e: React.KeyboardEvent) => void }
 
-export function useSortable(given: string[], onOrder: (ids: string[]) => void | Promise<void>): Sorting {
+export function useSortable(given: string[], onOrder: (ids: string[]) => void | Promise<void>, axis: 'x' | 'y' = 'y'): Sorting {
   const [drag, setDrag] = useState<{ id: string; over: string | null; after: boolean } | null>(null);
   // the order as just changed here: shown at once, while it is being saved and until the list given moves on
   const [mine, setMine] = useState<{ ids: string[]; from: string | null } | null>(null);  // from null: still saving
@@ -65,9 +66,9 @@ export function useSortable(given: string[], onOrder: (ids: string[]) => void | 
     const move = (m: PointerEvent) => {
       const row = (document.elementFromPoint(m.clientX, m.clientY) as Element | null)?.closest<HTMLElement>('[data-sort-id]');
       if (!row) return setDrag({ id, over: null, after: false });  // off the list: letting go there changes nothing
-      row.scrollIntoView({ block: 'nearest' });  // a row half out of view comes in: the list follows the drag
+      row.scrollIntoView({ block: 'nearest', inline: 'nearest' });  // a row half out of view comes in: the list follows the drag
       const r = row.getBoundingClientRect();
-      setDrag({ id, over: row.dataset.sortId!, after: m.clientY > r.top + r.height / 2 });
+      setDrag({ id, over: row.dataset.sortId!, after: axis === 'x' ? m.clientX > r.left + r.width / 2 : m.clientY > r.top + r.height / 2 });
     };
     const stop = () => {
       for (const [k, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end], ['lostpointercapture', end]] as const) el.removeEventListener(k, f as EventListener);
@@ -84,7 +85,8 @@ export function useSortable(given: string[], onOrder: (ids: string[]) => void | 
     window.addEventListener('keydown', esc, true);
   };
   const key = (id: string, e: React.KeyboardEvent) => {
-    const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0, at = ids.indexOf(id), to = at + by;
+    const [less, more] = axis === 'x' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+    const by = e.key === less ? -1 : e.key === more ? 1 : 0, at = ids.indexOf(id), to = at + by;
     if (!by || to < 0 || to >= ids.length) return;
     e.preventDefault();
     const next = [...ids];
@@ -94,7 +96,7 @@ export function useSortable(given: string[], onOrder: (ids: string[]) => void | 
   };
   return {
     ids,
-    row: id => ({ 'data-sort-id': id, 'data-sorting': drag?.id === id || undefined,
+    row: id => ({ 'data-sort-id': id, 'data-sorting': drag?.id === id || undefined, 'data-axis': axis,
       'data-drop': drag && drag.over === id && drag.id !== id ? (drag.after ? 'after' : 'before') : undefined, className: s.row }),
     handle: (id, label) => ({ label, onPointerDown: e => start(id, e), onKeyDown: e => key(id, e) }),
   };

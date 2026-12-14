@@ -27,6 +27,7 @@ class Card(Out):
     """An image as the gallery lists it."""
     trashed: float | None = None  # when it was deleted (in the trash)
     row: int | None = None        # in rows: its row's place on the page, from 0
+    row_id: str | None = None     # in rows: its row's short name (a custom order of rows is kept by it)
     attrs: dict[str, AttrValue] = {}  # the values of attributes people give (app/attributes), by attribute id
     id: int
     v: str

@@ -1,15 +1,16 @@
 // The gallery's images: a grid, groups by a field, or the compare table (X values as rows, Y as columns). With Z
-// fields picked, variations of one picture stack into one card (Stack.tsx).
+// fields picked, variations of one picture stack into one card (Stack.tsx). Sorted Custom, the rows (and the
+// table's columns) are put in order by dragging their names; the order is kept on this device, per arrangement.
 import { Fragment, memo, useMemo, useRef } from 'react';
 import type { Card as CardT } from '../../api/types';
-import { axisLabel, bucket, cellKey, distinct, valueOf } from '../../lib/compare';
+import { axisLabel, bucket, cellKey, distinct, fieldValue, valueOf } from '../../lib/compare';
 import { layersOf, stacks } from '../../lib/stack';
 import { useSession } from '../../store/session';
-import { useUi } from '../../store/ui';
-import { useFlip, usePhone } from '../../ui';
+import { ui, useUi } from '../../store/ui';
+import { SortHandle, useFlip, usePhone, useSortable } from '../../ui';
 import { Card } from './Card';
 import { Stack } from './Stack';
-import { useGalleryPage } from './useGallery';
+import { CUSTOM, MAX_PLACED, useGalleryPage } from './useGallery';
 import s from './Body.module.css';
 
 type Index = Map<CardT, number>;
@@ -42,6 +43,28 @@ function Grid({ items, index, within }: { items: CardT[]; index: Index; within?:
   return <div className={s.grid} data-stacks={stacked || undefined}><Cards items={items} index={index} within={within} /></div>;
 }
 
+/** A row's name: each field on a line of its own, and each LoRA too. There is room across, beside a row of images,
+ * and none to waste on wrapping. */
+function RowName({ it, a }: { it: CardT; a: string | string[] }) {
+  const lines = (Array.isArray(a) ? a : [a]).flatMap(f => (f === 'lora' || f === 'lora_strength') && it.loras.length ? fieldValue(it, f).split(' + ') : [fieldValue(it, f)]);
+  return <span className={s.lines}>{lines.map((l, i) => <span key={i}>{l}</span>)}</span>;
+}
+
+const sorted = (u: { sort: string; like: unknown }) => u.sort === CUSTOM && !u.like;
+
+/** The rows' order dragged by hand (Custom): what is kept is every row placed so far, in order. This page holds a
+ * run of the rows as the server ranked them, so the new order replaces that run, and rows placed on other pages
+ * stay before or after it. */
+function useRowOrder(key: string, rowIds: string[]) {
+  return useSortable(rowIds, ids => {
+    const s = ui(), list = s.rowOrder[key] ?? [], here = new Set(rowIds);
+    const first = list.findIndex(id => here.has(id));
+    const before = (first < 0 ? list : list.slice(0, first)).filter(id => !here.has(id));
+    const after = first < 0 ? [] : list.slice(first).filter(id => !here.has(id));
+    s.set({ rowOrder: { ...s.rowOrder, [key]: [...before, ...ids, ...after].slice(0, MAX_PLACED) } });
+  });
+}
+
 /** The rows' values: in the server's order when it ranked them (each card says its row), else by value. */
 const rowsOf = (items: CardT[], a: string | string[]) => items.length && items[0].row != null ? [...new Set(items.map(i => valueOf(i, a)))] : distinct(items, a);
 
@@ -49,14 +72,32 @@ function Groups({ items, a, index }: { items: CardT[]; a: string | string[]; ind
   const by = bucket(items, i => valueOf(i, a)), within = useMemo(() => [a], [a]);
   const box = useRef<HTMLDivElement>(null);
   useFlip(box);  // a group that changes place (a new image puts it first) slides there
-  return <div ref={box}>{rowsOf(items, a).map(v => <section key={v} data-flip={v}>
-    <div className={s.group} data-group={v}>{axisLabel(a)} {v} <small>{by.get(v)!.length}</small></div>
+  const vs = rowsOf(items, a), idOf = (v: string) => by.get(v)![0].row_id ?? v;
+  const custom = useUi(sorted) && vs.every(v => by.get(v)![0].row_id);
+  const order = useRowOrder([a].flat().join(','), vs.map(idOf));
+  const at = new Map(order.ids.map((id, i) => [id, i]));
+  const shown = custom ? [...vs].sort((p, q) => (at.get(idOf(p)) ?? 0) - (at.get(idOf(q)) ?? 0)) : vs;
+  return <div ref={box}>{shown.map(v => <section key={v} data-flip={v} {...(custom ? order.row(idOf(v)) : {})}>
+    <div className={s.group} data-group={v}>{custom && <SortHandle {...order.handle(idOf(v), `Move ${v}`)} />}{axisLabel(a)} <RowName it={by.get(v)![0]} a={a} /> <small>{by.get(v)!.length}</small></div>
     <Grid items={by.get(v)!} index={index} within={within} />
   </section>)}</div>;
 }
 
 function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string[]; index: Index }) {
-  const R = rowsOf(items, x), C = distinct(items, y), by = bucket(items, i => cellKey(i, x, y));
+  const R0 = rowsOf(items, x), C0 = distinct(items, y), by = bucket(items, i => cellKey(i, x, y));
+  const first = useMemo(() => { const m = new Map<string, CardT>(); for (const it of items) { const v = valueOf(it, x); if (!m.has(v)) m.set(v, it); } return m; }, [items, x]);
+  const idOf = (r: string) => first.get(r)?.row_id ?? r;
+  const custom = useUi(sorted) && R0.every(r => first.get(r)?.row_id);
+  const rowOrder = useRowOrder(x.join(','), R0.map(idOf));
+  // the columns: all of them are on the page, so their order is the page's own (kept by their values)
+  const ckey = y.join(','), kept = useUi(u => u.colOrder[ckey]);
+  const C1 = custom && kept ? [...C0].sort((p, q) => (kept.indexOf(p) + 1 || 1e9) - (kept.indexOf(q) + 1 || 1e9)) : C0;
+  const colOrder = useSortable(C1, ids => { const s = ui(), list = s.colOrder[ckey] ?? []; s.set({ colOrder: { ...s.colOrder, [ckey]: [...ids, ...list.filter(v => !ids.includes(v))] } }); }, 'x');
+  const at = new Map(rowOrder.ids.map((id, i) => [id, i]));
+  const R = custom ? [...R0].sort((p, q) => (at.get(idOf(p)) ?? 0) - (at.get(idOf(q)) ?? 0)) : R0;
+  const C = custom ? colOrder.ids : C0;
+  const rowProps = (r: string, cls?: string) => { const p = custom ? rowOrder.row(idOf(r)) : {}; return { ...p, className: [cls, p.className as string | undefined].filter(Boolean).join(' ') || undefined }; };
+  const grip = (r: string) => custom ? <SortHandle {...rowOrder.handle(idOf(r), `Move ${r}`)} /> : null;
   const except = useMemo(() => [...x, ...y], [x, y]), within = useMemo(() => [x, y], [x, y]);
   const phone = usePhone();  // no room for a column of row names: each row's name on a line above it
   const box = useRef<HTMLTableElement>(null);
@@ -64,10 +105,11 @@ function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string
   const cells = (r: string) => C.map(c =>
     <td key={c}><div className={s.cell}><Cards items={by.get(r + '\u0000' + c) || EMPTY} index={index} except={except} within={within} /></div></td>);
   return <table ref={box} className={s.matrix} data-phone={phone || undefined}>
-    <thead><tr>{!phone && <th>{axisLabel(x)} \ {axisLabel(y)}</th>}{C.map(c => <th key={c}>{c}</th>)}</tr></thead>
+    <thead><tr>{!phone && <th>{axisLabel(x)} \ {axisLabel(y)}</th>}{C.map(c => <th key={c} {...(custom ? colOrder.row(c) : {})}>
+      {custom && <SortHandle {...colOrder.handle(c, `Move ${c}`)} />}{c}</th>)}</tr></thead>
     <tbody>{R.map(r => phone
-      ? <Fragment key={r}><tr className={s.named} data-flip={r + '\u0000name'}><th colSpan={C.length}><span>{r}</span></th></tr><tr data-flip={r}>{cells(r)}</tr></Fragment>
-      : <tr key={r} data-flip={r}><th className={s.r}>{r}</th>{cells(r)}</tr>)}</tbody>
+      ? <Fragment key={r}><tr {...rowProps(r, s.named)} data-flip={r + '\u0000name'}><th colSpan={C.length}><span>{grip(r)}<RowName it={first.get(r)!} a={x} /></span></th></tr><tr {...rowProps(r)} data-flip={r}>{cells(r)}</tr></Fragment>
+      : <tr key={r} {...rowProps(r)} data-flip={r}><th className={s.r}><div className={s.rname}>{grip(r)}<RowName it={first.get(r)!} a={x} /></div></th>{cells(r)}</tr>)}</tbody>
   </table>;
 }
 
