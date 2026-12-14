@@ -959,3 +959,36 @@ def test_the_worker_wakes_for_a_new_job_and_the_caller_does_not_wait():
             time.sleep(0.01)
     finally:
         loop.stop()
+
+
+def test_cancel_and_stop_from_a_request_do_not_wait_for_the_engine(env, monkeypatch):
+    """The queue's own part is done when the request answers (the queue paused, the waiting jobs gone); an engine
+    that takes its time to answer is told beside it."""
+    c, fc, client = env
+    fc.run_seconds = 5
+    a, b = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    jobqueue.set_paused(c, False, client)
+    started(fc, a)
+    real = client.interrupt
+
+    def slow(pid):
+        time.sleep(1.0)
+        return real(pid)
+    monkeypatch.setattr(client, "interrupt", slow)
+    t0 = time.time()
+    out = jobqueue.stop_soon(c, client)
+    assert time.time() - t0 < 0.3 and out == {"stopped": a, "requeued": a, "all": [a]} and jobqueue.paused(c)
+    t0 = time.time()
+    while jobqueue.running(c):
+        assert time.time() - t0 < 10, "the engine was not told"
+        time.sleep(0.05)
+    assert jobqueue.waiting_ids(c) == [a, b]  # back first in line, once the engine let go
+    jobqueue.set_paused(c, False, client)
+    started(fc, a)
+    t0 = time.time()
+    assert jobqueue.cancel(c, client, [a, b], wait=False) == {"cancelled": 2} and time.time() - t0 < 0.3
+    assert jobqueue.waiting_ids(c) == []  # the waiting one is gone at once
+    t0 = time.time()
+    while a not in fc.interrupted:
+        assert time.time() - t0 < 5, "the running job's engine was not told"
+        time.sleep(0.05)

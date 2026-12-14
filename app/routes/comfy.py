@@ -267,7 +267,9 @@ def comfy_status(job: str = ""):
 def comfy_interrupt(body: TaskIn):
     if not users.sees_job(db.connect(), body.prompt_id):
         raise HTTPException(403, "That job belongs to another space.")
-    return _errors(lambda: (context.comfy_client.interrupt(body.prompt_id), {"ok": True})[1])
+    # the job's own engine is told, beside this request (jobqueue.cancel): nothing here waits for an engine
+    jobqueue.cancel(db.connect(), context.comfy_client, [body.prompt_id], wait=False)
+    return {"ok": True}
 
 
 @router.get("/api/comfy/preview")

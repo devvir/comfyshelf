@@ -2329,7 +2329,8 @@ export interface paths {
         get?: never;
         /**
          * Paused
-         * @description Pause (after the running job) or resume the queue.
+         * @description Pause (after the running job) or resume the queue. Resumed, the queue's worker is woken: the request itself
+         *     asks no engine anything.
          */
         put: operations["paused_api_queue_paused_put"];
         post?: never;
@@ -2370,7 +2371,8 @@ export interface paths {
         put?: never;
         /**
          * Stop
-         * @description Pause now: the running job stops and goes back to the top of the queue.
+         * @description Pause now: the running jobs stop and go back to the top of the queue. The queue is paused when this answers;
+         *     the engines are told beside it, and the jobs are back in line once they have let go.
          */
         post: operations["stop_api_queue_stop_post"];
         delete?: never;

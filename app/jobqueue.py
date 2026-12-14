@@ -465,6 +465,19 @@ def _nobody() -> None:
 wake: Callable[[], None] = _nobody
 
 
+def tell(what: Callable[[], object]) -> None:
+    """Something an engine has to be told (stop this job), told beside the request that asked: the request has done
+    its own part (the queue's), and does not wait for an engine that may take seconds to answer. A failure is
+    logged; the queue's worker sees how things stand at its next round either way."""
+    def run():
+        try:
+            db.owned(what)()
+        except Exception:  # noqa: BLE001
+            import logging
+            logging.getLogger(__name__).exception("telling the engine")
+    threading.Thread(target=run, daemon=True, name="tell-engine").start()
+
+
 def queued(c) -> None:
     """Jobs were just added: the gallery has their images-to-be now (the queue's own work, no engine in it), and
     the worker is asked to hand jobs over. Called by what queues, after its writes are saved."""
@@ -659,10 +672,11 @@ def pin(c, ids: list[str], engine: str | None) -> dict:
     return {"pinned": n}
 
 
-def cancel(c, client, ids: list[str]) -> dict:
+def cancel(c, client, ids: list[str], wait: bool = True) -> dict:
     """Take waiting jobs out of the line; interrupt the running ones among them, each on its engine. The engine's
     history then ends such a job, as cancelled or, when it finished first, as done: its end is written once, when it
-    has ended. client: the engines, or one engine's client."""
+    has ended. client: the engines, or one engine's client. wait False (a request): the engines are told beside the
+    caller, which has the queue's part done and returns."""
     all_ = engines.some(client)
     with _lock:
         wanted = list(dict.fromkeys(ids))
@@ -671,9 +685,25 @@ def cancel(c, client, ids: list[str]) -> dict:
         gone = _cancel_waiting(c, [p for p in wanted if p not in at_work])
         from . import placeholders
         placeholders.sync(c)  # their images-to-be leave the gallery now, not at the next tick
-    for r in runs:  # the engines are asked with the queue free for others
-        all_.of(r).client.interrupt(r["id"])
+    def interrupt():  # the engines are asked with the queue free for others
+        for r in runs:
+            all_.of(r).client.interrupt(r["id"])
+    if runs and not wait:
+        tell(interrupt)
+    else:
+        interrupt()
     return {"cancelled": len(gone) + len(runs)}
+
+
+def stop_soon(c, client) -> dict:
+    """Stop, for a request: the queue is paused now (that is the queue's own), and the engines are told to let go of
+    their jobs beside the caller (stop). The jobs are back first in line once the engines have. As stop answers."""
+    with _lock:
+        set_paused(c, True)
+        runs = [r["id"] for r in running_jobs(c)]
+    if runs:
+        tell(lambda: stop(db.connect(), client))
+    return {"stopped": runs[0] if runs else None, "requeued": runs[0] if runs else None, "all": runs}
 
 
 def stop(c, client) -> dict:
