@@ -615,7 +615,8 @@ export interface paths {
         put?: never;
         /**
          * Template Save
-         * @description The workflow kept as one of your templates.
+         * @description The workflow kept as one of your templates. The templates are everyone's on this machine: only root replaces
+         *     one of the same name.
          */
         post: operations["template_save_api_canvas_templates_post"];
         delete?: never;

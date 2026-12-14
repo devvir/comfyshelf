@@ -7,7 +7,7 @@ import { Combobox, TextInput, Tooltip, useCombobox } from '@mantine/core';
 import { isTouch } from '../phone';
 import s from './PickFilter.module.css';
 
-export interface PickOption { value: string; label?: string; count?: number; queued?: number }
+export interface PickOption { value: string; label?: string; count?: number }
 
 const SHOWN = 10;
 const TIP = 'Ctrl+click adds';

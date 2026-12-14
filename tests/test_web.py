@@ -1379,6 +1379,9 @@ def test_users_and_spaces(monkeypatch):
             assert c.put("/api/access/profile", json={"id": names["Family"]["id"]}).json() == {"ok": True}
             assert seen() == ["f.png"] and c.get("/api/access").json()["can_add"] is True
             assert c.get(f"/api/images/{aid}").status_code == 404  # another space's image: not here
+            wf = {"nodes": [], "extra": {}}
+            assert c.post("/api/canvas/templates", json={"name": "Shared look", "workflow": wf}).status_code == 200
+            assert c.post("/api/canvas/templates", json={"name": "Shared look", "workflow": wf}).status_code == 200  # root replaces it
             # Alice: the one-time password must be replaced; her own space and Family, not root's
             c.cookies.clear()
             assert c.post("/api/access/sign-in", json={"name": "alice", "password": "nope"}).status_code == 401
@@ -1387,6 +1390,10 @@ def test_users_and_spaces(monkeypatch):
             assert a["user"]["must_set"] and [p["name"] for p in a["profiles"]] == ["Alice", "Family"]
             assert c.put("/api/access/password", json={"password": "alice-own"}).json() == {"ok": True}  # no current needed yet
             assert c.get("/api/access").json()["user"]["must_set"] is False
+            # the templates are everyone's: she adds her own, and replaces none that someone else saved
+            r = c.post("/api/canvas/templates", json={"name": "Shared look", "workflow": {"nodes": [1], "extra": {}}})
+            assert r.status_code == 409 and r.json()["detail"] == "A template named 'Shared look' already exists. Choose another name."
+            assert c.post("/api/canvas/templates", json={"name": "Alice look", "workflow": wf}).status_code == 200
             assert seen() == ["a.png"]
             assert sum(x["n"] for x in c.get("/api/labels").json()["collections"]) == 1  # her space's collections, no one else's
             # the same prompt is in three spaces: the name and tags she gives it are her space's alone
@@ -1432,6 +1439,10 @@ def test_users_and_spaces(monkeypatch):
             assert c.get("/api/queue").json()["pending"] == []  # Alice's job: not the guest's to see
             q = c.get("/api/queue").json()  # nor that anything waits or runs, nor when: only their own jobs exist for them
             assert q["running"] == [] and q["total"] == 0 and q["done_at"] is None
+            from app import jobqueue as jq
+            jq.done_count += 3  # jobs of other spaces ended meanwhile: not counted for the guest
+            st = c.get("/api/comfy/status").json()
+            assert (st["running"], st["pending"], st["finished_now"]) == (0, 0, 0)
             assert c.post("/api/queue/move", json={"ids": [pid], "to": "top"}).status_code == 403
             assert c.post("/api/queue/clear").status_code == 403  # the guest; a user clears their own (below)
             assert c.get(f"/api/canvas/run/{pid}").status_code == 404  # nor to follow, stop or preview

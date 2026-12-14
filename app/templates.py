@@ -57,13 +57,21 @@ def file(path: str) -> Path | None:
     return f if f.is_file() and root.resolve() in f.parents else None
 
 
-def save(name: str, workflow: dict, description: str = "") -> str:
-    """The workflow kept as one of yours: its path."""
+class Taken(ValueError):
+    """A template of that name exists, and the one saving may not replace it."""
+
+
+def save(name: str, workflow: dict, description: str = "", replace: bool = True) -> str:
+    """The workflow kept as one of yours: its path. replace=False: a template of the same name is not replaced (the
+    folder is everyone's on this machine: only root replaces what another saved)."""
     stem = re.sub(r"[^\w .()+,-]+", "_", name).strip(" ._")[:120]
     if not stem:
         raise ValueError("a name")
     root = roots()["mine"][1]
     root.mkdir(parents=True, exist_ok=True)
     extra = dict(workflow.get("extra") or {}, shelf={"title": name.strip(), "description": description.strip()})
-    (root / f"{stem}.json").write_text(json.dumps({**workflow, "extra": extra}))
+    f = root / f"{stem}.json"
+    if not replace and f.exists():
+        raise Taken(f"A template named {name.strip()!r} already exists. Choose another name.")
+    f.write_text(json.dumps({**workflow, "extra": extra}))
     return f"local:mine/{stem}.json"

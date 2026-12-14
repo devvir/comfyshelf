@@ -329,10 +329,14 @@ class TemplateIn(BaseModel):
 
 @router.post("/api/canvas/templates", response_model=S.Json, dependencies=[may.member])
 def template_save(body: TemplateIn):
-    """The workflow kept as one of your templates."""
+    """The workflow kept as one of your templates. The templates are everyone's on this machine: only root replaces
+    one of the same name."""
     from .. import templates as local
+    w = users.current()
     try:
-        return {"path": local.save(body.name, body.workflow, body.description)}
+        return {"path": local.save(body.name, body.workflow, body.description, replace=w is None or w.root)}
+    except local.Taken as e:
+        raise HTTPException(409, str(e)) from None
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
 

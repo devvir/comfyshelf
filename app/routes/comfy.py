@@ -255,7 +255,7 @@ def comfy_status(job: str = ""):
         P = w.profile["id"]
         n = dict(c.execute(f"SELECT state, COUNT(*) FROM queue WHERE profile = ? AND state IN {sql_in(ACTIVE)} GROUP BY state", (P,)).fetchall())
         failed = c.execute(f"SELECT COUNT(*) FROM queue WHERE profile = ? AND state = '{JOB.FAILED}' AND finished_at > ?", (P, time.time() - 86400)).fetchone()[0]
-        r = {**r, "running": n.get(JOB.RUNNING, 0), "pending": n.get(JOB.WAITING, 0), "ours": n.get(JOB.RUNNING, 0) + n.get(JOB.WAITING, 0), "failed_24h": failed,
+        r = {**r, "running": n.get(JOB.RUNNING, 0), "pending": n.get(JOB.WAITING, 0), "ours": n.get(JOB.RUNNING, 0) + n.get(JOB.WAITING, 0), "failed_24h": failed, "finished_now": 0,
              "running_id": r["running_id"] if n.get(JOB.RUNNING) else None, "running_ids": r["running_ids"] if n.get(JOB.RUNNING) else []}
     shown = (task.get("task") or {}).get("prompt_id") or r["running_id"]
     if shown and not users.sees_job(c, shown):  # another space's job: nothing of it

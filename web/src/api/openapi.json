@@ -12335,7 +12335,7 @@
     "summary": "Templates"
    },
    "post": {
-    "description": "The workflow kept as one of your templates.",
+    "description": "The workflow kept as one of your templates. The templates are everyone's on this machine: only root replaces\none of the same name.",
     "operationId": "template_save_api_canvas_templates_post",
     "requestBody": {
      "content": {
