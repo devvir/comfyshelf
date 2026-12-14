@@ -133,9 +133,24 @@ that differ only in those fields become one stack, with the first image on top.
 
 ### The side panel
 
-A double click on an image, **Details** (shown over its caption while the pointer is on it) or Enter opens the side panel, over the right side of the page. It shows the image, its prompt and
-its settings. The image zooms with the wheel or a pinch and pans with a drag. The −, + and Reset buttons appear in
-its corner.
+A double click on an image, **Details** (shown over its caption while the pointer is on it) or Enter opens the side panel, over the right side of the page. It shows the image and what is known about it.
+
+The image zooms with the wheel or a pinch and pans with a drag. Its top right corner has the −, + and Reset
+buttons, **Full screen** (the image over the whole screen, with the same zoom and pan) and **Open in a new tab**
+(the image file itself).
+
+The details start with the stars and the **+** button, which opens New task for this image. Below them are these
+groups, each of which you can fold:
+
+| Group | What it shows |
+| --- | --- |
+| Attributes | The prompt's attributes, then the image's own |
+| Model | Family, model and LoRAs |
+| Sampling | Seed, steps, CFG, sampler |
+| Prompt | Hash, positive and negative text, filters by this prompt |
+| Similar | How many images look like this one |
+| File | Size, path and checksum |
+| Full graph | The whole workflow |
 
 Each tab has its own side panel. The Queue's opens from the button at the end of a job's row, and a job with no
 picture yet shows only its details. Changing tabs puts the panel aside; it is there again when you come back.
@@ -279,7 +294,7 @@ saved.
 
 **Overrides.** A collection and tags belong to the prompt. Setting them changes every image of that prompt. To give
 some images different values, press Override beside the field. The field is then marked Override, and the prompt
-keeps its own values. An image with an override shows an Override label in the side panel. **Use prompt value** removes
+keeps its own values. In the side panel an overridden value has a mark beside it. Hover over the mark to see the prompt's value. **Use prompt value** removes
 the override. Other attributes belong to each image, so they have no overrides.
 
 **Queued jobs.** Attributes... in the Queue tab gives a collection, tags and the other attributes set on the prompt

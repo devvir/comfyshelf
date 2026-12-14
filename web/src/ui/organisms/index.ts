@@ -10,6 +10,7 @@ export { ContextMenuHost, showMenu, showMenuAt, menuOpen, closeMenu, type MenuEn
 export { SelectionBar, type BarAction } from './SelectionBar';
 export { Zoomable, type ZoomApi, type Beside } from './Zoomable';
 export { Lightbox } from './Lightbox';
+export { FullView } from './FullView';
 export { ErrorBoundary } from './ErrorBoundary';
 export { Tour, type TourStep } from './Tour';
 export { useSortable, SortHandle, type Sorting } from './Sortable';

@@ -454,6 +454,21 @@ test('an override: only from an image, marked as one, and removed with "Use the 
   await win.getByLabel('Collection').fill('solo/one');
   await win.getByRole('button', { name: 'Save' }).click();
   await expect(win).toHaveCount(0);
+  // the side panel: its groups in order, the override marked with what the prompt has, and the picture's own controls
+  await details(cards(page).first());
+  const panel = page.getByRole('complementary', { name: 'Image details' });
+  await expect(panel.locator('h4 button')).toHaveText([/Attributes/, /Model/, /Sampling/, /Prompt/, /Similar/, /File/]);
+  await panel.getByRole('button', { name: 'Image override' }).hover();
+  await expect(page.getByRole('tooltip')).toHaveText(/^Overrides prompt: (?!solo\/one).+/);
+  await expect(panel.getByRole('button', { name: 'New task...' })).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'Open in a new tab' })).toHaveAttribute('target', '_blank');
+  await panel.getByRole('button', { name: 'Full screen' }).click();
+  const whole = page.getByRole('dialog').filter({ has: page.locator('img[data-main]') });
+  await expect(whole.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(whole).toHaveCount(0);
+  await expect(panel).toBeVisible();  // the panel under it stays
+  await page.keyboard.press('Escape');
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Attributes...').click();
   await expect(win.getByLabel('Collection')).toHaveValue('solo/one');
@@ -494,7 +509,7 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     const panel = page.getByRole('complementary', { name: 'Image details' });
     await expect(panel.getByText('Generating')).toBeVisible();
     await page.keyboard.press('ArrowRight');  // a card like the others: the arrows go on from it, and back to it
-    await expect(panel.getByText('Full size')).toBeVisible();
+    await expect(panel.getByRole('link', { name: 'Open in a new tab' })).toBeVisible();
     await page.keyboard.press('ArrowLeft');
     await expect(panel.getByText('Generating')).toBeVisible();
     // one picture of it, the same everywhere it is shown: its card, the side panel (reached with the arrows too), the live preview
@@ -530,7 +545,7 @@ test('an image being made: in the gallery, marked; stars given in the side panel
     await opens(async () => { await page.keyboard.press(' '); await expect(task.getByText('3 images')).toBeVisible(); }, /Queue 30 jobs/);  // 10 random seeds each
     await details(making);
     await panel.getByRole('group', { name: 'Stars' }).getByTitle(/\(3\)/).click();
-    await expect(panel.getByText('Full size')).toBeVisible({ timeout: 30_000 });  // done: the image itself
+    await expect(panel.getByRole('link', { name: 'Open in a new tab' })).toBeVisible({ timeout: 30_000 });  // done: the image itself
     await expect(panel.getByText('Generating')).toHaveCount(0);
     await expect(panel.getByRole('group', { name: 'Stars' }).locator('[data-on]')).toHaveCount(3);
     await expect(making).toHaveCount(0);  // in the gallery: the image itself, in the same place

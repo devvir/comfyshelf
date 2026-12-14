@@ -14,6 +14,6 @@ function Near({ id }: { id: number }) {
 }
 
 export const sections: PanelSection[] = [{
-  id: 'similar', title: 'Similar', order: 30,
+  id: 'similar', title: 'Similar', order: 50,
   View: ({ d }) => <Near id={d.id} />,
 }];

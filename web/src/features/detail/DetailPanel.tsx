@@ -1,20 +1,18 @@
 // The side panel: one image (its prompts and graph load only here), or the task running in ComfyUI.
-import { AttributeRows } from '../attributes/Rows';
 import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useImage, useIsRunning, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
-import { dateTime, light, shortHash } from '../../lib/format';
+import { dateTime, light } from '../../lib/format';
 import { session, usePanelSubject, useSession } from '../../store/session';
-import { focusOn, ui, useUi } from '../../store/ui';
+import { ui, useUi } from '../../store/ui';
 import {
-  AliasText, Button, Clickable, Collapsible, GhostButton, IconButton, KeyValues, Link, Resizer, StarRating, Tag, TextBlock, Zoomable, clamp, copy, isPhone, toast, usePhone,
+  Button, Collapsible, FullView, GhostButton, Icon, IconButton, KeyValues, Resizer, StarRating, Zoomable, clamp, isPhone, toast, usePhone,
   toastError,
 } from '../../ui';
-import { axisLabel } from '../../lib/compare';
-import { closeDetail, imageMenu, rateItems, setFilters, walk } from '../gallery/actions';
+import { closeDetail, imageMenu, rateItems, walk } from '../gallery/actions';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { neighbour } from '../gallery/nav';
 import { cancelTask, taskMenu } from '../preview/comfy';
@@ -22,6 +20,7 @@ import { useFrame } from '../preview/frames';
 import { onPinch } from '../../lib/pinch';
 import { useBackCloses } from '../../lib/back';
 import { FullGraph } from './FullGraph';
+import { HashRow, Prompts } from './prompt';
 import { setDetailZoom } from './zoomRef';
 import { PANEL_SECTIONS } from '../../app/panelSections';
 import { modelKv, samplingKv } from './facts';
@@ -54,50 +53,21 @@ function AutoLine({ d }: { d: ImageDetail }) {
   </Group>;
 }
 
-/** Positive and negative, each under its own small label. */
-const Prompts = ({ positive, negative }: { positive: string; negative: string }) => <>
-  <Text size="xs" c="dimmed" mt={8} mb={4}>Positive</Text><TextBlock maxHeight="50vh">{positive}</TextBlock>
-  <Text size="xs" c="dimmed" mt={8} mb={4}>Negative</Text><TextBlock maxHeight="50vh">{negative}</TextBlock>
-</>;
-
-/** The prompt's hash (focus it in the gallery), copy, and its alias (unless an alias field follows: alias undefined). */
-function HashRow({ hash, alias }: { hash: string; alias?: string | null }) {
-  const show = () => {
-    const nav = useGalleryPage.getState().nav;
-    if (!nav.some(p => p.hash === hash)) return toast(ui().mode === 'compare' ? `This prompt has only one ${axisLabel(ui().x)}, so the Matrix has nothing to show.` : 'This prompt is hidden by the current filters.');
-    focusOn({ focus: hash });
-  };
-  return <Group gap={6}>
-    <Clickable className="hash" title="Show this prompt" onClick={show}>#{hash.slice(0, 8)}</Clickable>
-    <IconButton icon="copy" iconSize={15} size="sm" label="Copy hash" onClick={() => copy(shortHash(hash), 'Hash')} />
-    {alias ? <AliasText alias={alias} className="alias" /> : alias === null && <Tag>unnamed</Tag>}
-  </Group>;
-}
-
-
+/** New task, at the top right of the details. */
+const NewTask = ({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) =>
+  <Button tone="primary" size="compact-md" px={7} disabled={disabled} aria-label="New task..." title="New task" onClick={onClick}><Icon name="plus" size={18} /></Button>;
 
 function ImageMeta({ d, card }: { d: ImageDetail; card: Card }) {
   const set = useSession(x => x.set);
   const facts = [d.made_at ? dateTime(d.made_at) : null, d.aesthetic != null ? `aesthetic ${d.aesthetic.toFixed(2)}` : null,
     d.match != null ? `match ${d.match.toFixed(1)}` : null].filter(Boolean).join(' · ');
   return <>
-    {shownIn('stars', 'panel') && <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} />}
+    <Group justify="space-between" wrap="nowrap" align="flex-start" gap={8}>
+      {shownIn('stars', 'panel') ? <StarRating value={card.stars} predicted={card.auto || 0} onRate={k => rateItems([card], k)} /> : <span />}
+      <NewTask disabled={!d.has_meta} onClick={() => set({ gen: d.making ? { task: d.making } : { image: d.id } })} />
+    </Group>
     <Text size="xs" c="dimmed" mb="sm" title="When it was generated · aesthetic score (about 1-10) · prompt match">{facts}</Text>
     {d.making ? <JobLine job={d.making} /> : <AutoLine d={d} />}
-    <AttributeRows d={d} onPrompt={false} />
-    <Group gap={6} mb="xs">
-      <Button tone="primary" disabled={!d.has_meta} title="Double-click the image" onClick={() => set({ gen: d.making ? { task: d.making } : { image: d.id } })}>New task...</Button>
-      {!d.making && <Link href={d.file} size="sm">Full size</Link>}
-    </Group>
-    <Part id="prompt" title="Prompt" aside={d.prompt_alias || (d.prompt_hash ? '#' + d.prompt_hash.slice(0, 8) : '')}>
-      {d.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={d.prompt_hash} />]]} />}
-      <AttributeRows d={d} onPrompt />
-      <Prompts positive={d.positive || d.parse_error || '—'} negative={d.negative || '—'} />
-      {d.prompt_hash && <Group gap={6} mt="sm">
-        <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: [d.prompt_hash!] })}>Filter by this prompt</Button>
-        {d.prompt_alias && <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: ['alias:' + d.prompt_alias] })}>Filter by “{d.prompt_alias}”</Button>}
-      </Group>}
-    </Part>
     {PANEL_SECTIONS.filter(x => !x.when || x.when(d)).map(x => <Part key={x.id} id={x.id} title={x.title} aside={x.aside?.(d)}><x.View d={d} /></Part>)}
     <FullGraph image={d.id} nodes={d.graph_nodes} />
   </>;
@@ -129,14 +99,16 @@ function TaskMeta({ id }: { id: string }) {
   if (error) return <Text c="red">{String((error as Error).message)}</Text>;
   if (!t || t.image_id != null) return <Text c="dimmed">Loading…</Text>;
   return <>
-    <Text size="sm" mb="xs">{TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
-    <Group gap={6} mb="xs" mt="xs"><Button tone="primary" onClick={() => set({ gen: { task: id } })}>New task...</Button></Group>
+    <Group justify="space-between" wrap="nowrap" align="flex-start" gap={8} mb="xs">
+      <Text size="sm">{TASK_STATE[t.state ?? ''] ?? 'In ComfyUI'} <Text span size="xs" c="dimmed">· job {id.slice(0, 8)}</Text></Text>
+      <NewTask onClick={() => set({ gen: { task: id } })} />
+    </Group>
+    <Part id="model" title="Model"><KeyValues rows={modelKv(t)} /></Part>
+    <Part id="sampling" title="Sampling"><KeyValues rows={[...samplingKv(t), ['size', t.size || '—']]} /></Part>
     <Part id="prompt" title="Prompt">
       {t.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={t.prompt_hash} alias={t.prompt_alias ?? null} />]]} />}
       <Prompts positive={t.positive ?? ''} negative={t.negative || '—'} />
     </Part>
-    <Part id="model" title="Model"><KeyValues rows={modelKv(t)} /></Part>
-    <Part id="sampling" title="Sampling"><KeyValues rows={[...samplingKv(t), ['size', t.size || '—']]} /></Part>
     <FullGraph job={id} />
   </>;
 }
@@ -165,7 +137,8 @@ export function DetailPanel() {
   // a phone: the picture alone (no buttons, no details) after a double tap on it or a pinch in at its natural size;
   // a double tap brings them back. For looking through the images, swiping, with nothing over them
   const [bare, setBare] = useState(false);
-  useEffect(() => { if (!target) setBare(false); }, [target]);
+  const [full, setFull] = useState(false);  // the picture over the whole screen
+  useEffect(() => { if (!target) { setBare(false); setFull(false); } }, [target]);
   useEffect(() => {
     const el = panel.current; if (!el || !phone) return;
     return onPinch(el, { in: () => { if ((zoom.current?.scale() ?? 1) <= 1) setBare(true); } });
@@ -216,6 +189,10 @@ export function DetailPanel() {
       <Zoomable ref={zoom} src={src} full={phone ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare}
+        tools={file && <>
+          <IconButton icon="fullscreen" iconSize={15} size="sm" label="Full screen" onClick={() => setFull(true)} />
+          <IconButton icon="external" iconSize={15} size="sm" label="Open in a new tab" href={file} />
+        </>}
         onDoubleClick={e => {
           if ((e.target as Element).closest('[data-nozoom]')) return;
           if (phone) setBare(b => !b);  // a phone: the picture alone, or with its buttons and details again
@@ -234,6 +211,7 @@ export function DetailPanel() {
       {phone ? <Resizer axis="y" label="Resize details" get={() => innerHeight * dh / 100} set={h => setUi({ dh: clamp(h / innerHeight * 100, 20, 80) })} reset={innerHeight / 2} sign={1} />
         : <Resizer label="Resize details" get={() => metaW} set={w => setUi({ mw: clamp(w, 240, width - 240) })} reset={340} sign={-1} />}
       <div className={s.meta}>{meta}</div>
+      {full && file && <FullView src={file} title={d?.path?.split('/').pop() ?? 'Image'} onClose={() => setFull(false)} />}
     </aside>
   );
 }

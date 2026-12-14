@@ -1,0 +1,2 @@
+.stage { position: relative; height: calc(100dvh - 60px); background: #07080b; }
+.stage > .img { position: absolute; inset: 0; }

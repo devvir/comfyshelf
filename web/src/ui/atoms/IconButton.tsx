@@ -13,11 +13,15 @@ export interface IconButtonProps extends Omit<React.ComponentPropsWithoutRef<'bu
   size?: number | 'sm' | 'md';
   iconSize?: number;
   disabled?: boolean;
+  href?: string;                     // a link instead of a button: it opens in a new tab
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, keys, tip, tone = 'subtle', size, iconSize, ...rest }, ref) {
+  { icon, label, keys, tip, tone = 'subtle', size, iconSize, href, ...rest }, ref) {
   const glyph = typeof icon === 'string' && !/^[^a-z]/.test(icon) ? <Icon name={icon as IconName} size={iconSize} /> : icon;
-  const btn = <ActionIcon ref={ref} variant={tone} color={tone === 'subtle' ? 'gray' : undefined} size={size} aria-label={label} {...rest}>{glyph}</ActionIcon>;
+  const look = { variant: tone, color: tone === 'subtle' ? 'gray' : undefined, size, 'aria-label': label };
+  const btn = href != null
+    ? <ActionIcon component="a" href={href} target="_blank" rel="noopener" {...look}>{glyph}</ActionIcon>
+    : <ActionIcon ref={ref} {...look} {...rest}>{glyph}</ActionIcon>;
   return tip === false ? btn : <Tooltip label={(tip || label) + (keys ? ` (${keys})` : '')}>{btn}</Tooltip>;
 });

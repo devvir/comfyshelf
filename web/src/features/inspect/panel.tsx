@@ -3,7 +3,7 @@ import type { PanelSection } from '../../app/panelSections';
 import { Found } from './Found';
 
 export const sections: PanelSection[] = [{
-  id: 'inspection', title: 'Inspection', order: 10,
+  id: 'inspection', title: 'Inspection', order: 60,
   when: d => !!d.inspections?.length,
   // the checkers' verdict in a word or two, beside the closed group
   aside: d => d.inspections!.some(r => r.verdict === 'flagged') ? 'flagged' : d.inspections!.some(r => r.verdict === 'clean') ? 'clean' : 'not looked at',
