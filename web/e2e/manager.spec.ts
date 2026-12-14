@@ -50,9 +50,13 @@ test('import: a ComfyUI checked, then brought in', async ({ page }) => {
   await page.getByRole('button', { name: 'Import', exact: true }).last().click();
   await expect(page.getByText('Import finished', { exact: true })).toBeVisible({ timeout: 10_000 });  // the header's state
   await expect(page.getByText(/^Import finished. Node packs/)).toBeVisible();  // and the section's
-  await page.getByRole('button', { name: /^Apply \d+ changes?$/ }).click();  // its pack, to apply
-  await expect(page.getByRole('dialog').getByText('+ someone/Some-Pack')).toBeVisible({ timeout: 15_000 });  // the plan is worked out first
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  // its pack, to apply (with what an earlier test left to apply). The engine's list is read again once the import
+  // has ended: until then Apply lists the changes from before, so asked again until the pack is among them
+  await expect(async () => {
+    await page.getByRole('button', { name: /^Apply \d+ changes?$/ }).click();
+    try { await expect(page.getByRole('dialog').getByText('+ someone/Some-Pack')).toBeVisible({ timeout: 1_000 }); }
+    finally { await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click(); }
+  }).toPass({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Import log' }).click();
   await expect(page.getByRole('dialog').getByText('node packs: 1 added')).toBeVisible();
 });
