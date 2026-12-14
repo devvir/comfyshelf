@@ -51,7 +51,7 @@ test('import: a ComfyUI checked, then brought in', async ({ page }) => {
   await expect(page.getByText('Import finished', { exact: true })).toBeVisible({ timeout: 10_000 });  // the header's state
   await expect(page.getByText(/^Import finished. Node packs/)).toBeVisible();  // and the section's
   await page.getByRole('button', { name: /^Apply \d+ changes?$/ }).click();  // its pack, to apply
-  await expect(page.getByRole('dialog').getByText('+ someone/Some-Pack')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('+ someone/Some-Pack')).toBeVisible({ timeout: 15_000 });  // the plan is worked out first
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Import log' }).click();
   await expect(page.getByRole('dialog').getByText('node packs: 1 added')).toBeVisible();

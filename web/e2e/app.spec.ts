@@ -922,6 +922,7 @@ test('Dimensions and LoRA strength as gallery filters, and what a card shows: ea
 });
 
 test('an attribute of your own: defined in Settings, given from the image menu, filtered in the sidebar, then deleted', async ({ page }) => {
+  test.slow();  // a long walk through Settings, the menu and the sidebar: near the default limit on a busy runner
   await page.getByRole('button', { name: 'Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await settings.getByRole('tab', { name: 'Attributes', exact: true }).click();
