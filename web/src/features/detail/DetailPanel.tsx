@@ -12,9 +12,8 @@ import {
   Button, Collapsible, FullView, GhostButton, Icon, IconButton, KeyValues, Resizer, StarRating, Zoomable, clamp, isPhone, toast, usePhone,
   toastError,
 } from '../../ui';
-import { closeDetail, imageMenu, rateItems, walk } from '../gallery/actions';
+import { closeDetail, imageMenu, peek, rateItems, walk } from '../gallery/actions';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
-import { neighbour } from '../gallery/nav';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { useFrame } from '../preview/frames';
 import { onPinch } from '../../lib/pinch';
@@ -117,8 +116,7 @@ function TaskMeta({ id }: { id: string }) {
 function useNeighboursLoaded(id: number | null) {
   useEffect(() => {
     if (id == null) return;
-    const items = galleryItems(), at = items.findIndex(x => x.id === id);
-    for (const dir of ['left', 'right'] as const) { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? items[j] : null; if (it) new Image().src = light(it.file); }
+    if (galleryItems().some(x => x.id === id)) for (const dir of ['left', 'right'] as const) { const it = peek(dir); if (it?.file) new Image().src = light(it.file); }
   }, [id]);
 }
 
@@ -162,7 +160,7 @@ export function DetailPanel() {
   const file = job ? null : here ? here.file : d ? d.file : null;
   const trashed = target.kind === 'image' && !!(here ? here.trashed : d?.trashed);  // greyed, as on its card; in colour under the pointer
   const src = job ? frame : file && phone ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
-  const side = (dir: 'left' | 'right') => { const j = at < 0 ? -1 : neighbour(at, dir), it = j !== at ? shown[j] : null; return it ? { src: light(it.file), thumb: it.thumb } : null; };
+  const side = (dir: 'left' | 'right') => { const it = at < 0 ? null : peek(dir); return it?.file ? { src: light(it.file), thumb: it.thumb } : null; };  // where a swipe leads (through a stack's images too)
   // what a right click on the picture shows (More actions, too): the same menu as its card, for this image alone; a running task's own
   const menu = (x: number, y: number, more = false) => {
     if (job) { taskMenu(job, x, y, true); return true; }

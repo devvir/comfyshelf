@@ -56,22 +56,38 @@ const span = (a: number, b: number) => ui().shift === 'line' ? line(a, b) : rect
  * close it and go on to the next cell. A stack pinned by hand keeps the arrows in. True: the step was taken here
  * (or there is nowhere to go); false: a step between the cards shown, as walk does it. */
 function step(dir: 'left' | 'right' | 'up' | 'down'): boolean {
+  const s = session(), to = ahead(dir);
+  if (to === 'first' || to === 'inside') return false;
+  if (!to) return true;
+  if (to.stack) to.stack.dispatchEvent(new CustomEvent(PASS));  // the stack opens itself: it knows what it is made of
+  else if (s.stack) s.set({ stack: null });
+  session().set({ current: to.it.id, anchor: null, picked: new Set() });
+  requestAnimationFrame(() => scrollToCard(indexOf(to.it.id)));
+  return true;
+}
+
+/** Where a step of the arrows leads: a card (stack: its stack's element, when it is in one that has to open);
+ * 'inside': the next card among those shown (an open stack's, walk's own step); 'first': no card is current yet;
+ * null: nowhere (the page's edge, or the end of a stack pinned by hand). */
+function ahead(dir: 'left' | 'right' | 'up' | 'down'): { it: Card; stack?: HTMLElement } | 'inside' | 'first' | null {
   const s = session(), page = useGalleryPage.getState().items, i = indexOf(s.current);
-  if (i < 0) return false;  // no current card yet: the first one
+  if (i < 0) return 'first';
   if (s.stack) {
-    if (neighbour(i, dir) !== i) return false;  // inside the open stack
-    if (!s.stack.passing) return true;  // pinned: its end is the end
+    if (neighbour(i, dir) !== i) return 'inside';
+    if (!s.stack.passing) return null;
   }
   const to = cellBeyond(page.findIndex(x => x.id === s.current), dir, !!s.stack);
-  if (!to) return true;
+  if (!to) return null;
   const forward = dir === 'right' || dir === 'down', many = to.cards.length > 1;
   const it = page[many && !forward ? to.cards[to.cards.length - 1] : to.cards[0]];
-  if (!it) return true;
-  if (many) to.cell.dispatchEvent(new CustomEvent(PASS));  // the stack opens itself: it knows what it is made of
-  else if (s.stack) s.set({ stack: null });
-  session().set({ current: it.id, anchor: null, picked: new Set() });
-  requestAnimationFrame(() => scrollToCard(indexOf(it.id)));
-  return true;
+  return it ? { it, stack: many ? to.cell : undefined } : null;
+}
+
+/** The card a step of the arrows (or a swipe) would show next, without taking the step: for what shows it ahead. */
+export function peek(dir: 'left' | 'right'): Card | null {
+  const to = ahead(dir), items = galleryItems(), i = indexOf(session().current);
+  if (to === 'inside') return items[neighbour(i, dir)] ?? null;
+  return to && to !== 'first' ? to.it : null;
 }
 
 /** Arrows: the next card; Shift+arrows: grow or shrink the selection from where it started (a rectangle of the
