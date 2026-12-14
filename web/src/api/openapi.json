@@ -4387,6 +4387,10 @@
      "send": {
       "title": "Send",
       "type": "integer"
+     },
+     "trashed": {
+      "title": "Trashed",
+      "type": "integer"
      }
     },
     "required": [
@@ -4394,6 +4398,7 @@
      "seeds",
      "exist",
      "exist_seeds",
+     "trashed",
      "queued",
      "edits"
     ],
@@ -4514,11 +4519,16 @@
      "skipped_queued": {
       "title": "Skipped Queued",
       "type": "integer"
+     },
+     "skipped_trashed": {
+      "title": "Skipped Trashed",
+      "type": "integer"
      }
     },
     "required": [
      "sent",
      "skipped_existing",
+     "skipped_trashed",
      "skipped_queued",
      "not_sent",
      "prompt_ids",
@@ -14149,6 +14159,7 @@
   },
   "/api/gen/plan": {
    "post": {
+    "description": "What Queue would do: how many jobs are new, and how many exist (kept or trashed) or are queued already.",
     "operationId": "gen_plan_api_gen_plan_post",
     "requestBody": {
      "content": {
@@ -14187,6 +14198,7 @@
   },
   "/api/gen/submit": {
    "post": {
+    "description": "Queue the new jobs of a request. Pressed while the same check is under way, it takes that check's jobs.",
     "operationId": "gen_submit_api_gen_submit_post",
     "requestBody": {
      "content": {

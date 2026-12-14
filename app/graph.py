@@ -73,7 +73,7 @@ class Graph:
     """A graph being built (a copy of `nodes`, which stays as it was)."""
 
     def __init__(self, nodes: dict | None = None):
-        self.nodes: dict = copy.deepcopy(nodes or {})
+        self.nodes: dict = _copy(nodes or {})
 
     def add(self, class_type: str, **inputs) -> Node:
         """A new node; an input given a Node is wired to its first output."""
@@ -112,6 +112,16 @@ class Graph:
     def api(self) -> dict:
         """The graph as ComfyUI takes it (POST /prompt)."""
         return self.nodes
+
+
+def _copy(v):
+    """A copy of a graph's plain data (dicts, lists, values): what deepcopy makes, several times faster (a batch
+    builds a graph for each of hundreds of images)."""
+    if isinstance(v, dict):
+        return {k: _copy(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_copy(x) for x in v]
+    return v if isinstance(v, (str, int, float, bool, type(None))) else copy.deepcopy(v)
 
 
 # ---------------------------------------------------------------- checking

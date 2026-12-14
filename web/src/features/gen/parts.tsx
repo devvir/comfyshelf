@@ -12,6 +12,7 @@ export function PlanLine({ plan, error, checking }: { plan: GenPlan | null; erro
   if (checking || !plan) return <div>{checking ? 'checking…' : ''}</div>;
   const parts = [`${plan.send} new job${plan.send === 1 ? '' : 's'}`];
   if (plan.exist) parts.push(`${plan.exist} already exist${plan.exist === 1 ? 's' : ''}`);
+  if (plan.trashed) parts.push(`${plan.trashed} in the trash`);
   if (plan.queued) parts.push(`${plan.queued} already queued`);
   if (plan.failed) parts.push(`${plan.failed} cannot be generated`);
   const more = plan.reasons?.length ? plan.reasons.join('; ') : plan.seeds.length ? `seeds ${plan.seeds.join(', ')}` : '';

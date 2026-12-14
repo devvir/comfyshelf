@@ -437,8 +437,9 @@ family's own.
 strength for the text encoder, shown as CLIP. A family's own speed and quality LoRAs, such as DMD2 for SDXL, are
 offered as buttons beside **Add LoRA**.
 
-**Nothing is generated twice.** A job that would generate an image that already exists is skipped. So is a job
-that is already queued. Random seeds keep going until the asked number of new seeds is found.
+**Nothing is generated twice.** A job that would generate an image that already exists is skipped, whether the
+image is in the library or in the trash. So is a job that is already queued. The line beside **Queue** counts each
+of these. Random seeds keep going until the asked number of new seeds is found.
 
 New task opened without an image starts with the collection and tags picked in the gallery filters.
 

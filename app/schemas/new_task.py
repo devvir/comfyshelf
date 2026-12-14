@@ -98,8 +98,9 @@ class PromptNow(Out):
 class GenPlan(Out):
     send: int
     seeds: list[int]
-    exist: int
+    exist: int          # made already, in the library
     exist_seeds: list[int]
+    trashed: int        # made already, in the trash
     queued: int
     edits: list[str]
     images: int | None = None
@@ -111,6 +112,7 @@ class GenPlan(Out):
 class GenResult(Out):
     sent: int
     skipped_existing: int
+    skipped_trashed: int
     skipped_queued: int
     not_sent: int
     prompt_ids: list[str]

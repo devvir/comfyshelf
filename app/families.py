@@ -219,6 +219,11 @@ def detect(loaders: list[tuple[str | None, str]], classes: set[str], model_famil
     """A workflow's family from its text encoder loaders ((type, file names)), its node classes and
     its model file's family. Several families share a loader type: the encoder file, a node only
     one family has and then the model's family tell them apart."""
+    return _detect(tuple(loaders), frozenset(classes), model_family)
+
+
+@functools.lru_cache(maxsize=4096)  # a library has few workflows, each read again for every image and job made with it
+def _detect(loaders: tuple, classes: frozenset, model_family: str | None) -> str | None:
     def score(f: Family, names: str) -> int:
         s = 0
         if f.encoder:

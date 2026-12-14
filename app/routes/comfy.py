@@ -172,18 +172,24 @@ def gen_template(image: int | None = None, prompt: str | None = None, task: str 
     return _errors(run)
 
 
+def _worked(c, body: GenIn) -> dict:
+    """The jobs a request asks for (generate.work_out). Nothing here waits on an engine: what it said before is what
+    the jobs are checked against (comfy.Client.known). Only its model lists, never given yet, are asked for now."""
+    return generate.work_out(c, _seen(c, body), lambda: _template(c, image=body.image_id, task=body.task_id, blank=body.blank),
+                             context.comfy_client.known(generate.LISTS), context.shelf)
+
+
 @router.post("/api/gen/plan", response_model=S.GenPlan)
 def gen_plan(body: GenIn):
+    """What Queue would do: how many jobs are new, and how many exist (kept or trashed) or are queued already."""
     def run():
         c = db.connect()
+        w = _worked(c, body)
+        counts = {k: w[k] for k in ("send", "exist", "trashed", "queued")}
         if body.image_ids or body.task_ids:
-            p = generate.plan_many(c, _seen(c, body), context.comfy_client, context.shelf)
-            return {"send": p["send"], "seeds": [], "exist": p["exist"], "exist_seeds": [], "queued": p["queued"], "edits": [],
-                    "images": len(p["plans"]), "failed": p["failed"], "reasons": p["reasons"]}
-        row = _template(c, image=body.image_id, task=body.task_id, blank=body.blank)
-        p = generate.plan(c, row, body.model_dump(), context.comfy_client, context.shelf)
-        return {"send": len(p["send"]), "seeds": [j["seed"] for j in p["send"][:30]], "exist": len(p["exist"]),
-                "exist_seeds": p["exist"][:30], "queued": len(p["queued"]), "edits": p["edits"],
+            return {**counts, "seeds": [], "exist_seeds": [], "edits": [], "images": len(w["plans"]), "failed": w["failed"], "reasons": w["reasons"]}
+        row, p = w["plans"][0]
+        return {**counts, "seeds": [j["seed"] for j in p["send"][:30]], "exist_seeds": p["exist"][:30], "edits": p["edits"],
                 "prompt_now": generate.prompt_now(c, row, p["send"][0]["graph"]) if p["send"] else None}
     return _errors(run)
 
@@ -197,13 +203,10 @@ def gen_common(body: GenIn):
 
 @router.post("/api/gen/submit", response_model=S.GenResult, dependencies=[may.adds])
 def gen_submit(body: GenIn):
+    """Queue the new jobs of a request. Pressed while the same check is under way, it takes that check's jobs."""
     def run():
         c = db.connect()
-        if body.image_ids or body.task_ids:
-            r = generate.submit_many(c, _seen(c, body), context.comfy_client, context.shelf)
-        else:
-            r = generate.submit(c, _template(c, image=body.image_id, task=body.task_id, blank=body.blank), body.model_dump(), context.comfy_client, context.shelf)
-        return r
+        return generate.queue(c, _worked(c, body), body.model_dump())
     return _errors(run)
 
 

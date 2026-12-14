@@ -168,7 +168,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       if (r.error && !r.sent) throw new Error(r.error);
       sent.current = key;
       if (!r.error && !r.failed) setSentKey(key);  // all of it is queued: done, until the form changes
-      const skipped = r.skipped_existing + r.skipped_queued;
+      const skipped = r.skipped_existing + r.skipped_trashed + r.skipped_queued;
       toast(`${r.sent} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${skipped ? ` ${skipped} skipped as duplicates.` : ''}${r.failed ? ` ${r.failed} could not be queued.` : ''}`);
       if (r.error) toast(`Queueing stopped: ${r.error}`);
       autoOpenPreview(); refresh.queue();

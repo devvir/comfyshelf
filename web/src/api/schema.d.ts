@@ -1210,7 +1210,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Gen Plan */
+        /**
+         * Gen Plan
+         * @description What Queue would do: how many jobs are new, and how many exist (kept or trashed) or are queued already.
+         */
         post: operations["gen_plan_api_gen_plan_post"];
         delete?: never;
         options?: never;
@@ -1227,7 +1230,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Gen Submit */
+        /**
+         * Gen Submit
+         * @description Queue the new jobs of a request. Pressed while the same check is under way, it takes that check's jobs.
+         */
         post: operations["gen_submit_api_gen_submit_post"];
         delete?: never;
         options?: never;
@@ -4201,6 +4207,8 @@ export interface components {
             seeds: number[];
             /** Send */
             send: number;
+            /** Trashed */
+            trashed: number;
         };
         /** GenPrompt */
         GenPrompt: {
@@ -4242,6 +4250,8 @@ export interface components {
             skipped_existing: number;
             /** Skipped Queued */
             skipped_queued: number;
+            /** Skipped Trashed */
+            skipped_trashed: number;
         };
         /** GenSetting */
         GenSetting: {

@@ -4,6 +4,7 @@ Endpoints used: GET /object_info/<Node>, POST /prompt, GET /queue, GET /history/
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import threading
@@ -40,6 +41,10 @@ STALE_S = 1800  # how old a kept answer may be and still be given while a new on
 
 
 class Client:
+    _seen: dict | None = None  # a view from known(): every answer it gave, as it gave it
+    missed: frozenset | set = frozenset()  # a view from known(): what it was asked and the engine never said
+    _needed: frozenset | set = frozenset()  # a view from known(): what it asks for now when never said
+
     def __init__(self, url: str, timeout: float = 8.0, client_id: str | None = None, models_dir: Path | None = None):
         self.url = url.rstrip("/")
         self.models_dir = models_dir  # to leave out empty placeholder files (a note that a model was tried and deleted)
@@ -86,10 +91,22 @@ class Client:
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
             raise _unreachable(self.url, e) from None
 
+    def known(self, needed: tuple[str, ...] = ()) -> "Client":
+        """The engine as a request that must not wait on it asks it (New task's check and queueing): what it said
+        before, at any age, each answer read once for the request. An old answer is asked for again behind the
+        scenes. What it never said is asked for behind the scenes, and is listed in missed: the request goes on
+        without it. needed: nodes whose definitions nothing can be worked out without (the model lists), asked for
+        now when never said (only after the engine started). A view lives for one request."""
+        view = copy.copy(self)  # the same kept answers, filled by the same refreshes
+        view._seen, view.missed, view._needed = {}, set(), {f"/object_info/{n}" for n in needed}
+        return view
+
     def get(self, path: str, cache_s: float = 0):
         """cache_s: an answer this recent is good as it is. An older one (up to STALE_S) is still given at once, and
         asked for again behind the scenes: what ComfyUI offers changes rarely, and an engine busy generating can
         take seconds to say it again. 0: always asked now (what was just installed)."""
+        if self._seen is not None:
+            return self._kept(path, cache_s)
         if cache_s:
             hit = self._cache.get(path)
             age = time.time() - hit[0] if hit else None
@@ -102,6 +119,19 @@ class Client:
         if cache_s:
             self._cache[path] = (time.time(), v)
         return v
+
+    def _kept(self, path: str, cache_s: float):
+        """A view's answer (known()): the kept one whatever its age, None when there is none. Never waits."""
+        if path not in self._seen:
+            hit = self._cache.get(path)
+            if not hit and path in self._needed:
+                hit = self._cache[path] = (time.time(), self._req("GET", path))
+            if not hit or time.time() - hit[0] >= cache_s:
+                self._refresh(path)
+            if not hit:
+                self.missed.add(path)
+            self._seen[path] = hit[1] if hit else None
+        return self._seen[path]
 
     def _refresh(self, path: str) -> None:
         """A cached answer asked for again, on a thread of its own (one at a time for a path)."""
@@ -217,6 +247,14 @@ class Client:
         return (self.get(f"/object_info/{name}", cache_s=cache_s) or {}).get(name)
 
     def combo(self, node: str, field: str, cache_s: float = 60) -> list[str]:
+        if self._seen is not None:  # a view: each list worked out once for the request (its files' sizes are read)
+            key = ("combo", node, field)
+            if key not in self._seen:
+                self._seen[key] = self._combo(node, field, cache_s)
+            return self._seen[key]
+        return self._combo(node, field, cache_s)
+
+    def _combo(self, node: str, field: str, cache_s: float) -> list[str]:
         spec = ((self.node(node, cache_s) or {}).get("input", {}).get("required", {}) or {}).get(field)
         if not spec:
             return []

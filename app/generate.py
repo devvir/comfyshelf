@@ -1,17 +1,25 @@
 """New ComfyUI jobs from an indexed image: settings changes, seed lists, and skipping duplicates.
 
 A job is a duplicate when its graph signature (workflow.signature) matches
-  - an indexed image, or
+  - an indexed image, in the library or in the trash, or
   - a job sent earlier that is still queued, or finished less than DONE_GRACE seconds ago
     (its image may not be scanned yet).
+
+Working out a batch's jobs costs each image its own share only: what the engine and the shelf offer is read once
+for the request (Offer), and the library and the queue are looked at once for all the jobs (taken). Nothing waits
+on the engine but its model lists, and those only before it first gave them (comfy.Client.known).
 """
 from __future__ import annotations
 
+import functools
 import json
 import random
 import re
+import threading
 import time
 import uuid
+from collections import Counter
+from concurrent.futures import Future
 
 from . import comfy, comfymeta, db, families, jobqueue, jobvalues, workflow, users
 from . import graph as graph_mod
@@ -19,7 +27,7 @@ from . import shelf as shelf_mod
 from .anatomy import Anatomy
 from .attributes import creation
 from .shelf import Shelf
-from .states import IMG, JOB
+from .states import IMG, JOB, sql_in
 
 MAX_JOBS = 1000
 DONE_GRACE = 30 * 60
@@ -119,43 +127,113 @@ def _native_size(family: str, w: int, h: int) -> tuple[int, int]:
 
 
 FILE = "file:"  # a workflow opened from ComfyUI's workflows folder: "file:<path in it>"
+LISTS = (*dict.fromkeys(cls for cls, _, _ in families.MODEL_LOADERS), shelf_mod.LORA_LIST[0])  # the engine's lists a job is worked out from (Client.known)
+
+
+class Source:
+    """An image or job a new task starts from, read once: its workflow, what the workflow is made of, what it says."""
+
+    def __init__(self, row):
+        self.row = row
+        self.graph = json.loads(row["graph_json"])
+
+    @functools.cached_property
+    def anatomy(self) -> Anatomy:
+        return Anatomy(self.graph)
+
+    @functools.cached_property
+    def meta(self) -> dict:
+        return comfymeta.parse_graph(self.graph)
+
+
+class Offer:
+    """What the engine and the shelf offer, worked out once for a request: the model files and their families, each
+    family's workflows, each workflow made ready for a model. A batch asks the same of each of its images.
+    client: the engine as the request may ask it. New task's check and queueing use client.known(LISTS), which
+    waits only for the model and LoRA lists, and only when the engine never gave them (it just started)."""
+
+    def __init__(self, c, client: comfy.Client | None, shelf: Shelf | None):
+        self.c, self.client, self.shelf = c, client, shelf
+        self._sources: dict[int, tuple] = {}
+        self._flows: dict[str, list[dict]] = {}
+        self._ready: dict[tuple, tuple] = {}
+
+    def source(self, row) -> Source:
+        k = id(row)
+        if k not in self._sources:
+            self._sources[k] = (row, Source(row))  # the row is held: its id stays its own while the offer lives
+        return self._sources[k][1]
+
+    @functools.cached_property
+    def files(self) -> dict:
+        return shelf_mod.model_files(self.client)
+
+    @functools.cached_property
+    def models(self) -> dict[str, list[str]]:
+        return shelf_mod.models(self.c, self.client)
+
+    @functools.cached_property
+    def family_of(self) -> dict[str, str]:
+        return {f: k for k, fs in self.models.items() for f in fs}
+
+    @functools.cached_property
+    def options(self) -> dict:
+        return self.client.options()
+
+    def flows(self, family: str) -> list[dict]:
+        """A family's shelf workflows, each with what it is made of (its recipes written first, when missing)."""
+        if family not in self._flows:
+            if self.shelf and self.shelf.root:
+                shelf_mod.ensure(self.c, self.client, self.shelf, family)
+            self._flows[family] = [{"name": w["name"], "graph": w["graph"], "error": w["error"], "anatomy": Anatomy(w["graph"]) if w["graph"] else None}
+                                   for w in (shelf_mod.workflows(self.client, self.shelf, family) if self.shelf else [])]
+        return self._flows[family]
+
+    def ready(self, w: dict, model: str | None) -> tuple[dict, Anatomy, list[dict]]:
+        """A workflow made ready for a model: (graph, what it is made of, the files it names that ComfyUI lacks)."""
+        key = (id(w["graph"]), model)
+        if key not in self._ready:
+            g, a = w["graph"], w["anatomy"]
+            if model and a.loader:
+                g = _companions(g, a, model, self.client)
+                a = a if g is w["graph"] else Anatomy(g)
+            self._ready[key] = (g, a, shelf_mod.missing(self.client, g), w["graph"])  # the workflow is held: its id stays its own
+        return self._ready[key][:3]
 
 
 def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None = None, name: str | None = None,
-           prefer_shelf: bool = False) -> dict:
+           prefer_shelf: bool = False, offer: Offer | None = None) -> dict:
     """The model, family and workflow of a task: the named one (also an opened file), else the image's
     own workflow for a model of its family (unless prefer_shelf), else that family's first shelf
-    workflow that can load the model. {model, loader, family, workflows, name, graph, own, missing,
+    workflow that can load the model. {model, loader, family, workflows, name, graph, anatomy, own, missing,
     problem, warning}"""
-    src = json.loads(row["graph_json"])
-    sa = Anatomy(src)
-    files = shelf_mod.model_files(client)
-    mods = shelf_mod.models(c, client)
-    fam_of = {f: k for k, fs in mods.items() for f in fs}
+    o = offer or Offer(c, client, shelf)
+    s = o.source(row)
+    src, sa = s.graph, s.anatomy
+    files = o.files
     model = model or sa.model_file
-    family = fam_of.get(model) or sa.family
+    family = o.family_of.get(model) or sa.family
     if family not in families.FAMILIES and family != sa.family:
         family = sa.family  # a model of no known family: it can only go into the image's own workflow
     kind = files[model][2] if model in files else None
-    if shelf and shelf.root:
-        shelf_mod.ensure(c, client, shelf, family)
-    flows = [{"name": w["name"], "graph": w["graph"], "error": w["error"]} for w in (shelf_mod.workflows(client, shelf, family) if shelf else [])]
+    flows = [dict(w) for w in o.flows(family)]
     order = families.fitting(family, model, [w["name"] for w in flows])  # Flux schnell's, Z-Image base's... first
     flows.sort(key=lambda w: order.index(w["name"]))
     if family == sa.family:
-        flows.insert(0, {"name": OWN, "graph": src, "error": None})
+        flows.insert(0, {"name": OWN, "graph": src, "error": None, "anatomy": sa})
     warning = None
     if name and name.startswith(FILE) and shelf and shelf.root and users.is_root():  # opened by you (root's own folder): it must be for this family
         w = shelf_mod.open_file(shelf, name[len(FILE):])
+        w["anatomy"] = Anatomy(w["graph"]) if w["graph"] else None
         if w["graph"]:
-            wf = Anatomy(w["graph"]).family
+            wf = w["anatomy"].family
             if wf in families.FAMILIES and wf != family:
                 w["error"] = f"This workflow is for {families.label(wf)}. The model is {families.label(family)}."
             elif wf not in families.FAMILIES:
                 warning = f"ComfyShelf could not tell which family this workflow is for. Check that the workflow is for {families.label(family)}."
-        flows.append({"name": name, "graph": w["graph"], "error": w["error"]})
+        flows.append({"name": name, "graph": w["graph"], "error": w["error"], "anatomy": w["anatomy"]})
     for w in flows:  # a workflow loads either all-in-one checkpoints or diffusion models
-        wk = Anatomy(w["graph"]).loader_kind if w["graph"] else None
+        wk = w["anatomy"].loader_kind if w["anatomy"] else None
         if not w["error"] and kind and wk and wk != kind:
             w["error"] = f"for {shelf_mod.KIND_LABEL[wk]}"
     usable = [w for w in flows if not w["error"]]
@@ -164,16 +242,14 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     pick = next((w for w in flows if w["name"] == name), None) or (usable[0] if usable else None) or (flows[0] if flows else None)
     out = {"model": model, "loader": files[model][0] if model in files else None, "family": family,
            "workflows": [{"name": w["name"], "error": w["error"]} for w in flows],
-           "name": pick["name"] if pick else None, "graph": pick["graph"] if pick else None, "own": bool(pick and pick["name"] == OWN),
-           "missing": [], "problem": None, "warning": warning}
+           "name": pick["name"] if pick else None, "graph": pick["graph"] if pick else None, "anatomy": pick["anatomy"] if pick else None,
+           "own": bool(pick and pick["name"] == OWN), "missing": [], "problem": None, "warning": warning}
     if not pick:
         out["problem"] = f"no {families.label(family)} workflow" + ("" if shelf and shelf.root else ": set COMFYUI_DIR")
     elif pick["error"]:
         out["problem"] = f"{pick['name'].removeprefix(FILE)}: {pick['error']}"
     elif not out["own"]:
-        if model and Anatomy(pick["graph"]).loader:
-            out["graph"] = _companions(pick["graph"], Anatomy(pick["graph"]), model, client)
-        out["missing"] = shelf_mod.missing(client, out["graph"])
+        out["graph"], out["anatomy"], out["missing"] = o.ready(pick, model)
     return out
 
 
@@ -201,52 +277,66 @@ def _same_loras(want: list[dict], have: list[dict]) -> bool:
                and (w.get("clip") is None or by[w["name"]]["clip"] is None or float(w["clip"]) == by[w["name"]]["clip"]) for w in want)
 
 
-def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, model: str | None = None, workflow: str | None = None,
-                  prefer_shelf: bool = False) -> dict:
-    """What the New task window shows: models by family, the workflows for the chosen model's family,
-    the prompt (editable), size, the settings that workflow has, its optional LoRAs, and the seed."""
-    src = json.loads(row["graph_json"])
-    sa, sm = Anatomy(src), comfymeta.parse_graph(src)
-    try:
-        opts, err, starting = client.options(), None, False
-        ch = choose(c, row, client, shelf, model, workflow, prefer_shelf)
-        mods = shelf_mod.models(c, client)
-    except comfy.ComfyError as e:
-        opts, err, starting, mods = None, str(e), e.starting, {}
-        ch = {"model": sa.model_file, "family": sa.family, "workflows": [{"name": OWN, "error": None}], "name": OWN, "graph": src,
-              "own": True, "missing": [], "problem": None}
-    g = ch["graph"] or src
-    a = Anatomy(g)
-    choices = {"sampler": (opts or {}).get("samplers", []), "scheduler": (opts or {}).get("schedulers", [])}
+def _fields(s: Source, ch: dict) -> dict:
+    """What a task's fields hold for this source with this choice of model and workflow: its prompt, size,
+    settings, LoRAs and seed (the window's fields, and what a batch keeps of each image)."""
+    sa, sm = s.anatomy, s.meta
+    a = ch.get("anatomy") or Anatomy(ch["graph"] or s.graph)
     # the image's own workflow: the words as typed there (editing replaces those; a fixed part before them stays);
     # another workflow: all of the image's prompt
     pos = _typed(a, "positive") if ch["own"] else _words(sa, "positive")
     neg_typed = _typed(a, "negative") if ch["own"] else {}
+    row = s.row
     w, h = sa.latent_size() or ((row["width"], row["height"]) if row["id"] and row["width"] else (1024, 1024))
     size = (w, h) if ch["family"] == sa.family else _native_size(ch["family"], w, h)
-    # models: families that have a workflow recipe or files, the image's family first; "" = can't tell
-    # each model as you name it: its alias, else its file name without folder or extension (A-Z by that)
-    al = db.aliases(c)
-    shown = lambda f: al.get(("model", comfymeta.strip_ext(f))) or comfymeta.strip_ext(f)
-    groups = [g | {"files": sorted(({"file": f, "label": shown(f)} for f in g["files"]), key=lambda x: comfymeta.natural(x["label"]))}
-              for g in families.grouped(mods, first=sa.family)]
     return {
-        "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
-        "task_id": row["prompt_id"] if isinstance(row, dict) else None,
-        "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
-        "source_family": sa.family, "family": ch["family"], "family_label": families.label(ch["family"]),
-        "model": ch["model"], "models": groups,
-        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "warning": ch.get("warning"),
+        "anatomy": a,
         "prompt": {"kind": "gl" if _gl(a) else "text",
                    "editable": bool(a.text["positive"]), "negative_used": bool(a.text["negative"]),
                    "positive": pos["text"] if "text" in pos else sm["positive"], "g": pos.get("g", pos.get("text", "")), "l": pos.get("l", pos.get("text", "")),
                    "negative": neg_typed.get("text", neg_typed.get("g")) if neg_typed else (sm["negative"] or ""), "hash": sm["prompt_hash"]},
         "size": list(size), "resizable": a.size is not None,
-        "settings": [{"key": k, "label": lbl, "type": t, "value": a.value(k), **({"options": choices[k]} if t == "select" else {})}
-                     for k, lbl, t in SETTINGS if k in a.free],
+        "settings": [{"key": k, "label": lbl, "type": t, "value": a.value(k)} for k, lbl, t in SETTINGS if k in a.free],
         "loras": _loras(a),
-        **(_lora_offer(c, client, ch["family"], a) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
         "seed": sm["seed"], "seedable": "seed" in a.slots,
+    }
+
+
+def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, model: str | None = None, workflow: str | None = None,
+                  prefer_shelf: bool = False) -> dict:
+    """What the New task window shows: models by family, the workflows for the chosen model's family,
+    the prompt (editable), size, the settings that workflow has, its optional LoRAs, and the seed."""
+    o = Offer(c, client, shelf)
+    s = o.source(row)
+    try:
+        opts, err, starting = o.options, None, False
+        ch = choose(c, row, client, shelf, model, workflow, prefer_shelf, offer=o)
+        mods = o.models
+    except comfy.ComfyError as e:
+        opts, err, starting, mods = None, str(e), e.starting, {}
+        ch = {"model": s.anatomy.model_file, "family": s.anatomy.family, "workflows": [{"name": OWN, "error": None}], "name": OWN, "graph": s.graph,
+              "anatomy": s.anatomy, "own": True, "missing": [], "problem": None}
+    f = _fields(s, ch)
+    a = f.pop("anatomy")
+    choices = {"sampler": (opts or {}).get("samplers", []), "scheduler": (opts or {}).get("schedulers", [])}
+    for x in f["settings"]:
+        if x["type"] == "select":
+            x["options"] = choices[x["key"]]
+    # models: families that have a workflow recipe or files, the image's family first; "" = can't tell
+    # each model as you name it: its alias, else its file name without folder or extension (A-Z by that)
+    al = db.aliases(c)
+    shown = lambda f: al.get(("model", comfymeta.strip_ext(f))) or comfymeta.strip_ext(f)  # noqa: E731
+    groups = [g | {"files": sorted(({"file": f, "label": shown(f)} for f in g["files"]), key=lambda x: comfymeta.natural(x["label"]))}
+              for g in families.grouped(mods, first=s.anatomy.family)]
+    return {
+        "image_id": row["id"], "thumb": db.media_url("thumb", row["id"], row["sha256"]) if row["id"] else None,
+        "task_id": row["prompt_id"] if isinstance(row, dict) else None,
+        "attributes": creation.inherited(c, row, users.profile_id()),  # what its new images take from it
+        "source_family": s.anatomy.family, "family": ch["family"], "family_label": families.label(ch["family"]),
+        "model": ch["model"], "models": groups,
+        "workflow": ch["name"], "workflows": ch["workflows"], "missing": ch["missing"], "problem": ch["problem"], "warning": ch.get("warning"),
+        **f,
+        **(_lora_offer(c, client, ch["family"], a) if opts is not None else {"lora_names": [], "lora_suggested": [], "lora_clip": False}),
         "comfy": {"ok": opts is not None, "error": err, "starting": starting, "url": client.url},
     }
 
@@ -274,18 +364,34 @@ def parse_seed_spec(spec: str) -> list[int]:
     return out
 
 
-def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
-    """Which signatures already exist as images, and which are queued or recently done."""
-    have, queued = set(), set()
+def taken(c, sigs: list[str]) -> dict[str, str]:
+    """Where jobs with these signatures are already, in this space: "kept" (an image in the library), "queued" (a job
+    queued, or done less than DONE_GRACE ago: its image may not be read yet) or "trashed" (an image in the trash).
+    A new job is not in it. One look for every 500, however many sources they come from."""
+    out: dict[str, str] = {}
+    P, sigs = users.profile_id(), list(dict.fromkeys(sigs))
     for i in range(0, len(sigs), 500):
         chunk = sigs[i:i + 500]
         q = ",".join("?" * len(chunk))
-        # (by signature, not by space: the space's own index would read every image it has)
-        have |= {r[0] for r in c.execute(f"SELECT gen_sig FROM images INDEXED BY ix_images_sig WHERE missing = {IMG.PRESENT} AND profile=? AND gen_sig IN ({q})", [users.profile_id(), *chunk])}  # made in this space
-        queued |= {r[0] for r in c.execute(f"""SELECT s.gen_sig FROM submissions s JOIN queue j ON j.id = s.prompt_id
+        queued = {r[0] for r in c.execute(f"""SELECT s.gen_sig FROM submissions s JOIN queue j ON j.id = s.prompt_id
                    WHERE j.profile = ? AND s.gen_sig IN ({q})
-                   AND (s.status='queued' OR (s.status='done' AND s.created > ?))""", [users.profile_id(), *chunk, time.time() - DONE_GRACE])}  # in this space's queue
-    return have, queued
+                   AND (s.status='queued' OR (s.status='done' AND s.created > ?))""", [P, *chunk, time.time() - DONE_GRACE])}
+        # (by signature, not by space: the space's own index would read every image it has)
+        made = {}
+        for sig, missing in c.execute(f"SELECT gen_sig, missing FROM images INDEXED BY ix_images_sig WHERE missing IN {sql_in((IMG.PRESENT, IMG.TRASHED))} "
+                                      f"AND profile=? AND gen_sig IN ({q})", [P, *chunk]):
+            made[sig] = "kept" if missing == IMG.PRESENT or made.get(sig) == "kept" else "trashed"
+        for sig in chunk:
+            where = "kept" if made.get(sig) == "kept" else "queued" if sig in queued else made.get(sig)
+            if where:
+                out[sig] = where
+    return out
+
+
+def _taken(c, sigs: list[str]) -> tuple[set[str], set[str]]:
+    """Which signatures already exist as images (in the library, not the trash), and which are queued or recently done."""
+    t = taken(c, sigs)
+    return {s for s, w in t.items() if w == "kept"}, {s for s, w in t.items() if w == "queued"}
 
 
 def _companions(graph: dict, a: Anatomy, model: str, client: comfy.Client) -> dict:
@@ -302,27 +408,20 @@ def _companions(graph: dict, a: Anatomy, model: str, client: comfy.Client) -> di
     return out or graph
 
 
-def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | None = None, seen: set | None = None) -> dict:
-    """Work out the jobs for a request; nothing is sent.
-
-    req: model, workflow ("own" or a shelf workflow's name), prompt {positive | g, l, negative}, size [w, h],
-         settings {cfg, steps, ...}, loras [{name, strength, clip}] (None: as the workflow has them), seed_mode ('same' | 'list' | 'random'),
-         seed_spec (for 'list'), count (for 'random').
-    seen: the jobs (signatures) a batch's other images already counted: one that would make the same job is not
-    counted again, whether it would be new, made already or queued."""
-    src = json.loads(row["graph_json"])
-    meta = comfymeta.parse_graph(src)
+def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
+    """What a request makes of one source, before any seed: the workflow with every change but the seed, and the
+    seeds to try first. Raises GenError when it cannot be done."""
+    s = o.source(row)
     if client is None:  # tests and old callers: the image's own workflow
-        ch = {"family": Anatomy(src).family, "graph": src, "own": True, "missing": [], "problem": None, "name": OWN}
+        ch = {"family": s.anatomy.family, "graph": s.graph, "anatomy": s.anatomy, "own": True, "missing": [], "problem": None, "name": OWN}
     else:
-        ch = choose(c, row, client, shelf, req.get("model"), req.get("workflow"))
+        ch = choose(c, row, client, o.shelf, req.get("model"), req.get("workflow"), offer=o)
     if ch["problem"]:
         raise GenError(ch["problem"])
     if ch["missing"]:
         raise GenError(f"The workflow {families.label(ch['family'])}/{ch['name']} needs files that ComfyUI does not have: "
                        + ", ".join(_plain(m["file"]) for m in ch["missing"]) + ". The Workflows tool has the download links.")
-    graph = ch["graph"]
-    a = Anatomy(graph)
+    graph, a = ch["graph"], ch["anatomy"]
     edits: dict = {}
     sets = {k: v for k, v in (req.get("settings") or {}).items() if k in a.free and v not in (None, "") and v != a.value(k)}
     if sets:
@@ -353,80 +452,100 @@ def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | N
             want = [h for h in have if h["name"] not in {w["name"] for w in want}] + want
         if not _same_loras(want, have):
             new = [w["name"] for w in want if w["name"] not in {h["name"] for h in have}]
-            gone = [n for n in new if client is not None and n not in client.options()["loras"]]
+            gone = [n for n in new if client is not None and n not in o.options["loras"]]
             if gone:
                 raise GenError("ComfyUI does not have " + ("this LoRA: " if len(gone) == 1 else "these LoRAs: ") + ", ".join(map(_plain, gone)) + ".")
             edits["loras"] = want
-    if "seed" not in a.slots:  # no seed to change (DisableNoise...): one job
-        req = {**req, "seed_mode": "same"}
+    seedable = "seed" in a.slots
+    mode = req.get("seed_mode", "list") if seedable else "same"  # no seed to change (DisableNoise...): one job
     try:
-        workflow.build(graph, seed=0 if "seed" in a.slots else None, **edits)  # fail early on an impossible edit
+        built = workflow.build(graph, seed=0 if seedable else None, anatomy=a, **edits)  # every job: this, with its own seed
     except ValueError as e:
         raise GenError(str(e)) from None
+    out = {"built": built, "slot": a.slots.get("seed"), "seedable": seedable, "edits": sorted(edits), "mode": mode,
+           "count": max(1, min(int(req.get("count") or 1), MAX_JOBS)), "next": (s.meta["seed"] or 0) + 1, "tried": 0,
+           "send": [], "exist": [], "trashed": [], "queued": []}
+    if mode == "same":
+        out["seeds"] = [s.meta["seed"] or 0]
+    elif mode == "list":
+        out["seeds"] = parse_seed_spec(req.get("seed_spec") or "")
+        if not out["seeds"]:
+            raise GenError("Enter at least one seed.")
+        if len(out["seeds"]) > MAX_JOBS * 10:
+            raise GenError(f"At most {MAX_JOBS} jobs can be queued at once.")
+    elif mode in ("next", "random"):
+        out["seeds"] = _more(out)
+    else:
+        raise GenError(f"unknown seed mode {mode}")
+    return out
 
-    mode = req.get("seed_mode", "list")
-    count = max(1, min(int(req.get("count") or 1), MAX_JOBS))
-    send, exist, queued = [], [], []
 
-    seedable = "seed" in a.slots
+def _more(p: dict) -> list[int]:
+    """The next seeds to try for "next" and "random", until the count asked for is new (or enough were tried)."""
+    need = p["count"] - len(p["send"])
+    if p["mode"] not in ("next", "random") or need <= 0 or p["tried"] >= p["count"] * 50:
+        return []
+    p["tried"] += need
+    if p["mode"] == "next":
+        p["next"] += need
+        return list(range(p["next"] - need, p["next"]))
+    return [random.randrange(SEED_MAX) for _ in range(need)]
 
-    def check(seeds: list[int]) -> None:
-        if seedable and len(seeds) > 1:  # worked out once; the others differ by their seed alone
-            built = workflow.build(graph, seed=seeds[0], **edits)
-            jobs, sigs = list(zip(seeds, workflow.reseeded(built, seeds))), workflow.signatures(built, seeds)
-        else:
-            jobs = [(s, workflow.build(graph, seed=s if seedable else None, **edits)) for s in seeds]
-            sigs = [workflow.signature(g) for _, g in jobs]
-        have, q = _taken(c, sigs)
-        batch_seen = {j["sig"] for j in send}
-        for (s, g), sig in zip(jobs, sigs):
-            if seen is not None:
+
+def _sort(c, plans: list[dict], seen: set) -> None:
+    """Each source's jobs sorted into new (send), made already (exist: kept; trashed) and queued, its seeds first,
+    then more for "next" and "random" until each has its count of new ones. A job several sources would make counts
+    once (seen). Each round looks at the library and the queue once for every source together (taken)."""
+    todo = [(p, p.pop("seeds")) for p in plans]
+    while todo:
+        jobs = []
+        for p, seeds in todo:
+            b, slot = p["built"], p["slot"]  # (building keeps every node where it is: the seed's too)
+            jobs.append((p, list(zip(seeds, workflow.reseeded(b, seeds, slot), workflow.signatures(b, seeds, slot))) if p["seedable"]
+                         else [(seeds[0], b, workflow.signature(b))]))
+        where = taken(c, [sig for _, js in jobs for _, _, sig in js])
+        for p, js in jobs:
+            for seed, g, sig in js:
                 if sig in seen:
                     continue
                 seen.add(sig)
-            if sig in have:
-                exist.append(s)
-            elif sig in q:
-                queued.append(s)
-            elif sig not in batch_seen:
-                send.append({"seed": s, "graph": g, "sig": sig})
-                batch_seen.add(sig)
+                w = where.get(sig)
+                if w is None:
+                    p["send"].append({"seed": seed, "graph": g, "sig": sig})
+                else:
+                    p["exist" if w == "kept" else w].append(seed)
+        todo = [(p, more) for p in plans if (more := _more(p))]
+    for p in plans:
+        if p["mode"] in ("next", "random"):
+            p["send"] = p["send"][:p["count"]]
 
-    if mode == "same":
-        check([meta["seed"] or 0])
-    elif mode == "list":
-        seeds = parse_seed_spec(req.get("seed_spec") or "")
-        if not seeds:
-            raise GenError("Enter at least one seed.")
-        if len(seeds) > MAX_JOBS * 10:
-            raise GenError(f"At most {MAX_JOBS} jobs can be queued at once.")
-        check(seeds)
-        if len(send) > MAX_JOBS:
-            raise GenError(f"At most {MAX_JOBS} jobs can be queued at once. This would queue {len(send)}.")
-    elif mode in ("next", "random"):
-        rnd = random.Random()
-        nxt = (meta["seed"] or 0) + 1
-        tried = 0
-        while len(send) < count and tried < count * 50:
-            need = count - len(send)
-            if mode == "next":
-                seeds = list(range(nxt, nxt + need))
-                nxt += need
-            else:
-                seeds = [rnd.randrange(SEED_MAX) for _ in range(need)]
-            tried += need
-            check(seeds)
-        send = send[:count]
-    else:
-        raise GenError(f"unknown seed mode {mode}")
-    if send and client:  # what ComfyUI would refuse, said now (the jobs differ only in their seed)
+
+def _finish(p: dict, client: comfy.Client | None) -> dict:
+    """A source's plan as it is given: what ComfyUI would refuse said now (the jobs differ only in their seed)."""
+    if p["mode"] == "list" and len(p["send"]) > MAX_JOBS:
+        raise GenError(f"At most {MAX_JOBS} jobs can be queued at once. This would queue {len(p['send'])}.")
+    if p["send"] and client:
         try:
-            problems = graph_mod.check(send[0]["graph"], client.node)
+            problems = graph_mod.check(p["send"][0]["graph"], client.node)
         except comfy.ComfyError:
             problems = []  # ComfyUI unreachable: it says so when the jobs are sent
-        if problems:
+        if problems and not any(m.startswith("/object_info/") for m in client.missed):  # a node never described yet can't be checked
             raise GenError("; ".join(problems[:3]))
-    return {"send": send, "exist": exist, "queued": queued, "edits": sorted(edits)}
+    return {k: p[k] for k in ("send", "exist", "trashed", "queued", "edits")}
+
+
+def plan(c, row, req: dict, client: comfy.Client | None = None, shelf: Shelf | None = None, seen: set | None = None) -> dict:
+    """Work out the jobs for a request; nothing is sent.
+
+    req: model, workflow ("own" or a shelf workflow's name), prompt {positive | g, l, negative}, size [w, h],
+         settings {cfg, steps, ...}, loras [{name, strength, clip}] (None: as the workflow has them), seed_mode ('same' | 'list' | 'random'),
+         seed_spec (for 'list'), count (for 'random').
+    seen: the jobs (signatures) counted already, by a batch's other images: one that would make the same job is not
+    counted again, whether it would be new, made already or queued.
+    {send: [{seed, graph, sig}], exist, trashed, queued: [seed], edits}"""
+    p = _prepare(c, row, req, client, Offer(c, client, shelf))
+    _sort(c, [p], set() if seen is None else seen)
+    return _finish(p, client)
 
 
 def prompt_hash_of(graph: dict) -> str | None:
@@ -489,13 +608,17 @@ def _own(c, row, graph: dict, chosen: Chosen) -> dict:
     return {**takes, **dict.fromkeys(chosen.cleared), **chosen.to(c, graph)}
 
 
-def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: bool, attributes: dict | None = None) -> tuple[int, list[str], str | None]:
+def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: bool, attributes: dict | None = None) -> tuple[int, list[str], Counter]:
     """Queue each source's jobs (row, its jobs), as one batch (automatic enhancement ranks within it) and one change
-    to the queue: each at the end, or at the front (sent in reverse there, so they keep their order). Then the
-    engine is handed the next job at once; if it refuses it (a model it lacks, a bad value), that is the error, and
-    the job shows as failed in the Queue. (queued, prompt ids, error)"""
+    to the queue: each at the end, or at the front (sent in reverse there, so they keep their order). A job queued
+    or made since it was worked out (Queue pressed twice) is left out, under the queue's lock. The queue's worker
+    hands jobs to engines; a job an engine refuses shows as failed in the Queue. (queued, prompt ids, left out by
+    where they are: kept, trashed, queued)"""
     ids, batch, chosen, profile = [], uuid.uuid4().hex, Chosen(attributes), users.profile_id()
     with jobqueue.batch(c):
+        now = taken(c, [j["sig"] for _, js in plans for j in js])
+        late = Counter(now.values())
+        plans = [(row, [j for j in js if j["sig"] not in now]) for row, js in plans]
         # a source's jobs differ by their seed alone: one prompt, given its values once, before any of the jobs
         # exists (each is handed over with its prompt's values); what is left is each job's own
         jobs = [(row, job, own) for row, js in plans if js for own in [_own(c, row, js[0]["graph"], chosen)] for job in js]
@@ -509,15 +632,60 @@ def _send(c, plans: list[tuple[dict, list[dict]]], client: comfy.Client, front: 
     ids = [pid for pid, _ in ids]
     c.commit()
     jobqueue.queued(c)  # queued: that is all this does. The queue's worker hands jobs to engines; a job an engine refuses shows as failed in the Queue
-    return len(ids), ids, None
+    return len(ids), ids, late
+
+
+def queue(c, worked: dict, req: dict, client: comfy.Client | None = None) -> dict:
+    """Queue the jobs worked out for a request (work_out, plan_many): its new ones. req: front, and attributes (what
+    New task set for the attributes: Chosen)."""
+    sent, ids, late = _send(c, [(row, p["send"]) for row, p in worked["plans"]], client, bool(req.get("front")), req.get("attributes"))
+    return {"sent": sent, "skipped_existing": worked["exist"] + late["kept"], "skipped_trashed": worked["trashed"] + late["trashed"],
+            "skipped_queued": worked["queued"] + late["queued"], "not_sent": worked["send"] - sent - sum(late.values()), "prompt_ids": ids, "error": None,
+            "failed": worked["failed"], "reasons": worked["reasons"]}
 
 
 def submit(c, row, req: dict, client: comfy.Client, shelf: Shelf | None = None) -> dict:
-    """Queue what a request asks for. req["attributes"]: what New task set for the attributes (Chosen)."""
-    p = plan(c, row, req, client, shelf)
-    sent, ids, error = _send(c, [(row, p["send"])], client, bool(req.get("front")), req.get("attributes"))
-    return {"sent": sent, "skipped_existing": len(p["exist"]), "skipped_queued": len(p["queued"]),
-            "not_sent": len(p["send"]) - sent, "prompt_ids": ids, "error": error}
+    """Queue what a request asks for, of one source."""
+    return queue(c, _worked([(row, plan(c, row, req, client, shelf))]), req, client)
+
+
+def _worked(plans: list[tuple], reasons: dict | None = None) -> dict:
+    """Sources' plans, with what they come to: {plans: [(row, plan)], send, exist, trashed, queued (counts), failed,
+    reasons (the most common first)}."""
+    reasons = reasons or {}
+    return {"plans": plans, **{k: sum(len(p[k]) for _, p in plans) for k in ("send", "exist", "trashed", "queued")},
+            "failed": sum(reasons.values()), "reasons": [f"{n} × {why}" if n > 1 else why for why, n in sorted(reasons.items(), key=lambda x: -x[1])[:4]]}
+
+
+_running: dict[str, Future] = {}
+_running_lock = threading.Lock()
+
+
+def work_out(c, req: dict, row, client: comfy.Client, shelf: Shelf | None) -> dict:
+    """The jobs a request asks for (_worked): of a batch (req's image_ids, task_ids) or of one source (row(), called
+    only then). Requests that ask the same at the same time share one working out: Queue pressed while the check of
+    the same form is under way takes that check's jobs, and does not work them out again."""
+    key = json.dumps([users.profile_id(), users.me(), {k: v for k, v in req.items() if k not in ("front", "attributes")}], sort_keys=True, default=str)
+    with _running_lock:
+        ahead = _running.get(key)
+        if ahead is None:
+            mine = _running[key] = Future()
+    if ahead is not None:
+        return ahead.result()
+    try:
+        if req.get("image_ids") or req.get("task_ids"):
+            out = plan_many(c, req, client, shelf)
+        else:
+            r = row()
+            out = _worked([(r, plan(c, r, req, client, shelf))])
+        mine.set_result(out)
+        return out
+    except BaseException as e:
+        mine.set_exception(e)
+        raise
+    finally:
+        with _running_lock:
+            _running.pop(key, None)
 
 
 # ---------------------------------------------------------------- many images at once
@@ -552,59 +720,72 @@ def _batch_prompt(p: dict, given: dict | None, add: dict | None) -> dict:
     return own
 
 
-def batch_req(c, row, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
+def batch_req(c, row, req: dict, client: comfy.Client, shelf: Shelf | None, offer: Offer | None = None) -> dict:
     """One image's request in a batch: the same as opening that image alone and changing what the batch changed.
     Each keeps its own prompt and size (at a new family's native area when the model's family differs) and, unless
     set for all, its model, settings and LoRAs. req's prompt sets a field for all; prompt_add adds text before or
     after each one's own (prepend, append); size sets it for all."""
-    t = template_info(c, row, client, shelf, req.get("model") or None, req.get("workflow") or None,
-                      prefer_shelf=bool(req.get("model")) and req.get("workflow") != OWN)
-    if t["comfy"]["error"]:
-        raise comfy.ComfyError(t["comfy"]["error"])
+    o = offer or Offer(c, client, shelf)
+    ch = choose(c, row, client, shelf, req.get("model") or None, req.get("workflow") or None,
+                prefer_shelf=bool(req.get("model")) and req.get("workflow") != OWN, offer=o)
+    t = _fields(o.source(row), ch)
     p = t["prompt"]
     prompt = _batch_prompt(p, req.get("prompt"), req.get("prompt_add")) if p["editable"] else None
     if not p["editable"] and (any(v is not None for v in (req.get("prompt") or {}).values()) or req.get("prompt_add")):
         raise GenError("The prompt of this workflow cannot be changed.")
     size = (req.get("size") or t["size"]) if t["resizable"] else None
     has = {s["key"] for s in t["settings"]}
-    return {"model": t["model"], "workflow": t["workflow"], "prompt": prompt, "size": size,
+    return {"model": ch["model"], "workflow": ch["name"], "prompt": prompt, "size": size,
             "settings": {k: v for k, v in (req.get("settings") or {}).items() if k in has and v not in (None, "")},
             "loras": req.get("loras"), "loras_mode": req.get("loras_mode"),
             "seed_mode": req.get("seed_mode", "same"), "seed_spec": req.get("seed_spec", ""), "count": req.get("count", 1)}
 
 
-def _batch_rows(c, req: dict, client: comfy.Client):
-    """The batch's images (image_ids) or ComfyUI jobs (task_ids), each as a row, or the reason it can't be one."""
-    for pid in req.get("task_ids") or []:
-        try:
-            yield task_row(c, pid)
-        except GenError as e:
-            yield e
-    for iid in req.get("image_ids") or []:
-        r = c.execute(f"SELECT * FROM images WHERE id=? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}", (iid,)).fetchone()  # a queued one: its job is the source
-        yield r if r and r["graph_json"] else GenError("This image has no ComfyUI workflow.")
+def _batch_rows(c, req: dict, client: comfy.Client | None = None):
+    """The batch's images (image_ids) or ComfyUI jobs (task_ids), each as a row, or the reason it can't be one. Read
+    a few hundred at a time, in the order asked."""
+    def chunks(ids):
+        return (ids[i:i + 500] for i in range(0, len(ids), 500))
+    for ids in chunks(list(req.get("task_ids") or [])):
+        got = {r["id"]: r["graph"] for r in c.execute(f"SELECT id, graph FROM queue WHERE id IN ({','.join('?' * len(ids))})", ids)}
+        for pid in ids:
+            yield {"id": None, "prompt_id": pid, "graph_json": got[pid]} if got.get(pid) else GenError("That job is no longer in the queue.")
+    for ids in chunks(list(req.get("image_ids") or [])):
+        got = {r["id"]: r for r in c.execute(f"SELECT * FROM images WHERE id IN ({','.join('?' * len(ids))}) AND missing != {IMG.QUEUED} "
+                                             f"AND profile = {users.profile_id()}", ids)}  # a queued one: its job is the source
+        for iid in ids:
+            r = got.get(iid)
+            yield r if r and r["graph_json"] else GenError("This image has no ComfyUI workflow.")
 
 
 def plan_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
-    """Each image's (or job's) plan; the ones that can't be done are counted with their reasons. {plans: [(row, plan)], ...}"""
+    """Each image's (or job's) plan; the ones that can't be done are counted with their reasons (_worked). What the
+    engine and the shelf offer is worked out once for all of them (Offer), and the library and the queue are looked
+    at once for all their jobs (_sort)."""
     n = len(req.get("image_ids") or []) + len(req.get("task_ids") or [])
     if not n:
         raise GenError("No images are selected.")
     if n > MAX_JOBS:
         raise GenError(f"At most {MAX_JOBS} images can be used at once. {n} are selected.")
-    plans, reasons, seen = [], {}, set()  # seen: jobs counted once, however many images would make them
+    o, ready, reasons = Offer(c, client, shelf), [], {}
     for r in _batch_rows(c, req, client):
         try:
             if isinstance(r, GenError):
                 raise r
-            plans.append((r, plan(c, r, batch_req(c, r, req, client, shelf), client, shelf, seen)))
+            ready.append((r, _prepare(c, r, batch_req(c, r, req, client, shelf, o), client, o)))
         except (GenError, comfymeta.ParseError, ValueError) as e:
             reasons[str(e)] = reasons.get(str(e), 0) + 1
-    send = sum(len(p["send"]) for _, p in plans)
-    if send > MAX_JOBS:
-        raise GenError(f"At most {MAX_JOBS} jobs can be queued at once. This would queue {send}.")
-    return {"plans": plans, "send": send, "exist": sum(len(p["exist"]) for _, p in plans), "queued": sum(len(p["queued"]) for _, p in plans),
-            "failed": sum(reasons.values()), "reasons": [f"{n} × {why}" if n > 1 else why for why, n in sorted(reasons.items(), key=lambda x: -x[1])[:4]]}
+    _sort(c, [p for _, p in ready], set())  # seen: jobs counted once, however many images would make them
+    plans = []
+    for r, p in ready:
+        try:
+            plans.append((r, _finish(p, client)))
+        except GenError as e:
+            reasons[str(e)] = reasons.get(str(e), 0) + 1
+    out = _worked(plans, reasons)
+    if out["send"] > MAX_JOBS:
+        raise GenError(f"At most {MAX_JOBS} jobs can be queued at once. This would queue {out['send']}.")
+    return out
 
 
 def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
@@ -616,24 +797,31 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
     vals: dict[str, list] = {}
     keys: dict[str, set] = {"settings": set()}
     creatable_ids = [a.id for a in creation.creatable()]
+    o = Offer(c, client, shelf)
     for r in rows[:MAX_JOBS]:
         try:
-            t = template_info(c, r, client, shelf, req.get("model") or None, req.get("workflow") or None,
-                              prefer_shelf=bool(req.get("model")) and req.get("workflow") != OWN)
+            s = o.source(r)
+            try:
+                ch = choose(c, r, client, shelf, req.get("model") or None, req.get("workflow") or None,
+                            prefer_shelf=bool(req.get("model")) and req.get("workflow") != OWN, offer=o)
+            except comfy.ComfyError:  # the engine not answering: each image's own workflow, as its window shows it then
+                ch = {"model": s.anatomy.model_file, "family": s.anatomy.family, "graph": s.graph, "anatomy": s.anatomy, "own": True}
+            t = _fields(s, ch)
         except (GenError, comfymeta.ParseError, ValueError):
             continue
         p = t["prompt"]
-        one = {"model": t["model"], "seed": t.get("seed"), "size": list(t["size"]) if t["resizable"] else None,
+        one = {"model": ch["model"], "seed": t["seed"], "size": list(t["size"]) if t["resizable"] else None,
                "positive": p["positive"] if p["editable"] and p["kind"] != "gl" else (p["g"] if p["editable"] and p["g"] == p["l"] else None),
                "g": p["g"] if p["editable"] else None, "l": p["l"] if p["editable"] else None,
                "negative": p["negative"] if p["editable"] else None}
         for k, v in one.items():
             vals.setdefault(k, []).append(v)
+        attrs = creation.inherited(c, r, users.profile_id())
         for a in creatable_ids:
-            vals.setdefault("attr:" + a, []).append(t["attributes"].get(a))
-        for s in t["settings"]:
-            vals.setdefault("set:" + s["key"], []).append(s["value"])
-            keys["settings"].add(s["key"])
+            vals.setdefault("attr:" + a, []).append(attrs.get(a))
+        for x in t["settings"]:
+            vals.setdefault("set:" + x["key"], []).append(x["value"])
+            keys["settings"].add(x["key"])
         vals.setdefault("loras", []).append(t["loras"])
     n = len(vals.get("model", []))
     if not n:
@@ -651,10 +839,7 @@ def common(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
 
 
 def submit_many(c, req: dict, client: comfy.Client, shelf: Shelf | None) -> dict:
-    p = plan_many(c, req, client, shelf)
-    sent, pids, error = _send(c, [(row, pl["send"]) for row, pl in p["plans"]], client, bool(req.get("front")), req.get("attributes"))
-    return {"sent": sent, "skipped_existing": p["exist"], "skipped_queued": p["queued"], "not_sent": p["send"] - sent,
-            "prompt_ids": pids, "error": error, "failed": p["failed"], "reasons": p["reasons"]}
+    return queue(c, plan_many(c, req, client, shelf), req, client)
 
 
 _seen_done = 0

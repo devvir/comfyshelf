@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from .anatomy import Anatomy
+from .anatomy import Anatomy, Slot
 from .graph import Graph, Out, is_link
 
 # inputs that do not change the picture: where files are saved and under what name (ComfyShelf names every node's
@@ -88,11 +88,11 @@ def _fed_by(nodes: dict, source: str) -> set[str]:
     return out
 
 
-def signatures(built: dict, seeds: list[int]) -> list[str]:
+def signatures(built: dict, seeds: list[int], slot: Slot | None = None) -> list[str]:
     """signature() of a built graph with each of these seeds (what reseeded() makes), without working each whole
     graph out again: a seed changes its own node and the few it feeds; every other node's fingerprint is worked out
-    once. A batch of images times a list of seeds is thousands of them."""
-    slot = Anatomy(built).slots.get("seed")
+    once. A batch of images times a list of seeds is thousands of them. slot: where its seed is, when known."""
+    slot = slot or Anatomy(built).slots.get("seed")
     if slot is None:
         raise ValueError("This workflow has no seed to change.")
     nodes = _nodes(built)
@@ -209,10 +209,10 @@ def set_loras(g: Graph, a: Anatomy, want: list[dict]) -> None:
             after = add_lora(g, after, w["name"], strength, None if clip is None else float(clip))
 
 
-def reseeded(built: dict, seeds: list[int]) -> list[dict]:
+def reseeded(built: dict, seeds: list[int], slot: Slot | None = None) -> list[dict]:
     """A built graph once per seed, the seed alone changed: the same as build() for each, without working the graph
-    out again (a batch of images times a list of seeds is hundreds of them)."""
-    slot = Anatomy(built).slots.get("seed")
+    out again (a batch of images times a list of seeds is hundreds of them). slot: where its seed is, when known."""
+    slot = slot or Anatomy(built).slots.get("seed")
     if slot is None:
         raise ValueError("This workflow has no seed to change.")
     out = []
@@ -225,11 +225,12 @@ def reseeded(built: dict, seeds: list[int]) -> list[dict]:
 
 def build(graph: dict, *, seed: int | None = None, settings: dict | None = None, model: str | None = None,
           model_loader: str | None = None, prompt: dict | None = None, size: tuple[int, int] | None = None,
-          loras: list[dict] | None = None) -> dict:
+          loras: list[dict] | None = None, anatomy: Anatomy | None = None) -> dict:
     """A copy of the graph with these changes (None = keep). settings: {"cfg", "steps", "sampler",
     "scheduler", "guidance", "shift"}, each written where this workflow keeps it (see anatomy).
-    prompt: {"positive": words, "negative": words} typed into the encoders; loras: see set_loras."""
-    a = Anatomy(graph)
+    prompt: {"positive": words, "negative": words} typed into the encoders; loras: see set_loras. anatomy: the graph's,
+    when it is known already."""
+    a = anatomy or Anatomy(graph)
     gr = Graph(graph)
     g = gr.nodes
     if prompt is not None:
