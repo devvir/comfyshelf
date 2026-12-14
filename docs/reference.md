@@ -91,11 +91,17 @@ The gallery filters, beside the images, filter by any attribute. Filters select 
 |---|---|
 | Click | Picks that value alone |
 | Ctrl+click | Adds or removes a value |
-| Shift+click | Picks a range, in filters shown as a list |
+| Shift+click | Picks a range, in filters shown as a list. In a search's list, adds the value and keeps the list open to pick more |
+| Enter | Picks the first match: the value typed, when it is in the list |
 
-Long lists show the values used most recently. Type in a filter's search field to find any other value. Seeds take
-a box for other seeds and ranges, such as `2-8,100,2300-2400`. **Generated** filters by day: today, the last 7 or
-30 days, or between two days. The filters' column can be resized.
+Long lists show the values used most recently. Type in a filter's search field to find any other value.
+
+**Numbers and ranges.** Seed, Steps and CFG also take what you type, whether or not any image has it. Type a value,
+a range such as `2-8`, or several separated by commas, such as `2-8,100,2300-2400`, then press Enter. Each becomes
+a pill. A value or range no image has gives an empty gallery.
+
+**Generated** filters by day: today, the last 7 or 30 days, or between two days. The filters' column can be
+resized.
 
 ### Prompts
 
@@ -306,7 +312,7 @@ Types to define an attribute with:
 | Folder path | Pick a folder, with everything below it | A text field, `/` between folders |
 | Labels | Pick values; images with all of them or any | Pills |
 | Choice | A chip for each value | A list of the choices |
-| Number | Pick values by searching, or type ranges (`2-8,100`) | A number field |
+| Number | Pick values by searching, or type values and ranges (`2-8,100`) | A number field |
 | Rating | A chip for each value | Stars |
 | Yes or no | Two chips | A checkbox |
 

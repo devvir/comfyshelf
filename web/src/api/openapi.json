@@ -221,6 +221,11 @@
       "title": "Sorts",
       "type": "boolean"
      },
+     "spans": {
+      "default": false,
+      "title": "Spans",
+      "type": "boolean"
+     },
      "type": {
       "title": "Type",
       "type": "string"

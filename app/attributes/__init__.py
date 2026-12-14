@@ -76,6 +76,7 @@ class Hooks:
     compute: Callable | None = None  # compute(attr, image) -> a value | None: worked out when a new image arrives (image: its
                                      # row's values and "meta", what its file says), for an image that has none yet
     picks: bool = True           # its filter's values are picked: a list in the address, under its key (else only params)
+    spans: bool = False          # a number whose filter takes any value or range typed in its search ("2-8", "7.5")
     counts: tuple = ()
     tables: dict = field(default_factory=dict)
     watch: tuple[str, ...] = ()
@@ -106,7 +107,7 @@ class Attribute:
         d = asdict(self)
         d.pop("hooks")
         return {**d, "key": self.key, "filter": self.hooks.where is not None, "picks": self.hooks.picks, "values": self.hooks.facet is not None,
-                "settable": self.hooks.set is not None, "valued": self.hooks.read is not None, "sorts": self.hooks.key is not None and self.show.sort is not None,
+                "settable": self.hooks.set is not None, "valued": self.hooks.read is not None, "sorts": self.hooks.key is not None and self.show.sort is not None, "spans": self.hooks.spans,
                 "params": [{"name": p.name, "default": p.default, "narrows": p.narrows} for p in self.hooks.params]}
 
 

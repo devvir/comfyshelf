@@ -2664,3 +2664,22 @@ def test_the_preview_says_what_a_running_node_is_doing():
     assert [live._stage(g, k) for k in "12345678"] == ["VAE decode", "Sampling", "Loading model", "Loading LoRA", "Encoding prompt",
                                                     "VAE encode", "Saving", "Remove background"]
     assert live._stage(g, None) is None and live._stage(g, "99") is None
+
+
+def test_a_number_filter_takes_ranges_and_values_typed_in_its_search():
+    """Seed, CFG and Steps: a range typed in the search ("2-8", "5..7.5") is a pick like a value; a value no image
+    has is fine too (nothing matches it). The old separate seed range still works."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        n = lambda **kw: c.get("/api/images", params={"meta": "any", "limit": 1000, **kw}).json()["total"]  # noqa: E731
+        allc = c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"]
+        seeds = sorted({x["seed"] for x in allc if x["seed"] is not None})
+        lo, hi = seeds[0], seeds[-1]
+        assert n(seed=f"{lo}-{hi}") == n(seeds=f"{lo}-{hi}") == len([x for x in c.get("/api/images", params={"meta": "any", "limit": 1000}).json()["items"] if x["seed"] is not None and lo <= x["seed"] <= hi])
+        assert n(seed="999999999") == 0 and n(seed="nonsense") == 0
+        both = n(seed=[str(lo), f"{hi}-{hi}"])
+        assert both == n(seed=str(lo)) + n(seed=str(hi)) or lo == hi
+        cfgs = sorted({x["cfg"] for x in allc if x["cfg"] is not None})
+        assert n(cfg=f"{cfgs[0]}..{cfgs[-1]}") >= len([x for x in allc if x["cfg"] is not None])
+        a = next(x for x in c.get("/api/attributes").json()["attributes"] if x["id"] == "seed")
+        assert a["spans"] and not next(x for x in c.get("/api/attributes").json()["attributes"] if x["id"] == "sampler")["spans"]

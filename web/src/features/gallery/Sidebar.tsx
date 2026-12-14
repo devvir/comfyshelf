@@ -23,13 +23,14 @@ export function Sidebar() {
   const { data: F } = useFacets(filters);
   const attrs = useAttributes();
 
-  // a picked value without images left (deleted, renamed elsewhere) would only give an empty gallery: drop it
+  // a picked value without images left (deleted, renamed elsewhere) would only give an empty gallery: drop it (not a
+  // number's, which may be typed: a value or range nothing has is a fair question)
   useEffect(() => {
     if (!F) return;
     const pruned: string[] = [], f = { ...u.f };
     for (const [k, vals] of Object.entries(u.f)) {
       const facet = F.values[k];
-      if (!facet) continue;
+      if (!facet || attrs?.find(a => a.key === k)?.spans) continue;  // a number takes values and ranges as typed: an empty gallery is its answer
       const have = new Set(facet.items.flatMap((o: any) => [o, ...(o.children || [])]).map((o: any) => String(o.value).toLowerCase()));
       const keep = vals.filter(v => have.has(String(v).toLowerCase()));
       if (keep.length < vals.length) { pruned.push(labelOf(k)); if (keep.length) f[k] = keep; else delete f[k]; }

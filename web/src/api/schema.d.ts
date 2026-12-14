@@ -2886,6 +2886,11 @@ export interface components {
              * @default false
              */
             sorts?: boolean;
+            /**
+             * Spans
+             * @default false
+             */
+            spans?: boolean;
             /** Type */
             type: string;
             /**

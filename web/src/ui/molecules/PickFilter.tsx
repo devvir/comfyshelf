@@ -1,7 +1,10 @@
 // A filter picked by searching: an input that lists the recent values when focused and the matches as you type
 // (prefix matches first, then the rest, ten at most), with the picked values as pills under it.
-// Click (or Enter) replaces the picked values with that one; Ctrl+click (Ctrl+Enter) adds it. × on a pill drops it.
+// Click (or Enter) replaces the picked values with that one; Ctrl+click (Ctrl+Enter) adds it; Shift+click
+// (Shift+Enter) adds it and keeps the list open, to pick several in a row. × on a pill drops it.
 // On a touch screen (no Ctrl) a tap adds, and a tap on a pill drops it.
+// Enter takes the first option, which is the one named exactly when there is one: typing a value whole is enough.
+// typed: a filter that takes what is typed as it is (numbers and ranges): the text is offered first, matched or not.
 import { useEffect, useRef, useState } from 'react';
 import { Combobox, TextInput, Tooltip, useCombobox } from '@mantine/core';
 import { isTouch } from '../phone';
@@ -10,15 +13,18 @@ import s from './PickFilter.module.css';
 export interface PickOption { value: string; label?: string; count?: number }
 
 const SHOWN = 10;
-const TIP = 'Ctrl+click adds';
+const TIP = 'Ctrl+click adds · Shift+click picks several';
+const TYPED = '\u0000typed';  // the option that is the text typed
 
-/** The options for a query: those starting with it first, then those containing it; SHOWN at most. */
+/** The options for a query: the one it names exactly first, then those starting with it, then those containing it;
+ * SHOWN at most. Enter takes the first. */
 export function rankOptions(options: PickOption[], q: string): PickOption[] {
   const ql = q.trim().toLowerCase();
   if (!ql) return options.slice(0, SHOWN);
   const text = (o: PickOption) => (o.label ?? o.value).toLowerCase();
-  const starts = options.filter(o => text(o).startsWith(ql)), within = options.filter(o => !text(o).startsWith(ql) && text(o).includes(ql));
-  return [...starts, ...within].slice(0, SHOWN);
+  const exact = (o: PickOption) => text(o) === ql || o.value.toLowerCase() === ql;
+  const starts = options.filter(o => !exact(o) && text(o).startsWith(ql)), within = options.filter(o => !exact(o) && !text(o).startsWith(ql) && text(o).includes(ql));
+  return [...options.filter(exact), ...starts, ...within].slice(0, SHOWN);
 }
 
 export interface PickFilterProps {
@@ -29,17 +35,31 @@ export interface PickFilterProps {
   onQuery?: (q: string) => void;   // the text typed, for the parent to fetch matches
   labelOf?: (v: string) => string; // how a picked value reads on its pill
   placeholder?: string;
-  children?: React.ReactNode;      // under the pills (a seed range box, a note)
+  children?: React.ReactNode;      // under the pills (a note)
+  typed?: (q: string) => string[] | null;  // the text typed as values to pick ("2-8, 100" -> two), or null: not one
 }
 
-export function PickFilter({ label, picked, onChange, options, onQuery, labelOf = v => v, placeholder = 'Search', children }: PickFilterProps) {
+export function PickFilter({ label, picked, onChange, options, onQuery, labelOf = v => v, placeholder = 'Search', children, typed }: PickFilterProps) {
   const [q, setQ] = useState('');
-  const add = useRef(false);  // the modifier of the click or Enter that picks
+  const add = useRef(false), keep = useRef(false);  // the modifiers of the click or Enter that picks: Ctrl adds, Shift adds and stays open
   const combo = useCombobox({ onDropdownClose: () => { combo.resetSelectedOption(); } });
   useEffect(() => { onQuery?.(q); }, [q]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = rankOptions(options, q);
+  const mine = q.trim() && typed ? typed(q) : null;  // the text itself, as values
+  const ranked = rankOptions(options, q);
+  const listed = mine?.length === 1 && ranked.some(o => o.value === mine[0]);  // the text is a value listed: that one, with its count
+  const shown = [...(mine?.length && !listed ? [{ value: TYPED, label: mine.join(', ') }] : []), ...ranked];
+  // something typed: the first option is the one Enter takes (shown as such), as the matches come in
+  const first = q.trim() ? shown[0]?.value ?? '' : '';
+  useEffect(() => { if (first) combo.selectFirstOption(); else combo.resetSelectedOption(); }, [first]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const modifiers = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+    keep.current = e.shiftKey; add.current = e.ctrlKey || e.metaKey || e.shiftKey || isTouch();
+  };
   const take = (v: string) => {
-    onChange(add.current ? (picked.includes(v) ? picked.filter(x => x !== v) : [...picked, v]) : [v]);
+    const vs = v === TYPED ? mine ?? [] : [v];
+    if (!add.current) onChange(vs);
+    else if (vs.length === 1 && picked.includes(vs[0])) onChange(picked.filter(x => x !== vs[0]));  // added again: taken out
+    else onChange([...picked, ...vs.filter(x => !picked.includes(x))]);
+    if (keep.current && v !== TYPED) return;  // Shift: more to pick from the same list
     setQ(''); combo.closeDropdown();
   };
   return <section className={s.root}>
@@ -49,15 +69,15 @@ export function PickFilter({ label, picked, onChange, options, onQuery, labelOf 
     <Combobox store={combo} onOptionSubmit={take} withinPortal={false} keepMounted={false}>
       <Combobox.Target>
         <TextInput size="xs" placeholder={placeholder} value={q} aria-label={`Search ${label.toLowerCase()}`} autoComplete="off"
-          onChange={e => { setQ(e.currentTarget.value); combo.openDropdown(); combo.updateSelectedOptionIndex(); }}
+          onChange={e => { setQ(e.currentTarget.value); combo.openDropdown(); }}
           onFocus={() => combo.openDropdown()} onClick={() => combo.openDropdown()} onBlur={() => combo.closeDropdown()}
-          onKeyDown={e => { add.current = e.ctrlKey || e.metaKey || isTouch(); if (e.key === 'Escape') { setQ(''); combo.closeDropdown(); } }} />
+          onKeyDown={e => { modifiers(e); if (e.key === 'Escape') { setQ(''); combo.closeDropdown(); } }} />
       </Combobox.Target>
       <Combobox.Dropdown className={s.drop}>
         <Combobox.Options>
           {shown.length ? shown.map(o => <Combobox.Option key={o.value} value={o.value} className={s.opt} data-on={picked.includes(o.value) || undefined}
-            onMouseDown={e => { add.current = e.ctrlKey || e.metaKey || isTouch(); }} onTouchStart={() => { add.current = true; }}>
-            <span className={s.optText}>{o.label ?? o.value}</span>{o.count != null && <small className={s.n}>{o.count}</small>}
+            onMouseDown={e => { e.preventDefault(); modifiers(e); }} onTouchStart={() => { add.current = true; keep.current = false; }}>
+            <span className={s.optText}>{o.label ?? o.value}</span>{o.value === TYPED ? <small className={s.n}>as typed</small> : o.count != null && <small className={s.n}>{o.count}</small>}
           </Combobox.Option>) : <Combobox.Empty>{q ? 'No match' : 'Nothing yet'}</Combobox.Empty>}
         </Combobox.Options>
       </Combobox.Dropdown>

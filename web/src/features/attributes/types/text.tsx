@@ -27,6 +27,13 @@ export function Ranges({ name, decimal, label }: { name: string; decimal?: boole
     onChange={x => { setV(x); if (fine(x)) apply(x); }} />;
 }
 
+/** Numbers and ranges typed in a number's search ("2-8, 100", "5..7.5"), each one a pick; null: not that. */
+const ONE = /^-?\d*\.?\d+(\s*(-|\.\.|to)\s*-?\d*\.?\d+)?$/;
+export const numbersTyped = (q: string) => {
+  const parts = q.split(',').map(x => x.trim()).filter(Boolean);
+  return parts.length && parts.every(p => ONE.test(p)) ? parts.map(p => p.replace(/\s+/g, '').replace('to', '..')) : null;
+};
+
 export function Searched({ a, facet }: FilterProps) {
   const picked = useUi(u => u.f[a.key]) ?? NONE;
   const [q, setQ] = useState('');
@@ -35,8 +42,16 @@ export function Searched({ a, facet }: FilterProps) {
   const options: PickOption[] = items.map(o => ({ value: String(o.value), label: o.label || num(o.value), count: o.count }));
   const names = new Map(options.map(o => [o.value, o.label!]));
   const ranges = a.params.find(p => p.narrows);
-  return <PickFilter label={a.label} picked={picked} onChange={v => setSel(a.key, v)} options={options} onQuery={setQ} labelOf={v => names.get(v) ?? v}>
-    {ranges && <Ranges name={ranges.name} />}
+  // a number whose search takes values and ranges as typed: ranges kept before in a box of their own become picks
+  const old = useParam(ranges?.name ?? '');
+  useEffect(() => {
+    if (!a.spans || !ranges || !old) return;
+    setSel(a.key, [...picked, ...old.split(',').map(x => x.trim()).filter(x => x && !picked.includes(x))]);
+    setParam(ranges.name, '');
+  }, [a.spans, ranges, old]);  // eslint-disable-line react-hooks/exhaustive-deps
+  return <PickFilter label={a.label} picked={picked} onChange={v => setSel(a.key, v)} options={options} onQuery={setQ} labelOf={v => names.get(v) ?? v}
+    typed={a.spans ? numbersTyped : undefined}>
+    {ranges && !a.spans && <Ranges name={ranges.name} />}
   </PickFilter>;
 }
 

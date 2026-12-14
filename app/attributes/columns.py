@@ -54,14 +54,23 @@ def column(col: str, conv: Callable = str, limit: int | None = None, order: str 
     if value:
         col = "(" + value.replace("I.", "") + ")"  # in a filter, over the images themselves
 
+    numeric = conv in (int, float)
+
     def where(attr, f):
-        vals = f.picked.get(attr.key) or []
-        spans = parse_ranges(f.extra.get(ranges, "")) if ranges else []
+        vals, spans = [], parse_ranges(f.extra.get(ranges, "")) if ranges else []
+        for v in f.picked.get(attr.key) or []:  # a number's picks can be ranges typed in its search ("2-8", "5..7")
+            if numeric and RANGE.fullmatch(str(v)):
+                spans += parse_spans(str(v))
+                continue
+            try:
+                vals.append(conv(v))
+            except ValueError:  # typed, and not a number: matches nothing
+                pass
         if not vals and not spans:
-            return None
+            return ("0", []) if f.picked.get(attr.key) else None
         parts = [f"{col} IN ({','.join('?' * len(vals))})"] if vals else []
         parts += [f"{col} BETWEEN ? AND ?"] * len(spans)
-        return "(" + " OR ".join(parts) + ")", [conv(v) for v in vals] + [n for r in spans for n in r]
+        return "(" + " OR ".join(parts) + ")", vals + [n for r in spans for n in r]
 
     def values(attr, c, extra):
         from .. import db
@@ -79,7 +88,7 @@ def column(col: str, conv: Callable = str, limit: int | None = None, order: str 
         return {"items": attr.hooks.sort(items), "total": total}
 
     from . import sorting
-    return Hooks(where=where, facet=facet, values=searched(values), axis=lambda a: col, key=sorting.column(col, conv in (int, float)),
+    return Hooks(where=where, facet=facet, values=searched(values), axis=lambda a: col, key=sorting.column(col, numeric), spans=numeric and not value,
                  params=(Param(ranges, check=parse_ranges, narrows=True),) if ranges else (), counts=(Count(key, counted, SHOWN, newest=True),), watch=watch or (key,))
 
 
@@ -95,6 +104,7 @@ def parse_ranges(spec: str) -> list[tuple[int, int]]:
 
 
 SPAN = r"\s*(-?\d*\.?\d+)\s*(?:(?:-|\.\.|to)\s*(-?\d*\.?\d+)\s*)?"
+RANGE = __import__("re").compile(r"\s*-?\d*\.?\d+\s*(?:-|\.\.|to)\s*-?\d*\.?\d+\s*")  # one range, as a pick: "2-8", "5..7.5"
 
 
 def parse_spans(spec: str) -> list[tuple[float, float]]:

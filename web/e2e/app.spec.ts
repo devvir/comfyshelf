@@ -127,6 +127,40 @@ test('the cards are reached with the keyboard alone: focus on one, the arrows mo
   await expect(page.getByRole('complementary', { name: 'Image details' })).toBeVisible();
 });
 
+test('a number filter takes values and ranges as typed; Enter takes the first match; Shift+click picks several', async ({ page, request }) => {
+  const side = page.getByRole('complementary').first();
+  const seed = side.getByLabel('Search seed');
+  await expect(side.getByPlaceholder('2-8,100,2300-2400')).toHaveCount(0);  // one box: ranges go in the search
+  const items = (await (await request.get('/api/images', { params: { limit: 1000, meta: 'with' } })).json()).items as { seed: number | null }[];
+  const seeds = [...new Set(items.map(x => x.seed).filter((x): x is number => x != null))].sort((a, b) => a - b);
+  const count = (lo: number, hi: number) => items.filter(x => x.seed != null && x.seed >= lo && x.seed <= hi).length;
+  await seed.fill(`${seeds[0]}-${seeds[0]}`);
+  await expect(side.getByRole('option', { name: /as typed/ })).toBeVisible();  // matched or not, the text is offered
+  await page.keyboard.press('Enter');
+  await expect(side.getByRole('button', { name: `Remove ${seeds[0]}-${seeds[0]}` })).toBeVisible();
+  await expect(page.getByText(`${count(seeds[0], seeds[0])} images`)).toBeVisible();
+  await seed.fill('987654321');  // no image has it: nothing shows, which is fine
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('No images match these filters')).toBeVisible();
+  await side.getByRole('button', { name: 'Remove 987654321' }).click();
+  // a value written whole: Enter takes it, the listed one, with no arrow or click
+  await seed.fill(String(seeds[seeds.length - 1]));
+  await page.keyboard.press('Enter');
+  await expect(side.getByRole('button', { name: `Remove ${seeds[seeds.length - 1]}` })).toBeVisible();
+  await side.getByRole('button', { name: `Remove ${seeds[seeds.length - 1]}` }).click();
+  await expect(side.getByRole('button', { name: /^Remove / })).toHaveCount(0);
+  // Shift+click: added, and the list stays open for more
+  const model = side.getByLabel('Search model');
+  await model.click();
+  const opts = side.getByRole('option');
+  await opts.nth(0).click({ modifiers: ['Shift'] });
+  await expect(opts.nth(1)).toBeVisible();
+  await opts.nth(1).click({ modifiers: ['Shift'] });
+  await expect(side.getByRole('button', { name: /^Remove / })).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('28 images')).toBeVisible();
+});
+
 test('a filter narrows the gallery, clear brings it back; click replaces, Ctrl+click adds', async ({ page }) => {
   const side = page.getByRole('complementary').first();
   const model = side.getByLabel('Search model');

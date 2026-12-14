@@ -46,6 +46,7 @@ class Attribute(Out):
     settable: bool           # people can give it (PUT /api/attributes/{id}/values)
     valued: bool = False     # a card carries its value (so it can be a Matrix axis, a group, a stack's layers), whoever gives it
     sorts: bool = False  # the gallery can be sorted by it
+    spans: bool = False  # a number whose filter takes any value or range typed in its search ("2-8", "7.5")
     custom: bool = False     # root defined it (Settings), not a module
     params: list[AttributeParam]  # the other values its filter reads from the address
 
