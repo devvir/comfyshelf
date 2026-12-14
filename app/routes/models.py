@@ -100,7 +100,9 @@ def delete_model(body: DeleteIn):
     it stay as they are."""
     client = context.comfy_client
     base = client.models_dir
-    if body.kind not in FOLDERS or not base:
+    if body.kind not in FOLDERS:
+        raise HTTPException(400, f"There is no kind of model called {body.kind!r}.")
+    if not base:
         raise HTTPException(400, "ComfyShelf cannot reach the models folder from here.")
     found = None
     if ".." not in Path(body.file).parts and not Path(body.file).is_absolute():

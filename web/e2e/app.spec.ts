@@ -1233,6 +1233,13 @@ test('a stack: a click opens it, Select or Ctrl+click picks it whole; the arrows
   await expect(panel.locator('[data-i]').last()).toHaveAttribute('data-current', /./);
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
+  // opened by the arrows (a swipe on a phone walks the same way): the browser's Back closes it, and the gallery stays
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await expect(ours).toHaveCount(1);
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(stack).toBeVisible();
 });
 
 test('tags: Enter or Tab makes the typed word a tag and keeps the field; with nothing typed they act as usual', async ({ page }) => {
@@ -1722,4 +1729,12 @@ test('Tools > Models: root can delete a model file, after being told what goes',
   await expect(ask.getByText(/^The file is deleted from the models folder and cannot be restored\./)).toBeVisible();
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await expect(ask).toHaveCount(0);
+  // confirmed: the button is busy while the file is deleted (the answer held back here; no file is deleted)
+  let answer!: () => void;
+  await page.route('**/api/models/delete', route => new Promise<void>(r => { answer = () => { void route.fulfill({ json: { ok: true } }); r(); }; }));
+  await del.click();
+  await ask.getByRole('button', { name: 'Delete' }).click();
+  await expect(del).toHaveAttribute('data-loading', 'true');
+  answer();
+  await expect(del).not.toHaveAttribute('data-loading', 'true');
 });

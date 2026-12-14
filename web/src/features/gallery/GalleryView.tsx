@@ -71,7 +71,7 @@ function Pinned({ view }: { view: React.RefObject<HTMLDivElement | null> }) {
   const pin = useSession(x => x.stack), all = useGalleryPage(p => p.items);
   const st = pin ? stacks(cards, z, pin.except)[0] : undefined;
   const unpin = () => useSession.getState().set({ stack: null });
-  useBackCloses(!pin?.passing, unpin);  // the browser's Back folds a stack that was opened by hand (one the arrows walk through closes behind them)
+  useBackCloses(true, unpin);  // the browser's Back folds the stack, however it opened (the arrows or a swipe walking out of it take its step back)
   // no longer a stack: one image of it is left here, or none (its images deleted or moved out, Z changed). An image
   // sent to the trash while trashed images are listed is still here, so it still counts
   const left = cards.length;

@@ -30,7 +30,7 @@ async function remove(kind: string, r: ModelFile) {
   const made = r.images ? ` ${r.images} image${r.images === 1 ? ' was' : 's were'} made with this file. The images stay.` : '';
   if (!await ask({ title: `Delete ${baseName(r.file)}?`, message: `The file is deleted from the models folder and cannot be restored.${made}`, action: 'Delete', danger: true })) return;
   try { await ok(client.POST('/api/models/delete', { body: { kind, file: r.file } })); toast(`${baseName(r.file)} deleted.`); } catch (e) { toastError(e); }
-  refresh.models();
+  await refresh.models();  // the button is busy until the list no longer has the file
 }
 
 export function ModelsView() {

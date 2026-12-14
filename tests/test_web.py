@@ -2604,6 +2604,7 @@ def test_a_model_is_deleted_from_the_models_folder_unless_the_queue_needs_it(tmp
             assert rm("model", "sub/gone.safetensors").status_code == 200 and not (models / "checkpoints/sub/gone.safetensors").exists()
             assert rm("model", "sub/gone.safetensors").status_code == 404
             assert rm("lora", "../../secret.txt").status_code == 404 and (tmp_path / "secret.txt").exists()
+            assert rm("sticker", "style.safetensors").json()["detail"] == "There is no kind of model called 'sticker'."
             assert rm("lora", "style.safetensors").status_code == 200
             pid = jobqueue.add(con, {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "kept.safetensors"}}})
             r = rm("model", "kept.safetensors")

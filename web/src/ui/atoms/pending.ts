@@ -25,3 +25,16 @@ export function usePending<T>(value: T, onChange: (v: T) => unknown, busy = fals
   };
   return { shown: pending ? pending.v : value, busy: busy || !!pending, change };
 }
+
+/** A press whose action takes a moment (onClick returns a promise): busy until the action is over, and no second
+ *  press meanwhile. For every button (Button, IconButton). */
+export function useBusyPress<E>(onClick?: (e: E) => unknown) {
+  const [busy, setBusy] = useState(false), here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const press = onClick && ((e: E) => {
+    if (busy) return;
+    const done = onClick(e);
+    if (done instanceof Promise) { setBusy(true); void done.catch(() => {}).finally(() => { if (here.current) setBusy(false); }); }
+  });
+  return { busy, press };
+}
