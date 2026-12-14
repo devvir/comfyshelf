@@ -1235,3 +1235,20 @@ def test_a_users_job_at_the_top_goes_ahead_of_their_own_jobs_only(env):
         users.who.reset(t)
     first = jobqueue.add(c, graph(5), front=True)  # root's
     assert jobqueue.waiting_ids(c) == [first, root_first, top, mine, not_mine]
+
+
+def test_an_engine_that_hangs_does_not_hold_up_the_other_card(two, monkeypatch):
+    """One engine takes connections and never answers: once it has been found silent, a tick feeds the other card
+    at once, and the silent one is asked beside the queue whether it is back."""
+    c, fcs, all_ = two
+    hung = all_.all[1]
+    hung.client.timeout = 0.5
+    monkeypatch.setattr(hung.client, "_req", lambda *a, **k: (time.sleep(0.5), (_ for _ in ()).throw(comfy.ComfyError("not reachable")))[1])
+    hung.silent()
+    ids = [jobqueue.add(c, graph(s)) for s in (1, 2, 3)]
+    jobqueue.set_paused(c, False)
+    t0 = time.time()
+    jobqueue.tick(c, all_)
+    assert time.time() - t0 < 0.4 and on(c, ids[0]) == "gpu0"
+    time.sleep(0.05)
+    assert hung.probing  # asked on a thread of its own

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -51,6 +52,8 @@ class Engine:
     total: int | None = None      # the card's memory
     peak: int | None = None       # the most the job it last ran took
     short: str | None = None      # the models of the last job that ran out of memory on it (no card had more room)
+    probe_at: float = 0.0         # while not answering: when it is asked again, beside the queue (probe)
+    probing: bool = False
 
     @property
     def aside(self) -> bool:
@@ -185,6 +188,28 @@ def look(eng: Engine, fresh: bool = False) -> None:
 def short_of_memory(error: str | None) -> bool:
     """Does a failed job's error say the card's memory was short?"""
     return bool(error and _MEMORY.search(error))
+
+
+PROBE_SECONDS = 5.0  # how often an engine that is not answering is asked whether it is back
+
+
+def probe(eng: Engine) -> None:
+    """An engine that is not answering is asked whether it is back on a thread of its own, at most every few seconds.
+    The queue skips it meanwhile: an engine that takes connections and never answers would otherwise hold up every
+    tick, and every other card waiting for its next job."""
+    if eng.probing or time.time() < eng.probe_at:
+        return
+    eng.probing, eng.probe_at = True, time.time() + PROBE_SECONDS
+
+    def run() -> None:
+        try:
+            eng.client._req("GET", "/queue")
+            eng.answered()
+        except Exception:  # noqa: BLE001 - still not answering
+            pass
+        finally:
+            eng.probing = False
+    threading.Thread(target=run, daemon=True, name=f"probe-{eng.id}").start()
 
 
 def its_own(error: str | None) -> bool:

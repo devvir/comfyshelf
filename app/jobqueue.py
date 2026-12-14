@@ -451,9 +451,9 @@ def _need(c, pid: str, models_dir) -> int | None:
     return sum(sizes) if all(s is not None for s in sizes) else None
 
 
-def _learn(c, eng: engines.Engine, pid: str) -> None:
-    """A job ended well: the most memory it took on the card (the engine counts it per job), kept for its models."""
-    s = eng.client.state(fresh=True) if eng.room is not None else None  # only an engine that says what it holds is asked
+def _learn(c, s: dict | None, pid: str) -> None:
+    """A job ended well: the most memory it took on the card (s: what the engine said after it, asked before the
+    queue's lock is taken), kept for its models."""
     peak, models = ((s or {}).get("card") or {}).get("peak"), _models(c, pid)
     if peak and models:
         c.execute("INSERT INTO needs (models, peak, at) VALUES (?,?,?) ON CONFLICT(models) DO UPDATE SET peak = MAX(peak, excluded.peak), at = excluded.at",
@@ -465,9 +465,6 @@ def _again(c, run: dict, eng: engines.Engine, all_: engines.Engines) -> bool:
     that is more room than this card has. True when it did (it has not failed yet)."""
     if c.execute("SELECT retried FROM queue WHERE id = ?", (run["id"],)).fetchone()[0]:
         return False
-    for e in all_:
-        if not e.silent_since:
-            engines.look(e, fresh=True)  # as the cards are now, the failed job's memory given back
     better = max((e for e in all_ if e is not eng and e.room is not None and not e.aside), key=lambda e: e.room, default=None)
     if better is None or eng.room is None or better.room <= eng.room:
         return False
@@ -535,6 +532,10 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
     client, alone = eng.client, len(all_) == 1
     if not alone and eng.id in engines.stopped(c):
         return  # root stopped this card's engine: nothing to settle (its job went back in line), nothing to hand it
+    if eng.silent_since and not alone:  # not answering: asked beside the queue, so the other cards are fed meanwhile
+        engines.probe(eng)
+        _silent(c, eng)
+        return
     with _lock:
         run = _running_on(c, eng, all_)
     if run:
@@ -549,13 +550,21 @@ def _tick(c, eng: engines.Engine, all_: engines.Engines, settle_only: bool = Fal
             eng.silent()
             return  # the engine isn't answering: nothing to settle, nothing to hand it
         eng.answered()
+        # what the ending needs from the engines is asked now, before the queue's lock: never while holding it
+        said = None
+        if ended and ended[0] == JOB.DONE and eng.room is not None:  # only an engine that says what it holds is asked
+            said = client.state(fresh=True)
+        elif ended and ended[0] == JOB.FAILED and engines.its_own(ended[1]) and not alone:
+            for e in all_:  # as the cards are now, the failed job's memory given back (_again)
+                if not e.silent_since:
+                    engines.look(e, fresh=True)
         with _lock:
             if not c.execute(f"SELECT 1 FROM queue WHERE id = ? AND state = '{JOB.RUNNING}'", (run["id"],)).fetchone():
                 return  # settled meanwhile (cancelled, stopped): the next tick goes on from there
             if ended:
                 if ended[0] == JOB.DONE:
                     eng.fine()
-                    _learn(c, eng, run["id"])
+                    _learn(c, said, run["id"])
                 elif ended[0] == JOB.FAILED and engines.its_own(ended[1]):
                     eng.models = frozenset()  # what it held is gone with the failure, or in doubt
                     if settle_only:  # on every card: tried once on one card instead (speed.py)
