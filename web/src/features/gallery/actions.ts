@@ -11,7 +11,7 @@ import type { Card } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { num, shortHash, stars } from '../../lib/format';
 import { known } from '../attributes/api';
-import { imageEntries } from '../attributes/Edit';
+import { imageEntries, jobEntries } from '../attributes/Edit';
 import { session } from '../../store/session';
 import { ui, type Filters } from '../../store/ui';
 import { galleryItems, useGalleryPage } from './useGallery';
@@ -293,11 +293,22 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
   showMenu(x, y, E);
 }
 
+/** The menu of several cards not generated yet: what the queue's menu does for several jobs. */
+function jobsMenu(it: Card, cards: Card[], x: number, y: number) {
+  const ids = cards.map(c => c.making!), n = `${ids.length} jobs`;
+  showMenu(x, y, [{ label: `New task for ${n}...`, run: () => session().set({ gen: { task: it.making!, tasks: ids } }) },
+    ...jobEntries(ids), '-',
+    { label: `Cancel ${n}...`, danger: true, run: () => cancelJobs(cards) }]);
+}
+
 /** Right-click on card i: an unselected card is selected alone first. */
 export function cardMenu(i: number, x: number, y: number, more = false) {
   const s = session(), items = galleryItems(), it = items[i];
   if (!it) return;
-  if (it.making) return taskMenu(it.making, x, y);  // being made: its job's menu
+  if (it.making) {  // not generated yet: its job's menu; selected with other such cards, for all their jobs
+    const jobs = s.picked.has(it.id) ? items.filter(c => c.making && s.picked.has(c.id)) : [it];
+    return jobs.length > 1 ? jobsMenu(it, jobs, x, y) : taskMenu(it.making, x, y);
+  }
   if (!s.picked.has(it.id)) s.set({ picked: new Set([it.id]), anchor: i });
   const picked = session().picked;
   imageMenu(it, items.filter(c => picked.has(c.id)), x, y, more);

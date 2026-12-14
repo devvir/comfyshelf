@@ -273,6 +273,29 @@ test('an image moved to the trash is listed there, and restored from there', asy
   await expect(shown(page, 28)).toBeVisible();
 });
 
+test('queued cards selected together: their menu acts on every job, Cancel too', async ({ page, request }) => {
+  const side = page.getByRole('complementary').first();
+  const first = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
+  await request.put('/api/queue/paused', { data: { paused: true } });
+  const r = await (await request.post('/api/gen/submit', { data: { image_id: first.id, seed_mode: 'list', seed_spec: '9101-9103' } })).json();
+  try {
+    await side.getByRole('button', { name: /^Queued/ }).click();
+    const queued = page.locator('[data-i][data-queued]');
+    await expect(queued).toHaveCount(3);
+    for (let i = 0; i < 3; i++) await pick(queued.nth(i));
+    await queued.nth(1).click({ button: 'right' });
+    await expect(menu(page).getByText('New task for 3 jobs...')).toBeVisible();
+    await menu(page).getByText('Cancel 3 jobs...').click();
+    await page.getByRole('dialog', { name: 'Cancel 3 jobs?' }).getByRole('button', { name: 'Cancel 3 jobs' }).click();
+    await expect(queued).toHaveCount(0);
+    await expect(page.getByText('3 jobs cancelled.')).toBeVisible();
+  } finally {
+    await request.post('/api/queue/cancel', { data: { ids: r.prompt_ids } });
+    await request.put('/api/queue/paused', { data: { paused: false } });
+  }
+  await side.getByRole('button', { name: /^Queued/ }).click();
+});
+
 test('queued jobs are in the gallery as the images they will be; trashed images join it with a switch', async ({ page, request }) => {
   const side = page.getByRole('complementary').first();
   const first = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
