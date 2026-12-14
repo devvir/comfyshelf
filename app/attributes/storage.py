@@ -212,7 +212,7 @@ def stored(a, clean: Callable[[object], list] | None = None, all_param: str | No
                 put(c, attr_id, P, "image", shas, vals)
         c.commit()
 
-    params = (Param(mode, "any"),) if mode else ()  # several picked: images with any of them, like every other filter
+    params = (Param(mode, "any", mode=True),) if mode else ()  # several picked: images with any of them (the default), or all of them
     params += (Param(ranges, check=parse_ranges, narrows=True),) if ranges else ()
     from . import sorting
     return Hooks(where=where, facet=listed(), values=searched(values), read=read, set=set_, stored=True, clean=keep,

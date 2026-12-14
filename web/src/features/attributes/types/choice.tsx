@@ -4,12 +4,15 @@ import { setParam, useParam } from '../../../store/ui';
 import { Chip } from '../FilterItems';
 import { clearSel } from '../selection';
 import s from '../Filters.module.css';
-import { Dropdown } from '../../../ui';
+import { Dropdown, FilterHead } from '../../../ui';
+import { useUi } from '../../../store/ui';
+import { useMatch } from './text';
 import type { EditorProps, FilterProps, TypeUI } from '../ui';
 
 export function Chips({ a, facet, head }: FilterProps & { head?: React.ReactNode }) {
+  const picked = useUi(u => u.f[a.key]?.length ?? 0);
   return <section>
-    <h3 className={s.h}>{a.label}{head}<span className={s.sp} /><button className={s.clear} onClick={() => clearSel(a.key)}>clear</button></h3>
+    <FilterHead className={s.top} label={a.label} after={head} onClear={picked ? () => clearSel(a.key) : undefined} {...useMatch(a)} />
     <div className={s.chips} data-list={a.key}>
       {facet.items.length ? facet.items.map(o => <Chip key={String(o.value)} k={a.key} o={o} />) : <small className="muted">nothing yet</small>}
     </div>

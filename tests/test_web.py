@@ -2683,3 +2683,20 @@ def test_a_number_filter_takes_ranges_and_values_typed_in_its_search():
         assert n(cfg=f"{cfgs[0]}..{cfgs[-1]}") >= len([x for x in allc if x["cfg"] is not None])
         a = next(x for x in c.get("/api/attributes").json()["attributes"] if x["id"] == "seed")
         assert a["spans"] and not next(x for x in c.get("/api/attributes").json()["attributes"] if x["id"] == "sampler")["spans"]
+
+
+def test_a_filter_of_several_values_per_image_matches_any_or_all():
+    """LoRA and tags (an image has several): any of the picked values by default, all of them with the switch. A
+    filter of one value per image (Steps) has no switch."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        attrs = {x["id"]: x for x in c.get("/api/attributes").json()["attributes"]}
+        assert [p["name"] for p in attrs["lora"]["params"] if p["mode"]] == ["lora_mode"] and [p["name"] for p in attrs["tags"]["params"] if p["mode"]] == ["tagmode"]
+        assert not any(p["mode"] for p in attrs["steps"]["params"])
+        items = c.get("/api/images", params={"meta": "with", "limit": 1000}).json()["items"]
+        names = sorted({lo["name"] for x in items for lo in x["loras"]})
+        n = lambda **kw: c.get("/api/images", params={"meta": "with", "limit": 1000, **kw}).json()["total"]  # noqa: E731
+        one = names[0]
+        both = [one, "(none)"]  # no image has a LoRA and none
+        assert n(lora=both) == n(lora=one) + n(lora="(none)") and n(lora=both, lora_mode="all") == 0
+        assert n(lora=one, lora_mode="all") == n(lora=one)

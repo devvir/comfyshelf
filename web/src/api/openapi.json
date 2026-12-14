@@ -331,6 +331,11 @@
      "default": {
       "title": "Default"
      },
+     "mode": {
+      "default": false,
+      "title": "Mode",
+      "type": "boolean"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -13829,6 +13834,16 @@
      },
      {
       "in": "query",
+      "name": "lora_mode",
+      "required": false,
+      "schema": {
+       "default": "any",
+       "title": "Lora Mode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "lstr",
       "required": false,
       "schema": {
@@ -14624,6 +14639,16 @@
      },
      {
       "in": "query",
+      "name": "lora_mode",
+      "required": false,
+      "schema": {
+       "default": "any",
+       "title": "Lora Mode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "lstr",
       "required": false,
       "schema": {
@@ -15123,6 +15148,16 @@
      },
      {
       "in": "query",
+      "name": "lora_mode",
+      "required": false,
+      "schema": {
+       "default": "any",
+       "title": "Lora Mode",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "lstr",
       "required": false,
       "schema": {
@@ -15582,6 +15617,16 @@
        },
        "title": "Auto",
        "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lora_mode",
+      "required": false,
+      "schema": {
+       "default": "any",
+       "title": "Lora Mode",
+       "type": "string"
       }
      },
      {
@@ -17824,6 +17869,16 @@
        },
        "title": "Auto",
        "type": "array"
+      }
+     },
+     {
+      "in": "query",
+      "name": "lora_mode",
+      "required": false,
+      "schema": {
+       "default": "any",
+       "title": "Lora Mode",
+       "type": "string"
       }
      },
      {

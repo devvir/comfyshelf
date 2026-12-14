@@ -100,6 +100,11 @@ Long lists show the values used most recently. Type in a filter's search field t
 a range such as `2-8`, or several separated by commas, such as `2-8,100,2300-2400`, then press Enter. Each becomes
 a pill. A value or range no image has gives an empty gallery.
 
+**Any or all.** An image can have several tags, several LoRAs, or several values of an attribute of your own that
+takes several. Those filters have a switch at the right of their title: **||** shows images with any of the picked
+values (the default), **&** images with all of them. A filter of something an image has one of, such as Steps,
+always shows images with any of the picked values: no image has two.
+
 **Generated** filters by day: today, the last 7 or 30 days, or between two days. The filters' column can be
 resized.
 
@@ -120,7 +125,7 @@ another is given. A slash makes a folder, as in `outdoors/park`. An image can ha
 
 Set them in the side panel, or with **Attributes...** in the image menu or the selection bar. The gallery filters list the
 collections and the most recent tags. Picking a collection shows it and everything under it. With two or more tags
-picked, the gallery shows images with any of them; the top bar offers Any or All. New task starts with the collection and tags that are picked.
+picked, the gallery shows images with any of them; the switch in the filter's title (and the top bar) offers all of them instead. New task starts with the collection and tags that are picked.
 
 ### Selecting and the image menu
 

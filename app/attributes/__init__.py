@@ -45,6 +45,7 @@ class Param:
     kind: type = str
     check: Callable | None = field(default=None, compare=False)  # check(value): raises an HTTPException (400) when it is wrong
     narrows: bool = False        # a value given narrows the gallery by itself (seed ranges, days), not only how it is read (all or any)
+    mode: bool = False           # the filter's switch between images with any of the picked values ("any") and all of them ("all")
 
 
 @dataclass(frozen=True)
@@ -108,7 +109,7 @@ class Attribute:
         d.pop("hooks")
         return {**d, "key": self.key, "filter": self.hooks.where is not None, "picks": self.hooks.picks, "values": self.hooks.facet is not None,
                 "settable": self.hooks.set is not None, "valued": self.hooks.read is not None, "sorts": self.hooks.key is not None and self.show.sort is not None, "spans": self.hooks.spans,
-                "params": [{"name": p.name, "default": p.default, "narrows": p.narrows} for p in self.hooks.params]}
+                "params": [{"name": p.name, "default": p.default, "narrows": p.narrows, "mode": p.mode} for p in self.hooks.params]}
 
 
 @dataclass(frozen=True)

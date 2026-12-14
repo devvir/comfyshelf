@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Combobox, TextInput, Tooltip, useCombobox } from '@mantine/core';
 import { isTouch } from '../phone';
+import { FilterHead, type MatchMode } from './FilterHead';
 import s from './PickFilter.module.css';
 
 export interface PickOption { value: string; label?: string; count?: number }
@@ -37,9 +38,11 @@ export interface PickFilterProps {
   placeholder?: string;
   children?: React.ReactNode;      // under the pills (a note)
   typed?: (q: string) => string[] | null;  // the text typed as values to pick ("2-8, 100" -> two), or null: not one
+  mode?: MatchMode;                // something an image has several of: any of the picked values, or all of them
+  onMode?: (m: MatchMode) => void;
 }
 
-export function PickFilter({ label, picked, onChange, options, onQuery, labelOf = v => v, placeholder = 'Search', children, typed }: PickFilterProps) {
+export function PickFilter({ label, picked, onChange, options, onQuery, labelOf = v => v, placeholder = 'Search', children, typed, mode, onMode }: PickFilterProps) {
   const [q, setQ] = useState('');
   const add = useRef(false), keep = useRef(false);  // the modifiers of the click or Enter that picks: Ctrl adds, Shift adds and stays open
   const combo = useCombobox({ onDropdownClose: () => { combo.resetSelectedOption(); } });
@@ -63,7 +66,7 @@ export function PickFilter({ label, picked, onChange, options, onQuery, labelOf 
     setQ(''); combo.closeDropdown();
   };
   return <section className={s.root}>
-    <h3 className={s.h}>{label}<span className={s.sp} />{picked.length > 0 && <button className={s.clear} onClick={() => onChange([])}>clear</button>}</h3>
+    <FilterHead label={label} onClear={picked.length ? () => onChange([]) : undefined} mode={mode} onMode={onMode} />
     {/* the tooltip on a plain wrapper: on the target itself it would replace the combobox's key handling */}
     <Tooltip label={TIP} openDelay={600} position="top-start"><div>
     <Combobox store={combo} onOptionSubmit={take} withinPortal={false} keepMounted={false}>

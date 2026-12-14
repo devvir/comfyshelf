@@ -28,7 +28,8 @@ def _lora_where(attr, f):
         else:
             w.append("lora_names LIKE ?")
             a.append(f"%|{name}|%")
-    return "(" + " OR ".join(w) + ")", a  # several picked: images with any of them, like every other filter
+    join = " AND " if f.extra.get("lora_mode", "any") == "all" else " OR "  # several picked: images with any of them, or all of them
+    return "(" + join.join(w) + ")", a
 
 
 def _lora_values(attr, c, extra):
@@ -72,7 +73,8 @@ MODULE = Module("core_generation", "Generation", builtin=True, required=True, at
     Attribute("lora", "LoRA", "text", G, many=True, show=Show(sidebar=60, panel=True, axis=True, card=True, sort=60),
               hooks=Hooks(where=_lora_where, facet=listed(6), values=searched(_lora_values), axis=lambda a: "coalesce(lora_names, '')",
                           key=sorting.edge("FROM json_each(coalesce(loras_json, '[]')) l", "json_extract(l.value, '$.name')", False),
-                          counts=_counted("lora_names", "I.lora_names", SHOWN), watch=("lora_names",))),
+                          counts=_counted("lora_names", "I.lora_names", SHOWN), watch=("lora_names",),
+                          params=(Param("lora_mode", "any", mode=True),))),
     Attribute("lora_strength", "LoRA strength", "text", G, many=True, show=Show(axis=True),
               hooks=Hooks(where=_strength_where, facet=lambda attr, c, picked, f: {"items": [], "total": 0}, axis=lambda a: "coalesce(loras_json, '')",
                           key=sorting.edge("FROM json_each(coalesce(loras_json, '[]')) l", "json_extract(l.value, '$.strength_model')", True),

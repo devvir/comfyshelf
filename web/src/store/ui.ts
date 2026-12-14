@@ -58,7 +58,7 @@ const axList = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v : v ? 
 
 export const useUi = create<UiState>()(persist(set => ({
   tab: 'start',
-  f: {}, p: { meta: 'with', tagmode: 'all' }, q: '',
+  f: {}, p: { meta: 'with' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
   sort: 'made', desc: true, thumb: 200, like: null, preview: '', rowOrder: {}, colOrder: {},
   side: 300, dw: 980, mw: 340, pvw: 300, dh: 50,

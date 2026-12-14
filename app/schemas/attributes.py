@@ -23,6 +23,7 @@ class AttributeParam(Out):
     name: str
     default: Any
     narrows: bool
+    mode: bool = False  # the filter's any/all switch: images with any of the picked values, or all of them
 
 
 class Attribute(Out):

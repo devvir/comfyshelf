@@ -9,7 +9,7 @@ import type { FacetItem } from '../../../api/types';
 import { num } from '../../../lib/format';
 import { seedsOk, spansOk, tidySeeds } from '../../../lib/seeds';
 import { setParam, useParam, useUi } from '../../../store/ui';
-import { PickFilter, TextField, type PickOption } from '../../../ui';
+import { PickFilter, TextField, type MatchMode, type PickOption } from '../../../ui';
 import { setSel } from '../selection';
 import type { EditorProps, FilterProps, TypeUI } from '../ui';
 
@@ -34,6 +34,14 @@ export const numbersTyped = (q: string) => {
   return parts.length && parts.every(p => ONE.test(p)) ? parts.map(p => p.replace(/\s+/g, '').replace('to', '..')) : null;
 };
 
+/** A filter's any/all switch, for an attribute an image has several of (its mode param): the value in the address
+ * and how to change it. Nothing for any other. */
+export function useMatch(a: FilterProps['a']): { mode?: MatchMode; onMode?: (m: MatchMode) => void } {
+  const p = a.params.find(x => x.mode);
+  const now = useParam(p?.name ?? '', String(p?.default ?? 'any'));
+  return p ? { mode: now === 'all' ? 'all' : 'any', onMode: m => setParam(p.name, m) } : {};
+}
+
 export function Searched({ a, facet }: FilterProps) {
   const picked = useUi(u => u.f[a.key]) ?? NONE;
   const [q, setQ] = useState('');
@@ -49,8 +57,9 @@ export function Searched({ a, facet }: FilterProps) {
     setSel(a.key, [...picked, ...old.split(',').map(x => x.trim()).filter(x => x && !picked.includes(x))]);
     setParam(ranges.name, '');
   }, [a.spans, ranges, old]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const match = useMatch(a);
   return <PickFilter label={a.label} picked={picked} onChange={v => setSel(a.key, v)} options={options} onQuery={setQ} labelOf={v => names.get(v) ?? v}
-    typed={a.spans ? numbersTyped : undefined}>
+    typed={a.spans ? numbersTyped : undefined} {...match}>
     {ranges && !a.spans && <Ranges name={ranges.name} />}
   </PickFilter>;
 }

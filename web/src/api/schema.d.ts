@@ -2932,6 +2932,11 @@ export interface components {
         AttributeParam: {
             /** Default */
             default: unknown;
+            /**
+             * Mode
+             * @default false
+             */
+            mode?: boolean;
             /** Name */
             name: string;
             /** Narrows */
@@ -8252,6 +8257,7 @@ export interface operations {
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];
+                lora_mode?: string;
                 lstr?: string;
                 seeds?: string;
                 flaws_mode?: string;
@@ -8495,6 +8501,7 @@ export interface operations {
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];
+                lora_mode?: string;
                 lstr?: string;
                 seeds?: string;
                 flaws_mode?: string;
@@ -8626,6 +8633,7 @@ export interface operations {
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];
+                lora_mode?: string;
                 lstr?: string;
                 seeds?: string;
                 flaws_mode?: string;
@@ -8754,6 +8762,7 @@ export interface operations {
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];
+                lora_mode?: string;
                 lstr?: string;
                 seeds?: string;
                 flaws_mode?: string;
@@ -10338,6 +10347,7 @@ export interface operations {
                 enhanced?: string[];
                 stars?: string[];
                 auto?: string[];
+                lora_mode?: string;
                 lstr?: string;
                 seeds?: string;
                 flaws_mode?: string;

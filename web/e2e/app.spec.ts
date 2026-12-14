@@ -161,6 +161,30 @@ test('a number filter takes values and ranges as typed; Enter takes the first ma
   await expect(page.getByText('28 images')).toBeVisible();
 });
 
+test('a filter of something an image has several of matches any or all of the picked values, with the switch in its title', async ({ page, request }) => {
+  const side = page.getByRole('complementary').first();
+  const lora = side.locator('section').filter({ has: page.getByLabel('Search lora') });
+  await expect(lora.getByRole('group', { name: 'Match' })).toBeVisible();
+  await expect(side.locator('section').filter({ has: page.getByLabel('Search steps') }).getByRole('group', { name: 'Match' })).toHaveCount(0);  // one value per image: no switch
+  await expect(lora.getByRole('button', { name: 'Any of them' })).toHaveAttribute('aria-pressed', 'true');  // the default
+  const items = (await (await request.get('/api/images', { params: { limit: 1000, meta: 'with' } })).json()).items as { loras: { name: string }[] }[];
+  const name = items.find(x => x.loras.length)!.loras[0].name;
+  const search = page.getByLabel('Search lora');
+  await search.fill(name);
+  await page.keyboard.press('Enter');
+  await search.fill('no LoRA');
+  await page.keyboard.press('Control+Enter');
+  await expect(lora.getByRole('button', { name: /^Remove / })).toHaveCount(2);
+  await expect(page.getByText('28 images')).toBeVisible();  // any: a LoRA, or none
+  const box = await lora.getByRole('group', { name: 'Match' }).boundingBox();
+  await lora.getByRole('button', { name: 'All of them' }).click();
+  await expect(page.getByText('No images match these filters')).toBeVisible();  // all: both at once, which no image is
+  expect(await lora.getByRole('group', { name: 'Match' }).boundingBox()).toEqual(box);  // it keeps its place
+  await lora.getByRole('button', { name: 'clear' }).click();
+  await expect(lora.getByRole('group', { name: 'Match' }).boundingBox()).resolves.toEqual(box);  // clear gone: still in place
+  await lora.getByRole('button', { name: 'Any of them' }).click();
+});
+
 test('a filter narrows the gallery, clear brings it back; click replaces, Ctrl+click adds', async ({ page }) => {
   const side = page.getByRole('complementary').first();
   const model = side.getByLabel('Search model');
