@@ -16,6 +16,7 @@ export interface ZoomApi { in: () => void; out: () => void; reset: () => void; s
 interface Props extends React.HTMLAttributes<HTMLDivElement> {
   src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode;
   onSwipe?: (to: 'left' | 'right') => void;  // one finger swept across (zoomed in: pulled on past the image's edge)
+  onSwipeUpDown?: (to: 'up' | 'down') => void;  // one finger swept up or down, at the natural size
   full?: string | null;  // the full-size file, when src is a lighter picture of it: fetched once zoomed in, then shown in its place
   placeholder?: string | null;  // a small picture of src, shown until src has loaded (a new src then starts empty, not on the last one)
   beside?: { left?: Beside | null; right?: Beside | null };  // what a swipe would bring in from each side (shown while dragging)
@@ -31,7 +32,7 @@ const FADE_MS = 160;  // the neighbour's layer fading off the image that has bec
 interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean;
   nb?: Beside }  // taken: the neighbour that came in, kept as it was then (beside moves on to the new image's neighbours)
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, beside, placeholder, bare, tools, children, className, ...rest }, ref) {
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const edge = useRef({ dx: 0, t: 0 });  // zoomed in: how far a finger has pulled past the image's edge, and since when
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
@@ -135,6 +136,14 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
     if (pts.current.size) return;
     setPanning(false);
     const w = sweep.current, pull = edge.current; sweep.current = null; edge.current = { dx: 0, t: 0 };
+    if (w && onSwipeUpDown && e.type === 'pointerup') {  // up or down, twice as far as across: that way instead
+      const dx = e.clientX - w.x, dy = e.clientY - w.y;
+      if (Math.abs(dy) >= SWIPE && Math.abs(dy) > 2 * Math.abs(dx)) {
+        if (slide) { clearTimeout(slideT.current); setSlide(null); }
+        onSwipeUpDown(dy < 0 ? 'up' : 'down');
+        return;
+      }
+    }
     if (!onSwipe || (!w && !pull.dx)) return;
     // across: from where the finger came down, or (zoomed in) only what it pulled past the image's edge
     const dx = w ? e.clientX - w.x : pull.dx, dy = w ? e.clientY - w.y : 0, since = w ? w.t : pull.t;
@@ -178,7 +187,7 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
           report();
           setSlide(null);
         }
-        sweep.current = !pts.current.size && z.current.s === 1 && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+        sweep.current = !pts.current.size && z.current.s === 1 && e.pointerType !== 'mouse' && (onSwipe || onSwipeUpDown) ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
         edge.current = { dx: 0, t: 0 };
         pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         e.currentTarget.setPointerCapture(e.pointerId);

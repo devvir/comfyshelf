@@ -304,3 +304,36 @@ test('a phone: the tools and their lists fit the screen; the side panel has its 
   await page.getByRole('complementary', { name: 'Image details' }).getByRole('button', { name: 'More actions' }).click();
   await expect(page.getByRole('menuitem', { name: /Move to trash/ })).toBeVisible();
 });
+
+test('the Matrix on a phone: the side panel swiped across walks the row, up and down the column, as the arrows', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tablist', { name: 'Tabs' }).getByRole('tab', { name: 'Gallery' }).click();
+  await page.getByText('Matrix', { exact: true }).click();
+  const table = page.locator('[data-gallery] table');
+  await expect(table.locator('[data-i]').first()).toBeVisible();
+  // the row names on a line above each row, read across
+  expect(await table.locator('tbody tr th').first().evaluate(el => getComputedStyle(el.querySelector('span span') ?? el).writingMode)).toBe('horizontal-tb');
+  // where the arrows would go from the first card: a card is "current" (data-current) after a step
+  const first = table.locator('[data-i]').first(), id = async () => (await page.locator('[data-gallery] [data-current]').getAttribute('data-i'));
+  await first.tap();
+  const panel = page.getByRole('complementary', { name: 'Image details' });
+  await expect(panel).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  const drag = async (x0: number, y0: number, x1: number, y1: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+    for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 5, y: y0 + (y1 - y0) * i / 5 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const start = await id();
+  // the cards the arrows reach from the first: below it and beside it (nav.ts reads the table the same way)
+  const below = await page.evaluate(i => { const all = [...document.querySelectorAll<HTMLElement>('[data-gallery] table [data-i]')];
+    const pos = all.map(c => ({ i: c.dataset.i, r: (c.closest('tr') as HTMLTableRowElement).rowIndex, c: (c.closest('td') as HTMLTableCellElement).cellIndex }));
+    pos.sort((a, b) => a.c - b.c || a.r - b.r); return pos[pos.findIndex(p => p.i === i) + 1]?.i; }, start);
+  expect(below).toBeTruthy();
+  await drag(195, 260, 200, 70);  // up: the one below
+  await expect.poll(id).toBe(below);
+  await drag(195, 70, 200, 260);  // down: back
+  await expect.poll(id).toBe(start);
+  await drag(300, 200, 80, 210);  // across, still: the next in the row
+  await expect.poll(id).not.toBe(start);
+});

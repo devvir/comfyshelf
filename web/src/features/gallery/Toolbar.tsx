@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Group, Text } from '../../ui';
 import type { NavPrompt } from '../../api/types';
 import { MAX_AXES, axes as fields, axisLabel } from '../../lib/compare';
-import { shortHash } from '../../lib/format';
+import { count as short, exact, shortHash } from '../../lib/format';
 import { narrowing, useAttributes } from '../attributes/api';
 import { layersOf } from '../../lib/stack';
 import { focusOn, setAxes, ui, useUi } from '../../store/ui';
@@ -146,7 +146,7 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
   const axes = mode === 'compare'
     ? <Group gap={6}><Text size="sm">Rows</Text><AxisPicker isX /><Text size="sm">Columns</Text><AxisPicker isX={false} /></Group>
     : phone ? groupBy : <ToolbarField label="Group by">{groupBy}</ToolbarField>;
-  const count = <Text size="sm" c="dimmed"><b className={s.total}>{total}</b> images</Text>;
+  const count = <Text size="sm" c="dimmed"><b className={s.total} title={exact(total)}>{short(total)}</b> {total === 1 ? 'image' : 'images'}</Text>;
   if (phone) return (  // three rows: what to show, how to arrange it, where in it
     <div className={s.phone}>
       <Group gap={6} wrap="nowrap"><PhoneTools />{modeSeg}</Group>

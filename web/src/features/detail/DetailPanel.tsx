@@ -204,6 +204,7 @@ export function DetailPanel() {
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
       <Zoomable ref={zoom} src={src} full={phone ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
+        onSwipeUpDown={target.kind === 'image' ? to => walk(to === 'up' ? 'down' : 'up', false) : undefined}  // swept up: the one below, as the arrows
         beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare}
         tools={file && <>
           <IconButton icon="fullscreen" iconSize={15} size="sm" label="Full screen" onClick={() => setFull(true)} />

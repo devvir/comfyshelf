@@ -383,7 +383,8 @@ The page lays itself out for a narrow screen, and the tabs sit along the bottom.
 | Hold the pointer on a stack | Long press unfolds the stack, a tap pins it |
 
 Images show two across. The side panel and every window fill the screen. In the side panel, swipe left or right
-across the picture for the next or previous image. Drag the bar under the picture to give the picture or its
+across the picture for the next or previous image. Swipe up or down for the image below or above, as the arrow
+keys do. In the Matrix that is the next row of the same column. Drag the bar under the picture to give the picture or its
 details more room. A double tap on the picture, or a pinch in at its natural size, shows the picture alone on the
 whole screen, without buttons or details. Swiping still moves between images. Another double tap brings the buttons
 and details back.

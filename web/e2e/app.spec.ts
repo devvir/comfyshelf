@@ -20,7 +20,7 @@ const pick = async (card: Locator, o: { modifiers?: ('Shift')[] } = {}) => {
 };
 /** The gallery's count, alone: the sidebar's note ("28 images, 27 with metadata") holds the same words, and while
  * its counts are read again it can show the number the gallery is waited for. */
-const shown = (page: Page, n: number) => page.getByText(`${n} images`, { exact: true });
+const shown = (page: Page, n: number) => page.getByText(`${n} ${n === 1 ? "image" : "images"}`, { exact: true });
 
 test("the side panel's picture, zoomed: a press outside the menu closes it; a submenu's entries still work", async ({ page }) => {
   await details(cards(page).first());
