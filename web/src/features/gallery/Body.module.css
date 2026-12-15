@@ -20,8 +20,8 @@
 /* at the top of its row, and kept in view while a tall row scrolls past (under the column names); each field a line,
    read upwards, the first at the left */
 .strip > span { position: sticky; top: calc(var(--toolbar-h, 0px) + 40px); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 10px; }  /* the grip (Custom sort), then the names */
-.lines { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden; max-height: 60vh; }
-.lines > span { display: block; line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
+.upward { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden; max-height: 60vh; }  /* the strip's own: read upwards */
+.upward > span { display: block; line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
 .rname { display: flex; gap: 4px; align-items: flex-start; }
 .lines { display: inline-flex; flex-direction: column; gap: 1px; }
 .matrix[data-phone] .lines > span, .group .lines > span { white-space: normal; overflow-wrap: anywhere; }

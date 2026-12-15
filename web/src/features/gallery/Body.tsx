@@ -147,7 +147,7 @@ function Matrix({ items, x, y, index }: { items: CardT[]; x: string[]; y: string
     <tbody>{R.map(r => phone
       ? <Fragment key={r}><tr {...rowProps(r, s.named)} data-flip={r + '\u0000name'}><th colSpan={C.length}><span>{grip(r)}<RowName it={first.get(r)!} a={x} /></span></th></tr><tr {...rowProps(r)} data-flip={r}>{cells(r)}</tr></Fragment>
       : <tr key={r} {...rowProps(r)} data-flip={r}><th className={s.r}><div className={s.rname}>{grip(r)}<RowName it={first.get(r)!} a={x} /></div>
-          <Tip label={<RowName it={first.get(r)!} a={x} />}><span className={s.strip} aria-hidden={!folded}><span>{folded && grip(r)}<span className={s.lines}>{shortParts(first.get(r)!, x).map((l, i) => <span key={i}>{l}</span>)}</span></span></span></Tip></th>{cells(r)}</tr>)}</tbody>
+          <Tip label={<RowName it={first.get(r)!} a={x} />}><span className={s.strip} aria-hidden={!folded}><span>{folded && grip(r)}<span className={s.upward}>{shortParts(first.get(r)!, x).map((l, i) => <span key={i}>{l}</span>)}</span></span></span></Tip></th>{cells(r)}</tr>)}</tbody>
   </table>;
 }
 

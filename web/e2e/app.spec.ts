@@ -1952,6 +1952,7 @@ test('the Matrix scrolled sideways: row names stay in view, then fold to a strip
   const table = page.locator('[data-gallery] table'), view = page.locator('[data-scroll]').first(), name = table.locator('tbody th').first();
   await expect(table.locator('[data-i]').first()).toBeVisible();
   expect(await name.locator('[class*=rname]').evaluate(el => (el as HTMLElement).innerText)).toMatch(/^#[0-9a-f]{8}\n\S/);  // the hash, then the model on a line of its own
+  expect(await name.locator('[class*=rname] > span').evaluate(el => getComputedStyle(el).writingMode)).toBe('horizontal-tb');  // read across; only the folded strip reads upwards
   const edge = async () => (await view.boundingBox())!.x;
   await view.evaluate(el => { el.scrollLeft = 60; });
   await expect(table).not.toHaveAttribute('data-folded', /./);
@@ -1959,9 +1960,9 @@ test('the Matrix scrolled sideways: row names stay in view, then fold to a strip
   await view.evaluate(el => { el.scrollLeft = el.scrollWidth; });
   await expect(table).toHaveAttribute('data-folded', /./);  // the first column of images reached the strip: folded
   const strip = name.locator('[class*=strip] > span');
-  await expect(strip.locator('[class*=lines] > span')).toHaveText([/^#[0-9a-f]{8}$/, /\S/]);  // each field a line: the prompt by its hash, the model
+  await expect(strip.locator('[class*=upward] > span')).toHaveText([/^#[0-9a-f]{8}$/, /\S/]);  // each field a line: the prompt by its hash, the model
   await expect(strip.getByRole('button', { name: /^Move / })).toHaveCount(0);  // the grip only with the Custom sort
-  await strip.locator('[class*=lines]').hover();
+  await strip.locator('[class*=upward]').hover();
   await expect(page.getByRole('tooltip')).toContainText(/#[0-9a-f]{8}/);
   // sorted Custom: the strip has the grip too, and the rows move by it
   const sortBy = page.getByRole('button', { name: 'Sort by' });
