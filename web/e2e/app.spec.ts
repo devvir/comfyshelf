@@ -1959,9 +1959,22 @@ test('the Matrix scrolled sideways: row names stay in view, then fold to a strip
   await view.evaluate(el => { el.scrollLeft = el.scrollWidth; });
   await expect(table).toHaveAttribute('data-folded', /./);  // the first column of images reached the strip: folded
   const strip = name.locator('[class*=strip] > span');
-  await expect(strip.locator('span')).toHaveText([/^#[0-9a-f]{8}$/, /\S/]);  // each field a line: the prompt by its hash, the model
-  await strip.hover();
+  await expect(strip.locator('[class*=lines] > span')).toHaveText([/^#[0-9a-f]{8}$/, /\S/]);  // each field a line: the prompt by its hash, the model
+  await expect(strip.getByRole('button', { name: /^Move / })).toHaveCount(0);  // the grip only with the Custom sort
+  await strip.locator('[class*=lines]').hover();
   await expect(page.getByRole('tooltip')).toContainText(/#[0-9a-f]{8}/);
+  // sorted Custom: the strip has the grip too, and the rows move by it
+  const sortBy = page.getByRole('button', { name: 'Sort by' });
+  await sortBy.click(); await menu(page).getByRole('menuitem', { name: 'Custom', exact: true }).first().click();
+  await view.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await expect(table).toHaveAttribute('data-folded', /./);
+  const names = () => table.locator('tbody tr[data-sort-id]').evaluateAll(trs => trs.map(t => t.getAttribute('data-sort-id')));
+  const before = await names();
+  expect(before.length).toBeGreaterThan(1);
+  await strip.getByRole('button', { name: /^Move / }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(names).toEqual([before[1], before[0], ...before.slice(2)]);
+  await sortBy.click(); await menu(page).getByRole('menuitem', { name: 'Generated', exact: true }).first().click();
   await view.evaluate(el => { el.scrollLeft = 0; });
   await expect(table).not.toHaveAttribute('data-folded', /./);  // back: the names again
   await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('comfyshelf'))!; const s = JSON.parse(localStorage[k]); Object.assign(s.state, { x: ['model'], y: ['seed'], mode: 'gallery', thumb: 200 }); localStorage[k] = JSON.stringify(s); });
