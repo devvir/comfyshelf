@@ -127,6 +127,16 @@ test('the cards are reached with the keyboard alone: focus on one, the arrows mo
   await expect(page.getByRole('complementary', { name: 'Image details' })).toBeVisible();
 });
 
+test('the Size slider follows the card size however it is changed (Ctrl+wheel too)', async ({ page }) => {
+  const size = page.getByRole('slider', { name: 'Card size' });
+  const before = Number(await size.getAttribute('aria-valuenow'));
+  await cards(page).first().hover();
+  await page.keyboard.down('Control'); await page.mouse.wheel(0, -100); await page.keyboard.up('Control');
+  await expect(size).toHaveAttribute('aria-valuenow', String(before + 20));
+  await page.keyboard.down('Control'); await page.mouse.wheel(0, 100); await page.keyboard.up('Control');
+  await expect(size).toHaveAttribute('aria-valuenow', String(before));
+});
+
 test('the option Enter would take is tinted, its text and count readable', async ({ page }) => {
   const box = page.getByRole('complementary').first().getByLabel('Search model');
   await box.click(); await box.pressSequentially('jugg');

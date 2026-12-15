@@ -2,7 +2,7 @@
 import { ActiveLabels } from '../labels/ActiveLabels';
 import { SimilarChip } from '../similar/SimilarChip';
 import { SORT as BY_LIKENESS, setOrder, useSimilar } from '../similar/similar';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Group, Text } from '../../ui';
 import type { NavPrompt } from '../../api/types';
 import { MAX_AXES, axes as fields, axisLabel } from '../../lib/compare';
@@ -119,7 +119,6 @@ function PhoneTools() {
 
 export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; focus: string | null; total: number; size: number; rows?: boolean }) {
   const mode = useUi(u => u.mode), group = useUi(u => u.group), sort = useUi(u => u.sort), desc = useUi(u => u.desc), thumb = useUi(u => u.thumb), set = useUi(u => u.set);
-  const [t, setT] = useState(thumb);
   const phone = usePhone();
   const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} aria-label="Group by" value={group} onChange={v => set({ group: v })}
     data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
@@ -166,7 +165,7 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
       {count}
       <Pager size={size} rows={rows} />
       <ToolbarField label="Sort">{sortBy}</ToolbarField>
-      <ToolbarField label="Size"><Slider w={110} min={120} max={420} step={20} value={t} onChange={v => { setT(v); set({ thumb: v }); }} /></ToolbarField>
+      <ToolbarField label="Size"><Slider w={110} min={120} max={420} step={20} value={thumb} onChange={v => set({ thumb: v })} thumbLabel="Card size" />  {/* the store's: Ctrl+wheel and pinch move it too */}</ToolbarField>
     </Group>
   );
 }
