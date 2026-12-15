@@ -127,6 +127,16 @@ test('the cards are reached with the keyboard alone: focus on one, the arrows mo
   await expect(page.getByRole('complementary', { name: 'Image details' })).toBeVisible();
 });
 
+test('the option Enter would take is tinted, its text and count readable', async ({ page }) => {
+  const box = page.getByRole('complementary').first().getByLabel('Search model');
+  await box.click(); await box.pressSequentially('jugg');
+  const on = page.locator('[data-combobox-selected]').first();
+  await expect(on).toBeVisible();
+  const [fg, bg] = await on.evaluate(e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
+  expect(fg).toBe('rgb(232, 235, 241)');  // the usual text, not white on the accent
+  expect(bg).toMatch(/\/ 0\.2\d?\)$/);  // a tint of the accent
+});
+
 test('a number filter takes values and ranges as typed; Enter takes the first match; Shift+click picks several', async ({ page, request }) => {
   const side = page.getByRole('complementary').first();
   const seed = side.getByLabel('Search seed');

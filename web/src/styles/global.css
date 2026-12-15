@@ -49,3 +49,5 @@ body:has([role="toolbar"][aria-label="Selection"]) .mantine-Notifications-root[d
 
 /* keys and the mouse stay in ComfyShelf (features/shell/stay.ts): a sideways swipe does not go back a page */
 html.cs-stay, html.cs-stay body { overscroll-behavior-x: none; }
+/* the option the keyboard is on, in every list (Enter takes it): a tint, so its text and count stay readable */
+[data-combobox-selected] { background-color: color-mix(in srgb, var(--cs-acc) 22%, transparent); color: var(--cs-text); }
