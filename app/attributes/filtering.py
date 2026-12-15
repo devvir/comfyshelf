@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from fastapi import Query, Request
 
-from .. import attributes
+from .. import attributes, matching
 
 HASH_RE = re.compile(r"#?([0-9a-f]{6,64})", re.I)
 
@@ -81,7 +81,7 @@ class Filter:
                 a.append(m.group(1).lower() + "%")
             else:
                 w.append("(fold(positive) LIKE ? OR fold(negative) LIKE ? OR fold(path) LIKE ?)")  # in any case, accented letters too
-                a += [f"%{q.casefold()}%"] * 3
+                a += [matching.like(q)] * 3  # "out/dre": the parts of a path (matching.py)
         if self.focus:
             hw, ha = hash_match("prompt_hash", [self.focus])
             w.append(hw)

@@ -1318,3 +1318,12 @@ def test_waiting_jobs_queued_after_the_queue_was_emptied_are_not_taken_for_the_o
     c.commit()
     jobqueue.add(c, graph(21)), jobqueue.add(c, graph(22))
     assert {r["seed"] for r in c.execute(f"SELECT seed FROM {waiting.table(c)}")} == {21, 22}
+
+
+def test_a_search_takes_the_parts_of_a_name():
+    """"out/dre" finds "outdoors/dresses": each part anywhere in its part of the name, in order (matching.py)."""
+    from app import matching
+    hit = matching.matcher("out/dre")
+    assert hit("outdoors/dresses") and hit("a red coat outdoors/summer/dresses") and not hit("dresses/outdoors")
+    assert matching.matcher("Park OUT")("outdoors/park") and not matching.matcher("park beach")("outdoors/park")
+    assert matching.like("Out/Dre") == "%out%/%dre%"

@@ -22,11 +22,7 @@ export interface ToolDef {
 
 /** The Tools search as typed, and whether some words match it (every word typed, in any of them, any case). */
 export const useToolSearch = () => useUi(u => u.toolq.trim());
-export function matches(q: string, ...texts: (string | null | undefined)[]): boolean {
-  if (!q) return true;
-  const all = texts.filter(Boolean).join(' ').toLowerCase();
-  return q.toLowerCase().split(/\s+/).every(w => all.includes(w));
-}
+export { matches } from '../lib/match';  // every word typed, path parts as "out/dre" (lib/match.ts)
 
 const found = import.meta.glob<{ tools: ToolDef[] }>('../features/*/tool.tsx', { eager: true });
 

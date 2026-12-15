@@ -115,6 +115,15 @@ always shows images with any of the picked values: no image has two.
 **Generated** filters by day: today, the last 7 or 30 days, or between two days. The filters' column can be
 resized.
 
+### Typing to find
+
+Every search box and filter list matches what you type the same way. Every word typed must appear, in any order
+and any case. A word with a slash matches the parts of a name or folder in order, and each part can be the start or
+any piece of its part. `out/dre` finds `outdoors/dresses`, and also `outdoors/summer/dresses`.
+
+The filter lists also match letters typed in order, such as `odrs` for `outdoors`, after every closer match. The
+closest match is listed first, and Enter takes it.
+
 ### Prompts
 
 Every prompt has a short hash. The side panel shows the hash of the image's prompt. Click the hash to see that
@@ -846,7 +855,8 @@ Tools work on your own models, workflows, prompts and engine. Preferences are in
 | The engine | Node packs, Model downloads, ComfyUI (Start, Stop, Restart), Import |
 
 The search above the tools narrows the open tool's list: models, workflows, prompts, node packs, downloads, or the
-settings of Enhance and Auto enhance. Every word typed must appear. The search stays as you move between tools.
+settings of Enhance and Auto enhance. Every word typed must appear, as in every search (see
+[Typing to find](#typing-to-find)). The search stays as you move between tools.
 
 The engine's tools share a bar. It shows the state of the build and its log, and has the Apply button.
 

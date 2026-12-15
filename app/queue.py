@@ -9,7 +9,7 @@ from __future__ import annotations
 import statistics
 import time
 
-from . import families, jobqueue, live, workflow, users
+from . import families, jobqueue, live, matching, workflow, users
 from .anatomy import Anatomy
 from .states import ENDED, IMG, JOB
 
@@ -152,9 +152,9 @@ def _text(j: dict) -> str:
 
 
 def found(q: str, j: dict) -> bool:
-    """Every word typed is somewhere in what the job says (in any order, like the Tools search)."""
-    text = _text(j)
-    return all(w in text for w in q.casefold().split())
+    """Every word typed is somewhere in what the job says (in any order, like the Tools search; "out/dre" for the
+    parts of a name: matching.py)."""
+    return matching.matcher(q)(_text(j))
 
 
 def _made(c, sigs: list[str]) -> dict[str, int]:
@@ -263,7 +263,8 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         unknown += j["estimate"] is None
         jobs.append(j)
     jobs = [j for j in jobs if not j.get("other")]  # another space's: only in the clock
-    shown = [j for j in jobs if found(q, j)] if q.strip() else jobs
+    hit = matching.matcher(q)  # compiled once for every job
+    shown = [j for j in jobs if hit(_text(j))] if q.strip() else jobs
     if sort in SORTS:  # stable: queue order among equals
         shown = sorted(shown, key=SORTS[sort], reverse=desc)
     groups = []

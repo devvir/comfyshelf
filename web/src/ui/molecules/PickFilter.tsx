@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Combobox, TextInput, Tooltip, useCombobox } from '@mantine/core';
 import { isTouch } from '../phone';
 import { count, exact } from '../../lib/format';
+import { rank } from '../../lib/match';
 import { FilterHead, type MatchMode } from './FilterHead';
 import s from './PickFilter.module.css';
 
@@ -18,15 +19,17 @@ const SHOWN = 10;
 const TIP = 'Ctrl+click adds · Shift+click picks several';
 const TYPED = '\u0000typed';  // the option that is the text typed
 
-/** The options for a query: the one it names exactly first, then those starting with it, then those containing it;
- * SHOWN at most. Enter takes the first. */
+/** The options for a query, the closest first (lib/match.ts: the whole name, its start, a word's start, inside,
+ *  the parts of a path as "out/dre", letters in order); in their own order among equals; SHOWN at most. Enter takes
+ *  the first. */
 export function rankOptions(options: PickOption[], q: string): PickOption[] {
-  const ql = q.trim().toLowerCase();
-  if (!ql) return options.slice(0, SHOWN);
-  const text = (o: PickOption) => (o.label ?? o.value).toLowerCase();
-  const exact = (o: PickOption) => text(o) === ql || o.value.toLowerCase() === ql;
-  const starts = options.filter(o => !exact(o) && text(o).startsWith(ql)), within = options.filter(o => !exact(o) && !text(o).startsWith(ql) && text(o).includes(ql));
-  return [...options.filter(exact), ...starts, ...within].slice(0, SHOWN);
+  if (!q.trim()) return options.slice(0, SHOWN);
+  const ranked: [number, number, PickOption][] = [];
+  options.forEach((o, i) => {
+    const r = Math.min(rank(q, o.label ?? o.value, true) ?? 9, o.label != null ? rank(q, o.value, true) ?? 9 : 9);
+    if (r < 9) ranked.push([r, i, o]);
+  });
+  return ranked.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, SHOWN).map(x => x[2]);
 }
 
 export interface PickFilterProps {
