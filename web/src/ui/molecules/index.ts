@@ -14,3 +14,4 @@ export { SortControl, type SortControlProps } from './SortControl';
 export { CopyWords } from './CopyWords';
 export { ScrubNumber, type ScrubNumberProps } from './ScrubNumber';
 export { evaluate } from './math';
+export { useChecks } from './Checks';

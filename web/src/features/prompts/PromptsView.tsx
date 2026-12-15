@@ -8,7 +8,7 @@ import { refresh, usePrompts } from '../../api/queries';
 import type { PromptRow } from '../../api/types';
 import { natural } from '../../lib/format';
 import { useUi } from '../../store/ui';
-import { Accordion, Button, Check, InlineEdit, SectionTitle, Suggest, TabView, Table, tableText, toastError, useGrown } from '../../ui';
+import { Accordion, Button, Check, InlineEdit, SectionTitle, Suggest, TabView, Table, tableText, toastError, useChecks, useGrown } from '../../ui';
 import { NoteInput } from '../names/NoteInput';
 import { saveCategory } from '../names/aliases';
 import { useAliasOptions } from '../names/useAliasOptions';
@@ -17,9 +17,10 @@ const setAlias = (hashes: string[], alias: string) => ok(client.PUT('/api/prompt
 
 function PromptTable({ rows, picked, setPicked, list }: { rows: PromptRow[]; picked: Set<string>; setPicked: (s: Set<string>) => void; list: string[] }) {
   const { shown, more } = useGrown(rows.length);  // thousands of prompts: the first hundred, then more as they are reached
-  return <Table stacked><thead><tr><th /><th>Hash</th><th>Images</th><th>Prompt</th><th>Name</th><th>Note</th></tr></thead>
+  const c = useChecks(rows.map(p => p.hash), picked, setPicked);
+  return <Table stacked><thead><tr><th><Check size="xs" checked={c.all} aria-label="Select all in this list" onChange={c.toggleAll} /></th><th>Hash</th><th>Images</th><th>Prompt</th><th>Name</th><th>Note</th></tr></thead>
     <tbody>{rows.slice(0, shown).map(p => <tr key={p.hash}>
-      <td><Check size="xs" checked={picked.has(p.hash)} onChange={on => { const n = new Set(picked); if (on) n.add(p.hash); else n.delete(p.hash); setPicked(n); }} /></td>
+      <td><Check size="xs" aria-label={`Select #${p.short}`} {...c.check(p.hash)} /></td>
       <td className="mono">#{p.short}</td><td className="mono" data-label="Images">{p.count}</td>
       <td className={tableText.prompt} data-row>{p.text}{p.negative && <div className={tableText.negative}>− {p.negative}</div>}</td>
       <td style={{ minWidth: 180 }} data-label="Name"><InlineEdit value={p.alias || ''} placeholder="unnamed" suggestions={list} save={a => ok(client.PUT('/api/prompts/{h}', { params: { path: { h: p.hash } }, body: { alias: a } })).then(refresh.names)} /></td>
@@ -55,7 +56,9 @@ export function PromptsView() {
   return <TabView tools={<>
     <Text size="sm"><b style={{ color: 'var(--cs-ink)' }}>{groups.size}</b> names, {ps.length - un.length} prompts in them{un.length > 0 && <>, <span className="acc">{un.length} unnamed</span></>}</Text>
     <span style={{ flex: 1 }} /><Text size="sm">{picked.size} selected</Text>
-    <Suggest size="xs" w={200} placeholder="name" value={bulk} onChange={setBulk} data={list} />
+    <Button size="compact-sm" title={q ? 'Every prompt found' : 'Every prompt'}
+      onClick={() => setPicked(picked.size === ps.length ? new Set() : new Set(ps.map(p => p.hash)))}>{picked.size === ps.length && ps.length ? 'Select none' : 'Select all'}</Button>
+    <Suggest size="xs" w={200} placeholder="New name" aria-label="New name for the selected prompts" value={bulk} onChange={setBulk} data={list} />
     <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], bulk).then(() => setPicked(new Set())).catch(toastError)}>Set name</Button>
     <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], '').then(() => setPicked(new Set())).catch(toastError)}>Remove name</Button></>}>
     <Text size="xs" c="dimmed" mb="sm">Use / for subfolders</Text>

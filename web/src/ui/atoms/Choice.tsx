@@ -12,8 +12,9 @@ export function Toggle({ checked: given, onChange, label, disabled, busy: applyi
     thumbIcon={busy ? <Loader size={10} color="dark" /> : undefined} onChange={e => change(e.currentTarget.checked)} />;
 }
 
-export function Check({ onChange, ...p }: Omit<CheckboxProps, 'onChange'> & { onChange: (v: boolean) => void }) {
-  return <Checkbox {...p} onChange={e => onChange(e.currentTarget.checked)} />;
+/** An item in a list. range: Shift was held (useChecks: everything from the last one clicked to this one). */
+export function Check({ onChange, ...p }: Omit<CheckboxProps, 'onChange'> & { onChange: (v: boolean, range: boolean) => void }) {
+  return <Checkbox {...p} onChange={e => onChange(e.currentTarget.checked, (e.nativeEvent as MouseEvent).shiftKey === true)} />;
 }
 
 export const Radio = (p: RadioProps) => <MRadio {...p} />;
