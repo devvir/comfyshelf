@@ -337,3 +337,13 @@ test('the Matrix on a phone: the side panel swiped across walks the row, up and 
   await drag(300, 200, 80, 210);  // across, still: the next in the row
   await expect.poll(id).not.toBe(start);
 });
+
+test("the queue on a phone: the Order list shows every choice, seed and time too, with no scroll to find", async ({ page }) => {
+  await page.goto('/#tab=queue');
+  await page.getByLabel('Sort by').first().tap();
+  for (const o of ['seed', 'time']) await expect(page.getByRole('option', { name: o })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('option', { name: 'seed' }).tap();
+  await expect(page.getByLabel('Sort by').first()).toHaveValue('seed');
+  await page.getByLabel('Sort by').first().tap();
+  await page.getByRole('option', { name: 'queue' }).tap();
+});

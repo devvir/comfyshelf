@@ -34,7 +34,8 @@ export function Dropdown({ value: given, onChange, data, auto, searchable, busy:
   const { shown: value, busy, change } = usePending<string | null>(given, v => onChange(v ?? ''), applying);
   const list = [...(auto != null ? [{ value: AUTO, label: auto }] : []), ...(data as any[]), ...(value && !has(data, value) ? [value] : [])] as ComboboxData;
   const shown = auto != null && !value ? AUTO : value;
-  return <Select allowDeselect={false} title={labelOf(list, shown)} {...p} data={list} value={shown} searchable={searchable}
+  // as tall as the list, up to most of the screen: a short default hides options below a scroll nobody sees (a phone)
+  return <Select allowDeselect={false} title={labelOf(list, shown)} maxDropdownHeight="min(60vh, 480px)" {...p} data={list} value={shown} searchable={searchable}
     disabled={p.disabled || busy} aria-busy={busy || undefined}
     rightSection={busy ? <Loader size={14} /> : p.rightSection}
     classNames={{ dropdown: s.list, option: s.option, ...(p.classNames as object) }}
