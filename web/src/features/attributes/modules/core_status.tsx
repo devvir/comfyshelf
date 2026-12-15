@@ -2,6 +2,7 @@
 // trash), Queued (the jobs waiting for theirs) and Trashed (the trash). The trash alone is Trashed alone. Then with
 // metadata, without, or all.
 import { setParam, useParam } from '../../../store/ui';
+import { count, exact } from '../../../lib/format';
 import { destroyImages } from '../../../app/destroy';
 import s from '../Filters.module.css';
 import type { FilterProps, ModuleUI } from '../ui';
@@ -11,7 +12,7 @@ function Images({ a, F }: FilterProps) {
   const kept = useParam('kept', '1') !== '0', queued = useParam('queued', '') === '1', trashed = useParam('trashed', '') === '1';
   const choices = Object.entries((a.options.choices ?? {}) as Record<string, string>);
   const sw = (name: string, on: boolean, label: string, n?: number, off = '') => <button className={s.metaChip} data-on={on || undefined} aria-pressed={on}
-    onClick={() => setParam(name, on ? off : '1')}>{label}{n ? ` ${n}` : ''}</button>;
+    title={exact(n)} onClick={() => setParam(name, on ? off : '1')}>{label}{n ? ` ${count(n)}` : ''}</button>;
   return <>
     <h3 className={s.h}>{a.label}</h3>
     <div className={s.chips}>
@@ -22,7 +23,7 @@ function Images({ a, F }: FilterProps) {
     <div className={`${s.chips} ${s.states}`}>
       {choices.map(([v, l]) => <button key={v} className={s.metaChip} data-on={meta === v || undefined} onClick={() => setParam('meta', v)}>{l}</button>)}
     </div>
-    <p className={`${s.note} muted`}>{F.counts.with_meta || 0} of {F.counts.total || 0} with metadata{F.counts.missing ? `, ${F.counts.missing} missing` : ''}
+    <p className={`${s.note} muted`}>{count(F.counts.with_meta || 0)} of {count(F.counts.total || 0)} with metadata{F.counts.missing ? `, ${count(F.counts.missing)} missing` : ''}
       {trashed && F.counts.trash ? <> · <button className={s.clear} onClick={() => destroyImages([], true)}>Empty trash</button></> : null}</p>
   </>;
 }

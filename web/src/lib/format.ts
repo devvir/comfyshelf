@@ -26,6 +26,11 @@ export const speed = (sps?: number) => !sps ? '' : sps >= 1 ? `${sps.toFixed(1)}
 
 export const stars = (n: number | null | undefined) => n ? '★'.repeat(n) : '';
 
+/** A count as it is read at a glance, for numbers that grow: 624, 2.5K, 85K, 1.2M. exact: the whole number, for a
+ *  title, when it was shortened. */
+const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+export const count = (n: number | null | undefined) => n == null ? '' : COMPACT.format(n);
+export const exact = (n: number | null | undefined) => n != null && Math.abs(n) >= 1000 ? n.toLocaleString() : undefined;
 export const plural = (n: number, word: string, many = word + 's') => `${n} ${n === 1 ? word : many}`;
 
 /** "category/name" -> ["category/", "name"]; no category: ["", alias]. */

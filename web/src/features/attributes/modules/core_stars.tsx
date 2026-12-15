@@ -1,5 +1,6 @@
 // Stars in the sidebar: whose to count (all: yours, else predicted; mine; auto), and how far the scorer is.
 import { setParam, useParam } from '../../../store/ui';
+import { count } from '../../../lib/format';
 import { Segmented, Tip } from '../../../ui';
 import s from '../Filters.module.css';
 import { Chips } from '../types/choice';
@@ -10,7 +11,7 @@ function Stars(p: FilterProps) {
   return <>
     <Chips {...p} head={<Segmented size="xs" value={by} onChange={v => setParam('starsby', v)} data={[['', 'all'], ['me', 'mine'], ['auto', 'auto']]} className={s.seg} />} />
     {sc && (sc.status || sc.done < sc.of) &&
-      <Tip label={sc.status || 'Automatic scores'}><small className={`${s.note} muted`}>{sc.status.startsWith('error') ? 'Scoring failed' : sc.status ? 'Scorer loading…' : `Scored ${sc.done}/${sc.of}`}</small></Tip>}
+      <Tip label={sc.status || 'Automatic scores'}><small className={`${s.note} muted`}>{sc.status.startsWith('error') ? 'Scoring failed' : sc.status ? 'Scorer loading…' : `Scored ${count(sc.done)}/${count(sc.of)}`}</small></Tip>}
   </>;
 }
 

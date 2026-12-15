@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Combobox, TextInput, Tooltip, useCombobox } from '@mantine/core';
 import { isTouch } from '../phone';
+import { count, exact } from '../../lib/format';
 import { FilterHead, type MatchMode } from './FilterHead';
 import s from './PickFilter.module.css';
 
@@ -80,7 +81,7 @@ export function PickFilter({ label, picked, onChange, options, onQuery, labelOf 
         <Combobox.Options>
           {shown.length ? shown.map(o => <Combobox.Option key={o.value} value={o.value} className={s.opt} data-on={picked.includes(o.value) || undefined}
             onMouseDown={e => { e.preventDefault(); modifiers(e); }} onTouchStart={() => { add.current = true; keep.current = false; }}>
-            <span className={s.optText}>{o.label ?? o.value}</span>{o.value === TYPED ? <small className={s.n}>as typed</small> : o.count != null && <small className={s.n}>{o.count}</small>}
+            <span className={s.optText}>{o.label ?? o.value}</span>{o.value === TYPED ? <small className={s.n}>as typed</small> : o.count != null && <small className={s.n} title={exact(o.count)}>{count(o.count)}</small>}
           </Combobox.Option>) : <Combobox.Empty>{q ? 'No match' : 'Nothing yet'}</Combobox.Empty>}
         </Combobox.Options>
       </Combobox.Dropdown>
