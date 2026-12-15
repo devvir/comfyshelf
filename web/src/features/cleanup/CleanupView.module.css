@@ -1,0 +1,4 @@
+.kind { margin: 0 0 18px; }
+.names { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.name { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 8px; border-radius: 10px; background: var(--cs-panel2); font-size: 12px; }
+.more { color: var(--cs-muted); font-size: 12px; padding: 1px 4px; }

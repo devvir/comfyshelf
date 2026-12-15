@@ -745,6 +745,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unused */
+        get: operations["unused_api_cleanup_get"];
+        put?: never;
+        /** Clean */
+        post: operations["clean_api_cleanup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comfy/interrupt": {
         parameters: {
             query?: never;
@@ -3375,6 +3393,41 @@ export interface components {
             options?: {
                 [key: string]: unknown;
             };
+        };
+        /** CleanupBody */
+        CleanupBody: {
+            /** Kinds */
+            kinds: string[];
+        };
+        /** CleanupFound */
+        CleanupFound: {
+            collections: components["schemas"]["Unused"];
+            leftovers: components["schemas"]["Unused"];
+            prompts: components["schemas"]["Unused"];
+            tags: components["schemas"]["Unused"];
+        };
+        /** CleanupGone */
+        CleanupGone: {
+            /**
+             * Collections
+             * @default 0
+             */
+            collections?: number;
+            /**
+             * Leftovers
+             * @default 0
+             */
+            leftovers?: number;
+            /**
+             * Prompts
+             * @default 0
+             */
+            prompts?: number;
+            /**
+             * Tags
+             * @default 0
+             */
+            tags?: number;
         };
         /** Cleared */
         Cleared: {
@@ -6053,6 +6106,13 @@ export interface components {
             /** Types */
             types: string[];
         };
+        /** Unused */
+        Unused: {
+            /** N */
+            n: number;
+            /** Names */
+            names: string[];
+        };
         /** UserIn */
         UserIn: {
             /** Can Download */
@@ -7625,6 +7685,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+        };
+    };
+    unused_api_cleanup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupFound"];
+                };
+            };
+        };
+    };
+    clean_api_cleanup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupGone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

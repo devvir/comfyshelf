@@ -2769,3 +2769,35 @@ def test_kept_queued_and_trashed_are_three_switches():
         kept, trash = n(), n(kept="0", trashed="1")
         assert n(trashed="1") == kept + trash and n(kept="0") == 0
         assert n(meta="trash") == trash
+
+
+def test_clean_up_finds_and_deletes_what_no_image_uses():
+    """Prompts no image or job has any more, collections and tags only they carried, and what deleted images had of
+    their own: listed, then deleted on demand. What any image uses (kept, trashed, queued) stays."""
+    import app.web as web
+    with TestClient(web.app) as c:
+        if c.get("/api/facets").json()["counts"]["total"] == 0:
+            make_demo(TMP / "images")
+            c.post("/api/jobs/scan"); _wait(c)
+        con = db.connect()
+        used = con.execute("SELECT prompt_hash, sha256 FROM images WHERE profile = 0 AND prompt_hash IS NOT NULL LIMIT 1").fetchone()
+        gone = "f" * 64
+        con.execute("INSERT OR IGNORE INTO prompts (profile, hash, text, first_seen) VALUES (0, ?, 'a lighthouse at dusk', 1)", (gone,))
+        rows = [("collection", "prompt", gone, "seaside/lighthouses"), ("tags", "prompt", gone, "dusk-only"),
+                ("tags", "prompt", used["prompt_hash"], "keeper"), ("tags", "image", "e" * 64, "keeper"),  # keeper: also on a used prompt
+                ("stars", "image", "e" * 64, 4)]
+        con.executemany("INSERT OR IGNORE INTO attribute_values (profile, attr, kind, target, value, at) VALUES (0, ?, ?, ?, ?, 1)", rows)
+        con.commit()
+        f = c.get("/api/cleanup").json()
+        assert f["prompts"]["n"] >= 1 and any("lighthouse" in n for n in f["prompts"]["names"]), f["prompts"]
+        assert "seaside/lighthouses" in f["collections"]["names"] and "dusk-only" in f["tags"]["names"]
+        assert "keeper" not in f["tags"]["names"] and f["leftovers"]["n"] >= 1
+        assert c.post("/api/cleanup", json={"kinds": ["nonsense"]}).status_code == 422
+        out = c.post("/api/cleanup", json={"kinds": ["collections", "tags", "leftovers", "prompts"]}).json()
+        assert out["prompts"] >= 1 and out["collections"] >= 1 and out["tags"] >= 1 and out["leftovers"] >= 1
+        again = c.get("/api/cleanup").json()
+        assert all(again[k]["n"] == 0 for k in ("prompts", "collections", "tags", "leftovers")), again
+        con = db.connect()
+        assert not con.execute("SELECT 1 FROM prompts WHERE hash = ?", (gone,)).fetchone()
+        assert con.execute("SELECT 1 FROM attribute_values WHERE target = ? AND value = 'keeper'", (used["prompt_hash"],)).fetchone()
+        assert con.execute("SELECT 1 FROM prompts WHERE hash = ?", (used["prompt_hash"],)).fetchone()

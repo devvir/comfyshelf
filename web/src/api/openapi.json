@@ -1642,6 +1642,74 @@
     "title": "CheckerIn",
     "type": "object"
    },
+   "CleanupBody": {
+    "properties": {
+     "kinds": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Kinds",
+      "type": "array"
+     }
+    },
+    "required": [
+     "kinds"
+    ],
+    "title": "CleanupBody",
+    "type": "object"
+   },
+   "CleanupFound": {
+    "additionalProperties": false,
+    "properties": {
+     "collections": {
+      "$ref": "#/components/schemas/Unused"
+     },
+     "leftovers": {
+      "$ref": "#/components/schemas/Unused"
+     },
+     "prompts": {
+      "$ref": "#/components/schemas/Unused"
+     },
+     "tags": {
+      "$ref": "#/components/schemas/Unused"
+     }
+    },
+    "required": [
+     "prompts",
+     "collections",
+     "tags",
+     "leftovers"
+    ],
+    "title": "CleanupFound",
+    "type": "object"
+   },
+   "CleanupGone": {
+    "additionalProperties": false,
+    "properties": {
+     "collections": {
+      "default": 0,
+      "title": "Collections",
+      "type": "integer"
+     },
+     "leftovers": {
+      "default": 0,
+      "title": "Leftovers",
+      "type": "integer"
+     },
+     "prompts": {
+      "default": 0,
+      "title": "Prompts",
+      "type": "integer"
+     },
+     "tags": {
+      "default": 0,
+      "title": "Tags",
+      "type": "integer"
+     }
+    },
+    "title": "CleanupGone",
+    "type": "object"
+   },
    "Cleared": {
     "additionalProperties": false,
     "properties": {
@@ -10469,6 +10537,28 @@
     "title": "TypesIn",
     "type": "object"
    },
+   "Unused": {
+    "additionalProperties": false,
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Names",
+      "type": "array"
+     }
+    },
+    "required": [
+     "n",
+     "names"
+    ],
+    "title": "Unused",
+    "type": "object"
+   },
    "UserIn": {
     "properties": {
      "can_download": {
@@ -12741,6 +12831,60 @@
      }
     },
     "summary": "Workflow List"
+   }
+  },
+  "/api/cleanup": {
+   "get": {
+    "operationId": "unused_api_cleanup_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CleanupFound"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Unused"
+   },
+   "post": {
+    "operationId": "clean_api_cleanup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CleanupBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CleanupGone"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Clean"
    }
   },
   "/api/comfy/interrupt": {
