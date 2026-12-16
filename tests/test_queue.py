@@ -1327,3 +1327,15 @@ def test_a_search_takes_the_parts_of_a_name():
     assert hit("outdoors/dresses") and hit("a red coat outdoors/summer/dresses") and not hit("dresses/outdoors")
     assert matching.matcher("Park OUT")("outdoors/park") and not matching.matcher("park beach")("outdoors/park")
     assert matching.like("Out/Dre") == "%out%/%dre%"
+
+
+def test_sorted_by_prompt_the_collection_shown_then_the_prompt_itself():
+    """The Prompt column shows a prompt's collection: sorted by it first, then by the prompt as the gallery sorts it
+    (its text in natural order, then its hash), so one prompt's jobs stay together under a collection of several."""
+    jobs = [{"id": 1, "prompt_alias": "outdoors/park", "positive": "a man running", "prompt_hash": "b1"},
+            {"id": 2, "prompt_alias": "outdoors/park", "positive": "a dog sleeping", "prompt_hash": "a1"},
+            {"id": 3, "prompt_alias": None, "positive": "zebra in a field", "prompt_hash": "c1"},
+            {"id": 4, "prompt_alias": "outdoors/park", "positive": "a man running", "prompt_hash": "a2"},
+            {"id": 5, "prompt_alias": "indoors", "positive": "a cat", "prompt_hash": "d1"},
+            {"id": 6, "prompt_alias": "outdoors/park", "positive": "a dog sleeping", "prompt_hash": "a1"}]
+    assert [j["id"] for j in sorted(jobs, key=queue.SORTS["prompt"])] == [5, 2, 6, 4, 1, 3]

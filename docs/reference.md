@@ -609,6 +609,9 @@ click opens New task from the job.
 
 The list shows 100 jobs per page. Selecting, filtering and grouping cover the whole queue.
 
+The Prompt column shows a prompt's collection, or its text when it has none. Sorting by Prompt follows what the
+column shows, then the prompt itself, as the gallery sorts prompts. The jobs of one prompt stay together.
+
 **Root also runs the queue.** These controls are root's alone:
 
 - ▶/⏸ pauses after the running job is done. ■ stops now, and the running job goes back to the top.

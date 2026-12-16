@@ -9,7 +9,7 @@ from __future__ import annotations
 import statistics
 import time
 
-from . import families, jobqueue, live, matching, workflow, users
+from . import db, families, jobqueue, live, matching, workflow, users
 from .anatomy import Anatomy
 from .states import ENDED, IMG, JOB
 
@@ -127,7 +127,9 @@ def _area(j: dict) -> tuple[int, int]:
 
 # the list's order when sorted (the queue's own order doesn't change): None sorts last
 SORTS = {
-    "prompt": lambda j: (j.get("prompt_alias") or j.get("positive") or "").lower(),
+    # what the column shows (the prompt's collection, else its text), then the prompt itself as the gallery sorts it
+    # (its text in natural order, then its hash): one prompt's jobs together under a collection that has several
+    "prompt": lambda j: (db.natkey(j.get("prompt_alias") or j.get("positive") or ""), db.natkey((j.get("positive") or "")[:200]), j.get("prompt_hash") or ""),
     "model": lambda j: (j.get("model") or "").lower(),
     "loras": lambda j: GROUPS["loras"](j).lower(),
     "size": _area,
