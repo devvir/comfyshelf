@@ -143,6 +143,9 @@ def _options(spec: list) -> list | None:
     return None
 
 
+MATCH = "COMFY_MATCHTYPE_V3"  # a node's own type is what is wired into it (a switch, a loop): ComfyUI settles it when it runs
+
+
 def _types(t: Any) -> set[str]:
     return {x.strip() for x in str(t).split(",")} if isinstance(t, str) else set()
 
@@ -206,7 +209,7 @@ def check(graph: dict, defs: Defs) -> list[str]:
                     out.append(f"{_title(nid, n)}: {k} is wired to an output {_title(str(v[0]), src)} doesn't have")
                     continue
                 got = outs[int(v[1])] if sd is not None else None
-                if isinstance(want, str) and isinstance(got, str) and "*" not in (want, got) and not (_types(want) & _types(got)):
+                if isinstance(want, str) and isinstance(got, str) and not {"*", MATCH} & {want, got} and not (_types(want) & _types(got)):
                     out.append(f"{_title(nid, n)}: {k} gets {got}, wants {want}")
                 continue
             opts = _options(spec)

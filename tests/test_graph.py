@@ -87,3 +87,15 @@ def test_an_inpaint_workflow_keeps_the_image_prompt_and_model():
     assert by["CheckpointLoaderSimple"]["inputs"]["ckpt_name"] == "juggernautXL_ragnarok.safetensors"
     comp = by["ImageCompositeMasked"]["inputs"]
     assert comp["mask"] == [comp["destination"][0], 1]  # the painted mask: only that part changes
+
+
+def test_a_switch_passes_on_whatever_is_wired_into_it():
+    """ComfyUI's Switch (and its loops) has an output of no fixed type (COMFY_MATCHTYPE_V3): a model through it is a
+    model. ComfyUI's own Krea 2 template has one before the sampler."""
+    defs = {**DEFS, "ComfySwitchNode": {"input": {"required": {"switch": ["BOOLEAN", {}]}, "optional": {
+        "on_false": ["COMFY_MATCHTYPE_V3", {}], "on_true": ["COMFY_MATCHTYPE_V3", {}]}}, "output": ["COMFY_MATCHTYPE_V3"]}}
+    g = samples.graph(ckpt="base.safetensors", loras=(), sampler="euler", scheduler="simple")
+    sampler = next(k for k, n in g.items() if n["class_type"] == "KSampler")
+    g["99"] = {"class_type": "ComfySwitchNode", "inputs": {"switch": True, "on_true": g[sampler]["inputs"]["model"]}}
+    g[sampler]["inputs"]["model"] = ["99", 0]
+    assert check(g, defs.get) == []
