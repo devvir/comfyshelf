@@ -84,7 +84,10 @@ data_ready() {  # a data folder elsewhere must be there: else Docker would make 
 }
 
 setup() {  # .env the first time (nothing to answer), the folders (an older install's moved into place)
-  [ -f .env ] || sed -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
+  if [ ! -f .env ]; then
+    sed -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
+    echo "FIRST_START=1" >> .env   # the first start's questions are still to be asked
+  fi
   # the key ComfyShelf's own services (the engines, the builder, HADM) ask of every request: other users and programs
   # on this machine reach their ports, and the builder runs Docker. Made once; .env is readable by its owner only
   chmod 600 .env
@@ -204,32 +207,54 @@ data_put() {  # the data moved from cur to to (data_target), or a data folder fr
 }
 
 # ---------------------------------------------------------------- the first start: a few choices, each with a default
-# Asked only with someone at the keyboard (SHELF_ASK: the tests stand in for one); Enter keeps the suggestion. Every
-# choice can be changed later, with the command each question names.
+# Asked once (FIRST_START in .env, set when .env is made, until they are answered), only with someone at the keyboard
+# (SHELF_ASK: the tests stand in for one). Enter keeps the suggestion: what is set now. Every answer can be changed
+# later, with the command its question names.
 QUESTIONS="ask_data ask_reach ask_password"
 asking() { [ -n "${SHELF_ASK:-}" ] || { [ -t 0 ] && [ -t 1 ]; }; }
+question() { say; say "$1. $2"; }                   # N TITLE: a question's heading
+say_in() { printf '%s\n' "$@" | sed 's/^/   /'; }   # its lines, under it
 
 first_questions() {
-  say; say "Before the first start, a few choices. Press Enter to keep the suggested answer."
-  for q in $QUESTIONS; do $q; done
+  say; say "First start: $(echo $QUESTIONS | wc -w | tr -d ' ') questions. Press Enter to keep the suggested answer."
+  n=0
+  for q in $QUESTIONS; do n=$((n + 1)); $q $n; done
   say
 }
 
+ask_data() {
+  question "$1" "Your data"
+  say_in "Where should ComfyShelf keep your images, uploads, workflows and its database?" \
+         "Another folder can be on another disk, or one with a lock of its own." \
+         "To change it later: ./shelf data FOLDER"
+  while :; do
+    a=$(ask "   Folder [$(abspath "$(data)")]:" "")
+    [ -n "$a" ] || return 0
+    if said=$( (data_target "$a" && { [ "$to" = "$cur" ] || data_put; }) 2>&1); then ok=1; else ok=; fi
+    [ -z "$said" ] || say_in "$said"
+    [ -z "$ok" ] || return 0
+  done
+}
+
 ask_reach() {
-  say; say "Should other devices on your network open the page, such as your laptop or phone?"
-  say "Answer n to keep it to this machine only. To change it later: ./shelf remote on, or ./shelf remote off."
-  case $(ask "Other devices? [y/N]:" n) in y|Y|yes|Yes|YES) setenv WEB_HOST 0.0.0.0 ;; *) setenv WEB_HOST 127.0.0.1 ;; esac
+  question "$1" "Other devices"
+  say_in "Should other devices on your network open the page, such as your laptop or phone?" \
+         "To change it later: ./shelf remote on, or ./shelf remote off"
+  if [ "$(port WEB_HOST)" = 0.0.0.0 ]; then d=y hint="[Y/n]"; else d=n hint="[y/N]"; fi
+  case $(ask "   Other devices? $hint:" $d) in y|Y|yes|Yes|YES) setenv WEB_HOST 0.0.0.0 ;; *) setenv WEB_HOST 127.0.0.1 ;; esac
 }
 
 ask_password() {  # kept in FIRST_PW, and set once the app runs (it makes its database at its first start)
-  say; say "Root is ComfyShelf's owner account. Other devices can sign in only once root has a password."
-  say "Press Enter to skip: the page then asks for one at the first visit. To set it later: ./shelf password set."
+  question "$1" "Root's password"
+  say_in "Root is the owner account. Other devices can sign in only once root has a password." \
+         "Enter skips it: the page then asks for one at the first visit." \
+         "To change it later: ./shelf password set"
   FIRST_PW=
   while :; do
-    pw=$(secret "Root's password (at least 8 characters):")
+    pw=$(secret "   Password (at least 8 characters):")
     [ -n "$pw" ] || return 0
-    if [ ${#pw} -lt 8 ]; then say "A password needs at least 8 characters."; continue; fi
-    if [ "$(secret "The same password again:")" != "$pw" ]; then say "The two passwords differ. Type it again."; continue; fi
+    if [ ${#pw} -lt 8 ]; then say_in "A password needs at least 8 characters."; continue; fi
+    if [ "$(secret "   The same password again:")" != "$pw" ]; then say_in "The two passwords differ. Type it again."; continue; fi
     FIRST_PW=$pw; return 0
   done
 }
@@ -248,17 +273,6 @@ root_password() {  # PASSWORD: root's, set as soon as the app answers
     sleep 2
   done
   say "Root's password is set."
-}
-
-ask_data() {
-  say; say "Where should ComfyShelf keep your data: your images, uploads, workflows and its database?"
-  say "Press Enter to keep it in this folder, or type another folder, for example on another disk or one with its own lock."
-  say "To change it later: ./shelf data FOLDER."
-  while :; do
-    a=$(ask "Folder [$(pwd -P)]:" "")
-    [ -n "$a" ] || return 0
-    if (data_target "$a" && { [ "$to" = "$cur" ] || data_put; }); then return 0; fi
-  done
 }
 
 stop_for_data() {  # ComfyShelf stopped while its data moves (started again after, when it ran)
@@ -633,9 +647,11 @@ engine_cmd() {  # build|start|stop|restart: the engine as a program on this Mac 
 }
 
 up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, which stops it
-  new=; [ -f .env ] || new=1
   setup
-  if [ -n "$new" ] && asking; then first_questions; fi
+  if [ "$(port FIRST_START)" = 1 ]; then   # answered, or nobody there to answer: the defaults stand, and it is not asked again
+    if asking; then first_questions; fi
+    setenv FIRST_START 0
+  fi
   if desktop; then agent_up; fi
   if native; then   # the engine as a program on this Mac: built the first time, started before the rest
     sh engine/native.sh built || { say "Building the engine for Apple's GPU (the first time takes a while)..."; sh engine/native.sh build; built; }

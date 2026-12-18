@@ -939,12 +939,12 @@ def test_the_first_start_asks_where_your_data_goes(project, tmp_path):
     private = tmp_path / "private" / "shelf"
     out = first_start(project, f"{busy}\n{private}\n")
     assert out.returncode == 0, out.stdout + out.stderr
-    assert "Where should ComfyShelf keep your data" in out.stdout and "has files already" in out.stderr
+    assert "Where should ComfyShelf keep your images" in out.stdout and "has files already" in out.stdout
     assert env_of(p)["DATA_FOLDER"] == str(private.resolve()) and (private / ".comfyshelf-data").exists()
     assert (private / "output").is_dir() and not (p / "output").exists()
     out = subprocess.run(["sh", "shelf", "-d"], cwd=p, env={**os.environ, "PATH": project[2], "SYS_ROOT": str(project[1]), "SHELF_ASK": "1"},
                          input="", capture_output=True, text=True, timeout=60)
-    assert out.returncode == 0 and "Where should" not in out.stdout   # asked the first time only
+    assert out.returncode == 0 and "Where should" not in out.stdout   # answered once: not asked again
 
 
 def test_enter_at_the_first_start_keeps_everything_here(project):
@@ -964,3 +964,18 @@ def test_the_first_start_asks_who_reaches_the_page_and_roots_password(project):
     assert env_of(p)["WEB_HOST"] == "0.0.0.0"
     assert "at least 8 characters" in out.stdout and "differ" in out.stdout and "Root's password is set." in out.stdout
     assert "longenough" not in out.stdout + out.stderr
+
+
+def test_the_first_start_asks_again_until_it_is_answered(project):
+    """Stopped at a question (Ctrl+C), the next start asks again, from what is set by then; a start with nobody to
+    answer keeps the defaults and asks no more."""
+    p, sys, path = project
+    (p / ".env").unlink()
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    go = lambda *a, **e: subprocess.run(["sh", "shelf", *a], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys), **e},
+                                        input="", capture_output=True, text=True, timeout=60)
+    assert go("hardware").returncode == 0 and env_of(p)["FIRST_START"] == "1"   # .env made, nothing asked yet
+    assert "First start" in go("-d", SHELF_ASK="1").stdout and env_of(p)["FIRST_START"] == "0"
+    (p / ".env").unlink()
+    go("hardware")
+    assert "First start" not in go("-d").stdout and env_of(p)["FIRST_START"] == "0"   # nobody there: the defaults
