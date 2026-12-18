@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # the ComfyShelf folder
-ALLOWED = {"remote", "tailscale", "cards", "hadm", "import"}  # what the builder asks of ./shelf (builder.py)
+ALLOWED = {"remote", "tailscale", "cards", "hadm", "import", "engine"}  # what the builder asks of ./shelf (builder.py); engine: on a Mac, where it is a program
 EXIT = "\x00exit "  # the last line of an answer: how ./shelf ended
 
 
@@ -62,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, AttributeError):
             return self._answer(400, b"A list of arguments for ./shelf, as JSON.\n")
         if not args or args[0] not in ALLOWED:
-            return self._answer(400, b"Only ./shelf remote, tailscale, cards, hadm and import are run here.\n")
+            return self._answer(400, b"Only ./shelf remote, tailscale, cards, hadm, import and engine are run here.\n")
         self.send_response(200)
         self.send_header("content-type", "text/plain; charset=utf-8")
         self.end_headers()

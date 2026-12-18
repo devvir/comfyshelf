@@ -1,8 +1,10 @@
 #!/bin/sh
-# ComfyUI with its folders where the stack keeps them (docker-compose.yml)
+# ComfyUI with its folders where the stack keeps them (docker-compose.yml). The same on macOS, where the engine runs
+# as a program (engine/native.sh): COMFY_DIR, PYTHON and TEMP_DIR say where its ComfyUI, Python and scratch are.
 set -e
+COMFY_DIR=${COMFY_DIR:-/opt/comfyui} PYTHON=${PYTHON:-python} TEMP_DIR=${TEMP_DIR:-/tmp/comfy}
 # new images go to output/.staging: ComfyShelf watches that one folder and files them into their space's images/<collection>/
-mkdir -p "$DATA/output/.staging" "$DATA/input" "$DATA/user" /tmp/comfy
+mkdir -p "$DATA/output/.staging" "$DATA/input" "$DATA/user" "$TEMP_DIR"
 # Windows (WSL2): the GPU's libraries come from WSL itself (/usr/lib/wsl, given to the container by ./shelf)
 if [ -d /usr/lib/wsl/lib ]; then export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
 # what the engine keeps of a job for the next one (ENGINE_CACHE in .env). auto: on the CPU, the last job's results
@@ -19,6 +21,6 @@ case ${ENGINE_CACHE:-auto} in
      case " $HW_ARGS " in *" --cpu "*) cache=--cache-classic ;; *) cache= ;; esac ;;
 esac
 case " $COMFY_ARGS " in *" --cache-"*|*" --high-ram "*) cache= ;; esac
-exec python /opt/comfyui/main.py --listen "$HOST" --port "$PORT" --disable-auto-launch \
+exec "$PYTHON" "$COMFY_DIR/main.py" --listen "$HOST" --port "$PORT" --disable-auto-launch \
   --models-directory "$MODELS" --output-directory "$DATA/output/.staging" --input-directory "$DATA/input" \
-  --user-directory "$DATA/user" --temp-directory /tmp/comfy $HW_ARGS $cache $COMFY_ARGS
+  --user-directory "$DATA/user" --temp-directory "$TEMP_DIR" $HW_ARGS $cache $COMFY_ARGS

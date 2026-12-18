@@ -10,7 +10,7 @@ grep -v '^\s*#' "$list" | while read -r url commit; do
   [ -z "$url" ] && continue
   dir="$into/$(basename "$url" .git)"
   if [ -n "$cache" ]; then
-    repo="$cache/$(printf %s "$url" | md5sum | cut -c1-16)"
+    repo="$cache/$(printf %s "$url" | { md5sum 2>/dev/null || md5; } | cut -c1-16)"   # md5: macOS (engine/native.sh)
     [ -d "$repo" ] || git clone --quiet --no-checkout "$url" "$repo"
     git -C "$repo" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$repo" fetch --quiet origin
     git -C "$repo" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$repo" fetch --quiet origin "$commit"

@@ -68,9 +68,16 @@ def shared_runs() -> bool:
     return p.stdout.strip() == "true"
 
 
+NATIVE = os.environ.get("NATIVE_ENGINE") == "1"  # a Mac: the engine is a program there (engine/native.sh), run through ./shelf engine
+
+
 def build() -> None:
     try:
         state["step"] = "building"
+        if NATIVE:  # built beside the one in use, then put in its place and restarted (./shelf engine build)
+            ok = stream(on_host("engine", "build"))
+            state["ok"] = ok
+            return
         ok = run("--progress", "plain", "build", "engine")
         if ok:
             state["step"] = "restarting"
@@ -112,6 +119,9 @@ def engine(action: str, only: str | None = None) -> None:
     """The engines started, stopped or restarted: every one (the Manager's buttons), or only one card's."""
     try:
         state["step"] = {"start": "starting", "stop": "stopping", "restart": "restarting"}[action]
+        if NATIVE:
+            state["ok"] = stream(on_host("engine", action))
+            return
         state["ok"] = run(*(["--profile", "speed"] if only == SHARED else []), *ENGINE[action], *([only] if only else engines()))
     except Exception as e:  # noqa: BLE001
         log.append(f"builder: {e}")

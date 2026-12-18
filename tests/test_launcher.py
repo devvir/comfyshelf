@@ -11,6 +11,13 @@ ROOT = Path(__file__).resolve().parent.parent
 API_PYTHON = (ROOT / "Dockerfile").read_text().split("\n", 1)[0].removeprefix("FROM ").split()[0]  # the engine's base without a GPU
 
 
+@pytest.fixture(autouse=True)
+def on_linux(monkeypatch):
+    """Every test is of a Linux machine unless it says otherwise (SHELF_HOST_OS), wherever the tests run: CI runs
+    them on a Mac too, for ./shelf's commands there."""
+    monkeypatch.setenv("SHELF_HOST_OS", "linux")
+
+
 @pytest.fixture
 def project(tmp_path):
     p = tmp_path / "shelf"
@@ -793,3 +800,22 @@ def test_windows_with_no_gpu_device_or_amd_is_the_cpu(project, tmp_path):
     assert run(project, **env)[1]["HW_USED"] == "cpu"
     env["DXG"] = str(tmp_path / "none")
     assert run(project, **env)[1]["HW_USED"] == "cpu"
+
+
+def test_a_mac_with_apple_silicon_runs_the_engine_as_a_program_on_its_gpu(project):
+    """macOS: Docker cannot reach Apple's GPU, so the engine is a program there (engine/native.sh). Its container is
+    never started, the API reaches it on the Mac, and the builder has ./shelf build and restart it."""
+    p, sys, path = project
+    bin_ = Path(path.split(":")[0])
+    (bin_ / "uname").write_text('#!/bin/sh\ncase "$1" in -m) echo arm64 ;; *) echo Darwin ;; esac\n')
+    (bin_ / "uname").chmod(0o755)
+    (bin_ / "docker").write_text('#!/bin/sh\n[ "$1" = info ] && echo "Docker Desktop"\nexit 0\n')
+    out, vals, made = run(project, SHELF_HOST_OS="")   # the host as uname says: a Mac
+    assert vals["HW_USED"] == "mps" and vals["DESKTOP"] == "1", out
+    assert "Apple's GPU" in out
+    engine = made.split("  engine:\n")[1].split("\n  api:")[0]
+    assert "profiles: [container]" in engine
+    assert 'COMFY_URL: "http://host.docker.internal:8288"' in made and "depends_on: !reset []" in made
+    assert 'NATIVE_ENGINE: "1"' in made.split("  builder:\n")[1]
+    (bin_ / "uname").write_text('#!/bin/sh\ncase "$1" in -m) echo x86_64 ;; *) echo Darwin ;; esac\n')
+    assert run(project, SHELF_HOST_OS="")[1]["HW_USED"] == "cpu"  # an Intel Mac: the CPU, in Docker

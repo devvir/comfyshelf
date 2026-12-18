@@ -7,10 +7,11 @@
 #   requirements.lock             the API: requirements.txt and everything it needs
 # Run it with Python 3.12 on Linux x86-64, as the "Engine versions" workflow does: the versions are those for the
 # machine it runs on.
-#   tools/locks.sh [HARDWARE...]     default: cpu xpu cu128 cu132 (NVIDIA has two: ./shelf picks by driver and card)
+#   tools/locks.sh [HARDWARE...]     default: cpu xpu cu128 cu132 mps (NVIDIA has two: ./shelf picks by driver and
+#                                    card; mps: macOS on Apple silicon, worked out with uv for that machine)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-kinds=("$@"); [ ${#kinds[@]} -gt 0 ] || kinds=(cpu xpu cu128 cu132)
+kinds=("$@"); [ ${#kinds[@]} -gt 0 ] || kinds=(cpu xpu cu128 cu132 mps)
 index=${TORCH_INDEX:-https://download.pytorch.org/whl}   # PyTorch's own index: a folder per kind of hardware
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
@@ -47,6 +48,21 @@ PY
 TORCH='^(torch|torchvision|torchaudio)$'
 
 for k in "${kinds[@]}"; do
+  if [ "$k" = mps ]; then
+    # macOS on Apple silicon (the engine runs there as a program, on the GPU through Metal: engine/native.sh):
+    # PyPI's own PyTorch has it. Worked out for that machine from here (uv; pip cannot resolve for another system),
+    # for macOS 14 and later
+    printf '%s\n' torch torchvision torchaudio > "$tmp/mps-in.txt"
+    MACOSX_DEPLOYMENT_TARGET=${MPS_MACOS:-14.0} uv pip compile --quiet --python-platform aarch64-apple-darwin --python-version "${MPS_PYTHON:-3.12}" --no-header --no-annotate \
+      "$tmp"/req-*.txt "$tmp/mps-in.txt" -o "$tmp/mps.raw"
+    { echo "# The engine's Python packages for mps (macOS, Apple silicon), written by tools/locks.sh"
+      echo "# for ComfyUI $release"
+      for name in torch torchvision torchaudio; do grep -i "^$name==" "$tmp/mps.raw"; done
+      grep -v '^\s*#' "$tmp/mps.raw" | grep '==' | grep -viE '^(torch|torchvision|torchaudio)==' | grep -v ' @ ' |
+        awk -F'==' '{n=tolower($1); gsub(/[-_.]+/, "-", n); print n "==" $2}' | sort; } > engine/locks/mps.txt
+    echo "mps: $(grep -E '^(torch|torchvision|torchaudio)==' engine/locks/mps.txt | tr '\n' ' ')and $(grep -vcE '^#|^(torch|torchvision|torchaudio)==' engine/locks/mps.txt) more"
+    continue
+  fi
   # PyTorch first, from its own index alone: the newest three that go together for this hardware
   resolve "$tmp/$k-torch.json" --only-binary :all: --index-url "$index/$k" torch torchvision torchaudio
   written "$tmp/$k-torch.json" | grep -E '^(torch|torchvision|torchaudio)==' > "$tmp/$k-torch.txt"

@@ -26,7 +26,7 @@ services:
     depends_on: [net]
   api:
     network_mode: "service:net"
-    depends_on: [net, engine]
+    depends_on: [net]
     environment:
       SHELF_DESKTOP: "1"
   builder:

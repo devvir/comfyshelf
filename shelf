@@ -236,7 +236,9 @@ nvidia_build() {  # cu132 or cu128 for this machine, and why (on stderr); NVIDIA
   fi
 }
 
-detect() {  # the hardware the engine can use here: intel, nvidia, amd or cpu (and why, on stderr)
+detect() {  # the hardware the engine can use here: intel, nvidia, amd, mps or cpu (and why, on stderr)
+  # a Mac with Apple silicon: its GPU, with the engine as a program here (engine/native.sh); other Macs: the CPU
+  if [ "$HOST_OS" = macos ]; then if [ "$(uname -m)" = arm64 ]; then echo mps; else echo cpu; fi; return; fi
   list=$(gpus)
   intel=$(printf '%s\n' "$list" | grep -ci '^0x8086:0x\(56\|e2\|64a0\|7d\|b0\)') || true   # Arc A, B; Core Ultra's Arc
   nvidia=$(printf '%s\n' "$list" | grep -ci '^0x10de:') || true
@@ -257,13 +259,14 @@ describe() {  # what a hardware choice means, in a few words
     intel) echo "Intel GPU: Intel's GPU runtime and PyTorch for Intel GPUs" ;;
     nvidia) echo "NVIDIA GPU: $(v=$(torch_of "$(port TORCH)"); echo "${v:-PyTorch}") with CUDA$(case $(port TORCH) in $NVIDIA_NEW) echo ' 13' ;; $NVIDIA_OLD) echo ' 12.8' ;; esac)" ;;
     amd) echo "AMD GPU: AMD's ROCm runtime and PyTorch for it" ;;
+    mps) echo "Apple's GPU, with the engine running as a program on this Mac (not in Docker, which cannot reach it)" ;;
     *) echo "the CPU" ;;
   esac
 }
 
 
 seen_now() {  # what the choice of hardware rests on: looked at again when any of it changes
-  printf '%s' "desktop=$(port DESKTOP) engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' 2>/dev/null < .shelf/engine/cards || true) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
+  printf '%s' "host=$HOST_OS/$(uname -m) desktop=$(port DESKTOP) engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' 2>/dev/null < .shelf/engine/cards || true) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
 }
 
 # The base image as this version of ComfyShelf names it, written again on every run: a base updated in the code
@@ -294,7 +297,15 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
       nvidia) torch=$(nvidia_build) args= ;;
       amd) torch=preinstalled args= ;;
     esac
-    if [ "$hw" = cpu ]; then
+    if [ "$hw" = mps ]; then   # the engine is a program on this Mac (engine/native.sh): its container is never started
+      echo "    profiles: [container]"
+      echo "  api:"
+      echo "    depends_on: !reset []"
+      echo "    environment: { COMFY_URL: \"http://host.docker.internal:$(p=$(port ENGINE_PORT); echo "${p:-8288}")\" }"
+      echo "  builder:"
+      echo "    environment: { NATIVE_ENGINE: \"1\" }"
+      args=
+    elif [ "$hw" = cpu ]; then
       echo "    {}"
       more_engines "$(port ENGINES)"   # for working on ComfyShelf: several engines without several cards
     elif [ "$found" -le 1 ] || [ "$n" -lt 1 ]; then card_devices "$hw" all   # one card (or none told apart): the engine sees what there is, as ever
@@ -479,11 +490,25 @@ agent_down() {
   rm -f .shelf/agent.pid
 }
 
-stop_all() { dc stop; if desktop; then agent_down; fi; }
+stop_all() { dc stop; if native; then sh engine/native.sh stop; fi; if desktop; then agent_down; fi; }
+native() { [ "$(port HW_USED)" = mps ]; }   # the engine runs as a program on this Mac (engine/native.sh)
+
+engine_cmd() {  # build|start|stop|restart: the engine as a program on this Mac (the Manager's Apply, through the helper)
+  native || die "The engine runs in Docker here. The page's Manager builds and restarts it."
+  case $1 in
+    build) sh engine/native.sh build && built ;;
+    start|stop|restart) sh engine/native.sh "$1" ;;
+    *) die "./shelf engine build|start|stop|restart" ;;
+  esac
+}
 
 up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, which stops it
   setup
   if desktop; then agent_up; fi
+  if native; then   # the engine as a program on this Mac: built the first time, started before the rest
+    sh engine/native.sh built || { say "Building the engine for Apple's GPU (the first time takes a while)..."; sh engine/native.sh build; built; }
+    sh engine/native.sh start
+  fi
   setenv SHELF_DEV "${DEV:-0}"   # ./shelf dev: the code mounted live (compose.dev.yml, added by dc); ./shelf: the built images
   dc up -d --build --remove-orphans
   built
@@ -801,10 +826,11 @@ case "$cmd" in
     esac ;;
   comfyui) setup; say "ComfyUI's own page, on this machine: http://127.0.0.1:$(port ENGINE_PORT)/?shelf_token=$(port SHELF_TOKEN)"
            say "The link holds the engine's key. Do not share it." ;;
-  stop|down) dc down; if desktop; then agent_down; fi ;;
+  stop|down) dc down; if native; then sh engine/native.sh stop; fi; if desktop; then agent_down; fi ;;
+  engine) engine_cmd "$@" ;;
   restart) dc down && up ;;
   status) dc ps ;;
-  logs) dc logs -f --tail 200 "$@" ;;
+  logs) if native && [ "${1:-}" = engine ]; then tail -n 200 -f .shelf/native/engine.log; else dc logs -f --tail 200 "$@"; fi ;;
   import) import_any "$@" ;;
   hardware) setup; say "GPUs found: $(gpu_names)."; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)."
     if [ "$(cards_found "$(port HW_USED)" | grep -c . || true)" -gt 1 ]; then
