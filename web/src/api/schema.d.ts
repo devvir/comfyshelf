@@ -1212,6 +1212,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/export/database": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Database
+         * @description A consistent copy of the database, made now.
+         */
+        get: operations["database_api_export_database_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File */
+        get: operations["file_api_export_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files */
+        get: operations["files_api_export_files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["summary_api_export_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/facets": {
         parameters: {
             query?: never;
@@ -4193,6 +4264,64 @@ export interface components {
             published: string | null;
             /** Words */
             words: string[];
+        };
+        /** ExportFile */
+        ExportFile: {
+            /** Path */
+            path: string;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Size */
+            size: number;
+            /** Space */
+            space?: string | null;
+        };
+        /** ExportFiles */
+        ExportFiles: {
+            /** Files */
+            files: components["schemas"]["ExportFile"][];
+            /** Kind */
+            kind: string;
+        };
+        /** ExportKind */
+        ExportKind: {
+            /** Bytes */
+            bytes: number;
+            /** N */
+            n: number;
+        };
+        /** ExportSpace */
+        ExportSpace: {
+            /** Name */
+            name: string;
+            /** Owner */
+            owner: string | null;
+            /** Slug */
+            slug: string;
+        };
+        /** ExportSummary */
+        ExportSummary: {
+            /** Kinds */
+            kinds: {
+                [key: string]: components["schemas"]["ExportKind"];
+            };
+            /** Queued */
+            queued: number;
+            /** Spaces */
+            spaces: components["schemas"]["ExportSpace"][];
+            /** Users */
+            users: components["schemas"]["ExportUser"][];
+            /** Version */
+            version: number;
+        };
+        /** ExportUser */
+        ExportUser: {
+            /** Disabled */
+            disabled: boolean;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
         };
         /** FacetItem */
         FacetItem: {
@@ -8746,6 +8875,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    database_api_export_database_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    file_api_export_file_get: {
+        parameters: {
+            query: {
+                kind: string;
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    files_api_export_files_get: {
+        parameters: {
+            query: {
+                kind: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportFiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_export_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportSummary"];
                 };
             };
         };

@@ -1,0 +1,41 @@
+"""What another ComfyShelf reads when it imports this one (routes/export.py)."""
+from __future__ import annotations
+
+from ._base import Out
+
+
+class ExportUser(Out):
+    name: str
+    role: str
+    disabled: bool
+
+
+class ExportSpace(Out):
+    slug: str
+    name: str
+    owner: str | None
+
+
+class ExportKind(Out):
+    n: int
+    bytes: int
+
+
+class ExportSummary(Out):
+    version: int  # the database's (its migrations): an import from a newer install is refused
+    users: list[ExportUser]
+    spaces: list[ExportSpace]
+    kinds: dict[str, ExportKind]  # images, trash, models, uploads, workflows, templates
+    queued: int
+
+
+class ExportFile(Out):
+    path: str  # from its kind's folder
+    size: int
+    sha256: str | None = None  # None: a big file not hashed yet
+    space: str | None = None  # images: the space's slug
+
+
+class ExportFiles(Out):
+    kind: str
+    files: list[ExportFile]

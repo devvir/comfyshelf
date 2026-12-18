@@ -3579,6 +3579,186 @@
     "title": "ExploreVersion",
     "type": "object"
    },
+   "ExportFile": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sha256"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "space": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Space"
+     }
+    },
+    "required": [
+     "path",
+     "size"
+    ],
+    "title": "ExportFile",
+    "type": "object"
+   },
+   "ExportFiles": {
+    "additionalProperties": false,
+    "properties": {
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/ExportFile"
+      },
+      "title": "Files",
+      "type": "array"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "files"
+    ],
+    "title": "ExportFiles",
+    "type": "object"
+   },
+   "ExportKind": {
+    "additionalProperties": false,
+    "properties": {
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "n",
+     "bytes"
+    ],
+    "title": "ExportKind",
+    "type": "object"
+   },
+   "ExportSpace": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "owner": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner"
+     },
+     "slug": {
+      "title": "Slug",
+      "type": "string"
+     }
+    },
+    "required": [
+     "slug",
+     "name",
+     "owner"
+    ],
+    "title": "ExportSpace",
+    "type": "object"
+   },
+   "ExportSummary": {
+    "additionalProperties": false,
+    "properties": {
+     "kinds": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ExportKind"
+      },
+      "title": "Kinds",
+      "type": "object"
+     },
+     "queued": {
+      "title": "Queued",
+      "type": "integer"
+     },
+     "spaces": {
+      "items": {
+       "$ref": "#/components/schemas/ExportSpace"
+      },
+      "title": "Spaces",
+      "type": "array"
+     },
+     "users": {
+      "items": {
+       "$ref": "#/components/schemas/ExportUser"
+      },
+      "title": "Users",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "users",
+     "spaces",
+     "kinds",
+     "queued"
+    ],
+    "title": "ExportSummary",
+    "type": "object"
+   },
+   "ExportUser": {
+    "additionalProperties": false,
+    "properties": {
+     "disabled": {
+      "title": "Disabled",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "role": {
+      "title": "Role",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "role",
+     "disabled"
+    ],
+    "title": "ExportUser",
+    "type": "object"
+   },
    "FacetItem": {
     "additionalProperties": false,
     "properties": {
@@ -14222,6 +14402,126 @@
      }
     },
     "summary": "Picture Details"
+   }
+  },
+  "/api/export/database": {
+   "get": {
+    "description": "A consistent copy of the database, made now.",
+    "operationId": "database_api_export_database_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Database"
+   }
+  },
+  "/api/export/file": {
+   "get": {
+    "operationId": "file_api_export_file_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "title": "Kind",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "File"
+   }
+  },
+  "/api/export/files": {
+   "get": {
+    "operationId": "files_api_export_files_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "title": "Kind",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportFiles"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Files"
+   }
+  },
+  "/api/export/summary": {
+   "get": {
+    "operationId": "summary_api_export_summary_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportSummary"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Summary"
    }
   },
   "/api/facets": {
