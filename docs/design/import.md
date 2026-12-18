@@ -1,6 +1,6 @@
 # Importing another ComfyShelf: design proposal
 
-Status: proposal, for review. Nothing here is built yet.
+Status: agreed, being built (section 8). Nothing here is built yet.
 
 ## 1. What it is
 
@@ -87,29 +87,51 @@ Each question has a suggested answer, already chosen. A question that does not a
 | 5 | Workflows or templates with the same name differ. | Keep both. Skip theirs |
 | 6 | Node packs are at different versions. | Keep this install's. Take theirs |
 
-## 5. The page
+## 5. What to import: the choices
+
+What comes over is chosen with a checkbox per kind, on the page and in the command, after the look stage has counted
+each one. A kind with nothing to import is shown with its count of 0 and cannot be ticked.
+
+| Kind | Ticked by default | Notes |
+| --- | --- | --- |
+| Images and videos | Yes | With their thumbnails made again here |
+| Their details: collections, tags, stars, your attributes, prompt names, notes | Yes | Without images, they apply to the same images already here |
+| Inspect results and scores | Yes | They took GPU time to make |
+| Users and their spaces | Yes | Without users, every image goes into one space chosen here (root's own, suggested) |
+| Models | Yes | |
+| Workflows and templates | Yes | |
+| Uploads | Yes | |
+| Node packs | Yes | Added to the list; the Manager's Apply builds them in |
+| Generation times | Yes | They make the queue's estimates better |
+| Queued jobs | No | Added at the end of this queue |
+| Images in the trash | No | Kept in the trash here, with when they were trashed |
+
+## 6. The page
 
 Tools, Import gets a third part, beside importing a ComfyUI install and a ComfyUI queue.
 
 1. **Another ComfyShelf.** The address and root's password, then Check.
-2. **Check** shows what would come over, in short numbers (1.2K images, 38 GB of models), what is already here, the
-   free space it needs, and the questions. Import is disabled while the other install cannot be reached, the
-   password is wrong, or there is not enough room.
+2. **Check** shows each kind with a checkbox and what it would bring, in short numbers (1.2K images, 38 GB of
+   models), what is already here, the free space it needs, and the questions that apply to the kinds ticked.
+   Import is disabled while the other install cannot be reached, the password is wrong, nothing is ticked, or there
+   is not enough room.
 3. **Import** starts the fetch. Progress shows by kind (images, models...) with the size done, and can be stopped.
    ComfyShelf goes on working meanwhile. A stopped or interrupted fetch goes on from where it stopped.
 4. When the fetch is done, the answers are applied. If something changed here in the meantime that raises a new
    question, it is asked then.
 5. A summary says what came over and what was skipped, and the gallery shows the new images.
 
-## 6. The command
+## 7. The command
 
 `./shelf import ADDRESS` does the same from the terminal: it asks for root's password of the other install, prints
 the summary and the questions, and asks each with the suggested answer as the default.
 
-Today, `./shelf import [HOST:]FOLDER` replaces this install's database with the other one's. That behaviour goes
-away: see the open questions.
+`--only images,models,...` and `--also queue,trash` change the kinds from their defaults.
 
-## 7. Steps
+Today, `./shelf import [HOST:]FOLDER` replaces this install's database with the other one's. That form is retired:
+the folder and SSH forms go away, and `./shelf import FOLDER` keeps importing a plain ComfyUI install.
+
+## 8. Steps
 
 1. The export routes, root only, with tests.
 2. Stage 1: the database copy and file lists fetched, the summary and the questions worked out.
@@ -120,9 +142,10 @@ away: see the open questions.
 6. The command, using the same work through the API.
 7. Docs: the reference's "Moving to another machine" rewritten as "Importing another ComfyShelf".
 
-## 8. Open questions for the owner
+## 9. Decided
 
-1. **The folder and SSH forms of `./shelf import`.** Retire them, or keep the folder form for an install that is not
-   running (its database read from the file, merged the same way)?
-2. **Trashed images.** Leave them out (suggested), or offer them as an option like the queue?
-3. **A user who exists only there.** Bring them over (suggested), or let root pick which users to import?
+- The folder and SSH forms of `./shelf import` for another ComfyShelf are retired.
+- Images in the trash can be imported, as a choice (not ticked by default): they may be kept on purpose, to compare
+  with a final version.
+- Users who exist only in the other install come over.
+- What comes over is chosen per kind (section 5), not decided once for everyone.
