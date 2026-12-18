@@ -1,6 +1,6 @@
 # Importing another ComfyShelf: design proposal
 
-Status: agreed, being built (section 8). Nothing here is built yet.
+Status: built (December 2026), in the steps of section 8.
 
 ## 1. What it is
 

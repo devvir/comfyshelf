@@ -1111,7 +1111,7 @@ engine as it was, and its log is shown.
 **Model downloads.** One search covers the sources chosen in Settings: ComfyUI-Manager's list, Hugging Face and
 Civitai. A URL works too. The files download into your models folder.
 
-**Import** copies a ComfyUI install into ComfyShelf from the install's folder. See [Run it](#run-it).
+**Import** copies a ComfyUI install into ComfyShelf from the install's folder, adds another ComfyShelf to this one, or brings in a ComfyUI's queue. See [Run it](#run-it).
 
 ## The Explore tab
 
@@ -1224,27 +1224,55 @@ folder, or `./shelf import [FOLDER]`.
 
 Nothing in the ComfyUI folder changes.
 
-### Moving to another machine
+### Importing another ComfyShelf
 
-Install ComfyShelf on the new machine, then run this there:
+Another ComfyShelf can be added to this one: a laptop's library brought to a new machine, or a friend's images and
+models. An import only adds. Nothing in this install is replaced, and nothing in the other one changes.
+
+Both installs must be running, and this machine must reach the other one's page. Open Tools > Import, enter the
+other install's page address and root's password there, then press Check.
+
+Check counts what each kind would bring, and what is here already. Each kind has a box:
+
+| Kind | Ticked at first | What comes |
+| --- | --- | --- |
+| Images and videos | Yes | Each into the space it was in there. A picture already in that space is not added again |
+| Their details | Yes | Collections, tags, stars, your attributes, prompt names and notes |
+| Inspect results and scores | Yes | So the checks do not run again |
+| Users and their spaces | Yes | With their passwords. Without them, every image goes into one space you choose |
+| Models | Yes | Into the same folders |
+| Workflows and templates | Yes | |
+| Uploads | Yes | The pictures uploaded to the engine |
+| Node packs | Yes | Added to the engine's list. Apply in Tools > Node packs builds them in |
+| Generation times | Yes | They make the queue's time estimates better |
+| Queued jobs | No | Added at the end of this queue |
+| Images in the trash | No | They stay in the trash here |
+
+Where both installs have something different under the same name, a question is shown with a suggested answer:
+
+- A user with the same name: the same person, or two people. The second becomes "Ana (2)".
+- A different star rating, collection or other value on the same image: keep this install's, or take the other's.
+  Tags and other lists are combined.
+- An attribute defined differently: keep this install's, or import the other as a second attribute.
+- A model, workflow, template or upload with the same name and other content: keep both, or skip the other's. Kept
+  files get "-imported" at the end of their name.
+- A node pack at another version: keep this install's, or take the other's.
+
+Import downloads what this install lacks, then adds everything ticked. ComfyShelf keeps working meanwhile. A
+stopped import goes on from where it stopped: the files fetched so far are kept.
+
+From the terminal, the same import is:
 
 ```bash
-./shelf import user@old-machine:/path/to/comfyshelf    # over SSH
-./shelf import /path/to/comfyshelf                     # a folder this machine can read
+./shelf import http://laptop:8865
+./shelf import laptop:8865 --only images,details
+./shelf import laptop:8865 --also queue,trash
 ```
 
-Everything comes across: users and their spaces, settings, collections, tags, stars, the queue, images, models,
-workflows, input files, your node packs and thumbnails. The old install can keep running while you import. Nothing
-in it changes.
+It asks for root's password there and asks each question, with the suggested answer as the default. The kinds are
+images, details, inspections, users, models, workflows, uploads, packs, times, queue and trash.
 
-- The new machine keeps its own ports and hardware settings. Remote access follows the old machine's setting.
-- HADM is built again on the new machine if it was on. Tailscale needs `./shelf tailscale on` there.
-- The engine is built with your node packs at the next start.
-- Importing over an install that has images of its own asks first, because its database is replaced. The replaced
-  database is kept as `.shelf/app/comfyshelf.sqlite.before-import`.
-
-Over SSH, files are copied with rsync when both machines have it, so an interrupted import resumes where it stopped.
-Reading the database there needs Python 3 on that machine, or ComfyShelf running there.
+Settings, sessions and notification devices are not imported: they belong to each machine.
 
 ### Your data in another folder
 
@@ -1292,7 +1320,7 @@ Lock the folder only while ComfyShelf is stopped (`./shelf stop`).
 | `hardware` | Says which GPUs were found and what the engine uses |
 | `comfyui` | Prints the link to ComfyUI's own page |
 | `import [FOLDER]` | Imports a ComfyUI install |
-| `import [HOST:]FOLDER` | Moves another ComfyShelf here. See [Moving to another machine](#moving-to-another-machine) |
+| `import ADDRESS` | Adds another ComfyShelf to this one, by its page address. See [Importing another ComfyShelf](#importing-another-comfyshelf) |
 | `data [FOLDER]` | Says where your data is, or moves it to FOLDER. See [Your data in another folder](#your-data-in-another-folder) |
 | `scan` | Rescans the library now |
 | `move --dry-run`, `move`, `undo BATCH` | Files the images into their folders, and undoes one batch of moves |

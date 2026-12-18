@@ -23,7 +23,7 @@ The ComfyUI canvas stays one click away for when you want it.
 - **An app on your phone and desktop.** Install it from the browser, and get notified when the queue is done, a job
   fails or a download finishes.
 - **Bring your existing ComfyUI with you.** Models, images, workflows, and queued jobs are imported without
-  duplicating files on disk.
+  duplicating files on disk. Another ComfyShelf, on this machine or another, can be added to this one too.
 
 ## Install
 
