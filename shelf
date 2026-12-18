@@ -680,6 +680,7 @@ friendly() {  # docker compose's log lines, readable: "engine  | text" -> "engin
     line ~ /^[ \t]*$/ { next }
     who == "api" && line ~ /^INFO: +[0-9.:]+ - "/ { next }                 # each request the page makes
     who == "api" && line ~ /^INFO:(httpx|open_clip|huggingface)/ { next }
+    who == "engine" && line ~ /Could not autodetect AIMDO implementation/ { next }   # an NVIDIA-only add-on, said on every other GPU: nothing is wrong
     who == "engine" && line ~ /^(Prompt executed|got prompt|Requested to load|loaded (completely|partially)|Model .* prepared)/ { print "engine   " line; fflush(); next }
     who == "engine" && line ~ /(Error|error|Exception|Traceback|IMPORT FAILED|Failed|failed|Warning|WARNING|Starting server)/ { print "engine   " line; fflush(); next }
     who == "engine" && line ~ /^ *(File "|[A-Za-z]+Error)/ { print "engine   " line; fflush(); next }
