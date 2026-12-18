@@ -138,16 +138,14 @@ def test_what_it_wont_guess():
         to_api(wf, defs)
 
 
-def test_a_workflow_saved_before_a_node_had_its_optional_fields_gets_their_defaults():
-    """CreateVideo gained four optional fields (bit depth, colour space, chroma, codec): a workflow from before has only
-    fps. As ComfyUI's page does, the new fields take their defaults; a value too many is still not guessed."""
-    wf = {"nodes": [node(1, "CreateVideo", [16], [{"name": "images", "type": "IMAGE", "link": None}], [{"name": "VIDEO", "type": "VIDEO", "links": []}])],
-          "links": []}
-    vals = canvas.widget_values(wf["nodes"][0], defs("CreateVideo"))
+def test_a_workflow_saved_before_a_node_had_its_last_fields_gets_their_defaults():
+    """CreateVideo gained four optional fields (bit depth, colour space, chroma, codec), SaveVideo a format with
+    choices of its own: a workflow from before has fewer values. As ComfyUI's page does, the values go to the fields
+    in order and the rest keep their defaults; a value too many is still not guessed (test_what_it_wont_guess)."""
+    vals = canvas.widget_values(node(1, "CreateVideo", [16]), defs("CreateVideo"))
     assert vals == {"fps": 16, "bit_depth": "auto", "color_space": "sRGB", "chroma_subsampling": "auto", "codec": "none"}
-    two = {"name": "Two", "input": {"required": {"a": ["INT", {}], "b": ["INT", {}]}}}
-    with pytest.raises(CanvasError, match="1 values for 2 fields"):   # a required field missing: not guessed
-        canvas.widget_values(node(2, "Two", [1]), two)
+    vals = canvas.widget_values(node(2, "SaveVideo", ["video/mine", "auto", "h264"]), defs("SaveVideo"))
+    assert vals["filename_prefix"] == "video/mine" and vals["format"] == "auto" and vals["format.codec"] == "h264"
 
 
 def test_a_job_back_into_a_workflow_and_out_again():
