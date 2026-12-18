@@ -405,6 +405,11 @@ def widget_values(n: dict, d: dict) -> dict[str, Any]:
     if isinstance(vals, dict):  # some packs save them by name
         return {w["input"]: vals[w["name"]] for w in ws if w["prompt"] and w["name"] in vals}
     vals = vals or []
+    missing = ws[len(vals):]
+    optional = (d.get("input") or {}).get("optional") or {}
+    if missing and all(w["input"] in optional or not w["prompt"] for w in missing) and any(w["input"] in optional for w in missing):
+        # saved before the node had these optional fields (an older ComfyUI): the page gives them their defaults
+        vals = [*vals, *(w["default"] if "default" in w else _default(w["spec"]) if w.get("spec") else None for w in missing)]
     if len(vals) != len(ws):
         # a pack's page code made other widgets: reading them by position would send wrong values
         raise CanvasError(f"The node {n['type']} ({n['id']}) has {len(vals)} values for {len(ws)} fields. ComfyShelf cannot run this node. Open the workflow in ComfyUI.")
