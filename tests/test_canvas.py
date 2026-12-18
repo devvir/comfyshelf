@@ -261,15 +261,17 @@ def test_an_instances_own_values_as_the_page_keeps_them():
     assert (ks["seed"], ks["steps"]) == (77, 9)
 
 
-def test_shipped_templates_make_valid_jobs():
-    """Every template ComfyShelf ships (templates/) converts to a job the engine accepts (its models aside)."""
-    from app import graph
-    files = sorted((Path(__file__).parent.parent / "templates").rglob("*.json"))
-    assert files
-    for f in files:
-        job = to_api(json.loads(f.read_text()), defs)
-        problems = [p for p in graph.check(job, defs) if "not in" not in p and "ckpt_name" not in p]
-        assert not problems, (f.name, problems)
-    job = to_api(json.loads((files[0]).read_text()), defs)
+def test_a_shipped_template_makes_the_job_it_shows():
+    """The simple template's job carries its sampling as shown (every template is checked in test_templates.py)."""
+    job = to_api(json.loads((Path(__file__).parent.parent / "templates" / "Basics" / "simple_image.json").read_text()), defs)
     ks = next(n for n in job.values() if n["class_type"] == "KSampler")["inputs"]
     assert (ks["steps"], ks["cfg"], ks["sampler_name"], ks["scheduler"]) == (25, 7, "dpmpp_2m", "karras") and isinstance(ks["model"], list)
+
+
+def test_a_list_whose_choice_adds_fields_starts_at_its_first_choice():
+    """SaveVideo's format and codec (dynamic lists) laid out from a job: their first choice, never empty."""
+    wf = canvas.to_workflow({"1": {"class_type": "LoadImage", "inputs": {"image": "a.png"}},
+                             "2": {"class_type": "CreateVideo", "inputs": {"images": ["1", 0], "fps": 16}},
+                             "3": {"class_type": "SaveVideo", "inputs": {"video": ["2", 0], "filename_prefix": "v"}}}, defs)
+    save = next(n for n in wf["nodes"] if n["type"] == "SaveVideo")
+    assert None not in save["widgets_values"] and save["widgets_values"][1] == "auto"

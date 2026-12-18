@@ -1,0 +1,50 @@
+"""ComfyShelf's shipped templates (templates/): each one opens and runs on the pinned engine as it is, every model it
+names can be downloaded, and each says what it is for. Read against the engine's node definitions
+(tests/fixtures/engine_object_info.json.gz)."""
+import gzip
+import json
+from pathlib import Path
+
+import pytest
+
+from app import canvas, graph
+from tools import templates as builder
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFS = json.loads(gzip.decompress((Path(__file__).parent / "fixtures" / "engine_object_info.json.gz").read_bytes())).get
+FILES = sorted((ROOT / "templates").rglob("*.json"))
+MODEL = (".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".sft")
+
+
+def _named_models(wf: dict) -> tuple[set[str], set[str]]:
+    """(the model files its nodes name, those given a download link)."""
+    named, linked = set(), set()
+    for n in wf["nodes"]:
+        named |= {v.split("/")[-1] for v in n.get("widgets_values") or [] if isinstance(v, str) and v.endswith(MODEL)}
+        linked |= {m["name"] for m in (n.get("properties") or {}).get("models") or [] if m.get("url", "").startswith("https://")}
+    return named, linked
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: f"{p.parent.name}/{p.stem}")
+def test_a_template_runs_on_the_engine_as_it_is(path):
+    wf = json.loads(path.read_text())
+    api = canvas.to_api(wf, DEFS)
+    named, linked = _named_models(wf)
+    wrong = [m for m in graph.check(api, DEFS) if not any(f in m for f in named)]  # a model not downloaded yet is fine
+    assert not wrong, wrong
+    assert named <= linked, f"no download link for {sorted(named - linked)}"
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: f"{p.parent.name}/{p.stem}")
+def test_a_template_says_what_it_is_for(path):
+    shelf = json.loads(path.read_text())["extra"]["shelf"]
+    assert shelf.get("title") and shelf.get("description") and shelf.get("tags")
+
+
+@pytest.mark.parametrize("name", builder.names())
+def test_a_built_template_is_its_spec_as_it_stands(name):
+    """templates/ holds what tools/templates.py builds from tools/template_specs/: rebuilt, nothing changes."""
+    path, wf = builder.build(name, DEFS)
+    assert path.is_file(), f"{path} is not built: python -m tools.templates {name}"
+    assert json.loads(path.read_text()) == json.loads(json.dumps(wf)), f"{path} is out of date: python -m tools.templates {name}"
+    assert {"purpose", "vram"} <= set(wf["extra"]["shelf"])

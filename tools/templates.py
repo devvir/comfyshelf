@@ -1,0 +1,166 @@
+"""Build ComfyShelf's shipped templates (templates/<Group>/<name>.json) from their specs (dev tool).
+
+    python -m tools.templates [--comfy http://127.0.0.1:8188] [NAME...]
+
+Each spec is one module in tools/template_specs/<group>/<name>.py (a new template is a new file): a SPEC dict
+(title, purpose, description, tags, vram) and build(b), which adds the nodes stage by stage with the Builder below.
+The graph is laid out for the canvas (app/canvas.to_workflow), its stages framed as groups left to right, and every
+model file named in it given its download link (properties.models, as ComfyUI's own templates carry them).
+
+Node definitions come from the engine's (--comfy) or, without one, from the fixture tests read
+(tests/fixtures/engine_object_info.json.gz), so a template can be built without an engine running.
+tests/test_templates.py checks every template against those definitions."""
+from __future__ import annotations
+
+import argparse
+import gzip
+import importlib
+import json
+import sys
+import urllib.request
+from contextlib import contextmanager
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from app import canvas  # noqa: E402
+from app.graph import Graph, Node, Out  # noqa: E402
+
+SPECS = Path(__file__).resolve().parent / "template_specs"
+OUT = ROOT / "templates"
+FIXTURE = ROOT / "tests" / "fixtures" / "engine_object_info.json.gz"
+HF = "https://huggingface.co"
+
+# every model file a template may name: folder (under ComfyUI's models/) and where to download it
+MODELS: dict[str, tuple[str, str]] = {
+    "sd_xl_base_1.0.safetensors": ("checkpoints", f"{HF}/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors"),
+    "z_image_turbo_bf16.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors"),
+    "qwen_3_4b.safetensors": ("text_encoders", f"{HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"),
+    "ae.safetensors": ("vae", f"{HF}/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors"),
+    "4x-UltraSharp.safetensors": ("upscale_models", f"{HF}/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors"),
+    "face_yolov8m.pt": ("ultralytics/bbox", f"{HF}/Bingsu/adetailer/resolve/main/face_yolov8m.pt"),
+    "hand_yolov8s.pt": ("ultralytics/bbox", f"{HF}/Bingsu/adetailer/resolve/main/hand_yolov8s.pt"),
+    "film_net_fp16.safetensors": ("frame_interpolation", f"{HF}/Comfy-Org/frame_interpolation/resolve/main/frame_interpolation/film_net_fp16.safetensors"),
+    "umt5_xxl_fp8_e4m3fn_scaled.safetensors": ("text_encoders", f"{HF}/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
+    "wan_2.1_vae.safetensors": ("vae", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors"),
+    "wan2.2_vae.safetensors": ("vae", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors"),
+    "wan2.2_ti2v_5B_fp16.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors"),
+    **{f"wan2.2_{k}_{n}_noise_14B_fp8_scaled.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_{k}_{n}_noise_14B_fp8_scaled.safetensors")
+       for k in ("t2v", "i2v") for n in ("high", "low")},
+    **{f"wan2.2_{k}_lightx2v_4steps_lora_{v}_{n}_noise.safetensors": ("loras", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_{k}_lightx2v_4steps_lora_{v}_{n}_noise.safetensors")
+       for k, v in (("t2v", "v1.1"), ("i2v", "v1")) for n in ("high", "low")},
+}
+
+
+class Builder:
+    """A template's graph, built stage by stage: every node added inside `with b.stage("Name"):` is framed in
+    that stage's group on the canvas."""
+
+    def __init__(self):
+        self.g = Graph()
+        self.stages: list[str] = []
+        self.stage_of: dict[str, str] = {}
+        self._now = "Models"
+
+    @contextmanager
+    def stage(self, name: str):
+        before, self._now = self._now, name
+        try:
+            yield
+        finally:
+            self._now = before
+
+    def add(self, class_type: str, title: str | None = None, **inputs) -> Node:
+        n = self.g.add(class_type, **inputs)
+        if title:
+            self.g.nodes[n.id]["_meta"] = {"title": title}
+        if self._now not in self.stages:
+            self.stages.append(self._now)
+        self.stage_of[n.id] = self._now
+        return n
+
+    def text(self, clip: Out, text: str, title: str) -> Out:
+        return self.add("CLIPTextEncode", title=title, text=text, clip=clip)[0]
+
+
+def defs_from(comfy: str | None):
+    if comfy:
+        with urllib.request.urlopen(f"{comfy}/object_info", timeout=60) as r:  # noqa: S310 - a dev's own engine
+            info = json.load(r)
+    else:
+        info = json.loads(gzip.decompress(FIXTURE.read_bytes()))
+    return info.get
+
+
+def _layout(wf: dict, b: Builder, defs) -> None:
+    """Stages left to right, each a group; inside a stage, nodes in the order they run, column by column."""
+    by_id = {str(n["id"]): n for n in wf["nodes"]}
+    groups, x = [], 0
+    for stage in b.stages:
+        ids = [k for k, s in b.stage_of.items() if s == stage]
+        cols: dict[int, list] = {}
+        for k in ids:
+            cols.setdefault(by_id[k]["order"], []).append(by_id[k])
+        left = x
+        for col in [cols[c] for c in sorted(cols)]:
+            y, width = 0, 0
+            for n in col:
+                n["pos"] = [x, y]
+                y += n["size"][1] + 50
+                width = max(width, n["size"][0])
+            x += width + 60
+        bottom = max((n["pos"][1] + n["size"][1] for k in ids for n in [by_id[k]]), default=0)
+        groups.append({"title": stage, "bounding": [left - 30, -70, x - left, bottom + 110], "color": "#3f789e", "font_size": 24, "flags": {}})
+        x += 80
+    wf["groups"] = groups
+
+
+def _finish(wf: dict, defs) -> None:
+    """Seeds random on each run; every model file named gets its download link."""
+    for n in wf["nodes"]:
+        d = defs(n["type"]) or {}
+        values = n.get("widgets_values") or []
+        for i, w in enumerate(canvas.widgets(d)):
+            if w["name"] == "control_after_generate" and i < len(values):
+                values[i] = "randomize"
+        named = [v.split("/")[-1] for v in values if isinstance(v, str)]
+        models = [{"name": m, "url": MODELS[m][1], "directory": MODELS[m][0]} for m in named if m in MODELS]
+        if models:
+            n["properties"]["models"] = models
+        if n["type"] == "CLIPTextEncode":  # a prompt: room to read it
+            n["size"] = [420, 200]
+
+
+def build(name: str, defs) -> tuple[Path, dict]:
+    mod = importlib.import_module(f"tools.template_specs.{name.replace('/', '.')}")
+    b = Builder()
+    mod.build(b)
+    wf = canvas.to_workflow(b.g.api(), defs)
+    _finish(wf, defs)
+    _layout(wf, b, defs)
+    spec = dict(mod.SPEC)
+    wf["extra"] = {"ds": {"scale": 0.6, "offset": [60, 120]}, "shelf": {**spec, "stages": b.stages}}
+    group = name.split("/")[0].replace("_", " ").capitalize()
+    return OUT / group / f"{name.split('/')[1]}.json", wf
+
+
+def names() -> list[str]:
+    return sorted(f"{p.parent.name}/{p.stem}" for p in SPECS.glob("*/*.py") if not p.name.startswith("_"))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--comfy", help="an engine to read node definitions from (default: the tests' fixture)")
+    ap.add_argument("only", nargs="*", help="group/name of the templates to build (default: all)")
+    a = ap.parse_args()
+    defs = defs_from(a.comfy)
+    for name in a.only or names():
+        path, wf = build(name, defs)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(wf, indent=1, ensure_ascii=False) + "\n")
+        print(f"{path.relative_to(ROOT)}: {len(wf['nodes'])} nodes, stages {', '.join(wf['extra']['shelf']['stages'])}")
+
+
+if __name__ == "__main__":
+    main()

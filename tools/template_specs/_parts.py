@@ -1,0 +1,135 @@
+"""The pieces templates are built from: each family's loaders and sampling, the passes people chain (hires,
+detailers, model upscales) and the video models. Settings are each family's usual ones (the app's recipes for
+SDXL and Z-Image, ComfyUI's own templates for Wan 2.2)."""
+from __future__ import annotations
+
+from app.graph import Out
+
+from ..templates import Builder
+
+SDXL = "sd_xl_base_1.0.safetensors"
+UPSCALER = "4x-UltraSharp.safetensors"
+SDXL_NEGATIVE = "lowres, blurry, bad anatomy, bad hands, extra fingers, missing fingers, deformed, watermark, text, jpeg artifacts"
+# Wan's own default negative prompt (from the model's authors: it is written in Chinese)
+WAN_NEGATIVE = ("色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，"
+                "多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走")
+
+
+class Family:
+    """What a pass needs from a model family: its model, text encoder, VAE and sampling, and its prompts."""
+
+    def __init__(self, model: Out, clip: Out, vae: Out, pos: Out, neg: Out, sampling: dict):
+        self.model, self.clip, self.vae, self.pos, self.neg, self.sampling = model, clip, vae, pos, neg, sampling
+
+
+def sdxl(b: Builder, prompt: str, negative: str = SDXL_NEGATIVE, named: str = "") -> Family:
+    """named: "SDXL " where another family's prompt is in the same template."""
+    ck = b.add("CheckpointLoaderSimple", title="SDXL model", ckpt_name=SDXL)
+    with b.stage("Prompt"):
+        pos = b.text(ck[1], prompt, f"{named}prompt" if named else "Prompt")
+        neg = b.text(ck[1], negative, f"{named}negative prompt" if named else "Negative prompt")
+    return Family(ck[0], ck[1], ck[2], pos, neg, {"steps": 30, "cfg": 6.0, "sampler_name": "dpmpp_2m", "scheduler": "karras"})
+
+
+def zimage(b: Builder, prompt: str, named: str = "") -> Family:
+    """Z-Image Turbo: 8 steps at CFG 1 (distilled), so the negative prompt is an empty conditioning."""
+    unet = b.add("UNETLoader", title="Z-Image model", unet_name="z_image_turbo_bf16.safetensors", weight_dtype="default")
+    clip = b.add("CLIPLoader", clip_name="qwen_3_4b.safetensors", type="lumina2", device="default")
+    vae = b.add("VAELoader", vae_name="ae.safetensors")
+    model = b.add("ModelSamplingAuraFlow", model=unet[0], shift=3)
+    with b.stage("Prompt"):
+        pos = b.text(clip[0], prompt, f"{named}prompt" if named else "Prompt")
+        neg = b.add("ConditioningZeroOut", conditioning=pos)[0]
+    return Family(model[0], clip[0], vae[0], pos, neg, {"steps": 8, "cfg": 1.0, "sampler_name": "res_multistep", "scheduler": "simple"})
+
+
+def generate(b: Builder, f: Family, width: int, height: int, latent: str = "EmptyLatentImage") -> Out:
+    size = b.add(latent, title="Size", width=width, height=height, batch_size=1)
+    s = b.add("KSampler", model=f.model, positive=f.pos, negative=f.neg, latent_image=size[0], seed=0, denoise=1.0, **f.sampling)
+    return b.add("VAEDecode", samples=s[0], vae=f.vae)[0]
+
+
+def model_upscale(b: Builder, img: Out, times: float, title: str = "Upscale model") -> Out:
+    """The upscale model (4×), then a resize to times the size it was given (lanczos)."""
+    m = b.add("UpscaleModelLoader", title=title, model_name=UPSCALER)
+    up = b.add("ImageUpscaleWithModel", upscale_model=m[0], image=img)
+    return b.add("ImageScaleBy", image=up[0], upscale_method="lanczos", scale_by=times / 4)[0]
+
+
+def redraw(b: Builder, f: Family, img: Out, denoise: float, tiled: bool = False, **sampling) -> Out:
+    """A pass over the whole picture at a low denoise: detail added, the picture kept. Tiled VAE for large sizes."""
+    if tiled:
+        lat = b.add("VAEEncodeTiled", pixels=img, vae=f.vae, tile_size=1024, overlap=64, temporal_size=64, temporal_overlap=8)
+    else:
+        lat = b.add("VAEEncode", pixels=img, vae=f.vae)
+    s = b.add("KSampler", model=f.model, positive=f.pos, negative=f.neg, latent_image=lat[0], seed=0, denoise=denoise,
+              **{**f.sampling, **sampling})
+    if tiled:
+        return b.add("VAEDecodeTiled", samples=s[0], vae=f.vae, tile_size=1024, overlap=64, temporal_size=64, temporal_overlap=8)[0]
+    return b.add("VAEDecode", samples=s[0], vae=f.vae)[0]
+
+
+def detail(b: Builder, f: Family, img: Out, what: str, denoise: float, guide: int = 1024) -> Out:
+    """FaceDetailer (Impact Pack): each face or hand found is redrawn larger, then pasted back."""
+    det = b.add("UltralyticsDetectorProvider", title=f"{what.capitalize()} detector",
+                model_name="bbox/face_yolov8m.pt" if what == "face" else "bbox/hand_yolov8s.pt")
+    s = f.sampling
+    return b.add("FaceDetailer", title=f"Fix {what}s", image=img, model=f.model, clip=f.clip, vae=f.vae, positive=f.pos, negative=f.neg,
+                 bbox_detector=det[0], guide_size=guide, guide_size_for=True, max_size=guide, seed=0, steps=min(s["steps"], 20) if s["cfg"] > 1 else s["steps"],
+                 cfg=s["cfg"], sampler_name=s["sampler_name"], scheduler=s["scheduler"], denoise=denoise, feather=5, noise_mask=True,
+                 force_inpaint=True, bbox_threshold=0.5, bbox_dilation=10 if what == "face" else 20, bbox_crop_factor=3.0,
+                 sam_detection_hint="center-1", sam_dilation=0, sam_threshold=0.93, sam_bbox_expansion=0, sam_mask_hint_threshold=0.7,
+                 sam_mask_hint_use_negative="False", drop_size=10, wildcard="", cycle=1, inpaint_model=False, noise_mask_feather=20,
+                 tiled_encode=False, tiled_decode=False)[0]
+
+
+def save(b: Builder, img: Out) -> None:
+    with b.stage("Save"):
+        b.add("SaveImage", images=img, filename_prefix="ComfyShelf")
+
+
+def load_image(b: Builder, title: str = "Image", name: str = "example.png") -> tuple[Out, Out]:
+    n = b.add("LoadImage", title=title, image=name)
+    return n[0], n[1]
+
+
+# ---------------------------------------------------------------- Wan 2.2
+class Wan:
+    """Wan 2.2 14B: two experts, one for the first (high-noise) steps and one for the rest (low-noise), each with
+    its lightx2v LoRA so the whole video takes 4 steps at CFG 1 instead of 20 at CFG 3.5."""
+
+    def __init__(self, b: Builder, kind: str, prompt: str):
+        lora = "v1.1" if kind == "t2v" else "v1"
+        clip = b.add("CLIPLoader", clip_name="umt5_xxl_fp8_e4m3fn_scaled.safetensors", type="wan", device="default")
+        self.vae = b.add("VAELoader", vae_name="wan_2.1_vae.safetensors")[0]
+        self.experts = []
+        for noise in ("high", "low"):
+            unet = b.add("UNETLoader", title=f"Wan {noise}-noise model", unet_name=f"wan2.2_{kind}_{noise}_noise_14B_fp8_scaled.safetensors", weight_dtype="default")
+            fast = b.add("LoraLoaderModelOnly", title=f"4-step LoRA ({noise} noise)", model=unet[0],
+                         lora_name=f"wan2.2_{kind}_lightx2v_4steps_lora_{lora}_{noise}_noise.safetensors", strength_model=1.0)
+            self.experts.append(b.add("ModelSamplingSD3", model=fast[0], shift=5)[0])
+        with b.stage("Prompt"):
+            self.pos = b.text(clip[0], prompt, "Prompt")
+            self.neg = b.text(clip[0], WAN_NEGATIVE, "Negative prompt")
+
+    def sample(self, b: Builder, pos: Out, neg: Out, latent: Out, fps: int = 16) -> Out:
+        """The 4 steps: 2 by the high-noise expert, 2 by the low-noise one; then the frames as a video."""
+        high, low = self.experts
+        a = b.add("KSamplerAdvanced", model=high, positive=pos, negative=neg, latent_image=latent, add_noise="enable", noise_seed=0,
+                  steps=4, cfg=1.0, sampler_name="euler", scheduler="simple", start_at_step=0, end_at_step=2, return_with_leftover_noise="enable")
+        z = b.add("KSamplerAdvanced", model=low, positive=pos, negative=neg, latent_image=a[0], add_noise="disable", noise_seed=0,
+                  steps=4, cfg=1.0, sampler_name="euler", scheduler="simple", start_at_step=2, end_at_step=10000, return_with_leftover_noise="disable")
+        return b.add("VAEDecode", samples=z[0], vae=self.vae)[0]
+
+
+def smoother(b: Builder, frames: Out) -> Out:
+    """Twice the frames (FILM frame interpolation): smoother motion at twice the frame rate."""
+    with b.stage("Smoother motion"):
+        m = b.add("FrameInterpolationModelLoader", model_name="film_net_fp16.safetensors")
+        return b.add("FrameInterpolate", interp_model=m[0], images=frames, multiplier=2)[0]
+
+
+def save_video(b: Builder, frames: Out, fps: float) -> None:
+    with b.stage("Save"):
+        v = b.add("CreateVideo", images=frames, fps=fps)
+        b.add("SaveVideo", video=v[0], filename_prefix="video/ComfyShelf", format="auto", **{"format.codec": "auto"})

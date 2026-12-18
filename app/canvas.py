@@ -526,6 +526,9 @@ def _default(spec: list) -> Any:
     if t == "COMBO":
         opts = spec[0] if isinstance(spec[0], list) else o.get("options") or []
         return opts[0] if opts else ""
+    if t == DYNAMIC_COMBO:  # its first choice, as the page picks it
+        first = (o.get("options") or [{}])[0]
+        return first.get("key", "") if isinstance(first, dict) else first
     return {"INT": 0, "FLOAT": 0.0, "STRING": "", "BOOLEAN": False}.get(t)
 
 
@@ -574,7 +577,7 @@ def to_workflow(graph: dict, defs: Defs) -> dict:
             if w["prompt"]:
                 v = given.get(w["input"])
                 values.append(unwrap(v) if v is not None and not (isinstance(v, list) and len(v) == 2 and str(v[0]) in graph)
-                              else _default(dict(input_specs(d))[w["input"]]))
+                              else _default(w["spec"]))  # (a dynamic list's own fields are in no definition's list)
             else:
                 values.append("fixed" if w["name"] == "control_after_generate" else "image" if w["name"] == "upload" else "")
         wnames = {w["input"] for w in widgets(d) if w["prompt"]}
