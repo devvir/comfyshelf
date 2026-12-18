@@ -129,8 +129,12 @@ def _finish(wf: dict, defs) -> None:
         models = [{"name": m, "url": MODELS[m][1], "directory": MODELS[m][0]} for m in named if m in MODELS]
         if models:
             n["properties"]["models"] = models
+        shown = [w for w in canvas.widgets(d) if w["name"] not in ("control_after_generate", "control_filter_list", "upload")]
+        tall = sum(1 for w in shown if isinstance(w.get("spec"), list) and len(w["spec"]) > 1 and isinstance(w["spec"][1], dict) and w["spec"][1].get("multiline"))
+        sockets = max(len(n.get("inputs") or []) - sum(1 for i in n.get("inputs") or [] if i.get("widget")), len(n.get("outputs") or []))
+        n["size"] = [max(n["size"][0], 340), max(n["size"][1], 50 + 26 * sockets + 32 * len(shown) + 120 * tall)]  # every field counted: frames fit
         if n["type"] == "CLIPTextEncode":  # a prompt: room to read it
-            n["size"] = [420, 200]
+            n["size"] = [420, max(n["size"][1], 200)]
 
 
 def build(name: str, defs) -> tuple[Path, dict]:

@@ -10,8 +10,8 @@
     0
    ],
    "size": [
-    320,
-    118
+    340,
+    140
    ],
    "flags": {},
    "order": 0,
@@ -48,11 +48,11 @@
    "type": "CLIPLoader",
    "pos": [
     0,
-    168
+    190
    ],
    "size": [
-    320,
-    142
+    340,
+    172
    ],
    "flags": {},
    "order": 0,
@@ -89,11 +89,11 @@
    "type": "VAELoader",
    "pos": [
     0,
-    360
+    412
    ],
    "size": [
-    320,
-    94
+    340,
+    108
    ],
    "flags": {},
    "order": 0,
@@ -128,11 +128,11 @@
    "type": "CheckpointLoaderSimple",
    "pos": [
     0,
-    504
+    570
    ],
    "size": [
-    320,
-    142
+    340,
+    160
    ],
    "flags": {},
    "order": 0,
@@ -194,12 +194,12 @@
    "id": 10,
    "type": "EmptySD3LatentImage",
    "pos": [
-    1780,
+    1840,
     0
    ],
    "size": [
-    320,
-    142
+    340,
+    172
    ],
    "flags": {},
    "order": 0,
@@ -229,12 +229,12 @@
    "id": 18,
    "type": "UltralyticsDetectorProvider",
    "pos": [
-    4980,
+    5200,
     0
    ],
    "size": [
-    320,
-    118
+    340,
+    134
    ],
    "flags": {},
    "order": 0,
@@ -275,12 +275,12 @@
    "id": 21,
    "type": "UltralyticsDetectorProvider",
    "pos": [
-    6200,
+    6480,
     0
    ],
    "size": [
-    320,
-    118
+    340,
+    134
    ],
    "flags": {},
    "order": 0,
@@ -321,12 +321,12 @@
    "id": 24,
    "type": "UpscaleModelLoader",
    "pos": [
-    7420,
+    7760,
     0
    ],
    "size": [
-    320,
-    94
+    340,
+    108
    ],
    "flags": {},
    "order": 0,
@@ -361,12 +361,12 @@
    "id": 30,
    "type": "UpscaleModelLoader",
    "pos": [
-    9780,
+    10240,
     0
    ],
    "size": [
-    320,
-    94
+    340,
+    108
    ],
    "flags": {},
    "order": 0,
@@ -401,11 +401,11 @@
    "id": 4,
    "type": "ModelSamplingAuraFlow",
    "pos": [
-    380,
+    400,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -440,12 +440,12 @@
    "id": 5,
    "type": "CLIPTextEncode",
    "pos": [
-    840,
+    880,
     0
    ],
    "size": [
     420,
-    200
+    228
    ],
    "flags": {},
    "order": 1,
@@ -480,12 +480,12 @@
    "id": 8,
    "type": "CLIPTextEncode",
    "pos": [
-    840,
-    250
+    880,
+    278
    ],
    "size": [
     420,
-    200
+    228
    ],
    "flags": {},
    "order": 1,
@@ -522,12 +522,12 @@
    "id": 9,
    "type": "CLIPTextEncode",
    "pos": [
-    840,
-    500
+    880,
+    556
    ],
    "size": [
     420,
-    200
+    228
    ],
    "flags": {},
    "order": 1,
@@ -564,11 +564,11 @@
    "id": 6,
    "type": "ConditioningZeroOut",
    "pos": [
-    1320,
+    1360,
     0
    ],
    "size": [
-    320,
+    340,
     94
    ],
    "flags": {},
@@ -600,12 +600,12 @@
    "id": 11,
    "type": "KSampler",
    "pos": [
-    2160,
+    2240,
     0
    ],
    "size": [
-    320,
-    310
+    340,
+    346
    ],
    "flags": {},
    "order": 3,
@@ -659,11 +659,11 @@
    "id": 12,
    "type": "VAEDecode",
    "pos": [
-    2540,
+    2640,
     0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -701,11 +701,11 @@
    "id": 13,
    "type": "ShelfArtifact",
    "pos": [
-    2920,
+    3040,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -739,11 +739,11 @@
    "id": 14,
    "type": "VAEEncode",
    "pos": [
-    3380,
+    3520,
     0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -780,12 +780,12 @@
    "id": 15,
    "type": "KSampler",
    "pos": [
-    3760,
+    3920,
     0
    ],
    "size": [
-    320,
-    310
+    340,
+    346
    ],
    "flags": {},
    "order": 6,
@@ -839,11 +839,11 @@
    "id": 16,
    "type": "VAEDecode",
    "pos": [
-    4140,
+    4320,
     0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -881,11 +881,11 @@
    "id": 17,
    "type": "ShelfArtifact",
    "pos": [
-    4520,
+    4720,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -919,12 +919,12 @@
    "id": 19,
    "type": "FaceDetailer",
    "pos": [
-    5360,
+    5600,
     0
    ],
    "size": [
-    320,
-    1206
+    340,
+    1352
    ],
    "flags": {},
    "order": 8,
@@ -1067,11 +1067,11 @@
    "id": 20,
    "type": "ShelfArtifact",
    "pos": [
-    5740,
+    6000,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -1105,12 +1105,12 @@
    "id": 22,
    "type": "FaceDetailer",
    "pos": [
-    6580,
+    6880,
     0
    ],
    "size": [
-    320,
-    1206
+    340,
+    1352
    ],
    "flags": {},
    "order": 9,
@@ -1253,11 +1253,11 @@
    "id": 23,
    "type": "ShelfArtifact",
    "pos": [
-    6960,
+    7280,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -1291,11 +1291,11 @@
    "id": 25,
    "type": "ImageUpscaleWithModel",
    "pos": [
-    7800,
+    8160,
     0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -1332,11 +1332,11 @@
    "id": 26,
    "type": "ImageScaleBy",
    "pos": [
-    8180,
+    8560,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -1371,12 +1371,12 @@
    "id": 27,
    "type": "VAEEncodeTiled",
    "pos": [
-    8560,
+    8960,
     0
    ],
    "size": [
-    320,
-    214
+    340,
+    230
    ],
    "flags": {},
    "order": 12,
@@ -1417,12 +1417,12 @@
    "id": 28,
    "type": "KSampler",
    "pos": [
-    8940,
+    9360,
     0
    ],
    "size": [
-    320,
-    310
+    340,
+    346
    ],
    "flags": {},
    "order": 13,
@@ -1476,12 +1476,12 @@
    "id": 29,
    "type": "VAEDecodeTiled",
    "pos": [
-    9320,
+    9760,
     0
    ],
    "size": [
-    320,
-    214
+    340,
+    230
    ],
    "flags": {},
    "order": 14,
@@ -1522,11 +1522,11 @@
    "id": 31,
    "type": "ImageUpscaleWithModel",
    "pos": [
-    10160,
+    10640,
     0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -1563,11 +1563,11 @@
    "id": 32,
    "type": "ImageScaleBy",
    "pos": [
-    10540,
+    11040,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -1602,11 +1602,11 @@
    "id": 33,
    "type": "SaveImage",
    "pos": [
-    11000,
+    11520,
     0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -2059,8 +2059,8 @@
    "bounding": [
     -30,
     -70,
-    760,
-    756
+    800,
+    840
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -2069,10 +2069,10 @@
   {
    "title": "Prompt",
    "bounding": [
-    810,
+    850,
     -70,
-    860,
-    810
+    880,
+    894
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -2081,10 +2081,10 @@
   {
    "title": "Compose (Z-Image)",
    "bounding": [
-    1750,
+    1810,
     -70,
-    1520,
-    420
+    1600,
+    456
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -2093,10 +2093,10 @@
   {
    "title": "Restyle (SDXL)",
    "bounding": [
-    3350,
+    3490,
     -70,
-    1520,
-    420
+    1600,
+    456
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -2105,10 +2105,10 @@
   {
    "title": "Fix faces",
    "bounding": [
-    4950,
+    5170,
     -70,
-    1140,
-    1316
+    1200,
+    1462
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -2117,10 +2117,10 @@
   {
    "title": "Fix hands",
    "bounding": [
-    6170,
+    6450,
     -70,
-    1140,
-    1316
+    1200,
+    1462
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -2129,10 +2129,10 @@
   {
    "title": "Hires pass",
    "bounding": [
-    7390,
+    7730,
     -70,
-    2280,
-    420
+    2400,
+    456
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -2141,9 +2141,9 @@
   {
    "title": "Upscale",
    "bounding": [
-    9750,
+    10210,
     -70,
-    1140,
+    1200,
     252
    ],
    "color": "#3f789e",
@@ -2153,9 +2153,9 @@
   {
    "title": "Save",
    "bounding": [
-    10970,
+    11490,
     -70,
-    380,
+    400,
     228
    ],
    "color": "#3f789e",

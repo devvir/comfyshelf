@@ -10,8 +10,8 @@
     0
    ],
    "size": [
-    320,
-    118
+    340,
+    140
    ],
    "flags": {},
    "order": 0,
@@ -48,11 +48,11 @@
    "type": "CLIPLoader",
    "pos": [
     0,
-    168
+    190
    ],
    "size": [
-    320,
-    142
+    340,
+    172
    ],
    "flags": {},
    "order": 0,
@@ -89,11 +89,11 @@
    "type": "VAELoader",
    "pos": [
     0,
-    360
+    412
    ],
    "size": [
-    320,
-    94
+    340,
+    108
    ],
    "flags": {},
    "order": 0,
@@ -128,11 +128,11 @@
    "type": "CLIPLoader",
    "pos": [
     0,
-    504
+    570
    ],
    "size": [
-    320,
-    142
+    340,
+    172
    ],
    "flags": {},
    "order": 0,
@@ -170,11 +170,11 @@
    "type": "VAELoader",
    "pos": [
     0,
-    696
+    792
    ],
    "size": [
-    320,
-    94
+    340,
+    108
    ],
    "flags": {},
    "order": 0,
@@ -210,11 +210,11 @@
    "type": "UNETLoader",
    "pos": [
     0,
-    840
+    950
    ],
    "size": [
-    320,
-    118
+    340,
+    140
    ],
    "flags": {},
    "order": 0,
@@ -251,11 +251,11 @@
    "type": "UNETLoader",
    "pos": [
     0,
-    1008
+    1140
    ],
    "size": [
-    320,
-    118
+    340,
+    140
    ],
    "flags": {},
    "order": 0,
@@ -291,12 +291,12 @@
    "id": 17,
    "type": "EmptySD3LatentImage",
    "pos": [
-    2160,
+    2240,
     0
    ],
    "size": [
-    320,
-    142
+    340,
+    172
    ],
    "flags": {},
    "order": 0,
@@ -326,12 +326,12 @@
    "id": 26,
    "type": "FrameInterpolationModelLoader",
    "pos": [
-    5740,
+    6000,
     0
    ],
    "size": [
-    320,
-    94
+    340,
+    108
    ],
    "flags": {},
    "order": 0,
@@ -365,11 +365,11 @@
    "id": 4,
    "type": "ModelSamplingAuraFlow",
    "pos": [
-    380,
+    400,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -404,12 +404,12 @@
    "id": 5,
    "type": "CLIPTextEncode",
    "pos": [
-    1220,
+    1280,
     0
    ],
    "size": [
     420,
-    200
+    228
    ],
    "flags": {},
    "order": 1,
@@ -444,11 +444,11 @@
    "id": 10,
    "type": "LoraLoaderModelOnly",
    "pos": [
-    380,
+    400,
     192
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -491,11 +491,11 @@
    "id": 13,
    "type": "LoraLoaderModelOnly",
    "pos": [
-    380,
+    400,
     384
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -538,12 +538,12 @@
    "id": 15,
    "type": "CLIPTextEncode",
    "pos": [
-    1220,
-    250
+    1280,
+    278
    ],
    "size": [
     420,
-    200
+    228
    ],
    "flags": {},
    "order": 1,
@@ -577,12 +577,12 @@
    "id": 16,
    "type": "CLIPTextEncode",
    "pos": [
-    1220,
-    500
+    1280,
+    556
    ],
    "size": [
     420,
-    200
+    228
    ],
    "flags": {},
    "order": 1,
@@ -616,11 +616,11 @@
    "id": 6,
    "type": "ConditioningZeroOut",
    "pos": [
-    1700,
+    1760,
     0
    ],
    "size": [
-    320,
+    340,
     94
    ],
    "flags": {},
@@ -652,11 +652,11 @@
    "id": 11,
    "type": "ModelSamplingSD3",
    "pos": [
-    760,
+    800,
     0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -690,11 +690,11 @@
    "id": 14,
    "type": "ModelSamplingSD3",
    "pos": [
-    760,
+    800,
     168
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -728,12 +728,12 @@
    "id": 18,
    "type": "KSampler",
    "pos": [
-    2540,
+    2640,
     0
    ],
    "size": [
-    320,
-    310
+    340,
+    346
    ],
    "flags": {},
    "order": 3,
@@ -787,11 +787,11 @@
    "id": 19,
    "type": "VAEDecode",
    "pos": [
-    2920,
+    3040,
     0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -828,12 +828,12 @@
    "id": 20,
    "type": "ImageScale",
    "pos": [
-    3300,
+    3440,
     0
    ],
    "size": [
-    320,
-    190
+    340,
+    204
    ],
    "flags": {},
    "order": 5,
@@ -870,11 +870,11 @@
    "id": 21,
    "type": "ShelfArtifact",
    "pos": [
-    3680,
+    3840,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -908,11 +908,11 @@
    "id": 22,
    "type": "WanImageToVideo",
    "pos": [
-    4140,
+    4320,
     0
    ],
    "size": [
-    320,
+    340,
     358
    ],
    "flags": {},
@@ -993,12 +993,12 @@
    "id": 23,
    "type": "KSamplerAdvanced",
    "pos": [
-    4520,
+    4720,
     0
    ],
    "size": [
-    320,
-    382
+    340,
+    442
    ],
    "flags": {},
    "order": 7,
@@ -1055,12 +1055,12 @@
    "id": 24,
    "type": "KSamplerAdvanced",
    "pos": [
-    4900,
+    5120,
     0
    ],
    "size": [
-    320,
-    382
+    340,
+    442
    ],
    "flags": {},
    "order": 8,
@@ -1117,11 +1117,11 @@
    "id": 25,
    "type": "VAEDecode",
    "pos": [
-    5280,
+    5520,
     0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
@@ -1158,11 +1158,11 @@
    "id": 27,
    "type": "FrameInterpolate",
    "pos": [
-    6120,
+    6400,
     0
    ],
    "size": [
-    320,
+    340,
     142
    ],
    "flags": {},
@@ -1201,12 +1201,12 @@
    "id": 28,
    "type": "CreateVideo",
    "pos": [
-    6580,
+    6880,
     0
    ],
    "size": [
-    320,
-    238
+    340,
+    262
    ],
    "flags": {},
    "order": 11,
@@ -1248,12 +1248,12 @@
    "id": 29,
    "type": "SaveVideo",
    "pos": [
-    6960,
+    7280,
     0
    ],
    "size": [
-    320,
-    166
+    340,
+    204
    ],
    "flags": {},
    "order": 12,
@@ -1572,8 +1572,8 @@
    "bounding": [
     -30,
     -70,
-    1140,
-    1236
+    1200,
+    1390
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -1582,10 +1582,10 @@
   {
    "title": "Prompt",
    "bounding": [
-    1190,
+    1250,
     -70,
-    860,
-    810
+    880,
+    894
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -1594,10 +1594,10 @@
   {
    "title": "First frame (Z-Image)",
    "bounding": [
-    2130,
+    2210,
     -70,
-    1900,
-    420
+    2000,
+    456
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -1606,10 +1606,10 @@
   {
    "title": "Animate (Wan 2.2)",
    "bounding": [
-    4110,
+    4290,
     -70,
-    1520,
-    492
+    1600,
+    552
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -1618,9 +1618,9 @@
   {
    "title": "Smoother motion",
    "bounding": [
-    5710,
+    5970,
     -70,
-    760,
+    800,
     252
    ],
    "color": "#3f789e",
@@ -1630,10 +1630,10 @@
   {
    "title": "Save",
    "bounding": [
-    6550,
+    6850,
     -70,
-    760,
-    348
+    800,
+    372
    ],
    "color": "#3f789e",
    "font_size": 24,
