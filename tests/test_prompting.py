@@ -109,6 +109,7 @@ def test_a_rewrite_has_no_card_in_the_gallery(app):
         time.sleep(0.5)
         assert not db.connect().execute("SELECT 1 FROM images WHERE sha256 LIKE 'job-%'").fetchone()
         assert c.get("/api/images", params={"meta": "with"}).json()["total"] == 0
+        assert "Rewrite: una casa" in c.get("/api/queue").text  # the Queue says what it rewrites
     finally:
         fc.paused = False
     _answered(c, r["id"])

@@ -37,6 +37,11 @@ def _what(c, pid: str, graph: dict | None = None) -> dict:
         pass
     s["key"] = {"model": model, "w": w, "h": h, "steps": steps if isinstance(steps, int) else None}
     s["family_label"] = families.label(s["family"]) if s.get("family") else None
+    if not s.get("positive"):  # a job that writes text (the prompt helper's): what it writes from
+        asked = next((n["inputs"]["prompt"] for n in graph.values() if isinstance(n, dict) and n.get("class_type") in ("TextGenerate", "TextGenerateV2")
+                      and isinstance((n.get("inputs") or {}).get("prompt"), str)), None)
+        if asked:
+            s["positive"] = f"Rewrite: {asked}"
     s["sig"] = workflow.signature(graph)  # the same job: same output
     _info[pid] = s
     if len(_info) > max(KEPT, 2 * _waiting):  # the oldest half goes; never a job still in the queue's list
