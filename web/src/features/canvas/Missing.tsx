@@ -18,8 +18,18 @@ interface File { node: string; input: string; value: string; url?: string; folde
 /** Every node of the workflow, its subgraphs' too. */
 const allNodes = (wf: Workflow): WfNode[] => [...wf.nodes, ...[...definitions(wf).values()].flatMap(d => d.nodes)];
 
-function needs(wf: Workflow, defs: Record<string, NodeDef>, layouts: Record<string, { name: string; input: string | null }[]>) {
-  const subs = definitions(wf), types = new Set<string>(), files: File[] = [];
+type Layouts = Record<string, { name: string; input: string | null }[]>;
+
+/** What a workflow needs that the engine lacks: node types, and model files (those it has are left out). */
+function needs(wf: Workflow, defs: Record<string, NodeDef>, layouts: Layouts) {
+  const all = modelsOf(wf, defs, layouts);
+  return { types: all.types, files: all.files.filter(f => !f.here) };
+}
+
+/** The node types a workflow uses that the engine lacks, and every model file it names: with the workflow's own
+ * download link and folder, and whether the engine has it (here). One rule for the Missing bar and the template pages. */
+export function modelsOf(wf: Workflow, defs: Record<string, NodeDef>, layouts: Layouts) {
+  const subs = definitions(wf), types = new Set<string>(), files: (File & { here: boolean })[] = [];
   for (const n of allNodes(wf)) {
     if (VIRTUAL.has(n.type) || subs.has(n.type)) continue;
     const d = defs[n.type];
@@ -31,9 +41,9 @@ function needs(wf: Workflow, defs: Record<string, NodeDef>, layouts: Record<stri
       const spec = w.input ? specs.get(w.input) : undefined, v = values[i];
       if (!spec || specType(spec) !== 'COMBO' || typeof v !== 'string' || !/\.(safetensors|ckpt|pt|pth|bin|gguf|sft|onnx)$/i.test(v)) return;
       const o = specOpts(spec);
-      if (o.image_upload || o.remote || comboOptions(spec).includes(v) || n.inputs?.some(x => x.name === w.input && x.link != null)) return;
+      if (o.image_upload || o.remote || n.inputs?.some(x => x.name === w.input && x.link != null)) return;
       const m = models.find(x => x.name === v || v.endsWith('/' + x.name));
-      if (!files.some(f => f.value === v)) files.push({ node: n.type, input: w.input!, value: v, url: m?.url, folder: m?.directory });
+      if (!files.some(f => f.value === v)) files.push({ node: n.type, input: w.input!, value: v, url: m?.url, folder: m?.directory, here: comboOptions(spec).includes(v) });
     });
   }
   return { types: [...types].sort(), files };

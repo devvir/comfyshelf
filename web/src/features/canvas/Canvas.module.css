@@ -132,3 +132,17 @@
 
 /* links hidden (the canvas toolbar's switch): still there, not drawn */
 .noLinks :global(.react-flow__edges), .noLinks :global(.react-flow__edgelabel-renderer) { visibility: hidden; }
+.templatePage { display: flex; flex-direction: column; gap: 10px; max-width: 980px; }
+.templateHead { display: flex; justify-content: space-between; align-items: center; }
+.templateMain { display: grid; grid-template-columns: minmax(180px, 320px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.templateMain img, .templateMain .noThumb { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: #0f1318; }
+.templateMain h2 { margin: 0 0 4px; font-size: 1.25rem; }
+.templateMain p { margin: 0 0 8px; line-height: 1.5; }
+.purpose { font-weight: 600; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0 0; font-size: .85rem; }
+.facts dt { color: var(--mantine-color-dimmed); }
+.facts dd { margin: 0; }
+.stages { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; counter-reset: stage; }
+.stages li { counter-increment: stage; padding: 3px 10px; border: 1px solid #2a303a; border-radius: 999px; font-size: .85rem; }
+.stages li::before { content: counter(stage) ". "; color: var(--mantine-color-dimmed); }
+@media (max-width: 700px) { .templateMain { grid-template-columns: 1fr; } }

@@ -5,7 +5,8 @@
 Each spec is one module in tools/template_specs/<group>/<name>.py (a new template is a new file): a SPEC dict
 (title, purpose, description, tags, vram) and build(b), which adds the nodes stage by stage with the Builder below.
 The graph is laid out for the canvas (app/canvas.to_workflow), its stages framed as groups left to right, and every
-model file named in it given its download link (properties.models, as ComfyUI's own templates carry them).
+model file named in it given its download link (properties.models, as ComfyUI's own templates carry them). Each
+gets a card picture beside it (<name>.webp): its title, stages and model families.
 
 Node definitions come from the engine's (--comfy) or, without one, from the fixture tests read
 (tests/fixtures/engine_object_info.json.gz), so a template can be built without an engine running.
@@ -145,6 +146,54 @@ def build(name: str, defs) -> tuple[Path, dict]:
     return OUT / group / f"{name.split('/')[1]}.json", wf
 
 
+FAMILIES = ("SDXL", "Z-Image", "Wan 2.2", "Flux")  # the tags drawn on a card's picture
+ACCENT, INK, DIM, CARD, PILL = (255, 176, 46), (230, 234, 240), (140, 150, 165), (17, 22, 29), (34, 41, 52)
+
+
+def picture(path: Path, shelf: dict) -> None:
+    """The template's card picture: its kind, title, the stages it runs (loaders, prompt and save left out) and the
+    model families it uses. Drawn with Pillow's own font, so every machine draws the same picture."""
+    from PIL import Image, ImageDraw, ImageFont
+    font = lambda n: ImageFont.load_default(size=n)  # noqa: E731
+    im = Image.new("RGB", (640, 480), CARD)
+    d = ImageDraw.Draw(im)
+    d.text((36, 30), path.parent.name.upper(), font=font(20), fill=ACCENT)
+    words, lines, line = shelf["title"].split(), [], ""
+    for w in words:
+        if d.textlength(f"{line} {w}".strip(), font=font(38)) > 568:
+            lines.append(line)
+            line = w
+        else:
+            line = f"{line} {w}".strip()
+    lines.append(line)
+    y = 64
+    for ln in lines[:3]:
+        d.text((36, y), ln, font=font(38), fill=INK)
+        y += 46
+    x, y = 36, max(y + 28, 220)
+    steps = [s for s in shelf.get("stages") or [] if s not in ("Models", "Prompt", "Save")]
+    for i, st in enumerate(steps):
+        w, arrow = d.textlength(st, font=font(22)) + 28, 26 if i else 0  # an arrow leads every stage but the first
+        if x + arrow + w > 604:
+            x, y = 36, y + 52
+        if arrow:
+            d.text((x + 6, y + 6), "›", font=font(26), fill=ACCENT)
+            x += arrow
+        d.rounded_rectangle((x, y, x + w, y + 38), radius=19, fill=PILL, outline=(70, 82, 100))
+        d.text((x + 14, y + 8), st, font=font(22), fill=INK)
+        x += w + 4
+    x = 36
+    for fam in [t for t in shelf.get("tags") or [] if t in FAMILIES]:
+        w = d.textlength(fam, font=font(20)) + 24
+        d.rounded_rectangle((x, 412, x + w, 446), radius=8, outline=ACCENT, width=2)
+        d.text((x + 12, 418), fam, font=font(20), fill=ACCENT)
+        x += w + 10
+    if shelf.get("vram"):
+        txt = f"~{shelf['vram']} GB"
+        d.text((604 - d.textlength(txt, font=font(20)), 418), txt, font=font(20), fill=DIM)
+    im.save(path.with_suffix(".webp"), quality=88)
+
+
 def names() -> list[str]:
     return sorted(f"{p.parent.name}/{p.stem}" for p in SPECS.glob("*/*.py") if not p.name.startswith("_"))
 
@@ -159,6 +208,7 @@ def main() -> None:
         path, wf = build(name, defs)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(wf, indent=1, ensure_ascii=False) + "\n")
+        picture(path, wf["extra"]["shelf"])
         print(f"{path.relative_to(ROOT)}: {len(wf['nodes'])} nodes, stages {', '.join(wf['extra']['shelf']['stages'])}")
 
 

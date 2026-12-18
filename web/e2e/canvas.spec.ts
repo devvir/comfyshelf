@@ -206,6 +206,7 @@ test("ComfyUI's templates open on the canvas", async ({ page }) => {
   await page.getByRole('button', { name: 'Open', exact: true }).click();
   await page.getByRole('menu').getByText('Templates...').click();
   await page.getByRole('dialog').getByText('Image generation').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Open', exact: true }).click();  // from the template's page
   await expect(nodes(page)).toHaveCount(1);
   await expect(nodes(page).getByText('Empty Latent Image')).toBeVisible();
   await page.getByRole('button', { name: 'Export' }).click();  // kept as one of yours
@@ -216,6 +217,35 @@ test("ComfyUI's templates open on the canvas", async ({ page }) => {
   await page.getByRole('menu').getByText('Templates...').click();
   const yours = page.getByRole('dialog').locator('section').filter({ has: page.getByText('Yours', { exact: true }) });
   await expect(yours.getByText('My latent')).toBeVisible();
+});
+
+test("a template's page: what it is for, its stages and models, before it opens; Back returns to the list", async ({ page }) => {
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByRole('menu').getByText('Templates...').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByPlaceholder('Search templates').fill('hires');
+  await dialog.getByText('SDXL: generate, hires pass, upscale').click();
+  const about = dialog.getByRole('region', { name: 'Template' });
+  await expect(about.getByText('A large, detailed SDXL image in one run.')).toBeVisible();  // its purpose
+  await expect(about.getByRole('listitem')).toHaveText(['Models', 'Prompt', 'Generate', 'Hires pass', 'Upscale', 'Save'].map(x => new RegExp(x)));
+  await expect(about.getByRole('row').filter({ hasText: '4x-UltraSharp.safetensors' })).toContainText('Here');  // the engine has it
+  const base = about.getByRole('row').filter({ hasText: 'sd_xl_base_1.0.safetensors' });
+  await expect(base).toContainText('Missing');
+  await expect(base.getByRole('link', { name: 'Link' })).toHaveAttribute('href', /huggingface\.co/);
+  await expect(about.getByText('about 10 GB')).toBeVisible();
+  await page.goBack();  // the browser's Back: the list as it was, the search kept
+  await expect(dialog.getByPlaceholder('Search templates')).toHaveValue('hires');
+  await expect(about).toHaveCount(0);
+  await expect(dialog.getByText('A large, detailed SDXL image in one run.')).toBeVisible();  // the card's line now
+  await dialog.getByText('SDXL: generate, hires pass, upscale').click();
+  await dialog.getByRole('button', { name: 'Open', exact: true }).click();
+  const missing = page.getByRole('dialog').filter({ has: page.getByText('Missing models', { exact: true }) });  // what the page said is missing, offered at once
+  await expect(missing.getByText('sd_xl_base_1.0.safetensors')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(nodes(page).filter({ hasText: 'Upscale Image By' }).first()).toBeVisible();
+  await expect(page.getByText('Hires pass', { exact: true })).toBeVisible();  // the stage's group on the canvas
 });
 
 test('each workflow opens in its own tab; closing one with changes asks', async ({ page }) => {
