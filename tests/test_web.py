@@ -1304,6 +1304,24 @@ def test_access_an_optional_password(monkeypatch):
         access.forget()
 
 
+def test_on_docker_desktop_this_machine_is_its_ports_forwarder_while_the_page_is_its_alone(monkeypatch):
+    """Docker Desktop hides who sent a request: every one comes through its port's forwarder (compose.desktop.yml),
+    from a private address. On this machine only, that port is this computer's alone: the forwarder is this machine,
+    and a tunnel there names its visitor. With other devices let in, it is a device like any (never root's own)."""
+    from app import access
+    door = "172.18.0.3"
+    monkeypatch.setattr(access, "level", lambda: "local")
+    assert not access.on_this_machine(door)  # Linux: a private address is another device
+    monkeypatch.setenv("SHELF_DESKTOP", "1")
+    assert access.on_this_machine(door) and access.on_this_machine("127.0.0.1")
+    assert access.client_ip({"x-real-ip": door, "x-forwarded-for": "8.8.4.4"}, "127.0.0.1") == "8.8.4.4"  # a tunnel on this computer
+    assert not access.reachable("8.8.4.4")
+    for lv in ("lan", "everywhere"):
+        monkeypatch.setattr(access, "level", lambda lv=lv: lv)
+        assert not access.on_this_machine(door) and access.reachable(door)
+        assert access.client_ip({"x-real-ip": door, "x-forwarded-for": "127.0.0.1"}, "127.0.0.1") == door  # a device's own claim
+
+
 def test_reach_through_a_tunnel(monkeypatch):
     """ngrok brings outside visitors in as this machine: the address it names decides, and only "everywhere" lets
     a public one in. Its tunnel to the page's port is the page's address from outside."""

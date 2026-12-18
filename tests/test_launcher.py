@@ -691,3 +691,60 @@ def test_the_services_key_is_made_once_and_env_is_its_owners_only(project):
     said = subprocess.run(["sh", "shelf", "comfyui"], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)},
                           capture_output=True, text=True, timeout=60).stdout
     assert f"http://127.0.0.1:8288/?shelf_token={key}" in said
+
+
+def test_docker_desktop_shares_a_network_of_its_own_and_has_a_helper(project, tmp_path):
+    """Docker Desktop (macOS, Windows): no network_mode host there. The containers share one network of their own
+    (compose.desktop.yml, added to COMPOSE_FILE) and every engine joins it; the computer's address is written for the
+    builder, whose ./shelf runs through the helper on the computer (agent/agent.py)."""
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True)
+    (Path(path.split(":")[0]) / "docker").write_text('#!/bin/sh\n[ "$1" = info ] && echo "Docker Desktop"\nexit 0\n')
+    with (p / ".env").open("a") as f:
+        f.write("ENGINES=2\n")
+    _, env, made = run(project)
+    assert env["DESKTOP"] == "1" and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml:compose.desktop.yml"
+    assert env["LAN_ADDRESS"]
+    assert 'network_mode: "service:net"' in made.split("  engine-2:\n")[1].split("\n  api:")[0]
+    (Path(path.split(":")[0]) / "docker").write_text('#!/bin/sh\nexit 0\n')
+    _, env, made = run(project)  # Linux again: as ever
+    assert env["DESKTOP"] == "0" and env["COMPOSE_FILE"] == "docker-compose.yml:compose.hardware.yml" and "network_mode" not in made
+
+
+def test_the_helper_runs_only_the_builders_shelf_commands_for_it(tmp_path, monkeypatch):
+    """agent/agent.py: ./shelf's output streamed back and how it ended; refused without the key, from a page, to
+    another name, or for a command the builder never runs. builder/to_host.py is its client."""
+    import importlib.util
+    import threading
+    root = tmp_path / "shelf"
+    (root / "agent").mkdir(parents=True)
+    shutil.copy(ROOT / "agent/agent.py", root / "agent/agent.py")
+    (root / "shelf").write_text('#!/bin/sh\necho "shelf $*"\necho "SETTING=$SETTING"\n[ "$1" = cards ] && exit 3\nexit 0\n')
+    (root / ".env").write_text("SHELF_TOKEN=k3y\nAGENT_PORT=0\n")
+    spec = importlib.util.spec_from_file_location("agent", root / "agent/agent.py")
+    agent = importlib.util.module_from_spec(spec); spec.loader.exec_module(agent)
+    server = agent.ThreadingHTTPServer(("127.0.0.1", 0), agent.Handler)
+    port = server.server_address[1]
+    agent.HOSTS = {f"127.0.0.1:{port}", f"host.docker.internal:{port}"}
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    spec = importlib.util.spec_from_file_location("to_host", ROOT / "builder/to_host.py")
+    to_host = importlib.util.module_from_spec(spec); spec.loader.exec_module(to_host)
+    monkeypatch.setenv("AGENT_URL", f"http://127.0.0.1:{port}")
+    monkeypatch.setenv("SHELF_TOKEN", "k3y")
+    import contextlib, io
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert to_host.main(["SETTING=on", "--", "remote", "on"]) == 0
+        assert to_host.main(["--", "cards", "--list"]) == 3
+    assert "shelf remote on" in out.getvalue() and "SETTING=on" in out.getvalue() and "shelf cards --list" in out.getvalue()
+    assert to_host.main(["--", "password"]) == 1  # not the builder's
+    monkeypatch.setenv("SHELF_TOKEN", "wrong")
+    assert to_host.main(["--", "remote", "on"]) == 1
+    import urllib.error, urllib.request
+    for headers in ({"x-shelf-token": "k3y", "origin": "https://evil.example"}, {"x-shelf-token": "k3y", "host": f"evil.example:{port}"}):
+        try:
+            urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{port}/shelf", data=b'{"args": ["remote", "on"]}', headers=headers))
+            raise AssertionError("not refused")
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
+    server.shutdown()

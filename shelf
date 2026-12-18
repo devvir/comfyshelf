@@ -90,8 +90,16 @@ setup() {  # .env the first time (nothing to answer), the folders (an older inst
   case $HOST_OS in macos) sock=/var/run/docker.sock ;; esac
   setenv DOCKER_SOCK "$sock"
   case $HOST_OS in macos) setenv DOCKER_GID 0 ;; *) setenv DOCKER_GID "$(gid "$sock" || echo 0)" ;; esac
+  # Docker Desktop (macOS, Windows): its containers share a network of their own (compose.desktop.yml), and
+  # ./shelf's own work for the builder is done by the helper on the computer (agent/agent.py)
+  if docker info --format '{{.OperatingSystem}}' 2>/dev/null | grep -q 'Docker Desktop'; then setenv DESKTOP 1; else setenv DESKTOP 0; fi
+  if desktop; then setenv LAN_ADDRESS "$(lan)"; fi
   hardware
+  setenv COMPOSE_FILE "docker-compose.yml:compose.hardware.yml$(desktop && echo ':compose.desktop.yml' || true)"
 }
+
+desktop() { [ "$(port DESKTOP)" = 1 ]; }
+desk_net() { if desktop; then echo '    network_mode: "service:net"'; fi; }   # an engine more, in the shared network
 
 put() {  # FROM TO: FROM moved to TO (TO missing or empty); else left, said
   [ -e "$1" ] || return 0
@@ -250,7 +258,7 @@ describe() {  # what a hardware choice means, in a few words
 
 
 seen_now() {  # what the choice of hardware rests on: looked at again when any of it changes
-  printf '%s' "engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' 2>/dev/null < .shelf/engine/cards || true) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
+  printf '%s' "desktop=$(port DESKTOP) engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' 2>/dev/null < .shelf/engine/cards || true) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
 }
 
 # The base image as this version of ComfyShelf names it, written again on every run: a base updated in the code
@@ -292,7 +300,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
         if [ "$i" -gt 1 ]; then
           echo "  engine-$i:"
           echo "    extends: { file: docker-compose.yml, service: engine }"
-          echo "    container_name: comfyshelf-engine-$i"
+          echo "    container_name: comfyshelf-engine-$i"; desk_net
           echo "    environment: { PORT: \"$p\" }"
         fi
         card_devices "$hw" "$card" "$render" "$idx"
@@ -305,7 +313,7 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
         all_port=$(engine_ports "$((n + 1))" | cut -d, -f"$((n + 1))")
         echo "  engine-all:"
         echo "    extends: { file: docker-compose.yml, service: engine }"
-        echo "    container_name: comfyshelf-engine-all"
+        echo "    container_name: comfyshelf-engine-all"; desk_net
         echo "    profiles: [speed]"
         echo "    environment: { PORT: \"$all_port\" }"
         cards_devices "$hw" "$cards"
@@ -318,7 +326,6 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
   mv compose.hardware.yml.new compose.hardware.yml
   setenv ENGINE_BASE "$base"; setenv TORCH "$torch"; setenv HW_ARGS "$args"
   setenv HW_USED "$hw"; setenv HW_SEEN "$(seen_now)"   # after a build was chosen (NVIDIA): what was seen includes it
-  setenv COMPOSE_FILE docker-compose.yml:compose.hardware.yml
   setenv COMFY_ARGS "$(port COMFY_ARGS | sed -e 's/--cpu//g' -e 's/  */ /g' -e 's/^ //;s/ $//')"   # the hardware's own come with it
   say "The engine will use $(describe "$hw")$( [ "$hw" = cpu ] || echo ' (the first build downloads a few GB)')."
 }
@@ -376,7 +383,7 @@ more_engines() {  # N: the services of the engines after the first (engine-2, en
     if [ "$i" -gt 1 ]; then
       echo "  engine-$i:"
       echo "    extends: { file: docker-compose.yml, service: engine }"
-      echo "    container_name: comfyshelf-engine-$i"
+      echo "    container_name: comfyshelf-engine-$i"; desk_net
       echo "    environment: { PORT: \"$p\" }"
     fi
     i=$((i + 1))
@@ -398,18 +405,36 @@ port() { sed -n "s/^$1=//p" .env; }
 
 lan() {  # this machine's address on its network (its name when it has none): other devices seldom know it by name
   a=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
-  [ -n "$a" ] || a=$(ipconfig getifaddr "$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')" 2>/dev/null)   # macOS
-  echo "${a:-$(hostname)}"
+  [ -n "$a" ] || a=$(ipconfig getifaddr "$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')" 2>/dev/null) || true   # macOS
+  echo "${a:-$(hostname 2>/dev/null || uname -n)}"
 }
+
+agent_up() {  # Docker Desktop: the helper that runs ./shelf on this computer for the builder (agent/agent.py)
+  python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null ||
+    die "On Docker Desktop, ComfyShelf needs Python 3.9 or later on this computer, for its helper. On macOS: xcode-select --install. Then run ./shelf again."
+  pid=$(cat .shelf/agent.pid 2>/dev/null || true)
+  if [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -q 'agent/agent.py'; then return 0; fi
+  nohup python3 agent/agent.py >> .shelf/agent.log 2>&1 &
+  echo $! > .shelf/agent.pid
+}
+
+agent_down() {
+  pid=$(cat .shelf/agent.pid 2>/dev/null || true)
+  if [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -q 'agent/agent.py'; then kill "$pid" 2>/dev/null || true; fi
+  rm -f .shelf/agent.pid
+}
+
+stop_all() { dc stop; if desktop; then agent_down; fi; }
 
 up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, which stops it
   setup
+  if desktop; then agent_up; fi
   setenv SHELF_DEV "${DEV:-0}"   # ./shelf dev: the code mounted live (compose.dev.yml, added by dc); ./shelf: the built images
   dc up -d --build --remove-orphans
   built
   address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && lan || echo localhost):$(port PORT)"
   if [ "$1" = -d ]; then say "ComfyShelf: $address (./shelf stop stops it)"; return; fi
-  trap 'say; say "Stopping ComfyShelf..."; dc stop > /dev/null 2>&1; say "Stopped."; exit 0' INT TERM HUP
+  trap 'say; say "Stopping ComfyShelf..."; stop_all > /dev/null 2>&1; say "Stopped."; exit 0' INT TERM HUP
   say "" "ComfyShelf${DEV:+ (development: the code in app/ and web/ runs as it is edited)}: $address" "Ctrl+C stops it." ""
   follow
 }
@@ -703,7 +728,7 @@ case "$cmd" in
   dev) DEV=1 up "$@" ;;
   update) git pull --ff-only && exec ./shelf up "$@" ;;   # the launcher just fetched does the work, not this one
   remote) case $1 in on) setenv WEB_HOST 0.0.0.0 ;; off) setenv WEB_HOST 127.0.0.1 ;; *) die "./shelf remote on|off" ;; esac
-          dc up -d --no-deps web && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")."
+          dc up -d --no-deps "$(desktop && echo door || echo web)" && say "The page answers $( [ "$1" = on ] && echo "other devices too: http://$(lan):$(port PORT)" || echo "this machine only")."
           # other devices reach it now: said plainly when anyone among them would be root
           if [ "$1" = on ] && [ "$(dc exec -T api python -m app protected 2>/dev/null | tail -1)" = open ]; then
             say "Root has no password yet. Other devices can open the page, but can only sign in once root has a password. Run ./shelf password set."
@@ -721,7 +746,7 @@ case "$cmd" in
     esac ;;
   comfyui) setup; say "ComfyUI's own page, on this machine: http://127.0.0.1:$(port ENGINE_PORT)/?shelf_token=$(port SHELF_TOKEN)"
            say "The link holds the engine's key. Do not share it." ;;
-  stop|down) dc down ;;
+  stop|down) dc down; if desktop; then agent_down; fi ;;
   restart) dc down && up ;;
   status) dc ps ;;
   logs) dc logs -f --tail 200 "$@" ;;

@@ -98,11 +98,24 @@ def _loopback(ip: str | None) -> bool:
         return False
 
 
+def _door(ip: str | None) -> bool:
+    """Docker Desktop (macOS, Windows; SHELF_DESKTOP, compose.desktop.yml): every request comes in through its port's
+    forwarder, from a private address, whoever sent it. With the page on this machine only (local), that port is
+    open on this computer alone, so what comes through it is from this computer. With other devices let in, it cannot
+    be told from theirs: such a request is a device on the network, never this machine."""
+    if os.environ.get("SHELF_DESKTOP") != "1" or level() != "local":
+        return False
+    try:
+        return ipaddress.ip_address((ip or "").split("%")[0]).is_private
+    except ValueError:
+        return False
+
+
 def on_this_machine(ip: str | None) -> bool:
     """A request made on the machine ComfyShelf runs on: a loopback address, or a peer with no address at all (a
-    socket, a test)."""
+    socket, a test); on Docker Desktop, its port's forwarder while that port is this computer's only (_door)."""
     try:
-        return ipaddress.ip_address((ip or "").split("%")[0]).is_loopback
+        return ipaddress.ip_address((ip or "").split("%")[0]).is_loopback or _door(ip)
     except ValueError:
         return True
 
@@ -114,7 +127,7 @@ def client_ip(headers, peer: str | None) -> str:
     from anywhere else, X-Forwarded-For is whatever the visitor wrote."""
     seen = headers.get("x-real-ip") or peer or "127.0.0.1"
     forwarded = [a.strip() for a in (headers.get("x-forwarded-for") or "").split(",") if a.strip()]
-    return forwarded[-1] if forwarded and _loopback(seen) else seen
+    return forwarded[-1] if forwarded and (_loopback(seen) or _door(seen)) else seen
 
 
 TAILNET = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))  # Tailscale's addresses

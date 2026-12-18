@@ -97,6 +97,8 @@ SHELL = 'h=$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6); export HOME="$
 
 
 def on_host(*args: str, env: dict[str, str] | None = None) -> list[str]:
+    if os.environ.get("AGENT_URL"):  # Docker Desktop: its "host" is its own virtual machine; ./shelf runs through the helper on the computer
+        return ["python3", "/opt/to_host.py", *(f"{k}={v}" for k, v in (env or {}).items()), "--", *args]
     e = [x for k, v in (env or {}).items() for x in ("-e", f"{k}={v}")]
     user = f"{os.environ.get('PUID', '1000')}:{os.environ.get('PGID', '1000')}"
     return ["docker", "run", "--rm", "-v", "/:/host", *e, "--entrypoint", "chroot", os.environ.get("BUILDER_IMAGE", "comfyshelf-builder:latest"),
@@ -125,7 +127,10 @@ def env_value(key: str) -> str:
 
 def lan_address() -> str:
     """This machine's address on its network: the one its traffic leaves from (nothing is sent to find it).
-    Its name only when there is no network: other devices seldom know a machine by name."""
+    Its name only when there is no network: other devices seldom know a machine by name. Docker Desktop: the
+    computer's, as ./shelf found it there (this container's network is Docker's own)."""
+    if os.environ.get("LAN_ADDRESS"):
+        return os.environ["LAN_ADDRESS"]
     import socket
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:

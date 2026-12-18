@@ -1,0 +1,51 @@
+# Docker Desktop (macOS, Windows): its containers cannot share the computer's own network (network_mode: host),
+# so ComfyShelf's containers share one network of their own instead, held by `net`. Inside it they reach each other
+# on 127.0.0.1 as on Linux: nothing in their settings changes. `door` opens the page's port on the computer, where
+# WEB_HOST says (this machine only, or every device too); it is recreated alone when that changes.
+# Docker Desktop hides which device a request comes from: the app is told so (SHELF_DESKTOP), and trusts the port's
+# binding for "this machine only" (app/access.py). ./shelf adds this file to COMPOSE_FILE on Docker Desktop.
+services:
+  net:
+    image: busybox:1.37.0
+    container_name: comfyshelf-net
+    command: ["sleep", "2147483647"]
+    networks: [shelf]
+    restart: unless-stopped
+
+  door:
+    image: alpine/socat:1.8.0.3
+    container_name: comfyshelf-door
+    command: ["TCP-LISTEN:${PORT:-8865},fork,reuseaddr", "TCP:comfyshelf-net:${PORT:-8865}"]
+    ports: ["${WEB_HOST:-127.0.0.1}:${PORT:-8865}:${PORT:-8865}"]
+    networks: [shelf]
+    depends_on: [net]
+    restart: unless-stopped
+
+  engine:
+    network_mode: "service:net"
+    depends_on: [net]
+  api:
+    network_mode: "service:net"
+    depends_on: [net, engine]
+    environment:
+      SHELF_DESKTOP: "1"
+  builder:
+    network_mode: "service:net"
+    depends_on: [net]
+    environment:
+      AGENT_URL: http://host.docker.internal:${AGENT_PORT:-8867}   # ./shelf on the computer itself (agent/agent.py)
+      LAN_ADDRESS: ${LAN_ADDRESS:-}                                # the computer's own, as ./shelf found it
+  web:
+    network_mode: "service:net"
+    depends_on: [net, api]
+    environment:
+      HOST: 0.0.0.0   # inside the shared network: `door` reaches it there; the computer's port is door's
+  hadm:
+    network_mode: "service:net"
+    depends_on: [net]
+  tailscale:
+    network_mode: "service:net"
+    depends_on: [net]
+
+networks:
+  shelf: {}
