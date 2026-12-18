@@ -6499,6 +6499,11 @@ export interface components {
              */
             questions?: components["schemas"]["ShelfImportQuestion"][];
             /**
+             * Room
+             * @default []
+             */
+            room?: string[];
+            /**
              * Spaces
              * @default []
              */

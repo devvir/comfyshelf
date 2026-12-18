@@ -27,7 +27,7 @@ log = logging.getLogger("comfyshelf.import")
 
 CHECKING, READY, FETCHING, APPLYING, DONE, FAILED = "checking", "ready", "fetching", "applying", "done", "failed"
 RUNNING = (CHECKING, FETCHING, APPLYING)
-PUBLIC = ("stage", "address", "error", "failed", "started", "kinds", "choices", "questions", "users", "spaces", "progress", "step", "applied", "into")
+PUBLIC = ("stage", "address", "error", "failed", "started", "kinds", "choices", "questions", "users", "spaces", "progress", "step", "applied", "into", "room")
 _lock = threading.Lock()
 _stop = threading.Event()  # Stop pressed: the running stage ends at its next step
 
@@ -120,7 +120,8 @@ def check(address: str, password: str) -> dict:
     r = Remote(address)
 
     def work():
-        r.sign_in(password)
+        if password:
+            r.sign_in(password)
         summary = r.summary()
         if summary["version"] > export.version():
             raise Unreachable("The other ComfyShelf is newer than this one. Update this one first.")
@@ -132,8 +133,9 @@ def check(address: str, password: str) -> dict:
             p = plan(summary, src, manifests)
         finally:
             src.close()
-        update(stage=READY, cookie=r.cookie, users=summary["users"], spaces=summary["spaces"],
-               packs=summary.get("packs", []), **p)
+        s = update(stage=READY, cookie=r.cookie, users=summary["users"], spaces=summary["spaces"],
+                   packs=summary.get("packs", []), **p)
+        update(room=_fetch.room_needed(_fetch.wanted(s), staging))
 
     return _run(CHECKING, work, address=r.address)
 
@@ -155,7 +157,8 @@ def choose(choices: dict[str, bool], answers: dict[str, str], into: int | None =
             qs.append({**q, "answer": a})
         if into is not None and not db.connect().execute("SELECT 1 FROM profiles WHERE id = ?", (into,)).fetchone():
             raise ValueError("The space chosen for the images does not exist.")
-        return save({**s, "choices": picked, "questions": qs, "into": into if into is not None else s.get("into")})
+        s = {**s, "choices": picked, "questions": qs, "into": into if into is not None else s.get("into")}
+        return save({**s, "room": _fetch.room_needed(_fetch.wanted(s), staging)})
 
 
 def start() -> dict:

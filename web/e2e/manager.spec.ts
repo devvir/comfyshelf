@@ -37,6 +37,23 @@ test('models: the list', async ({ page }) => {
   await expect(page.getByText('upscale_models')).toBeVisible();
 });
 
+test('import: another ComfyShelf checked, what it would bring counted per kind, then imported', async ({ page, baseURL, request }) => {
+  await request.post('/api/users', { data: { name: 'Ana' } });
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Import').click();
+  await page.getByLabel('ComfyShelf address').fill(baseURL!);  // itself: everything it has is here already
+  await page.getByRole('button', { name: 'Check' }).nth(1).click();
+  await expect(page.getByRole('row').filter({ hasText: 'Images and videos' })).toContainText('all here');
+  await expect(page.getByRole('checkbox', { name: 'Images and videos' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Images in the trash' })).not.toBeChecked();
+  await expect(page.getByRole('row').filter({ hasText: 'Users and their spaces' })).toContainText('1, 0 new');
+  await page.getByRole('checkbox', { name: 'Users and their spaces' }).click();  // without users: one space for every image
+  await expect(page.getByRole('combobox', { name: 'Images go into' })).toHaveValue('root');
+  await page.getByRole('button', { name: 'Import', exact: true }).last().click();  // the first: the Sections entry
+  await expect(page.getByText('Everything was here already.')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Images and videos' })).toBeHidden();
+});
+
 test('import: a ComfyUI checked, then brought in', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Import').click();
   const folder = page.getByLabel('ComfyUI folder');

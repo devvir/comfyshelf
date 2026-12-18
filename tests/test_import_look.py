@@ -301,3 +301,9 @@ def test_importing_fetches_then_merges_and_leaves_nothing_behind(other, monkeypa
 def test_nothing_can_be_imported_before_a_check(other):
     _, client = other
     assert client.post("/api/import/start").status_code == 400
+
+
+def test_without_a_password_a_root_password_there_is_asked_for(stub):
+    _Stub.answers = {"/api/export/summary": (401, b"{}", {})}
+    with pytest.raises(Unreachable, match="has a root password"):
+        Remote(stub).summary()

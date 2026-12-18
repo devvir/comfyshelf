@@ -10711,6 +10711,14 @@
       "title": "Questions",
       "type": "array"
      },
+     "room": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Room",
+      "type": "array"
+     },
      "spaces": {
       "default": [],
       "items": {

@@ -59,7 +59,10 @@ class Remote:
             return json.load(r)
 
     def summary(self) -> dict:
-        return self.json("/api/export/summary")
+        """What it holds; the first request after signing in (none without a password: a ComfyShelf whose root has
+        none answers as root)."""
+        with self._open("/api/export/summary", unauthorized="The other ComfyShelf has a root password. Enter it to check.") as r:
+            return json.load(r)
 
     def files(self, kind: str) -> list[dict]:
         return self.json("/api/export/files", kind=kind)["files"]

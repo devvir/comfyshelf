@@ -61,8 +61,8 @@ def room_needed(todo: dict[str, list[dict]], staging) -> list[str]:
     need: dict[Path, int] = {}
     for name, fs in todo.items():
         where = staging(name)
-        where.mkdir(parents=True, exist_ok=True)
         need[where] = need.get(where, 0) + sum(f["size"] for f in fs if not (where / f["path"]).exists())
+    need = {_existing(w): n for w, n in need.items()}
     by_disk: dict[int, tuple[Path, int]] = {}
     for where, n in need.items():
         dev = where.stat().st_dev
@@ -74,6 +74,13 @@ def room_needed(todo: dict[str, list[dict]], staging) -> list[str]:
         if n > free:
             out.append(f"The disk of {where} has {free / 1e9:.1f} GB free. The files to import there need {n / 1e9:.1f} GB.")
     return out
+
+
+def _existing(p: Path) -> Path:
+    """The folder itself, or the nearest one above it that exists (where it will be made)."""
+    while not p.exists() and p.parent != p:
+        p = p.parent
+    return p
 
 
 def run(remote: Remote, todo: dict[str, list[dict]], staging, stop: threading.Event, report) -> dict:

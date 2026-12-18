@@ -8,3 +8,4 @@
 .state { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .typesCell { color: var(--cs-muted); font-size: 12px; }
 .installing { display: flex; align-items: center; gap: 8px; color: var(--cs-muted); font-size: 13px; margin-right: auto; }
+.importKinds { max-width: 680px; }  /* Tools > Import, another ComfyShelf: each kind beside what it would bring */

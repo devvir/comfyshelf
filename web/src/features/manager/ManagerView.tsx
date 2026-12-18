@@ -12,6 +12,7 @@ import { Button, Code, Dialog, Dropdown, Hint, KeyValues, Link, Notice, Progress
 import { Cards } from './Cards';
 import { ModelSearch } from './ModelSearch';
 import { QueueImport } from './QueueImport';
+import { ShelfImport } from './ShelfImport';
 import { ImportRows } from './ImportRows';
 import { BuildLog, task } from './BuildLog';
 import { addPack, addPackByUrl, apply, bringIn, download, engineDo, freeMemory, removePack, setRelease, short, updatePack } from './actions';
@@ -203,4 +204,4 @@ export function EngineView({ children }: { children: React.ReactNode }) {
 export const PacksView = () => <EngineView><Packs /></EngineView>;
 export const DownloadsView = () => <EngineView><Models /></EngineView>;
 export const ComfyUIView = () => <EngineView><ComfyUI /></EngineView>;
-export const ImportView = () => <EngineView><Import /><QueueImport /></EngineView>;
+export const ImportView = () => <EngineView><Import /><ShelfImport /><QueueImport /></EngineView>;

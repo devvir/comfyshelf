@@ -46,6 +46,7 @@ class ShelfImportState(Out):
     step: str | None = None  # applying: the kind being merged now
     applied: dict[str, int] | None = None  # done: how many of each kind were added
     into: int | None = None  # without users: the space every image goes into
+    room: list[str] = []  # where the disk has too little room for what is ticked: a sentence each
 
 
 class ShelfImportCheck(BaseModel):
