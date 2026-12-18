@@ -6,6 +6,8 @@
   undo BATCH       put back the files of one move batch (batch ids are in the move log)
   reparse          re-read metadata from the graphs stored in the database (after parser updates)
   password --clear remove the page's password (forgotten): the page asks for a new one
+  import ADDRESS   add another ComfyShelf to this one, by its page address (./shelf import ADDRESS): asks this
+                   install's running page to do it, and asks the questions here
   canvas-check     turn each image's saved canvas into a job as ComfyShelf's canvas does, and compare with the
                    job ComfyUI's page made from it (saved in the image too): how faithful the canvas is
 """
@@ -32,6 +34,10 @@ def main(argv=None):
     pw.add_argument("--clear", action="store_true")
     pw.add_argument("--set", action="store_true", help="root's new password, read from the input")
     sub.add_parser("protected", help="says whether root has a password: protected, or open")
+    im = sub.add_parser("import", help="add another ComfyShelf to this one, by its page address")
+    im.add_argument("address")
+    im.add_argument("--only", help="only these kinds, comma separated (images,details,users,models...)")
+    im.add_argument("--also", help="these kinds too, such as queue,trash")
     k = sub.add_parser("canvas-check")
     k.add_argument("--limit", type=int, default=0, help="only the newest N images")
     a = ap.parse_args(argv)
@@ -46,6 +52,9 @@ def main(argv=None):
         reload = os.environ.get("RELOAD") == "1"
         uvicorn.run("app.web:app", host=s.host, port=s.port, log_level="info",
                     reload=reload, reload_dirs=[str(Path(__file__).parent)] if reload else None)
+    elif cmd == "import":
+        from .importing import cli
+        raise SystemExit(cli.run(s.port, a.address, a.only, a.also))
     elif cmd == "scan":
         from .scanner import scan
         scan(s.scan_dirs, prefs.now().library.scan.skip)

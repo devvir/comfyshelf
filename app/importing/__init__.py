@@ -115,9 +115,15 @@ def _run(stage: str, work, back: str = FAILED, **start) -> dict:
 
 
 def check(address: str, password: str) -> dict:
-    """Stage 1, started: signs in there, brings its database and file lists, and works out what an import would bring."""
-    forget()
+    """Stage 1, started: signs in there, brings its database and file lists, and works out what an import would bring.
+    Files fetched earlier from the same address are kept: a fetch uses each one that is whole."""
     r = Remote(address)
+    s = state()
+    if s and s.get("address") == r.address and s.get("stage") not in RUNNING:
+        for p in (folder() / "theirs.sqlite", folder() / "manifests.json", folder() / "state.json"):
+            p.unlink(missing_ok=True)
+    else:
+        forget()
 
     def work():
         if password:

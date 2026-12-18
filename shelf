@@ -21,8 +21,8 @@
 #   ./shelf import [COMFYUI_FOLDER] (or Tools > Import)    import a ComfyUI install (found, or this one): its models and images (linked
 #                           when on the same disk, else copied), workflows, inputs, and
 #                           node packs (added to the engine's list: the Manager's Apply builds them in)
-#   ./shelf import [HOST:]SHELF_FOLDER    move another ComfyShelf here, over SSH from another machine: its database
-#                           (users, settings, labels, queue), images, models, workflows and node packs replace this one's
+#   ./shelf import ADDRESS    add another ComfyShelf to this one, by its page address (http://laptop:8865): its images,
+#                           users, details, models, workflows and more; --only and --also choose the kinds (or Tools > Import)
 #   ./shelf data [FOLDER]    where your data is (images, uploads, workflows, the database); with FOLDER, your data
 #                           is moved there (another disk, or a folder with its own lock); ./shelf data . brings it back
 #   ./shelf cards [all | N...]    a machine with several GPUs: which cards have an engine (no argument: the list)
@@ -781,112 +781,26 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
 }
 
 
-# ---------------------------------------------------------------- another ComfyShelf: everything it has, moved here
-# ./shelf import FOLDER or HOST:FOLDER (over SSH). Its database (users, spaces, settings, labels, the queue), images,
-# models, workflows, inputs, node packs and thumbnails replace this install's. This machine keeps its own .env
-# (ports, hardware), except where the page answers, which follows the access settings the database brings.
-# Its data (DATA) is where its .env says (DATA_FOLDER), else in its folder; the rest is in its folder.
+# ---------------------------------------------------------------- another ComfyShelf: added to this one
+# ./shelf import ADDRESS: the other install's page address (http://laptop:8865). ComfyShelf running here does the
+# import (Tools > Import does the same): it reads the other install through its page, as root there, and adds what
+# it has to this one. The questions are asked here.
 DATA_OF='d=$(sed -n "s/^DATA_FOLDER=//p" "$1/.env" 2> /dev/null | tail -1); echo "${d:-$1}"'
 is_shelf() { [ -f "$1/shelf" ] && [ -f "$(sh -c "$DATA_OF" sh "$1")/.shelf/app/comfyshelf.sqlite" ]; }
+is_address() { case $1 in http://*|https://*) return 0 ;; */*) return 1 ;; *:[0-9]*) return 0 ;; *) return 1 ;; esac; }
 
-SSH_OPTS="-o ControlMaster=auto -o ControlPath=${TMPDIR:-/tmp}/shelf-ssh-%r@%h:%p -o ControlPersist=120"
-q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }   # quoted for a remote shell
-on_src() {  # SCRIPT [ARGS...]: a shell script run where the other ComfyShelf is (over SSH on another machine)
-  s=$1; shift
-  if [ -z "$host" ]; then printf '%s\n' "$s" | sh -s -- "$@"; return; fi
-  a=""; for x in "$@"; do a="$a $(q "$x")"; done
-  printf '%s\n' "$s" | ssh $SSH_OPTS "$host" "sh -s --$a"
-}
-
-# the database, read while it may be in use (SQLite's backup: a consistent copy), into a temporary folder there;
-# prints the folder and the database's version (its migrations)
-SNAPSHOT='db=$1/.shelf/app/comfyshelf.sqlite; t=$(mktemp -d) || exit 1
-py="import sqlite3, sys
-s, d = sqlite3.connect(sys.argv[1]), sqlite3.connect(sys.argv[2])
-s.backup(d)
-print(d.execute(\"PRAGMA user_version\").fetchone()[0])"
-if command -v python3 > /dev/null; then v=$(python3 -c "$py" "$db" "$t/db") || exit 1
-elif [ "$(docker inspect -f "{{.State.Running}}" comfyshelf-api 2> /dev/null)" = true ]; then
-  v=$(docker exec comfyshelf-api python -c "$py" /data/comfyshelf.sqlite /tmp/shelf-export.sqlite) &&
-    docker cp comfyshelf-api:/tmp/shelf-export.sqlite "$t/db" > /dev/null && docker exec comfyshelf-api rm -f /tmp/shelf-export.sqlite || exit 1
-else echo "nopython"; exit 0; fi
-echo "$t $v"'
-# a folder of it as a tar stream (an empty one when it has none); the rest of the arguments go to tar
-SEND='cd "$1" || exit 1; p=$2; shift 2
-if [ -e "$p" ]; then exec tar -cf - "$@" "$p"; else exec tar -cf - -T /dev/null; fi'
-
-migrations() { ls app/migrations/[0-9][0-9][0-9][0-9]_*.py 2>/dev/null | wc -l | tr -d ' '; }
-
-get() {  # FROM TO FOLDER [tar options for here]: FOLDER of the other ComfyShelf (in its folder FROM) into TO here,
-         # its files over these
-  from=$1 to=$2 p=$3; shift 3
-  case $p in .shelf/app) x="--exclude=comfyshelf.sqlite* --exclude=.shelf/app/models" ;; .shelf/engine) x="--exclude=.shelf/engine/built" ;; *) x="" ;; esac
-  mkdir -p "$to"
-  on_src "$SEND" "$from" "$p" $x | (cd "$to" && tar -xf - "$@")
-}
-
-get_big() {  # NAME FROM TO FOLDER: models or images; linked when on this disk, else copied (rsync over SSH when both have it)
-  if [ -z "$host" ]; then bring_big "$1" "$2/$4" "$3/$4"; return; fi
-  need=$(on_src 'du -sk "$1" 2> /dev/null | cut -f1' "$2/$4"); free=$(free_k "$3")
-  [ -n "$need" ] || return 0
-  [ -z "$free" ] || [ "$need" -lt "$free" ] || die "The $1 need $((need / 1048576)) GB and this disk has $((free / 1048576)) GB free. Free some space, then run ./shelf import again."
-  say "Copying the $1 ($((need / 1048576)) GB). Files already here are skipped."
-  mkdir -p "$3/$4"
-  if command -v rsync > /dev/null && on_src 'command -v rsync' > /dev/null; then
-    progress=$(rsync --help 2>&1 | grep -q -- '--info=' && echo --info=progress2 || true)   # macOS's rsync has no --info
-    rsync -aH --partial --ignore-existing $progress -e "ssh $SSH_OPTS" "$host:$2/$4/" "$3/$4/"
-  else get "$2" "$3" "$4" "$([ "$HOST_OS" = macos ] && echo -k || echo --skip-old-files)"; fi   # macOS's tar: -k keeps files here
-}
-
-import_shelf() {  # FOLDER or HOST:FOLDER
-  case $1 in *:*) host=${1%%:*}; dir=${1#*:} ;; *) host=""; dir=$1 ;; esac
-  from=${host:+$host:}$dir
-  [ -n "$host" ] || [ "$(realpath "$dir")" != "$(pwd -P)" ] || die "$dir is this ComfyShelf. Run ./shelf import on the machine that gets the copy."
-  sdata=$(on_src "$DATA_OF" "$dir")
-  on_src '[ -f "$1/shelf" ] && [ -f "$2/.shelf/app/comfyshelf.sqlite" ]' "$dir" "$sdata" ||
-    die "No ComfyShelf was found in $from. A ComfyShelf from before December 2026 needs ./shelf update there first. If its data folder is locked or not connected, unlock or connect it first."
-  setup
-  D=$(data)
-  # images here already: asked first, unless they come from an import that was interrupted (its database is still here)
-  if [ ! -f "$D/.shelf/app/comfyshelf.sqlite.import" ] && find "$D/output" -type f ! -path '*/.staging/*' 2>/dev/null | head -1 | grep -q .; then
-    a=$(ask "This ComfyShelf has images already. Importing replaces its database, so its collections, tags, users and queue are lost, and its images are added again as new ones. Import anyway? [y/N]" n)
-    case $a in y|Y|yes) ;; *) die "Nothing was imported." ;; esac
-  fi
-  say "Importing ComfyShelf from $from. Nothing there is changed."
-  snap=$(on_src "$SNAPSHOT" "$sdata") || die "The database in $from could not be read."
-  [ "$snap" != nopython ] || die "Reading the database in $from needs Python 3 there, or ComfyShelf running there. Install python3 or start that ComfyShelf, then run ./shelf import again."
-  t=${snap% *}; v=${snap#* }; n=$(migrations)
-  if [ -n "$n" ] && [ "$n" -gt 0 ] && [ "$v" -gt "$n" ]; then
-    on_src 'rm -rf "$1"' "$t"; die "The ComfyShelf in $from is newer than this one. Run ./shelf update here first."
-  fi
-  on_src 'cat "$1/db"' "$t" > "$D/.shelf/app/comfyshelf.sqlite.import" || die "The database in $from could not be copied."
-  on_src 'rm -rf "$1"' "$t"
+import_shelf() {  # ADDRESS [--only KINDS] [--also KINDS]
   running=$(docker inspect -f '{{.State.Running}}' comfyshelf-api 2>/dev/null || true)
-  if [ "$running" = true ]; then say "Stopping this ComfyShelf while its database is replaced."; dc stop > /dev/null; fi
-  get_big models "$dir" . models
-  get_big images "$sdata" "$D" output
-  for f in input user .shelf/app; do get "$sdata" "$D" "$f"; done                  # its data, into this one's data
-  for f in custom_nodes .shelf/engine .shelf/app/models; do get "$dir" . "$f"; done   # its install, into this one
-  db=$D/.shelf/app/comfyshelf.sqlite
-  [ -f "$db" ] && mv -f "$db" "$db.before-import"
-  rm -f "$db-wal" "$db-shm"   # this one's journal must not touch the new database
-  mv "$db.import" "$db"
-  env=$(on_src 'cat "$1/.env" 2> /dev/null' "$dir" || true)
-  web=$(printf '%s\n' "$env" | sed -n 's/^WEB_HOST=//p' | tail -1); [ -z "$web" ] || setenv WEB_HOST "$web"
-  profiles=$(printf '%s\n' "$env" | sed -n 's/^COMPOSE_PROFILES=//p' | tail -1)
-  case ",$profiles," in *,hadm,*) profile_on hadm; say "  HADM was on there and is built here at the next start." ;; esac
-  case ",$profiles," in *,tailscale,*) say "  Tailscale was on there. Run ./shelf tailscale on to give this machine its own address." ;; esac
-  say "  database, users, settings and queue: imported (version $v)"
-  say "  node packs: imported (the engine is built with them at the next start)"
-  if [ "$running" = true ]; then up -d; else say "Run ./shelf to start it."; fi
+  [ "$running" = true ] || die "ComfyShelf is not running here. Run ./shelf to start it, then run ./shelf import again."
+  if [ -t 0 ]; then dc exec api python -m app import "$@"; else dc exec -T api python -m app import "$@"; fi
 }
 
-import_any() {  # a ComfyUI install, or another ComfyShelf (a folder, or HOST:FOLDER over SSH)
+import_any() {  # a ComfyUI install (a folder), or another ComfyShelf (its page address)
   case ${1:-} in
     --check|--find|"") import_comfyui "$@" ;;
-    /*|.*) if is_shelf "$1"; then import_shelf "$1"; else import_comfyui "$@"; fi ;;
-    *:*) import_shelf "$1" ;;
-    *) if is_shelf "$1"; then import_shelf "$1"; else import_comfyui "$@"; fi ;;
+    *) if is_address "$1"; then import_shelf "$@"
+       elif is_shelf "$1"; then die "$1 is a ComfyShelf. To import it, run ./shelf import with its page address, such as http://laptop:8865, while it is running."
+       else import_comfyui "$@"; fi ;;
   esac
 }
 

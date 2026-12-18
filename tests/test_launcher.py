@@ -561,113 +561,6 @@ def test_nvidia_named_by_hand_still_follows_its_build_and_driver(project, tmp_pa
     assert "services:" in (p / "compose.hardware.yml").read_text() and not (p / "compose.hardware.yml.new").exists()
 
 
-def a_shelf(tmp_path, version=3, data: Path | None = None):
-    """Another ComfyShelf (the laptop's): its folders, a database of the given version, its settings. DATA: its data
-    in a folder of its own (DATA_FOLDER), the rest in its folder."""
-    import sqlite3
-    s = tmp_path / "laptop"
-    d_ = data or s
-    for d in ("models/checkpoints", "custom_nodes/mine", ".shelf/engine/built", ".shelf/app/models"):
-        (s / d).mkdir(parents=True)
-    for d in ("output/2026-12-01", "input", "user/default/workflows", ".shelf/app/thumbs"):
-        (d_ / d).mkdir(parents=True)
-    (s / "shelf").write_text("")
-    k = sqlite3.connect(d_ / ".shelf/app/comfyshelf.sqlite")
-    k.execute("PRAGMA journal_mode = WAL")
-    k.execute("CREATE TABLE images (path TEXT)")
-    k.execute("INSERT INTO images VALUES ('/comfyui/output/2026-12-01/a.png')")
-    k.execute(f"PRAGMA user_version = {version}")
-    k.commit()   # left open: a ComfyShelf that is running
-    (s / "models/checkpoints/big.safetensors").write_bytes(b"x" * 1000)
-    (d_ / "output/2026-12-01/a.png").write_bytes(b"png")
-    (d_ / "input/face.png").write_bytes(b"in")
-    (d_ / "user/default/workflows/mine.json").write_text("{}")
-    (s / "custom_nodes/mine/__init__.py").write_text("")
-    (d_ / ".shelf/app/thumbs/a.webp").write_bytes(b"t")
-    (d_ / ".shelf/app/access.json").write_text('{"asked": true}')
-    (s / ".shelf/app/models/scorer.bin").write_bytes(b"w")
-    (s / ".shelf/engine/packs.txt").write_text("https://github.com/someone/Pack abc\n")
-    (s / ".shelf/engine/built/packs.txt").write_text("old\n")
-    (s / ".env").write_text("WEB_HOST=0.0.0.0\nPORT=9999\nCOMPOSE_PROFILES=hadm,tailscale\n" + (f"DATA_FOLDER={data}\n" if data else ""))
-    return s, k
-
-
-def shelf_import(project, src, **env):
-    p, sys, path = project
-    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
-    out = subprocess.run(["sh", "shelf", "import", src], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys), **env},
-                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-    vals = dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
-    return out, vals
-
-
-def moved_in(p, d: Path | None = None):
-    """Its data in this one's data (D: a data folder of its own, else this folder), the rest in this folder."""
-    import sqlite3
-    d = d or p
-    assert not (d / ".shelf/app/comfyshelf.sqlite-wal").exists() and not list((d / ".shelf/app").glob("*.import"))
-    assert sqlite3.connect(d / ".shelf/app/comfyshelf.sqlite").execute("SELECT path FROM images").fetchall() == [("/comfyui/output/2026-12-01/a.png",)]
-    for f in ("output/2026-12-01/a.png", "input/face.png", "user/default/workflows/mine.json", ".shelf/app/thumbs/a.webp"):
-        assert (d / f).exists(), f
-    assert (p / "custom_nodes/mine/__init__.py").exists() and (p / ".shelf/app/models/scorer.bin").exists()   # its install, here
-    assert (d / ".shelf/app/access.json").read_text() == '{"asked": true}'   # its own over this one's
-    assert "someone/Pack" in (p / ".shelf/engine/packs.txt").read_text() and not (p / ".shelf/engine/built").exists()
-
-
-def test_another_comfyshelf_moves_in_whole(project, tmp_path):
-    """Its database (read while in use), images, models, workflows, packs and thumbnails replace this one's; this
-    machine keeps its ports, and where the page answers follows the access settings the database brings."""
-    p = project[0]
-    (p / ".shelf/app").mkdir(parents=True)
-    (p / ".shelf/app/comfyshelf.sqlite").write_bytes(b"this one's")
-    (p / ".shelf/app/comfyshelf.sqlite-wal").write_bytes(b"its journal")
-    src, k = a_shelf(tmp_path)
-    out, env = shelf_import(project, str(src))
-    assert out.returncode == 0, out.stdout + out.stderr
-    moved_in(p)
-    assert (p / ".shelf/app/comfyshelf.sqlite.before-import").read_bytes() == b"this one's"
-    assert (p / "models/checkpoints/big.safetensors").stat().st_ino == (src / "models/checkpoints/big.safetensors").stat().st_ino  # one disk: linked
-    assert env["WEB_HOST"] == "0.0.0.0" and env["PORT"] != "9999" and env["COMPOSE_PROFILES"] == "hadm"
-    assert "./shelf tailscale on" in out.stdout and "Run ./shelf to start it." in out.stdout
-    k.close()
-
-
-def test_over_ssh_from_another_machine(project, tmp_path):
-    """HOST:FOLDER: the same, over SSH (a stand-in that runs the command here), with the files copied."""
-    bin_ = Path(project[2].split(":")[0])
-    (bin_ / "ssh").write_text('#!/bin/sh\nwhile [ "$1" = -o ]; do shift 2; done\nshift\nexec sh -c "$*"\n')
-    (bin_ / "ssh").chmod(0o755)
-    src, k = a_shelf(tmp_path)
-    out, env = shelf_import(project, f"laptop:{src}")
-    assert out.returncode == 0, out.stdout + out.stderr
-    moved_in(project[0])
-    big = project[0] / "models/checkpoints/big.safetensors"
-    assert big.read_bytes() == b"x" * 1000 and big.stat().st_ino != (src / "models/checkpoints/big.safetensors").stat().st_ino
-    assert "laptop:" in out.stdout
-    k.close()
-
-
-def test_a_comfyshelf_with_images_or_a_newer_one_is_left_as_it_is(project, tmp_path):
-    p = project[0]
-    (p / "output").mkdir()
-    (p / "output/mine.png").write_bytes(b"mine")
-    src, k = a_shelf(tmp_path)
-    out, _ = shelf_import(project, str(src))
-    assert out.returncode != 0 and "has images already" in out.stderr and "Nothing was imported." in out.stderr
-    assert not (p / ".shelf/app/comfyshelf.sqlite").exists() and not (p / "models/checkpoints/big.safetensors").exists()
-    (p / ".shelf/app/comfyshelf.sqlite.import").write_bytes(b"")   # an import interrupted: run again, it goes on
-    out, _ = shelf_import(project, str(src))
-    assert out.returncode == 0, out.stdout + out.stderr
-    moved_in(p)
-    shutil.rmtree(p / ".shelf/app"); shutil.rmtree(p / "output")
-    shutil.copytree(ROOT / "app/migrations", p / "app/migrations", ignore=shutil.ignore_patterns("__pycache__"))  # how the launcher knows this version
-    k.execute("PRAGMA user_version = 999"); k.commit()
-    out, _ = shelf_import(project, str(src))
-    assert out.returncode != 0 and "newer than this one" in out.stderr and not (p / ".shelf/app/comfyshelf.sqlite").exists()
-    assert not list(Path(os.environ.get("TMPDIR", "/tmp")).glob("tmp*/db"))
-    k.close()
-
-
 @pytest.mark.parametrize("hw, cache, comfy, want", [
     ("--cpu", "", "", "--cache-classic"),                       # auto on the CPU: a model is never loaded twice
     ("", "auto", "", None),                                     # a GPU: ComfyUI's own default
@@ -910,18 +803,6 @@ def test_every_mount_of_your_data_follows_the_data_folder():
         assert (base == "${DATA_FOLDER:-.}") == mine, (base, src)
 
 
-def test_another_comfyshelf_with_its_data_elsewhere_moves_into_this_ones_data_folder(project, tmp_path):
-    p = project[0]
-    mine = tmp_path / "mine"
-    assert shelf_cmd(project, "data", str(mine)).returncode == 0
-    src, k = a_shelf(tmp_path, data=tmp_path / "laptop-private")
-    out, _ = shelf_import(project, str(src))
-    assert out.returncode == 0, out.stdout + out.stderr
-    moved_in(p, mine.resolve())
-    assert not (mine / ".shelf/app/models/scorer.bin").exists()
-    k.close()
-
-
 def first_start(project, answers: str):
     """./shelf -d the first time (no .env yet), with someone answering the questions (SHELF_ASK)."""
     p, sys, path = project
@@ -980,3 +861,44 @@ def test_the_first_start_asks_again_until_it_is_answered(project):
     (p / ".env").unlink()
     go("hardware")
     assert "First start" not in go("-d").stdout and env_of(p)["FIRST_START"] == "0"   # nobody there: the defaults
+
+
+def a_comfyshelf(tmp_path):
+    s = tmp_path / "laptop-shelf"
+    (s / ".shelf/app").mkdir(parents=True)
+    (s / "shelf").write_text("")
+    (s / ".shelf/app/comfyshelf.sqlite").write_bytes(b"")
+    return s
+
+
+def importing(project, *args, running="true"):
+    """./shelf import ARGS, with a stand-in docker that says whether ComfyShelf runs and logs what it is asked."""
+    p, sys, path = project
+    log = p.parent / "docker.log"
+    docker = Path(path.split(":")[0]) / "docker"
+    docker.write_text(f'#!/bin/sh\necho "$*" >> {log}\n[ "$1" = inspect ] && echo {running}\nexit 0\n')
+    out = subprocess.run(["sh", "shelf", "import", *args], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)},
+                         capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    return out, log.read_text() if log.exists() else ""
+
+
+def test_another_comfyshelf_is_imported_by_its_page_address_through_the_running_one(project):
+    out, log = importing(project, "http://laptop:8865", "--only", "images,users")
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "exec -T api python -m app import http://laptop:8865 --only images,users" in log
+
+
+@pytest.mark.parametrize("address", ["laptop:8865", "https://box.tailnet.ts.net"])
+def test_an_address_needs_no_scheme_and_may_be_https(project, address):
+    _, log = importing(project, address)
+    assert f"python -m app import {address}" in log
+
+
+def test_importing_needs_comfyshelf_running_here(project):
+    out, log = importing(project, "http://laptop:8865", running="false")
+    assert out.returncode != 0 and "ComfyShelf is not running here" in out.stdout + out.stderr and "python -m app" not in log
+
+
+def test_a_comfyshelf_folder_is_asked_for_by_its_page_address(project, tmp_path):
+    out, log = importing(project, str(a_comfyshelf(tmp_path)))
+    assert out.returncode != 0 and "with its page address" in out.stdout + out.stderr and "python -m app" not in log

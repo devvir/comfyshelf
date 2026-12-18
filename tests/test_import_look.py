@@ -307,3 +307,34 @@ def test_without_a_password_a_root_password_there_is_asked_for(stub):
     _Stub.answers = {"/api/export/summary": (401, b"{}", {})}
     with pytest.raises(Unreachable, match="has a root password"):
         Remote(stub).summary()
+
+
+def test_the_command_checks_asks_and_imports_through_this_install_s_page(other, monkeypatch, capsys):
+    """./shelf import ADDRESS: python -m app import, which asks this install's own page (here: the test client)."""
+    import io
+    from app.importing import cli
+    address, client = other
+    monkeypatch.setattr(_Stub, "do_GET", lambda self: _files_answer(self) if self.path.startswith("/api/export/files") else self._answer())
+
+    class ViaClient(cli.Here):
+        def __init__(self, port):
+            pass
+
+        def call(self, method, path, body=None):
+            r = client.request(method, path, json=body)
+            if r.status_code >= 400:
+                raise SystemExit(r.json().get("detail"))
+            return r.json()
+
+    monkeypatch.setattr(cli, "Here", ViaClient)
+    monkeypatch.setattr("sys.stdin", io.StringIO("pw\n"))  # no terminal: the password from the input, the suggested answers
+    assert cli.run(0, address, "images,details", "queue") == 0
+    out = capsys.readouterr().out
+    assert "[x] Images and videos" in out and "[ ] Models" in out and "Import finished. Everything was here already." in out
+    assert client.get("/api/import").json() is None
+
+
+def test_the_command_refuses_a_kind_it_does_not_know():
+    from app.importing import cli
+    with pytest.raises(SystemExit, match="Unknown kinds: pictures"):
+        cli.kinds_of("images,pictures")
