@@ -2,7 +2,7 @@
 # ComfyShelf: start, stop, update and use it. It runs in containers (Docker); this is all you need to know of them.
 #
 #   ./shelf            start it, and stay: what it does shows here; Ctrl+C stops it (the first time: asks where to
-#                      keep your data, builds everything; the page then offers to import a ComfyUI install it finds)
+#                      keep your data, whether other devices reach the page, root's password; builds everything; the page then offers to import a ComfyUI install it finds)
 #   ./shelf -d         start it and leave it running in the background (./shelf stop stops it)
 #   ./shelf update     get the latest version and start it
 #   ./shelf stop       stop it
@@ -206,17 +206,52 @@ data_put() {  # the data moved from cur to to (data_target), or a data folder fr
 # ---------------------------------------------------------------- the first start: a few choices, each with a default
 # Asked only with someone at the keyboard (SHELF_ASK: the tests stand in for one); Enter keeps the suggestion. Every
 # choice can be changed later, with the command each question names.
-QUESTIONS="ask_data"
+QUESTIONS="ask_data ask_reach ask_password"
 asking() { [ -n "${SHELF_ASK:-}" ] || { [ -t 0 ] && [ -t 1 ]; }; }
 
 first_questions() {
-  say "" "Before the first start, a few choices. Press Enter to keep the suggested answer."
+  say; say "Before the first start, a few choices. Press Enter to keep the suggested answer."
   for q in $QUESTIONS; do $q; done
-  say ""
+  say
+}
+
+ask_reach() {
+  say; say "Should other devices on your network open the page, such as your laptop or phone?"
+  say "Answer n to keep it to this machine only. To change it later: ./shelf remote on, or ./shelf remote off."
+  case $(ask "Other devices? [y/N]:" n) in y|Y|yes|Yes|YES) setenv WEB_HOST 0.0.0.0 ;; *) setenv WEB_HOST 127.0.0.1 ;; esac
+}
+
+ask_password() {  # kept in FIRST_PW, and set once the app runs (it makes its database at its first start)
+  say; say "Root is ComfyShelf's owner account. Other devices can sign in only once root has a password."
+  say "Press Enter to skip: the page then asks for one at the first visit. To set it later: ./shelf password set."
+  FIRST_PW=
+  while :; do
+    pw=$(secret "Root's password (at least 8 characters):")
+    [ -n "$pw" ] || return 0
+    if [ ${#pw} -lt 8 ]; then say "A password needs at least 8 characters."; continue; fi
+    if [ "$(secret "The same password again:")" != "$pw" ]; then say "The two passwords differ. Type it again."; continue; fi
+    FIRST_PW=$pw; return 0
+  done
+}
+
+secret() {  # QUESTION: an answer typed without showing it
+  printf '%s ' "$1" >&2
+  stty -echo 2>/dev/null || true; IFS= read -r s || s=; stty echo 2>/dev/null || true
+  printf '\n' >&2; printf '%s' "$s"
+}
+
+root_password() {  # PASSWORD: root's, set as soon as the app answers
+  i=0
+  until printf '%s\n' "$1" | dc exec -T api python -m app password --set > /dev/null 2>&1; do
+    i=$((i + 1))
+    if [ $i -ge 30 ]; then say "Root's password could not be set. Run ./shelf password set."; return 0; fi
+    sleep 2
+  done
+  say "Root's password is set."
 }
 
 ask_data() {
-  say "" "Where should ComfyShelf keep your data: your images, uploads, workflows and its database?"
+  say; say "Where should ComfyShelf keep your data: your images, uploads, workflows and its database?"
   say "Press Enter to keep it in this folder, or type another folder, for example on another disk or one with its own lock."
   say "To change it later: ./shelf data FOLDER."
   while :; do
@@ -609,10 +644,11 @@ up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, w
   setenv SHELF_DEV "${DEV:-0}"   # ./shelf dev: the code mounted live (compose.dev.yml, added by dc); ./shelf: the built images
   dc up -d --build --remove-orphans
   built
+  if [ -n "${FIRST_PW:-}" ]; then root_password "$FIRST_PW"; FIRST_PW=; fi
   address="http://$( [ "$(port WEB_HOST)" = 0.0.0.0 ] && lan || echo localhost):$(port PORT)"
   if [ "$1" = -d ]; then say "ComfyShelf: $address (./shelf stop stops it)"; return; fi
   trap 'say; say "Stopping ComfyShelf..."; stop_all > /dev/null 2>&1; say "Stopped."; exit 0' INT TERM HUP
-  say "" "ComfyShelf${DEV:+ (development: the code in app/ and web/ runs as it is edited)}: $address" "Ctrl+C stops it." ""
+  say; say "ComfyShelf${DEV:+ (development: the code in app/ and web/ runs as it is edited)}: $address"; say "Ctrl+C stops it."; say
   follow
 }
 

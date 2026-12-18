@@ -41,9 +41,13 @@ once: `xcode-select --install`.
 Open http://localhost:8865. The first start builds the ComfyUI engine, which takes a few minutes. It uses the GPU it
 finds: NVIDIA, Intel Arc or AMD on Linux, NVIDIA or Intel Arc on Windows, and Apple silicon on a Mac.
 
-The first start asks where to keep your data: your images, uploads, workflows and ComfyShelf's database. Press Enter
-to keep everything in this folder, or give another folder, on another disk or behind a lock of its own. `./shelf help`
-lists the other commands.
+The first start asks three questions, each with a default you keep by pressing Enter:
+
+- Where to keep your data: your images, uploads, workflows and ComfyShelf's database. By default, this folder.
+- Whether other devices on your network may open the page. By default, only this machine.
+- A password for root, the owner account. Other devices can sign in only once root has one.
+
+`./shelf help` lists the other commands, including how to change these answers later.
 
 ## Learn more
 

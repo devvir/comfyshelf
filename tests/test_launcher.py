@@ -953,3 +953,14 @@ def test_enter_at_the_first_start_keeps_everything_here(project):
     assert out.returncode == 0, out.stdout + out.stderr
     assert "DATA_FOLDER" not in env_of(p) or not env_of(p)["DATA_FOLDER"]
     assert (p / "output").is_dir() and (p / ".shelf/app").is_dir()
+
+
+def test_the_first_start_asks_who_reaches_the_page_and_roots_password(project):
+    """Other devices, and root's password (typed twice, set once the app runs): what a machine without a screen
+    needs before anyone can use it."""
+    p = project[0]
+    out = first_start(project, "\ny\nshort\nlongenough\ndifferent\nlongenough\nlongenough\n")
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert env_of(p)["WEB_HOST"] == "0.0.0.0"
+    assert "at least 8 characters" in out.stdout and "differ" in out.stdout and "Root's password is set." in out.stdout
+    assert "longenough" not in out.stdout + out.stderr
