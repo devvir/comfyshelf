@@ -748,3 +748,48 @@ def test_the_helper_runs_only_the_builders_shelf_commands_for_it(tmp_path, monke
         except urllib.error.HTTPError as e:
             assert e.code == 403
     server.shutdown()
+
+
+def wsl(project, tmp_path, ids: list[str], nvidia: list[tuple[str, str]] = ()):
+    """A Windows PC through WSL2: Windows' display devices (PowerShell), WSL's GPU device, nvidia-smi."""
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    bin_ = Path(path.split(":")[0])
+    lines = "".join(f"echo 'PCI\\\\VEN_{v}&DEV_{d}&SUBSYS_00000000&REV_00\\\\4&1A2B3C4D&0&0008\r'\n" for v, d in (i.split(":") for i in ids))
+    (bin_ / "powershell.exe").write_text("#!/bin/sh\n" + lines)
+    (bin_ / "powershell.exe").chmod(0o755)
+    smi = "".join(f"echo '{x}'\n" for x in ([str(i) for i in range(len(nvidia))]))
+    names = "".join(f"echo '{n}'\n" for n, _ in nvidia)
+    drivers = "".join(f"echo '{d}'\n" for _, d in nvidia)
+    (bin_ / "nvidia-smi").write_text(f'#!/bin/sh\ncase "$*" in *index*) {smi or ":"} ;; *name*) {names or ":"} ;; *driver*) {drivers or ":"} ;; esac\n')
+    (bin_ / "nvidia-smi").chmod(0o755)
+    (tmp_path / "dxg").write_text("")
+    return {"SHELF_HOST_OS": "wsl", "DXG": str(tmp_path / "dxg")}
+
+
+def test_windows_two_intel_arc_cards_get_an_engine_each_through_wsl(project, tmp_path):
+    """WSL2: Windows names the GPUs; each Arc card gets an engine held to it by Level Zero's mask (counted among every
+    Intel GPU: the integrated one first here), with WSL's GPU device and libraries."""
+    env = wsl(project, tmp_path, ["8086:A780", "8086:E20B", "8086:E20B"])
+    out, vals, made = run(project, **env)
+    assert vals["HW_USED"] == "intel" and vals["TORCH"] == "xpu", out
+    assert "devices: [/dev/dxg:/dev/dxg]" in made and "volumes: [/usr/lib/wsl:/usr/lib/wsl:ro]" in made
+    first = made.split("  engine:\n")[1].split("\n  engine-2:")[0]
+    assert 'environment: { ZE_AFFINITY_MASK: "1" }' in first
+    assert 'ZE_AFFINITY_MASK: "2"' in made.split("  engine-2:\n")[1].split("\n  engine-all:")[0]
+    assert "/dev/dri" not in made
+
+
+def test_windows_nvidia_through_wsl_as_on_linux(project, tmp_path):
+    """WSL2 with NVIDIA's driver: nvidia-smi says the cards and the driver; Docker's GPU reservations name the card."""
+    env = wsl(project, tmp_path, ["10DE:2684"], nvidia=[("NVIDIA GeForce RTX 4090", "591.44")])
+    out, vals, made = run(project, NVIDIA_DOCKER="1", **env)
+    assert vals["HW_USED"] == "nvidia" and vals["TORCH"] == "cu132", out
+    assert "driver: nvidia, count: all" in made
+
+
+def test_windows_with_no_gpu_device_or_amd_is_the_cpu(project, tmp_path):
+    env = wsl(project, tmp_path, ["1002:744C"])
+    assert run(project, **env)[1]["HW_USED"] == "cpu"
+    env["DXG"] = str(tmp_path / "none")
+    assert run(project, **env)[1]["HW_USED"] == "cpu"

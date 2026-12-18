@@ -3,6 +3,8 @@
 set -e
 # new images go to output/.staging: ComfyShelf watches that one folder and files them into their space's images/<collection>/
 mkdir -p "$DATA/output/.staging" "$DATA/input" "$DATA/user" /tmp/comfy
+# Windows (WSL2): the GPU's libraries come from WSL itself (/usr/lib/wsl, given to the container by ./shelf)
+if [ -d /usr/lib/wsl/lib ]; then export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
 # what the engine keeps of a job for the next one (ENGINE_CACHE in .env). auto: on the CPU, the last job's results
 # (--cache-classic). Models live in RAM there, and ComfyUI's own default (a cache that gives up results when RAM runs
 # short) can drop a model a job is using and load it again beside the old copy: twice the RAM, then swapping. On a

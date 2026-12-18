@@ -48,7 +48,12 @@ free_k() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 {print $4}'; }       # KB free
 free_h() { df -Ph "$1" 2>/dev/null | awk 'NR == 2 {print $4}'; }       # the same, for people
 abspath() { (cd "$1" 2>/dev/null && pwd -P); }                         # a folder's real path
 
-command -v docker > /dev/null || die "ComfyShelf runs in Docker: install it first (https://docs.docker.com/engine/install/)."
+case $HOST_OS in
+  macos) get_docker="Docker Desktop for Mac (https://docs.docker.com/desktop/setup/install/mac-install/)" ;;
+  wsl) get_docker="Docker Desktop with its WSL integration turned on for this Linux (https://docs.docker.com/desktop/features/wsl/), or Docker Engine in it (https://docs.docker.com/engine/install/ubuntu/)" ;;
+  *) get_docker="Docker (https://docs.docker.com/engine/install/)" ;;
+esac
+command -v docker > /dev/null || die "ComfyShelf runs in Docker: install $get_docker, then run ./shelf again."
 docker compose version > /dev/null 2>&1 || die "Docker's compose plugin is missing: https://docs.docker.com/compose/install/linux/"
 dc() {  # development (./shelf dev, remembered in .env) holds for every later command too: one that recreates a
         # container (the page, when its reach changes) must not put the built image back
@@ -301,7 +306,9 @@ hardware() {  # the engine's build and devices for this machine's GPU: .env and 
           echo "  engine-$i:"
           echo "    extends: { file: docker-compose.yml, service: engine }"
           echo "    container_name: comfyshelf-engine-$i"; desk_net
-          echo "    environment: { PORT: \"$p\" }"
+          echo "    environment: { PORT: \"$p\"$(card_env "$hw" "$card") }"
+        else
+          e=$(card_env "$hw" "$card"); [ -z "$e" ] || echo "    environment: {${e#,} }"
         fi
         card_devices "$hw" "$card" "$render" "$idx"
         i=$((i + 1))
@@ -360,6 +367,54 @@ cards_devices() {  # HW CARDS (cards_of's lines): what lets one engine's contain
       echo "    devices: [/dev/kfd:/dev/kfd, $files]"
       echo "    group_add: [\"$(gid /dev/kfd || echo 0)\", \"$(gid /dev/dri/renderD128 || echo 0)\"]" ;;
   esac
+}
+
+# Windows (WSL2): no PCI devices in /sys there. Windows names its GPUs (PowerShell, through WSL's interop), and they
+# reach a container through WSL's own GPU device (/dev/dxg) and libraries (/usr/lib/wsl): Intel's runtime and
+# NVIDIA's work through them. One device for every card: on Intel, each engine is held to its own card by Level
+# Zero's ZE_AFFINITY_MASK; on NVIDIA, Docker's GPU reservations name the card as on Linux. AMD stays on the CPU.
+if [ "$HOST_OS" = wsl ]; then
+  wsl_gpus() {  # PCI ids of Windows' display devices, "vendor:device" in lower case, kept a minute (PowerShell is slow)
+    f=.shelf/wsl-gpus
+    if [ ! -f "$f" ] || [ -z "$(find "$f" -mmin -1 2>/dev/null)" ]; then
+      mkdir -p .shelf
+      powershell.exe -NoProfile -NonInteractive -Command 'Get-CimInstance Win32_VideoController | ForEach-Object { $_.PNPDeviceID }' 2>/dev/null |
+        tr -d '\r' | sed -n 's/.*VEN_\([0-9A-Fa-f]\{4\}\)&DEV_\([0-9A-Fa-f]\{4\}\).*/0x\1:0x\2/p' | tr 'A-F' 'a-f' > "$f.new" || true
+      mv "$f.new" "$f"
+    fi
+    cat "$f"
+  }
+  gpus() { if [ -e "${DXG:-/dev/dxg}" ]; then wsl_gpus | sort; fi; }   # DXG: the tests stand in for the device
+  cards_found() {  # one line a card: "gpuN - N", N its place (Level Zero's and NVIDIA's numbering)
+    case $1 in
+      nvidia) nvidia-smi --query-gpu=index --format=csv,noheader 2>/dev/null | tr -d '\r ' | awk 'NF {print "gpu" $1, "-"}' ;;
+      intel) all=$(gpus | grep '^0x8086:') || true   # numbered among every Intel GPU, as Level Zero counts them
+             if printf '%s\n' "$all" | grep -q ':0x\(56\|e2\)'; then
+               printf '%s\n' "$all" | awk 'NF {n++} /:0x(56|e2)/ {print "gpu" (n - 1), "-"}'
+             else printf '%s\n' "$all" | awk 'NF {print "gpu" (NR - 1), "-"}'; fi ;;
+    esac
+  }
+  nvidia_driver() { nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | tr -d '\r ' | head -1 | cut -d. -f1; }
+  nvidia_cards() { nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | tr -d '\r'; }
+  nvidia_docker() { desktop || docker info 2>/dev/null | grep -qi 'runtimes:.*nvidia'; }   # Docker Desktop passes NVIDIA cards through
+  card_devices() {  # HW CARD [RENDER INDEX]: WSL's GPU device and libraries; NVIDIA as on Linux
+    case $1 in
+      intel) echo "    devices: [/dev/dxg:/dev/dxg]"
+             echo "    volumes: [/usr/lib/wsl:/usr/lib/wsl:ro]" ;;
+      nvidia) if [ "$2" = all ]; then echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }"
+              else echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, device_ids: [\"$4\"], capabilities: [gpu] }] } } }"; fi ;;
+    esac
+  }
+  cards_devices() {  # HW CARDS: the cards one engine sees (Speed)
+    case $1 in
+      intel) card_devices intel all ;;
+      nvidia) ids=$(printf '%s\n' "$2" | awk 'NF {printf "%s\"%s\"", (n++ ? ", " : ""), $3}')
+              echo "    deploy: { resources: { reservations: { devices: [{ driver: nvidia, device_ids: [$ids], capabilities: [gpu] }] } } }" ;;
+    esac
+  }
+fi
+card_env() {  # HW CARD: what holds an engine to its own card besides its devices (WSL, Intel: Level Zero's mask)
+  if [ "$HOST_OS" = wsl ] && [ "$1" = intel ]; then printf ', ZE_AFFINITY_MASK: "%s"' "${2#gpu}"; fi
 }
 
 engine_ports() {  # N: a port for each engine, from ENGINE_PORT up, passing those ComfyShelf's other parts answer on
