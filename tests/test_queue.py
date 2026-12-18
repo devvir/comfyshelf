@@ -1361,3 +1361,40 @@ def test_several_cards_monitors_are_one_background_worker():
         assert m.status() == {"name": "monitor", "kind": "connection", "alive": False, "connected": False, "error": "lost"}
     finally:
         workers._all.pop("monitor", None)
+
+
+def test_a_job_whose_image_came_in_before_its_first_tick_gets_no_queued_card(env):
+    """A job of a second or two may be done, its file indexed, before a tick saw it run: its image is there, and a
+    queued card beside it would wait half a minute for a file that already came."""
+    from app import placeholders
+    c, fc, client = env
+    jobqueue.set_paused(c, True, client)
+    pid = jobqueue.add(c, graph(5))
+    c.execute("UPDATE queue SET state = 'running', started_at = 5 WHERE id = ?", (pid,))
+    c.execute("INSERT INTO images (sha256, size, mtime_ns, path, profile, job) VALUES ('sha-fast', 1, 1, '/x/cs-1_00001_.png', 0, ?)", (pid,))
+    c.commit()
+    assert placeholders.sync(c) is False and not c.execute("SELECT 1 FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()
+
+
+def test_a_queued_card_goes_once_its_job_s_image_is_in(env):
+    from app import placeholders
+    c, fc, client = env
+    jobqueue.set_paused(c, True, client)
+    pid = jobqueue.add(c, graph(6))
+    c.execute("UPDATE queue SET state = 'running', started_at = 5 WHERE id = ?", (pid,))
+    assert placeholders.sync(c)
+    c.execute("UPDATE queue SET state = 'done', finished_at = ? WHERE id = ?", (time.time(), pid))
+    c.execute("INSERT INTO images (sha256, size, mtime_ns, path, profile, job) VALUES ('sha-other', 1, 1, '/x/other.png', 0, ?)", (pid,))
+    c.commit()
+    assert placeholders.sync(c) and not c.execute("SELECT 1 FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()
+
+
+def test_a_job_s_file_takes_its_own_queued_row_whatever_its_signature(env):
+    from app import placeholders
+    c, fc, client = env
+    jobqueue.set_paused(c, True, client)
+    pid = jobqueue.add(c, graph(7))
+    c.execute("UPDATE queue SET state = 'running', started_at = 5 WHERE id = ?", (pid,))
+    placeholders.sync(c)
+    row = c.execute("SELECT id FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()
+    assert placeholders.arrived(c, "a-signature-it-was-not-sent-with", 0, {"sha256": "sha-7", "missing": 0, "path": "/x/a.png", "job": pid}) == row["id"]

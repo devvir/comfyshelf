@@ -76,8 +76,10 @@ def sync(c: sqlite3.Connection) -> bool:
     added: dict[int, list[int]] = {}
     was: dict[int, list[list[int]]] = {}
     from .jobqueue import MAKES_CARD
+    # a job of a second or two may have its file in before its first tick: its image is there, and needs no row
     for row in c.execute(f"""SELECT q.rowid AS card, q.*, {SIG} FROM queue q WHERE q.state = '{JOB.RUNNING}' AND {MAKES_CARD}
-                             AND NOT EXISTS (SELECT 1 FROM images i WHERE i.sha256 = '{PREFIX}' || q.id)""").fetchall():
+                             AND NOT EXISTS (SELECT 1 FROM images i WHERE i.sha256 = '{PREFIX}' || q.id)
+                             AND NOT EXISTS (SELECT 1 FROM images i WHERE i.job = q.id AND i.missing != {QUEUED})""").fetchall():
         new = _insert(c, row)
         added.setdefault(row["profile"], []).append(new)
         was.setdefault(row["profile"], []).append([-row["card"], new])
@@ -85,9 +87,11 @@ def sync(c: sqlite3.Connection) -> bool:
     back: dict[int, list[list[int]]] = {}
     for r in c.execute(f"""SELECT i.id, i.profile, i.sha256, (SELECT q.state FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})) AS state,
                            (SELECT q.rowid FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})) AS card
-                           FROM images i WHERE i.missing = {QUEUED} AND NOT EXISTS (
+                           FROM images i WHERE i.missing = {QUEUED} AND (NOT EXISTS (
                              SELECT 1 FROM queue q WHERE q.id = substr(i.sha256, {len(PREFIX) + 1})
-                             AND (q.state = '{JOB.RUNNING}' OR (q.state = '{JOB.DONE}' AND q.finished_at > ?)))""", (time.time() - ARRIVES_WITHIN,)).fetchall():
+                             AND (q.state = '{JOB.RUNNING}' OR (q.state = '{JOB.DONE}' AND q.finished_at > ?)))
+                           OR EXISTS (SELECT 1 FROM images j WHERE j.job = substr(i.sha256, {len(PREFIX) + 1}) AND j.missing != {QUEUED}))""",
+                           (time.time() - ARRIVES_WITHIN,)).fetchall():  # its job's image came in some other way: the row has nothing to wait for
         _drop(c, r["id"], r["sha256"], r["profile"], waits=r["state"] == JOB.WAITING)
         gone.setdefault(r["profile"], []).append(r["id"])
         if r["state"] == JOB.WAITING and r["card"] is not None:  # back in line: its card is the waiting job's again
@@ -116,9 +120,9 @@ def _drop(c: sqlite3.Connection, iid: int, sha: str, profile: int, waits: bool =
 def arrived(c: sqlite3.Connection, sig: str | None, profile: int, vals: dict) -> int | None:
     """A new file of a job that has a queued row: the row becomes the image (its id kept), with what was given to it
     while it was queued (stars) moved to the image. Its id; None when no queued row waits for it."""
-    if not sig:
-        return None
-    r = c.execute(f"SELECT id, sha256 FROM images WHERE missing = {QUEUED} AND gen_sig = ? AND profile = ? ORDER BY id LIMIT 1", (sig, profile)).fetchone()
+    r = c.execute(f"SELECT id, sha256 FROM images WHERE missing = {QUEUED} AND sha256 = ?", (sha_of(vals["job"]),)).fetchone() if vals.get("job") else None
+    if r is None and sig:  # a file from before names carried the job: its job's row by what it was made with
+        r = c.execute(f"SELECT id, sha256 FROM images WHERE missing = {QUEUED} AND gen_sig = ? AND profile = ? ORDER BY id LIMIT 1", (sig, profile)).fetchone()
     if r is None:
         return None
     from . import attributes
