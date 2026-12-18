@@ -155,7 +155,7 @@ cards_found() {  # HW: every card of this hardware that can have an engine, one 
                  # of their own (Arc A, B and Pro B), unless the machine has none (then its integrated GPU, as one).
   case $1 in intel) want='0x8086' own='0x\(56\|e2\)' ;; nvidia) want='0x10de' own= ;; amd) want='0x1002' own= ;; *) return 0 ;; esac
   all=$(for d in "$SYS"/class/drm/card[0-9]*; do
-    case ${d##*/} in *-*) continue ;; esac
+    case ${d##*/} in (*-*) continue ;; esac   # (pattern): macOS's sh (bash 3.2) misreads a bare one inside $( )
     [ -r "$d/device/vendor" ] || continue
     [ "$(cat "$d/device/vendor")" = "$want" ] || continue
     render=$(ls "$d/device/drm" 2>/dev/null | grep '^renderD' | head -1)
@@ -202,7 +202,7 @@ PROC=${PROC_ROOT:-/proc}
 NVIDIA_NEW=cu132 NVIDIA_OLD=cu128
 nvidia_driver() { grep -o '[0-9]\{3\}\.[0-9][0-9.]*' "$PROC/driver/nvidia/version" 2>/dev/null | head -1 | cut -d. -f1; }
 gpu_names() {  # the vendors of the GPUs found, by name: "NVIDIA, Intel" (or "none")
-  out=$(gpus | while IFS=: read -r v _; do case $v in 0x10de) echo NVIDIA ;; 0x8086) echo Intel ;; 0x1002) echo AMD ;; *) echo "another vendor ($v)" ;; esac; done | sort -u | paste -sd, - | sed 's/,/, /g')
+  out=$(gpus | while IFS=: read -r v _; do case $v in (0x10de) echo NVIDIA ;; (0x8086) echo Intel ;; (0x1002) echo AMD ;; (*) echo "another vendor ($v)" ;; esac; done | sort -u | paste -sd, - | sed 's/,/, /g')
   echo "${out:-none}"
 }
 nvidia_cards() { cat "$PROC"/driver/nvidia/gpus/*/information 2>/dev/null | sed -n 's/^Model:[[:space:]]*//p'; }
@@ -257,7 +257,7 @@ detect() {  # the hardware the engine can use here: intel, nvidia, amd, mps or c
 describe() {  # what a hardware choice means, in a few words
   case $1 in
     intel) echo "Intel GPU: Intel's GPU runtime and PyTorch for Intel GPUs" ;;
-    nvidia) echo "NVIDIA GPU: $(v=$(torch_of "$(port TORCH)"); echo "${v:-PyTorch}") with CUDA$(case $(port TORCH) in $NVIDIA_NEW) echo ' 13' ;; $NVIDIA_OLD) echo ' 12.8' ;; esac)" ;;
+    nvidia) echo "NVIDIA GPU: $(v=$(torch_of "$(port TORCH)"); echo "${v:-PyTorch}") with CUDA$(case $(port TORCH) in ($NVIDIA_NEW) echo ' 13' ;; ($NVIDIA_OLD) echo ' 12.8' ;; esac)" ;;
     amd) echo "AMD GPU: AMD's ROCm runtime and PyTorch for it" ;;
     mps) echo "Apple's GPU, with the engine running as a program on this Mac (not in Docker, which cannot reach it)" ;;
     *) echo "the CPU" ;;
