@@ -1,8 +1,8 @@
 #!/bin/sh
 # ComfyShelf: start, stop, update and use it. It runs in containers (Docker); this is all you need to know of them.
 #
-#   ./shelf            start it, and stay: what it does shows here; Ctrl+C stops it (the first time: builds
-#                      everything; the page then offers to import a ComfyUI install it finds)
+#   ./shelf            start it, and stay: what it does shows here; Ctrl+C stops it (the first time: asks where to
+#                      keep your data, builds everything; the page then offers to import a ComfyUI install it finds)
 #   ./shelf -d         start it and leave it running in the background (./shelf stop stops it)
 #   ./shelf update     get the latest version and start it
 #   ./shelf stop       stop it
@@ -158,28 +158,39 @@ has_files() { [ -n "$(find "$1" -type f ! -name "$MARK" ! -path '*/.shelf/app/mo
 
 data_cmd() {  # [FOLDER]: where your data is; with FOLDER, your data moved there (. or this folder: moved back here)
   [ -f .env ] || setup > /dev/null
-  cur=$(data) here=$(pwd -P)
-  where() { if [ "$1" = . ]; then echo "this folder, $here"; else echo "$1"; fi; }
-  if [ -z "${1:-}" ]; then say "Your images, uploads, workflows and ComfyShelf's database are in $(where "$cur")."; data_ready; return; fi
-  data_ready
-  mkdir -p "$1" 2>/dev/null || die "The folder $1 could not be made."
-  to=$(abspath "$1")
-  [ "$to" != "$here" ] || to=.
+  if [ -z "${1:-}" ]; then say "Your images, uploads, workflows and ComfyShelf's database are in $(where "$(data)")."; data_ready; return; fi
+  data_target "$1"
   if [ "$to" = "$cur" ]; then say "Your data is in $(where "$to") already."; return; fi
-  case $to/ in "$here"/*) die "Choose a folder outside ComfyShelf's own folder, or . to bring your data back here." ;; esac
   stop_for_data
-  if [ "$to" != . ] && [ -f "$to/$MARK" ]; then   # a data folder from before (a new install pointed at it): used as it is
+  data_put
+  start_after_data
+}
+
+where() { if [ "$1" = . ]; then echo "this folder, $(pwd -P)"; else echo "$1"; fi; }   # a data folder, for people
+
+data_target() {  # FOLDER: where the data is to go (to), checked; cur: where it is. Nothing is moved yet
+  data_ready
+  cur=$(data) here=$(pwd -P) dest=$1
+  case $dest in "~"|"~/"*) dest=$HOME${dest#\~} ;; esac
+  mkdir -p "$dest" 2>/dev/null || die "The folder $dest could not be made. If it is in a locked folder, unlock that first."
+  to=$(abspath "$dest")
+  [ "$to" != "$here" ] || to=.
+  [ "$to" = "$cur" ] && return 0
+  case $to/ in "$here"/*) die "Choose a folder outside ComfyShelf's own folder, or . to keep your data here." ;; esac
+  if [ "$to" != . ] && [ -f "$to/$MARK" ]; then   # a data folder from before (a new install pointed at it)
     for f in $DATA; do ! has_files "$cur/$f" || die "Both $(where "$cur") and $to hold ComfyShelf's data. Move or delete one of them first."; done
-    setenv DATA_FOLDER "$to"; say "ComfyShelf now uses the data in $to."; start_after_data; return
-  fi
-  [ "$to" = . ] || ! has_files "$to" || die "$to has files already. Choose an empty folder."
+  elif [ "$to" != . ] && has_files "$to"; then die "$to has files already. Choose an empty folder."; fi
+}
+
+data_put() {  # the data moved from cur to to (data_target), or a data folder from before used as it is
+  if [ "$to" != . ] && [ -f "$to/$MARK" ]; then setenv DATA_FOLDER "$to"; say "ComfyShelf now uses the data in $to."; return; fi
   say "Moving your data to $(where "$to")..."
   for f in output input user .shelf/app; do
     mkdir -p "$to/$f"
     [ -d "$cur/$f" ] || continue
     # the checkers' weights are downloads, not yours: they stay with the install (.shelf/app/models)
     find "$cur/$f" -mindepth 1 -maxdepth 1 ! -path "$cur/.shelf/app/models" -exec mv -f {} "$to/$f/" \; ||
-      die "Moving $cur/$f to $to/$f failed. Run ./shelf data $1 again to move the rest."
+      die "Moving $cur/$f to $to/$f failed. Run ./shelf data $dest again to move the rest."
   done
   mkdir -p "$to/.shelf/app/models"
   if [ "$to" = . ]; then sedi .env -e '/^DATA_FOLDER=/d'
@@ -190,7 +201,29 @@ data_cmd() {  # [FOLDER]: where your data is; with FOLDER, your data moved there
   if [ "$cur" = . ]; then for f in output input user; do find "$f" -depth -type d -empty -delete 2>/dev/null || true; done
   else rm -f "$cur/$MARK"; find "$cur" -depth -type d -empty -delete 2>/dev/null || true; fi
   say "Your data is now in $(where "$to")."
-  start_after_data
+}
+
+# ---------------------------------------------------------------- the first start: a few choices, each with a default
+# Asked only with someone at the keyboard (SHELF_ASK: the tests stand in for one); Enter keeps the suggestion. Every
+# choice can be changed later, with the command each question names.
+QUESTIONS="ask_data"
+asking() { [ -n "${SHELF_ASK:-}" ] || { [ -t 0 ] && [ -t 1 ]; }; }
+
+first_questions() {
+  say "" "Before the first start, a few choices. Press Enter to keep the suggested answer."
+  for q in $QUESTIONS; do $q; done
+  say ""
+}
+
+ask_data() {
+  say "" "Where should ComfyShelf keep your data: your images, uploads, workflows and its database?"
+  say "Press Enter to keep it in this folder, or type another folder, for example on another disk or one with its own lock."
+  say "To change it later: ./shelf data FOLDER."
+  while :; do
+    a=$(ask "Folder [$(pwd -P)]:" "")
+    [ -n "$a" ] || return 0
+    if (data_target "$a" && { [ "$to" = "$cur" ] || data_put; }); then return 0; fi
+  done
 }
 
 stop_for_data() {  # ComfyShelf stopped while its data moves (started again after, when it ran)
@@ -565,7 +598,9 @@ engine_cmd() {  # build|start|stop|restart: the engine as a program on this Mac 
 }
 
 up() {  # [-d]: start it; without -d, stay and show what it does until Ctrl+C, which stops it
+  new=; [ -f .env ] || new=1
   setup
+  if [ -n "$new" ] && asking; then first_questions; fi
   if desktop; then agent_up; fi
   if native; then   # the engine as a program on this Mac: built the first time, started before the rest
     sh engine/native.sh built || { say "Building the engine for Apple's GPU (the first time takes a while)..."; sh engine/native.sh build; built; }
@@ -615,7 +650,7 @@ find_comfyui() {  # ComfyUI installs on this machine: a running one first, then 
 
 ask() {  # QUESTION DEFAULT: the answer (the default when nobody is there to answer)
   printf '%s ' "$1" >&2
-  if [ -t 0 ]; then read -r a || a=""; else a=""; fi
+  if [ -t 0 ] || [ -n "${SHELF_ASK:-}" ]; then read -r a || a=""; else a=""; fi
   echo "${a:-$2}"
 }
 

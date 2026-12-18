@@ -41,9 +41,9 @@ once: `xcode-select --install`.
 Open http://localhost:8865. The first start builds the ComfyUI engine, which takes a few minutes. It uses the GPU it
 finds: NVIDIA, Intel Arc or AMD on Linux, NVIDIA or Intel Arc on Windows, and Apple silicon on a Mac.
 
-Everything is stored in this folder. Your images and ComfyShelf's database can live in a folder of their own instead,
-on another disk or behind a lock of their own: see [Your data in another folder](docs/reference.md#your-data-in-another-folder).
-`./shelf help` lists the other commands.
+The first start asks where to keep your data: your images, uploads, workflows and ComfyShelf's database. Press Enter
+to keep everything in this folder, or give another folder, on another disk or behind a lock of its own. `./shelf help`
+lists the other commands.
 
 ## Learn more
 

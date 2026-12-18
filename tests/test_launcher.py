@@ -919,3 +919,37 @@ def test_another_comfyshelf_with_its_data_elsewhere_moves_into_this_ones_data_fo
     moved_in(p, mine.resolve())
     assert not (mine / ".shelf/app/models/scorer.bin").exists()
     k.close()
+
+
+def first_start(project, answers: str):
+    """./shelf -d the first time (no .env yet), with someone answering the questions (SHELF_ASK)."""
+    p, sys, path = project
+    (p / ".env").unlink()
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    return subprocess.run(["sh", "shelf", "-d"], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys), "SHELF_ASK": "1"},
+                          input=answers, capture_output=True, text=True, timeout=60)
+
+
+def test_the_first_start_asks_where_your_data_goes(project, tmp_path):
+    """Enter keeps it here; a folder that cannot be used is asked again; the one given is used from the start."""
+    p = project[0]
+    busy = tmp_path / "busy"
+    busy.mkdir()
+    (busy / "x").write_text("")
+    private = tmp_path / "private" / "shelf"
+    out = first_start(project, f"{busy}\n{private}\n")
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "Where should ComfyShelf keep your data" in out.stdout and "has files already" in out.stderr
+    assert env_of(p)["DATA_FOLDER"] == str(private.resolve()) and (private / ".comfyshelf-data").exists()
+    assert (private / "output").is_dir() and not (p / "output").exists()
+    out = subprocess.run(["sh", "shelf", "-d"], cwd=p, env={**os.environ, "PATH": project[2], "SYS_ROOT": str(project[1]), "SHELF_ASK": "1"},
+                         input="", capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and "Where should" not in out.stdout   # asked the first time only
+
+
+def test_enter_at_the_first_start_keeps_everything_here(project):
+    p = project[0]
+    out = first_start(project, "\n")
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert "DATA_FOLDER" not in env_of(p) or not env_of(p)["DATA_FOLDER"]
+    assert (p / "output").is_dir() and (p / ".shelf/app").is_dir()

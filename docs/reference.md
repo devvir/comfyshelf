@@ -1256,6 +1256,9 @@ templates, and ComfyShelf's database. The database holds every prompt, tag, star
 their passwords. Everything else stays in ComfyShelf's folder: the app, the engine, the models and the checkers'
 downloads.
 
+The first start asks for this folder. Press Enter there to keep your data in ComfyShelf's folder. To choose or
+change it later:
+
 ```bash
 ./shelf data /path/to/folder
 ```
