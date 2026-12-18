@@ -1097,7 +1097,7 @@ that frees the engine's memory are in Tools > ComfyUI.
 
 ## Run it
 
-You need Docker (with its compose plugin). Then:
+You need Docker: Docker Engine with its compose plugin on Linux, Docker Desktop on macOS and Windows. Then:
 
 ```bash
 ./shelf            # builds and starts everything, then shows what it does; Ctrl+C stops it
@@ -1114,6 +1114,35 @@ configure and nothing is written outside the folder.
 | `output/`, `input/` | The images, and the files workflows load |
 | `user/` | Workflows, and your templates in `user/templates/` |
 | `.shelf/` | ComfyShelf's own files: the database, thumbnails and the engine's list of packs |
+
+### macOS and Windows
+
+ComfyShelf works the same on every system. A few things differ because of what Docker can do on each one.
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Where to run `./shelf` | A terminal | Terminal | WSL (Ubuntu), or `shelf.cmd` |
+| GPUs used | NVIDIA, Intel Arc, AMD | Apple silicon | NVIDIA, Intel Arc |
+| The engine runs | In Docker | As a program on the Mac | In Docker |
+
+**macOS.** Docker on a Mac cannot reach the GPU, so the engine runs as a program on the Mac itself, on Apple's GPU.
+`./shelf` installs it in `.shelf/native`, with every package at a fixed version, and starts and stops it with the
+rest. Building it the first time takes a while. Macs with an Intel processor run the engine in Docker, on the CPU.
+The Mac needs its developer tools once: `xcode-select --install`.
+
+**Windows.** Install Docker Desktop and turn on its WSL integration for your Linux, or install Docker Engine inside
+WSL. Keep the ComfyShelf folder in WSL's own files, not on `C:`, so Docker reads them quickly. `shelf.cmd` runs
+`./shelf` in WSL from Windows. Each Intel Arc card gets its own engine, as on Linux. AMD cards are not reached
+through WSL, so the engine uses the CPU.
+
+**Docker Desktop and access.** With Docker Desktop, ComfyShelf cannot see which device a request comes from. With
+**This machine only**, the page's port is open on this computer alone, and everything works as on Linux. With other
+devices let in, this computer counts as one more device: root signs in with a password, and the Local network
+setting cannot tell your network from a tunnel to the internet.
+
+**The helper.** With Docker Desktop, a small helper runs on the computer while ComfyShelf runs. It lets the page
+change things only the computer can do, such as remote access, Tailscale and the Mac's engine. It answers only
+ComfyShelf, on this computer.
 
 ### Importing a ComfyUI install
 
@@ -1172,7 +1201,7 @@ Reading the database there needs Python 3 on that machine, or ComfyShelf running
 
 ### The GPU
 
-`./shelf` looks at the machine at each start: Intel Arc, NVIDIA, AMD, or no GPU. When the hardware changes, the
+`./shelf` looks at the machine at each start: Intel Arc, NVIDIA, AMD, Apple silicon, or no GPU. When the hardware changes, the
 engine is built again for it. Set `HARDWARE` in `.env` to choose yourself.
 
 NVIDIA cards get one of two PyTorch builds:

@@ -23,6 +23,18 @@ Four containers, each built with everything it needs (what runs is what was buil
 - `builder`: rebuilds and restarts the engine when the Manager applies changes. It runs `docker compose` in this folder
   through Docker's socket (mounted into it), and listens on 127.0.0.1:8866 only.
 
+On Docker Desktop (macOS, Windows), `./shelf` adds `compose.desktop.yml`. The containers there share one network of
+their own (held by `net`), since `network_mode: host` is not available, and still reach each other on 127.0.0.1.
+`door` opens the page's port on the computer. The builder's own `./shelf` commands go to `agent/agent.py`, a helper
+`./shelf` runs on the computer: on Docker Desktop, stepping out of a container lands in Docker's virtual machine.
+`app/access.py` treats `door` as this machine only while the page answers this machine alone.
+
+On a Mac with Apple silicon, the engine is a program, not a container: `engine/native.sh` builds it in
+`.shelf/native` (uv and Python at fixed versions, `engine/locks/mps.txt`) and runs it with `engine/start.sh`, as the
+container does. The engine's container is in a profile that is never started. The API reaches the engine at
+`host.docker.internal`, and the builder builds and restarts it through `./shelf engine`. On Windows, `./shelf` runs
+in WSL2 and reaches the GPUs through WSL's own device (`/dev/dxg`).
+
 Command line inside the container:
 
 ```bash

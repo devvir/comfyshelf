@@ -27,14 +27,19 @@ The ComfyUI canvas stays one click away for when you want it.
 
 ## Install
 
-You need Docker with the Compose plugin. Then:
+ComfyShelf runs on Linux, macOS and Windows. You need Docker: Docker Engine with the Compose plugin on Linux,
+Docker Desktop on macOS and Windows. Then:
 
 ```bash
 git clone https://github.com/devvir/comfyshelf && cd comfyshelf
 ./shelf
 ```
 
-Open http://localhost:8865. The first start builds the ComfyUI engine, which takes a few minutes.
+On Windows, run these in WSL (Ubuntu), or start it with `shelf.cmd`. On a Mac, the developer tools are needed
+once: `xcode-select --install`.
+
+Open http://localhost:8865. The first start builds the ComfyUI engine, which takes a few minutes. It uses the GPU it
+finds: NVIDIA, Intel Arc or AMD on Linux, NVIDIA or Intel Arc on Windows, and Apple silicon on a Mac.
 
 Everything is stored in this folder. `./shelf help` lists the other commands.
 
