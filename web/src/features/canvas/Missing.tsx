@@ -67,13 +67,13 @@ function FileRow({ f, have }: { f: File; have: string[] }) {
   return <>
     <tr>
       <td><Code>{f.value}</Code><Hint>{f.node} · {f.input}</Hint></td>
-      <td className={s.fileActions}>{going ? <span className={s.installing}>Downloading<ProgressBar w={100} value={going.total ? 100 * going.done / going.total : 0} /></span> : <>
+      <td><div className={s.fileActions}>{going ? <span className={s.installing}>Downloading<ProgressBar w={100} value={going.total ? 100 * going.done / going.total : 0} /></span> : <>
         {have.length > 0 && <ComfySelect size="xs" w={200} placeholder="Use one you have" aria-label={`Instead of ${f.value}`}
           data={have} value={null} onChange={v => v && edit(g => swapValue(g, f.value, v), 'model')} />}
         {f.url && <Button size="xs" tone="primary" title={f.url} onClick={() => get(f.url!, f.folder || folder || 'checkpoints', f.value.split('/').pop()!)}>Download</Button>}
         <Button size="xs" onClick={() => setFinding(x => !x)}>Find...</Button>
         <Button size="xs" onClick={byLink}>Link...</Button>
-      </>}</td>
+      </>}</div></td>
     </tr>
     {finding && <tr><td colSpan={2}><ModelSearch q={q} setQ={setQ} autoFocus
       action={m => <Button size="xs" onClick={() => { get(m.url, folder ?? m.folder, m.filename); setFinding(false); }}>Use</Button>} /></td></tr>}
