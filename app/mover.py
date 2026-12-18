@@ -77,12 +77,14 @@ def plan(sorted_dir: Path, roots: list[Path], min_age: int, ids: list[int] | Non
 def remove_emptied(dirs: set[Path], keep: list[Path]) -> int:
     """Remove the folders files were just moved out of, and their parents, while they are empty.
     Only os.rmdir: a folder with anything in it (say, a file ComfyUI wrote a moment ago) stays.
-    Folders in `keep` (the scan roots, the sorted folder) and anything above them always stay."""
+    Folders in `keep` (the scan roots, the sorted folder) and anything above them always stay, and so does the
+    staging folder with everything in it: the engine makes its folder there, then writes into it, and a folder
+    removed in between makes the job fail (a job of a second or two often ends between the two)."""
     keep = [k.resolve() for k in keep]
     removed = 0
     for d in sorted(dirs, key=lambda p: len(p.parts), reverse=True):  # deepest first
         d = d.resolve()
-        while d not in keep and any(k in d.parents for k in keep):
+        while d not in keep and any(k in d.parents for k in keep) and STAGING not in d.parts:
             try:
                 d.rmdir()
             except OSError:  # not empty, gone already, or no permission: leave it

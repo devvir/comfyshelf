@@ -434,3 +434,14 @@ def test_a_piece_of_work_is_kept_whole_or_undone(tmp_path):
     work(False)
     assert not c.in_transaction and db.get_setting(c, "owned") == "False"
     c.close(); db._local.__dict__.clear()
+
+
+def test_folders_in_the_staging_folder_stay_once_emptied(tmp_path):
+    """The engine makes its folder in .staging, then writes into it: a folder removed in between failed short jobs
+    with "No such file or directory"."""
+    root = tmp_path / "out"
+    space = root / ".staging" / ":root:"
+    space.mkdir(parents=True)
+    (root / "x").mkdir()
+    assert mover.remove_emptied({space, root / "x"}, [root]) == 1
+    assert space.is_dir() and not (root / "x").exists()
