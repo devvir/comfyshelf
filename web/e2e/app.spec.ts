@@ -1185,7 +1185,7 @@ test('Tools > Inspect: each checker by default, its options kept per user', asyn
   await expect(page.locator('[data-checker="counts"]').getByLabel('Counts by default')).toHaveValue('Never');
 });
 
-test('enhance: people, with the sampling and the upscaling set in the window; hands say what is missing', async ({ page, request }) => {
+test('enhance: people, with the sampling and the upscaling set in the window; hands say what is missing, with a Download beside it', async ({ page, request }) => {
   await cards(page).nth(3).click({ button: 'right' });
   await menu(page).getByText('Enhance', { exact: true }).hover();
   await expect(menu(page).getByText('Everything...')).toBeVisible();
@@ -1204,7 +1204,15 @@ test('enhance: people, with the sampling and the upscaling set in the window; ha
   await cards(page).nth(3).click({ button: 'right' });
   await menu(page).getByText('Enhance', { exact: true }).hover();
   await page.getByRole('menuitem', { name: 'Hands...' }).click();
-  await expect(page.getByRole('dialog', { name: /Enhance · Hands/ }).getByText('hand_yolov8s.pt')).toBeVisible();
+  const hands = page.getByRole('dialog', { name: /Enhance · Hands/ });
+  await expect(hands.getByText('hand_yolov8s.pt')).toBeVisible();
+  // a missing detector is downloaded from where it is asked for, into its folder
+  await page.route('**/api/manager/downloads', r => r.request().method() === 'POST'
+    ? r.fulfill({ json: { id: 'd1', url: 'https://x', folder: 'ultralytics/bbox', filename: 'hand_yolov8s.pt', state: 'downloading', done: 0, total: 0, error: null, started: 0 } })
+    : r.continue());
+  const sent = page.waitForRequest(r => r.url().endsWith('/api/manager/downloads') && r.method() === 'POST');
+  await hands.getByRole('button', { name: 'Download', exact: true }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ folder: 'ultralytics/bbox', filename: 'hand_yolov8s.pt' });
 });
 
 test('selecting: a click opens the side panel; Select or Ctrl adds, Shift takes the rectangle of the grid, a click outside or Esc clears', async ({ page }) => {

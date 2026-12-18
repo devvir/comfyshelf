@@ -68,11 +68,19 @@ export function DownloadLink({ url, file, folder, label = 'download' }: { url: s
 }
 
 export interface Needed { name: string; url: string; where: string; optional?: string | null }
-/** What ComfyUI lacks, each with where to get it and where it goes. blocking: can't go on without them. */
-export function MissingNotice({ items, blocking }: { items: Needed[]; blocking: boolean }) {
+/** What ComfyUI lacks, each with where to get it and where it goes. blocking: can't go on without them. action: a
+ * control beside each (Download, Install); all: one for every item at once; note: a line under the list. */
+export function MissingNotice({ items, blocking, action, all, note }: {
+  items: Needed[]; blocking: boolean; action?: (n: Needed) => React.ReactNode; all?: React.ReactNode; note?: React.ReactNode }) {
   return <Notice tone={blocking ? 'error' : 'warn'} title={blocking ? 'Missing files' : 'Optional files'}>
-    <List size="sm">{items.map(m => <List.Item key={m.name}><Link href={m.url}>{m.name}</Link> → {m.where}{m.optional ? ` (${m.optional})` : ''}</List.Item>)}</List>
-    <Text size="xs" c="dimmed" mt={4}>Restart the engine after adding the files.</Text>
+    <List size="sm" spacing={6}>{items.map(m => <List.Item key={m.name}>
+      <Group gap={8} wrap="nowrap" justify="space-between">
+        <span><Link href={m.url}>{m.name}</Link> → {m.where}{m.optional ? ` (${m.optional})` : ''}</span>
+        {action?.(m)}
+      </Group>
+    </List.Item>)}</List>
+    {all && <Group mt={8}>{all}</Group>}
+    {note && <Text size="xs" c="dimmed" mt={4}>{note}</Text>}
   </Notice>;
 }
 

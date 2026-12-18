@@ -2,19 +2,21 @@
 // Textures: a low-denoise pass; Upscale; Everything: one after the other) for one image, the selection, or everything
 // shown. Whatever the settings (Tools > Enhance) say is only what the window starts with: the model, the sampling, each
 // step and the upscaling on top are all set here. Ctrl+click in the menu queues at once (Shift+click: at
-// the top), unless ComfyUI lacks something: then the window opens to say what, with links.
+// the top), unless ComfyUI lacks something: then the window opens to say what, with a Download or Install beside each.
 import { num } from '../../lib/format';
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '../../ui';
 import { client, errorText, ok } from '../../api/client';
-import { refresh, useEnhanceInfo } from '../../api/queries';
+import { K } from '../../api/keys';
+import { queryClient, refresh, useEnhanceInfo } from '../../api/queries';
+import { NeededFiles } from '../manager/NeededFiles';
 import type { EnhanceInfo, EnhanceStep } from '../../api/types';
 import { shortName } from '../../lib/format';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import { autoOpenPreview, useSession, type EnhanceRequest } from '../../store/session';
 import { ui } from '../../store/ui';
 import {
-  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, MissingNotice, Notice, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle,
+  ComfySelect, Dialog, DialogBody, DialogLayout, Dropdown, FormGrid, FormRow, Hint, Notice, NumberField, QueueFooter, ScopePicker, TextField, Thumb, Toggle,
   toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
@@ -99,7 +101,7 @@ function Form({ req, t, onClose }: { req: EnhanceRequest; t: EnhanceInfo; onClos
       <FormGrid>
         {!t.comfy.ok && <FormRow full><Notice>{t.comfy.error}</Notice></FormRow>}
         {t.problem && <FormRow full><Notice>{t.problem}</Notice></FormRow>}
-        {t.missing.length > 0 && <FormRow full><MissingNotice items={t.missing} blocking={blocked(t)} /></FormRow>}
+        {t.missing.length > 0 && <FormRow full><NeededFiles items={t.missing} blocking={blocked(t)} changed={() => void queryClient.invalidateQueries({ queryKey: [K.enhance] })} /></FormRow>}
         {options.length > 1 && <FormRow full><ScopePicker value={scope} onChange={setScope} options={options} /></FormRow>}
         <FormRow label="Model">
           <ComfySelect value={model} onChange={setModel} auto={own(it.model_alias || it.model)} data={t.models} aria-label="Model" />
