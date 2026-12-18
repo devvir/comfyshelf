@@ -99,3 +99,14 @@ def test_a_switch_passes_on_whatever_is_wired_into_it():
     g["99"] = {"class_type": "ComfySwitchNode", "inputs": {"switch": True, "on_true": g[sampler]["inputs"]["model"]}}
     g[sampler]["inputs"]["model"] = ["99", 0]
     assert check(g, defs.get) == []
+
+
+def test_a_growing_list_of_inputs_counts_as_given():
+    """A required input that grows (COMFY_AUTOGROW_V3, such as Math Expression's values) arrives as values.a,
+    values.b...: given, not missing. ComfyUI's own Wan 2.2 templates have one."""
+    defs = {**DEFS, "ComfyMathExpression": {"input": {"required": {"expression": ["STRING", {}], "values": ["COMFY_AUTOGROW_V3", {
+        "template": {"input": {"required": {"value": ["FLOAT,INT,BOOLEAN", {}]}}, "names": ["a", "b"], "min": 1}}]}}, "output": ["FLOAT", "INT"]}}
+    g = {"1": {"class_type": "ComfyMathExpression", "inputs": {"expression": "a + 1", "values.a": 2}}}
+    assert check(g, defs.get) == []
+    g["1"]["inputs"] = {"expression": "a + 1"}
+    assert check(g, defs.get) == ["ComfyMathExpression (1): needs values"]

@@ -143,6 +143,7 @@ def _options(spec: list) -> list | None:
     return None
 
 
+GROWS = ("COMFY_AUTOGROW_V3", "COMFY_DYNAMICCOMBO_V3")  # an input that is a list of inputs, each named "input.name"
 MATCH = "COMFY_MATCHTYPE_V3"  # a node's own type is what is wired into it (a switch, a loop): ComfyUI settles it when it runs
 
 
@@ -190,8 +191,10 @@ def check(graph: dict, defs: Defs) -> list[str]:
             out.append(f"ComfyUI lacks the node {cls}" + (f" ({pack})" if pack else ""))
             continue
         inputs = n.get("inputs", {})
-        for k in d.get("input", {}).get("required") or {}:
-            if k not in inputs:  # a default doesn't stand in: ComfyUI wants every required input given
+        for k, spec in (d.get("input", {}).get("required") or {}).items():
+            # a default doesn't stand in: ComfyUI wants every required input given. A growing list's inputs are
+            # named after it (values.a, values.b...)
+            if k not in inputs and not (spec and spec[0] in GROWS and any(x.startswith(k + ".") for x in inputs)):
                 out.append(f"{_title(nid, n)}: needs {k}")
         for k, v in inputs.items():
             spec, _ = _spec(d, k)
