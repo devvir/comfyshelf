@@ -263,7 +263,9 @@ class Engines:
 
 class Monitors:
     """Every engine's live side, asked as one (monitor.Monitor's own questions): a job's progress and frames are with
-    the engine that runs it."""
+    the engine that runs it. A worker (workers.Worker) like the one monitor it stands for."""
+
+    name = "monitor"
 
     def __init__(self, all_: Engines):
         self.all = all_
@@ -280,7 +282,11 @@ class Monitors:
             m.stop()
 
     def status(self) -> dict:
-        return self._each()[0].status() if self._each() else {}
+        """As one monitor's: alive and connected when every engine's is, the first error any has."""
+        each = [m.status() for m in self._each()]
+        return {"name": self.name, "kind": "connection", "alive": bool(each) and all(s.get("alive") for s in each),
+                "connected": bool(each) and all(s.get("connected") for s in each),
+                "error": next((s.get("error") for s in each if s.get("error")), None)}
 
     def run(self, prompt_id: str) -> dict | None:
         return next((r for r in (m.run(prompt_id) for m in self._each()) if r), None)

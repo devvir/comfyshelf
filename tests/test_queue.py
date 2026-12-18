@@ -1339,3 +1339,25 @@ def test_sorted_by_prompt_the_collection_shown_then_the_prompt_itself():
             {"id": 5, "prompt_alias": "indoors", "positive": "a cat", "prompt_hash": "d1"},
             {"id": 6, "prompt_alias": "outdoors/park", "positive": "a dog sleeping", "prompt_hash": "a1"}]
     assert [j["id"] for j in sorted(jobs, key=queue.SORTS["prompt"])] == [5, 2, 6, 4, 1, 3]
+
+
+def test_several_cards_monitors_are_one_background_worker():
+    """With several cards, every engine's monitor is watched as one worker (app/background/monitor.py): it registers by
+    name like any other, and its status is every monitor's at once. Without a name, the app did not start."""
+    from app import comfy, engines, workers
+
+    class M:
+        def __init__(self, alive, error=None):
+            self.s = {"alive": alive, "connected": alive, "error": error}
+
+        def status(self):
+            return self.s
+
+    c = comfy.Client("http://127.0.0.1:1")
+    m = engines.Monitors(engines.Engines([engines.Engine("gpu0", c, monitor=M(True)), engines.Engine("gpu1", c, monitor=M(False, "lost"))]))
+    try:
+        workers.register(m)
+        assert workers._all["monitor"] is m
+        assert m.status() == {"name": "monitor", "kind": "connection", "alive": False, "connected": False, "error": "lost"}
+    finally:
+        workers._all.pop("monitor", None)
