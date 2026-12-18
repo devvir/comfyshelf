@@ -1,6 +1,6 @@
 // The canvas: workflows opened (from an image, from a file), edited, saved, run on the stand-in engine.
 import { readFileSync } from 'fs';
-import { expect, test, type Locator, type Page } from './fixtures';
+import { expect, test, type Locator, type Page, type Route } from './fixtures';
 
 /** A click on a number on a node, where it shows: the layer over it (for dragging) takes the click, as in ComfyUI. */
 async function tap(field: Locator) {
@@ -505,7 +505,11 @@ test('a job opened from its forming card (its menu, or dropped on the canvas) sh
   const items = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items;
   const made = await (await request.post('/api/gen/submit', { data: { image_id: items[0].id, seed_mode: 'list', seed_spec: '987002' } })).json();
   const pid = made.prompt_ids[0] as string;
-  await request.post('/api/test/engine?paused=false&seconds=4');
+  await request.post('/api/test/engine?paused=false&seconds=8');
+  // previews answered slower than the steps come (a slow machine, the page over a network) still show: each answer
+  // held until the next step has asked for its own
+  let held: Route | null = null;
+  await page.route('**/api/comfy/preview?*', async r => { const was = held; held = r; await was?.continue(); });
   try {
     await page.goto('/#tab=gallery');
     const card = page.locator(`[data-i][data-making="${pid}"]`);
@@ -514,7 +518,9 @@ test('a job opened from its forming card (its menu, or dropped on the canvas) sh
     await page.getByRole('menu').getByText('Open in canvas').click();
     const sampler = nodes(page).filter({ hasText: 'KSampler' }).first().locator('> div').first();
     await expect(sampler).toHaveClass(/running/, { timeout: 15_000 });
-    await expect(sampler.getByAltText('Preview')).toBeVisible();
+    await expect(sampler.getByAltText('Preview')).toBeVisible({ timeout: 10_000 });
+    const done = await sampler.locator('[class*="progress"] > div').evaluate(d => parseFloat((d as HTMLElement).style.width));
+    expect(done).toBeLessThan(100);  // shown while sampling, not only once the last step's answer is the last one asked
     await expect(sampler).not.toHaveClass(/running/, { timeout: 20_000 });
     await expect(nodes(page).filter({ hasText: 'Save Image' }).first().locator('img')).toBeVisible();
     // the same card dropped on the canvas opens the job too, with what it made

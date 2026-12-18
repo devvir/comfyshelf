@@ -9,4 +9,4 @@ export const test = base.extend<{ fresh: void }>({
   }, { auto: true }],
 });
 export { expect };
-export type { Page, APIRequestContext, Locator, BrowserContext } from '@playwright/test';
+export type { Page, APIRequestContext, Locator, BrowserContext, Route } from '@playwright/test';

@@ -1,7 +1,7 @@
 // The canvas's nodes: an engine node (inputs on the left, outputs on the right, then its widgets, then the
 // images it made), a note, a reroute, a group's frame. Each widget that sets an input has its own socket, so
 // a link can feed it instead.
-import { memo, useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Handle, NodeResizeControl, NodeResizer, Position, ResizeControlVariant, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { useCanvasNodes } from '../../api/queries';
 import { Button, IconButton, showMenuAt, TextArea, toastError } from '../../ui';
@@ -131,14 +131,20 @@ function Frame({ n, extra, onFile, children }: { n: WfNode; selected?: boolean; 
 function LivePreview({ step }: { step: number }) {
   const [url, setUrl] = useState<string | null>(null);
   const job = useCanvas(st => st.run?.pid ?? '');
+  // steps can come faster than answers (a slow machine, the page over a network): an answer still shows unless a
+  // later one already has, or the job followed changed
+  const at = useRef({ job: '', asked: 0, shown: 0 }), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
-    let gone = false, made: string | null = null;
+    const now = at.current;
+    if (now.job !== job) Object.assign(now, { job, asked: 0, shown: 0 });
+    const n = ++now.asked;
     fetch(`/api/comfy/preview?${new URLSearchParams({ job })}`, { cache: 'no-store' }).then(r => r.status === 200 ? r.blob() : null).then(b => {
-      if (!b || gone) return;
-      made = URL.createObjectURL(b);
+      if (!b || !alive.current || now.job !== job || n < now.shown) return;
+      now.shown = n;
+      const made = URL.createObjectURL(b);
       setUrl(old => { if (old) URL.revokeObjectURL(old); return made; });
     }).catch(() => {});
-    return () => { gone = true; };
   }, [step, job]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   return url ? <div className={s.images}><img src={url} alt="Preview" /></div> : null;
