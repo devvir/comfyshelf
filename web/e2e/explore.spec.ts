@@ -192,6 +192,7 @@ test('a download a site refuses without a key: where to make one, where it goes,
   await model.getByRole('button', { name: 'Open Settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
   await expect(settings.getByText('Civitai API key')).toBeVisible();
+  await settings.getByText('Civitai API key').click({ trial: true });   // over the model's window, not hidden under it
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   await expect(model).toBeVisible();   // Settings closed: back where the notice was

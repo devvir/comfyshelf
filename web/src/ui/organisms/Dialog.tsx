@@ -1,7 +1,7 @@
 // A window over the page. With a title, it lays out its own header and body; without one, its content does
 // (DialogHeader, DialogBody), for a window whose title comes from what it loads. QueueFooter: the status, Close
 // and Queue (Ctrl+Enter queues at the end, Shift+Enter at the top; Esc: onEscape, unless a list is open).
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Modal, Text } from '@mantine/core';
 import { Button } from '../atoms';
 import { QueueButton } from '../molecules';
@@ -24,8 +24,9 @@ export interface DialogProps {
 }
 
 // the windows open, in the order they opened: Esc closes the last one only (one window opened from another, such as
-// Settings from a notice, leaves the first one where it was)
+// Settings from a notice, leaves the first one where it was), and the last one opened is drawn over the others
 const stack: symbol[] = [];
+const BASE_Z = 200, ON_TOP_Z = 400;  // Mantine's own for a window; a question asked from one, over every window
 const listOpen = () => [...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility());
 
 function useEscape(opened: boolean, enabled: boolean, onClose: () => void) {
@@ -47,10 +48,11 @@ function useEscape(opened: boolean, enabled: boolean, onClose: () => void) {
 
 export function Dialog({ opened, onClose, title, subtitle, size = 620, fullScreen, flush, closeOnEscape = true, onTop, children }: DialogProps) {
   useOverlay(opened, onClose);
+  const above = useMemo(() => opened ? stack.length : 0, [opened]);  // the windows already open when this one opened
   useEscape(opened, closeOnEscape, onClose);
   const phone = usePhone();  // a phone: every window fills the screen
   fullScreen = fullScreen || phone;
-  return <Modal.Root opened={opened} onClose={onClose} size={size} centered fullScreen={fullScreen} closeOnEscape={false} zIndex={onTop ? 400 : undefined}>
+  return <Modal.Root opened={opened} onClose={onClose} size={size} centered fullScreen={fullScreen} closeOnEscape={false} zIndex={(onTop ? ON_TOP_Z : BASE_Z) + above}>
     <Modal.Overlay backgroundOpacity={0.55} blur={6} />
     <Modal.Content radius={fullScreen ? 0 : 'lg'}>
       {title != null ? <><DialogHeader title={title} subtitle={subtitle} onClose={onClose} />{flush ? children : <DialogBody>{children}</DialogBody>}</> : children}
