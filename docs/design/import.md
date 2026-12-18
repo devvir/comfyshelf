@@ -35,8 +35,20 @@ The other install answers from new routes for root only:
 | `GET /api/export/files?kind=` | The files of a kind (images, models, uploads, workflows): path, size, content hash |
 | `GET /api/export/file?kind=&path=` | One file, streamed |
 
-The receiving install does the work in a background task of its own app, so the page shows progress and nothing has
-to stop. The data is merged into the running database. There is no file swap and no restart.
+The receiving install does the work in a background task of its own app, in three stages. Only the last one changes
+anything here.
+
+| Stage | What happens | Takes | This install |
+| --- | --- | --- | --- |
+| 1. Look | The other install's database copy and its file lists come over. The summary and the questions are worked out from them | Seconds | Untouched |
+| 2. Fetch | The files this install does not have yet (compared by content hash) are downloaded into a staging folder | Most of the time | Untouched: it runs and makes images as usual |
+| 3. Apply | The staged files move into place, and the other database is merged into this one | Seconds to a minute | Changed, while running: no restart |
+
+- The staging folder is inside the data folder, so the files stay under its lock, and moving them into place in
+  stage 3 is a rename, not a second copy. Models are staged beside the models folder, for the same reason.
+- Fetch can be stopped, and goes on from where it stopped when started again. The other install can go offline once
+  stage 2 is done.
+- Files already here are never downloaded, so a second import after a first fetches only what is new.
 
 ## 3. What comes over, and how it merges
 
@@ -83,9 +95,11 @@ Tools, Import gets a third part, beside importing a ComfyUI install and a ComfyU
 2. **Check** shows what would come over, in short numbers (1.2K images, 38 GB of models), what is already here, the
    free space it needs, and the questions. Import is disabled while the other install cannot be reached, the
    password is wrong, or there is not enough room.
-3. **Import** starts it. Progress shows by kind (images, models...) with the size done, and can be cancelled. A
-   cancelled or interrupted import goes on from where it stopped when started again.
-4. When it ends, a summary says what came over and what was skipped, and the gallery shows the new images.
+3. **Import** starts the fetch. Progress shows by kind (images, models...) with the size done, and can be stopped.
+   ComfyShelf goes on working meanwhile. A stopped or interrupted fetch goes on from where it stopped.
+4. When the fetch is done, the answers are applied. If something changed here in the meantime that raises a new
+   question, it is asked then.
+5. A summary says what came over and what was skipped, and the gallery shows the new images.
 
 ## 6. The command
 
@@ -98,11 +112,13 @@ away: see the open questions.
 ## 7. Steps
 
 1. The export routes, root only, with tests.
-2. The merge, table by table, with a test per row of section 3 and per question of section 4.
-3. The file copy: manifests compared, missing files streamed, resumable, with progress.
-4. The page: Check, the questions, progress, the summary. Browser tests.
-5. The command, using the same work through the API.
-6. Docs: the reference's "Moving to another machine" rewritten as "Importing another ComfyShelf".
+2. Stage 1: the database copy and file lists fetched, the summary and the questions worked out.
+3. Stage 2: the missing files fetched into the staging folder, resumable, with progress.
+4. Stage 3: the files moved into place and the merge, table by table, with a test per row of section 3 and per
+   question of section 4.
+5. The page: Check, the questions, progress, the summary. Browser tests.
+6. The command, using the same work through the API.
+7. Docs: the reference's "Moving to another machine" rewritten as "Importing another ComfyShelf".
 
 ## 8. Open questions for the owner
 
