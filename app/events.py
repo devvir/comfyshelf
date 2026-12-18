@@ -44,6 +44,7 @@ EVENTS: dict[str, str] = {
     "job.ended": "A job ended. id, state: done, failed or cancelled, error. card: the id its card had, for one cancelled while it waited.",
     "queue.empty": "The queue ran out of jobs. done, failed (how many since it was last empty).",
     "download.ended": "A model download ended. name, state: done, failed or cancelled, error, user.",
+    "import.changed": "The import of another ComfyShelf moved on (app/importing): GET /api/import says where it stands. user (root).",
     "engine.stopped": "The engine stopped answering, with nothing meant to stop it.",
 }
 

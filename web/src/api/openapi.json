@@ -3661,6 +3661,25 @@
     "title": "ExportKind",
     "type": "object"
    },
+   "ExportPack": {
+    "additionalProperties": false,
+    "properties": {
+     "commit": {
+      "title": "Commit",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "commit"
+    ],
+    "title": "ExportPack",
+    "type": "object"
+   },
    "ExportSpace": {
     "additionalProperties": false,
     "properties": {
@@ -3702,6 +3721,13 @@
       "title": "Kinds",
       "type": "object"
      },
+     "packs": {
+      "items": {
+       "$ref": "#/components/schemas/ExportPack"
+      },
+      "title": "Packs",
+      "type": "array"
+     },
      "queued": {
       "title": "Queued",
       "type": "integer"
@@ -3730,7 +3756,8 @@
      "users",
      "spaces",
      "kinds",
-     "queued"
+     "queued",
+     "packs"
     ],
     "title": "ExportSummary",
     "type": "object"
@@ -10397,6 +10424,245 @@
     "title": "SharedAttrs",
     "type": "object"
    },
+   "ShelfImportCheck": {
+    "properties": {
+     "address": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Address",
+      "type": "string"
+     },
+     "password": {
+      "maxLength": 300,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "address",
+     "password"
+    ],
+    "title": "ShelfImportCheck",
+    "type": "object"
+   },
+   "ShelfImportChoose": {
+    "properties": {
+     "answers": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "title": "Answers",
+      "type": "object"
+     },
+     "choices": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "default": {},
+      "title": "Choices",
+      "type": "object"
+     }
+    },
+    "title": "ShelfImportChoose",
+    "type": "object"
+   },
+   "ShelfImportKind": {
+    "additionalProperties": false,
+    "properties": {
+     "bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bytes"
+     },
+     "fetch": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fetch"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "new": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New"
+     }
+    },
+    "required": [
+     "n"
+    ],
+    "title": "ShelfImportKind",
+    "type": "object"
+   },
+   "ShelfImportQuestion": {
+    "additionalProperties": false,
+    "properties": {
+     "about": {
+      "title": "About",
+      "type": "string"
+     },
+     "answer": {
+      "title": "Answer",
+      "type": "string"
+     },
+     "answers": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Answers",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "items": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "n": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "N"
+     }
+    },
+    "required": [
+     "id",
+     "about",
+     "answers",
+     "answer"
+    ],
+    "title": "ShelfImportQuestion",
+    "type": "object"
+   },
+   "ShelfImportState": {
+    "additionalProperties": false,
+    "properties": {
+     "address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Address"
+     },
+     "choices": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "default": {},
+      "title": "Choices",
+      "type": "object"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "failed": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failed"
+     },
+     "kinds": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ShelfImportKind"
+      },
+      "default": {},
+      "title": "Kinds",
+      "type": "object"
+     },
+     "questions": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ShelfImportQuestion"
+      },
+      "title": "Questions",
+      "type": "array"
+     },
+     "spaces": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ExportSpace"
+      },
+      "title": "Spaces",
+      "type": "array"
+     },
+     "stage": {
+      "title": "Stage",
+      "type": "string"
+     },
+     "started": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started"
+     },
+     "users": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/ExportUser"
+      },
+      "title": "Users",
+      "type": "array"
+     }
+    },
+    "required": [
+     "stage"
+    ],
+    "title": "ShelfImportState",
+    "type": "object"
+   },
    "ShelfWorkflow": {
     "additionalProperties": false,
     "properties": {
@@ -16887,6 +17153,124 @@
      }
     },
     "summary": "Image Graph"
+   }
+  },
+  "/api/import": {
+   "delete": {
+    "operationId": "forget_api_import_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Forget"
+   },
+   "get": {
+    "operationId": "where_api_import_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/ShelfImportState"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Where Api Import Get"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Where"
+   }
+  },
+  "/api/import/check": {
+   "post": {
+    "operationId": "check_api_import_check_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShelfImportCheck"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShelfImportState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check"
+   }
+  },
+  "/api/import/choices": {
+   "put": {
+    "operationId": "choose_api_import_choices_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShelfImportChoose"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShelfImportState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Choose"
    }
   },
   "/api/inspect": {

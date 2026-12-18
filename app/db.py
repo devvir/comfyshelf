@@ -323,9 +323,10 @@ def _private(path: Path) -> None:
             pass
 
 
-def migrate(c: sqlite3.Connection) -> None:
+def migrate(c: sqlite3.Connection, backup: bool = True) -> None:
     """Each migration once (app/migrations/), in order, each in its own transaction (all of it or none); PRAGMA
-    user_version counts those done. A copy of the file is made first. A database a newer version made is left alone."""
+    user_version counts those done. A copy of the file is made first (backup: this install's own database, not a
+    copy of another's being imported). A database a newer version made is left alone."""
     from . import migrations
     steps = migrations.steps()
     done = c.execute("PRAGMA user_version").fetchone()[0]
@@ -334,7 +335,8 @@ def migrate(c: sqlite3.Connection) -> None:
                             "Update ComfyShelf, or put back the copy made before the upgrade.")
     if done == len(steps):
         return
-    _backup(c, done)
+    if backup:
+        _backup(c, done)
     for n, step in enumerate(steps[done:], start=done + 1):
         c.commit()
         c.execute("BEGIN IMMEDIATE")

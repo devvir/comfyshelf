@@ -21,12 +21,18 @@ class ExportKind(Out):
     bytes: int
 
 
+class ExportPack(Out):
+    url: str
+    commit: str
+
+
 class ExportSummary(Out):
     version: int  # the database's (its migrations): an import from a newer install is refused
     users: list[ExportUser]
     spaces: list[ExportSpace]
     kinds: dict[str, ExportKind]  # images, trash, models, uploads, workflows, templates
     queued: int
+    packs: list[ExportPack]  # the engine's node packs (its packs.txt)
 
 
 class ExportFile(Out):

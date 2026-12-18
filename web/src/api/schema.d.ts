@@ -1607,6 +1607,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where */
+        get: operations["where_api_import_get"];
+        put?: never;
+        post?: never;
+        /** Forget */
+        delete: operations["forget_api_import_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/import/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_import_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/import/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose */
+        put: operations["choose_api_import_choices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inspect": {
         parameters: {
             query?: never;
@@ -4290,6 +4342,13 @@ export interface components {
             /** N */
             n: number;
         };
+        /** ExportPack */
+        ExportPack: {
+            /** Commit */
+            commit: string;
+            /** Url */
+            url: string;
+        };
         /** ExportSpace */
         ExportSpace: {
             /** Name */
@@ -4305,6 +4364,8 @@ export interface components {
             kinds: {
                 [key: string]: components["schemas"]["ExportKind"];
             };
+            /** Packs */
+            packs: components["schemas"]["ExportPack"][];
             /** Queued */
             queued: number;
             /** Spaces */
@@ -6300,6 +6361,101 @@ export interface components {
             };
             /** N */
             n: number;
+        };
+        /** ShelfImportCheck */
+        ShelfImportCheck: {
+            /** Address */
+            address: string;
+            /** Password */
+            password: string;
+        };
+        /** ShelfImportChoose */
+        ShelfImportChoose: {
+            /**
+             * Answers
+             * @default {}
+             */
+            answers?: {
+                [key: string]: string;
+            };
+            /**
+             * Choices
+             * @default {}
+             */
+            choices?: {
+                [key: string]: boolean;
+            };
+        };
+        /** ShelfImportKind */
+        ShelfImportKind: {
+            /** Bytes */
+            bytes?: number | null;
+            /** Fetch */
+            fetch?: number | null;
+            /** N */
+            n: number;
+            /** New */
+            new?: number | null;
+        };
+        /** ShelfImportQuestion */
+        ShelfImportQuestion: {
+            /** About */
+            about: string;
+            /** Answer */
+            answer: string;
+            /** Answers */
+            answers: string[];
+            /** Id */
+            id: string;
+            /**
+             * Items
+             * @default []
+             */
+            items?: string[];
+            /** N */
+            n?: number | null;
+        };
+        /** ShelfImportState */
+        ShelfImportState: {
+            /** Address */
+            address?: string | null;
+            /**
+             * Choices
+             * @default {}
+             */
+            choices?: {
+                [key: string]: boolean;
+            };
+            /** Error */
+            error?: string | null;
+            /** Failed */
+            failed?: string | null;
+            /**
+             * Kinds
+             * @default {}
+             */
+            kinds?: {
+                [key: string]: components["schemas"]["ShelfImportKind"];
+            };
+            /**
+             * Questions
+             * @default []
+             */
+            questions?: components["schemas"]["ShelfImportQuestion"][];
+            /**
+             * Spaces
+             * @default []
+             */
+            spaces?: components["schemas"]["ExportSpace"][];
+            /** Stage */
+            stage: string;
+            /** Started */
+            started?: number | null;
+            /**
+             * Users
+             * @default []
+             */
+            users?: components["schemas"]["ExportUser"][];
         };
         /** ShelfWorkflow */
         ShelfWorkflow: {
@@ -9640,6 +9796,112 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     } | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    where_api_import_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfImportState"] | null;
+                };
+            };
+        };
+    };
+    forget_api_import_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    check_api_import_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfImportCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfImportState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_api_import_choices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfImportChoose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfImportState"];
                 };
             };
             /** @description Validation Error */

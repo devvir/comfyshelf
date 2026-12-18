@@ -111,7 +111,12 @@ def summary() -> dict:
         fs = files(k)
         kinds[k] = {"n": len(fs), "bytes": sum(f["size"] for f in fs)}
     waiting = c.execute("SELECT COUNT(*) FROM queue WHERE state = ?", (JOB.WAITING,)).fetchone()[0]
-    return {"version": version(), "users": users, "spaces": spaces, "kinds": kinds, "queued": waiting}
+    from .manager import read_packs
+    try:
+        packs = [{"url": p.url, "commit": p.commit} for p in read_packs()[1]]
+    except OSError:
+        packs = []
+    return {"version": version(), "users": users, "spaces": spaces, "kinds": kinds, "queued": waiting, "packs": packs}
 
 
 def database_copy(dest: Path) -> Path:
