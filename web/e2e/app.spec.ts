@@ -9,6 +9,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText('28 images')).toBeVisible();
 });
 
+// Enhance > Original as artifact at its default again after each test, whatever the test set
+test.afterEach(async ({ request }) => { await request.put('/api/prefs', { data: { key: 'enhance.result.original_artifact', value: null } }); });
+
 const cards = (page: Page) => page.locator('[data-i]');
 const menu = (page: Page) => page.getByRole('menu');
 /** A click on a card's picture: its side panel. */
@@ -1876,7 +1879,6 @@ test('an enhanced image is described as its original, and stacks with it by Enha
   await stack.click();
   const panel = page.locator('[data-stack-panel]');
   await expect(panel.locator('[data-i]')).toHaveCount(2);
-  await request.put('/api/prefs', { data: { key: 'enhance.result.original_artifact', value: null } });
 });
 
 test("an enhanced image's original leaves the gallery and is its first artifact", async ({ request }) => {
