@@ -277,7 +277,7 @@ def test_forgetting_an_import_leaves_nothing_of_it(other):
     assert client.get("/api/import").json() is None and not importing.folder().exists()
 
 
-def test_fetching_stages_the_files_and_forgetting_removes_them(other, monkeypatch):
+def test_importing_fetches_then_merges_and_leaves_nothing_behind(other, monkeypatch):
     import hashlib
     from app import importing
     address, client = other
@@ -288,16 +288,16 @@ def test_fetching_stages_the_files_and_forgetting_removes_them(other, monkeypatc
     _Stub.answers["/api/export/file"] = (200, data, {})
     importing.update(fetch={"images": [{"path": ":root:/new.png", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}]},
                      choices={**client.get("/api/import").json()["choices"], "images": True})
-    assert client.post("/api/import/fetch").json()["stage"] in ("fetching", "fetched")
+    assert client.post("/api/import/start").json()["stage"] in ("fetching", "applying", "done")
     s = _settle(client, "fetching")
-    assert s["stage"] == "fetched" and s["progress"]["done_files"] == s["progress"]["files"] == 1
-    staged = importing.staging("images") / ":root:/new.png"
-    assert staged.read_bytes() == data
-    assert client.post("/api/import/check", json={"address": address, "password": "pw"}).status_code == 200  # a new check starts afresh
-    _settle(client)
-    assert not staged.exists()
+    s = _settle(client, "applying") if s["stage"] == "applying" else s
+    assert s["stage"] == "done", s
+    assert s["progress"]["done_files"] == s["progress"]["files"] == 1
+    assert s["applied"]["images"] == 0  # the same install: every picture is here already
+    assert not (importing.staging("images") / ":root:/new.png").exists() and not (importing.folder() / "theirs.sqlite").exists()
+    assert client.post("/api/import/start").status_code == 400  # done: a new check comes first
 
 
-def test_nothing_can_be_fetched_before_a_check(other):
+def test_nothing_can_be_imported_before_a_check(other):
     _, client = other
-    assert client.post("/api/import/fetch").status_code == 400
+    assert client.post("/api/import/start").status_code == 400

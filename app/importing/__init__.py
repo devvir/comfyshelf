@@ -18,16 +18,16 @@ import threading
 import time
 from pathlib import Path
 
-from .. import context, events, export
+from .. import context, db, events, export
 from . import fetching as _fetch
 from .look import FILE_KINDS, KINDS, open_source, plan
 from .remote import Remote, Unreachable
 
 log = logging.getLogger("comfyshelf.import")
 
-CHECKING, READY, FETCHING, FETCHED, APPLYING, DONE, FAILED = "checking", "ready", "fetching", "fetched", "applying", "done", "failed"
+CHECKING, READY, FETCHING, APPLYING, DONE, FAILED = "checking", "ready", "fetching", "applying", "done", "failed"
 RUNNING = (CHECKING, FETCHING, APPLYING)
-PUBLIC = ("stage", "address", "error", "failed", "started", "kinds", "choices", "questions", "users", "spaces", "progress")
+PUBLIC = ("stage", "address", "error", "failed", "started", "kinds", "choices", "questions", "users", "spaces", "progress", "step", "applied", "into")
 _lock = threading.Lock()
 _stop = threading.Event()  # Stop pressed: the running stage ends at its next step
 
@@ -75,7 +75,7 @@ def update(**changes) -> dict:
 
 
 def _tell() -> None:
-    from .. import db, users
+    from .. import users
     try:
         events.emit("import.changed", None, user=users.root(db.connect())["id"])
     except Exception:  # noqa: BLE001 - the page reads the state again on its next visit
@@ -126,6 +126,7 @@ def check(address: str, password: str) -> dict:
             raise Unreachable("The other ComfyShelf is newer than this one. Update this one first.")
         dbp = r.database(folder() / "theirs.sqlite")
         manifests = {k: r.files(k) for k in FILE_KINDS}
+        (folder() / "manifests.json").write_text(json.dumps(manifests))
         src = open_source(dbp)
         try:
             p = plan(summary, src, manifests)
@@ -137,12 +138,12 @@ def check(address: str, password: str) -> dict:
     return _run(CHECKING, work, address=r.address)
 
 
-def choose(choices: dict[str, bool], answers: dict[str, str]) -> dict:
+def choose(choices: dict[str, bool], answers: dict[str, str], into: int | None = None) -> dict:
     """The kinds ticked and the questions answered, kept until the import is applied. A kind with nothing to import
     stays unticked; an answer a question does not offer is refused."""
     with _lock:
         s = state()
-        if not s or s.get("stage") not in (READY, FETCHED, FAILED) or "kinds" not in s:
+        if not s or s.get("stage") not in (READY, FAILED) or "kinds" not in s:
             raise ValueError("There is no import to choose for. Check another ComfyShelf first.")
         kinds = s["kinds"]
         picked = {k: bool(choices.get(k, s["choices"].get(k))) and kinds[k]["n"] > 0 for k in KINDS}
@@ -152,26 +153,52 @@ def choose(choices: dict[str, bool], answers: dict[str, str]) -> dict:
             if a not in q["answers"]:
                 raise ValueError(f"The answer {a} is not one of the answers to the question {q['id']}.")
             qs.append({**q, "answer": a})
-        return save({**s, "choices": picked, "questions": qs})
+        if into is not None and not db.connect().execute("SELECT 1 FROM profiles WHERE id = ?", (into,)).fetchone():
+            raise ValueError("The space chosen for the images does not exist.")
+        return save({**s, "choices": picked, "questions": qs, "into": into if into is not None else s.get("into")})
 
 
-def fetch() -> dict:
-    """Stage 2, started: the files of the ticked kinds this install lacks, downloaded into the staging folders."""
+def start() -> dict:
+    """The import, started: the files this install lacks are fetched into the staging folders (a stopped fetch goes
+    on where it stopped), then everything ticked is merged into this install. Once merging has begun, a stage
+    started again goes straight to merging: what was merged is not added twice."""
     s = state()
     if s and s.get("stage") in RUNNING:
         raise Busy("An import is running. Stop it, or wait for it to end.")
-    if not s or "kinds" not in s:
-        raise ValueError("There is nothing to fetch. Check another ComfyShelf first.")
+    if not s or "kinds" not in s or s.get("stage") == DONE:
+        raise ValueError("There is nothing to import. Check another ComfyShelf first.")
     todo = _fetch.wanted(s)
-    if short := _fetch.room_needed(todo, staging):
+    if not s.get("fetched") and (short := _fetch.room_needed(todo, staging)):
         raise ValueError(" ".join(short))
     r = Remote(s["address"], s.get("cookie", ""))
 
     def work():
-        p = _fetch.run(r, todo, staging, _stop, lambda p: update(progress=p))
-        update(stage=FETCHED, progress=p)
+        if not state().get("fetched"):
+            p = _fetch.run(r, todo, staging, _stop, lambda p: update(progress=p))
+            update(stage=APPLYING, progress=p, fetched=True)
+        else:
+            update(stage=APPLYING)
+        apply()
 
     return _run(FETCHING, work, back=READY)
+
+
+def apply() -> dict:
+    """Merges what was fetched and what the other database holds into this install (merge.py), then removes what
+    the import kept meanwhile. Not stopped half way: it only adds, and runs again without adding twice."""
+    from .merge import Merge
+    s = state()
+    manifests = json.loads((folder() / "manifests.json").read_text())
+    src = open_source(folder() / "theirs.sqlite")
+    try:
+        done = Merge(s, src, staging, manifests, report=lambda step: update(step=step)).run()
+    finally:
+        src.close()
+    for k in ("images", "trash", "models"):
+        shutil.rmtree(staging(k).parent, ignore_errors=True)
+    for p in (folder() / "files", folder() / "theirs.sqlite", folder() / "manifests.json"):
+        shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+    return update(stage=DONE, step=None, applied=done, cookie=None, fetch=None, finished=time.time())
 
 
 def stop() -> dict | None:
@@ -191,4 +218,4 @@ def forget() -> None:
     _tell()
 
 
-__all__ = ["KINDS", "Busy", "Unreachable", "check", "choose", "fetch", "forget", "public", "state", "stop"]
+__all__ = ["KINDS", "Busy", "Unreachable", "check", "choose", "forget", "public", "start", "state", "stop"]

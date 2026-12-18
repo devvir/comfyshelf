@@ -1659,7 +1659,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/import/fetch": {
+    "/api/import/start": {
         parameters: {
             query?: never;
             header?: never;
@@ -1668,8 +1668,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Fetch */
-        post: operations["fetch_api_import_fetch_post"];
+        /** Start */
+        post: operations["start_api_import_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6419,6 +6419,8 @@ export interface components {
             choices?: {
                 [key: string]: boolean;
             };
+            /** Into */
+            into?: number | null;
         };
         /** ShelfImportKind */
         ShelfImportKind: {
@@ -6466,6 +6468,10 @@ export interface components {
         ShelfImportState: {
             /** Address */
             address?: string | null;
+            /** Applied */
+            applied?: {
+                [key: string]: number;
+            } | null;
             /**
              * Choices
              * @default {}
@@ -6477,6 +6483,8 @@ export interface components {
             error?: string | null;
             /** Failed */
             failed?: string | null;
+            /** Into */
+            into?: number | null;
             /**
              * Kinds
              * @default {}
@@ -6499,6 +6507,8 @@ export interface components {
             stage: string;
             /** Started */
             started?: number | null;
+            /** Step */
+            step?: string | null;
             /**
              * Users
              * @default []
@@ -9963,7 +9973,7 @@ export interface operations {
             };
         };
     };
-    fetch_api_import_fetch_post: {
+    start_api_import_start_post: {
         parameters: {
             query?: never;
             header?: never;

@@ -10462,6 +10462,17 @@
       "default": {},
       "title": "Choices",
       "type": "object"
+     },
+     "into": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Into"
      }
     },
     "title": "ShelfImportChoose",
@@ -10619,6 +10630,20 @@
       ],
       "title": "Address"
      },
+     "applied": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "integer"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Applied"
+     },
      "choices": {
       "additionalProperties": {
        "type": "boolean"
@@ -10648,6 +10673,17 @@
        }
       ],
       "title": "Failed"
+     },
+     "into": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Into"
      },
      "kinds": {
       "additionalProperties": {
@@ -10697,6 +10733,17 @@
        }
       ],
       "title": "Started"
+     },
+     "step": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Step"
      },
      "users": {
       "default": [],
@@ -17323,9 +17370,9 @@
     "summary": "Choose"
    }
   },
-  "/api/import/fetch": {
+  "/api/import/start": {
    "post": {
-    "operationId": "fetch_api_import_fetch_post",
+    "operationId": "start_api_import_start_post",
     "responses": {
      "200": {
       "content": {
@@ -17338,7 +17385,7 @@
       "description": "Successful Response"
      }
     },
-    "summary": "Fetch"
+    "summary": "Start"
    }
   },
   "/api/import/stop": {

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import context, db
 from .migrations import steps
-from .states import JOB
+from .states import IMG, JOB
 
 SMALL = 64 << 20  # files up to this size are listed with their content hash (workflows, uploads); bigger ones with size
 
@@ -57,12 +57,11 @@ def _images(trash: bool) -> list[dict]:
     if root is None:
         return []
     c = db.connect()
-    rows = c.execute("SELECT i.path, i.size, i.sha256, i.trashed, p.slug FROM images i LEFT JOIN profiles p ON p.id = i.profile "
-                     "WHERE i.missing = 0").fetchall()
+    state = IMG.TRASHED if trash else IMG.PRESENT
+    rows = c.execute("SELECT i.path, i.size, i.sha256, p.slug FROM images i LEFT JOIN profiles p ON p.id = i.profile "
+                     "WHERE i.missing = ?", (state,)).fetchall()
     out = []
     for r in rows:
-        if bool(r["trashed"]) != trash:
-            continue
         try:
             rel = Path(r["path"]).relative_to(root).as_posix()
         except ValueError:
@@ -89,7 +88,10 @@ KINDS = ("images", "trash", "models", "uploads", "workflows", "templates")
 def path_of(kind: str, rel: str) -> Path | None:
     """A file of a kind, by its path from the kind's folder; None when it is not one (outside the folder, hidden)."""
     root = roots().get("images" if kind == "trash" else kind)
-    if root is None or not rel or rel.startswith("/") or any(part in ("..", "") or part.startswith(".") for part in rel.split("/")):
+    parts = rel.split("/") if rel else []
+    if kind == "trash" and parts[:1] == [".trash"]:  # the trash is the one hidden folder its kind reads
+        parts = parts[1:]
+    if root is None or not parts or rel.startswith("/") or any(part in ("..", "") or part.startswith(".") for part in parts):
         return None
     p = (root / rel).resolve()
     try:

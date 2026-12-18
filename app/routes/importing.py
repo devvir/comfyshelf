@@ -26,15 +26,15 @@ def check(body: S.ShelfImportCheck):
 @router.put("/api/import/choices", response_model=S.ShelfImportState)
 def choose(body: S.ShelfImportChoose):
     try:
-        return importing.public(importing.choose(body.choices, body.answers))
+        return importing.public(importing.choose(body.choices, body.answers, body.into))
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
 
 
-@router.post("/api/import/fetch", response_model=S.ShelfImportState)
-def fetch():
+@router.post("/api/import/start", response_model=S.ShelfImportState)
+def start():
     try:
-        return importing.public(importing.fetch())
+        return importing.public(importing.start())
     except importing.Busy as e:
         raise HTTPException(409, str(e)) from None
     except ValueError as e:

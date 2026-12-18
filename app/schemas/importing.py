@@ -32,7 +32,7 @@ class ShelfImportProgress(Out):
 
 
 class ShelfImportState(Out):
-    stage: str  # checking | ready | fetching | fetched | applying | done | failed
+    stage: str  # checking | ready | fetching | applying | done | failed
     address: str | None = None
     error: str | None = None
     failed: str | None = None  # the stage that failed
@@ -43,6 +43,9 @@ class ShelfImportState(Out):
     users: list[ExportUser] = []
     spaces: list[ExportSpace] = []
     progress: ShelfImportProgress | None = None  # the fetch's
+    step: str | None = None  # applying: the kind being merged now
+    applied: dict[str, int] | None = None  # done: how many of each kind were added
+    into: int | None = None  # without users: the space every image goes into
 
 
 class ShelfImportCheck(BaseModel):
@@ -53,3 +56,4 @@ class ShelfImportCheck(BaseModel):
 class ShelfImportChoose(BaseModel):
     choices: dict[str, bool] = {}
     answers: dict[str, str] = {}
+    into: int | None = None  # without users: the space every image goes into (root's own when not said)
