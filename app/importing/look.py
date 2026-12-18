@@ -52,7 +52,7 @@ def plan(summary: dict, src: sqlite3.Connection, manifests: dict[str, list[dict]
     fetch would download."""
     files = {k: compare_images(manifests.get(k, [])) if k in ("images", "trash") else compare_files(manifests.get(k, []), export.files(k))
              for k in FILE_KINDS}
-    fetch = {k: files[k]["new"] + files[k]["differ"] for k in FILE_KINDS}
+    fetch = {k: files[k]["new"] + [f | {"differs": True} for f in files[k]["differ"]] for k in FILE_KINDS}
     size = lambda fs: sum(f["size"] for f in fs)  # noqa: E731
     their_users = [dict(r) for r in src.execute("SELECT id, name, role FROM users WHERE role = 'user' ORDER BY id")]
     mapped = match.users(src)

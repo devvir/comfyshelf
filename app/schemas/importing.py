@@ -23,6 +23,14 @@ class ShelfImportQuestion(Out):
     answer: str
 
 
+class ShelfImportProgress(Out):
+    files: int
+    bytes: int
+    done_files: int
+    done_bytes: int
+    file: str | None = None  # the one coming over now
+
+
 class ShelfImportState(Out):
     stage: str  # checking | ready | fetching | fetched | applying | done | failed
     address: str | None = None
@@ -34,6 +42,7 @@ class ShelfImportState(Out):
     questions: list[ShelfImportQuestion] = []
     users: list[ExportUser] = []
     spaces: list[ExportSpace] = []
+    progress: ShelfImportProgress | None = None  # the fetch's
 
 
 class ShelfImportCheck(BaseModel):

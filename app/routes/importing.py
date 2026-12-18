@@ -31,6 +31,21 @@ def choose(body: S.ShelfImportChoose):
         raise HTTPException(400, str(e)) from None
 
 
+@router.post("/api/import/fetch", response_model=S.ShelfImportState)
+def fetch():
+    try:
+        return importing.public(importing.fetch())
+    except importing.Busy as e:
+        raise HTTPException(409, str(e)) from None
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@router.post("/api/import/stop", response_model=S.ShelfImportState | None)
+def stop():
+    return importing.public(importing.stop())
+
+
 @router.delete("/api/import", response_model=S.Ok)
 def forget():
     try:

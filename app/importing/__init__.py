@@ -2,7 +2,7 @@
 
 Three stages, one import at a time:
   check  the other install's database and file lists come over (look.py): what would come, and the questions
-  fetch  the files this install lacks are downloaded into staging folders (fetch.py): this install is not touched
+  fetch  the files this install lacks are downloaded into staging folders (fetching.py): this install is not touched
   apply  the staged files move into place and the other database is merged into this one (merge.py)
 
 Each stage runs on a thread of its own: the request that starts it answers at once, and the page follows the import
@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from .. import context, events, export
+from . import fetching as _fetch
 from .look import FILE_KINDS, KINDS, open_source, plan
 from .remote import Remote, Unreachable
 
@@ -26,8 +27,9 @@ log = logging.getLogger("comfyshelf.import")
 
 CHECKING, READY, FETCHING, FETCHED, APPLYING, DONE, FAILED = "checking", "ready", "fetching", "fetched", "applying", "done", "failed"
 RUNNING = (CHECKING, FETCHING, APPLYING)
-PUBLIC = ("stage", "address", "error", "failed", "started", "kinds", "choices", "questions", "users", "spaces")
+PUBLIC = ("stage", "address", "error", "failed", "started", "kinds", "choices", "questions", "users", "spaces", "progress")
 _lock = threading.Lock()
+_stop = threading.Event()  # Stop pressed: the running stage ends at its next step
 
 
 class Busy(Exception):
@@ -87,17 +89,21 @@ def public(s: dict | None) -> dict | None:
     return {k: s[k] for k in PUBLIC if k in s}
 
 
-def _run(stage: str, work, **start) -> dict:
-    """Starts a stage on its own thread: the state says it is running at once, and says how it ended."""
+def _run(stage: str, work, back: str = FAILED, **start) -> dict:
+    """Starts a stage on its own thread: the state says it is running at once, and says how it ended. back: the
+    stage it goes back to when stopped."""
     with _lock:
         s = state()
         if s and s.get("stage") in RUNNING:
             raise Busy("An import is running. Stop it, or wait for it to end.")
+        _stop.clear()
         s = save({**(s or {}), **start, "stage": stage, "error": None, "started": time.time()})
 
     def go():
         try:
             work()
+        except _fetch.Stopped:
+            update(stage=back, error=None)
         except Unreachable as e:
             update(stage=FAILED, error=str(e), failed=stage)
         except Exception as e:  # noqa: BLE001 - said on the page, and logged in full
@@ -149,6 +155,31 @@ def choose(choices: dict[str, bool], answers: dict[str, str]) -> dict:
         return save({**s, "choices": picked, "questions": qs})
 
 
+def fetch() -> dict:
+    """Stage 2, started: the files of the ticked kinds this install lacks, downloaded into the staging folders."""
+    s = state()
+    if s and s.get("stage") in RUNNING:
+        raise Busy("An import is running. Stop it, or wait for it to end.")
+    if not s or "kinds" not in s:
+        raise ValueError("There is nothing to fetch. Check another ComfyShelf first.")
+    todo = _fetch.wanted(s)
+    if short := _fetch.room_needed(todo, staging):
+        raise ValueError(" ".join(short))
+    r = Remote(s["address"], s.get("cookie", ""))
+
+    def work():
+        p = _fetch.run(r, todo, staging, _stop, lambda p: update(progress=p))
+        update(stage=FETCHED, progress=p)
+
+    return _run(FETCHING, work, back=READY)
+
+
+def stop() -> dict | None:
+    """The running stage ends at its next step. A fetch keeps what it staged, for when it is started again."""
+    _stop.set()
+    return state()
+
+
 def forget() -> None:
     """The import's folder and staged files gone: nothing of an unfinished import stays."""
     s = state()
@@ -160,4 +191,4 @@ def forget() -> None:
     _tell()
 
 
-__all__ = ["KINDS", "Busy", "Unreachable", "check", "choose", "forget", "public", "state"]
+__all__ = ["KINDS", "Busy", "Unreachable", "check", "choose", "fetch", "forget", "public", "state", "stop"]

@@ -10514,6 +10514,46 @@
     "title": "ShelfImportKind",
     "type": "object"
    },
+   "ShelfImportProgress": {
+    "additionalProperties": false,
+    "properties": {
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     },
+     "done_bytes": {
+      "title": "Done Bytes",
+      "type": "integer"
+     },
+     "done_files": {
+      "title": "Done Files",
+      "type": "integer"
+     },
+     "file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File"
+     },
+     "files": {
+      "title": "Files",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "files",
+     "bytes",
+     "done_files",
+     "done_bytes"
+    ],
+    "title": "ShelfImportProgress",
+    "type": "object"
+   },
    "ShelfImportQuestion": {
     "additionalProperties": false,
     "properties": {
@@ -10616,6 +10656,16 @@
       "default": {},
       "title": "Kinds",
       "type": "object"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ShelfImportProgress"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "questions": {
       "default": [],
@@ -17271,6 +17321,50 @@
      }
     },
     "summary": "Choose"
+   }
+  },
+  "/api/import/fetch": {
+   "post": {
+    "operationId": "fetch_api_import_fetch_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShelfImportState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Fetch"
+   }
+  },
+  "/api/import/stop": {
+   "post": {
+    "operationId": "stop_api_import_stop_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/ShelfImportState"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Stop Api Import Stop Post"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Stop"
    }
   },
   "/api/inspect": {

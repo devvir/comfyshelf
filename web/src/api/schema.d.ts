@@ -1659,6 +1659,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/import/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fetch */
+        post: operations["fetch_api_import_fetch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/import/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_import_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inspect": {
         parameters: {
             query?: never;
@@ -6397,6 +6431,19 @@ export interface components {
             /** New */
             new?: number | null;
         };
+        /** ShelfImportProgress */
+        ShelfImportProgress: {
+            /** Bytes */
+            bytes: number;
+            /** Done Bytes */
+            done_bytes: number;
+            /** Done Files */
+            done_files: number;
+            /** File */
+            file?: string | null;
+            /** Files */
+            files: number;
+        };
         /** ShelfImportQuestion */
         ShelfImportQuestion: {
             /** About */
@@ -6437,6 +6484,7 @@ export interface components {
             kinds?: {
                 [key: string]: components["schemas"]["ShelfImportKind"];
             };
+            progress?: components["schemas"]["ShelfImportProgress"] | null;
             /**
              * Questions
              * @default []
@@ -9911,6 +9959,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fetch_api_import_fetch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfImportState"];
+                };
+            };
+        };
+    };
+    stop_api_import_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfImportState"] | null;
                 };
             };
         };

@@ -176,6 +176,7 @@ def stub(monkeypatch):
     threading.Thread(target=s.serve_forever, daemon=True).start()
     yield f"127.0.0.1:{s.server_port}"
     s.shutdown()
+    s.server_close()
 
 
 def test_signing_in_keeps_the_session_for_the_fetch(stub):
@@ -274,3 +275,29 @@ def test_forgetting_an_import_leaves_nothing_of_it(other):
     importing.update(stage="ready", kinds={}, choices={}, questions=[])
     assert client.delete("/api/import").json() == {"ok": True}
     assert client.get("/api/import").json() is None and not importing.folder().exists()
+
+
+def test_fetching_stages_the_files_and_forgetting_removes_them(other, monkeypatch):
+    import hashlib
+    from app import importing
+    address, client = other
+    monkeypatch.setattr(_Stub, "do_GET", lambda self: _files_answer(self) if self.path.startswith("/api/export/files") else self._answer())
+    client.post("/api/import/check", json={"address": address, "password": "pw"})
+    _settle(client)
+    data = b"picture" * 100
+    _Stub.answers["/api/export/file"] = (200, data, {})
+    importing.update(fetch={"images": [{"path": ":root:/new.png", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}]},
+                     choices={**client.get("/api/import").json()["choices"], "images": True})
+    assert client.post("/api/import/fetch").json()["stage"] in ("fetching", "fetched")
+    s = _settle(client, "fetching")
+    assert s["stage"] == "fetched" and s["progress"]["done_files"] == s["progress"]["files"] == 1
+    staged = importing.staging("images") / ":root:/new.png"
+    assert staged.read_bytes() == data
+    assert client.post("/api/import/check", json={"address": address, "password": "pw"}).status_code == 200  # a new check starts afresh
+    _settle(client)
+    assert not staged.exists()
+
+
+def test_nothing_can_be_fetched_before_a_check(other):
+    _, client = other
+    assert client.post("/api/import/fetch").status_code == 400
