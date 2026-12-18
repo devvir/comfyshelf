@@ -34,6 +34,20 @@ cd "$(dirname "$0")"
 say() { printf '%s\n' "$*"; }
 die() { say "$*" >&2; exit 1; }
 
+# The host: Linux, macOS (Docker Desktop; the engine runs as a program here, on Apple's GPU) or Windows through WSL2
+# (Docker Desktop's Linux). Only commands and options that Linux and macOS both have are used below; these stand in
+# for the GNU-only ones (sed -i, df --output, stat -c, realpath).
+case $(uname -s) in
+  Darwin) HOST_OS=macos ;;
+  *) if grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then HOST_OS=wsl; else HOST_OS=linux; fi ;;
+esac
+HOST_OS=${SHELF_HOST_OS:-$HOST_OS}   # the tests stand in for another host
+sedi() { f=$1; shift; sed "$@" "$f" > "$f.shelf-tmp" && cat "$f.shelf-tmp" > "$f"; rm -f "$f.shelf-tmp"; }  # FILE SED-ARGS: in place
+gid() { stat -c %g "$1" 2>/dev/null || stat -f %g "$1" 2>/dev/null; }   # a file's group (GNU, BSD)
+free_k() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 {print $4}'; }       # KB free on the disk of a folder
+free_h() { df -Ph "$1" 2>/dev/null | awk 'NR == 2 {print $4}'; }       # the same, for people
+abspath() { (cd "$1" 2>/dev/null && pwd -P); }                         # a folder's real path
+
 command -v docker > /dev/null || die "ComfyShelf runs in Docker: install it first (https://docs.docker.com/engine/install/)."
 docker compose version > /dev/null 2>&1 || die "Docker's compose plugin is missing: https://docs.docker.com/compose/install/linux/"
 dc() {  # development (./shelf dev, remembered in .env) holds for every later command too: one that recreates a
@@ -65,14 +79,17 @@ setup() {  # .env the first time (nothing to answer), the folders (an older inst
   # packs ComfyShelf once built in and retired since (engine/retired.txt): out of your list
   grep -v '^#' engine/retired.txt | awk 'NF {print $1}' | while read -r url; do
     if grep -qi "^$url" .shelf/engine/packs.txt 2>/dev/null; then
-      sed -i "\|^$url|Id" .shelf/engine/packs.txt && echo "ComfyShelf no longer needs $(basename "$url"). $(basename "$url") was removed from your node packs."
+      grep -vi "^$url" .shelf/engine/packs.txt > .shelf/engine/packs.txt.new || true
+      cat .shelf/engine/packs.txt.new > .shelf/engine/packs.txt && rm -f .shelf/engine/packs.txt.new && echo "ComfyShelf no longer needs $(basename "$url"). $(basename "$url") was removed from your node packs."
     fi
   done
   setenv PROJECT_DIR "$(pwd)"
   sock=$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null | sed -n 's|^unix://||p')
   sock=${sock:-/var/run/docker.sock}
+  # macOS: Docker Desktop gives containers its own socket at the usual place, owned by root
+  case $HOST_OS in macos) sock=/var/run/docker.sock ;; esac
   setenv DOCKER_SOCK "$sock"
-  setenv DOCKER_GID "$(stat -c %g "$sock" 2>/dev/null || echo 0)"
+  case $HOST_OS in macos) setenv DOCKER_GID 0 ;; *) setenv DOCKER_GID "$(gid "$sock" || echo 0)" ;; esac
   hardware
 }
 
@@ -104,7 +121,7 @@ relayout() {  # an install from before: its data/ folder (and settings pointing 
 }
 
 unset_old() {  # settings older versions had: the folders are fixed now
-  sed -i -e '/^DATA_DIR=/d' -e '/^MODELS_DIR=/d' -e '/^LIBRARY_DIR=/d' -e '/makes .env from this the first time (asking/d' .env
+  sedi .env -e '/^DATA_DIR=/d' -e '/^MODELS_DIR=/d' -e '/^LIBRARY_DIR=/d' -e '/makes .env from this the first time (asking/d'
 }
 
 # ---------------------------------------------------------------- the machine's GPU: what the engine is built for
@@ -231,7 +248,6 @@ describe() {  # what a hardware choice means, in a few words
   esac
 }
 
-gid() { stat -c %g "$1" 2>/dev/null; }
 
 seen_now() {  # what the choice of hardware rests on: looked at again when any of it changes
   printf '%s' "engines=$(port ENGINES) cards=$(tr -s ', \n' ' ' 2>/dev/null < .shelf/engine/cards || true) $(gpus | tr "\n" " ")$(nvidia_docker && echo "nvidia-docker driver=$(nvidia_driver) build=$(port NVIDIA_BUILD)" || true)"
@@ -382,6 +398,7 @@ port() { sed -n "s/^$1=//p" .env; }
 
 lan() {  # this machine's address on its network (its name when it has none): other devices seldom know it by name
   a=$(ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+  [ -n "$a" ] || a=$(ipconfig getifaddr "$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')" 2>/dev/null)   # macOS
   echo "${a:-$(hostname)}"
 }
 
@@ -454,7 +471,7 @@ bring() {  # FROM TO link|copy: the files of FROM that TO lacks (FROM's own layo
 bring_big() {  # NAME FROM TO: models or images: hard-linked when on the same disk (no space used twice), else copied
   [ -d "$2" ] || return 0
   if can_link "$2" "$3"; then how=link; else how=copy
-    need=$(du -skL "$2" 2>/dev/null | cut -f1); free=$(df -k --output=avail "$3" 2>/dev/null | tail -1 | tr -d ' ')
+    need=$(du -skL "$2" 2>/dev/null | cut -f1); free=$(free_k "$3")
     [ -z "$need" ] || [ -z "$free" ] || [ "$need" -lt "$free" ] || die "The $1 need $((need / 1048576)) GB and this disk has $((free / 1048576)) GB free. Free some space, then run ./shelf import again."
   fi
   say "Importing the $1. $( [ $how = link ] && echo 'The files are linked and use no extra space.' || echo 'The files are copied because they are on another disk.')"
@@ -467,7 +484,7 @@ check_comfyui() {  # FOLDER: what bringing it in would do, as KEY=VALUE lines (t
   src=$1
   if ! is_comfyui "$src"; then echo "comfyui=no"; return; fi
   echo "comfyui=yes"
-  [ "$(realpath "$src" 2>/dev/null)" = "$(realpath "$(port IMPORTED)" 2>/dev/null)" ] && echo "done=yes"   # brought in already
+  [ "$(abspath "$src")" = "$(abspath "$(port IMPORTED)")" ] && echo "done=yes"   # brought in already
   for x in "models $src/models models" "images $src/output output"; do
     set -- $x
     [ -d "$2" ] || { echo "$1=none"; continue; }
@@ -475,7 +492,7 @@ check_comfyui() {  # FOLDER: what bringing it in would do, as KEY=VALUE lines (t
     echo "$1_files=$(find -L "$2" -type f 2>/dev/null | wc -l | tr -d ' ')"
     if can_link "$2" "$3"; then echo "$1=link"; else echo "$1=copy"; fi
   done
-  echo "free=$(df -h --output=avail . 2>/dev/null | tail -1 | tr -d ' ')"
+  echo "free=$(free_h .)"
   echo "workflows=$(find "$src/user/default/workflows" -type f 2>/dev/null | wc -l | tr -d ' ')"
   echo "packs=$(ls -d "$src"/custom_nodes/*/.git 2>/dev/null | wc -l | tr -d ' ')"
 }
@@ -504,7 +521,7 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
     printf '# from your ComfyUI (%s)\n%s %s\n' "$(basename "$dir")" "$url" "$commit" >> .shelf/engine/packs.txt
     added=$((added + 1))
   done
-  setenv IMPORTED "$(realpath "$src")"
+  setenv IMPORTED "$(abspath "$src")"
   say "  node packs: $added added (the Manager's Apply builds the engine with them)"
 }
 
