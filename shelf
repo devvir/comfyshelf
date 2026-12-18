@@ -673,13 +673,14 @@ get() {  # FOLDER [tar options for here]: FOLDER of the other ComfyShelf into th
 
 get_big() {  # NAME FOLDER: models or images; linked when on this disk, else copied (rsync over SSH when both have it)
   if [ -z "$host" ]; then bring_big "$1" "$dir/$2" "$2"; return; fi
-  need=$(on_src 'du -sk "$1" 2> /dev/null | cut -f1' "$dir/$2"); free=$(df -k --output=avail . 2>/dev/null | tail -1 | tr -d ' ')
+  need=$(on_src 'du -sk "$1" 2> /dev/null | cut -f1' "$dir/$2"); free=$(free_k .)
   [ -n "$need" ] || return 0
   [ -z "$free" ] || [ "$need" -lt "$free" ] || die "The $1 need $((need / 1048576)) GB and this disk has $((free / 1048576)) GB free. Free some space, then run ./shelf import again."
   say "Copying the $1 ($((need / 1048576)) GB). Files already here are skipped."
   if command -v rsync > /dev/null && on_src 'command -v rsync' > /dev/null; then
-    rsync -aH --partial --ignore-existing --info=progress2 -e "ssh $SSH_OPTS" "$host:$dir/$2/" "$2/"
-  else get "$2" --skip-old-files; fi
+    progress=$(rsync --help 2>&1 | grep -q -- '--info=' && echo --info=progress2 || true)   # macOS's rsync has no --info
+    rsync -aH --partial --ignore-existing $progress -e "ssh $SSH_OPTS" "$host:$dir/$2/" "$2/"
+  else get "$2" "$([ "$HOST_OS" = macos ] && echo -k || echo --skip-old-files)"; fi   # macOS's tar: -k keeps files here
 }
 
 import_shelf() {  # FOLDER or HOST:FOLDER
