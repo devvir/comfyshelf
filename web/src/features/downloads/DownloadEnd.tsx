@@ -1,4 +1,4 @@
-// How a model download ended, wherever downloads are listed (Explore, Tools > Model downloads): what went wrong in a
+// How a model download ended, wherever downloads are listed (the top bar's Downloads, Tools > Model downloads): what went wrong in a
 // sentence, Retry and Remove, and when a site asked for an account key, where to make one and where it goes.
 import { client, errorText, ok } from '../../api/client';
 import { hopeful, over } from '../../api/hopeful';
@@ -10,7 +10,7 @@ import { Button, Group, Link, Notice, Text, toast } from '../../ui';
 
 export type Download = components['schemas']['ModelDownload'];
 
-const again = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['explore-downloads'] }), queryClient.invalidateQueries({ queryKey: [K.downloads] })]);
+const again = () => queryClient.invalidateQueries({ queryKey: [K.downloads] });
 
 export async function retryDownload(d: Download) {
   try { await ok(client.POST('/api/explore/downloads/{did}/retry', { params: { path: { did: d.id } } })); toast(`Downloading ${d.filename}`); }
@@ -22,7 +22,7 @@ export async function retryDownload(d: Download) {
 export async function removeDownload(d: Download) {
   const going = d.state === 'downloading' || d.state === 'queued';
   const change = (ds: Download[] | undefined) => going ? ds?.map(x => x.id === d.id ? { ...x, state: 'cancelled' } : x) : ds?.filter(x => x.id !== d.id);
-  try { await hopeful([over('explore-downloads', change), over(K.downloads, change)], () => ok(client.DELETE('/api/explore/downloads/{did}', { params: { path: { did: d.id } } }))); }
+  try { await hopeful([over(K.downloads, change)], () => ok(client.DELETE('/api/explore/downloads/{did}', { params: { path: { did: d.id } } }))); }
   catch (e) { toast(errorText(e)); }
   await again();
 }

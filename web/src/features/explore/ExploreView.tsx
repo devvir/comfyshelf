@@ -7,7 +7,6 @@ import { ask as confirm, Button, Dropdown, Notice, Segmented, Tag, TextField, To
 import { TabView } from '../../ui/templates';
 import { queryClient } from '../../api/queries';
 import { count, identify, saveNsfw, useDownloads, useExploreState, useIdentify, useModels, useOptions, type Ask, type Card } from './api';
-import { Downloads } from './Downloads';
 import { ModelDialog } from './ModelDialog';
 import s from './Explore.module.css';
 
@@ -87,7 +86,6 @@ export function ExploreView() {
     {opt?.adult && <ToolbarField label="NSFW"><Toggle label="NSFW" checked={ask.nsfw} onChange={v => { saveNsfw(v); set({ nsfw: v }); }} /></ToolbarField>}
     <span className={s.gap} />
     {site?.identify && opt?.can_identify && <Identify source={site.id} />}
-    {opt?.can_download && <Downloads list={downloads.data ?? []} />}
   </>}>
     {models.error ? <Notice>{errorText(models.error)}</Notice>
       : models.isLoading ? <Text c="dimmed">Loading…</Text>

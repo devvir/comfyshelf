@@ -54,7 +54,8 @@ test('models browsed, one opened, its file downloaded', async ({ page }) => {
   await model.getByRole('button', { name: 'Download', exact: true }).click();
   await expect(model.getByText('Installed')).toBeVisible({ timeout: 10_000 });  // arrived
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /Downloads/ }).click();
+  await page.getByRole('tab', { name: 'Gallery' }).click();  // the downloads are the app's: in the top bar, on every tab
+  await page.getByRole('banner').getByRole('button', { name: /Downloads/ }).click();
   await expect(page.getByTitle('loras/cafe_style_v2.safetensors')).toBeVisible();
 });
 

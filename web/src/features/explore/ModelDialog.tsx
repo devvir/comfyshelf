@@ -9,7 +9,7 @@ import { Group, Loader, Text } from '../../ui';
 import { errorText } from '../../api/client';
 import { Button, CopyWords, Dialog, Dropdown, Lightbox, Link, Notice, ProgressBar, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
 import { count, download, fillFrom, openInCanvas, size, useExamples, useModel, usePicture, type Card, type Download, type ModelFile, type Picture, type Version } from './api';
-import { active } from './Downloads';
+import { active } from '../downloads/DownloadsButton';
 import { session } from '../../store/session';
 import s from './Explore.module.css';
 

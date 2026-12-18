@@ -6,7 +6,7 @@ import { useCanvasNodes, useDownloads } from '../../api/queries';
 import { askText, Button, Code, Dialog, ComfySelect, Hint, ProgressBar, Table } from '../../ui';
 import { download } from '../manager/actions';
 import { ModelSearch } from '../manager/ModelSearch';
-import { PacksFor, reloadNodes } from '../manager/PacksFor';
+import { PacksFor } from '../manager/PacksFor';
 import { folderOf } from './modelFolders';
 import { comboOptions, inputSpecs, specOpts, specType, VIRTUAL, type NodeDef, type WfNode, type Workflow } from './doc';
 import { definitions, swapValue } from './subgraph';
@@ -81,9 +81,6 @@ function FileRow({ f, have }: { f: File; have: string[] }) {
 }
 
 function Files({ files, defs }: { files: File[]; defs: Record<string, NodeDef> }) {
-  const { data: dl } = useDownloads();
-  const done = dl?.filter(d => d.state === 'done').length ?? 0;
-  useEffect(() => { if (done) void reloadNodes(); }, [done]);  // a download finished: the loaders list it now
   const have = (f: File) => { const spec = new Map(inputSpecs(defs[f.node])).get(f.input); return spec ? comboOptions(spec).map(String) : []; };
   return <Table><tbody>{files.map(f => <FileRow key={f.value} f={f} have={have(f)} />)}</tbody></Table>;
 }
@@ -95,13 +92,17 @@ export function MissingBar() {
   const [open, setOpen] = useState<'nodes' | 'files' | null>(null);
   const need = useMemo(() => data ? needs(wf, data.nodes as unknown as Record<string, NodeDef>, data.widgets) : { types: [], files: [] }, [wf, data]);
   const offer = useCanvas(c => c.needs);
+  const { data: dl } = useDownloads();  // what is on its way already: the top bar's Downloads shows how far
+  const downloading = need.files.filter(f => dl?.some(d => (d.state === 'downloading' || d.state === 'queued') && f.value.split('/').pop() === d.filename)).length;
   useEffect(() => {  // a template just opened: what it lacks, offered at once (nodes first: models wait on them)
     if (offer && data) setOpen(need.types.length ? 'nodes' : need.files.length ? 'files' : null);
   }, [offer, data]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!need.types.length && !need.files.length) return null;
   return <div className={s.missing}>
     {need.types.length > 0 && <span><b>{need.types.length}</b> node type{need.types.length === 1 ? '' : 's'} missing <Button size="compact-xs" onClick={() => setOpen('nodes')}>Install...</Button></span>}
-    {need.files.length > 0 && <span><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} missing <Button size="compact-xs" onClick={() => setOpen('files')}>Get...</Button></span>}
+    {need.files.length > 0 && <span>{downloading === need.files.length
+      ? <><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} downloading</>
+      : <><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} missing{downloading > 0 && `, ${downloading} downloading`}</>} <Button size="compact-xs" onClick={() => setOpen('files')}>Get...</Button></span>}
     <Dialog opened={open === 'nodes'} onClose={() => setOpen(null)} title="Missing nodes" subtitle={need.types.join(', ')} size={760}>
       {open === 'nodes' && <PacksFor types={need.types} onClose={() => setOpen(null)} />}
     </Dialog>
