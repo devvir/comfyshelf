@@ -560,30 +560,34 @@ def test_nvidia_named_by_hand_still_follows_its_build_and_driver(project, tmp_pa
     assert "services:" in (p / "compose.hardware.yml").read_text() and not (p / "compose.hardware.yml.new").exists()
 
 
-def a_shelf(tmp_path, version=3):
-    """Another ComfyShelf (the laptop's): its folders, a database of the given version, its settings."""
+def a_shelf(tmp_path, version=3, data: Path | None = None):
+    """Another ComfyShelf (the laptop's): its folders, a database of the given version, its settings. DATA: its data
+    in a folder of its own (DATA_FOLDER), the rest in its folder."""
     import sqlite3
     s = tmp_path / "laptop"
-    for d in ("models/checkpoints", "output/2026-12-01", "input", "user/default/workflows", "custom_nodes/mine",
-              ".shelf/app/thumbs", ".shelf/engine/built"):
+    d_ = data or s
+    for d in ("models/checkpoints", "custom_nodes/mine", ".shelf/engine/built", ".shelf/app/models"):
         (s / d).mkdir(parents=True)
+    for d in ("output/2026-12-01", "input", "user/default/workflows", ".shelf/app/thumbs"):
+        (d_ / d).mkdir(parents=True)
     (s / "shelf").write_text("")
-    k = sqlite3.connect(s / ".shelf/app/comfyshelf.sqlite")
+    k = sqlite3.connect(d_ / ".shelf/app/comfyshelf.sqlite")
     k.execute("PRAGMA journal_mode = WAL")
     k.execute("CREATE TABLE images (path TEXT)")
     k.execute("INSERT INTO images VALUES ('/comfyui/output/2026-12-01/a.png')")
     k.execute(f"PRAGMA user_version = {version}")
     k.commit()   # left open: a ComfyShelf that is running
     (s / "models/checkpoints/big.safetensors").write_bytes(b"x" * 1000)
-    (s / "output/2026-12-01/a.png").write_bytes(b"png")
-    (s / "input/face.png").write_bytes(b"in")
-    (s / "user/default/workflows/mine.json").write_text("{}")
+    (d_ / "output/2026-12-01/a.png").write_bytes(b"png")
+    (d_ / "input/face.png").write_bytes(b"in")
+    (d_ / "user/default/workflows/mine.json").write_text("{}")
     (s / "custom_nodes/mine/__init__.py").write_text("")
-    (s / ".shelf/app/thumbs/a.webp").write_bytes(b"t")
-    (s / ".shelf/app/access.json").write_text('{"asked": true}')
+    (d_ / ".shelf/app/thumbs/a.webp").write_bytes(b"t")
+    (d_ / ".shelf/app/access.json").write_text('{"asked": true}')
+    (s / ".shelf/app/models/scorer.bin").write_bytes(b"w")
     (s / ".shelf/engine/packs.txt").write_text("https://github.com/someone/Pack abc\n")
     (s / ".shelf/engine/built/packs.txt").write_text("old\n")
-    (s / ".env").write_text("WEB_HOST=0.0.0.0\nPORT=9999\nCOMPOSE_PROFILES=hadm,tailscale\n")
+    (s / ".env").write_text("WEB_HOST=0.0.0.0\nPORT=9999\nCOMPOSE_PROFILES=hadm,tailscale\n" + (f"DATA_FOLDER={data}\n" if data else ""))
     return s, k
 
 
@@ -596,13 +600,16 @@ def shelf_import(project, src, **env):
     return out, vals
 
 
-def moved_in(p):
+def moved_in(p, d: Path | None = None):
+    """Its data in this one's data (D: a data folder of its own, else this folder), the rest in this folder."""
     import sqlite3
-    assert not (p / ".shelf/app/comfyshelf.sqlite-wal").exists() and not list((p / ".shelf/app").glob("*.import"))
-    assert sqlite3.connect(p / ".shelf/app/comfyshelf.sqlite").execute("SELECT path FROM images").fetchall() == [("/comfyui/output/2026-12-01/a.png",)]
-    for f in ("output/2026-12-01/a.png", "input/face.png", "user/default/workflows/mine.json", "custom_nodes/mine/__init__.py", ".shelf/app/thumbs/a.webp"):
-        assert (p / f).exists(), f
-    assert (p / ".shelf/app/access.json").read_text() == '{"asked": true}'   # its own over this one's
+    d = d or p
+    assert not (d / ".shelf/app/comfyshelf.sqlite-wal").exists() and not list((d / ".shelf/app").glob("*.import"))
+    assert sqlite3.connect(d / ".shelf/app/comfyshelf.sqlite").execute("SELECT path FROM images").fetchall() == [("/comfyui/output/2026-12-01/a.png",)]
+    for f in ("output/2026-12-01/a.png", "input/face.png", "user/default/workflows/mine.json", ".shelf/app/thumbs/a.webp"):
+        assert (d / f).exists(), f
+    assert (p / "custom_nodes/mine/__init__.py").exists() and (p / ".shelf/app/models/scorer.bin").exists()   # its install, here
+    assert (d / ".shelf/app/access.json").read_text() == '{"asked": true}'   # its own over this one's
     assert "someone/Pack" in (p / ".shelf/engine/packs.txt").read_text() and not (p / ".shelf/engine/built").exists()
 
 
@@ -819,3 +826,97 @@ def test_a_mac_with_apple_silicon_runs_the_engine_as_a_program_on_its_gpu(projec
     assert 'NATIVE_ENGINE: "1"' in made.split("  builder:\n")[1]
     (bin_ / "uname").write_text('#!/bin/sh\ncase "$1" in -m) echo x86_64 ;; *) echo Darwin ;; esac\n')
     assert run(project, SHELF_HOST_OS="")[1]["HW_USED"] == "cpu"  # an Intel Mac: the CPU, in Docker
+
+
+def shelf_cmd(project, *args):
+    p, sys, path = project
+    (sys / "class" / "drm").mkdir(parents=True, exist_ok=True)
+    return subprocess.run(["sh", "shelf", *args], cwd=p, env={**os.environ, "PATH": path, "SYS_ROOT": str(sys)},
+                          capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+
+
+def env_of(p: Path) -> dict[str, str]:
+    return dict(line.split("=", 1) for line in (p / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+
+
+def test_your_data_moves_to_a_folder_of_its_own_and_the_rest_stays(project, tmp_path):
+    """./shelf data FOLDER: the images, uploads, workflows and the database move there; the code, the models and the
+    checkers' weights stay. ./shelf data . brings them back."""
+    p = project[0]
+    for f, b in {"output/images/a.png": b"png", "input/face.png": b"in", "user/default/workflows/w.json": b"{}",
+                 ".shelf/app/comfyshelf.sqlite": b"db", ".shelf/app/thumbs/a.webp": b"t", ".shelf/app/models/scorer.bin": b"w",
+                 "models/checkpoints/m.safetensors": b"m"}.items():
+        (p / f).parent.mkdir(parents=True, exist_ok=True)
+        (p / f).write_bytes(b)
+    private = tmp_path / "private" / "shelf"
+    out = shelf_cmd(project, "data", str(private))
+    assert out.returncode == 0, out.stdout + out.stderr
+    for f in ("output/images/a.png", "input/face.png", "user/default/workflows/w.json", ".shelf/app/comfyshelf.sqlite", ".shelf/app/thumbs/a.webp"):
+        assert (private / f).exists() and not (p / f).exists(), f
+    assert (p / ".shelf/app/models/scorer.bin").exists() and not (private / ".shelf/app/models/scorer.bin").exists()
+    assert (p / "models/checkpoints/m.safetensors").exists() and (private / ".comfyshelf-data").exists()
+    assert env_of(p)["DATA_FOLDER"] == str(private.resolve()) and not (p / "output").exists()
+    assert "Run ./shelf to start it." in out.stdout
+    assert shelf_cmd(project, "hardware").returncode == 0 and not (p / "output").exists()   # started: the data folder is used
+    assert str(private.resolve()) in shelf_cmd(project, "data").stdout
+    out = shelf_cmd(project, "data", ".")
+    assert out.returncode == 0, out.stdout + out.stderr
+    assert (p / "output/images/a.png").read_bytes() == b"png" and (p / ".shelf/app/comfyshelf.sqlite").exists()
+    assert "DATA_FOLDER" not in env_of(p) and not private.exists()
+
+
+def test_a_locked_or_missing_data_folder_starts_nothing(project, tmp_path):
+    """Without it, Docker would make empty folders in its place and new images would land outside its lock."""
+    private = tmp_path / "private" / "shelf"
+    assert shelf_cmd(project, "data", str(private)).returncode == 0
+    (private / ".comfyshelf-data").unlink()   # what a locked folder looks like: its files are not there
+    out = shelf_cmd(project, "hardware")
+    assert out.returncode != 0 and f"{private.resolve()}, is not available" in out.stderr
+    assert not (private / "output").exists() or not any((private / "output").iterdir())
+    out = shelf_cmd(project, "data", str(tmp_path / "elsewhere"))
+    assert out.returncode != 0 and "is not available" in out.stderr
+
+
+def test_a_new_install_uses_a_data_folder_from_before_and_never_mixes_two(project, tmp_path):
+    p = project[0]
+    old = tmp_path / "private" / "shelf"
+    (old / ".shelf/app").mkdir(parents=True)
+    (old / ".shelf/app/comfyshelf.sqlite").write_bytes(b"db")
+    (old / ".comfyshelf-data").write_text("")
+    out = shelf_cmd(project, "data", str(old))
+    assert out.returncode == 0 and "now uses the data in" in out.stdout and env_of(p)["DATA_FOLDER"] == str(old.resolve())
+    assert shelf_cmd(project, "data", ".").returncode == 0   # back here, with that data
+    assert (p / ".shelf/app/comfyshelf.sqlite").read_bytes() == b"db"
+    (old / ".shelf/app").mkdir(parents=True)
+    (old / ".shelf/app/comfyshelf.sqlite").write_bytes(b"another")
+    (old / ".comfyshelf-data").write_text("")
+    out = shelf_cmd(project, "data", str(old))
+    assert out.returncode != 0 and "Both" in out.stderr and "DATA_FOLDER" not in env_of(p)
+    (tmp_path / "busy").mkdir()
+    (tmp_path / "busy/x").write_text("")
+    out = shelf_cmd(project, "data", str(tmp_path / "busy"))
+    assert out.returncode != 0 and "has files already" in out.stderr
+
+
+def test_every_mount_of_your_data_follows_the_data_folder():
+    """docker-compose.yml: the output, input, user and the app's data come from DATA_FOLDER (this folder when it is
+    empty); the models and the checkers' weights always from the install."""
+    import yaml
+    services = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
+    for name in ("engine", "api"):
+        for v in services[name]["volumes"]:
+            src = v.split(":")[0] if not v.startswith("${") else v[:v.index("}") + 1] + v[v.index("}") + 1:].split(":")[0]
+            mine = any(src.endswith(x) for x in ("/output", "/input", "/user", "/.shelf/app", "/user/templates"))
+            assert src.startswith("${DATA_FOLDER:-.}/") == mine, v
+
+
+def test_another_comfyshelf_with_its_data_elsewhere_moves_into_this_ones_data_folder(project, tmp_path):
+    p = project[0]
+    mine = tmp_path / "mine"
+    assert shelf_cmd(project, "data", str(mine)).returncode == 0
+    src, k = a_shelf(tmp_path, data=tmp_path / "laptop-private")
+    out, _ = shelf_import(project, str(src))
+    assert out.returncode == 0, out.stdout + out.stderr
+    moved_in(p, mine.resolve())
+    assert not (mine / ".shelf/app/models/scorer.bin").exists()
+    k.close()

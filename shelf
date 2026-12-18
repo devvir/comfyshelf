@@ -23,6 +23,8 @@
 #                           node packs (added to the engine's list: the Manager's Apply builds them in)
 #   ./shelf import [HOST:]SHELF_FOLDER    move another ComfyShelf here, over SSH from another machine: its database
 #                           (users, settings, labels, queue), images, models, workflows and node packs replace this one's
+#   ./shelf data [FOLDER]    where your data is (images, uploads, workflows, the database); with FOLDER, your data
+#                           is moved there (another disk, or a folder with its own lock); ./shelf data . brings it back
 #   ./shelf cards [all | N...]    a machine with several GPUs: which cards have an engine (no argument: the list)
 #   ./shelf scan | move [--dry-run] | undo BATCH | reparse | canvas-check    the command-line tools
 #   ./shelf dev [-d]   for working on ComfyShelf: the code in app/ and web/ runs as it is edited, with hot reload
@@ -66,8 +68,20 @@ dc() {  # development (./shelf dev, remembered in .env) holds for every later co
 MODEL_FOLDERS="checkpoints loras vae embeddings text_encoders diffusion_models clip_vision controlnet upscale_models"
 
 # Everything lives here, as in ComfyUI: models/, custom_nodes/ (your own packs, built into the engine), output/,
-# input/, user/; ComfyShelf's own (its database, thumbnails, the engine's packs list) in .shelf/
-FOLDERS="models custom_nodes output input user user/templates .shelf/app .shelf/engine"
+# input/, user/; ComfyShelf's own (its database, thumbnails, the engine's packs list) in .shelf/. What is yours and
+# your users' (DATA) can live in another folder instead: DATA_FOLDER in .env (./shelf data FOLDER moves it there).
+# The rest (the code, the engine, the models and the checkers' weights, in .shelf/app/models) always stays here.
+FOLDERS="models custom_nodes .shelf/engine .shelf/app/models"
+DATA="output input user user/templates .shelf/app"
+MARK=.comfyshelf-data   # in a data folder elsewhere: there is no data without it (a locked or missing folder)
+
+data() { d=$(port DATA_FOLDER 2>/dev/null || true); echo "${d:-.}"; }   # where DATA is: here (.) or DATA_FOLDER
+
+data_ready() {  # a data folder elsewhere must be there: else Docker would make empty folders in its place, and new
+                # images would land on the disk it is mounted on, outside its lock
+  d=$(data)
+  [ "$d" = . ] || [ -f "$d/$MARK" ] || die "ComfyShelf's data folder, $d, is not available. If it is locked or on a disk that is not connected, unlock or connect it, then run ./shelf again."
+}
 
 setup() {  # .env the first time (nothing to answer), the folders (an older install's moved into place)
   [ -f .env ] || sed -e "s|^PUID=.*|PUID=$(id -u)|" -e "s|^PGID=.*|PGID=$(id -g)|" .env.example > .env
@@ -75,8 +89,11 @@ setup() {  # .env the first time (nothing to answer), the folders (an older inst
   # on this machine reach their ports, and the builder runs Docker. Made once; .env is readable by its owner only
   chmod 600 .env
   [ -n "$(port SHELF_TOKEN)" ] || setenv SHELF_TOKEN "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+  data_ready
   relayout
   for f in $FOLDERS; do mkdir -p "$f"; done
+  for f in $DATA; do mkdir -p "$(data)/$f"; done
+  mkdir -p "$(data)/.shelf/app/models"   # where the install's weights are mounted over it (docker-compose.yml)
   for f in $MODEL_FOLDERS; do mkdir -p "models/$f"; done
   # the engine's release and node packs: yours from the first run on (the Manager changes them)
   [ -f .shelf/engine/comfyui.txt ] || cp engine/comfyui.txt .shelf/engine/comfyui.txt
@@ -136,6 +153,51 @@ relayout() {  # an install from before: its data/ folder (and settings pointing 
 unset_old() {  # settings older versions had: the folders are fixed now
   sedi .env -e '/^DATA_DIR=/d' -e '/^MODELS_DIR=/d' -e '/^LIBRARY_DIR=/d' -e '/makes .env from this the first time (asking/d'
 }
+
+has_files() { [ -n "$(find "$1" -type f ! -name "$MARK" ! -path '*/.shelf/app/models/*' 2>/dev/null | head -1)" ]; }   # FOLDER: any file of yours in it
+
+data_cmd() {  # [FOLDER]: where your data is; with FOLDER, your data moved there (. or this folder: moved back here)
+  [ -f .env ] || setup > /dev/null
+  cur=$(data) here=$(pwd -P)
+  where() { if [ "$1" = . ]; then echo "this folder, $here"; else echo "$1"; fi; }
+  if [ -z "${1:-}" ]; then say "Your images, uploads, workflows and ComfyShelf's database are in $(where "$cur")."; data_ready; return; fi
+  data_ready
+  mkdir -p "$1" 2>/dev/null || die "The folder $1 could not be made."
+  to=$(abspath "$1")
+  [ "$to" != "$here" ] || to=.
+  if [ "$to" = "$cur" ]; then say "Your data is in $(where "$to") already."; return; fi
+  case $to/ in "$here"/*) die "Choose a folder outside ComfyShelf's own folder, or . to bring your data back here." ;; esac
+  stop_for_data
+  if [ "$to" != . ] && [ -f "$to/$MARK" ]; then   # a data folder from before (a new install pointed at it): used as it is
+    for f in $DATA; do ! has_files "$cur/$f" || die "Both $(where "$cur") and $to hold ComfyShelf's data. Move or delete one of them first."; done
+    setenv DATA_FOLDER "$to"; say "ComfyShelf now uses the data in $to."; start_after_data; return
+  fi
+  [ "$to" = . ] || ! has_files "$to" || die "$to has files already. Choose an empty folder."
+  say "Moving your data to $(where "$to")..."
+  for f in output input user .shelf/app; do
+    mkdir -p "$to/$f"
+    [ -d "$cur/$f" ] || continue
+    # the checkers' weights are downloads, not yours: they stay with the install (.shelf/app/models)
+    find "$cur/$f" -mindepth 1 -maxdepth 1 ! -path "$cur/.shelf/app/models" -exec mv -f {} "$to/$f/" \; ||
+      die "Moving $cur/$f to $to/$f failed. Run ./shelf data $1 again to move the rest."
+  done
+  mkdir -p "$to/.shelf/app/models"
+  if [ "$to" = . ]; then sedi .env -e '/^DATA_FOLDER=/d'
+  else
+    printf 'ComfyShelf keeps its data here: images, uploads, workflows and its database.\nThe install is in %s.\n' "$here" > "$to/$MARK"
+    setenv DATA_FOLDER "$to"
+  fi
+  if [ "$cur" = . ]; then for f in output input user; do find "$f" -depth -type d -empty -delete 2>/dev/null || true; done
+  else rm -f "$cur/$MARK"; find "$cur" -depth -type d -empty -delete 2>/dev/null || true; fi
+  say "Your data is now in $(where "$to")."
+  start_after_data
+}
+
+stop_for_data() {  # ComfyShelf stopped while its data moves (started again after, when it ran)
+  was=$(docker inspect -f '{{.State.Running}}' comfyshelf-api 2>/dev/null || true)
+  if [ "$was" = true ]; then say "Stopping ComfyShelf while its data moves."; stop_all > /dev/null 2>&1; fi
+}
+start_after_data() { if [ "$was" = true ]; then up -d; else say "Run ./shelf to start it."; fi; }
 
 # ---------------------------------------------------------------- the machine's GPU: what the engine is built for
 SYS=${SYS_ROOT:-/sys}
@@ -590,7 +652,7 @@ check_comfyui() {  # FOLDER: what bringing it in would do, as KEY=VALUE lines (t
   if ! is_comfyui "$src"; then echo "comfyui=no"; return; fi
   echo "comfyui=yes"
   [ "$(abspath "$src")" = "$(abspath "$(port IMPORTED)")" ] && echo "done=yes"   # brought in already
-  for x in "models $src/models models" "images $src/output output"; do
+  for x in "models $src/models models" "images $src/output $(data)/output"; do
     set -- $x
     [ -d "$2" ] || { echo "$1=none"; continue; }
     echo "$1_size=$(du -shL "$2" 2>/dev/null | cut -f1)"
@@ -611,9 +673,9 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
   [ -n "$src" ] && is_comfyui "$src" || die "No ComfyUI install was found${src:+ in $src}. Run ./shelf import /path/to/ComfyUI."
   say "Importing ComfyUI from $src. Nothing in that folder is changed."
   bring_big models "$src/models" models
-  bring_big images "$src/output" output
+  bring_big images "$src/output" "$(data)/output"
   for d in user/default/workflows input; do
-    if [ -d "$src/$d" ]; then n=$(bring "$src/$d" "$d" link); say "  ${d##*/}: $(( ${n% *} + ${n#* } )) files"; fi
+    if [ -d "$src/$d" ]; then n=$(bring "$src/$d" "$(data)/$d" link); say "  ${d##*/}: $(( ${n% *} + ${n#* } )) files"; fi
   done
   added=0
   for dir in "$src"/custom_nodes/*/; do
@@ -635,7 +697,9 @@ import_comfyui() {  # [folder]: everything a ComfyUI install has, brought here s
 # ./shelf import FOLDER or HOST:FOLDER (over SSH). Its database (users, spaces, settings, labels, the queue), images,
 # models, workflows, inputs, node packs and thumbnails replace this install's. This machine keeps its own .env
 # (ports, hardware), except where the page answers, which follows the access settings the database brings.
-is_shelf() { [ -f "$1/shelf" ] && [ -f "$1/.shelf/app/comfyshelf.sqlite" ]; }
+# Its data (DATA) is where its .env says (DATA_FOLDER), else in its folder; the rest is in its folder.
+DATA_OF='d=$(sed -n "s/^DATA_FOLDER=//p" "$1/.env" 2> /dev/null | tail -1); echo "${d:-$1}"'
+is_shelf() { [ -f "$1/shelf" ] && [ -f "$(sh -c "$DATA_OF" sh "$1")/.shelf/app/comfyshelf.sqlite" ]; }
 
 SSH_OPTS="-o ControlMaster=auto -o ControlPath=${TMPDIR:-/tmp}/shelf-ssh-%r@%h:%p -o ControlPersist=120"
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }   # quoted for a remote shell
@@ -665,53 +729,60 @@ if [ -e "$p" ]; then exec tar -cf - "$@" "$p"; else exec tar -cf - -T /dev/null;
 
 migrations() { ls app/migrations/[0-9][0-9][0-9][0-9]_*.py 2>/dev/null | wc -l | tr -d ' '; }
 
-get() {  # FOLDER [tar options for here]: FOLDER of the other ComfyShelf into this one, its files over these
-  p=$1; shift
-  case $p in .shelf/app) x="--exclude=comfyshelf.sqlite*" ;; .shelf/engine) x="--exclude=.shelf/engine/built" ;; *) x="" ;; esac
-  on_src "$SEND" "$dir" "$p" $x | tar -xf - "$@"
+get() {  # FROM TO FOLDER [tar options for here]: FOLDER of the other ComfyShelf (in its folder FROM) into TO here,
+         # its files over these
+  from=$1 to=$2 p=$3; shift 3
+  case $p in .shelf/app) x="--exclude=comfyshelf.sqlite* --exclude=.shelf/app/models" ;; .shelf/engine) x="--exclude=.shelf/engine/built" ;; *) x="" ;; esac
+  mkdir -p "$to"
+  on_src "$SEND" "$from" "$p" $x | (cd "$to" && tar -xf - "$@")
 }
 
-get_big() {  # NAME FOLDER: models or images; linked when on this disk, else copied (rsync over SSH when both have it)
-  if [ -z "$host" ]; then bring_big "$1" "$dir/$2" "$2"; return; fi
-  need=$(on_src 'du -sk "$1" 2> /dev/null | cut -f1' "$dir/$2"); free=$(free_k .)
+get_big() {  # NAME FROM TO FOLDER: models or images; linked when on this disk, else copied (rsync over SSH when both have it)
+  if [ -z "$host" ]; then bring_big "$1" "$2/$4" "$3/$4"; return; fi
+  need=$(on_src 'du -sk "$1" 2> /dev/null | cut -f1' "$2/$4"); free=$(free_k "$3")
   [ -n "$need" ] || return 0
   [ -z "$free" ] || [ "$need" -lt "$free" ] || die "The $1 need $((need / 1048576)) GB and this disk has $((free / 1048576)) GB free. Free some space, then run ./shelf import again."
   say "Copying the $1 ($((need / 1048576)) GB). Files already here are skipped."
+  mkdir -p "$3/$4"
   if command -v rsync > /dev/null && on_src 'command -v rsync' > /dev/null; then
     progress=$(rsync --help 2>&1 | grep -q -- '--info=' && echo --info=progress2 || true)   # macOS's rsync has no --info
-    rsync -aH --partial --ignore-existing $progress -e "ssh $SSH_OPTS" "$host:$dir/$2/" "$2/"
-  else get "$2" "$([ "$HOST_OS" = macos ] && echo -k || echo --skip-old-files)"; fi   # macOS's tar: -k keeps files here
+    rsync -aH --partial --ignore-existing $progress -e "ssh $SSH_OPTS" "$host:$2/$4/" "$3/$4/"
+  else get "$2" "$3" "$4" "$([ "$HOST_OS" = macos ] && echo -k || echo --skip-old-files)"; fi   # macOS's tar: -k keeps files here
 }
 
 import_shelf() {  # FOLDER or HOST:FOLDER
   case $1 in *:*) host=${1%%:*}; dir=${1#*:} ;; *) host=""; dir=$1 ;; esac
   from=${host:+$host:}$dir
   [ -n "$host" ] || [ "$(realpath "$dir")" != "$(pwd -P)" ] || die "$dir is this ComfyShelf. Run ./shelf import on the machine that gets the copy."
-  on_src '[ -f "$1/shelf" ] && [ -f "$1/.shelf/app/comfyshelf.sqlite" ]' "$dir" ||
-    die "No ComfyShelf was found in $from. A ComfyShelf from before December 2026 needs ./shelf update there first."
+  sdata=$(on_src "$DATA_OF" "$dir")
+  on_src '[ -f "$1/shelf" ] && [ -f "$2/.shelf/app/comfyshelf.sqlite" ]' "$dir" "$sdata" ||
+    die "No ComfyShelf was found in $from. A ComfyShelf from before December 2026 needs ./shelf update there first. If its data folder is locked or not connected, unlock or connect it first."
   setup
+  D=$(data)
   # images here already: asked first, unless they come from an import that was interrupted (its database is still here)
-  if [ ! -f .shelf/app/comfyshelf.sqlite.import ] && find output -type f ! -path '*/.staging/*' 2>/dev/null | head -1 | grep -q .; then
+  if [ ! -f "$D/.shelf/app/comfyshelf.sqlite.import" ] && find "$D/output" -type f ! -path '*/.staging/*' 2>/dev/null | head -1 | grep -q .; then
     a=$(ask "This ComfyShelf has images already. Importing replaces its database, so its collections, tags, users and queue are lost, and its images are added again as new ones. Import anyway? [y/N]" n)
     case $a in y|Y|yes) ;; *) die "Nothing was imported." ;; esac
   fi
   say "Importing ComfyShelf from $from. Nothing there is changed."
-  snap=$(on_src "$SNAPSHOT" "$dir") || die "The database in $from could not be read."
+  snap=$(on_src "$SNAPSHOT" "$sdata") || die "The database in $from could not be read."
   [ "$snap" != nopython ] || die "Reading the database in $from needs Python 3 there, or ComfyShelf running there. Install python3 or start that ComfyShelf, then run ./shelf import again."
   t=${snap% *}; v=${snap#* }; n=$(migrations)
   if [ -n "$n" ] && [ "$n" -gt 0 ] && [ "$v" -gt "$n" ]; then
     on_src 'rm -rf "$1"' "$t"; die "The ComfyShelf in $from is newer than this one. Run ./shelf update here first."
   fi
-  on_src 'cat "$1/db"' "$t" > .shelf/app/comfyshelf.sqlite.import || die "The database in $from could not be copied."
+  on_src 'cat "$1/db"' "$t" > "$D/.shelf/app/comfyshelf.sqlite.import" || die "The database in $from could not be copied."
   on_src 'rm -rf "$1"' "$t"
   running=$(docker inspect -f '{{.State.Running}}' comfyshelf-api 2>/dev/null || true)
   if [ "$running" = true ]; then say "Stopping this ComfyShelf while its database is replaced."; dc stop > /dev/null; fi
-  get_big models models
-  get_big images output
-  for f in input user custom_nodes .shelf/engine .shelf/app; do get "$f"; done
-  [ -f .shelf/app/comfyshelf.sqlite ] && mv -f .shelf/app/comfyshelf.sqlite .shelf/app/comfyshelf.sqlite.before-import
-  rm -f .shelf/app/comfyshelf.sqlite-wal .shelf/app/comfyshelf.sqlite-shm   # this one's journal must not touch the new database
-  mv .shelf/app/comfyshelf.sqlite.import .shelf/app/comfyshelf.sqlite
+  get_big models "$dir" . models
+  get_big images "$sdata" "$D" output
+  for f in input user .shelf/app; do get "$sdata" "$D" "$f"; done                  # its data, into this one's data
+  for f in custom_nodes .shelf/engine .shelf/app/models; do get "$dir" . "$f"; done   # its install, into this one
+  db=$D/.shelf/app/comfyshelf.sqlite
+  [ -f "$db" ] && mv -f "$db" "$db.before-import"
+  rm -f "$db-wal" "$db-shm"   # this one's journal must not touch the new database
+  mv "$db.import" "$db"
   env=$(on_src 'cat "$1/.env" 2> /dev/null' "$dir" || true)
   web=$(printf '%s\n' "$env" | sed -n 's/^WEB_HOST=//p' | tail -1); [ -z "$web" ] || setenv WEB_HOST "$web"
   profiles=$(printf '%s\n' "$env" | sed -n 's/^COMPOSE_PROFILES=//p' | tail -1)
@@ -833,6 +904,7 @@ case "$cmd" in
   status) dc ps ;;
   logs) if native && [ "${1:-}" = engine ]; then tail -n 200 -f .shelf/native/engine.log; else dc logs -f --tail 200 "$@"; fi ;;
   import) import_any "$@" ;;
+  data) data_cmd "$@" ;;
   hardware) setup; say "GPUs found: $(gpu_names)."; say "The engine uses $(describe "$(port HW_USED)") (HARDWARE=$(port HARDWARE) in .env)."
     if [ "$(cards_found "$(port HW_USED)" | grep -c . || true)" -gt 1 ]; then
       cards_list | while read -r n used card; do say "Card $n ($card): $( [ "$used" = used ] && echo "has an engine" || echo "not used")."; done

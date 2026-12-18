@@ -1246,6 +1246,34 @@ in it changes.
 Over SSH, files are copied with rsync when both machines have it, so an interrupted import resumes where it stopped.
 Reading the database there needs Python 3 on that machine, or ComfyShelf running there.
 
+### Your data in another folder
+
+ComfyShelf keeps everything in its own folder unless you choose otherwise. Your data can live in a folder of its
+own instead: on another disk, or in a folder with its own lock that you open only when you want to.
+
+Your data is what you and your users make: the images, videos and 3D files, the uploads, the workflows and
+templates, and ComfyShelf's database. The database holds every prompt, tag, star and collection, and the users and
+their passwords. Everything else stays in ComfyShelf's folder: the app, the engine, the models and the checkers'
+downloads.
+
+```bash
+./shelf data /path/to/folder
+```
+
+The command stops ComfyShelf, moves your data into the folder, and starts it again. The folder must be empty, or a
+data folder ComfyShelf used before. Run `./shelf data` to see where your data is, and `./shelf data .` to bring it
+back into ComfyShelf's folder.
+
+ComfyShelf starts only when the folder is there. If it is locked or on a disk that is not connected, `./shelf` says
+so and starts nothing, so no image is ever saved outside it.
+
+| Way to lock it | What it does |
+|---|---|
+| A folder encrypted with fscrypt (Linux, ext4) | The folder has its own passphrase. It stays locked until you unlock it, even while the computer runs. |
+| An encrypted disk or partition | The disk is unlocked separately from the computer's own disk. |
+
+Lock the folder only while ComfyShelf is stopped (`./shelf stop`).
+
 ### Commands
 
 `./shelf help` lists every command:
@@ -1262,6 +1290,7 @@ Reading the database there needs Python 3 on that machine, or ComfyShelf running
 | `comfyui` | Prints the link to ComfyUI's own page |
 | `import [FOLDER]` | Imports a ComfyUI install |
 | `import [HOST:]FOLDER` | Moves another ComfyShelf here. See [Moving to another machine](#moving-to-another-machine) |
+| `data [FOLDER]` | Says where your data is, or moves it to FOLDER. See [Your data in another folder](#your-data-in-another-folder) |
 | `scan` | Rescans the library now |
 | `move --dry-run`, `move`, `undo BATCH` | Files the images into their folders, and undoes one batch of moves |
 | `reparse` | Reads the images' settings again after an update |

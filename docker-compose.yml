@@ -24,9 +24,9 @@ services:
       SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # asked of every request (app/shelf_token.py)
     volumes:
       - ./models:/models:ro
-      - ./output:/comfy/output
-      - ./input:/comfy/input
-      - ./user:/comfy/user
+      - ${DATA_FOLDER:-.}/output:/comfy/output   # your data: here, or in DATA_FOLDER (./shelf data)
+      - ${DATA_FOLDER:-.}/input:/comfy/input
+      - ${DATA_FOLDER:-.}/user:/comfy/user
     restart: unless-stopped
 
   # the API: scanning, moving, the database, the jobs it sends the engine
@@ -48,12 +48,13 @@ services:
       BUILDER_URL: http://127.0.0.1:${BUILDER_PORT:-8866}
       SHELF_TOKEN: ${SHELF_TOKEN:?run ./shelf}  # sent to the engines, the builder and HADM (app/shelf_token.py)
     volumes:
-      - ./output:/comfyui/output
-      - ./input:/comfyui/input
-      - ./user:/comfyui/user
-      - ./models:/comfyui/models             # the Manager downloads models into it
-      - ./.shelf/app:/data                   # the database, thumbnails, the scorer's weights
-      - ./user/templates:/data/templates     # your templates
+      - ${DATA_FOLDER:-.}/output:/comfyui/output       # your data: here, or in DATA_FOLDER (./shelf data)
+      - ${DATA_FOLDER:-.}/input:/comfyui/input
+      - ${DATA_FOLDER:-.}/user:/comfyui/user
+      - ${DATA_FOLDER:-.}/.shelf/app:/data             # the database, thumbnails, keys
+      - ${DATA_FOLDER:-.}/user/templates:/data/templates   # your templates
+      - ./models:/comfyui/models                       # the Manager downloads models into it
+      - ./.shelf/app/models:/data/models               # the checkers' weights: downloads, kept with the install
       - ./.shelf/engine:/engine              # the engine's packs and release (the Manager)
       - ./custom_nodes:/custom_nodes:ro      # your own packs (built into the engine)
     depends_on: [engine]

@@ -84,8 +84,9 @@ start() {
   [ -x "$N/engine/venv/bin/python" ] || build
   running && return 0
   : > "$N/engine.log"
-  # as engine/start.sh runs it in the container, with this folder's models, output, input and user
-  HOST=127.0.0.1 PORT=$(p=$(port ENGINE_PORT); echo "${p:-8288}") MODELS="$PWD/models" DATA="$PWD" COMFY_DIR="$PWD/$N/engine/comfyui" \
+  # as engine/start.sh runs it in the container, with this folder's models, and the output, input and user of
+  # the data folder (DATA_FOLDER: this folder unless .env says another)
+  HOST=127.0.0.1 PORT=$(p=$(port ENGINE_PORT); echo "${p:-8288}") MODELS="$PWD/models" DATA="$(d=$(port DATA_FOLDER); echo "${d:-$PWD}")" COMFY_DIR="$PWD/$N/engine/comfyui" \
     PYTHON="$PWD/$N/engine/venv/bin/python" TEMP_DIR="$PWD/$N/tmp" HW_ARGS="" \
     COMFY_ARGS=$(port COMFY_ARGS) ENGINE_CACHE=$(port ENGINE_CACHE) SHELF_TOKEN=$(port SHELF_TOKEN) \
     PYTORCH_ENABLE_MPS_FALLBACK=1 nohup sh engine/start.sh >> "$N/engine.log" 2>&1 &
