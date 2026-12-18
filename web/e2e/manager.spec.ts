@@ -31,6 +31,18 @@ test('a pack found, added, and applied', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 });
 
+test('workflows: a missing LoRA is downloaded in the app, from the file itself', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Workflows').click();
+  const row = page.locator('div').filter({ hasText: /^⚠ Rescaled CFG/ }).first();
+  await page.route('**/api/manager/downloads', r => r.request().method() === 'POST'
+    ? r.fulfill({ json: { id: 'd1', url: 'https://x', folder: 'loras', filename: 'chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors', state: 'downloading', done: 0, total: 0, error: null, started: 0 } })
+    : r.continue());
+  const sent = page.waitForRequest(r => r.url().endsWith('/api/manager/downloads') && r.method() === 'POST');
+  await row.getByRole('button', { name: 'Download', exact: true }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ folder: 'loras', filename: 'chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors',
+    url: 'https://huggingface.co/silveroxides/Chroma-LoRA-Experiments/resolve/main/chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors' });  // the file, not its page
+});
+
 test('models: the list', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Model downloads').click();
   await expect(page.getByText('4x UltraSharp')).toBeVisible();

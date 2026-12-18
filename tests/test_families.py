@@ -332,3 +332,23 @@ def test_models_listed_by_alias_or_bare_name(env):
     files = next(g for g in generate.template_info(c, sdxl, client, sh)["models"] if g["family"] == "sdxl")["files"]
     assert [f["label"] for f in files] == ["cyberrealisticXL_v60", "sdxl_base", "zz Jugger"]  # what's shown, A-Z
     assert files[-1]["file"] == "juggernautXL_ragnarok.safetensors"
+
+
+@pytest.mark.parametrize("url, want", [
+    ("https://huggingface.co/tianweiy/DMD2", "https://huggingface.co/tianweiy/DMD2/resolve/main/x.safetensors"),
+    ("https://huggingface.co/a/b/blob/main/sub/x.safetensors", "https://huggingface.co/a/b/resolve/main/sub/x.safetensors"),
+    ("https://huggingface.co/a/b/resolve/main/x.safetensors", "https://huggingface.co/a/b/resolve/main/x.safetensors"),
+    ("https://civitai.com/api/download/models/1", "https://civitai.com/api/download/models/1"),
+    ("", None),
+])
+def test_a_recipe_file_s_address_is_the_file_itself(url, want):
+    """The page downloads it in the app: a page of the file, or of its repository, would download a web page."""
+    assert families.file_url(url, "x.safetensors") == want
+
+
+def test_every_recipe_lora_can_be_downloaded_directly():
+    for f in families._FAMILIES:
+        for lo in f.loras:
+            got = families.download(lo.artifact.file)
+            if got and got["url"]:
+                assert "/blob/" not in got["url"] and (not got["url"].startswith(families.HF) or "/resolve/" in got["url"]), got

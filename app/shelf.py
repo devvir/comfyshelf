@@ -357,7 +357,7 @@ def overview(c, client: comfy.Client, shelf: Shelf) -> dict:
         for l in fam.loras:
             f = lora_file(c, client, l)
             loras.append({"key": l.key, "label": l.label, "wanted": l.artifact.file, "file": f,
-                          "url": l.artifact.url or (families.download(l.artifact.file) or {}).get("url"),
+                          "url": (families.download(l.artifact.file) or {}).get("url"),
                           "have": [] if f else client.combo(*LORA_LIST)})
         ok = [w for w in wfs if w["error"] is None and not w["missing"] and w["models"]]
         fams.append({"family": key, "label": fam.label, "note": fam.note, "models": len(have), "workflows": wfs, "loras": loras, "ready": bool(ok),

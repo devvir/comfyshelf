@@ -2,7 +2,8 @@
 // downloaded into their folder, node packs installed. Root's to do; anyone else sees where each comes from.
 import { useEffect, useRef, useState } from 'react';
 import { useBuild, useDownloads } from '../../api/queries';
-import { ask, Button, MissingNotice, ProgressBar, toastError, type Needed } from '../../ui';
+import { ask, Button, MissingNotice, toastError, type Needed } from '../../ui';
+import { GetFile } from '../downloads/GetFile';
 import { useAccess } from '../access/AccessGate';
 import { download, installPacks } from './actions';
 
@@ -29,10 +30,7 @@ export function NeededFiles({ items, blocking, changed }: { items: Needed[]; blo
   };
   const action = (m: Needed) => {
     if (isPack(m)) return <Button size="xs" tone="primary" loading={installing} aria-busy={installing || undefined} onClick={() => install(m)}>Install</Button>;
-    if (!m.where.startsWith(MODELS)) return null;
-    const d = going(m);
-    return d ? <ProgressBar w={100} value={d.total ? 100 * d.done / d.total : 0} aria-label={`Downloading ${m.name}`} />
-      : <Button size="xs" tone="primary" onClick={() => get(m)}>Download</Button>;
+    return m.where.startsWith(MODELS) ? <GetFile url={m.url} folder={m.where.slice(MODELS.length)} file={m.name} /> : null;
   };
   const waiting = items.filter(m => !isPack(m) && m.where.startsWith(MODELS) && !going(m));
   if (!root) return <MissingNotice items={items} blocking={blocking} note="Root can add these files." />;

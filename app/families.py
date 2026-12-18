@@ -292,13 +292,27 @@ def native_area(family: str) -> int:
 _PRECISION = re.compile(r"([-_.](fp8|fp16|bf16|fp32|fp4|nvfp4|e4m3fn|e5m2|scaled|mixed|fp8mixed|int8|int4|convrot|w4a8|gptq|pruned|v\d[\d.]*))+$")
 
 
+def file_url(url: str | None, file: str) -> str | None:
+    """The address of the file itself, which a download can fetch: a Hugging Face page of the file (/blob/) becomes
+    its download (/resolve/), and a repository's page its file of that name on the main branch."""
+    if not url or not url.startswith(HF + "/"):
+        return url or None
+    parts = url[len(HF) + 1:].split("/")
+    if len(parts) > 3 and parts[2] == "blob":
+        return f"{HF}/{'/'.join(parts[:2])}/resolve/{'/'.join(parts[3:])}"
+    if len(parts) == 2:
+        return f"{HF}/{parts[0]}/{parts[1]}/resolve/main/{file}"
+    return url
+
+
 def download(file: str) -> dict | None:
-    """Where a recipe file comes from: {"folder", "url"}."""
+    """Where a recipe file comes from: {"folder", "url"}, the url one a download can fetch (file_url)."""
     base = file.replace("\\", "/").rsplit("/", 1)[-1]
     art = ARTIFACTS.get(base) or next((l.artifact for f in _FAMILIES for l in f.loras if l.artifact.file == base), None)
     if art and art.url:
-        return {"folder": art.folder, "url": art.url}
-    return _index()["files"].get(base)
+        return {"folder": art.folder, "url": file_url(art.url, art.file)}
+    got = _index()["files"].get(base)
+    return got and {**got, "url": file_url(got.get("url"), base)}
 
 
 def alike(file: str) -> str:
