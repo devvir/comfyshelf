@@ -13,6 +13,14 @@ import urllib.request
 AGENTS = ("http://127.0.0.1:4040", "http://127.0.0.1:4041")  # a second agent takes the next port
 
 
+def agents() -> tuple[str, ...]:
+    """Where ngrok's agent answers: this machine; on Docker Desktop (SHELF_DESKTOP), the computer, which this
+    container reaches by that name (its 127.0.0.1 is the containers' own network)."""
+    if os.environ.get("SHELF_DESKTOP") == "1":
+        return tuple(a.replace("127.0.0.1", "host.docker.internal") for a in AGENTS)
+    return AGENTS
+
+
 def web_port() -> str:
     return os.environ.get("WEB_PORT", "8865")
 
@@ -20,7 +28,7 @@ def web_port() -> str:
 def public_url() -> str | None:
     """The address ngrok gives the page, if it is running a tunnel to the page's port (https first)."""
     found = []
-    for agent in AGENTS:
+    for agent in agents():
         try:
             with urllib.request.urlopen(f"{agent}/api/tunnels", timeout=0.4) as r:  # noqa: S310 - this machine
                 tunnels = json.load(r).get("tunnels") or []

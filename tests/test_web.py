@@ -1320,6 +1320,8 @@ def test_on_docker_desktop_this_machine_is_its_ports_forwarder_while_the_page_is
         monkeypatch.setattr(access, "level", lambda lv=lv: lv)
         assert not access.on_this_machine(door) and access.reachable(door)
         assert access.client_ip({"x-real-ip": door, "x-forwarded-for": "127.0.0.1"}, "127.0.0.1") == door  # a device's own claim
+    from app import tunnel
+    assert all("host.docker.internal" in a for a in tunnel.agents())  # ngrok's agent: on the computer, not in the containers' network
 
 
 def test_reach_through_a_tunnel(monkeypatch):
