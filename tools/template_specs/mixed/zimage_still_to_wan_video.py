@@ -1,4 +1,4 @@
-from .._parts import Wan, generate, save_video, smoother, zimage
+from .._parts import Wan, generate, keep, save_video, smoother, zimage
 
 SPEC = {
     "title": "Z-Image still, animated with Wan 2.2",
@@ -18,7 +18,7 @@ def build(b):
     w = Wan(b, "i2v", "She opens a transparent umbrella and looks up at the rain; raindrops fall, neon lights flicker. The camera slowly pushes in.")
     with b.stage("First frame (Z-Image)"):
         still = generate(b, z, 1248, 720, latent="EmptySD3LatentImage")
-        still = b.add("ImageScale", image=still, upscale_method="lanczos", width=832, height=480, crop="center")[0]
+        still = keep(b, b.add("ImageScale", image=still, upscale_method="lanczos", width=832, height=480, crop="center")[0], "First frame")
     with b.stage("Animate (Wan 2.2)"):
         v = b.add("WanImageToVideo", title="Size and length", positive=w.pos, negative=w.neg, vae=w.vae, start_image=still,
                   width=832, height=480, length=81, batch_size=1)

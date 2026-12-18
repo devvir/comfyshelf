@@ -1,0 +1,51 @@
+"""Artifacts (app/artifacts.py): an image's, in order, and each one's file and thumbnail. An artifact is seen by
+whoever can see its image: the space it was made in."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+
+from .. import artifacts, db, may, users
+from .. import schemas as S
+
+router = APIRouter(dependencies=[may.anyone])
+
+
+def _url(aid: int, sha: str | None, kind: str) -> str:
+    return f"/api/artifacts/{aid}/{kind}?v={(sha or '')[:12]}"
+
+
+@router.get("/api/images/{iid}/artifacts", response_model=list[S.Artifact])
+def of_image(iid: int):
+    """The image's artifacts, in the order they were made (none: it has none, or it is not in this space)."""
+    c = db.connect()
+    if not c.execute("SELECT 1 FROM images WHERE id = ? AND profile = ?", (iid, users.profile_id())).fetchone():
+        return []
+    return [{"id": r["id"], "kind": r["kind"], "label": r["label"], "ord": r["ord"], "file": _url(r["id"], r["sha256"], "file"),
+             "thumb": _url(r["id"], r["sha256"], "thumb"), "width": r["width"], "height": r["height"]} for r in artifacts.of_image(c, iid)]
+
+
+def _path(aid: int) -> Path:
+    r = db.connect().execute("SELECT path FROM artifacts WHERE id = ? AND profile = ?", (aid, users.profile_id())).fetchone()
+    if not r or not Path(r["path"]).is_file():
+        raise HTTPException(404, "The artifact's file was not found.")
+    return Path(r["path"])
+
+
+_KEEP = {"Cache-Control": "max-age=31536000, immutable"}  # the URL names the content (v)
+
+
+@router.get("/api/artifacts/{aid}/file")
+def file(aid: int, v: str = ""):
+    return FileResponse(_path(aid), headers=_KEEP if v else {})
+
+
+@router.get("/api/artifacts/{aid}/thumb")
+def thumb(aid: int, v: str = ""):
+    p = _path(aid)
+    try:
+        return FileResponse(artifacts.thumb(p), media_type="image/webp", headers=_KEEP if v else {})
+    except OSError:  # no thumbnail can be made of it: the file itself
+        return FileResponse(p)

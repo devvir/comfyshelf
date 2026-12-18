@@ -14,7 +14,7 @@ import s from './Canvas.module.css';
 export interface Template {
   name: string; title?: string; description?: string; mediaType?: string; mediaSubtype?: string; tags?: string[];
   openSource?: boolean; size?: number; usage?: number; requiresCustomNodes?: string[]; path?: string; thumb?: string | null;
-  purpose?: string; stages?: string[]; vram?: number | null; models?: string[]; tutorialUrl?: string;
+  purpose?: string; stages?: string[]; vram?: number | null; models?: string[]; tutorialUrl?: string; artifacts?: string[];
 }
 interface Group { title?: string; moduleName?: string; category?: string; templates?: Template[] }
 interface Index { core: Group[]; packs: Record<string, string[]>; local: Group[] }

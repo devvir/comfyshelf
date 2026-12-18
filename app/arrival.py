@@ -71,6 +71,16 @@ def sent_with(path) -> dict | None:
     return want if isinstance(want, dict) and any(want.values()) else None
 
 
+def job_of(c: sqlite3.Connection, path: Path) -> str | None:
+    """The job of ComfyShelf's queue that saved a file, from its name (cs-<node>~<the job's first 8 characters>_...,
+    jobqueue.in_space). None for a file no job of the queue saved, or one from before names carried the job."""
+    m = re.search(r"~([0-9a-f]{8})_\d+_\.", path.name)
+    if not m:
+        return None
+    r = c.execute("SELECT id FROM queue WHERE id >= ? AND id < ? ORDER BY created_at DESC LIMIT 1", (m.group(1), m.group(1) + "\uffff")).fetchone()
+    return r[0] if r else None
+
+
 def new_image(c: sqlite3.Connection, path: Path, sha: str, st, profile: int, told: events.Batch) -> tuple[int, str | None]:
     """The image's row for a new file (st: its os.stat). (its id, what could not be read of it, if anything).
     image.arrived is added to told, said by the caller once this is committed. Its thumbnail is not made here
@@ -81,12 +91,13 @@ def new_image(c: sqlite3.Connection, path: Path, sha: str, st, profile: int, tol
     now = time.time()
     vals = db.meta_values(meta)
     vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(path), missing=IMG.PRESENT, width=w, height=h,
-                made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=profile)
+                made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig, profile=profile,
+                job=job_of(c, path))
     iid = placeholders.arrived(c, sig, profile, vals)  # its job's queued row, which becomes it, values and all
     ours = iid is not None
     if not ours:
         iid = c.execute(f"INSERT INTO images({','.join(vals)}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values())).lastrowid
-    told.add("image.arrived", profile, id=iid, sha=sha, prompt_hash=vals.get("prompt_hash"), gen_sig=sig)
+    told.add("image.arrived", profile, id=iid, sha=sha, prompt_hash=vals.get("prompt_hash"), gen_sig=sig, job=vals["job"])
     db.remember_prompt(c, meta, profile)
     if not ours:  # no job here made it: the file says what it was made to have
         creation.arrived(c, sha, vals.get("prompt_hash"), profile, sent_with(path))

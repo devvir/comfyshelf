@@ -1,0 +1,115 @@
+"""The prompt helper (app/prompting): words in any language rewritten for a model family by a language model in the
+engine, and the prompts finally used given to the next rewrites as examples."""
+import os
+import time
+from pathlib import Path
+
+TMP = Path(os.environ["SCAN_DIRS"]).parent
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app import db, prefs, prompting  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def app():
+    db._local.__dict__.clear()
+    import app.web as web
+    from app import comfy, context
+    from tests.fake_comfy import FakeComfy
+    db.init(context.settings.db_path)
+    prefs.forget()
+    for k, v in (("library.scan.min_age", 0), ("library.scan.every_minutes", 0), ("gallery.scores.on", False)):  # as the other modules: no work of the app's own
+        prefs.put(k, v)
+    fc = FakeComfy(TMP / "images" / ".staging", run_seconds=0.05)
+    srv = fc.serve()
+    old = context.comfy_client
+    context.comfy_client = comfy.Client(f"http://127.0.0.1:{srv.server_address[1]}")
+    with TestClient(web.app) as c:
+        yield c, fc
+    srv.shutdown()
+    context.comfy_client = old
+
+
+def _answered(c, rid):
+    for _ in range(200):
+        got = c.get(f"/api/prompting/rewrite/{rid}").json()
+        if got["state"] != "waiting":
+            return got
+        time.sleep(0.05)
+    raise AssertionError("no answer")
+
+
+def test_each_family_has_its_style():
+    assert prompting.style_for("sdxl").id == "tags" and prompting.style_for("zimage").id == "natural"
+    assert prompting.style_for("wan").id == "video" and prompting.style_for(None).id == "natural"
+    assert prompting.tidy('<think>hm</think> Prompt: "a red fox in snow"') == "a red fox in snow"
+
+
+def test_a_rewrite_runs_in_the_engine_and_corrections_teach_the_next_ones(app):
+    c, fc = app
+    info = c.get("/api/prompting").json()
+    assert info["model"]["here"] and {s["id"] for s in info["styles"]} >= {"natural", "tags", "video"}
+    r = c.post("/api/prompting/rewrite", json={"text": "un zorro rojo en la nieve", "family": "sdxl"}).json()
+    assert r["style"] == "tags" and r["state"] == "waiting" and r["examples"] == 0
+    got = _answered(c, r["id"])
+    assert got["state"] == "done" and got["result"] == "Rewritten: un zorro rojo en la nieve"
+    assert "comma-separated" in fc.last_system and "corrected" not in fc.last_system
+    # the user corrects it: the next rewrite of something close is shown that correction
+    c.post(f"/api/prompting/rewrite/{r['id']}/use", json={"final": "photo, red fox, fresh snow, (pine forest:1.2), morning light"})
+    r2 = c.post("/api/prompting/rewrite", json={"text": "un zorro rojo en la nieve al atardecer", "family": "sdxl"}).json()
+    assert r2["examples"] == 1
+    _answered(c, r2["id"])
+    assert "(pine forest:1.2)" in fc.last_system and "un zorro rojo en la nieve" in fc.last_system
+    # another style learns nothing from it
+    r3 = c.post("/api/prompting/rewrite", json={"text": "un zorro rojo en la nieve", "family": "zimage"}).json()
+    assert r3["style"] == "natural" and r3["examples"] == 0
+    _answered(c, r3["id"])
+    lines = c.get("/api/prompting/export").text.strip().splitlines()
+    assert len(lines) == 1 and '"assistant", "content": "photo, red fox' in lines[0]
+    assert c.get("/api/prompting").json()["learned"] == 1
+
+
+def test_a_workflows_language_model_is_told_what_was_learned_when_it_asks():
+    """A {learned:STYLE} in a text generator's system prompt becomes the closest corrections of that style, for the
+    words it is given (also through a primitive); without any, it becomes nothing."""
+    c = db.connect()
+    c.execute("INSERT INTO prompt_rewrites (profile, style, source, final, at) VALUES (0, 'video', 'un gato saltando', 'A cat leaps onto a table; slow push in.', 0)")
+    c.commit()
+    g = {"1": {"class_type": "PrimitiveStringMultiline", "inputs": {"value": "un gato saltando a la mesa"}},
+         "5": {"class_type": "PrimitiveStringMultiline", "inputs": {"value": "Write for video.\n\n{learned:video}"}},
+         "2": {"class_type": "TextGenerateV2", "inputs": {"prompt": ["1", 0], "system_prompt": ["5", 0]}},
+         "3": {"class_type": "TextGenerateV2", "inputs": {"prompt": "x", "system_prompt": "Tags.\n\n{learned:tags}"}},
+         "4": {"class_type": "TextGenerateV2", "inputs": {"prompt": "x", "system_prompt": "As it is."}}}
+    out = prompting.fill(c, 0, g)
+    assert "A cat leaps onto a table" in out["5"]["inputs"]["value"] and "{learned" not in out["5"]["inputs"]["value"]
+    assert out["3"]["inputs"]["system_prompt"] == "Tags." and out["4"] is g["4"] and g["5"]["inputs"]["value"].endswith("{learned:video}")
+
+
+def test_many_prompts_rewritten_in_their_order(app):
+    c, fc = app
+    got = c.post("/api/prompting/rewrites", json={"texts": ["uno", " ", "dos", "tres"], "style": "video"}).json()
+    assert [r["source"] for r in got] == ["uno", "dos", "tres"] and {r["style"] for r in got} == {"video"}
+    ids = ",".join(str(r["id"]) for r in got)
+    for _ in range(200):
+        now = c.get("/api/prompting/rewrites", params={"ids": ids}).json()
+        if all(r["state"] != "waiting" for r in now):
+            break
+        time.sleep(0.05)
+    assert [r["result"] for r in now] == ["Rewritten: uno", "Rewritten: dos", "Rewritten: tres"]
+
+
+def test_a_rewrite_has_no_card_in_the_gallery(app):
+    """A rewrite makes text, not an image: no card while it waits or runs."""
+    c, fc = app
+    fc.paused = True
+    try:
+        r = c.post("/api/prompting/rewrite", json={"text": "una casa", "family": "zimage"}).json()
+        time.sleep(0.5)
+        assert not db.connect().execute("SELECT 1 FROM images WHERE sha256 LIKE 'job-%'").fetchone()
+        assert c.get("/api/images", params={"meta": "with"}).json()["total"] == 0
+    finally:
+        fc.paused = False
+    _answered(c, r["id"])
+    assert not db.connect().execute("SELECT 1 FROM images WHERE sha256 LIKE 'job-%'").fetchone()

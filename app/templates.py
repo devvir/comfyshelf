@@ -6,7 +6,8 @@
 Each .json file is a template (a workflow, as ComfyUI saves it). A subfolder is a group. A picture with the same
 name (.webp, .png, .jpg) is its thumbnail. A workflow's extra.shelf may say {title, description, tags}; otherwise
 the title is the file's name. It may also say what the template is for (purpose, one line), its stages in order,
-and the video memory it needs (vram, in GB): the Templates window shows them on the template's page."""
+the video memory it needs (vram, in GB), and the steps it keeps as artifacts (their labels): the Templates window
+shows them on the template's page."""
 from __future__ import annotations
 
 import json
@@ -44,6 +45,7 @@ def index() -> list[dict]:
                 "name": f.stem, "title": meta.get("title") or _title(f.stem), "description": meta.get("description") or "",
                 "tags": meta.get("tags") or [], "path": f"local:{rid}/{rel.as_posix()}", "openSource": True,
                 "purpose": meta.get("purpose") or "", "stages": meta.get("stages") or [], "vram": meta.get("vram"),
+                "artifacts": meta.get("artifacts") or [],
                 "thumb": f"local:{rid}/{pic.relative_to(root).as_posix()}" if pic else None})
         groups += [{"title": g, "local": rid, "templates": ts} for g, ts in by_group.items()]
     return groups

@@ -5,6 +5,7 @@
 // have in common, or "Varies"; only what you change goes to all, the rest stays each one's own. A prompt field that
 // varies takes text before or after each one's own (Prepend, Append). Jobs several images would make count once.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { RewriteWindow } from '../prompting/RewriteWindow';
 import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
 import { client, errorText, ok } from '../../api/client';
@@ -55,6 +56,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const shown = tq.data;                                         // what the window shows (the previous one while the next loads)
 
   const [form, setForm] = useState<Form | null>(null);
+  const [rewrite, setRewrite] = useState<'positive' | 'g' | null>(null);  // the prompt helper, open on this field
   const [formOf, setFormOf] = useState<GenTemplate | null>(null);  // the template the form was last made to fit
   const base = useRef<Form | null>(null), baseT = useRef<GenTemplate | null>(null), family = useRef('');
   const touched = useRef(new Set<string>()), seedPicked = useRef(false);
@@ -200,12 +202,14 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
   const tt = shown, p = tt.prompt;
   const n = batch ? (ids?.length ?? 0) + (scope === 'sel' ? withJobs.length : 0) : 1;
   const sub = jobs ? `${jobs.length} jobs` : tt.task_id ? 'from a ComfyUI job' : blank ? 'a new image' : batch ? `${n} images` : `From image #${tt.image_id}`;
+  const setPrompt = (k: 'positive' | 'g' | 'l' | 'negative', v: string, gl = false) => {
+    if (gl) touch('prompt:gl');
+    setF(f => ({ ...f, prompt: k === 'positive' ? { ...f.prompt, positive: v, g: v, l: v } : { ...f.prompt, [k]: v } }));
+  };
   const prompt = (k: 'positive' | 'g' | 'l' | 'negative', label: string, rows: [number, number], gl = false) => <>
-    <SectionTitle as="h4">{label}</SectionTitle>
-    <TextArea minRows={rows[0]} maxRows={rows[1]} value={form.prompt[k]} onChange={v => {
-      if (gl) touch('prompt:gl');
-      setF(f => ({ ...f, prompt: k === 'positive' ? { ...f.prompt, positive: v, g: v, l: v } : { ...f.prompt, [k]: v } }));
-    }} />
+    <SectionTitle as="h4" extra={k === 'positive' || k === 'g'
+      ? <GhostButton size="compact-xs" onClick={() => setRewrite(k)}>Rewrite...</GhostButton> : undefined}>{label}</SectionTitle>
+    <TextArea minRows={rows[0]} maxRows={rows[1]} value={form.prompt[k]} aria-label={label} onChange={v => setPrompt(k, v, gl)} />
   </>;
   // a batch's prompt field: what all have, editable for all; or "Varies", with text to add before or after each one's own
   const batchPrompt = (k: Field, label: string, rows: [number, number]) => {
@@ -330,6 +334,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
       status={blocked && t ? <div>ComfyUI is missing files this job needs.</div> : <PlanLine plan={plan} error={planError} checking={checking} />}
       busy={sending} disabled={blocked || done || (!!plan && !plan.send) || (!plan && !checking)}
       label={done ? 'Nothing new' : plan && !checking ? plan.send ? `Queue ${plan.send} job${plan.send === 1 ? '' : 's'}` : 'Nothing new' : 'Queue'} />
+    {rewrite && <RewriteWindow opened text={form.prompt[rewrite]} family={tt.family} onUse={v => setPrompt(rewrite, v, rewrite === 'g')} onClose={() => setRewrite(null)} />}
   </>;
 }
 

@@ -107,6 +107,7 @@ class ImageDetail(Card):
     shift: float | None = None
     target: str | None = None
     inspections: list[Inspection] = []
+    artifacts: int = 0        # how many artifacts its job kept (artifacts.py): /api/images/{id}/artifacts lists them
 
 
 class ImagesPage(Out):

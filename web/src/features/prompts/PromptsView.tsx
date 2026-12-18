@@ -8,6 +8,7 @@ import { refresh, usePrompts } from '../../api/queries';
 import type { PromptRow } from '../../api/types';
 import { natural } from '../../lib/format';
 import { useUi } from '../../store/ui';
+import { BatchRewrite } from '../prompting/BatchRewrite';
 import { Accordion, Button, Check, InlineEdit, SectionTitle, Suggest, TabView, Table, tableText, toastError, useChecks, useGrown } from '../../ui';
 import { NoteInput } from '../names/NoteInput';
 import { saveCategory } from '../names/aliases';
@@ -36,6 +37,7 @@ export function PromptsView() {
   const list = useAliasOptions();
   const [picked, setPicked] = useState(new Set<string>());
   const [bulk, setBulk] = useState('');
+  const [rewriting, setRewriting] = useState<string[] | null>(null);  // the selected prompts, in the prompt helper
   if (!ps) return <TabView tools={<Text size="sm">Loading…</Text>}>{null}</TabView>;
   const groups = new Map<string, PromptRow[]>();
   for (const p of ps.filter(p => p.alias)) { const l = groups.get(p.alias!); if (l) l.push(p); else groups.set(p.alias!, [p]); }
@@ -60,7 +62,9 @@ export function PromptsView() {
       onClick={() => setPicked(picked.size === ps.length ? new Set() : new Set(ps.map(p => p.hash)))}>{picked.size === ps.length && ps.length ? 'Select none' : 'Select all'}</Button>
     <Suggest size="xs" w={200} placeholder="New name" aria-label="New name for the selected prompts" value={bulk} onChange={setBulk} data={list} />
     <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], bulk).then(() => setPicked(new Set())).catch(toastError)}>Set name</Button>
-    <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], '').then(() => setPicked(new Set())).catch(toastError)}>Remove name</Button></>}>
+    <Button size="compact-sm" disabled={!picked.size} onClick={() => setAlias([...picked], '').then(() => setPicked(new Set())).catch(toastError)}>Remove name</Button>
+    <Button size="compact-sm" disabled={!picked.size} title="Rewrite with the prompt helper" onClick={() => setRewriting(ps.filter(p => picked.has(p.hash) && p.text).map(p => p.text!))}>Rewrite...</Button>
+    {rewriting && <BatchRewrite texts={rewriting} onClose={() => setRewriting(null)} />}</>}>
     <Text size="xs" c="dimmed" mb="sm">Use / for subfolders</Text>
     {acc(top.map(c => {
       const gs = cats.get(c)!;

@@ -31,11 +31,13 @@ log = logging.getLogger("comfyshelf.events")
 
 # every event, and what its data holds; emitting one not listed here is a mistake (it raises)
 EVENTS: dict[str, str] = {
-    "image.arrived": "A new image is in the library. id, sha, prompt_hash, gen_sig (the job that made it, when one did).",
+    "image.arrived": "A new image is in the library. id, sha, prompt_hash, gen_sig, job (the job of the queue that made it, when one did).",
     "image.moved": "Images' files are somewhere else now (filed, or found moved). ids.",
     "image.changed": "Images were given something: stars, a collection, tags, an attribute. ids, what (the attribute's id).",
-    "image.gone": "Images left the library. ids, how: trashed, deleted (for good: shas too), missing, or replaced (another picture in its file). was: [card, waiting card] for a job back in line.",
+    "image.gone": "Images left the library. ids, how: trashed, deleted (for good: shas and their jobs too), missing, or replaced (another picture in its file). was: [card, waiting card] for a job back in line.",
     "image.restored": "Images came back from the trash. ids.",
+    "artifact.kept": "Pictures were kept as artifacts of the images of these jobs (artifacts.py). jobs.",
+    "prompt.rewritten": "The prompt helper's language model answered a rewrite, or could not (app/prompting). id.",
     "job.queued": "Jobs were added to the queue. ids.",
     "image.queued": "Jobs started: the images they are making are in the gallery (placeholders.py). ids; was: [waiting card, new card] for each.",
     "job.started": "The engine started a job. id.",

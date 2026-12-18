@@ -1,4 +1,4 @@
-from .._parts import generate, model_upscale, redraw, save, sdxl
+from .._parts import generate, keep, model_upscale, redraw, save, sdxl
 
 SPEC = {
     "title": "SDXL: generate, hires pass, upscale",
@@ -15,7 +15,7 @@ SPEC = {
 def build(b):
     f = sdxl(b, "a lighthouse on a rocky cliff at sunset, crashing waves, dramatic clouds, golden light, highly detailed photograph")
     with b.stage("Generate"):
-        img = generate(b, f, 1024, 1024)
+        img = keep(b, generate(b, f, 1024, 1024), "Before hires pass")
     with b.stage("Hires pass"):
         img = redraw(b, f, model_upscale(b, img, 1.5), 0.35, steps=20)
     with b.stage("Upscale"):

@@ -75,7 +75,8 @@ def sync(c: sqlite3.Connection) -> bool:
     # row of the image it is generating. The page moves its side panel and its selection from one to the other
     added: dict[int, list[int]] = {}
     was: dict[int, list[list[int]]] = {}
-    for row in c.execute(f"""SELECT q.rowid AS card, q.*, {SIG} FROM queue q WHERE q.state = '{JOB.RUNNING}'
+    from .jobqueue import MAKES_CARD
+    for row in c.execute(f"""SELECT q.rowid AS card, q.*, {SIG} FROM queue q WHERE q.state = '{JOB.RUNNING}' AND {MAKES_CARD}
                              AND NOT EXISTS (SELECT 1 FROM images i WHERE i.sha256 = '{PREFIX}' || q.id)""").fetchall():
         new = _insert(c, row)
         added.setdefault(row["profile"], []).append(new)

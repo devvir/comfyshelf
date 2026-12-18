@@ -73,13 +73,17 @@ export function DialogBody({ children }: { children: React.ReactNode }) {
 export function QueueFooter({ status, onClose, label, disabled, busy, onQueue, onEscape, minWidth }: {
   status: React.ReactNode; onClose: () => void; label: string; disabled?: boolean; busy?: boolean /* queueing now */; onQueue: (front: boolean) => void;
   onEscape?: () => void; minWidth?: number }) {
-  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {}), mine = useRef(0);
   keys.current = e => {
     if (asking()) return;  // a question over the window: its keys
+    if (e.key === 'Escape' && stack.length > mine.current) return;  // a window opened over this one: its Esc
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); onQueue(e.shiftKey); }  // the window decides (it may queue once a model loads)
     else if (e.key === 'Escape' && onEscape && ![...document.querySelectorAll('.mantine-Popover-dropdown')].some(x => x.checkVisibility())) { e.preventDefault(); onEscape(); }
   };
-  useEffect(() => { const h = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
+  useEffect(() => {
+    mine.current = stack.length;  // the windows open with this one, this one last
+    const h = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
+  }, []);
   return <footer className={s.foot}>
     <div className={s.status}>{status}</div>
     <Button onClick={onClose}>Close</Button>

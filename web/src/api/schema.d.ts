@@ -203,6 +203,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artifacts/{aid}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File */
+        get: operations["file_api_artifacts__aid__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{aid}/thumb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Thumb */
+        get: operations["thumb_api_artifacts__aid__thumb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attributes": {
         parameters: {
             query?: never;
@@ -1465,6 +1499,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/images/{iid}/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Of Image
+         * @description The image's artifacts, in the order they were made (none: it has none, or it is not in this space).
+         */
+        get: operations["of_image_api_images__iid__artifacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/images/{iid}/graph": {
         parameters: {
             query?: never;
@@ -2307,6 +2361,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/prompting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Helper */
+        get: operations["helper_api_prompting_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompting/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export
+         * @description Every rewrite kept, as a fine-tuning set (JSON lines, one chat each).
+         */
+        get: operations["export_api_prompting_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompting/rewrite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite
+         * @description A rewrite queued at the front of the queue: read it back with GET (prompt.rewritten says when it is there).
+         */
+        post: operations["rewrite_api_prompting_rewrite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompting/rewrite/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_prompting_rewrite__rid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompting/rewrite/{rid}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use
+         * @description The prompt finally used for the rewrite: as written, or corrected. The next rewrites learn from it.
+         */
+        post: operations["use_api_prompting_rewrite__rid__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompting/rewrites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Many
+         * @description These rewrites (ids: comma-separated), as they are now.
+         */
+        get: operations["read_many_api_prompting_rewrites_get"];
+        put?: never;
+        /**
+         * Rewrites
+         * @description Many rewrites, queued at the front in their order (Tools > Prompts). Read them back with GET.
+         */
+        post: operations["rewrites_api_prompting_rewrites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/prompts": {
         parameters: {
             query?: never;
@@ -2863,6 +3035,25 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+        };
+        /** Artifact */
+        Artifact: {
+            /** File */
+            file: string;
+            /** Height */
+            height?: number | null;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Ord */
+            ord: number;
+            /** Thumb */
+            thumb: string;
+            /** Width */
+            width?: number | null;
         };
         /** AttrValue */
         AttrValue: {
@@ -4420,6 +4611,11 @@ export interface components {
             /** Aesthetic */
             aesthetic: number | null;
             /**
+             * Artifacts
+             * @default 0
+             */
+            artifacts?: number;
+            /**
              * Attrs
              * @default {}
              */
@@ -5520,6 +5716,14 @@ export interface components {
             /** Prompts */
             prompts: number;
         };
+        /** PromptHelper */
+        PromptHelper: {
+            /** Learned */
+            learned: number;
+            model: components["schemas"]["PromptModel"];
+            /** Styles */
+            styles: components["schemas"]["PromptStyle"][];
+        };
         /** PromptItem */
         PromptItem: {
             /** Alias */
@@ -5545,6 +5749,17 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** PromptModel */
+        PromptModel: {
+            /** Folder */
+            folder: string;
+            /** Here */
+            here: boolean;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
         /** PromptNow */
         PromptNow: {
             /** Attrs */
@@ -5553,6 +5768,28 @@ export interface components {
             };
             /** Images */
             images: number;
+        };
+        /** PromptRewrite */
+        PromptRewrite: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Examples
+             * @default 0
+             */
+            examples?: number;
+            /** Final */
+            final?: string | null;
+            /** Id */
+            id: number;
+            /** Result */
+            result?: string | null;
+            /** Source */
+            source: string;
+            /** State */
+            state: string;
+            /** Style */
+            style: string;
         };
         /** PromptRow */
         PromptRow: {
@@ -5570,6 +5807,17 @@ export interface components {
             short: string;
             /** Text */
             text: string | null;
+        };
+        /** PromptStyle */
+        PromptStyle: {
+            /** About */
+            about: string;
+            /** Families */
+            families: string[];
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** PromptsNamed */
         PromptsNamed: {
@@ -5802,6 +6050,24 @@ export interface components {
             gone: number;
             /** Restored */
             restored: number;
+        };
+        /** RewriteBody */
+        RewriteBody: {
+            /** Family */
+            family?: string | null;
+            /** Style */
+            style?: string | null;
+            /** Text */
+            text: string;
+        };
+        /** RewritesBody */
+        RewritesBody: {
+            /** Family */
+            family?: string | null;
+            /** Style */
+            style?: string | null;
+            /** Texts */
+            texts: string[];
         };
         /** RunIn */
         RunIn: {
@@ -6112,6 +6378,11 @@ export interface components {
             n: number;
             /** Names */
             names: string[];
+        };
+        /** UseBody */
+        UseBody: {
+            /** Final */
+            final: string;
         };
         /** UserIn */
         UserIn: {
@@ -6654,6 +6925,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    file_api_artifacts__aid__file_get: {
+        parameters: {
+            query?: {
+                v?: string;
+            };
+            header?: never;
+            path: {
+                aid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    thumb_api_artifacts__aid__thumb_get: {
+        parameters: {
+            query?: {
+                v?: string;
+            };
+            header?: never;
+            path: {
+                aid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -9020,6 +9357,37 @@ export interface operations {
             };
         };
     };
+    of_image_api_images__iid__artifacts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Artifact"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     image_graph_api_images__iid__graph_get: {
         parameters: {
             query?: never;
@@ -10558,6 +10926,209 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NavPrompt"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    helper_api_prompting_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptHelper"];
+                };
+            };
+        };
+    };
+    export_api_prompting_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    rewrite_api_prompting_rewrite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewriteBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptRewrite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_prompting_rewrite__rid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptRewrite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_api_prompting_rewrite__rid__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptRewrite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_many_api_prompting_rewrites_get: {
+        parameters: {
+            query: {
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptRewrite"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrites_api_prompting_rewrites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewritesBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptRewrite"][];
                 };
             };
             /** @description Validation Error */

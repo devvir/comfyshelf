@@ -1,4 +1,4 @@
-from .._parts import detail, load_image, save, sdxl
+from .._parts import detail, keep, load_image, save, sdxl
 
 SPEC = {
     "title": "Fix faces and hands (SDXL)",
@@ -16,7 +16,7 @@ def build(b):
     with b.stage("Picture"):
         img, _ = load_image(b, "Picture to fix")
     with b.stage("Fix faces"):
-        img = detail(b, f, img, "face", 0.4)
+        img = keep(b, detail(b, f, img, "face", 0.4), "Before hands")
     with b.stage("Fix hands"):
         img = detail(b, f, img, "hand", 0.45)
     save(b, img)

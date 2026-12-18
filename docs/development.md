@@ -105,6 +105,7 @@ cd web && npm install && npm run dev   # the page on http://127.0.0.1:8765, hot 
 | A way to compare two images | `web/src/features/compare/modes/<name>.tsx` exporting `mode: CompareMode` (id, label, order, View, optional Controls and options) |
 | A tool | `web/src/features/<name>/tool.tsx` exporting `tools: ToolDef[]` (id, label, group, order, View, optional Alert); `web/src/app/tools.ts` finds them |
 | A settings page of its own | `web/src/features/<name>/settings.tsx` exporting `settingsPages` (like Access); a page of plain fields is a `Page` in `app/prefs.py` (`place="tools"` shows it as a tool instead) |
+| A prompt helper style | `app/prompting/styles/<name>.md`: `label`, `families` and `for` in its front matter, then the instructions the language model gets (yours: the data folder's `prompt_styles/`) |
 | A model source | `app/sources/<name>.py` with `SOURCE = Source(id, label, search)`; it shows in Settings and in every model search |
 | A template | a workflow `.json` in `templates/` (a subfolder is a group; a same-name picture its thumbnail), or in the data folder's `templates/` for yours. A shipped multi-stage template is best written as `tools/template_specs/<group>/<name>.py` (a `SPEC` and `build(b)` from the shared parts in `_parts.py`), then built with `python -m tools.templates` |
 | A type of image attribute | `app/attributes/types/<id>.py` with `TYPE = Type(...)`, and `web/src/features/attributes/types/<id>.tsx` exporting `ui: TypeUI` (its filter and editor) |

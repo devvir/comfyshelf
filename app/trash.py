@@ -71,7 +71,7 @@ def delete(c: sqlite3.Connection, settings: Settings, profile: int, shown: list[
 
 def _trashed(c: sqlite3.Connection, profile: int, ids: list[int] | None) -> list:
     """A space's trashed images: these, or all of them (ids None)."""
-    q = f"SELECT id, path, origin, sha256 FROM images WHERE missing = {IMG.TRASHED} AND profile = ?"
+    q = f"SELECT id, path, origin, sha256, job FROM images WHERE missing = {IMG.TRASHED} AND profile = ?"
     if ids is None:
         return c.execute(q, (profile,)).fetchall()
     return c.execute(f"{q} AND id IN ({','.join('?' * len(ids))})", (profile, *ids)).fetchall() if ids else []
@@ -80,12 +80,13 @@ def _trashed(c: sqlite3.Connection, profile: int, ids: list[int] | None) -> list
 def restore(c: sqlite3.Connection, settings: Settings, profile: int, ids: list[int] | None) -> dict:
     """Trashed images back (ids None: all): each file to where it was (or to the staging folder, to be filed again,
     when that place is taken), and the image back in the gallery. {restored, gone}"""
-    restored, gone, back, lost = 0, 0, [], []
+    restored, gone, back, lost, jobs = 0, 0, [], [], []
     for r in _trashed(c, profile, ids):
         src = Path(r["path"])
         if not src.exists():
             gone += 1
             lost.append(r["id"])
+            jobs.append(r["job"])
             c.execute("DELETE FROM images WHERE id=?", (r["id"],))
             continue
         dst = Path(r["origin"]) if r["origin"] and not Path(r["origin"]).exists() else settings.staging_dir / src.name
@@ -101,7 +102,7 @@ def restore(c: sqlite3.Connection, settings: Settings, profile: int, ids: list[i
     if back:
         events.emit("image.restored", profile, ids=back)
     if lost:
-        events.emit("image.gone", profile, ids=lost, how="deleted")
+        events.emit("image.gone", profile, ids=lost, how="deleted", jobs=[j for j in jobs if j])
     _tidy(folder(settings))
     return {"restored": restored, "gone": gone}
 
@@ -109,7 +110,7 @@ def restore(c: sqlite3.Connection, settings: Settings, profile: int, ids: list[i
 def destroy(c: sqlite3.Connection, settings: Settings, profile: int, ids: list[int] | None) -> dict:
     """Trashed images deleted for good (ids None: all): the files removed, the images forgotten, and with them a
     prompt nothing is left of. {destroyed, unused_collections: the collections they were in that nothing uses now}"""
-    n, done, shas = 0, [], []
+    n, done, shas, jobs = 0, [], [], []
     doomed = _trashed(c, profile, ids)
     had, prompts = set(), set()  # the collections they were in, and their prompts
     for i in range(0, len(doomed), 500):
@@ -123,9 +124,10 @@ def destroy(c: sqlite3.Connection, settings: Settings, profile: int, ids: list[i
         c.commit()  # file by file: a failure halfway leaves no file gone with its image still listed
         done.append(r["id"])
         shas.append(r["sha256"])
+        jobs.append(r["job"])
         n += 1
     if done:
-        events.emit("image.gone", profile, ids=done, shas=shas, how="deleted")
+        events.emit("image.gone", profile, ids=done, shas=shas, how="deleted", jobs=[j for j in jobs if j])
     _tidy(folder(settings))
     labels.forget_prompts(c, profile, prompts)
     return {"destroyed": n, "unused_collections": labels.unused(c, profile, had)}

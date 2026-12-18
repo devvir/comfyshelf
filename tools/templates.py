@@ -81,7 +81,7 @@ class Builder:
         self.stage_of[n.id] = self._now
         return n
 
-    def text(self, clip: Out, text: str, title: str) -> Out:
+    def text(self, clip: Out, text: str | Out, title: str) -> Out:
         return self.add("CLIPTextEncode", title=title, text=text, clip=clip)[0]
 
 
@@ -141,7 +141,8 @@ def build(name: str, defs) -> tuple[Path, dict]:
     _finish(wf, defs)
     _layout(wf, b, defs)
     spec = dict(mod.SPEC)
-    wf["extra"] = {"ds": {"scale": 0.6, "offset": [60, 120]}, "shelf": {**spec, "stages": b.stages}}
+    kept = [n["inputs"]["label"] for n in b.g.nodes.values() if n["class_type"] == "ShelfArtifact"]
+    wf["extra"] = {"ds": {"scale": 0.6, "offset": [60, 120]}, "shelf": {**spec, "stages": b.stages, **({"artifacts": kept} if kept else {})}}
     group = name.split("/")[0].replace("_", " ").capitalize()
     return OUT / group / f"{name.split('/')[1]}.json", wf
 

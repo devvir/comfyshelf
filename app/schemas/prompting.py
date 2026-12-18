@@ -1,0 +1,53 @@
+"""The prompt helper (routes/prompting.py)."""
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+from ._base import Out
+
+
+class PromptStyle(Out):
+    id: str
+    label: str
+    about: str        # which models it is for
+    families: list[str]
+
+
+class PromptModel(Out):
+    name: str
+    here: bool        # the engine has the file
+    url: str          # where to download it
+    folder: str       # into the models folder's
+
+
+class PromptHelper(Out):
+    styles: list[PromptStyle]
+    model: PromptModel
+    learned: int      # corrected or accepted rewrites kept, all styles
+
+
+class PromptRewrite(Out):
+    id: int
+    style: str
+    source: str
+    state: str        # waiting | done | failed
+    result: str | None = None
+    final: str | None = None
+    error: str | None = None
+    examples: int = 0  # how many past rewrites it was given as examples
+
+
+class RewriteBody(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    style: str | None = None     # a style's id; else the family's
+    family: str | None = None
+
+
+class RewritesBody(BaseModel):
+    texts: list[str] = Field(min_length=1, max_length=200)
+    style: str | None = None
+    family: str | None = None
+
+
+class UseBody(BaseModel):
+    final: str = Field(max_length=8000)

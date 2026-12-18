@@ -1,4 +1,4 @@
-from .._parts import load_image, model_upscale, redraw, save, sdxl
+from .._parts import keep, load_image, model_upscale, redraw, save, sdxl
 
 SPEC = {
     "title": "Upscale 2× with new detail (SDXL)",
@@ -17,7 +17,7 @@ def build(b):
     with b.stage("Picture"):
         img, _ = load_image(b, "Picture to upscale")
     with b.stage("Upscale"):
-        img = model_upscale(b, img, 2)
+        img = keep(b, model_upscale(b, img, 2), "Upscaled, before new detail")
     with b.stage("Add detail"):
         img = redraw(b, f, img, 0.25, tiled=True, steps=20)
     save(b, img)

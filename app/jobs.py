@@ -6,7 +6,7 @@ import time
 import traceback
 from collections import deque
 
-from . import db, mover, prefs, scanner
+from . import artifacts, db, events, mover, prefs, scanner
 from .config import Settings
 from .states import IMG
 
@@ -80,6 +80,9 @@ def _run(name: str, settings: Settings, **kw):
         at = str(settings.staging_dir).rstrip("/") + "/"
         staged = [r[0] for r in db.connect().execute(f"SELECT id FROM images WHERE path >= ? AND path < ? AND missing = {IMG.PRESENT} AND has_meta = 1", (at, at + "\uffff"))]
         m = mover.move(prefs.sorted_dir(settings), settings.move_dirs, prefs.now().library.scan.min_age, log=quiet, ids=staged) if staged else None
+        kept = artifacts.file_staged(db.connect(), settings)  # pictures jobs kept along the way: beside their image, not in the gallery
+        if kept:
+            events.emit("artifact.kept", None, jobs=kept)
         return {"scan": s, "move": m}
     raise ValueError(name)
 

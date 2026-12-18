@@ -193,6 +193,15 @@ jobs:
           # the engine saves into output/.staging, and ComfyShelf files what lands there: ask the engine what it made
           for i in $(seq 60); do curl -sf -H "$key" $engine/history/$pid | grep -q '"filename": *"ci_' && break; sleep 2; done
           curl -sf -H "$key" $engine/history/$pid | grep -q '"filename": *"ci_'
+      - name: Keep as artifact saves its pictures (engine/comfyshelf_artifacts)
+        run: |
+          engine=http://127.0.0.1:8288 key="X-Shelf-Token: $(sed -n 's/^SHELF_TOKEN=//p' .env)"
+          python3 -c "import json; d = json.load(open('object_info.json')); assert 'ShelfArtifact' in d and d['ShelfArtifact']['output_node']"
+          pid=$(curl -sf -H "$key" -X POST $engine/prompt -H 'Content-Type: application/json' \
+            -d '{"prompt": {"1": {"class_type": "EmptyImage", "inputs": {"width": 64, "height": 64, "batch_size": 1, "color": 255}},
+                            "2": {"class_type": "ShelfArtifact", "inputs": {"images": ["1", 0], "label": "Before", "filename_prefix": "ci-artifact"}}}}' | python3 -c "import json, sys; print(json.load(sys.stdin)['prompt_id'])")
+          for i in $(seq 60); do curl -sf -H "$key" $engine/history/$pid | grep -q '"filename": *"ci-artifact_' && break; sleep 2; done
+          curl -sf -H "$key" $engine/history/$pid | grep -q '"filename": *"ci-artifact_'
       - name: Inspect's checkers run in the engine (tiny stand-in models; engine/comfyshelf_inspect)
         run: |
           python3 -c "import json; d = json.load(open('object_info.json')); assert {'ShelfAsk', 'ShelfCount', 'ShelfHADM'} <= set(d)"

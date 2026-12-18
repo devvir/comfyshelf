@@ -57,6 +57,10 @@ def _bottom(c) -> float:
     return (r if r is not None else 0.0) + 1.0
 
 
+TEXT_ONLY = "Prompt helper"  # the source of jobs that make text, no image (app/prompting): no card in the gallery
+MAKES_CARD = f"coalesce(source, '') != '{TEXT_ONLY}'"  # a queue row's condition: its job gets a card while it waits and runs
+
+
 def mark(node_id) -> str:
     """A node's id as it is in the names of the files it saves."""
     return re.sub(r"[^0-9A-Za-z]+", "-", str(node_id))
@@ -66,12 +70,15 @@ def in_space(graph: dict, slug: str, job: str = "") -> dict:
     """The job's files saved under the space's own folder of the staging folder (.staging/<slug>/...), so the
     watcher files them into that space. Each node that saves files names them after itself and the job
     (cs-<its id>~<the job's first 8 characters>): where files go is ComfyShelf's to decide, a file says which output
-    node made it (arrival.sent_with), and two engines saving at the same moment never choose the same name."""
+    node made it (arrival.sent_with), and two engines saving at the same moment never choose the same name. A Keep as
+    artifact node's files wait apart, in the space's .artifacts/ (artifacts.py), never filed as images."""
+    from . import artifacts
     token = f"~{job[:8]}" if job else ""
     out = {}
     for k, n in graph.items():
         if isinstance(n, dict) and "filename_prefix" in (n.get("inputs") or {}):  # a text, or a link to another node's: ours either way
-            n = {**n, "inputs": {**n["inputs"], "filename_prefix": f"{slug}/cs-{mark(k)}{token}"}}
+            kept = n.get("class_type") == artifacts.NODE and job
+            n = {**n, "inputs": {**n["inputs"], "filename_prefix": artifacts.prefix(slug, mark(k), job) if kept else f"{slug}/cs-{mark(k)}{token}"}}
         out[k] = n
     return out
 
@@ -157,6 +164,8 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
         ex["extra_pnginfo"] = {"workflow": workflow}
     profile, user = (w.profile["id"], w.user["id"]) if w else (users.ROOT_PROFILE, None)
     graph = in_space(graph, w.profile["slug"] if w else users.own_slug(users.ROOT), pid)
+    from . import prompting
+    graph = prompting.fill(c, profile, graph)  # a language model in it told what the prompt helper learned, if it asks
     if getattr(_many, "jobs", None) is None and c.in_transaction:
         c.commit()  # what the caller wrote for this job is kept now: nothing written is held while waiting for the lock (see batch)
     with _lock:

@@ -105,6 +105,67 @@
     "title": "AliasRow",
     "type": "object"
    },
+   "Artifact": {
+    "additionalProperties": false,
+    "properties": {
+     "file": {
+      "title": "File",
+      "type": "string"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "ord": {
+      "title": "Ord",
+      "type": "integer"
+     },
+     "thumb": {
+      "title": "Thumb",
+      "type": "string"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "label",
+     "ord",
+     "file",
+     "thumb"
+    ],
+    "title": "Artifact",
+    "type": "object"
+   },
    "AttrValue": {
     "additionalProperties": false,
     "properties": {
@@ -4910,6 +4971,11 @@
       ],
       "title": "Aesthetic"
      },
+     "artifacts": {
+      "default": 0,
+      "title": "Artifacts",
+      "type": "integer"
+     },
      "attrs": {
       "additionalProperties": {
        "$ref": "#/components/schemas/AttrValue"
@@ -8562,6 +8628,32 @@
     "title": "PromptGroup",
     "type": "object"
    },
+   "PromptHelper": {
+    "additionalProperties": false,
+    "properties": {
+     "learned": {
+      "title": "Learned",
+      "type": "integer"
+     },
+     "model": {
+      "$ref": "#/components/schemas/PromptModel"
+     },
+     "styles": {
+      "items": {
+       "$ref": "#/components/schemas/PromptStyle"
+      },
+      "title": "Styles",
+      "type": "array"
+     }
+    },
+    "required": [
+     "styles",
+     "model",
+     "learned"
+    ],
+    "title": "PromptHelper",
+    "type": "object"
+   },
    "PromptItem": {
     "additionalProperties": false,
     "properties": {
@@ -8687,6 +8779,35 @@
     "title": "PromptItem",
     "type": "object"
    },
+   "PromptModel": {
+    "additionalProperties": false,
+    "properties": {
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "here": {
+      "title": "Here",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "here",
+     "url",
+     "folder"
+    ],
+    "title": "PromptModel",
+    "type": "object"
+   },
    "PromptNow": {
     "additionalProperties": false,
     "properties": {
@@ -8705,6 +8826,73 @@
      "images"
     ],
     "title": "PromptNow",
+    "type": "object"
+   },
+   "PromptRewrite": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "examples": {
+      "default": 0,
+      "title": "Examples",
+      "type": "integer"
+     },
+     "final": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Final"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "result": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "style": {
+      "title": "Style",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "style",
+     "source",
+     "state"
+    ],
+    "title": "PromptRewrite",
     "type": "object"
    },
    "PromptRow": {
@@ -8770,6 +8958,38 @@
      "note"
     ],
     "title": "PromptRow",
+    "type": "object"
+   },
+   "PromptStyle": {
+    "additionalProperties": false,
+    "properties": {
+     "about": {
+      "title": "About",
+      "type": "string"
+     },
+     "families": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Families",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "about",
+     "families"
+    ],
+    "title": "PromptStyle",
     "type": "object"
    },
    "PromptsNamed": {
@@ -9660,6 +9880,83 @@
      "gone"
     ],
     "title": "Restored",
+    "type": "object"
+   },
+   "RewriteBody": {
+    "properties": {
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "style": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Style"
+     },
+     "text": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "RewriteBody",
+    "type": "object"
+   },
+   "RewritesBody": {
+    "properties": {
+     "family": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Family"
+     },
+     "style": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Style"
+     },
+     "texts": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Texts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "texts"
+    ],
+    "title": "RewritesBody",
     "type": "object"
    },
    "RunIn": {
@@ -10557,6 +10854,20 @@
      "names"
     ],
     "title": "Unused",
+    "type": "object"
+   },
+   "UseBody": {
+    "properties": {
+     "final": {
+      "maxLength": 8000,
+      "title": "Final",
+      "type": "string"
+     }
+    },
+    "required": [
+     "final"
+    ],
+    "title": "UseBody",
     "type": "object"
    },
    "UserIn": {
@@ -11563,6 +11874,100 @@
      }
     },
     "summary": "Set Alias"
+   }
+  },
+  "/api/artifacts/{aid}/file": {
+   "get": {
+    "operationId": "file_api_artifacts__aid__file_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "aid",
+      "required": true,
+      "schema": {
+       "title": "Aid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "v",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "V",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "File"
+   }
+  },
+  "/api/artifacts/{aid}/thumb": {
+   "get": {
+    "operationId": "thumb_api_artifacts__aid__thumb_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "aid",
+      "required": true,
+      "schema": {
+       "title": "Aid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "v",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "V",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Thumb"
    }
   },
   "/api/attributes": {
@@ -16092,6 +16497,50 @@
     "summary": "Image Detail"
    }
   },
+  "/api/images/{iid}/artifacts": {
+   "get": {
+    "description": "The image's artifacts, in the order they were made (none: it has none, or it is not in this space).",
+    "operationId": "of_image_api_images__iid__artifacts_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Artifact"
+         },
+         "title": "Response Of Image Api Images  Iid  Artifacts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Of Image"
+   }
+  },
   "/api/images/{iid}/graph": {
    "get": {
     "operationId": "image_graph_api_images__iid__graph_get",
@@ -18307,6 +18756,256 @@
      }
     },
     "summary": "Prompt Nav"
+   }
+  },
+  "/api/prompting": {
+   "get": {
+    "operationId": "helper_api_prompting_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptHelper"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Helper"
+   }
+  },
+  "/api/prompting/export": {
+   "get": {
+    "description": "Every rewrite kept, as a fine-tuning set (JSON lines, one chat each).",
+    "operationId": "export_api_prompting_export_get",
+    "responses": {
+     "200": {
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Export"
+   }
+  },
+  "/api/prompting/rewrite": {
+   "post": {
+    "description": "A rewrite queued at the front of the queue: read it back with GET (prompt.rewritten says when it is there).",
+    "operationId": "rewrite_api_prompting_rewrite_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RewriteBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptRewrite"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rewrite"
+   }
+  },
+  "/api/prompting/rewrite/{rid}": {
+   "get": {
+    "operationId": "read_api_prompting_rewrite__rid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "rid",
+      "required": true,
+      "schema": {
+       "title": "Rid",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptRewrite"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read"
+   }
+  },
+  "/api/prompting/rewrite/{rid}/use": {
+   "post": {
+    "description": "The prompt finally used for the rewrite: as written, or corrected. The next rewrites learn from it.",
+    "operationId": "use_api_prompting_rewrite__rid__use_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "rid",
+      "required": true,
+      "schema": {
+       "title": "Rid",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UseBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PromptRewrite"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Use"
+   }
+  },
+  "/api/prompting/rewrites": {
+   "get": {
+    "description": "These rewrites (ids: comma-separated), as they are now.",
+    "operationId": "read_many_api_prompting_rewrites_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": true,
+      "schema": {
+       "title": "Ids",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PromptRewrite"
+         },
+         "title": "Response Read Many Api Prompting Rewrites Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read Many"
+   },
+   "post": {
+    "description": "Many rewrites, queued at the front in their order (Tools > Prompts). Read them back with GET.",
+    "operationId": "rewrites_api_prompting_rewrites_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RewritesBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PromptRewrite"
+         },
+         "title": "Response Rewrites Api Prompting Rewrites Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rewrites"
    }
   },
   "/api/prompts": {

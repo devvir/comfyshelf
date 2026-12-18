@@ -67,6 +67,8 @@ RUN --mount=type=cache,target=/root/.cache/pip --mount=type=cache,target=/var/ca
 COPY comfyshelf_live /opt/comfyui/custom_nodes/comfyshelf_live
 # Inspect's checkers: a vision model asked about an image, and people, hands and faces counted
 COPY comfyshelf_inspect /opt/comfyui/custom_nodes/comfyshelf_inspect
+# Keep as artifact: a step's pictures kept beside the final image, outside the gallery
+COPY comfyshelf_artifacts /opt/comfyui/custom_nodes/comfyshelf_artifacts
 # the engine runs as your user (compose): packs may write their own config files next to themselves
 RUN chmod -R a+rwX /opt/comfyui/custom_nodes
 COPY start.sh /opt/start.sh

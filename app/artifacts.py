@@ -1,0 +1,190 @@
+"""Artifacts: pictures that belong to an image without being images of the gallery. They show how it was made: the
+picture before a hires pass, before the faces were redrawn, or the original an enhancement started from. They are
+kept so the image can be looked at beside them and compared, and they never fill the gallery.
+
+Two kinds:
+  step      a picture a "Keep as artifact" node saved (engine/comfyshelf_artifacts). The job names its files so they
+            wait in the staging folder's .artifacts/ (prefix()), where the watcher never files images; file_staged()
+            moves them to the output folder's .artifacts/<job>/ and records them.
+  original  the image an enhancement started from, once the enhanced image arrives (keep_original(), when the
+            Enhance setting says so): its file moves beside the steps and its image leaves the gallery.
+
+An image finds its artifacts through the job that made it (images.job = artifacts.job): artifacts may arrive before
+their image, and an image an enhancement replaced hands its own artifacts on to the enhanced one, so the whole way
+from the first step to the last is one list. Deleting an image for good deletes its artifacts (listeners/artifacts.py).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import sqlite3
+import time
+from pathlib import Path
+
+from .states import IMG
+
+FOLDER = ".artifacts"   # under the output folder, and under a space's staging folder while they wait
+NODE = "ShelfArtifact"  # the engine's "Keep as artifact"
+ENHANCING = "('enhance', 'auto')"  # the kinds of submission that enhance their source (a New task from an image only starts from it)
+SETTLE_S = 1.0          # how long a staged file waits before it is taken: the engine may still be writing it
+_NAME = re.compile(r"cs-(.+?)~([0-9a-f]{8})_(\d+)_\.(png|jpe?g|webp)$", re.I)  # cs-<node>~<job>_<counter>_ (jobqueue.in_space)
+
+
+def folder(settings) -> Path:
+    return settings.scan_dirs[0] / FOLDER
+
+
+def prefix(slug: str, node_mark: str, job: str) -> str:
+    """The file name prefix of a Keep as artifact node in a job: in the space's staging folder, under .artifacts/."""
+    return f"{slug}/{FOLDER}/cs-{node_mark}~{job[:8]}"
+
+
+def _sha(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _size(path: Path) -> tuple[int | None, int | None]:
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            return im.size
+    except OSError:
+        return None, None
+
+
+def _next_ord(c: sqlite3.Connection, job: str) -> int:
+    return (c.execute("SELECT MAX(ord) FROM artifacts WHERE job = ?", (job,)).fetchone()[0] or 0) + 1
+
+
+def staged(settings) -> list[Path]:
+    """The files waiting in the staging folder's .artifacts/ folders (a space's, or the staging folder's own)."""
+    root = settings.staging_dir
+    dirs = [root / FOLDER, *(d / FOLDER for d in root.iterdir() if d.is_dir() and not d.name.startswith("."))] if root.is_dir() else []
+    return sorted(f for d in dirs if d.is_dir() for f in d.iterdir() if f.is_file() and _NAME.search(f.name))
+
+
+def _job(c: sqlite3.Connection, short: str) -> sqlite3.Row | None:
+    """The queued job a file's name points at (its first 8 characters), the newest when two share them."""
+    return c.execute("SELECT id, graph, profile FROM queue WHERE id >= ? AND id < ? ORDER BY created_at DESC LIMIT 1",
+                     (short, short + "\uffff")).fetchone()
+
+
+def label_of(graph: dict, node_mark: str) -> str:
+    """What a Keep as artifact node says its pictures show (its label), else its title."""
+    from .jobqueue import mark
+    for k, n in graph.items():
+        if isinstance(n, dict) and mark(k) == node_mark:
+            text = (n.get("inputs") or {}).get("label")
+            title = (n.get("_meta") or {}).get("title")
+            return str(text).strip() if isinstance(text, str) and text.strip() else title or "Step"
+    return "Step"
+
+
+def file_staged(c: sqlite3.Connection, settings) -> list[str]:
+    """Staged artifact files moved to the output folder's .artifacts/<job>/ and recorded. The jobs they belong to."""
+    from . import users
+    from .config import STAGING
+    now, jobs = time.time(), []
+    slugs = users.slug_map(c)
+    for f in staged(settings):
+        if now - f.stat().st_mtime < SETTLE_S:
+            continue
+        m = _NAME.search(f.name)
+        node, short, counter, ext = m.group(1), m.group(2), int(m.group(3)), m.group(4).lower()
+        row = _job(c, short)
+        job = row["id"] if row else short
+        label = label_of(json.loads(row["graph"]), node) if row else "Step"
+        profile = row["profile"] if row else users.profile_of_path(f, settings.scan_dirs[0], slugs, STAGING)
+        dest = folder(settings) / job / f"{node}-{counter:05d}.{ext}"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(f), dest)
+        w, h = _size(dest)
+        c.execute("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                  (job, "step", label, _next_ord(c, job), str(dest), _sha(dest), w, h, dest.stat().st_mtime, profile))
+        c.commit()
+        jobs.append(job)
+    return list(dict.fromkeys(jobs))
+
+
+def keep_original(c: sqlite3.Connection, settings, source_id: int, job: str) -> bool:
+    """The image an enhancement started from, made an artifact of the job that enhanced it: its file moves beside
+    the job's artifacts, its own artifacts become the job's (they come first), and it leaves the gallery. Other
+    enhancements of it still under way get it too. False: it is not in the gallery (gone, or kept already)."""
+    r = c.execute(f"SELECT * FROM images WHERE id = ? AND missing = {IMG.PRESENT}", (source_id,)).fetchone()
+    if r is None or not Path(r["path"]).is_file():
+        return False
+    src = Path(r["path"])
+    dest = folder(settings) / job / f"original-{r['sha256'][:16]}{src.suffix.lower()}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(src), dest)
+    others = [p for (p,) in c.execute(f"SELECT prompt_id FROM submissions WHERE source_id = ? AND prompt_id IS NOT NULL AND prompt_id != ? AND kind IN {ENHANCING}",
+                                       (source_id, job))]
+    ids = lambda j: [i for (i,) in c.execute("SELECT id FROM artifacts WHERE job = ? ORDER BY ord, id", (j,))]  # noqa: E731
+    before = ids(r["job"]) if r["job"] and r["job"] != job else []  # what was kept on the way to the original
+    after = ids(job)                                                   # what this enhancement kept so far
+    add = ("INSERT INTO artifacts(job, kind, label, ord, path, sha256, width, height, made_at, profile, graph_json) "
+           "VALUES (?, 'original', 'Original', 0, ?, ?, ?, ?, ?, ?, ?)")
+    vals = (str(dest), r["sha256"], r["width"], r["height"], r["made_at"], r["profile"], r["graph_json"])
+    original = c.execute(add, (job, *vals)).lastrowid
+    for i, aid in enumerate([*before, original, *after], 1):  # one list: the steps to the original, it, then this job's
+        c.execute("UPDATE artifacts SET job = ?, ord = ? WHERE id = ?", (job, i, aid))
+    for j in others:  # other enhancements of it still under way: it comes first in theirs
+        c.execute(add, (j, *vals))
+        c.execute("UPDATE artifacts SET ord = ord + 1 WHERE job = ? AND id != last_insert_rowid()", (j,))
+    c.execute("DELETE FROM images WHERE id = ?", (source_id,))
+    c.commit()
+    from . import events
+    events.emit("image.gone", r["profile"], ids=[source_id], shas=[r["sha256"]], how="deleted")
+    return True
+
+
+def of_image(c: sqlite3.Connection, image_id: int) -> list[sqlite3.Row]:
+    """An image's artifacts, in order. None for an image no job of ComfyShelf's made."""
+    r = c.execute("SELECT job FROM images WHERE id = ?", (image_id,)).fetchone()
+    if r is None or not r["job"]:
+        return []
+    return c.execute("SELECT * FROM artifacts WHERE job = ? ORDER BY ord, id", (r["job"],)).fetchall()
+
+
+def forget(c: sqlite3.Connection, jobs: list[str]) -> int:
+    """The artifacts of these jobs deleted: rows, and each file no other artifact uses. How many."""
+    n = 0
+    for job in jobs:
+        rows = c.execute("SELECT id, path FROM artifacts WHERE job = ?", (job,)).fetchall()
+        c.execute("DELETE FROM artifacts WHERE job = ?", (job,))
+        for r in rows:
+            if not c.execute("SELECT 1 FROM artifacts WHERE path = ? LIMIT 1", (r["path"],)).fetchone():
+                p = Path(r["path"])
+                p.unlink(missing_ok=True)
+                _thumb(p).unlink(missing_ok=True)
+                try:
+                    p.parent.rmdir()  # its job's folder, once empty
+                except OSError:
+                    pass
+        n += len(rows)
+    c.commit()
+    return n
+
+
+THUMB = 384  # px, the longer side of an artifact's thumbnail
+
+
+def _thumb(path: Path) -> Path:
+    return path.with_name(f".{path.stem}.thumb.webp")
+
+
+def thumb(path: Path) -> Path:
+    """An artifact's thumbnail, made the first time it is asked for, beside its file."""
+    t = _thumb(path)
+    if not t.is_file():
+        from PIL import Image
+        with Image.open(path) as im:
+            im.thumbnail((THUMB, THUMB))
+            im.convert("RGB").save(t, quality=82)
+    return t

@@ -1,4 +1,4 @@
-from .._parts import detail, generate, model_upscale, redraw, save, sdxl, zimage
+from .._parts import detail, generate, keep, model_upscale, redraw, save, sdxl, zimage
 
 SPEC = {
     "title": "Z-Image composition, SDXL finish",
@@ -18,13 +18,13 @@ def build(b):
                   "hands; the man on the right leans back. Morning light, realistic photograph.", named="Z-Image ")
     x = sdxl(b, "photo, two friends at a cafe, natural window light, detailed skin texture, film grain, sharp focus", named="SDXL ")
     with b.stage("Compose (Z-Image)"):
-        img = generate(b, z, 1024, 1024, latent="EmptySD3LatentImage")
+        img = keep(b, generate(b, z, 1024, 1024, latent="EmptySD3LatentImage"), "Z-Image composition")
     with b.stage("Restyle (SDXL)"):
-        img = redraw(b, x, img, 0.3)
+        img = keep(b, redraw(b, x, img, 0.3), "Before faces")
     with b.stage("Fix faces"):
-        img = detail(b, x, img, "face", 0.4)
+        img = keep(b, detail(b, x, img, "face", 0.4), "Before hands")
     with b.stage("Fix hands"):
-        img = detail(b, x, img, "hand", 0.45)
+        img = keep(b, detail(b, x, img, "hand", 0.45), "Before hires pass")
     with b.stage("Hires pass"):
         img = redraw(b, x, model_upscale(b, img, 1.5), 0.25, tiled=True, steps=20)
     with b.stage("Upscale"):

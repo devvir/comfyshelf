@@ -38,8 +38,39 @@ CREATE TABLE IF NOT EXISTS images (
   family      TEXT,               -- model family of the workflow (anatomy.FAMILIES): sdxl, flux, chroma...
   profile     INTEGER NOT NULL DEFAULT 0, -- whose space it is in (profiles.id; 0: root's own)
   gen_w       INTEGER,            -- the size it was generated at, where a later pass enlarged it (made.py); NULL: the file's
-  gen_h       INTEGER
+  gen_h       INTEGER,
+  job         TEXT                -- the job that made it (queue.id), when one of ComfyShelf's did: its artifacts are that job's
 );
+CREATE INDEX IF NOT EXISTS ix_images_job ON images(job);
+CREATE TABLE IF NOT EXISTS artifacts (   -- what a job kept along the way, outside the gallery (artifacts.py)
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  job       TEXT NOT NULL,        -- the job whose image they belong to (images.job)
+  kind      TEXT NOT NULL,        -- step: a picture a Keep as artifact node saved | original: the image an enhancement started from
+  label     TEXT NOT NULL,        -- what it shows ("Before hires pass", "Original")
+  ord       INTEGER NOT NULL DEFAULT 0,  -- their order: originals first, then the steps as the job ran them
+  path      TEXT NOT NULL,        -- its file, under the output folder's .artifacts/
+  sha256    TEXT,
+  width     INTEGER, height INTEGER,
+  made_at   REAL,
+  profile   INTEGER NOT NULL DEFAULT 0,
+  graph_json TEXT                 -- an original's own workflow (what made it), as its image had it
+);
+CREATE INDEX IF NOT EXISTS ix_artifacts_job ON artifacts(job, ord);
+CREATE TABLE IF NOT EXISTS prompt_rewrites (   -- the prompt helper's rewrites (app/prompting): later ones learn from them
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  profile   INTEGER NOT NULL DEFAULT 0,
+  style     TEXT NOT NULL,          -- how it was written (app/prompting/styles): natural, tags, video...
+  source    TEXT NOT NULL,          -- what was asked for, in any language
+  examples  INTEGER NOT NULL DEFAULT 0,  -- how many past rewrites it was given as examples
+  job       TEXT,                   -- the engine job that writes it
+  state     TEXT NOT NULL DEFAULT 'waiting',  -- waiting | done | failed
+  result    TEXT,                   -- what the language model wrote
+  final     TEXT,                   -- the prompt finally used: the result, or the user's correction of it
+  error     TEXT,
+  at        REAL
+);
+CREATE INDEX IF NOT EXISTS ix_rewrites_style ON prompt_rewrites(profile, style, id);
+CREATE INDEX IF NOT EXISTS ix_rewrites_job ON prompt_rewrites(job);
 CREATE INDEX IF NOT EXISTS ix_images_sha ON images(sha256);
 CREATE INDEX IF NOT EXISTS ix_images_profile ON images(profile, missing, made_at);
 -- the gallery's pages and the sidebar's counts read these instead of the rows (which carry whole graphs and prompts):

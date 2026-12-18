@@ -197,6 +197,7 @@ groups, each of which you can fold:
 | Model | Family, model and LoRAs |
 | Sampling | Seed, steps, CFG, sampler |
 | Prompt | Hash, positive and negative text, filters by this prompt |
+| Artifacts | The pictures kept on the way to the image (see [Artifacts](#artifacts)) |
 | Similar | How many images look like this one |
 | File | Size, path and checksum |
 | Full graph | The whole workflow |
@@ -514,7 +515,8 @@ from an enhanced image does not carry the value.
 **An enhanced image is described as its original is.** When the original was generated from a prompt, the enhanced
 image shows the original's prompt, model, LoRAs, seed, steps, CFG, sampler and size. The enhancement's own seed and
 settings do not replace them. So the two images sit in the same row and column of the gallery and the Matrix, and
-differ only in **Enhanced**. Stack by **Enhanced** to fold an original and its enhanced versions into one card.
+differ only in **Enhanced**. When originals stay in the gallery (Original as artifact off, below), stack by
+**Enhanced** to fold an original and its enhanced versions into one card.
 
 The file carries the whole workflow: the generation, followed by each enhancement. **Full graph** in the side panel
 shows it, and **Open in canvas** opens it. Run as it is, it makes the enhanced image again from nothing. The file's
@@ -530,6 +532,9 @@ with a workflow that loads the image and keeps the image's model, LoRAs, prompt 
 2. Change the prompt or the denoise if you like. Denoise starts at 0.8. Lower values stay closer to what was
    there.
 3. Click **Run**. Only the painted part changes. The rest of the image stays exactly as it was.
+
+With Tools > Enhance > **Original as artifact** on (the default), the original leaves the gallery once the enhanced
+image arrives. It is kept as an artifact of the enhanced image: see [Artifacts](#artifacts).
 
 ### Automatic enhancement
 
@@ -709,6 +714,23 @@ or a link you give.
 **Templates.** The list has ComfyUI's templates that can run on this machine, ComfyShelf's own, and yours. Export >
 Save as template adds the open workflow to yours.
 
+A template opens on a page of its own first. The page says what the template is for and lists its stages, the model
+files it uses, and any nodes that are not installed. Each model file is marked Here or Missing, with a download link.
+**Open** puts the template on the canvas and offers the missing models for download.
+
+ComfyShelf's own templates chain the passes people usually combine by hand:
+
+| Group | Templates |
+|---|---|
+| Image | SDXL or Z-Image: generate, hires pass, upscale. SDXL with faces and hands repaired |
+| Mixed | Z-Image composition with an SDXL finish. A Z-Image picture animated with Wan 2.2 |
+| Fix | Faces and hands of any picture. Inpaint |
+| Upscale | A model upscale alone, or with an SDXL pass that adds detail |
+| Video | Wan 2.2: text to video, image to video, first frame to last frame, and the 5B model at 720p |
+
+Each stage of a template is a named group on the canvas. Most templates keep the picture before each pass as an
+artifact.
+
 **Where the images go.** A node that saves images has fields for the attributes chosen in Settings > Attributes, Collection and Tags unless changed. The fields are optional and replace ComfyUI's
 filename prefix. ComfyShelf names and files the images itself. Leave both empty and the images follow their prompt's
 collection and tags. A workflow opened from an image starts with that image's collection and tags.
@@ -763,6 +785,51 @@ minimap and the links. Hidden links still work; they are only not drawn.
 **Resizing.** Drag any side or corner of a node, selected or not. A node is never shorter than what it shows.
 
 **Seeds.** The button beside a seed sets what the seed does after each run: fixed, increment, decrement or randomize.
+
+## The prompt helper
+
+The prompt helper writes prompts for you. Describe what you want in any language, as plainly as you like. A small
+language model in the engine writes the English prompt the model family reads best.
+
+| Style | For | How it writes |
+|---|---|---|
+| Sentences | Z-Image, Flux, Qwen-Image, Chroma and others with a language model as text encoder | Detailed plain sentences: subject, setting, light, kind of picture |
+| Tags | SDXL and SD 1.5 | Short comma-separated phrases, the most important first |
+| Video | Wan 2.2 | The scene, then the motion in order, then the camera |
+
+The language model is Qwen3-4B, from the file `qwen_3_4b.safetensors` in `text_encoders`. Z-Image uses the same
+file. When it is missing, the prompt helper offers to download it.
+
+**In New task**, click **Rewrite...** beside the prompt. Type your words, check the style, and click **Rewrite**.
+Edit the result if you like, then click **Use** to put it in the prompt.
+
+**For many prompts**, select them in Tools > Prompts and click **Rewrite...**. Each result can be corrected. **Keep
+all** keeps them, and **Copy all** copies them, one per line.
+
+**It learns from you.** Every prompt you use or keep is remembered with what you asked for. The next rewrites in
+the same style are shown your closest past corrections as examples. A correction you make once is followed from then
+on.
+
+**In workflows**, ComfyShelf's templates "from your words" write each model's prompt with the prompt helper. The
+written prompts show on the canvas. A style node there may contain `{learned:tags}` (or another style's name): when
+the job is queued, ComfyShelf puts your past corrections there.
+
+To add a style of your own, put a file in the data folder's `prompt_styles/`, written like the files in
+`app/prompting/styles/`. A file with the same name as one of ComfyShelf's replaces it.
+
+## Artifacts
+
+An artifact is a picture kept on the way to an image: the picture before a hires pass, before the faces were
+redrawn, or the original an enhancement started from. Artifacts are not in the gallery. They belong to their image
+and are there to look at and compare.
+
+A workflow keeps a picture with a **Keep as artifact** node: wire an image into it and give it a label, such as
+"Before hires pass". The image the same job saves lists the picture in its side panel, under **Artifacts**, in the
+order the job made them. A click on one compares it with the image.
+
+An enhanced image takes over the artifacts of its original, so the list runs from the first step to the last.
+Deleting an image for good deletes its artifacts. A picture kept outside ComfyShelf, on ComfyUI's own page, is
+saved like any image.
 
 ## Comparing two images
 

@@ -201,6 +201,7 @@ def _fresh_queue():
 
 def test_generate_and_preview_endpoints():
     _fresh_queue()
+    prefs.put("enhance.result.original_artifact", False)  # the originals stay: the checks below use them again (artifacts: their own tests)
     import app.web as web
     from app import context
     from app import comfy
@@ -2821,3 +2822,107 @@ def test_clean_up_finds_and_deletes_what_no_image_uses():
         assert not con.execute("SELECT 1 FROM prompts WHERE hash = ?", (gone,)).fetchone()
         assert con.execute("SELECT 1 FROM attribute_values WHERE target = ? AND value = 'keeper'", (used["prompt_hash"],)).fetchone()
         assert con.execute("SELECT 1 FROM prompts WHERE hash = ?", (used["prompt_hash"],)).fetchone()
+
+
+def _artifact_job(con, pid: str, graph: dict) -> None:
+    con.execute("INSERT INTO queue (id, position, state, graph, created_at, profile) VALUES (?, 0, 'done', ?, ?, 0)", (pid, json.dumps(graph), time.time()))
+    con.commit()
+
+
+def _stage_artifact(node: str, pid: str, n: int, color=(200, 30, 30)) -> Path:
+    from PIL import Image
+
+    from app import context
+    f = context.settings.staging_dir / ".artifacts" / f"cs-{node}~{pid[:8]}_{n:05d}_.png"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (64, 48), color).save(f)
+    os.utime(f, (time.time() - 10, time.time() - 10))  # written a while ago: settled
+    return f
+
+
+def test_a_jobs_kept_pictures_are_its_images_artifacts_not_gallery_images():
+    """A Keep as artifact node's files are named into the staging folder's .artifacts/ (jobqueue.in_space), never
+    filed as images; the watcher moves them beside their job's other artifacts, named by the node's label, and the
+    image that job made lists them in order, each with its file and a thumbnail."""
+    import app.web as web
+    from app import artifacts, context, jobqueue
+    pid = "a1b2c3d4" + "0" * 24
+    graph = {"5": {"class_type": "ShelfArtifact", "inputs": {"label": "Before hires pass", "filename_prefix": "x", "images": ["4", 0]}},
+             "9": {"class_type": "ShelfArtifact", "_meta": {"title": "Before faces"}, "inputs": {"label": " ", "filename_prefix": "x", "images": ["8", 0]}},
+             "12": {"class_type": "SaveImage", "inputs": {"filename_prefix": "x", "images": ["11", 0]}}}
+    named = jobqueue.in_space(graph, "me", pid)
+    assert named["5"]["inputs"]["filename_prefix"] == "me/.artifacts/cs-5~a1b2c3d4" and named["12"]["inputs"]["filename_prefix"] == "me/cs-12~a1b2c3d4"
+    with TestClient(web.app) as c:
+        con = db.connect()
+        _artifact_job(con, pid, graph)
+        staged = [_stage_artifact("5", pid, 1), _stage_artifact("9", pid, 2, (30, 200, 30))]
+        before = c.get("/api/images").json()["total"]
+        assert artifacts.file_staged(con, context.settings) == [pid]
+        assert not any(f.exists() for f in staged) and c.get("/api/images").json()["total"] == before  # not in the gallery
+        it = c.get("/api/images", params={"limit": 1, "sort": "old"}).json()["items"][0]
+        assert c.get(f"/api/images/{it['id']}/artifacts").json() == []  # no job of the queue made it
+        con.execute("UPDATE images SET job = ? WHERE id = ?", (pid, it["id"]))
+        con.commit()
+        got = c.get(f"/api/images/{it['id']}/artifacts").json()
+        assert [(a["label"], a["kind"], a["ord"], a["width"]) for a in got] == [("Before hires pass", "step", 1, 64), ("Before faces", "step", 2, 64)]
+        assert c.get(got[0]["file"]).status_code == 200 and c.get(got[1]["thumb"]).headers["content-type"] == "image/webp"
+        assert Path(db.connect().execute("SELECT path FROM artifacts WHERE id = ?", (got[0]["id"],)).fetchone()[0]).parent == artifacts.folder(context.settings) / pid
+        con.execute("UPDATE images SET job = NULL WHERE id = ?", (it["id"],))
+        con.commit()
+
+
+def test_an_enhanced_image_keeps_its_original_as_an_artifact_and_deleting_it_takes_them_all():
+    """When an enhancement's image arrives, the image it started from leaves the gallery and becomes its first
+    artifact, after the pictures kept on the way to it (Enhance > Result says so; on by default). Deleting the
+    enhanced image for good deletes its artifacts, files and all."""
+    import app.web as web
+    from app import context, events
+    prefs.put("enhance.result.original_artifact", True)  # the default (another test may have turned it off)
+    with TestClient(web.app) as c:
+        con = db.connect()
+        first, made = "b1b2c3d4" + "0" * 24, "c1b2c3d4" + "0" * 24
+        _artifact_job(con, first, {"3": {"class_type": "ShelfArtifact", "inputs": {"label": "Before hires pass"}}})
+        _artifact_job(con, made, {"7": {"class_type": "ShelfArtifact", "inputs": {"label": "Before faces"}}})
+        _stage_artifact("3", first, 1)
+        _stage_artifact("7", made, 1)
+        from app import artifacts
+        artifacts.file_staged(con, context.settings)
+        items = c.get("/api/images", params={"limit": 2, "sort": "old"}).json()["items"]
+        original, enhanced = items[0]["id"], items[1]["id"]
+        src = Path(c.get(f"/api/images/{original}").json()["full_path"])
+        con.execute("UPDATE images SET job = ? WHERE id = ?", (first, original))
+        con.execute("UPDATE images SET job = ? WHERE id = ?", (made, enhanced))
+        con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind) VALUES (?, 'e', ?, 0, 'enhance')", (made, original))
+        con.commit()
+        total = c.get("/api/images").json()["total"]
+        events.emit("image.arrived", 0, id=enhanced, sha="x", job=made)  # the enhanced image arrived
+        events.drain()
+        got = c.get(f"/api/images/{enhanced}/artifacts").json()
+        assert [(a["label"], a["kind"]) for a in got] == [("Before hires pass", "step"), ("Original", "original"), ("Before faces", "step")]
+        assert c.get(f"/api/images/{original}").status_code == 404 and c.get("/api/images").json()["total"] == total - 1
+        assert not src.exists() and c.get(got[1]["file"]).status_code == 200
+        files = [Path(r[0]) for r in db.connect().execute("SELECT path FROM artifacts WHERE job = ?", (made,))]
+        it = c.get(f"/api/images/{enhanced}").json()
+        assert c.post("/api/images/delete", json={"items": [{"id": enhanced, "v": it["v"]}], "for_good": True}).json()["destroyed"] == 1
+        events.drain()
+        assert not db.connect().execute("SELECT 1 FROM artifacts WHERE job IN (?, ?)", (first, made)).fetchone()
+        assert files and not any(f.exists() for f in files)
+
+
+def test_a_new_task_from_an_image_leaves_it_in_the_gallery():
+    """Only an enhancement takes its source as its original: a New task started from an image only starts from it."""
+    import app.web as web
+    from app import events
+    with TestClient(web.app) as c:
+        con = db.connect()
+        items = c.get("/api/images", params={"limit": 2, "sort": "old"}).json()["items"]
+        src, made, pid = items[0]["id"], items[1]["id"], "d1b2c3d4" + "0" * 24
+        _artifact_job(con, pid, {})
+        con.execute("UPDATE images SET job = ? WHERE id = ?", (pid, made))
+        con.execute("INSERT INTO submissions (prompt_id, gen_sig, source_id, created, kind) VALUES (?, 't', ?, 0, 'task')", (pid, src))
+        con.commit()
+        events.emit("image.arrived", 0, id=made, sha="x", job=pid)
+        events.drain()
+        assert c.get(f"/api/images/{src}").status_code == 200 and c.get(f"/api/images/{made}/artifacts").json() == []
+        con.execute("UPDATE images SET job = NULL WHERE id = ?", (made,))
+        con.commit()

@@ -223,6 +223,8 @@ def image_detail(iid: int):
             pass
     from ..inspection import store as inspections
     d["inspections"] = inspections.of(c, r["sha256"], r["profile"])
+    job = r["job"] if "job" in r.keys() else None  # (a waiting job's card has none)
+    d["artifacts"] = c.execute("SELECT COUNT(*) FROM artifacts WHERE job = ?", (job,)).fetchone()[0] if job else 0
     if not d.get("making"):  # a job's image, not generated yet, has no file to place
         d["target"] = rel(str(naming.place(prefs.sorted_dir(settings), Path(r["path"]), r["collection"]) / naming.file_name(r["sha256"], Path(r["path"]).suffix)))
     return d

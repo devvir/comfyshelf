@@ -3,6 +3,9 @@ detailers, model upscales) and the video models. Settings are each family's usua
 SDXL and Z-Image, ComfyUI's own templates for Wan 2.2)."""
 from __future__ import annotations
 
+from pathlib import Path
+
+from app import prompting
 from app.graph import Out
 
 from ..templates import Builder
@@ -22,7 +25,7 @@ class Family:
         self.model, self.clip, self.vae, self.pos, self.neg, self.sampling = model, clip, vae, pos, neg, sampling
 
 
-def sdxl(b: Builder, prompt: str, negative: str = SDXL_NEGATIVE, named: str = "") -> Family:
+def sdxl(b: Builder, prompt: str | Out, negative: str = SDXL_NEGATIVE, named: str = "") -> Family:
     """named: "SDXL " where another family's prompt is in the same template."""
     ck = b.add("CheckpointLoaderSimple", title="SDXL model", ckpt_name=SDXL)
     with b.stage("Prompt"):
@@ -31,7 +34,7 @@ def sdxl(b: Builder, prompt: str, negative: str = SDXL_NEGATIVE, named: str = ""
     return Family(ck[0], ck[1], ck[2], pos, neg, {"steps": 30, "cfg": 6.0, "sampler_name": "dpmpp_2m", "scheduler": "karras"})
 
 
-def zimage(b: Builder, prompt: str, named: str = "") -> Family:
+def zimage(b: Builder, prompt: str | Out, named: str = "") -> Family:
     """Z-Image Turbo: 8 steps at CFG 1 (distilled), so the negative prompt is an empty conditioning."""
     unet = b.add("UNETLoader", title="Z-Image model", unet_name="z_image_turbo_bf16.safetensors", weight_dtype="default")
     clip = b.add("CLIPLoader", clip_name="qwen_3_4b.safetensors", type="lumina2", device="default")
@@ -83,6 +86,39 @@ def detail(b: Builder, f: Family, img: Out, what: str, denoise: float, guide: in
                  tiled_encode=False, tiled_decode=False)[0]
 
 
+# ---------------------------------------------------------------- the prompt helper (app/prompting)
+def your_words(b: Builder, text: str) -> Out:
+    """What you want, in any language, once: each model's prompt is written from it."""
+    with b.stage("Your words"):
+        return b.add("PrimitiveStringMultiline", title="Your words", value=text)[0]
+
+
+def helper_model(b: Builder) -> Out:
+    """The prompt helper's language model: Qwen3-4B, the same file as Z-Image's text encoder."""
+    return b.add("CLIPLoader", title="Prompt helper model", clip_name=prompting.MODEL, type=prompting.CLIP_TYPE, device="default")[0]
+
+
+def write(b: Builder, llm: Out, words: Out, style: str, title: str) -> Out:
+    """Your words written as a prompt in a style (app/prompting/styles), by the language model. ComfyShelf fills in
+    what it learned from your corrections ({learned:...}); the prompt written is shown on the canvas."""
+    st = prompting._parse(Path(prompting.__file__).parent / "styles" / f"{style}.md")
+    with b.stage("Write the prompts"):
+        how = b.add("PrimitiveStringMultiline", title=f"{title}: style ({st.label})", value=f"{st.instructions}\n\n{{learned:{style}}}")
+        t = b.add("TextGenerateV2", title=title, clip=llm, prompt=words, max_length=prompting.MAX_TOKENS, sampling_mode="on",
+                  **{"sampling_mode.temperature": 0.4, "sampling_mode.top_k": 40, "sampling_mode.top_p": 0.9, "sampling_mode.min_p": 0.05,
+                     "sampling_mode.repetition_penalty": 1.05, "sampling_mode.presence_penalty": 0.0, "sampling_mode.seed": 0},
+                  thinking=False, use_default_template=True, mtp="auto", system_prompt=how[0])
+        b.add("PreviewAny", title=f"{title}: result", source=t[0])
+        return t[0]
+
+
+def keep(b: Builder, img: Out, label: str) -> Out:
+    """The picture as it is at this point, kept as an artifact of the final image (ComfyShelf's Keep as artifact):
+    out of the gallery, beside the image, to compare the steps."""
+    b.add("ShelfArtifact", title=f"Keep: {label}", images=img, label=label, filename_prefix="artifacts/ComfyShelf")
+    return img
+
+
 def save(b: Builder, img: Out) -> None:
     with b.stage("Save"):
         b.add("SaveImage", images=img, filename_prefix="ComfyShelf")
@@ -98,7 +134,7 @@ class Wan:
     """Wan 2.2 14B: two experts, one for the first (high-noise) steps and one for the rest (low-noise), each with
     its lightx2v LoRA so the whole video takes 4 steps at CFG 1 instead of 20 at CFG 3.5."""
 
-    def __init__(self, b: Builder, kind: str, prompt: str):
+    def __init__(self, b: Builder, kind: str, prompt: str | Out):
         lora = "v1.1" if kind == "t2v" else "v1"
         clip = b.add("CLIPLoader", clip_name="umt5_xxl_fp8_e4m3fn_scaled.safetensors", type="wan", device="default")
         self.vae = b.add("VAELoader", vae_name="wan_2.1_vae.safetensors")[0]

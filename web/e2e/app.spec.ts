@@ -1855,6 +1855,7 @@ test('Queue in New task: working looks unlike nothing to do, and once queued it 
 test('an enhanced image is described as its original, and stacks with it by Enhanced', async ({ page, request }) => {
   test.setTimeout(60_000);
   const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+  await request.put('/api/prefs', { data: { key: 'enhance.result.original_artifact', value: false } });  // the original stays in the gallery
   await request.put('/api/queue/paused', { data: { paused: false } });
   await request.post('/api/test/engine?paused=false&seconds=0.2');
   const sent = await (await request.post('/api/enhance', { data: { image_ids: [it.id], kind: 'textures', seed: it.seed + 1 } })).json();  // another seed for the pass
@@ -1875,6 +1876,36 @@ test('an enhanced image is described as its original, and stacks with it by Enha
   await stack.click();
   const panel = page.locator('[data-stack-panel]');
   await expect(panel.locator('[data-i]')).toHaveCount(2);
+  await request.put('/api/prefs', { data: { key: 'enhance.result.original_artifact', value: null } });
+});
+
+test("an enhanced image's original leaves the gallery and is its first artifact", async ({ request }) => {
+  test.setTimeout(60_000);
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  await request.post('/api/queue/cancel', { data: { ids: await all() } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
+  await request.post('/api/test/engine?paused=false&seconds=0.2');
+  const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
+  const it = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+  try {  // an image of this test's own first (the demo images stay as they are), then it enhanced
+    await request.post('/api/gen/submit', { data: { image_id: it.id, seed_mode: 'list', seed_spec: '515001' } });
+    await expect.poll(total, { timeout: 30_000 }).toBe(before + 1);
+    const original = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+    expect(original.seed).toBe(515001);
+    await expect.poll(async () => (await (await request.get(`/api/images/${original.id}`)).json()).making ?? null, { timeout: 15_000 }).toBeNull();  // made: the image itself
+    const sent = await (await request.post('/api/enhance', { data: { image_ids: [original.id], kind: 'textures', seed: 7 } })).json();
+    expect(sent.sent, JSON.stringify(sent)).toBe(1);
+    await expect.poll(async () => (await request.get(`/api/images/${original.id}`)).status(), { timeout: 30_000 }).toBe(404);  // out of the gallery
+    expect(await total()).toBe(before + 1);  // the enhanced image in its place
+    const made = (await (await request.get('/api/images', { params: { limit: 1, meta: 'with' } })).json()).items[0];
+    const kept = await (await request.get(`/api/images/${made.id}/artifacts`)).json();
+    expect(kept.map((a: { label: string; kind: string }) => [a.label, a.kind])).toEqual([['Original', 'original']]);
+    expect((await request.get(kept[0].file)).ok()).toBe(true);
+  } finally {
+    await request.post('/api/test/engine?paused=true');
+    await request.post('/api/queue/cancel', { data: { ids: await all() } });
+    await expect.poll(async () => { await request.post('/api/test/unmake'); return total(); }, { timeout: 15_000 }).toBe(before);
+  }
 });
 
 test('Tools > Models: root can delete a model file, after being told what goes', async ({ page }) => {
@@ -2004,4 +2035,70 @@ test('the Matrix scrolled sideways: row names stay in view, then fold to a strip
   await view.evaluate(el => { el.scrollLeft = 0; });
   await expect(table).not.toHaveAttribute('data-folded', /./);  // back: the names again
   await page.evaluate(() => { const k = Object.keys(localStorage).find(k => k.startsWith('comfyshelf'))!; const s = JSON.parse(localStorage[k]); Object.assign(s.state, { x: ['model'], y: ['seed'], mode: 'gallery', thumb: 200 }); localStorage[k] = JSON.stringify(s); });
+});
+
+test("an image's artifacts: what its job kept on the way, in the side panel, each compared with the image", async ({ page, request }) => {
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  await request.post('/api/queue/cancel', { data: { ids: await all() } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
+  await request.post('/api/test/engine?paused=false&seconds=0.2');
+  const it = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
+  const graph = await (await request.get(`/api/images/${it.id}/graph`)).json();
+  const decode = Object.keys(graph).find(k => graph[k].class_type === 'VAEDecode')!;
+  const sampler = Object.keys(graph).find(k => /KSampler/.test(graph[k].class_type))!;
+  graph[sampler].inputs.seed = 4242001;  // a new picture, not the image itself again
+  graph['900'] = { class_type: 'ShelfArtifact', inputs: { images: [decode, 0], label: 'Before hires pass', filename_prefix: 'x' } };
+  const workflow = await (await request.post('/api/canvas/open', { data: { data: graph } })).json();
+  const total = async () => (await (await request.get('/api/images?limit=1')).json()).total as number, before = await total();
+  expect((await request.post('/api/canvas/run', { data: { workflow } })).ok()).toBe(true);
+  try {
+    await expect.poll(total, { timeout: 30_000 }).toBe(before + 1);  // one image in the gallery: the kept picture is not one
+    const made = (await (await request.get('/api/images', { params: { limit: 1 } })).json()).items[0];
+    await expect.poll(async () => (await (await request.get(`/api/images/${made.id}`)).json()).artifacts, { timeout: 15_000 }).toBe(1);
+    await page.reload();
+    await details(cards(page).first());
+    const panel = page.getByRole('complementary', { name: 'Image details' });
+    const kept = panel.getByRole('button', { name: /Before hires pass/ });
+    await expect(kept.locator('img')).toHaveAttribute('src', /\/api\/artifacts\/\d+\/thumb/);
+    await kept.click();
+    const compare = page.getByRole('dialog', { name: 'Compare' });
+    await expect(compare.locator('img').first()).toBeVisible();
+    await expect(compare.locator('img[src*="/api/artifacts/"]').first()).toBeAttached();  // the artifact, beside the image
+  } finally {
+    await request.post('/api/test/engine?paused=true');
+    await request.post('/api/test/unmake');
+  }
+});
+
+test('the prompt helper: your words rewritten for the model family, your correction used and kept for the next rewrites', async ({ page, request }) => {
+  const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
+  await request.post('/api/queue/cancel', { data: { ids: await all() } });
+  await request.put('/api/queue/paused', { data: { paused: false } });
+  await request.post('/api/test/engine?paused=false&seconds=0.2');
+  try {
+    await cards(page).first().click({ button: 'right' });
+    await menu(page).getByText('New task...').click();
+    const task = page.getByRole('dialog', { name: 'New task' });
+    await task.getByRole('button', { name: 'Rewrite...' }).click();
+    const helper = page.getByRole('dialog', { name: 'Rewrite the prompt' });
+    await expect(helper.getByLabel('Your words')).not.toHaveValue('');  // the prompt as it is, to start from
+    await helper.getByLabel('Your words').fill('un zorro rojo en la nieve');
+    await helper.getByRole('button', { name: 'Rewrite', exact: true }).click();
+    const result = helper.getByLabel('Rewritten prompt');
+    await expect(result).toHaveValue('Rewritten: un zorro rojo en la nieve', { timeout: 15_000 });
+    await result.fill('photo, red fox, fresh snow, morning light');  // corrected
+    await helper.getByRole('button', { name: 'Use' }).click();
+    await expect(helper).toHaveCount(0);
+    await expect(task.getByLabel('Prompt', { exact: true })).toHaveValue('photo, red fox, fresh snow, morning light');
+    // the next rewrite of something like it is given that correction
+    await task.getByRole('button', { name: 'Rewrite...' }).click();
+    await helper.getByLabel('Your words').fill('un zorro rojo en la nieve, de noche');
+    await helper.getByRole('button', { name: 'Rewrite', exact: true }).click();
+    await expect(helper.getByText('1 past corrections used')).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.press('Escape');
+    await expect(helper).toHaveCount(0);
+    await expect(task).toBeVisible();  // Esc closed the helper only
+  } finally {
+    await request.post('/api/test/engine?paused=true');
+  }
 });

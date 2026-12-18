@@ -56,6 +56,7 @@ class FakeComfy:
         self.run_seconds = run_seconds
         self.preview_enabled = preview
         self.extra_of: dict[str, dict] = {}  # extra_data, kept in the history like ComfyUI
+        self.last_system = ""  # the system prompt of the last text generated (the prompt helper's instructions and examples)
         self.installed: dict[str, dict] = {}  # node definitions a pack brought (the Manager's tests install one)
         self.pending: list[tuple[float, str, dict, dict]] = []  # (number, id, graph, extra_data), like ComfyUI's heap: unsorted
         self.running: tuple[str, dict] | None = None
@@ -142,6 +143,23 @@ class FakeComfy:
                                              ["execution_error", {"prompt_id": pid, "exception_message": self.fails}]]}}
                     self.running = None
                 continue
+            writes = {k: n for k, n in graph.items() if n.get("class_type") in ("TextGenerate", "TextGenerateV2")}
+            if writes and not any(n.get("class_type") == "SaveImage" for n in graph.values()):  # the prompt helper: a text, no image
+                said = {k: f"Rewritten: {(n.get('inputs') or {}).get('prompt', '')}" for k, n in writes.items()}
+                outputs = {k: {"text": [said[str(n['inputs']['source'][0])]]} for k, n in graph.items()
+                           if n.get("class_type") == "PreviewAny" and str((n.get("inputs") or {}).get("source", [""])[0]) in said}
+                sys_in = next(((n.get("inputs") or {}).get("system_prompt") for n in writes.values()), "")
+                self.last_system = str((graph.get(str(sys_in[0])) or {}).get("inputs", {}).get("value", "") if isinstance(sys_in, list) else sys_in or "")
+                with self.lock:
+                    self.history[pid] = {"prompt": [0, pid, graph, self.extra_of.get(pid, {}), []], "outputs": outputs, "status": {"status_str": "success", "completed": True, "messages": [
+                        ["execution_start", {"prompt_id": pid, "timestamp": t_start}],
+                        ["execution_success", {"prompt_id": pid, "timestamp": int(time.time() * 1000)}]]}}
+                    self.running = None
+                for k, out in outputs.items():
+                    self._emit(cid, {"type": "executed", "data": {"node": k, "prompt_id": pid, "output": out}})
+                self._emit(cid, {"type": "executing", "data": {"node": None, "prompt_id": pid}})
+                self._emit(cid, {"type": "execution_success", "data": {"prompt_id": pid}})
+                continue
             checks = {k: n for k, n in graph.items() if n.get("class_type") in ("ShelfAsk", "ShelfCount", "ShelfHADM")}
             if checks and not any(n.get("class_type") == "SaveImage" for n in graph.values()):  # Inspect: answers, no image
                 outputs = {}
@@ -173,6 +191,15 @@ class FakeComfy:
             base = prefix.rsplit("/", 1)[-1] if prefix.rsplit("/", 1)[-1].startswith("cs-") else "ComfyUI_fake"  # named by its prefix, as ComfyUI
             name = f"{base}_{self.counter:05d}_.png"
             im.save(self.out / name, pnginfo=info)
+            for k, n in graph.items():  # Keep as artifact: as Save Image, where its prefix says (ComfyShelf's .artifacts/)
+                if n.get("class_type") == "ShelfArtifact":
+                    pre = str((n.get("inputs") or {}).get("filename_prefix") or "artifact")
+                    to = self.out / ".artifacts" if "/.artifacts/" in f"/{pre}" else self.out
+                    to.mkdir(parents=True, exist_ok=True)
+                    kept = f"{pre.rsplit('/', 1)[-1]}_{self.counter:05d}_.png"
+                    im.point(lambda v: v // 2).save(to / kept)  # a darker picture: an earlier step
+                    self._emit(cid, {"type": "executed", "data": {"node": k, "prompt_id": pid,
+                                                                  "output": {"images": [{"filename": kept, "subfolder": "", "type": "output"}]}}})
             if save:
                 self._emit(cid, {"type": "executed", "data": {"node": save, "prompt_id": pid,
                                                               "output": {"images": [{"filename": name, "subfolder": "", "type": "output"}]}}})

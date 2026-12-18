@@ -45,6 +45,7 @@ export function TemplatePage({ t, file, onOpen, onBack }: { t: TemplateItem; fil
           {t.vram != null && <><dt>Video memory</dt><dd>about {t.vram} GB</dd></>}
           {!!t.size && <><dt>Download</dt><dd>{gb(t.size)}</dd></>}
           {!!t.models?.length && <><dt>Models</dt><dd>{t.models.join(', ')}</dd></>}
+          {!!t.artifacts?.length && <><dt>Keeps</dt><dd>{t.artifacts.join(', ')}</dd></>}
           {t.tutorialUrl && <><dt>Guide</dt><dd><Link href={t.tutorialUrl}>{new URL(t.tutorialUrl).hostname}</Link></dd></>}
         </dl>
       </div>

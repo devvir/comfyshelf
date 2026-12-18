@@ -277,8 +277,13 @@ class Upscaling(Section):
     scale: UpScale = S(2.0, "Scale", "select", options=UPSCALES)
 
 
+class EnhanceResult(Section):
+    original_artifact: Bool = S(True, "Original as artifact", "bool", "kept with the result, out of the gallery")
+
+
 class Enhance(Page):
     model_config = page("Enhance", "enhance", "tools")
+    result: EnhanceResult = section(EnhanceResult, "Result")
     model: ModelPick = section(ModelPick, "Model")
     sampling: Sampling = section(Sampling, "Sampling")
     face: Face = section(Face, "Face")

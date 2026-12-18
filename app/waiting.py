@@ -51,7 +51,8 @@ def table(c: sqlite3.Connection) -> str:
     if c.execute(f"SELECT COUNT(*) FROM {TABLE}").fetchone()[0] != len(held):  # another connection's, or not as thought
         c.execute(f"DELETE FROM {TABLE}")
         held = {}
-    ids = [r[0] for r in c.execute(f"SELECT id FROM queue WHERE state = '{JOB.WAITING}'")]
+    from .jobqueue import MAKES_CARD
+    ids = [r[0] for r in c.execute(f"SELECT id FROM queue WHERE state = '{JOB.WAITING}' AND {MAKES_CARD}")]
     now = set(ids)
     new = [i for i in ids if i not in held]
     with _reading:
