@@ -901,13 +901,12 @@ def test_a_new_install_uses_a_data_folder_from_before_and_never_mixes_two(projec
 def test_every_mount_of_your_data_follows_the_data_folder():
     """docker-compose.yml: the output, input, user and the app's data come from DATA_FOLDER (this folder when it is
     empty); the models and the checkers' weights always from the install."""
-    import yaml
-    services = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
-    for name in ("engine", "api"):
-        for v in services[name]["volumes"]:
-            src = v.split(":")[0] if not v.startswith("${") else v[:v.index("}") + 1] + v[v.index("}") + 1:].split(":")[0]
-            mine = any(src.endswith(x) for x in ("/output", "/input", "/user", "/.shelf/app", "/user/templates"))
-            assert src.startswith("${DATA_FOLDER:-.}/") == mine, v
+    import re
+    mounts = re.findall(r"^\s+- (\$\{DATA_FOLDER:-\.\}|\.)(/[^:\s]*):(/(?:comfy|comfyui|data)\b[^\s:]*)", (ROOT / "docker-compose.yml").read_text(), re.M)
+    assert len(mounts) >= 10
+    for base, src, _ in mounts:
+        mine = re.fullmatch(r"/(output|input|user|user/templates|\.shelf/app)", src) is not None
+        assert (base == "${DATA_FOLDER:-.}") == mine, (base, src)
 
 
 def test_another_comfyshelf_with_its_data_elsewhere_moves_into_this_ones_data_folder(project, tmp_path):
