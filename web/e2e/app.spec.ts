@@ -1874,11 +1874,12 @@ test('an enhanced image is described as its original, and stacks with it by Enha
   await page.getByRole('menuitemcheckbox', { name: 'Enhanced' }).click();
   await page.keyboard.press('Escape');
   await page.mouse.move(2, 2);
-  const stack = page.locator('button[title="2 variations: none, textures"], button[title="2 variations: textures, none"]');
+  // the original (none) and this enhanced version (textures) in one card: with others, when earlier tests left any
+  const stack = page.locator('button[title*=" variations: "][title*="none"][title*="textures"]');
   await expect(stack).toHaveCount(1);
   await stack.click();
   const panel = page.locator('[data-stack-panel]');
-  await expect(panel.locator('[data-i]')).toHaveCount(2);
+  await expect.poll(() => panel.locator('[data-i]').count()).toBeGreaterThanOrEqual(2);
 });
 
 test("an enhanced image's original leaves the gallery and is its first artifact", async ({ request }) => {
