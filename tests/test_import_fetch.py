@@ -120,3 +120,25 @@ def test_an_interrupted_file_is_asked_for_from_where_it_stopped(tmp_path, monkey
     finally:
         s.shutdown()
         s.server_close()
+
+
+def test_several_files_come_at_once(tmp_path):
+    """Many small files are not one wait each: with 4 at once, 8 files that take 0.2 s each take about 0.4 s."""
+    import time
+    files = {f"{i}.png": bytes([i]) * 100 for i in range(8)}
+
+    class Slow(Fake):
+        def file(self, kind, path, dest, progress):
+            time.sleep(0.2)
+            super().file(kind, path, dest, progress)
+
+    t = time.monotonic()
+    p = fetch.run(Slow(files), {"images": [entry(k, v) for k, v in files.items()]}, lambda k: tmp_path / k, threading.Event(), lambda p: None, parallel=4)
+    assert p["done_files"] == 8 and time.monotonic() - t < 1.2
+    assert all((tmp_path / "images" / k).read_bytes() == v for k, v in files.items())
+
+
+def test_a_failure_while_others_come_stops_the_fetch_and_says_why(tmp_path):
+    files = {f"{i}.png": bytes([i]) * 100 for i in range(6)}
+    with pytest.raises(Unreachable, match="3.png came over damaged"):
+        fetch.run(Fake(files, broken=["3.png"]), {"images": [entry(k, v) for k, v in files.items()]}, lambda k: tmp_path / k, threading.Event(), lambda p: None, parallel=3)

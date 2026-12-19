@@ -183,7 +183,8 @@ def start() -> dict:
 
     def work():
         if not state().get("fetched"):
-            p = _fetch.run(r, todo, staging, _stop, lambda p: update(progress=p))
+            from .. import prefs
+            p = _fetch.run(r, todo, staging, _stop, lambda p: update(progress=p), parallel=prefs.now().library.imports.parallel)
             update(stage=APPLYING, progress=p, fetched=True)
         else:
             update(stage=APPLYING)

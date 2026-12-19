@@ -9,6 +9,7 @@ import hashlib
 import shutil
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .remote import Remote, Unreachable
@@ -83,44 +84,63 @@ def _existing(p: Path) -> Path:
     return p
 
 
-def run(remote: Remote, todo: dict[str, list[dict]], staging, stop: threading.Event, report) -> dict:
-    """Downloads every file not staged whole yet. report(progress) is called at most every PROGRESS_EVERY_S."""
+def run(remote: Remote, todo: dict[str, list[dict]], staging, stop: threading.Event, report, parallel: int = 1) -> dict:
+    """Downloads every file not staged whole yet, parallel at a time (many small files are not one wait each).
+    report(progress) is called at most every PROGRESS_EVERY_S."""
     p = {"files": sum(len(fs) for fs in todo.values()), "bytes": sum(f["size"] for fs in todo.values() for f in fs),
          "done_files": 0, "done_bytes": 0, "file": None}
-    last = [0.0]
+    lock, last = threading.Lock(), [0.0]
 
     def tell(force: bool = False) -> None:
-        if force or time.monotonic() - last[0] >= PROGRESS_EVERY_S:
+        with lock:
+            if not force and time.monotonic() - last[0] < PROGRESS_EVERY_S:
+                return
             last[0] = time.monotonic()
-            report(dict(p))
+            now = dict(p)
+        report(now)
 
     def add(n: int) -> None:
         if stop.is_set():
             raise Stopped
-        p["done_bytes"] += n
+        with lock:
+            p["done_bytes"] += n
         tell()
 
-    for name, fs in todo.items():
-        root = staging(name)
-        for f in fs:
-            dest = root / f["path"]
-            if _whole(dest, f):
+    def one(name: str, f: dict) -> None:
+        dest = staging(name) / f["path"]
+        if _whole(dest, f):
+            with lock:
                 p["done_files"] += 1
                 p["done_bytes"] += f["size"]
-                continue
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            part = dest.with_name(dest.name + ".part")
+            return
+        if stop.is_set():
+            raise Stopped
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_name(dest.name + ".part")
+        with lock:
             p["file"] = f["path"]
-            have = part.stat().st_size if part.exists() else 0
-            p["done_bytes"] += have
-            tell(force=True)
-            remote.file(name, f["path"], part, add)
-            if not _whole(part, f):
+            p["done_bytes"] += part.stat().st_size if part.exists() else 0
+        remote.file(name, f["path"], part, add)
+        if not _whole(part, f):
+            with lock:
                 p["done_bytes"] -= part.stat().st_size
-                part.unlink(missing_ok=True)
-                raise Unreachable(f"The file {f['path']} came over damaged. Start the import again to fetch it once more.")
-            part.replace(dest)
+            part.unlink(missing_ok=True)
+            raise Unreachable(f"The file {f['path']} came over damaged. Start the import again to fetch it once more.")
+        part.replace(dest)
+        with lock:
             p["done_files"] += 1
+
+    work = [(name, f) for name, fs in todo.items() for f in fs]
+    with ThreadPoolExecutor(max_workers=max(1, parallel)) as pool:
+        running = [pool.submit(one, name, f) for name, f in work]
+        try:
+            for r in running:
+                r.result()  # the first failure (or Stop) ends the fetch
+        except BaseException:
+            stop.set()  # the others stop at their next block, keeping what came
+            for r in running:
+                r.cancel()
+            raise
     p["file"] = None
     tell(force=True)
     return p

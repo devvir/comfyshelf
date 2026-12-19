@@ -180,9 +180,15 @@ class Scan(Section):
 
 
 
+class ImportPrefs(Section):
+    # importing another ComfyShelf (app/importing): files fetched side by side, so many small ones are not one wait each
+    parallel: int = S(4, "Files at once", "int", "importing another ComfyShelf", ge=1, le=16)
+
+
 class Library(Page):
     model_config = page("Library", "library")
     scan: Scan = section(Scan, "Scan")
+    imports: ImportPrefs = section(ImportPrefs, "Import")
 
 
 class Scores(Section):
