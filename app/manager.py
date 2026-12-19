@@ -453,6 +453,43 @@ class Download:
 downloads: dict[str, Download] = {}
 
 
+def _kept_at() -> Path:
+    from . import context
+    return context.settings.data_dir / "downloads.json"
+
+
+def _keep() -> None:
+    """The downloads on their way, written down: ComfyShelf started again (an update, a restart) takes them up."""
+    going = [{"url": d.url, "folder": d.folder, "filename": d.filename, "user": d.user, "started": d.started}
+             for d in list(downloads.values()) if d.state in ("queued", "downloading")]
+    try:
+        p = _kept_at()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".new")
+        tmp.write_text(json.dumps(going))
+        tmp.replace(p)
+    except OSError:  # a read-only data folder: downloads are not taken up after a restart, nothing else changes
+        pass
+
+
+def resume_downloads() -> int:
+    """The downloads that were on their way when ComfyShelf stopped, started again: each goes on from its .part."""
+    try:
+        kept = json.loads(_kept_at().read_text())
+    except (OSError, ValueError):
+        return 0
+    from . import sources
+    n = 0
+    for k in kept:
+        try:
+            d = start_download(k["url"], k["folder"], k["filename"], sources.token_for(k["url"]) or None, user=k.get("user"))
+        except (ManagerError, KeyError):
+            continue
+        d.started = k.get("started") or d.started
+        n += 1
+    return n
+
+
 def shown(d: Download) -> dict:
     """A download as the page lists it (who started it stays here: notify.py tells them)."""
     return {k: v for k, v in vars(d).items() if k != "user"}
@@ -466,7 +503,7 @@ def _models_root() -> Path:
     return root
 
 
-def start_download(url: str, folder: str, filename: str | None = None, token: str | None = None) -> Download:
+def start_download(url: str, folder: str, filename: str | None = None, token: str | None = None, user: int | None = None) -> Download:
     if not _web(url):
         raise ManagerError("The address must start with https://.")
     name = filename or urllib.parse.unquote(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1])
@@ -478,11 +515,12 @@ def start_download(url: str, folder: str, filename: str | None = None, token: st
         raise ManagerError(f"{'/'.join(parts)}/{name} already exists.")
     from . import users
     w = users.current()
-    d = Download(uuid.uuid4().hex[:12], url, "/".join(parts), name, user=w.user["id"] if w else None)
+    d = Download(uuid.uuid4().hex[:12], url, "/".join(parts), name, user=w.user["id"] if w else user)
     with _dl_lock:
         if any(x.state in ("queued", "downloading") and x.folder == d.folder and x.filename == name for x in downloads.values()):
             raise ManagerError("This file is already being downloaded.")
         downloads[d.id] = d
+    _keep()
     threading.Thread(target=_download, args=(d, dest, token), daemon=True).start()
     from . import events
     events.emit("download.started", None, name=d.filename, user=d.user)  # every page shows it on its way at once
@@ -504,6 +542,9 @@ _OPENER = urllib.request.build_opener(_KeyStaysHome)
 
 
 def _download(d: Download, dest: Path, token: str | None) -> None:
+    """The file, into <name>.part, then its name once whole. What a stopped download (a restart, a dropped
+    connection) left in the .part is kept, and the site is asked for the rest only (a Range request): a site that
+    sends the whole file again has it written from the start."""
     part = dest.with_name(dest.name + ".part")
     from . import sources
     headers = dict(UA)
@@ -512,31 +553,41 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         d.state = "downloading"
-        with _OPENER.open(urllib.request.Request(d.url, headers=headers), timeout=60) as r, open(part, "wb") as f:
-            d.total = int(r.headers.get("content-length") or 0)
-            while True:
-                if d.state == "cancelled":
-                    raise InterruptedError
-                chunk = r.read(1 << 20)
-                if not chunk:
-                    break
-                f.write(chunk)
-                d.done += len(chunk)
+        have = part.stat().st_size if part.exists() else 0
+        if have:
+            headers["Range"] = f"bytes={have}-"
+        with _OPENER.open(urllib.request.Request(d.url, headers=headers), timeout=60) as r:
+            going_on = bool(have) and r.status == 206
+            d.done = have if going_on else 0
+            size = r.headers.get("content-length")
+            d.total = int(size) + d.done if size else 0
+            with open(part, "ab" if going_on else "wb") as f:
+                while True:
+                    if d.state == "cancelled":
+                        raise InterruptedError
+                    chunk = r.read(1 << 20)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    d.done += len(chunk)
         if d.total and d.done != d.total:
             raise http.client.IncompleteRead(b"", d.total - d.done)
         part.replace(dest)
         d.state = "done"
-    except InterruptedError:
+    except InterruptedError:  # cancelled: nothing of it kept
         part.unlink(missing_ok=True)
-    except http.client.HTTPException:  # the connection ended before the file did
-        part.unlink(missing_ok=True)
-        d.state, d.error = "failed", "The download stopped before the file was complete."
+    except http.client.HTTPException:  # the connection ended before the file did: what came is kept, Retry goes on
+        d.state, d.error = "failed", "The download stopped before the file was complete. Retry goes on from where it stopped."
     except urllib.error.HTTPError as e:
-        part.unlink(missing_ok=True)
-        d.state, d.error = "failed", _refused(d, e.code, e.reason, bool(token))
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        part.unlink(missing_ok=True)
+        if e.code == 416:  # asked for more of a file that has no more: what is there is the whole file
+            part.replace(dest)
+            d.state = "done"
+        else:
+            part.unlink(missing_ok=True)
+            d.state, d.error = "failed", _refused(d, e.code, e.reason, bool(token))
+    except (urllib.error.URLError, TimeoutError, OSError) as e:  # the site out of reach: what came is kept, Retry goes on
         d.state, d.error = "failed", str(getattr(e, "reason", e))
+    _keep()
     if d.state == "done":
         _engines_look_again()  # before saying so: a page that reads again on the news finds the file listed
     from . import events

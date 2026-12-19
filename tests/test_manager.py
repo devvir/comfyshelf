@@ -192,3 +192,81 @@ def test_a_download_refused_for_want_of_a_key_says_where_the_key_goes_and_can_be
         assert d.id not in manager.downloads
     finally:
         srv.shutdown()
+
+
+def _ranged_server(data: bytes, seen: list):
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            r = self.headers.get("Range")
+            seen.append(r)
+            start = int(r[6:].split("-")[0]) if r else 0
+            self.send_response(206 if start else 200)
+            self.send_header("content-length", str(len(data) - start))
+            self.end_headers()
+            self.wfile.write(data[start:])
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def _ended(d):
+    for _ in range(300):
+        if d.state not in ("queued", "downloading"):
+            return d
+        time.sleep(0.02)
+    return d
+
+
+def test_a_download_stopped_half_way_goes_on_from_what_it_had(cfg, tmp_path):
+    """An update or a restart stopped it: the .part stays, and only the rest is asked for."""
+    data, seen = bytes(range(256)) * 4000, []
+    srv = _ranged_server(data, seen)
+    try:
+        part = tmp_path / "models" / "loras" / "big.safetensors.part"
+        part.parent.mkdir(parents=True, exist_ok=True)
+        part.write_bytes(data[:300_000])
+        d = _ended(manager.start_download(f"http://127.0.0.1:{srv.server_address[1]}/big.safetensors", "loras"))
+        assert d.state == "done" and seen == ["bytes=300000-"] and (d.done, d.total) == (len(data), len(data))
+        assert (tmp_path / "models" / "loras" / "big.safetensors").read_bytes() == data and not part.exists()
+    finally:
+        srv.shutdown()
+
+
+def test_downloads_on_their_way_are_taken_up_when_comfyshelf_starts_again(cfg, tmp_path):
+    data, seen = b"y" * 500_000, []
+    srv = _ranged_server(data, seen)
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/again.safetensors"
+        (tmp_path / "models" / "vae").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "models" / "vae" / "again.safetensors.part").write_bytes(data[:1000])
+        manager._kept_at().write_text(json.dumps([{"url": url, "folder": "vae", "filename": "again.safetensors", "user": 1, "started": 5}]))
+        manager.downloads.clear()
+        assert manager.resume_downloads() == 1
+        d = _ended(next(iter(manager.downloads.values())))
+        assert d.state == "done" and seen == ["bytes=1000-"] and d.user == 1 and d.started == 5
+        assert json.loads(manager._kept_at().read_text()) == []  # ended: nothing left to take up
+    finally:
+        srv.shutdown()
+
+
+def test_a_cancelled_download_keeps_nothing(cfg, tmp_path):
+    data, seen = b"z" * 50_000_000, []
+    srv = _ranged_server(data, seen)
+    try:
+        d = manager.start_download(f"http://127.0.0.1:{srv.server_address[1]}/no.safetensors", "loras")
+        for _ in range(200):
+            if d.done:
+                break
+            time.sleep(0.01)
+        manager.cancel_download(d.id)
+        for _ in range(300):  # the download's thread stops at its next block, and takes its file away
+            if not list((tmp_path / "models" / "loras").glob("no.*")):
+                break
+            time.sleep(0.02)
+        assert d.state == "cancelled" and not list((tmp_path / "models" / "loras").glob("no.*"))
+    finally:
+        srv.shutdown()
