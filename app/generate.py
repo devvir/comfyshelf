@@ -212,7 +212,7 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     src, sa = s.graph, s.anatomy
     files = o.files
     model = model or sa.model_file
-    family = o.family_of.get(model) or sa.family
+    family = o.family_of.get(model) or families.of_file(model) or sa.family  # a name the lists don't have: told by its name
     if family not in families.FAMILIES and family != sa.family:
         family = sa.family  # a model of no known family: it can only go into the image's own workflow
     kind = files[model][2] if model in files else None
@@ -242,7 +242,7 @@ def choose(c, row, client: comfy.Client, shelf: Shelf | None, model: str | None 
     pick = next((w for w in flows if w["name"] == name), None) or (usable[0] if usable else None) or (flows[0] if flows else None)
     out = {"model": model, "loader": files[model][0] if model in files else None, "family": family,
            "workflows": [{"name": w["name"], "error": w["error"]} for w in flows],
-           "name": pick["name"] if pick else None, "graph": pick["graph"] if pick else None, "anatomy": pick["anatomy"] if pick else None,
+           "name": pick["name"] if pick else "", "graph": pick["graph"] if pick else None, "anatomy": pick["anatomy"] if pick else None,
            "own": bool(pick and pick["name"] == OWN), "missing": [], "problem": None, "warning": warning}
     if not pick:
         out["problem"] = f"no {families.label(family)} workflow" + ("" if shelf and shelf.root else ": set COMFYUI_DIR")

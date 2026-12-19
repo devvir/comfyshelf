@@ -196,6 +196,9 @@ def test_new_task_in_another_family(env):
     zt = generate.template_info(c, sdxl, client, sh, model="ZImage/z_image_turbo_bf16.safetensors")
     assert zt["family"] == "zimage" and not zt["prompt"]["negative_used"] and "shift" in {s["key"] for s in zt["settings"]}
     assert generate.template_info(c, sdxl, client, sh, model="Flux/flux1-krea-dev.safetensors")["workflow"] == "txt2img-krea"  # the one for it
+    # a model of another family never keeps the image's own workflow, even named without its folder
+    zt = generate.template_info(c, sdxl, client, sh, model="z_image_turbo_bf16.safetensors")
+    assert zt["family"] == "zimage" and zt["workflow"] != "own" and "own" not in [w["name"] for w in zt["workflows"]]
 
 
 def test_own_workflow_untouched_is_a_duplicate(env):
