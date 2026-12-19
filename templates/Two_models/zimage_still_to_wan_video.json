@@ -608,7 +608,7 @@
     "Node name for S&R": "CLIPTextEncode"
    },
    "widgets_values": [
-    "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+    "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
    ],
    "title": "Negative prompt"
   },
@@ -1103,7 +1103,7 @@
    "widgets_values": [
     "disable",
     0,
-    "randomize",
+    "fixed",
     4,
     1.0,
     "euler",
@@ -1115,14 +1115,14 @@
   },
   {
    "id": 25,
-   "type": "VAEDecode",
+   "type": "VAEDecodeTiled",
    "pos": [
     5520,
     0
    ],
    "size": [
     340,
-    118
+    230
    ],
    "flags": {},
    "order": 9,
@@ -1150,9 +1150,14 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "VAEDecode"
+    "Node name for S&R": "VAEDecodeTiled"
    },
-   "widgets_values": []
+   "widgets_values": [
+    512,
+    64,
+    64,
+    8
+   ]
   },
   {
    "id": 27,
@@ -1650,9 +1655,9 @@
    ]
   },
   "shelf": {
-   "title": "Z-Image still, animated with Wan 2.2",
-   "purpose": "A video whose first frame you control as well as a picture.",
-   "description": "Text-to-video models place things less exactly than image models. Here Z-Image Turbo makes the first frame from a detailed prompt, Wan 2.2 animates it from a second, short prompt about the motion, and frame interpolation doubles the frames for smooth 32 frames a second. Each model gets the prompt it reads best.",
+   "title": "Z-Image first frame, Wan 2.2 animation",
+   "purpose": "A video whose first frame you control as closely as a picture.",
+   "description": "Video models place things less exactly than picture models. Here Z-Image Turbo makes the first frame from a detailed prompt. Wan 2.2 animates it from a second, short prompt about the motion. Frame interpolation then doubles the frames, for smooth motion at 32 frames a second.",
    "tags": [
     "Video",
     "Text to Video",

@@ -275,7 +275,7 @@ def test_a_shipped_template_makes_the_job_it_shows():
     """The simple template's job carries its sampling as shown (every template is checked in test_templates.py)."""
     job = to_api(json.loads((Path(__file__).parent.parent / "templates" / "Basics" / "simple_image.json").read_text()), defs)
     ks = next(n for n in job.values() if n["class_type"] == "KSampler")["inputs"]
-    assert (ks["steps"], ks["cfg"], ks["sampler_name"], ks["scheduler"]) == (25, 7, "dpmpp_2m", "karras") and isinstance(ks["model"], list)
+    assert (ks["steps"], ks["cfg"], ks["sampler_name"], ks["scheduler"]) == (30, 6.0, "dpmpp_2m", "karras") and isinstance(ks["model"], list)
 
 
 def test_a_list_whose_choice_adds_fields_starts_at_its_first_choice():
@@ -285,3 +285,16 @@ def test_a_list_whose_choice_adds_fields_starts_at_its_first_choice():
                              "3": {"class_type": "SaveVideo", "inputs": {"video": ["2", 0], "filename_prefix": "v"}}}, defs)
     save = next(n for n in wf["nodes"] if n["type"] == "SaveVideo")
     assert None not in save["widgets_values"] and save["widgets_values"][1] == "auto"
+
+
+def test_a_growing_list_opens_with_a_socket_per_entry_and_runs_as_it_was():
+    """ComfyMathExpression's values (values.a, values.b...): a socket each, as the page draws them, and back the same."""
+    job = {"1": {"class_type": "PrimitiveFloat", "inputs": {"value": 16.0}},
+           "2": {"class_type": "PrimitiveFloat", "inputs": {"value": 2.0}},
+           "3": {"class_type": "ComfyMathExpression", "inputs": {"expression": "a * b", "values.a": ["1", 0], "values.b": ["2", 0]}},
+           "4": {"class_type": "PreviewAny", "inputs": {"source": ["3", 0]}}}
+    wf = canvas.to_workflow(job, DEFS.get)
+    math = next(n for n in wf["nodes"] if n["type"] == "ComfyMathExpression")
+    assert [(i["name"], i["type"], i["link"] is not None) for i in math["inputs"]] == [("values.a", "FLOAT,INT,BOOLEAN", True), ("values.b", "FLOAT,INT,BOOLEAN", True)]
+    back = canvas.to_api(wf, DEFS.get)
+    assert back["3"]["inputs"]["values.a"] == ["1", 0] and back["3"]["inputs"]["values.b"] == ["2", 0]

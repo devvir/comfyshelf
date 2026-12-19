@@ -1,6 +1,6 @@
 {
- "last_node_id": 15,
- "last_link_id": 22,
+ "last_node_id": 13,
+ "last_link_id": 18,
  "nodes": [
   {
    "id": 1,
@@ -10,8 +10,8 @@
     0
    ],
    "size": [
-    320,
-    142
+    340,
+    160
    ],
    "flags": {},
    "order": 0,
@@ -22,7 +22,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      1
+      5
      ],
      "slot_index": 0
     },
@@ -30,6 +30,7 @@
      "name": "CLIP",
      "type": "CLIP",
      "links": [
+      1,
       2
      ],
      "slot_index": 1
@@ -38,7 +39,7 @@
      "name": "VAE",
      "type": "VAE",
      "links": [
-      21
+      10
      ],
      "slot_index": 2
     }
@@ -56,18 +57,75 @@
    "widgets_values": [
     "sd_xl_base_1.0.safetensors"
    ],
-   "title": "Model (first pass)"
+   "title": "First pass model"
   },
   {
-   "id": 5,
-   "type": "EmptyLatentImage",
+   "id": 2,
+   "type": "CheckpointLoaderSimple",
    "pos": [
-    760,
-    480
+    0,
+    210
    ],
    "size": [
-    320,
-    142
+    340,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      12
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      3,
+      4
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      17
+     ],
+     "slot_index": 2
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CheckpointLoaderSimple",
+    "models": [
+     {
+      "name": "sd_xl_base_1.0.safetensors",
+      "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors",
+      "directory": "checkpoints"
+     }
+    ]
+   },
+   "widgets_values": [
+    "sd_xl_base_1.0.safetensors"
+   ],
+   "title": "Second pass model"
+  },
+  {
+   "id": 7,
+   "type": "EmptyLatentImage",
+   "pos": [
+    1040,
+    0
+   ],
+   "size": [
+    340,
+    172
    ],
    "flags": {},
    "order": 0,
@@ -94,190 +152,24 @@
    "title": "Size"
   },
   {
-   "id": 7,
-   "type": "CheckpointLoaderSimple",
-   "pos": [
-    0,
-    760
-   ],
-   "size": [
-    320,
-    142
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      9
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "links": [
-      10
-     ],
-     "slot_index": 1
-    },
-    {
-     "name": "VAE",
-     "type": "VAE",
-     "links": [
-      18
-     ],
-     "slot_index": 2
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CheckpointLoaderSimple",
-    "models": [
-     {
-      "name": "sd_xl_base_1.0.safetensors",
-      "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors",
-      "directory": "checkpoints"
-     }
-    ]
-   },
-   "widgets_values": [
-    "sd_xl_base_1.0.safetensors"
-   ],
-   "title": "Model (second pass)"
-  },
-  {
-   "id": 2,
-   "type": "LoraLoader",
-   "pos": [
-    380,
-    0
-   ],
-   "size": [
-    320,
-    214
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 4,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 1
-    },
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 2
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      5
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "links": [
-      3,
-      4
-     ],
-     "slot_index": 1
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "LoraLoader"
-   },
-   "widgets_values": [
-    "",
-    1.0,
-    1.0
-   ],
-   "title": "LoRA (first pass)"
-  },
-  {
-   "id": 8,
-   "type": "LoraLoader",
-   "pos": [
-    380,
-    760
-   ],
-   "size": [
-    320,
-    214
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 4,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 9
-    },
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 10
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      13
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "links": [
-      11,
-      12
-     ],
-     "slot_index": 1
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "LoraLoader"
-   },
-   "widgets_values": [
-    "",
-    1.0,
-    1.0
-   ],
-   "title": "LoRA (second pass)"
-  },
-  {
    "id": 3,
    "type": "CLIPTextEncode",
    "pos": [
-    760,
+    480,
     0
    ],
    "size": [
     420,
-    170
+    228
    ],
    "flags": {},
-   "order": 2,
+   "order": 1,
    "mode": 0,
    "inputs": [
     {
      "name": "clip",
      "type": "CLIP",
-     "link": 3
+     "link": 1
     }
    ],
    "outputs": [
@@ -296,27 +188,27 @@
    "widgets_values": [
     "two friends laughing at a street market, candid photo"
    ],
-   "title": "Prompt (first pass)"
+   "title": "First pass prompt"
   },
   {
    "id": 4,
    "type": "CLIPTextEncode",
    "pos": [
-    760,
-    240
+    480,
+    278
    ],
    "size": [
     420,
-    170
+    228
    ],
    "flags": {},
-   "order": 2,
+   "order": 1,
    "mode": 0,
    "inputs": [
     {
      "name": "clip",
      "type": "CLIP",
-     "link": 4
+     "link": 2
     }
    ],
    "outputs": [
@@ -333,29 +225,68 @@
     "Node name for S&R": "CLIPTextEncode"
    },
    "widgets_values": [
-    "blurry, low quality, watermark, text"
+    "lowres, blurry, bad anatomy, bad hands, extra fingers, missing fingers, deformed, watermark, text, jpeg artifacts"
    ],
-   "title": "Negative prompt (first pass)"
+   "title": "First pass negative prompt"
   },
   {
-   "id": 9,
+   "id": 5,
    "type": "CLIPTextEncode",
    "pos": [
-    760,
-    760
+    480,
+    556
    ],
    "size": [
     420,
-    170
+    228
    ],
    "flags": {},
-   "order": 2,
+   "order": 1,
    "mode": 0,
    "inputs": [
     {
      "name": "clip",
      "type": "CLIP",
-     "link": 11
+     "link": 3
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      13
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    "two friends laughing at a street market, candid photo, golden hour, film grain"
+   ],
+   "title": "Second pass prompt"
+  },
+  {
+   "id": 6,
+   "type": "CLIPTextEncode",
+   "pos": [
+    480,
+    834
+   ],
+   "size": [
+    420,
+    228
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 4
     }
    ],
    "outputs": [
@@ -372,62 +303,23 @@
     "Node name for S&R": "CLIPTextEncode"
    },
    "widgets_values": [
-    "two friends laughing at a street market, candid photo, golden hour, film grain"
+    "lowres, blurry, bad anatomy, bad hands, extra fingers, missing fingers, deformed, watermark, text, jpeg artifacts"
    ],
-   "title": "Prompt (second pass)"
+   "title": "Second pass negative prompt"
   },
   {
-   "id": 10,
-   "type": "CLIPTextEncode",
-   "pos": [
-    760,
-    1000
-   ],
-   "size": [
-    420,
-    170
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 12
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      15
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    "blurry, low quality, watermark, text"
-   ],
-   "title": "Negative prompt (second pass)"
-  },
-  {
-   "id": 6,
+   "id": 8,
    "type": "KSampler",
    "pos": [
-    1240,
+    1440,
     0
    ],
    "size": [
-    320,
-    310
+    340,
+    346
    ],
    "flags": {},
-   "order": 3,
+   "order": 2,
    "mode": 0,
    "inputs": [
     {
@@ -456,8 +348,8 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      16,
-      20
+      9,
+      15
      ],
      "slot_index": 0
     }
@@ -468,48 +360,89 @@
    "widgets_values": [
     0,
     "randomize",
-    25,
-    7.0,
+    30,
+    6.0,
     "dpmpp_2m",
     "karras",
     1.0
    ],
-   "title": "First pass: the layout"
+   "title": "First pass"
+  },
+  {
+   "id": 9,
+   "type": "VAEDecode",
+   "pos": [
+    1840,
+    0
+   ],
+   "size": [
+    340,
+    118
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 9
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 10
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      11
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": []
   },
   {
    "id": 11,
    "type": "KSampler",
    "pos": [
-    1240,
-    760
+    2720,
+    0
    ],
    "size": [
-    320,
-    310
+    340,
+    346
    ],
    "flags": {},
-   "order": 4,
+   "order": 3,
    "mode": 0,
    "inputs": [
     {
      "name": "model",
      "type": "MODEL",
-     "link": 13
+     "link": 12
     },
     {
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 14
+     "link": 13
     },
     {
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 15
+     "link": 14
     },
     {
      "name": "latent_image",
      "type": "LATENT",
-     "link": 16
+     "link": 15
     }
    ],
    "outputs": [
@@ -517,7 +450,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      17
+      16
      ],
      "slot_index": 0
     }
@@ -527,116 +460,34 @@
    },
    "widgets_values": [
     0,
-    "fixed",
-    25,
-    7.0,
+    "randomize",
+    30,
+    6.0,
     "dpmpp_2m",
     "karras",
     0.65
    ],
-   "title": "Second pass: the redraw"
+   "title": "Second pass"
   },
   {
-   "id": 14,
-   "type": "VAEDecode",
+   "id": 10,
+   "type": "PreviewImage",
    "pos": [
-    1620,
+    2240,
     0
    ],
    "size": [
-    320,
-    118
+    340,
+    94
    ],
    "flags": {},
    "order": 4,
    "mode": 0,
    "inputs": [
     {
-     "name": "samples",
-     "type": "LATENT",
-     "link": 20
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 21
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      22
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAEDecode"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 12,
-   "type": "VAEDecode",
-   "pos": [
-    1620,
-    760
-   ],
-   "size": [
-    320,
-    118
-   ],
-   "flags": {},
-   "order": 5,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "samples",
-     "type": "LATENT",
-     "link": 17
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 18
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      19
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAEDecode"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 15,
-   "type": "PreviewImage",
-   "pos": [
-    2000,
-    0
-   ],
-   "size": [
-    320,
-    94
-   ],
-   "flags": {},
-   "order": 5,
-   "mode": 0,
-   "inputs": [
-    {
      "name": "images",
      "type": "IMAGE",
-     "link": 22
+     "link": 11
     }
    ],
    "outputs": [
@@ -654,24 +505,65 @@
    "title": "First pass (not saved)"
   },
   {
-   "id": 13,
-   "type": "SaveImage",
+   "id": 12,
+   "type": "VAEDecode",
    "pos": [
-    2000,
-    760
+    3120,
+    0
    ],
    "size": [
-    320,
+    340,
     118
    ],
    "flags": {},
-   "order": 6,
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 16
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 17
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      18
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 13,
+   "type": "SaveImage",
+   "pos": [
+    3600,
+    0
+   ],
+   "size": [
+    340,
+    118
+   ],
+   "flags": {},
+   "order": 5,
    "mode": 0,
    "inputs": [
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 19
+     "link": 18
     }
    ],
    "outputs": [
@@ -687,32 +579,31 @@
    },
    "widgets_values": [
     "ComfyShelf"
-   ],
-   "title": "Result"
+   ]
   }
  ],
  "links": [
   [
    1,
    1,
+   1,
+   3,
    0,
-   2,
-   0,
-   "MODEL"
+   "CLIP"
   ],
   [
    2,
    1,
    1,
-   2,
-   1,
+   4,
+   0,
    "CLIP"
   ],
   [
    3,
    2,
    1,
-   3,
+   5,
    0,
    "CLIP"
   ],
@@ -720,15 +611,15 @@
    4,
    2,
    1,
-   4,
+   6,
    0,
    "CLIP"
   ],
   [
    5,
-   2,
+   1,
    0,
-   6,
+   8,
    0,
    "MODEL"
   ],
@@ -736,7 +627,7 @@
    6,
    3,
    0,
-   6,
+   8,
    1,
    "CONDITIONING"
   ],
@@ -744,153 +635,157 @@
    7,
    4,
    0,
-   6,
+   8,
    2,
    "CONDITIONING"
   ],
   [
    8,
-   5,
+   7,
    0,
-   6,
+   8,
    3,
    "LATENT"
   ],
   [
    9,
-   7,
-   0,
    8,
    0,
-   "MODEL"
-  ],
-  [
-   10,
-   7,
-   1,
-   8,
-   1,
-   "CLIP"
-  ],
-  [
-   11,
-   8,
-   1,
    9,
-   0,
-   "CLIP"
-  ],
-  [
-   12,
-   8,
-   1,
-   10,
-   0,
-   "CLIP"
-  ],
-  [
-   13,
-   8,
-   0,
-   11,
-   0,
-   "MODEL"
-  ],
-  [
-   14,
-   9,
-   0,
-   11,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   15,
-   10,
-   0,
-   11,
-   2,
-   "CONDITIONING"
-  ],
-  [
-   16,
-   6,
-   0,
-   11,
-   3,
-   "LATENT"
-  ],
-  [
-   17,
-   11,
-   0,
-   12,
    0,
    "LATENT"
   ],
   [
-   18,
-   7,
+   10,
+   1,
    2,
-   12,
+   9,
    1,
    "VAE"
   ],
   [
-   19,
-   12,
+   11,
+   9,
    0,
-   13,
+   10,
    0,
    "IMAGE"
   ],
   [
-   20,
+   12,
+   2,
+   0,
+   11,
+   0,
+   "MODEL"
+  ],
+  [
+   13,
+   5,
+   0,
+   11,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   14,
    6,
    0,
-   14,
+   11,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   15,
+   8,
+   0,
+   11,
+   3,
+   "LATENT"
+  ],
+  [
+   16,
+   11,
+   0,
+   12,
    0,
    "LATENT"
   ],
   [
-   21,
-   1,
+   17,
    2,
-   14,
+   2,
+   12,
    1,
    "VAE"
   ],
   [
-   22,
-   14,
+   18,
+   12,
    0,
-   15,
+   13,
    0,
    "IMAGE"
   ]
  ],
  "groups": [
   {
-   "title": "First pass: poses and layout",
+   "title": "Models",
    "bounding": [
     -30,
-    -80,
-    2390,
-    740
+    -70,
+    400,
+    480
    ],
    "color": "#3f789e",
    "font_size": 24,
    "flags": {}
   },
   {
-   "title": "Second pass: redrawn over it",
+   "title": "Prompt",
    "bounding": [
-    -30,
-    680,
-    2390,
-    640
+    450,
+    -70,
+    480,
+    1172
    ],
-   "color": "#a1309b",
+   "color": "#3f789e",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "title": "First pass",
+   "bounding": [
+    1010,
+    -70,
+    1600,
+    456
+   ],
+   "color": "#3f789e",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "title": "Second pass",
+   "bounding": [
+    2690,
+    -70,
+    800,
+    456
+   ],
+   "color": "#3f789e",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "title": "Save",
+   "bounding": [
+    3570,
+    -70,
+    400,
+    228
+   ],
+   "color": "#3f789e",
    "font_size": 24,
    "flags": {}
   }
@@ -898,19 +793,29 @@
  "config": {},
  "extra": {
   "ds": {
-   "scale": 1,
+   "scale": 0.6,
    "offset": [
-    40,
-    40
+    60,
+    120
    ]
   },
   "shelf": {
-   "title": "Two passes",
-   "description": "A first pass sets the poses and the layout. A second pass redraws people and background over it, with its own model, LoRA and prompt. Raise the second pass's denoise to change more.",
+   "title": "Two passes (SDXL)",
+   "purpose": "Lay out a picture with one model and paint it with another.",
+   "description": "The first pass sets the poses and the layout. The second pass draws the picture again over it, with its own model and its own prompt, so one checkpoint can compose and another can give the look. The second pass's denoise sets how much changes. At 0.65 the layout stays and most of the surface is new.",
    "tags": [
     "Image",
     "Text to Image",
-    "Image to Image"
+    "Image to Image",
+    "SDXL"
+   ],
+   "vram": 10,
+   "stages": [
+    "Models",
+    "Prompt",
+    "First pass",
+    "Second pass",
+    "Save"
    ]
   }
  },

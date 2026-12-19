@@ -374,7 +374,7 @@
     "Node name for S&R": "CLIPTextEncode"
    },
    "widgets_values": [
-    "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+    "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
    ],
    "title": "Negative prompt"
   },
@@ -653,7 +653,7 @@
    "widgets_values": [
     "disable",
     0,
-    "randomize",
+    "fixed",
     4,
     1.0,
     "euler",
@@ -665,14 +665,14 @@
   },
   {
    "id": 15,
-   "type": "VAEDecode",
+   "type": "VAEDecodeTiled",
    "pos": [
     3520,
     0
    ],
    "size": [
     340,
-    118
+    230
    ],
    "flags": {},
    "order": 5,
@@ -700,9 +700,14 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "VAEDecode"
+    "Node name for S&R": "VAEDecodeTiled"
    },
-   "widgets_values": []
+   "widgets_values": [
+    512,
+    64,
+    64,
+    8
+   ]
   },
   {
    "id": 16,
@@ -1041,9 +1046,9 @@
    ]
   },
   "shelf": {
-   "title": "Wan 2.2: image to video (4 steps)",
+   "title": "Image to video (Wan 2.2, 4 steps)",
    "purpose": "Bring a still picture to life.",
-   "description": "The picture is the first frame; Wan 2.2's 14B model makes the 81 frames that follow, at 832×480 and 16 frames a second. Describe what moves and how the camera moves, not what the picture already shows. Pictures with the same shape as the video (wide) work best. A LoRA on each of Wan's two experts brings the video down to 4 steps.",
+   "description": "The picture is the first frame, and Wan 2.2's 14B model makes the 80 frames that follow, at 832×480 and 16 frames a second. Describe what moves and how the camera moves, not what the picture already shows. Wide pictures, the shape of the video, work best. A LoRA on each of Wan's two models brings the video down to 4 steps.",
    "tags": [
     "Video",
     "Image to Video",

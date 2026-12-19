@@ -1,11 +1,12 @@
-from .._parts import WAN_NEGATIVE, save_video
+from .._parts import WAN_NEGATIVE, decode_video, save_video
 
 SPEC = {
-    "title": "Wan 2.2 5B: text to video, 720p",
+    "title": "Text to video, 720p (Wan 2.2 5B)",
     "purpose": "A sharper 5-second video on less memory.",
-    "description": "Wan 2.2's small 5B model makes 121 frames at 1280×704, 24 frames a second, in 20 steps. It needs far "
-                   "less memory than the 14B models and gives a higher resolution, with simpler motion. To start from a "
-                   "picture instead, add a Load Image node and wire it to the start image input of the latent node.",
+    "description": "Wan 2.2's small 5B model makes 121 frames at 1280×704, played at 24 frames a second, in 20 steps. It "
+                   "needs far less memory than the 14B models and gives a higher resolution, with simpler motion. To "
+                   "start from a picture, add a Load Image node and connect it to the start image input of the Size and "
+                   "length node.",
     "tags": ["Video", "Text to Video", "Wan 2.2"],
     "vram": 14,
 }
@@ -23,5 +24,5 @@ def build(b):
         lat = b.add("Wan22ImageToVideoLatent", title="Size and length", vae=vae[0], width=1280, height=704, length=121, batch_size=1)
         s = b.add("KSampler", model=model[0], positive=pos, negative=neg, latent_image=lat[0], seed=0, steps=20, cfg=5.0,
                   sampler_name="uni_pc", scheduler="simple", denoise=1.0)
-        frames = b.add("VAEDecode", samples=s[0], vae=vae[0])[0]
+        frames = decode_video(b, s[0], vae[0])
     save_video(b, frames, 24)

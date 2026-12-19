@@ -1,156 +1,13 @@
 {
- "last_node_id": 41,
- "last_link_id": 62,
+ "last_node_id": 33,
+ "last_link_id": 52,
  "nodes": [
   {
    "id": 1,
-   "type": "PrimitiveStringMultiline",
+   "type": "UNETLoader",
    "pos": [
     0,
     0
-   ],
-   "size": [
-    340,
-    228
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "STRING",
-     "type": "STRING",
-     "links": [
-      2,
-      6
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PrimitiveStringMultiline"
-   },
-   "widgets_values": [
-    "dos amigos riendo en la mesa de un café junto a la ventana; ella sostiene una taza blanca con las dos manos, luz de la mañana, foto realista"
-   ],
-   "title": "Your words"
-  },
-  {
-   "id": 2,
-   "type": "CLIPLoader",
-   "pos": [
-    480,
-    0
-   ],
-   "size": [
-    340,
-    172
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "links": [
-      1,
-      5
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPLoader",
-    "models": [
-     {
-      "name": "qwen_3_4b.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
-      "directory": "text_encoders"
-     }
-    ]
-   },
-   "widgets_values": [
-    "qwen_3_4b.safetensors",
-    "ltxv",
-    "default"
-   ],
-   "title": "Prompt helper model"
-  },
-  {
-   "id": 3,
-   "type": "PrimitiveStringMultiline",
-   "pos": [
-    1360,
-    0
-   ],
-   "size": [
-    340,
-    228
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "STRING",
-     "type": "STRING",
-     "links": [
-      3
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PrimitiveStringMultiline"
-   },
-   "widgets_values": [
-    "You write prompts for an image model that reads its prompt with a language model and follows long, precise\ndescriptions. Turn the user's words into one prompt for it.\n\nRules:\n- Write in English, whatever language the user wrote in. Translate their meaning, not word by word.\n- Write plain, concrete sentences. Start with the main subject and what it is doing, then the setting, then the\n  light, the colours and the mood, then the kind of picture (photograph, oil painting, 3D render) and the camera.\n- Keep everything the user asked for, with the same meaning. Never drop a person, an object, a colour, a number or a\n  position they gave. Say where things are in the picture when the user said it (\"on the left\", \"in the background\").\n- Add only details that make the picture clearer without changing the idea: materials, textures, lighting, lens.\n  Do not add people, text or objects the user did not ask for.\n- Words the user wants written in the picture go between double quotes, exactly as given.\n- No weights such as (word:1.2), no tag lists, no quality words such as \"masterpiece\" or \"best quality\".\n- Between 60 and 160 words, one paragraph.\n\nAnswer with the prompt only: no title, no quotes around it, no notes.\n\n{learned:natural}"
-   ],
-   "title": "Z-Image prompt: style (Sentences)"
-  },
-  {
-   "id": 6,
-   "type": "PrimitiveStringMultiline",
-   "pos": [
-    1360,
-    278
-   ],
-   "size": [
-    340,
-    228
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "STRING",
-     "type": "STRING",
-     "links": [
-      7
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PrimitiveStringMultiline"
-   },
-   "widgets_values": [
-    "You write prompts for an SDXL or SD 1.5 image model. These models read short comma-separated phrases with a\nsmall text encoder: long sentences lose their meaning, and the first phrases weigh the most. Turn the user's words\ninto one prompt for it.\n\nRules:\n- Write in English, whatever language the user wrote in.\n- Comma-separated phrases of one to four words, most important first: the kind of picture (photo, oil painting,\n  anime illustration), the subject and what it is doing, clothing and features, the setting, the light, the camera\n  and lens, then the style.\n- Keep everything the user asked for. One idea per phrase: \"red dress\", \"long black hair\", \"sitting on a bench\".\n- Raise the weight of something easily lost with (phrase:1.2); never above 1.4, and at most two of them.\n- Add a few phrases that suit the picture's kind: \"film grain, 35mm\" for a photo, \"detailed skin texture\" for a\n  portrait. Do not add people or objects the user did not ask for.\n- Between 15 and 40 phrases.\n\nAnswer with the prompt only: no title, no quotes around it, no notes.\n\n{learned:tags}"
-   ],
-   "title": "SDXL prompt: style (Tags)"
-  },
-  {
-   "id": 9,
-   "type": "UNETLoader",
-   "pos": [
-    480,
-    222
    ],
    "size": [
     340,
@@ -165,7 +22,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      9
+      1
      ],
      "slot_index": 0
     }
@@ -187,11 +44,11 @@
    "title": "Z-Image model"
   },
   {
-   "id": 10,
+   "id": 2,
    "type": "CLIPLoader",
    "pos": [
-    480,
-    412
+    0,
+    190
    ],
    "size": [
     340,
@@ -206,7 +63,7 @@
      "name": "CLIP",
      "type": "CLIP",
      "links": [
-      11
+      2
      ],
      "slot_index": 0
     }
@@ -228,11 +85,11 @@
    ]
   },
   {
-   "id": 11,
+   "id": 3,
    "type": "VAELoader",
    "pos": [
-    480,
-    634
+    0,
+    412
    ],
    "size": [
     340,
@@ -247,7 +104,7 @@
      "name": "VAE",
      "type": "VAE",
      "links": [
-      21
+      11
      ],
      "slot_index": 0
     }
@@ -267,11 +124,11 @@
    ]
   },
   {
-   "id": 15,
+   "id": 7,
    "type": "CheckpointLoaderSimple",
    "pos": [
-    480,
-    792
+    0,
+    570
    ],
    "size": [
     340,
@@ -286,10 +143,10 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      25,
-      33,
-      41,
-      53
+      15,
+      23,
+      31,
+      43
      ],
      "slot_index": 0
     },
@@ -297,10 +154,10 @@
      "name": "CLIP",
      "type": "CLIP",
      "links": [
-      14,
-      15,
-      34,
-      42
+      4,
+      5,
+      24,
+      32
      ],
      "slot_index": 1
     },
@@ -308,12 +165,12 @@
      "name": "VAE",
      "type": "VAE",
      "links": [
-      24,
-      30,
-      35,
-      43,
-      52,
-      58
+      14,
+      20,
+      25,
+      33,
+      42,
+      48
      ],
      "slot_index": 2
     }
@@ -334,10 +191,10 @@
    "title": "SDXL model"
   },
   {
-   "id": 18,
+   "id": 10,
    "type": "EmptySD3LatentImage",
    "pos": [
-    4080,
+    1840,
     0
    ],
    "size": [
@@ -353,7 +210,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      19
+      9
      ],
      "slot_index": 0
     }
@@ -369,10 +226,10 @@
    "title": "Size"
   },
   {
-   "id": 26,
+   "id": 18,
    "type": "UltralyticsDetectorProvider",
    "pos": [
-    7440,
+    5200,
     0
    ],
    "size": [
@@ -388,7 +245,7 @@
      "name": "BBOX_DETECTOR",
      "type": "BBOX_DETECTOR",
      "links": [
-      38
+      28
      ],
      "slot_index": 0
     },
@@ -415,10 +272,10 @@
    "title": "Face detector"
   },
   {
-   "id": 29,
+   "id": 21,
    "type": "UltralyticsDetectorProvider",
    "pos": [
-    8720,
+    6480,
     0
    ],
    "size": [
@@ -434,7 +291,7 @@
      "name": "BBOX_DETECTOR",
      "type": "BBOX_DETECTOR",
      "links": [
-      46
+      36
      ],
      "slot_index": 0
     },
@@ -461,10 +318,10 @@
    "title": "Hand detector"
   },
   {
-   "id": 32,
+   "id": 24,
    "type": "UpscaleModelLoader",
    "pos": [
-    10000,
+    7760,
     0
    ],
    "size": [
@@ -480,7 +337,7 @@
      "name": "UPSCALE_MODEL",
      "type": "UPSCALE_MODEL",
      "links": [
-      48
+      38
      ],
      "slot_index": 0
     }
@@ -501,10 +358,10 @@
    "title": "Upscale model"
   },
   {
-   "id": 38,
+   "id": 30,
    "type": "UpscaleModelLoader",
    "pos": [
-    12480,
+    10240,
     0
    ],
    "size": [
@@ -520,7 +377,7 @@
      "name": "UPSCALE_MODEL",
      "type": "UPSCALE_MODEL",
      "links": [
-      59
+      49
      ],
      "slot_index": 0
     }
@@ -542,181 +399,9 @@
   },
   {
    "id": 4,
-   "type": "TextGenerateV2",
-   "pos": [
-    1760,
-    0
-   ],
-   "size": [
-    340,
-    716
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 1
-    },
-    {
-     "name": "prompt",
-     "type": "STRING",
-     "link": 2,
-     "widget": {
-      "name": "prompt"
-     }
-    },
-    {
-     "name": "images",
-     "type": "COMFY_AUTOGROW_V3",
-     "link": null
-    },
-    {
-     "name": "videos",
-     "type": "COMFY_AUTOGROW_V3",
-     "link": null
-    },
-    {
-     "name": "audios",
-     "type": "COMFY_AUTOGROW_V3",
-     "link": null
-    },
-    {
-     "name": "system_prompt",
-     "type": "STRING",
-     "link": 3
-    }
-   ],
-   "outputs": [
-    {
-     "name": "generated_text",
-     "type": "STRING",
-     "links": [
-      4,
-      10
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "thinking",
-     "type": "STRING",
-     "links": [],
-     "slot_index": 1
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "TextGenerateV2"
-   },
-   "widgets_values": [
-    "",
-    400,
-    "on",
-    0.4,
-    40,
-    0.9,
-    0.05,
-    1.05,
-    0.0,
-    0,
-    false,
-    true,
-    "auto"
-   ],
-   "title": "Z-Image prompt"
-  },
-  {
-   "id": 7,
-   "type": "TextGenerateV2",
-   "pos": [
-    1760,
-    766
-   ],
-   "size": [
-    340,
-    716
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 5
-    },
-    {
-     "name": "prompt",
-     "type": "STRING",
-     "link": 6,
-     "widget": {
-      "name": "prompt"
-     }
-    },
-    {
-     "name": "images",
-     "type": "COMFY_AUTOGROW_V3",
-     "link": null
-    },
-    {
-     "name": "videos",
-     "type": "COMFY_AUTOGROW_V3",
-     "link": null
-    },
-    {
-     "name": "audios",
-     "type": "COMFY_AUTOGROW_V3",
-     "link": null
-    },
-    {
-     "name": "system_prompt",
-     "type": "STRING",
-     "link": 7
-    }
-   ],
-   "outputs": [
-    {
-     "name": "generated_text",
-     "type": "STRING",
-     "links": [
-      8,
-      13
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "thinking",
-     "type": "STRING",
-     "links": [],
-     "slot_index": 1
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "TextGenerateV2"
-   },
-   "widgets_values": [
-    "",
-    400,
-    "on",
-    0.4,
-    40,
-    0.9,
-    0.05,
-    1.05,
-    0.0,
-    0,
-    false,
-    true,
-    "auto"
-   ],
-   "title": "SDXL prompt"
-  },
-  {
-   "id": 12,
    "type": "ModelSamplingAuraFlow",
    "pos": [
-    880,
+    400,
     0
    ],
    "size": [
@@ -730,7 +415,7 @@
     {
      "name": "model",
      "type": "MODEL",
-     "link": 9
+     "link": 1
     }
    ],
    "outputs": [
@@ -738,7 +423,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      16
+      6
      ],
      "slot_index": 0
     }
@@ -752,10 +437,10 @@
    ]
   },
   {
-   "id": 17,
+   "id": 5,
    "type": "CLIPTextEncode",
    "pos": [
-    2640,
+    880,
     0
    ],
    "size": [
@@ -769,7 +454,7 @@
     {
      "name": "clip",
      "type": "CLIP",
-     "link": 15
+     "link": 2
     }
    ],
    "outputs": [
@@ -777,10 +462,92 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
+      3,
+      7
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    "Two friends laugh at a small cafe table by the window. The woman on the left holds a white coffee cup with both hands; the man on the right leans back. Morning light, realistic photograph."
+   ],
+   "title": "Z-Image prompt"
+  },
+  {
+   "id": 8,
+   "type": "CLIPTextEncode",
+   "pos": [
+    880,
+    278
+   ],
+   "size": [
+    420,
+    228
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 4
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      16,
+      26,
+      34,
+      44
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    "photo, two friends at a cafe, natural window light, detailed skin texture, film grain, sharp focus"
+   ],
+   "title": "SDXL prompt"
+  },
+  {
+   "id": 9,
+   "type": "CLIPTextEncode",
+   "pos": [
+    880,
+    556
+   ],
+   "size": [
+    420,
+    228
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 5
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      17,
       27,
-      37,
-      45,
-      55
+      35,
+      45
      ],
      "slot_index": 0
     }
@@ -794,178 +561,10 @@
    "title": "SDXL negative prompt"
   },
   {
-   "id": 5,
-   "type": "PreviewAny",
-   "pos": [
-    2160,
-    0
-   ],
-   "size": [
-    340,
-    94
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "source",
-     "type": "*",
-     "link": 4
-    }
-   ],
-   "outputs": [
-    {
-     "name": "STRING",
-     "type": "STRING",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PreviewAny"
-   },
-   "widgets_values": [],
-   "title": "Z-Image prompt: result"
-  },
-  {
-   "id": 8,
-   "type": "PreviewAny",
-   "pos": [
-    2160,
-    144
-   ],
-   "size": [
-    340,
-    94
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "source",
-     "type": "*",
-     "link": 8
-    }
-   ],
-   "outputs": [
-    {
-     "name": "STRING",
-     "type": "STRING",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PreviewAny"
-   },
-   "widgets_values": [],
-   "title": "SDXL prompt: result"
-  },
-  {
-   "id": 13,
-   "type": "CLIPTextEncode",
-   "pos": [
-    3120,
-    0
-   ],
-   "size": [
-    420,
-    228
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "text",
-     "type": "STRING",
-     "link": 10,
-     "widget": {
-      "name": "text"
-     }
-    },
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 11
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      12,
-      17
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    ""
-   ],
-   "title": "Z-Image prompt"
-  },
-  {
-   "id": 16,
-   "type": "CLIPTextEncode",
-   "pos": [
-    3120,
-    278
-   ],
-   "size": [
-    420,
-    228
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "text",
-     "type": "STRING",
-     "link": 13,
-     "widget": {
-      "name": "text"
-     }
-    },
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 14
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      26,
-      36,
-      44,
-      54
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    ""
-   ],
-   "title": "SDXL prompt"
-  },
-  {
-   "id": 14,
+   "id": 6,
    "type": "ConditioningZeroOut",
    "pos": [
-    3600,
+    1360,
     0
    ],
    "size": [
@@ -973,13 +572,13 @@
     94
    ],
    "flags": {},
-   "order": 3,
+   "order": 2,
    "mode": 0,
    "inputs": [
     {
      "name": "conditioning",
      "type": "CONDITIONING",
-     "link": 12
+     "link": 3
     }
    ],
    "outputs": [
@@ -987,7 +586,7 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
-      18
+      8
      ],
      "slot_index": 0
     }
@@ -998,10 +597,10 @@
    "widgets_values": []
   },
   {
-   "id": 19,
+   "id": 11,
    "type": "KSampler",
    "pos": [
-    4480,
+    2240,
     0
    ],
    "size": [
@@ -1009,28 +608,28 @@
     346
    ],
    "flags": {},
-   "order": 4,
+   "order": 3,
    "mode": 0,
    "inputs": [
     {
      "name": "model",
      "type": "MODEL",
-     "link": 16
+     "link": 6
     },
     {
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 17
+     "link": 7
     },
     {
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 18
+     "link": 8
     },
     {
      "name": "latent_image",
      "type": "LATENT",
-     "link": 19
+     "link": 9
     }
    ],
    "outputs": [
@@ -1038,7 +637,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      20
+      10
      ],
      "slot_index": 0
     }
@@ -1057,10 +656,10 @@
    ]
   },
   {
-   "id": 20,
+   "id": 12,
    "type": "VAEDecode",
    "pos": [
-    4880,
+    2640,
     0
    ],
    "size": [
@@ -1068,18 +667,18 @@
     118
    ],
    "flags": {},
-   "order": 5,
+   "order": 4,
    "mode": 0,
    "inputs": [
     {
      "name": "samples",
      "type": "LATENT",
-     "link": 20
+     "link": 10
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 21
+     "link": 11
     }
    ],
    "outputs": [
@@ -1087,8 +686,8 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      22,
-      23
+      12,
+      13
      ],
      "slot_index": 0
     }
@@ -1099,10 +698,10 @@
    "widgets_values": []
   },
   {
-   "id": 21,
+   "id": 13,
    "type": "ShelfArtifact",
    "pos": [
-    5280,
+    3040,
     0
    ],
    "size": [
@@ -1110,13 +709,13 @@
     142
    ],
    "flags": {},
-   "order": 6,
+   "order": 5,
    "mode": 0,
    "inputs": [
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 22
+     "link": 12
     }
    ],
    "outputs": [
@@ -1137,10 +736,10 @@
    "title": "Keep: Z-Image composition"
   },
   {
-   "id": 22,
+   "id": 14,
    "type": "VAEEncode",
    "pos": [
-    5760,
+    3520,
     0
    ],
    "size": [
@@ -1148,18 +747,18 @@
     118
    ],
    "flags": {},
-   "order": 6,
+   "order": 5,
    "mode": 0,
    "inputs": [
     {
      "name": "pixels",
      "type": "IMAGE",
-     "link": 23
+     "link": 13
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 24
+     "link": 14
     }
    ],
    "outputs": [
@@ -1167,7 +766,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      28
+      18
      ],
      "slot_index": 0
     }
@@ -1178,10 +777,10 @@
    "widgets_values": []
   },
   {
-   "id": 23,
+   "id": 15,
    "type": "KSampler",
    "pos": [
-    6160,
+    3920,
     0
    ],
    "size": [
@@ -1189,28 +788,28 @@
     346
    ],
    "flags": {},
-   "order": 7,
+   "order": 6,
    "mode": 0,
    "inputs": [
     {
      "name": "model",
      "type": "MODEL",
-     "link": 25
+     "link": 15
     },
     {
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 26
+     "link": 16
     },
     {
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 27
+     "link": 17
     },
     {
      "name": "latent_image",
      "type": "LATENT",
-     "link": 28
+     "link": 18
     }
    ],
    "outputs": [
@@ -1218,7 +817,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      29
+      19
      ],
      "slot_index": 0
     }
@@ -1237,10 +836,10 @@
    ]
   },
   {
-   "id": 24,
+   "id": 16,
    "type": "VAEDecode",
    "pos": [
-    6560,
+    4320,
     0
    ],
    "size": [
@@ -1248,18 +847,18 @@
     118
    ],
    "flags": {},
-   "order": 8,
+   "order": 7,
    "mode": 0,
    "inputs": [
     {
      "name": "samples",
      "type": "LATENT",
-     "link": 29
+     "link": 19
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 30
+     "link": 20
     }
    ],
    "outputs": [
@@ -1267,8 +866,8 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      31,
-      32
+      21,
+      22
      ],
      "slot_index": 0
     }
@@ -1279,10 +878,10 @@
    "widgets_values": []
   },
   {
-   "id": 25,
+   "id": 17,
    "type": "ShelfArtifact",
    "pos": [
-    6960,
+    4720,
     0
    ],
    "size": [
@@ -1290,13 +889,13 @@
     142
    ],
    "flags": {},
-   "order": 9,
+   "order": 8,
    "mode": 0,
    "inputs": [
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 31
+     "link": 21
     }
    ],
    "outputs": [
@@ -1317,10 +916,10 @@
    "title": "Keep: Before faces"
   },
   {
-   "id": 27,
+   "id": 19,
    "type": "FaceDetailer",
    "pos": [
-    7840,
+    5600,
     0
    ],
    "size": [
@@ -1328,43 +927,43 @@
     1352
    ],
    "flags": {},
-   "order": 9,
+   "order": 8,
    "mode": 0,
    "inputs": [
     {
      "name": "image",
      "type": "IMAGE",
-     "link": 32
+     "link": 22
     },
     {
      "name": "model",
      "type": "MODEL",
-     "link": 33
+     "link": 23
     },
     {
      "name": "clip",
      "type": "CLIP",
-     "link": 34
+     "link": 24
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 35
+     "link": 25
     },
     {
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 36
+     "link": 26
     },
     {
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 37
+     "link": 27
     },
     {
      "name": "bbox_detector",
      "type": "BBOX_DETECTOR",
-     "link": 38
+     "link": 28
     },
     {
      "name": "sam_model_opt",
@@ -1392,8 +991,8 @@
      "name": "image",
      "type": "IMAGE",
      "links": [
-      39,
-      40
+      29,
+      30
      ],
      "slot_index": 0
     },
@@ -1465,10 +1064,10 @@
    "title": "Fix faces"
   },
   {
-   "id": 28,
+   "id": 20,
    "type": "ShelfArtifact",
    "pos": [
-    8240,
+    6000,
     0
    ],
    "size": [
@@ -1476,13 +1075,13 @@
     142
    ],
    "flags": {},
-   "order": 10,
+   "order": 9,
    "mode": 0,
    "inputs": [
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 39
+     "link": 29
     }
    ],
    "outputs": [
@@ -1503,10 +1102,10 @@
    "title": "Keep: Before hands"
   },
   {
-   "id": 30,
+   "id": 22,
    "type": "FaceDetailer",
    "pos": [
-    9120,
+    6880,
     0
    ],
    "size": [
@@ -1514,43 +1113,43 @@
     1352
    ],
    "flags": {},
-   "order": 10,
+   "order": 9,
    "mode": 0,
    "inputs": [
     {
      "name": "image",
      "type": "IMAGE",
-     "link": 40
+     "link": 30
     },
     {
      "name": "model",
      "type": "MODEL",
-     "link": 41
+     "link": 31
     },
     {
      "name": "clip",
      "type": "CLIP",
-     "link": 42
+     "link": 32
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 43
+     "link": 33
     },
     {
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 44
+     "link": 34
     },
     {
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 45
+     "link": 35
     },
     {
      "name": "bbox_detector",
      "type": "BBOX_DETECTOR",
-     "link": 46
+     "link": 36
     },
     {
      "name": "sam_model_opt",
@@ -1578,8 +1177,8 @@
      "name": "image",
      "type": "IMAGE",
      "links": [
-      47,
-      49
+      37,
+      39
      ],
      "slot_index": 0
     },
@@ -1651,10 +1250,10 @@
    "title": "Fix hands"
   },
   {
-   "id": 31,
+   "id": 23,
    "type": "ShelfArtifact",
    "pos": [
-    9520,
+    7280,
     0
    ],
    "size": [
@@ -1662,13 +1261,13 @@
     142
    ],
    "flags": {},
-   "order": 11,
+   "order": 10,
    "mode": 0,
    "inputs": [
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 47
+     "link": 37
     }
    ],
    "outputs": [
@@ -1689,10 +1288,10 @@
    "title": "Keep: Before hires pass"
   },
   {
-   "id": 33,
+   "id": 25,
    "type": "ImageUpscaleWithModel",
    "pos": [
-    10400,
+    8160,
     0
    ],
    "size": [
@@ -1700,18 +1299,18 @@
     118
    ],
    "flags": {},
-   "order": 11,
+   "order": 10,
    "mode": 0,
    "inputs": [
     {
      "name": "upscale_model",
      "type": "UPSCALE_MODEL",
-     "link": 48
+     "link": 38
     },
     {
      "name": "image",
      "type": "IMAGE",
-     "link": 49
+     "link": 39
     }
    ],
    "outputs": [
@@ -1719,7 +1318,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      50
+      40
      ],
      "slot_index": 0
     }
@@ -1730,10 +1329,10 @@
    "widgets_values": []
   },
   {
-   "id": 34,
+   "id": 26,
    "type": "ImageScaleBy",
    "pos": [
-    10800,
+    8560,
     0
    ],
    "size": [
@@ -1741,13 +1340,13 @@
     142
    ],
    "flags": {},
-   "order": 12,
+   "order": 11,
    "mode": 0,
    "inputs": [
     {
      "name": "image",
      "type": "IMAGE",
-     "link": 50
+     "link": 40
     }
    ],
    "outputs": [
@@ -1755,7 +1354,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      51
+      41
      ],
      "slot_index": 0
     }
@@ -1769,10 +1368,10 @@
    ]
   },
   {
-   "id": 35,
+   "id": 27,
    "type": "VAEEncodeTiled",
    "pos": [
-    11200,
+    8960,
     0
    ],
    "size": [
@@ -1780,18 +1379,18 @@
     230
    ],
    "flags": {},
-   "order": 13,
+   "order": 12,
    "mode": 0,
    "inputs": [
     {
      "name": "pixels",
      "type": "IMAGE",
-     "link": 51
+     "link": 41
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 52
+     "link": 42
     }
    ],
    "outputs": [
@@ -1799,7 +1398,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      56
+      46
      ],
      "slot_index": 0
     }
@@ -1815,10 +1414,10 @@
    ]
   },
   {
-   "id": 36,
+   "id": 28,
    "type": "KSampler",
    "pos": [
-    11600,
+    9360,
     0
    ],
    "size": [
@@ -1826,28 +1425,28 @@
     346
    ],
    "flags": {},
-   "order": 14,
+   "order": 13,
    "mode": 0,
    "inputs": [
     {
      "name": "model",
      "type": "MODEL",
-     "link": 53
+     "link": 43
     },
     {
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 54
+     "link": 44
     },
     {
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 55
+     "link": 45
     },
     {
      "name": "latent_image",
      "type": "LATENT",
-     "link": 56
+     "link": 46
     }
    ],
    "outputs": [
@@ -1855,7 +1454,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      57
+      47
      ],
      "slot_index": 0
     }
@@ -1874,10 +1473,10 @@
    ]
   },
   {
-   "id": 37,
+   "id": 29,
    "type": "VAEDecodeTiled",
    "pos": [
-    12000,
+    9760,
     0
    ],
    "size": [
@@ -1885,18 +1484,18 @@
     230
    ],
    "flags": {},
-   "order": 15,
+   "order": 14,
    "mode": 0,
    "inputs": [
     {
      "name": "samples",
      "type": "LATENT",
-     "link": 57
+     "link": 47
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 58
+     "link": 48
     }
    ],
    "outputs": [
@@ -1904,7 +1503,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      60
+      50
      ],
      "slot_index": 0
     }
@@ -1920,10 +1519,10 @@
    ]
   },
   {
-   "id": 39,
+   "id": 31,
    "type": "ImageUpscaleWithModel",
    "pos": [
-    12880,
+    10640,
     0
    ],
    "size": [
@@ -1931,18 +1530,18 @@
     118
    ],
    "flags": {},
-   "order": 16,
+   "order": 15,
    "mode": 0,
    "inputs": [
     {
      "name": "upscale_model",
      "type": "UPSCALE_MODEL",
-     "link": 59
+     "link": 49
     },
     {
      "name": "image",
      "type": "IMAGE",
-     "link": 60
+     "link": 50
     }
    ],
    "outputs": [
@@ -1950,7 +1549,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      61
+      51
      ],
      "slot_index": 0
     }
@@ -1961,10 +1560,10 @@
    "widgets_values": []
   },
   {
-   "id": 40,
+   "id": 32,
    "type": "ImageScaleBy",
    "pos": [
-    13280,
+    11040,
     0
    ],
    "size": [
@@ -1972,13 +1571,13 @@
     142
    ],
    "flags": {},
-   "order": 17,
+   "order": 16,
    "mode": 0,
    "inputs": [
     {
      "name": "image",
      "type": "IMAGE",
-     "link": 61
+     "link": 51
     }
    ],
    "outputs": [
@@ -1986,7 +1585,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      62
+      52
      ],
      "slot_index": 0
     }
@@ -2000,10 +1599,10 @@
    ]
   },
   {
-   "id": 41,
+   "id": 33,
    "type": "SaveImage",
    "pos": [
-    13760,
+    11520,
     0
    ],
    "size": [
@@ -2011,13 +1610,13 @@
     118
    ],
    "flags": {},
-   "order": 18,
+   "order": 17,
    "mode": 0,
    "inputs": [
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 62
+     "link": 52
     }
    ],
    "outputs": [
@@ -2039,533 +1638,429 @@
  "links": [
   [
    1,
-   2,
+   1,
    0,
    4,
+   0,
+   "MODEL"
+  ],
+  [
+   2,
+   2,
+   0,
+   5,
    0,
    "CLIP"
   ],
   [
-   2,
-   1,
-   0,
-   4,
-   1,
-   "STRING"
-  ],
-  [
    3,
-   3,
-   0,
-   4,
    5,
-   "STRING"
+   0,
+   6,
+   0,
+   "CONDITIONING"
   ],
   [
    4,
-   4,
-   0,
-   5,
-   0,
-   "STRING"
-  ],
-  [
-   5,
-   2,
-   0,
    7,
+   1,
+   8,
+   0,
+   "CLIP"
+  ],
+  [
+   5,
+   7,
+   1,
+   9,
    0,
    "CLIP"
   ],
   [
    6,
-   1,
-   0,
-   7,
-   1,
-   "STRING"
-  ],
-  [
-   7,
-   6,
-   0,
-   7,
-   5,
-   "STRING"
-  ],
-  [
-   8,
-   7,
-   0,
-   8,
-   0,
-   "STRING"
-  ],
-  [
-   9,
-   9,
-   0,
-   12,
-   0,
-   "MODEL"
-  ],
-  [
-   10,
    4,
    0,
-   13,
-   0,
-   "STRING"
-  ],
-  [
    11,
-   10,
-   0,
-   13,
-   1,
-   "CLIP"
-  ],
-  [
-   12,
-   13,
-   0,
-   14,
-   0,
-   "CONDITIONING"
-  ],
-  [
-   13,
-   7,
-   0,
-   16,
-   0,
-   "STRING"
-  ],
-  [
-   14,
-   15,
-   1,
-   16,
-   1,
-   "CLIP"
-  ],
-  [
-   15,
-   15,
-   1,
-   17,
-   0,
-   "CLIP"
-  ],
-  [
-   16,
-   12,
-   0,
-   19,
    0,
    "MODEL"
   ],
   [
-   17,
-   13,
+   7,
+   5,
    0,
-   19,
+   11,
    1,
    "CONDITIONING"
   ],
   [
-   18,
-   14,
+   8,
+   6,
    0,
-   19,
+   11,
    2,
    "CONDITIONING"
   ],
   [
-   19,
-   18,
+   9,
+   10,
    0,
-   19,
+   11,
    3,
    "LATENT"
   ],
   [
-   20,
-   19,
+   10,
+   11,
    0,
-   20,
+   12,
    0,
    "LATENT"
   ],
   [
-   21,
    11,
+   3,
    0,
-   20,
+   12,
    1,
    "VAE"
   ],
   [
-   22,
-   20,
+   12,
+   12,
    0,
+   13,
+   0,
+   "IMAGE"
+  ],
+  [
+   13,
+   12,
+   0,
+   14,
+   0,
+   "IMAGE"
+  ],
+  [
+   14,
+   7,
+   2,
+   14,
+   1,
+   "VAE"
+  ],
+  [
+   15,
+   7,
+   0,
+   15,
+   0,
+   "MODEL"
+  ],
+  [
+   16,
+   8,
+   0,
+   15,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   17,
+   9,
+   0,
+   15,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   18,
+   14,
+   0,
+   15,
+   3,
+   "LATENT"
+  ],
+  [
+   19,
+   15,
+   0,
+   16,
+   0,
+   "LATENT"
+  ],
+  [
+   20,
+   7,
+   2,
+   16,
+   1,
+   "VAE"
+  ],
+  [
    21,
+   16,
+   0,
+   17,
+   0,
+   "IMAGE"
+  ],
+  [
+   22,
+   16,
+   0,
+   19,
    0,
    "IMAGE"
   ],
   [
    23,
-   20,
+   7,
    0,
-   22,
-   0,
-   "IMAGE"
+   19,
+   1,
+   "MODEL"
   ],
   [
    24,
-   15,
-   2,
-   22,
+   7,
    1,
-   "VAE"
+   19,
+   2,
+   "CLIP"
   ],
   [
    25,
-   15,
-   0,
-   23,
-   0,
-   "MODEL"
+   7,
+   2,
+   19,
+   3,
+   "VAE"
   ],
   [
    26,
-   16,
+   8,
    0,
-   23,
-   1,
+   19,
+   4,
    "CONDITIONING"
   ],
   [
    27,
-   17,
+   9,
    0,
-   23,
-   2,
+   19,
+   5,
    "CONDITIONING"
   ],
   [
    28,
-   22,
+   18,
    0,
-   23,
-   3,
-   "LATENT"
-  ],
-  [
-   29,
-   23,
-   0,
-   24,
-   0,
-   "LATENT"
-  ],
-  [
-   30,
-   15,
-   2,
-   24,
-   1,
-   "VAE"
-  ],
-  [
-   31,
-   24,
-   0,
-   25,
-   0,
-   "IMAGE"
-  ],
-  [
-   32,
-   24,
-   0,
-   27,
-   0,
-   "IMAGE"
-  ],
-  [
-   33,
-   15,
-   0,
-   27,
-   1,
-   "MODEL"
-  ],
-  [
-   34,
-   15,
-   1,
-   27,
-   2,
-   "CLIP"
-  ],
-  [
-   35,
-   15,
-   2,
-   27,
-   3,
-   "VAE"
-  ],
-  [
-   36,
-   16,
-   0,
-   27,
-   4,
-   "CONDITIONING"
-  ],
-  [
-   37,
-   17,
-   0,
-   27,
-   5,
-   "CONDITIONING"
-  ],
-  [
-   38,
-   26,
-   0,
-   27,
+   19,
    6,
    "BBOX_DETECTOR"
   ],
   [
-   39,
-   27,
+   29,
+   19,
    0,
-   28,
+   20,
    0,
    "IMAGE"
   ],
   [
-   40,
-   27,
-   0,
    30,
+   19,
+   0,
+   22,
+   0,
+   "IMAGE"
+  ],
+  [
+   31,
+   7,
+   0,
+   22,
+   1,
+   "MODEL"
+  ],
+  [
+   32,
+   7,
+   1,
+   22,
+   2,
+   "CLIP"
+  ],
+  [
+   33,
+   7,
+   2,
+   22,
+   3,
+   "VAE"
+  ],
+  [
+   34,
+   8,
+   0,
+   22,
+   4,
+   "CONDITIONING"
+  ],
+  [
+   35,
+   9,
+   0,
+   22,
+   5,
+   "CONDITIONING"
+  ],
+  [
+   36,
+   21,
+   0,
+   22,
+   6,
+   "BBOX_DETECTOR"
+  ],
+  [
+   37,
+   22,
+   0,
+   23,
+   0,
+   "IMAGE"
+  ],
+  [
+   38,
+   24,
+   0,
+   25,
+   0,
+   "UPSCALE_MODEL"
+  ],
+  [
+   39,
+   22,
+   0,
+   25,
+   1,
+   "IMAGE"
+  ],
+  [
+   40,
+   25,
+   0,
+   26,
    0,
    "IMAGE"
   ],
   [
    41,
-   15,
+   26,
    0,
-   30,
-   1,
-   "MODEL"
-  ],
-  [
-   42,
-   15,
-   1,
-   30,
-   2,
-   "CLIP"
-  ],
-  [
-   43,
-   15,
-   2,
-   30,
-   3,
-   "VAE"
-  ],
-  [
-   44,
-   16,
-   0,
-   30,
-   4,
-   "CONDITIONING"
-  ],
-  [
-   45,
-   17,
-   0,
-   30,
-   5,
-   "CONDITIONING"
-  ],
-  [
-   46,
-   29,
-   0,
-   30,
-   6,
-   "BBOX_DETECTOR"
-  ],
-  [
-   47,
-   30,
-   0,
-   31,
+   27,
    0,
    "IMAGE"
   ],
   [
+   42,
+   7,
+   2,
+   27,
+   1,
+   "VAE"
+  ],
+  [
+   43,
+   7,
+   0,
+   28,
+   0,
+   "MODEL"
+  ],
+  [
+   44,
+   8,
+   0,
+   28,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   45,
+   9,
+   0,
+   28,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   46,
+   27,
+   0,
+   28,
+   3,
+   "LATENT"
+  ],
+  [
+   47,
+   28,
+   0,
+   29,
+   0,
+   "LATENT"
+  ],
+  [
    48,
-   32,
-   0,
-   33,
-   0,
-   "UPSCALE_MODEL"
+   7,
+   2,
+   29,
+   1,
+   "VAE"
   ],
   [
    49,
    30,
    0,
-   33,
+   31,
+   0,
+   "UPSCALE_MODEL"
+  ],
+  [
+   50,
+   29,
+   0,
+   31,
    1,
    "IMAGE"
   ],
   [
-   50,
-   33,
-   0,
-   34,
-   0,
-   "IMAGE"
-  ],
-  [
    51,
-   34,
+   31,
    0,
-   35,
+   32,
    0,
    "IMAGE"
   ],
   [
    52,
-   15,
-   2,
-   35,
-   1,
-   "VAE"
-  ],
-  [
-   53,
-   15,
+   32,
    0,
-   36,
-   0,
-   "MODEL"
-  ],
-  [
-   54,
-   16,
-   0,
-   36,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   55,
-   17,
-   0,
-   36,
-   2,
-   "CONDITIONING"
-  ],
-  [
-   56,
-   35,
-   0,
-   36,
-   3,
-   "LATENT"
-  ],
-  [
-   57,
-   36,
-   0,
-   37,
-   0,
-   "LATENT"
-  ],
-  [
-   58,
-   15,
-   2,
-   37,
-   1,
-   "VAE"
-  ],
-  [
-   59,
-   38,
-   0,
-   39,
-   0,
-   "UPSCALE_MODEL"
-  ],
-  [
-   60,
-   37,
-   0,
-   39,
-   1,
-   "IMAGE"
-  ],
-  [
-   61,
-   39,
-   0,
-   40,
-   0,
-   "IMAGE"
-  ],
-  [
-   62,
-   40,
-   0,
-   41,
+   33,
    0,
    "IMAGE"
   ]
  ],
  "groups": [
   {
-   "title": "Your words",
+   "title": "Models",
    "bounding": [
     -30,
     -70,
-    400,
-    338
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Models",
-   "bounding": [
-    450,
-    -70,
     800,
-    1062
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Write the prompts",
-   "bounding": [
-    1330,
-    -70,
-    1200,
-    1592
+    840
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -2574,10 +2069,10 @@
   {
    "title": "Prompt",
    "bounding": [
-    2610,
+    850,
     -70,
-    1360,
-    616
+    880,
+    894
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -2586,7 +2081,7 @@
   {
    "title": "Compose (Z-Image)",
    "bounding": [
-    4050,
+    1810,
     -70,
     1600,
     456
@@ -2598,7 +2093,7 @@
   {
    "title": "Restyle (SDXL)",
    "bounding": [
-    5730,
+    3490,
     -70,
     1600,
     456
@@ -2610,7 +2105,7 @@
   {
    "title": "Fix faces",
    "bounding": [
-    7410,
+    5170,
     -70,
     1200,
     1462
@@ -2622,7 +2117,7 @@
   {
    "title": "Fix hands",
    "bounding": [
-    8690,
+    6450,
     -70,
     1200,
     1462
@@ -2634,7 +2129,7 @@
   {
    "title": "Hires pass",
    "bounding": [
-    9970,
+    7730,
     -70,
     2400,
     456
@@ -2646,7 +2141,7 @@
   {
    "title": "Upscale",
    "bounding": [
-    12450,
+    10210,
     -70,
     1200,
     252
@@ -2658,7 +2153,7 @@
   {
    "title": "Save",
    "bounding": [
-    13730,
+    11490,
     -70,
     400,
     228
@@ -2678,25 +2173,22 @@
    ]
   },
   "shelf": {
-   "title": "Your words: Z-Image composition, SDXL finish",
-   "purpose": "One description in any language drives both models, each with the prompt it reads best.",
-   "description": "Z-Image follows long sentences; SDXL reads short tag lists. Here you describe the picture once, in any language, and the prompt helper writes both: plain sentences for Z-Image and tags for SDXL. Z-Image composes the picture, an SDXL checkpoint restyles it at a low denoise, SDXL repairs faces and hands, and a hires pass and a 2× upscale finish it. Both written prompts show on the canvas.",
+   "title": "Z-Image composition, SDXL finish",
+   "purpose": "Z-Image's prompt following with an SDXL checkpoint's look.",
+   "description": "Z-Image Turbo places people and objects where the prompt asks, but its skin and textures can look smooth. SDXL checkpoints have the textures but follow prompts loosely. Z-Image makes the picture, then an SDXL checkpoint draws over it at a low denoise, so the layout stays and the surface becomes SDXL's. SDXL then repairs faces and hands, and a hires pass and a 2× upscale finish the picture. Each model has its own prompt.",
    "tags": [
     "Image",
     "Text to Image",
     "Image to Image",
-    "Prompt helper",
     "Upscale",
     "Face",
     "Hands",
     "Z-Image",
     "SDXL"
    ],
-   "vram": 22,
+   "vram": 20,
    "stages": [
-    "Your words",
     "Models",
-    "Write the prompts",
     "Prompt",
     "Compose (Z-Image)",
     "Restyle (SDXL)",

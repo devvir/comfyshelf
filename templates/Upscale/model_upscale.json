@@ -281,9 +281,9 @@
    ]
   },
   "shelf": {
-   "title": "Upscale 2× (model only)",
+   "title": "Upscale 2×, model only",
    "purpose": "Enlarge a picture quickly, without changing it.",
-   "description": "An upscale model enlarges the picture 4× and sharpens edges, then it is resized to 2×. Nothing is drawn again, so the picture stays exactly as it is. Change the scale on the Upscale Image By node.",
+   "description": "An upscale model enlarges the picture 4× and sharpens the edges, then the picture is resized to 2×. Nothing is drawn again, so the picture stays as it is. The Upscale Image By node sets the final size.",
    "tags": [
     "Image",
     "Upscale"

@@ -338,18 +338,18 @@
      }
     },
     {
-     "name": "images",
-     "type": "COMFY_AUTOGROW_V3",
+     "name": "images.image1",
+     "type": "IMAGE",
      "link": null
     },
     {
-     "name": "videos",
-     "type": "COMFY_AUTOGROW_V3",
+     "name": "videos.video1",
+     "type": "IMAGE",
      "link": null
     },
     {
-     "name": "audios",
-     "type": "COMFY_AUTOGROW_V3",
+     "name": "audios.audio1",
+     "type": "AUDIO",
      "link": null
     },
     {
@@ -525,7 +525,7 @@
     "Node name for S&R": "CLIPTextEncode"
    },
    "widgets_values": [
-    "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+    "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
    ],
    "title": "Negative prompt"
   },
@@ -802,7 +802,7 @@
    "widgets_values": [
     "disable",
     0,
-    "randomize",
+    "fixed",
     4,
     1.0,
     "euler",
@@ -814,14 +814,14 @@
   },
   {
    "id": 19,
-   "type": "VAEDecode",
+   "type": "VAEDecodeTiled",
    "pos": [
     5280,
     0
    ],
    "size": [
     340,
-    118
+    230
    ],
    "flags": {},
    "order": 5,
@@ -849,9 +849,14 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "VAEDecode"
+    "Node name for S&R": "VAEDecodeTiled"
    },
-   "widgets_values": []
+   "widgets_values": [
+    512,
+    64,
+    64,
+    8
+   ]
   },
   {
    "id": 20,
@@ -1210,9 +1215,9 @@
    ]
   },
   "shelf": {
-   "title": "Wan 2.2 from your words, in any language (4 steps)",
-   "purpose": "Describe a short clip in your own language; the video prompt is written for you.",
-   "description": "Write what should happen in any language. The prompt helper writes the English prompt Wan 2.2 reads best: the scene, then the motion in the order it happens, then the camera. Wan 2.2's 14B model then makes 81 frames at 832×480, 16 frames a second, in 4 steps. The written prompt shows on the canvas.",
+   "title": "From your words, in any language (Wan 2.2, 4 steps)",
+   "purpose": "Describe a short clip in your own language. The video prompt is written for you.",
+   "description": "Write what should happen in any language. The prompt helper writes the English prompt Wan 2.2 reads best: the scene, then the motion in the order it happens, then the camera. Wan 2.2's 14B model then makes 81 frames at 832×480, played at 16 frames a second, in 4 steps. The written prompt shows on the canvas.",
    "tags": [
     "Video",
     "Text to Video",

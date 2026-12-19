@@ -543,6 +543,20 @@ def node_size(d: dict) -> list[int]:
     return [320, 46 + 24 * rows + 80 * tall]
 
 
+def _grown(name: str, spec: list, given: dict) -> list[dict]:
+    """A growing list's sockets: as many as the template's least, or as the job gives (its names in the template's
+    order), each with the template's type."""
+    tpl = _spec_options(spec).get("template") or {}
+    specs = [*((tpl.get("input") or {}).get("required") or {}).items(), *((tpl.get("input") or {}).get("optional") or {}).items()]
+    names = tpl.get("names") or [f"{tpl.get('prefix', '')}{i}" for i in range(64)]
+    if len(specs) != 1:
+        return []
+    typ = _spec_type(specs[0][1])
+    used = [i for i, n in enumerate(names) if f"{name}.{n}" in given]
+    count = max([int(tpl.get("min") or 1)] + [i + 1 for i in used])
+    return [{"name": f"{name}.{n}", "type": typ, "link": None} for n in names[:count]]
+
+
 def to_workflow(graph: dict, defs: Defs) -> dict:
     """A workflow file for a job (the API format), its nodes laid out left to right in the order they run: what
     opens an image that carries only its job, or a job ComfyShelf made, on the canvas."""
@@ -587,6 +601,9 @@ def to_workflow(graph: dict, defs: Defs) -> dict:
         wnames = {w["input"] for w in widgets(d) if w["prompt"]}
         ins = []
         for name, spec in input_specs(d):
+            if _spec_type(spec) == "COMFY_AUTOGROW_V3":  # a growing list: a socket each (values.a, values.b...), as the page
+                ins += _grown(name, spec, given)
+                continue
             linked = isinstance(given.get(name), list) and len(given[name]) == 2 and str(given[name][0]) in graph
             if name in wnames and not linked:
                 continue

@@ -1,6 +1,6 @@
 {
- "last_node_id": 10,
- "last_link_id": 16,
+ "last_node_id": 15,
+ "last_link_id": 23,
  "nodes": [
   {
    "id": 1,
@@ -22,7 +22,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      7
+      14
      ],
      "slot_index": 0
     },
@@ -39,8 +39,8 @@
      "name": "VAE",
      "type": "VAE",
      "links": [
-      4,
-      12
+      11,
+      19
      ],
      "slot_index": 2
     }
@@ -80,18 +80,14 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      3,
-      13
+      3
      ],
      "slot_index": 0
     },
     {
      "name": "MASK",
      "type": "MASK",
-     "links": [
-      6,
-      15
-     ],
+     "links": [],
      "slot_index": 1
     }
    ],
@@ -102,7 +98,7 @@
     "example.png",
     "image"
    ],
-   "title": "Picture to inpaint"
+   "title": "Picture to extend"
   },
   {
    "id": 2,
@@ -130,7 +126,7 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
-      8
+      9
      ],
      "slot_index": 0
     }
@@ -139,7 +135,7 @@
     "Node name for S&R": "CLIPTextEncode"
    },
    "widgets_values": [
-    "a red umbrella"
+    "a wide mountain valley at sunrise, a river winding through pine forests, mist, highly detailed photograph"
    ],
    "title": "Prompt"
   },
@@ -169,7 +165,7 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
-      9
+      10
      ],
      "slot_index": 0
     }
@@ -184,65 +180,153 @@
   },
   {
    "id": 5,
-   "type": "VAEEncode",
+   "type": "ImageScaleToTotalPixels",
    "pos": [
-    1520,
+    1440,
     0
    ],
    "size": [
     340,
-    118
+    172
    ],
    "flags": {},
    "order": 1,
    "mode": 0,
    "inputs": [
     {
-     "name": "pixels",
+     "name": "image",
      "type": "IMAGE",
      "link": 3
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 4
     }
    ],
    "outputs": [
     {
-     "name": "LATENT",
-     "type": "LATENT",
+     "name": "IMAGE",
+     "type": "IMAGE",
      "links": [
-      5
+      4
      ],
      "slot_index": 0
     }
    ],
    "properties": {
-    "Node name for S&R": "VAEEncode"
+    "Node name for S&R": "ImageScaleToTotalPixels"
    },
-   "widgets_values": []
+   "widgets_values": [
+    "lanczos",
+    1.0,
+    8
+   ],
+   "title": "About 1 megapixel"
   },
   {
    "id": 6,
-   "type": "SetLatentNoiseMask",
+   "type": "ImagePadForOutpaint",
    "pos": [
-    1920,
+    1840,
     0
    ],
    "size": [
     340,
-    118
+    262
    ],
    "flags": {},
    "order": 2,
    "mode": 0,
    "inputs": [
     {
-     "name": "samples",
-     "type": "LATENT",
-     "link": 5
+     "name": "image",
+     "type": "IMAGE",
+     "link": 4
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      12,
+      20
+     ],
+     "slot_index": 0
     },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [
+      5
+     ],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImagePadForOutpaint"
+   },
+   "widgets_values": [
+    256,
+    0,
+    256,
+    0,
+    40
+   ],
+   "title": "Borders"
+  },
+  {
+   "id": 7,
+   "type": "GrowMask",
+   "pos": [
+    2320,
+    0
+   ],
+   "size": [
+    340,
+    142
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 5
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [
+      6,
+      13
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "GrowMask"
+   },
+   "widgets_values": [
+    0,
+    true
+   ],
+   "title": "Mask, a little wider"
+  },
+  {
+   "id": 8,
+   "type": "MaskToImage",
+   "pos": [
+    2720,
+    0
+   ],
+   "size": [
+    340,
+    94
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
     {
      "name": "mask",
      "type": "MASK",
@@ -251,53 +335,167 @@
    ],
    "outputs": [
     {
-     "name": "LATENT",
-     "type": "LATENT",
+     "name": "IMAGE",
+     "type": "IMAGE",
      "links": [
-      10
+      7
      ],
      "slot_index": 0
     }
    ],
    "properties": {
-    "Node name for S&R": "SetLatentNoiseMask"
+    "Node name for S&R": "MaskToImage"
    },
    "widgets_values": []
   },
   {
-   "id": 7,
+   "id": 11,
+   "type": "InpaintModelConditioning",
+   "pos": [
+    2720,
+    144
+   ],
+   "size": [
+    340,
+    262
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 9
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 10
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 11
+    },
+    {
+     "name": "pixels",
+     "type": "IMAGE",
+     "link": 12
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 13
+    }
+   ],
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      15
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      16
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      17
+     ],
+     "slot_index": 2
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "InpaintModelConditioning"
+   },
+   "widgets_values": [
+    true
+   ]
+  },
+  {
+   "id": 9,
+   "type": "ImageBlur",
+   "pos": [
+    3120,
+    0
+   ],
+   "size": [
+    340,
+    142
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 7
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      8
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageBlur"
+   },
+   "widgets_values": [
+    8,
+    4.0
+   ],
+   "title": "Soft edges"
+  },
+  {
+   "id": 12,
    "type": "KSampler",
    "pos": [
-    2320,
-    0
+    3120,
+    192
    ],
    "size": [
     340,
     346
    ],
    "flags": {},
-   "order": 3,
+   "order": 5,
    "mode": 0,
    "inputs": [
     {
      "name": "model",
      "type": "MODEL",
-     "link": 7
+     "link": 14
     },
     {
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 8
+     "link": 15
     },
     {
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 9
+     "link": 16
     },
     {
      "name": "latent_image",
      "type": "LATENT",
-     "link": 10
+     "link": 17
     }
    ],
    "outputs": [
@@ -305,7 +503,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      11
+      18
      ],
      "slot_index": 0
     }
@@ -320,105 +518,14 @@
     6.0,
     "dpmpp_2m",
     "karras",
-    0.8
-   ]
-  },
-  {
-   "id": 8,
-   "type": "VAEDecode",
-   "pos": [
-    2720,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 4,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "samples",
-     "type": "LATENT",
-     "link": 11
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 12
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      14
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAEDecode"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 9,
-   "type": "ImageCompositeMasked",
-   "pos": [
-    3120,
-    0
-   ],
-   "size": [
-    340,
-    224
-   ],
-   "flags": {},
-   "order": 5,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "destination",
-     "type": "IMAGE",
-     "link": 13
-    },
-    {
-     "name": "source",
-     "type": "IMAGE",
-     "link": 14
-    },
-    {
-     "name": "mask",
-     "type": "MASK",
-     "link": 15
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      16
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ImageCompositeMasked"
-   },
-   "widgets_values": [
-    0,
-    0,
-    false
+    1.0
    ]
   },
   {
    "id": 10,
-   "type": "SaveImage",
+   "type": "ImageToMask",
    "pos": [
-    3600,
+    3520,
     0
    ],
    "size": [
@@ -430,9 +537,139 @@
    "mode": 0,
    "inputs": [
     {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 8
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [
+      22
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageToMask"
+   },
+   "widgets_values": [
+    "red"
+   ]
+  },
+  {
+   "id": 13,
+   "type": "VAEDecode",
+   "pos": [
+    3520,
+    168
+   ],
+   "size": [
+    340,
+    118
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 18
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 19
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      21
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 14,
+   "type": "ImageCompositeMasked",
+   "pos": [
+    3920,
+    0
+   ],
+   "size": [
+    340,
+    224
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "destination",
+     "type": "IMAGE",
+     "link": 20
+    },
+    {
+     "name": "source",
+     "type": "IMAGE",
+     "link": 21
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 22
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      23
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageCompositeMasked"
+   },
+   "widgets_values": [
+    0,
+    0,
+    false
+   ],
+   "title": "Back into the picture"
+  },
+  {
+   "id": 15,
+   "type": "SaveImage",
+   "pos": [
+    4400,
+    0
+   ],
+   "size": [
+    340,
+    118
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
      "name": "images",
      "type": "IMAGE",
-     "link": 16
+     "link": 23
     }
    ],
    "outputs": [
@@ -478,105 +715,161 @@
   ],
   [
    4,
-   1,
-   2,
-   5,
-   1,
-   "VAE"
-  ],
-  [
-   5,
    5,
    0,
    6,
    0,
-   "LATENT"
+   "IMAGE"
+  ],
+  [
+   5,
+   6,
+   1,
+   7,
+   0,
+   "MASK"
   ],
   [
    6,
-   4,
-   1,
-   6,
-   1,
+   7,
+   0,
+   8,
+   0,
    "MASK"
   ],
   [
    7,
+   8,
+   0,
+   9,
+   0,
+   "IMAGE"
+  ],
+  [
+   8,
+   9,
+   0,
+   10,
+   0,
+   "IMAGE"
+  ],
+  [
+   9,
+   2,
+   0,
+   11,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   10,
+   3,
+   0,
+   11,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   11,
+   1,
+   2,
+   11,
+   2,
+   "VAE"
+  ],
+  [
+   12,
+   6,
+   0,
+   11,
+   3,
+   "IMAGE"
+  ],
+  [
+   13,
+   7,
+   0,
+   11,
+   4,
+   "MASK"
+  ],
+  [
+   14,
    1,
    0,
-   7,
+   12,
    0,
    "MODEL"
   ],
   [
-   8,
-   2,
-   0,
-   7,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   9,
-   3,
-   0,
-   7,
-   2,
-   "CONDITIONING"
-  ],
-  [
-   10,
-   6,
-   0,
-   7,
-   3,
-   "LATENT"
-  ],
-  [
+   15,
    11,
-   7,
    0,
-   8,
-   0,
-   "LATENT"
-  ],
-  [
    12,
    1,
+   "CONDITIONING"
+  ],
+  [
+   16,
+   11,
+   1,
+   12,
    2,
-   8,
+   "CONDITIONING"
+  ],
+  [
+   17,
+   11,
+   2,
+   12,
+   3,
+   "LATENT"
+  ],
+  [
+   18,
+   12,
+   0,
+   13,
+   0,
+   "LATENT"
+  ],
+  [
+   19,
+   1,
+   2,
+   13,
    1,
    "VAE"
   ],
   [
-   13,
-   4,
+   20,
+   6,
    0,
-   9,
-   0,
-   "IMAGE"
-  ],
-  [
    14,
-   8,
    0,
-   9,
+   "IMAGE"
+  ],
+  [
+   21,
+   13,
+   0,
+   14,
    1,
    "IMAGE"
   ],
   [
-   15,
-   4,
-   1,
-   9,
+   22,
+   10,
+   0,
+   14,
    2,
    "MASK"
   ],
   [
-   16,
-   9,
+   23,
+   14,
    0,
-   10,
+   15,
    0,
    "IMAGE"
   ]
@@ -611,20 +904,20 @@
    "bounding": [
     1010,
     -70,
-    400,
-    244
+    1200,
+    372
    ],
    "color": "#3f789e",
    "font_size": 24,
    "flags": {}
   },
   {
-   "title": "Inpaint",
+   "title": "Outpaint",
    "bounding": [
-    1490,
+    2290,
     -70,
     2000,
-    456
+    648
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -633,7 +926,7 @@
   {
    "title": "Save",
    "bounding": [
-    3570,
+    4370,
     -70,
     400,
     228
@@ -653,12 +946,12 @@
    ]
   },
   "shelf": {
-   "title": "Inpaint (SDXL)",
-   "purpose": "Draw one part of a picture again.",
-   "description": "Load a picture and paint a mask over the part to change: right-click the Load Image node and open the mask editor. Describe what should be there in the prompt. Only the masked part is drawn again, and the result is blended back into the untouched picture. Raise the denoise to change more.",
+   "title": "Outpaint (SDXL)",
+   "purpose": "Make a picture wider or taller by drawing what lies beyond its edges.",
+   "description": "The picture is resized to about one megapixel and given empty borders. The Borders node sets how many pixels to add on each side. SDXL draws the new parts to match the picture, guided by the prompt, and the original part stays exactly as it was. Describe the whole scene in the prompt, including what the new parts should show.",
    "tags": [
     "Image",
-    "Inpaint",
+    "Outpaint",
     "SDXL"
    ],
    "vram": 10,
@@ -666,7 +959,7 @@
     "Models",
     "Prompt",
     "Picture",
-    "Inpaint",
+    "Outpaint",
     "Save"
    ]
   }

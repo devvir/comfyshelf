@@ -2,12 +2,12 @@ from .._parts import detail, generate, keep, model_upscale, redraw, save, sdxl, 
 
 SPEC = {
     "title": "Z-Image composition, SDXL finish",
-    "purpose": "Z-Image's prompt following with an SDXL finetune's look.",
-    "description": "Z-Image Turbo understands long prompts and places people and objects where asked, but its skin and "
-                   "textures can look smooth. SDXL finetunes have the textures but follow prompts loosely. Z-Image "
-                   "makes the picture, then an SDXL checkpoint draws over it at a low denoise: the layout stays, the "
-                   "surface becomes SDXL's. SDXL then repairs faces and hands, and a 1.5× hires pass and a 2× upscale "
-                   "finish it. Each model has its own prompt: plain sentences for Z-Image, short phrases for SDXL.",
+    "purpose": "Z-Image's prompt following with an SDXL checkpoint's look.",
+    "description": "Z-Image Turbo places people and objects where the prompt asks, but its skin and textures can look "
+                   "smooth. SDXL checkpoints have the textures but follow prompts loosely. Z-Image makes the picture, "
+                   "then an SDXL checkpoint draws over it at a low denoise, so the layout stays and the surface becomes "
+                   "SDXL's. SDXL then repairs faces and hands, and a hires pass and a 2× upscale finish the picture. "
+                   "Each model has its own prompt.",
     "tags": ["Image", "Text to Image", "Image to Image", "Upscale", "Face", "Hands", "Z-Image", "SDXL"],
     "vram": 20,
 }

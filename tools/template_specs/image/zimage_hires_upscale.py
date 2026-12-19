@@ -1,11 +1,11 @@
 from .._parts import generate, keep, model_upscale, redraw, save, zimage
 
 SPEC = {
-    "title": "Z-Image: generate, hires pass, upscale",
+    "title": "Generate, hires pass, upscale (Z-Image)",
     "purpose": "A large Z-Image Turbo picture in one run, fast.",
-    "description": "Z-Image Turbo follows long, plain-English prompts closely and needs only 8 steps. It generates at "
-                   "1024×1024. The picture is then enlarged 1.5× with an upscale model and drawn again at a low "
-                   "denoise for detail. A last 2× upscale gives the final 3072×3072 image.",
+    "description": "Z-Image Turbo follows long, plain-English prompts closely and needs only 8 steps. The picture is "
+                   "made at 1024×1024. An upscale model then enlarges it 1.5×, and Z-Image draws it again at a low "
+                   "denoise for detail. A last 2× upscale gives the final 3072×3072 picture.",
     "tags": ["Image", "Text to Image", "Upscale", "Z-Image"],
     "vram": 16,
 }

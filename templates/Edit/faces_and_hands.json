@@ -876,8 +876,8 @@
   },
   "shelf": {
    "title": "Fix faces and hands (SDXL)",
-   "purpose": "Repair the faces and hands of a picture you already have.",
-   "description": "Load any picture. Each face and then each hand is found, redrawn larger with an SDXL checkpoint, and pasted back; the rest of the picture is not touched. Describe the picture in the prompt so the redrawn parts match it.",
+   "purpose": "Repair the faces and hands of a picture you have.",
+   "description": "Each face, and then each hand, is found, drawn again larger, and pasted back. The rest of the picture is not touched. Describe the picture in the prompt so the new faces and hands match it.",
    "tags": [
     "Image",
     "Image to Image",

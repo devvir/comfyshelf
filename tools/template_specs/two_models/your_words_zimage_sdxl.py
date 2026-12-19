@@ -1,12 +1,12 @@
 from .._parts import detail, generate, helper_model, keep, model_upscale, redraw, save, sdxl, write, your_words, zimage
 
 SPEC = {
-    "title": "Your words: Z-Image composition, SDXL finish",
-    "purpose": "One description in any language drives both models, each with the prompt it reads best.",
-    "description": "Z-Image follows long sentences; SDXL reads short tag lists. Here you describe the picture once, in any "
-                   "language, and the prompt helper writes both: plain sentences for Z-Image and tags for SDXL. Z-Image "
-                   "composes the picture, an SDXL checkpoint restyles it at a low denoise, SDXL repairs faces and hands, "
-                   "and a hires pass and a 2× upscale finish it. Both written prompts show on the canvas.",
+    "title": "Z-Image composition, SDXL finish, from your words",
+    "purpose": "One description in any language drives two models, each with the prompt it reads best.",
+    "description": "Z-Image follows long sentences, and SDXL reads short lists of tags. You describe the picture once, "
+                   "in any language, and the prompt helper writes both prompts. Z-Image composes the picture and an SDXL "
+                   "checkpoint draws over it at a low denoise for its look. SDXL then repairs faces and hands, and a "
+                   "hires pass and a 2× upscale finish the picture. Both written prompts show on the canvas.",
     "tags": ["Image", "Text to Image", "Image to Image", "Prompt helper", "Upscale", "Face", "Hands", "Z-Image", "SDXL"],
     "vram": 22,
 }

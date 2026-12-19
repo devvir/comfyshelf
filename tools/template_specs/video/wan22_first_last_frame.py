@@ -1,11 +1,12 @@
 from .._parts import Wan, load_image, save_video
 
 SPEC = {
-    "title": "Wan 2.2: from a first frame to a last frame (4 steps)",
+    "title": "First frame to last frame (Wan 2.2, 4 steps)",
     "purpose": "A video that goes from one picture to another.",
-    "description": "Give the first and the last frame; Wan 2.2's 14B model fills in the motion between them: 81 frames at "
-                   "832×480, 16 frames a second. Good for transformations, a pose to another pose, or a camera move "
-                   "between two views of the same scene. The two pictures should share the scene and the shape.",
+    "description": "Give the first and the last frame, and Wan 2.2's 14B model makes the motion between them. The video "
+                   "has 81 frames at 832×480, played at 16 frames a second. It suits transformations, a pose turning "
+                   "into another pose, or a camera move between two views of one scene. The two pictures should show the "
+                   "same scene.",
     "tags": ["Video", "Image to Video", "Wan 2.2"],
     "vram": 24,
 }

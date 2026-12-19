@@ -13,9 +13,12 @@ from ..templates import Builder
 SDXL = "sd_xl_base_1.0.safetensors"
 UPSCALER = "4x-UltraSharp.safetensors"
 SDXL_NEGATIVE = "lowres, blurry, bad anatomy, bad hands, extra fingers, missing fingers, deformed, watermark, text, jpeg artifacts"
-# Wan's own default negative prompt (from the model's authors: it is written in Chinese)
-WAN_NEGATIVE = ("色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，"
-                "多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走")
+# Wan's own default negative prompt, from the model's authors (written in Chinese), in English: the text encoder reads
+# both, and an English one can be read and changed
+WAN_NEGATIVE = ("oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, "
+                "dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, "
+                "poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, "
+                "three legs, crowded background, walking backwards")
 
 
 class Family:
@@ -112,6 +115,24 @@ def write(b: Builder, llm: Out, words: Out, style: str, title: str) -> Out:
         return t[0]
 
 
+def soft_edges(b: Builder, mask: Out, grow: int, blur: int) -> tuple[Out, Out]:
+    """A mask a little wider (to draw in), and the same with blurred edges (to blend the new part back): no seam."""
+    wide = b.add("GrowMask", title="Mask, a little wider", mask=mask, expand=grow, tapered_corners=True)[0]
+    pic = b.add("MaskToImage", mask=wide)
+    blurred = b.add("ImageBlur", title="Soft edges", image=pic[0], blur_radius=blur, sigma=blur / 2)
+    return wide, b.add("ImageToMask", image=blurred[0], channel="red")[0]
+
+
+def inpaint(b: Builder, f: Family, img: Out, mask: Out, denoise: float, grow: int = 8, blur: int = 12) -> Out:
+    """The masked part drawn again (any checkpoint: InpaintModelConditioning), then blended back with soft edges; the
+    rest of the picture is the original's, pixel for pixel."""
+    wide, soft = soft_edges(b, mask, grow, blur)
+    cond = b.add("InpaintModelConditioning", positive=f.pos, negative=f.neg, vae=f.vae, pixels=img, mask=wide, noise_mask=True)
+    s = b.add("KSampler", model=f.model, positive=cond[0], negative=cond[1], latent_image=cond[2], seed=0, denoise=denoise, **f.sampling)
+    out = b.add("VAEDecode", samples=s[0], vae=f.vae)
+    return b.add("ImageCompositeMasked", title="Back into the picture", destination=img, source=out[0], x=0, y=0, resize_source=False, mask=soft)[0]
+
+
 def keep(b: Builder, img: Out, label: str) -> Out:
     """The picture as it is at this point, kept as an artifact of the final image (ComfyShelf's Keep as artifact):
     out of the gallery, beside the image, to compare the steps."""
@@ -144,6 +165,7 @@ class Wan:
             fast = b.add("LoraLoaderModelOnly", title=f"4-step LoRA ({noise} noise)", model=unet[0],
                          lora_name=f"wan2.2_{kind}_lightx2v_4steps_lora_{lora}_{noise}_noise.safetensors", strength_model=1.0)
             self.experts.append(b.add("ModelSamplingSD3", model=fast[0], shift=5)[0])
+        self.clip = clip[0]
         with b.stage("Prompt"):
             self.pos = b.text(clip[0], prompt, "Prompt")
             self.neg = b.text(clip[0], WAN_NEGATIVE, "Negative prompt")
@@ -155,7 +177,13 @@ class Wan:
                   steps=4, cfg=1.0, sampler_name="euler", scheduler="simple", start_at_step=0, end_at_step=2, return_with_leftover_noise="enable")
         z = b.add("KSamplerAdvanced", model=low, positive=pos, negative=neg, latent_image=a[0], add_noise="disable", noise_seed=0,
                   steps=4, cfg=1.0, sampler_name="euler", scheduler="simple", start_at_step=2, end_at_step=10000, return_with_leftover_noise="disable")
-        return b.add("VAEDecode", samples=z[0], vae=self.vae)[0]
+        return decode_video(b, z[0], self.vae)
+
+
+def decode_video(b: Builder, latent: Out, vae: Out) -> Out:
+    """The frames, decoded a part at a time (tiles of the picture, 64 frames at once): the last step of a video
+    needs far less memory this way, and a long or large video does not run out of it."""
+    return b.add("VAEDecodeTiled", samples=latent, vae=vae, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)[0]
 
 
 def smoother(b: Builder, frames: Out) -> Out:
@@ -165,7 +193,14 @@ def smoother(b: Builder, frames: Out) -> Out:
         return b.add("FrameInterpolate", interp_model=m[0], images=frames, multiplier=2)[0]
 
 
-def save_video(b: Builder, frames: Out, fps: float) -> None:
+def load_video(b: Builder, title: str = "Video") -> tuple[Out, Out, Out]:
+    """A video's frames, its sound and its frame rate."""
+    v = b.add("LoadVideo", title=title, file="example.mp4")
+    c = b.add("GetVideoComponents", video=v[0])
+    return c[0], c[1], c[2]
+
+
+def save_video(b: Builder, frames: Out, fps: float | Out, audio: Out | None = None) -> None:
     with b.stage("Save"):
-        v = b.add("CreateVideo", images=frames, fps=fps)
+        v = b.add("CreateVideo", images=frames, fps=fps, **({"audio": audio} if audio is not None else {}))
         b.add("SaveVideo", video=v[0], filename_prefix="video/ComfyShelf", format="auto", **{"format.codec": "auto"})

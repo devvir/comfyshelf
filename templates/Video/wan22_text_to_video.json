@@ -371,7 +371,7 @@
     "Node name for S&R": "CLIPTextEncode"
    },
    "widgets_values": [
-    "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+    "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
    ],
    "title": "Negative prompt"
   },
@@ -565,7 +565,7 @@
    "widgets_values": [
     "disable",
     0,
-    "randomize",
+    "fixed",
     4,
     1.0,
     "euler",
@@ -577,14 +577,14 @@
   },
   {
    "id": 14,
-   "type": "VAEDecode",
+   "type": "VAEDecodeTiled",
    "pos": [
     3040,
     0
    ],
    "size": [
     340,
-    118
+    230
    ],
    "flags": {},
    "order": 5,
@@ -612,9 +612,14 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "VAEDecode"
+    "Node name for S&R": "VAEDecodeTiled"
    },
-   "widgets_values": []
+   "widgets_values": [
+    512,
+    64,
+    64,
+    8
+   ]
   },
   {
    "id": 15,
@@ -909,9 +914,9 @@
    ]
   },
   "shelf": {
-   "title": "Wan 2.2: text to video (4 steps)",
+   "title": "Text to video (Wan 2.2, 4 steps)",
    "purpose": "A 5-second video from a prompt.",
-   "description": "Wan 2.2's 14B model makes 81 frames at 832×480, played at 16 frames a second. Wan 2.2 has two experts: one draws the first, noisy steps (the layout and motion) and the other the last ones (the detail). A LoRA on each brings the whole video down to 4 steps. Describe the scene, then the movement and the camera: \"the camera slowly pushes in\".",
+   "description": "Wan 2.2's 14B model makes 81 frames at 832×480, played at 16 frames a second. Wan 2.2 has two models. One draws the first, noisy steps, which set the layout and the motion, and the other draws the detail. A LoRA on each brings the whole video down to 4 steps. Describe the scene, then the movement, then the camera, such as \"the camera slowly pushes in\".",
    "tags": [
     "Video",
     "Text to Video",

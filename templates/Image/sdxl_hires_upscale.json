@@ -1012,9 +1012,9 @@
    ]
   },
   "shelf": {
-   "title": "SDXL: generate, hires pass, upscale",
-   "purpose": "A large, detailed SDXL image in one run.",
-   "description": "Generates at 1024×1024, the size SDXL was trained on. The picture is then enlarged 1.5× with an upscale model and drawn again at a low denoise, which adds real detail at the larger size. A last 2× upscale with the model gives the final 3072×3072 image. Use any SDXL checkpoint: a photo-real finetune such as Juggernaut XL suits photos.",
+   "title": "Generate, hires pass, upscale (SDXL)",
+   "purpose": "A large, detailed SDXL picture in one run.",
+   "description": "The picture is made at 1024×1024, the size SDXL was trained on. An upscale model then enlarges it 1.5×, and SDXL draws it again at a low denoise, which adds real detail at the larger size. A last 2× upscale gives the final 3072×3072 picture. Any SDXL checkpoint works. A photo-real one such as Juggernaut XL suits photos.",
    "tags": [
     "Image",
     "Text to Image",

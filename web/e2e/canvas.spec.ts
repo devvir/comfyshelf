@@ -229,9 +229,9 @@ test("a template's page: what it is for, its stages and models, before it opens;
   await page.getByRole('menu').getByText('Templates...').click();
   const dialog = page.getByRole('dialog');
   await dialog.getByPlaceholder('Search templates').fill('hires');
-  await dialog.getByText('SDXL: generate, hires pass, upscale').click();
+  await dialog.getByText('Generate, hires pass, upscale (SDXL)').click();
   const about = dialog.getByRole('region', { name: 'Template' });
-  await expect(about.getByText('A large, detailed SDXL image in one run.')).toBeVisible();  // its purpose
+  await expect(about.getByText('A large, detailed SDXL picture in one run.')).toBeVisible();  // its purpose
   await expect(about.getByRole('listitem')).toHaveText(['Models', 'Prompt', 'Generate', 'Hires pass', 'Upscale', 'Save'].map(x => new RegExp(x)));
   await expect(about.getByRole('row').filter({ hasText: '4x-UltraSharp.safetensors' })).toContainText('Here');  // the engine has it
   const base = about.getByRole('row').filter({ hasText: 'sd_xl_base_1.0.safetensors' });
@@ -241,8 +241,8 @@ test("a template's page: what it is for, its stages and models, before it opens;
   await page.goBack();  // the browser's Back: the list as it was, the search kept
   await expect(dialog.getByPlaceholder('Search templates')).toHaveValue('hires');
   await expect(about).toHaveCount(0);
-  await expect(dialog.getByText('A large, detailed SDXL image in one run.')).toBeVisible();  // the card's line now
-  await dialog.getByText('SDXL: generate, hires pass, upscale').click();
+  await expect(dialog.getByText('A large, detailed SDXL picture in one run.')).toBeVisible();  // the card's line now
+  await dialog.getByText('Generate, hires pass, upscale (SDXL)').click();
   await dialog.getByRole('button', { name: 'Open', exact: true }).click();
   const missing = page.getByRole('dialog').filter({ has: page.getByText('Missing models', { exact: true }) });  // what the page said is missing, offered at once
   await expect(missing.getByText('sd_xl_base_1.0.safetensors')).toBeVisible();
@@ -483,10 +483,10 @@ test("a group is held by its title: its body is the canvas's", async ({ page }) 
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('menu').getByText('From file...').click();
   await (await chooser).setFiles({ name: 'two.json', mimeType: 'application/json', buffer: readFileSync('../templates/Basics/two_passes.json') });
-  const group = page.locator('.react-flow__node-group').first(), size = nodes(page).filter({ hasText: 'Size' }).first();
+  const group = page.locator('.react-flow__node-group').filter({ hasText: 'First pass' }).first(), size = nodes(page).filter({ hasText: 'Size' }).first();
   await expect(size).toBeVisible();
   const g = (await group.boundingBox())!, at = (await size.boundingBox())!;
-  const spot: [number, number] = [g.x + 40, g.y + g.height - 30];   // inside the group, on no node
+  const spot: [number, number] = [g.x + 40, g.y + g.height - 30];   // inside the group, under its Size node, on no node
   await page.mouse.click(...spot);
   await expect(group).not.toHaveClass(/selected/);
   await page.mouse.move(...spot); await page.mouse.down(); await page.mouse.move(spot[0] + 40, spot[1] - 30, { steps: 4 }); await page.mouse.up();

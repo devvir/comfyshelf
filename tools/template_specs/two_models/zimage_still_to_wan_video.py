@@ -1,12 +1,11 @@
 from .._parts import Wan, generate, keep, save_video, smoother, zimage
 
 SPEC = {
-    "title": "Z-Image still, animated with Wan 2.2",
-    "purpose": "A video whose first frame you control as well as a picture.",
-    "description": "Text-to-video models place things less exactly than image models. Here Z-Image Turbo makes the first "
-                   "frame from a detailed prompt, Wan 2.2 animates it from a second, short prompt about the motion, and "
-                   "frame interpolation doubles the frames for smooth 32 frames a second. Each model gets the prompt it "
-                   "reads best.",
+    "title": "Z-Image first frame, Wan 2.2 animation",
+    "purpose": "A video whose first frame you control as closely as a picture.",
+    "description": "Video models place things less exactly than picture models. Here Z-Image Turbo makes the first frame "
+                   "from a detailed prompt. Wan 2.2 animates it from a second, short prompt about the motion. Frame "
+                   "interpolation then doubles the frames, for smooth motion at 32 frames a second.",
     "tags": ["Video", "Text to Video", "Image to Video", "Z-Image", "Wan 2.2"],
     "vram": 24,
 }

@@ -1,11 +1,11 @@
 from .._parts import detail, generate, keep, model_upscale, redraw, save, sdxl
 
 SPEC = {
-    "title": "SDXL: generate, hires pass, faces, hands, upscale",
-    "purpose": "SDXL people pictures with faces and hands repaired.",
-    "description": "The usual SDXL chain for people. Generates at 1024×1024, then a 1.5× hires pass adds detail. Each face "
-                   "and then each hand is found, redrawn larger, and pasted back, which fixes the small faces and "
-                   "broken fingers SDXL often makes. A last 2× upscale gives the final image.",
+    "title": "People with faces and hands fixed (SDXL)",
+    "purpose": "SDXL pictures of people, with faces and hands repaired.",
+    "description": "The usual SDXL chain for people. The picture is made at 1024×1024 and a hires pass at 1.5× adds "
+                   "detail. Then each face and each hand is drawn again larger and pasted back, which fixes the small "
+                   "faces and broken fingers SDXL often makes. A last 2× upscale gives the final picture.",
     "tags": ["Image", "Text to Image", "Upscale", "Face", "Hands", "SDXL"],
     "vram": 12,
 }

@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import canvas  # noqa: E402
+from app import canvas, workflow  # noqa: E402
 from app.graph import Graph, Node, Out  # noqa: E402
 
 SPECS = Path(__file__).resolve().parent / "template_specs"
@@ -42,6 +42,11 @@ MODELS: dict[str, tuple[str, str]] = {
     "4x-UltraSharp.safetensors": ("upscale_models", f"{HF}/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors"),
     "face_yolov8m.pt": ("ultralytics/bbox", f"{HF}/Bingsu/adetailer/resolve/main/face_yolov8m.pt"),
     "hand_yolov8s.pt": ("ultralytics/bbox", f"{HF}/Bingsu/adetailer/resolve/main/hand_yolov8s.pt"),
+    "birefnet.safetensors": ("background_removal", f"{HF}/Comfy-Org/BiRefNet/resolve/main/background_removal/birefnet.safetensors"),
+    "qwen_image_edit_2511_fp8mixed.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/main/split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors"),
+    "qwen_2.5_vl_7b_fp8_scaled.safetensors": ("text_encoders", f"{HF}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"),
+    "qwen_image_vae.safetensors": ("vae", f"{HF}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors"),
+    "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors": ("loras", f"{HF}/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"),
     "film_net_fp16.safetensors": ("frame_interpolation", f"{HF}/Comfy-Org/frame_interpolation/resolve/main/frame_interpolation/film_net_fp16.safetensors"),
     "umt5_xxl_fp8_e4m3fn_scaled.safetensors": ("text_encoders", f"{HF}/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
     "wan_2.1_vae.safetensors": ("vae", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors"),
@@ -118,7 +123,8 @@ def _layout(wf: dict, b: Builder, defs) -> None:
 
 
 def _finish(wf: dict, defs) -> None:
-    """Seeds random on each run; every model file named gets its download link."""
+    """Seeds random on each run, but for a pass that adds no noise (its seed is never used: 0, fixed, as ComfyUI's
+    own templates have it); every model file named gets its download link."""
     for n in wf["nodes"]:
         d = defs(n["type"]) or {}
         values = n.get("widgets_values") or []
@@ -135,6 +141,7 @@ def _finish(wf: dict, defs) -> None:
         n["size"] = [max(n["size"][0], 340), max(n["size"][1], 50 + 26 * sockets + 32 * len(shown) + 120 * tall)]  # every field counted: frames fit
         if n["type"] == "CLIPTextEncode":  # a prompt: room to read it
             n["size"] = [420, max(n["size"][1], 200)]
+    workflow.quiet_idle_seeds(wf)
 
 
 def build(name: str, defs) -> tuple[Path, dict]:
@@ -147,11 +154,11 @@ def build(name: str, defs) -> tuple[Path, dict]:
     spec = dict(mod.SPEC)
     kept = [n["inputs"]["label"] for n in b.g.nodes.values() if n["class_type"] == "ShelfArtifact"]
     wf["extra"] = {"ds": {"scale": 0.6, "offset": [60, 120]}, "shelf": {**spec, "stages": b.stages, **({"artifacts": kept} if kept else {})}}
-    group = name.split("/")[0].replace("_", " ").capitalize()
+    group = name.split("/")[0].capitalize()  # the folder; the Templates window shows "_" as a space
     return OUT / group / f"{name.split('/')[1]}.json", wf
 
 
-FAMILIES = ("SDXL", "Z-Image", "Wan 2.2", "Flux")  # the tags drawn on a card's picture
+FAMILIES = ("SDXL", "Z-Image", "Wan 2.2", "Qwen-Image", "Flux")  # the tags drawn on a card's picture
 ACCENT, INK, DIM, CARD, PILL = (255, 176, 46), (230, 234, 240), (140, 150, 165), (17, 22, 29), (34, 41, 52)
 
 
@@ -162,7 +169,7 @@ def picture(path: Path, shelf: dict) -> None:
     font = lambda n: ImageFont.load_default(size=n)  # noqa: E731
     im = Image.new("RGB", (640, 480), CARD)
     d = ImageDraw.Draw(im)
-    d.text((36, 30), path.parent.name.upper(), font=font(20), fill=ACCENT)
+    d.text((36, 30), path.parent.name.replace("_", " ").upper(), font=font(20), fill=ACCENT)
     words, lines, line = shelf["title"].split(), [], ""
     for w in words:
         if d.textlength(f"{line} {w}".strip(), font=font(38)) > 568:

@@ -1,11 +1,12 @@
 from .._parts import Wan, helper_model, save_video, write, your_words
 
 SPEC = {
-    "title": "Wan 2.2 from your words, in any language (4 steps)",
-    "purpose": "Describe a short clip in your own language; the video prompt is written for you.",
+    "title": "From your words, in any language (Wan 2.2, 4 steps)",
+    "purpose": "Describe a short clip in your own language. The video prompt is written for you.",
     "description": "Write what should happen in any language. The prompt helper writes the English prompt Wan 2.2 reads "
                    "best: the scene, then the motion in the order it happens, then the camera. Wan 2.2's 14B model then "
-                   "makes 81 frames at 832×480, 16 frames a second, in 4 steps. The written prompt shows on the canvas.",
+                   "makes 81 frames at 832×480, played at 16 frames a second, in 4 steps. The written prompt shows on "
+                   "the canvas.",
     "tags": ["Video", "Text to Video", "Prompt helper", "Wan 2.2"],
     "vram": 24,
 }
