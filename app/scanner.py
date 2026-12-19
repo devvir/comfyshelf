@@ -17,9 +17,10 @@ from pathlib import Path
 from typing import Callable
 
 from . import arrival, db, events
+from .media import MEDIA_EXT
 from .states import IMG
 
-IMAGE_EXT = (".png",)
+IMAGE_EXT = MEDIA_EXT  # the files the library holds: PNG images and videos (media.py)
 Log = Callable[[str], None]
 
 

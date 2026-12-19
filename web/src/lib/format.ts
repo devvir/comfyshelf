@@ -54,3 +54,5 @@ export const shortHash = (h: string | null | undefined) => h ? '#' + h.slice(0, 
 export const light = (file: string) => file.replace(/^\/file\//, '/preview/');
 /** A size in short form: 2.1 GB, 340 MB, 12 KB. */
 export const bytes = (n: number | null | undefined) => n == null ? '' : n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
+/** A video, by its file's name: shown playing where an image is shown still. */
+export const isVideo = (path: string | null | undefined) => !!path && /\.(mp4|webm|mov|mkv)$/i.test(path);

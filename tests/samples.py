@@ -120,3 +120,23 @@ def label(c, **kw):
     from app import events
     events.drain()  # what follows is done (files moved to a new collection) before the test goes on
     return r
+
+
+def write_mp4(path: Path, g: dict | None, frames: int = 8, size=(64, 48)) -> Path:
+    """A short video as ComfyUI's SaveVideo writes one: its prompt and workflow in the container's metadata tags."""
+    import av
+    import numpy as np
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = av.open(str(path), mode="w", options={"movflags": "use_metadata_tags"})
+    if g is not None:
+        out.metadata["prompt"] = json.dumps(g)
+        out.metadata["workflow"] = json.dumps({"nodes": []})
+    s = out.add_stream("libx264", rate=8)
+    s.codec_context.width, s.codec_context.height, s.codec_context.pix_fmt = size[0], size[1], "yuv420p"
+    for i in range(frames):
+        for p in s.encode(av.VideoFrame.from_ndarray(np.full((size[1], size[0], 3), 40 + i * 20, np.uint8), format="rgb24")):
+            out.mux(p)
+    for p in s.encode():
+        out.mux(p)
+    out.close()
+    return path

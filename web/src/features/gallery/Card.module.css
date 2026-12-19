@@ -55,3 +55,5 @@
 :global(html[data-picking]) .card .select { opacity: 0; pointer-events: none; }
 .card { cursor: pointer; }
 @media (hover: none) { .select { display: none; } }
+.video { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  padding-left: 3px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 16px; pointer-events: none; }  /* a video: its card shows a frame */

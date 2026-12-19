@@ -23,6 +23,7 @@ interface Props extends React.HTMLAttributes<HTMLDivElement> {
   onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
   bare?: boolean;  // the picture alone: no zoom controls
   tools?: React.ReactNode;  // more controls for this picture, in the bar with the zoom's (top right)
+  video?: boolean;  // src is a video: it plays, with its own controls, and is not zoomed
 }
 const DBL_MS = 250, STILL = 4;  // ms to wait for a second click; px a click may move
 const SWIPE = 60;  // px across for a swipe, and twice as far across as down (with nothing shown beside)
@@ -32,7 +33,7 @@ const FADE_MS = 160;  // the neighbour's layer fading off the image that has bec
 interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean;
   nb?: Beside }  // taken: the neighbour that came in, kept as it was then (beside moves on to the new image's neighbours)
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, children, className, ...rest }, ref) {
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, video, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const edge = useRef({ dx: 0, t: 0 });  // zoomed in: how far a finger has pulled past the image's edge, and since when
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
@@ -237,7 +238,8 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
         clearTimeout(single.current);
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
-      {show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={holder ? light : undefined}
+      {show && video ? <video key={show} src={show} controls loop autoPlay muted playsInline style={imgStyle} data-main data-nozoom onLoadedData={() => onImgLoad?.()} />
+        : show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={holder ? light : undefined}
         onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
         const b = slide.taken ? slide.nb : incoming(slide.dx);
@@ -247,11 +249,13 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
       })()}
       {children}
       {src && !bare && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
-        <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />
-        <span className={s.pct}>{pct}</span>
-        <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" keys="+" onClick={api.in} />
-        <Button tone="quiet" size="compact-xs" title="Reset (0)" onClick={api.reset}>Reset</Button>
-        {tools && <><span className={s.sep} />{tools}</>}
+        {!video && <>
+          <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />
+          <span className={s.pct}>{pct}</span>
+          <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" keys="+" onClick={api.in} />
+          <Button tone="quiet" size="compact-xs" title="Reset (0)" onClick={api.reset}>Reset</Button>
+        </>}
+        {tools && <>{!video && <span className={s.sep} />}{tools}</>}
       </div>}
     </div>
   );

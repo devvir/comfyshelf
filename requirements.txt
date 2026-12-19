@@ -3,6 +3,8 @@
 fastapi==0.115.6
 uvicorn==0.34.0
 pillow==11.1.0
+# videos: their metadata (what ComfyUI saved in them) and a frame for their thumbnail. Its wheels carry FFmpeg
+av==19.1.0
 watchfiles==1.0.4
 websockets==14.1
 # images compared in bulk (images that look alike)

@@ -5,7 +5,7 @@ import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
 import { refresh, useImage, useIsRunning, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
-import { dateTime, light } from '../../lib/format';
+import { dateTime, isVideo, light } from '../../lib/format';
 import { session, usePanelSubject, useSession } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
 import {
@@ -178,7 +178,8 @@ export function DetailPanel() {
   const shown = imageId != null ? galleryItems() : [], at = shown.findIndex(x => x.id === imageId), here = shown[at];
   const file = job ? null : here ? here.file : d ? d.file : null;
   const trashed = target.kind === 'image' && !!(here ? here.trashed : d?.trashed);  // greyed, as on its card; in colour under the pointer
-  const src = job ? frame : file && phone ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
+  const video = !job && isVideo(here?.path ?? d?.path);
+  const src = job ? frame : file && phone && !video ? light(file) : file;  // a phone: a screen-sized picture, the file itself once zoomed in
   const side = (dir: 'left' | 'right') => { const it = at < 0 ? null : peek(dir); return it?.file ? { src: light(it.file), thumb: it.thumb } : null; };  // where a swipe leads (through a stack's images too)
   // what a right click on the picture shows (More actions, too): the same menu as its card, for this image alone; a running task's own
   const menu = (x: number, y: number, more = false) => {
@@ -202,7 +203,7 @@ export function DetailPanel() {
     <aside ref={panel} className={s.panel} aria-label="Image details" data-bare={phone && bare ? true : undefined}
       style={phone ? { gridTemplateRows: bare ? '100dvh 0 0' : `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
-      <Zoomable ref={zoom} src={src} full={phone ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
+      <Zoomable ref={zoom} src={src} video={video} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         onSwipeUpDown={target.kind === 'image' ? to => walk(to === 'up' ? 'down' : 'up', false) : undefined}  // swept up: the one below, as the arrows
         beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare}
@@ -228,7 +229,7 @@ export function DetailPanel() {
       {phone ? <Resizer axis="y" label="Resize details" get={() => innerHeight * dh / 100} set={h => setUi({ dh: clamp(h / innerHeight * 100, 20, 80) })} reset={innerHeight / 2} sign={1} />
         : <Resizer label="Resize details" get={() => metaW} set={w => setUi({ mw: clamp(w, 240, width - 240) })} reset={340} sign={-1} />}
       <div className={s.meta}>{meta}</div>
-      {full && file && <FullView src={file} title={d?.path?.split('/').pop() ?? 'Image'} onClose={() => setFull(false)} />}
+      {full && file && <FullView src={file} video={video} title={d?.path?.split('/').pop() ?? 'Image'} onClose={() => setFull(false)} />}
     </aside>
   );
 }

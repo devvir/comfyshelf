@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, PngImagePlugin
+from PIL import PngImagePlugin
 
 # big workflows can exceed Pillow's default 1 MB text-chunk limit
 PngImagePlugin.MAX_TEXT_CHUNK = 64 * 1024 * 1024
@@ -34,10 +34,9 @@ class ParseError(Exception):
 
 
 def read_png(path: str | Path) -> tuple[dict | None, str | None, int, int]:
-    """Return (api_graph or None, raw workflow json or None, width, height)."""
-    with Image.open(path) as im:
-        info = dict(im.info)
-        w, h = im.size
+    """Return (api_graph or None, raw workflow json or None, width, height), of a PNG or a video (media.py)."""
+    from .media import info as carried
+    info, w, h = carried(path)
     graph = None
     raw = info.get("prompt")
     if raw:

@@ -1,0 +1,51 @@
+"""The files the library holds: PNG images and videos. What a file carries (ComfyUI's prompt and workflow, and
+ComfyShelf's own values) is read the same way from both: a PNG's text chunks, a video's metadata tags (ComfyUI's
+SaveVideo writes each as a JSON string, as SaveImage does in a PNG). A video's picture, for its thumbnail, is a
+frame from its start."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PIL import Image
+
+IMAGE_EXT = (".png",)
+VIDEO_EXT = (".mp4", ".webm", ".mov", ".mkv")
+MEDIA_EXT = IMAGE_EXT + VIDEO_EXT
+FRAME_AT = 0.1  # the thumbnail's frame: this far into the video (its very first frame is often black or still forming)
+
+
+def is_video(path: str | Path) -> bool:
+    return Path(path).suffix.lower() in VIDEO_EXT
+
+
+def info(path: str | Path) -> tuple[dict[str, str], int, int]:
+    """(what the file carries, by name: prompt, workflow, comfyshelf...; its width; its height)."""
+    if not is_video(path):
+        with Image.open(path) as im:
+            return {k: v for k, v in im.info.items() if isinstance(v, str)}, *im.size
+    import av
+    with av.open(str(path)) as c:
+        tags = {k.lower(): v for k, v in c.metadata.items()}
+        v = c.streams.video[0] if c.streams.video else None
+        w, h = (v.codec_context.width, v.codec_context.height) if v else (0, 0)
+    if "prompt" not in tags and tags.get("comment", "").lstrip().startswith("{"):  # one tag holding them all
+        import json
+        try:
+            tags.update({k: v if isinstance(v, str) else json.dumps(v) for k, v in json.loads(tags["comment"]).items()})
+        except ValueError:
+            pass
+    return tags, w, h
+
+
+def picture(path: str | Path) -> Image.Image:
+    """The file as a picture: an image itself, a video's frame from near its start."""
+    if not is_video(path):
+        return Image.open(path)
+    import av
+    with av.open(str(path)) as c:
+        s = c.streams.video[0]
+        if s.duration and s.time_base:
+            c.seek(int(s.duration * FRAME_AT), stream=s, any_frame=False)
+        for f in c.decode(s):
+            return f.to_image()
+    raise OSError(f"{path} has no frame")

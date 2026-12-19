@@ -15,9 +15,8 @@ import threading
 import time
 from pathlib import Path
 
-from PIL import Image
 
-from . import db
+from . import db, media
 from .states import IMG
 
 log = logging.getLogger(__name__)
@@ -36,7 +35,7 @@ def make(thumb_dir: Path, image: Path, sha: str, size: int = SIZE) -> Path:
         t.parent.mkdir(parents=True, exist_ok=True)
         tmp = t.with_name(f".{t.name}.{os.getpid()}.{threading.get_ident()}.tmp")  # never a half-written file under the real name: it is cached for a year
         try:
-            with Image.open(image) as im:
+            with media.picture(image) as im:  # a video: a frame near its start
                 im.draft("RGB", (size * 2, size * 2))  # JPEGs decode small; PNGs are read whole
                 im.thumbnail((size, size))
                 im.convert("RGB").save(tmp, "WEBP", quality=82 if size == SIZE else 88)

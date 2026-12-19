@@ -10,7 +10,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from . import comfymeta, db, events, made, placeholders, workflow
+from . import comfymeta, db, events, made, media, placeholders, workflow
 from .attributes import creation
 from .states import IMG
 
@@ -47,10 +47,8 @@ def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | N
 
 def _made(path):
     """(the workflow a file says makes it in one go, the size it began at) (made.py), when it carries one."""
-    from PIL import Image
     try:
-        with Image.open(path) as im:
-            return made.read_text(im.info.get("comfyshelf"))
+        return made.read_text(media.info(path)[0].get("comfyshelf"))
     except (OSError, ValueError, TypeError):
         return None
 
@@ -58,12 +56,10 @@ def _made(path):
 def sent_with(path) -> dict | None:
     """The collection and tags an image file was made to have: those of the canvas's output node that saved it
     (the job is handed to the engine with them: creation.in_file; the file's name says which node). None when it carries none."""
-    from PIL import Image
     name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
     m = re.match(r"cs-(.+?)(?:~[0-9a-f]{8})?_\d+_\.", name)  # cs-<node>~<job>_<counter>_ (jobqueue.in_space); files from before have no job
     try:
-        with Image.open(path) as im:
-            got = json.loads(im.info.get("comfyshelf") or "null")
+        got = json.loads(media.info(path)[0].get("comfyshelf") or "null")
     except (OSError, ValueError, TypeError):
         return None
     by_node = (got or {}).get("labels") if isinstance(got, dict) else None
