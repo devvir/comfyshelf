@@ -4931,11 +4931,38 @@
       ],
       "title": "Options"
      },
+     "prompt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt"
+     },
+     "role": {
+      "anyOf": [
+       {
+        "enum": [
+         "positive",
+         "negative"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role"
+     },
      "type": {
       "enum": [
        "select",
        "int",
-       "float"
+       "float",
+       "text"
       ],
       "title": "Type",
       "type": "string"
@@ -5045,6 +5072,14 @@
      },
      "prompt": {
       "$ref": "#/components/schemas/GenPrompt"
+     },
+     "prompt_names": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Prompt Names",
+      "type": "array"
      },
      "resizable": {
       "title": "Resizable",
@@ -5545,6 +5580,14 @@
        }
       ],
       "title": "Prompt Hash"
+     },
+     "prompts": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/NamedPrompt"
+      },
+      "title": "Prompts",
+      "type": "array"
      },
      "row": {
       "anyOf": [
@@ -7968,6 +8011,43 @@
      "name"
     ],
     "title": "NameIn",
+    "type": "object"
+   },
+   "NamedPrompt": {
+    "additionalProperties": false,
+    "description": "One of a workflow's prompts: its name (its node's title, or its sampler's), and its words.",
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "negative": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Negative"
+     },
+     "positive": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Positive"
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "title": "NamedPrompt",
     "type": "object"
    },
    "NavPrompt": {

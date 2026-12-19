@@ -10,10 +10,12 @@ from .tasks import ComfyConn
 class GenSetting(Out):
     key: str
     label: str
-    type: Literal["select", "int", "float"]
+    type: Literal["select", "int", "float", "text"]
     value: Any
     options: list[str] | None = None
     of_pass: int | None = None  # a pass of a split schedule (1, 2...): the setting is that pass's alone
+    prompt: str | None = None  # text: the words of one of the workflow's other prompts, by its name
+    role: Literal["positive", "negative"] | None = None
 
 
 class GenLora(Out):
@@ -82,6 +84,7 @@ class GenTemplate(Out):
     resizable: bool
     settings: list[GenSetting]
     passes: int = 1  # a schedule split in passes (Wan 2.2's high and low noise): how many
+    prompt_names: list[str] = []  # more than one prompt: their names, the main one's first (the others' words: settings of type text)
     loras: list[GenLora]
     lora_names: list[str]  # every LoRA the engine has
     lora_suggested: list[GenLoraSuggested]  # the family's own speed and quality LoRAs

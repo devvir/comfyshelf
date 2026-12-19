@@ -512,3 +512,21 @@ def test_a_split_schedule_offers_its_passes_settings(env):
     p = generate.plan(db.connect(), row, {"seed_mode": "list", "seed_spec": "5", "settings": {"cfg@2": 3.5, "switch": 3}}, client)
     sent = p["send"][0]["graph"]
     assert (sent["6"]["inputs"]["cfg"], sent["5"]["inputs"]["cfg"], sent["5"]["inputs"]["end_at_step"], sent["6"]["inputs"]["start_at_step"]) == (3.5, 1, 3, 3)
+
+
+def test_a_workflow_with_two_prompts_offers_the_other_one_by_name(env):
+    """The main prompt has its own fields; the second pass's words are settings of type text, by prompt, and a change
+    to them goes to that node alone."""
+    import json as _json
+    from tests.test_two_pass import two_prompts
+    root, fc, client = env
+    g = two_prompts()
+    g["1"]["inputs"]["ckpt_name"] = "juggernautXL_ragnarok.safetensors"
+    row = {"id": None, "prompt_id": None, "graph_json": _json.dumps(g)}
+    info = generate.template_info(db.connect(), row, client)
+    texts = [(s["key"], s["prompt"], s["role"], s["value"]) for s in info["settings"] if s["type"] == "text"]
+    assert info["prompt_names"] == ["First pass", "Second pass"]
+    assert texts == [("text:12.text", "Second pass", "positive", "waves, golden hour"), ("text:13.text", "Second pass", "negative", "dull")]
+    p = generate.plan(db.connect(), row, {"seed_mode": "list", "seed_spec": "5", "settings": {"text:12.text": "a storm"}}, client)
+    sent = p["send"][0]["graph"]
+    assert (sent["12"]["inputs"]["text"], sent["2"]["inputs"]["text"]) == ("a storm", "waves on a beach")

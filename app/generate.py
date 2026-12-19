@@ -24,7 +24,7 @@ from concurrent.futures import Future
 from . import comfy, comfymeta, db, families, jobqueue, jobvalues, workflow, users
 from . import graph as graph_mod
 from . import shelf as shelf_mod
-from .anatomy import Anatomy
+from .anatomy import Anatomy, text_key
 from .attributes import creation
 from .shelf import Shelf
 from .states import IMG, JOB, sql_in
@@ -98,13 +98,22 @@ PASS_SETTINGS = [("steps", "Steps", "int", None), ("switch", "Second pass from s
 
 
 def _settings(a: Anatomy) -> list[dict]:
-    """The settings a task may change: each one the workflow has; in a split schedule, the whole's, then each pass's."""
+    """The settings a task may change: each one the workflow has; in a split schedule, the whole's, then each pass's;
+    then the words of each prompt but the main one (a second pass's, a video's later parts), by prompt."""
     if len(a.passes) < 2:
-        return [{"key": k, "label": lbl, "type": t, "value": a.value(k)} for k, lbl, t in SETTINGS if k in a.free]
-    out = [{"key": k, "label": lbl, "type": t, "value": a.value(k)} for k, lbl, t, _ in PASS_SETTINGS if k in a.free]
-    for i in range(1, len(a.passes) + 1):
-        out += [{"key": f"{k}@{i}", "label": lbl, "type": t, "value": a.value(f"{k}@{i}"), "of_pass": i}
-                for k, lbl, t in SETTINGS if f"{k}@{i}" in a.free]
+        out = [{"key": k, "label": lbl, "type": t, "value": a.value(k)} for k, lbl, t in SETTINGS if k in a.free]
+    else:
+        out = [{"key": k, "label": lbl, "type": t, "value": a.value(k)} for k, lbl, t, _ in PASS_SETTINGS if k in a.free]
+        for i in range(1, len(a.passes) + 1):
+            out += [{"key": f"{k}@{i}", "label": lbl, "type": t, "value": a.value(f"{k}@{i}"), "of_pass": i}
+                    for k, lbl, t in SETTINGS if f"{k}@{i}" in a.free]
+    for ps in a.prompts[1:]:
+        for role, name in (("positive", "Prompt"), ("negative", "Negative")):
+            for part, sl in (ps[role] or {}).items():
+                k = text_key(sl, part)
+                if k in a.free and all(x["key"] != k for x in out):  # one place, one field (shared by two prompts: the first's)
+                    out.append({"key": k, "label": f"{name} {part.upper()}" if part in ("g", "l") else name, "type": "text",
+                                "value": str(a.value(k) or ""), "prompt": ps["label"], "role": role})
     return out
 
 
@@ -309,6 +318,7 @@ def _fields(s: Source, ch: dict) -> dict:
                    "negative": neg_typed.get("text", neg_typed.get("g")) if neg_typed else (sm["negative"] or ""), "hash": sm["prompt_hash"]},
         "size": list(size), "resizable": a.size is not None,
         "settings": _settings(a), "passes": max(1, len(a.passes)),
+        "prompt_names": [ps["label"] for ps in a.prompts] if len(a.prompts) > 1 else [],  # the main prompt's first
         "loras": _loras(a),
         "seed": sm["seed"], "seedable": "seed" in a.slots,
     }
@@ -435,7 +445,8 @@ def _prepare(c, row, req: dict, client: comfy.Client | None, o: Offer) -> dict:
                        + ", ".join(_plain(m["file"]) for m in ch["missing"]) + ". The Workflows tool has the download links.")
     graph, a = ch["graph"], ch["anatomy"]
     edits: dict = {}
-    sets = {k: v for k, v in (req.get("settings") or {}).items() if k in a.free and v not in (None, "") and v != a.value(k)}
+    sets = {k: v for k, v in (req.get("settings") or {}).items()  # a prompt's words may be emptied; a number may not
+            if k in a.free and v is not None and (v != "" or k.startswith("text:")) and v != a.value(k)}
     if sets:
         edits["settings"] = sets
     if req.get("model") and a.loader and req["model"] != a.model_file:

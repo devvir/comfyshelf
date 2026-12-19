@@ -119,3 +119,26 @@ def test_a_switch_outside_the_steps_is_refused():
     for s in ({"switch": 0}, {"switch": 4}, {"steps": 2}):
         with pytest.raises(ValueError, match="second pass"):
             workflow.build(two_pass(), settings=s)
+
+
+def two_prompts():
+    """Two passes, each with its own prompt (Basics > Two passes)."""
+    g = two_pass()
+    g["6"]["inputs"]["add_noise"] = "enable"
+    g["12"] = {"class_type": "CLIPTextEncode", "_meta": {"title": "Second pass prompt"}, "inputs": {"clip": ["1", 1], "text": "waves, golden hour"}}
+    g["13"] = {"class_type": "CLIPTextEncode", "_meta": {"title": "Second pass negative prompt"}, "inputs": {"clip": ["1", 1], "text": "dull"}}
+    g["2"]["_meta"] = {"title": "First pass prompt"}
+    g["6"]["inputs"]["positive"], g["6"]["inputs"]["negative"] = ["12", 0], ["13", 0]
+    return g
+
+
+def test_every_prompt_is_found_by_name_and_the_others_are_settings_a_task_may_change():
+    from app.comfymeta import parse_graph
+    a = Anatomy(two_prompts())
+    assert [p["label"] for p in a.prompts] == ["First pass", "Second pass"]
+    assert {"text:12.text", "text:13.text"} <= a.free and "text:2.text" not in a.free  # the main prompt has its own fields
+    assert [(p["label"], p["positive"], p["negative"]) for p in parse_graph(two_prompts())["prompts"]] == \
+        [("First pass", "waves on a beach", "blurry"), ("Second pass", "waves, golden hour", "dull")]
+    out = workflow.build(two_prompts(), settings={"text:12.text": "storm clouds", "text:13.text": ""})
+    assert (out["12"]["inputs"]["text"], out["13"]["inputs"]["text"], out["2"]["inputs"]["text"]) == ("storm clouds", "", "waves on a beach")
+    assert parse_graph(two_pass())["prompts"] == []  # one prompt: nothing more to show

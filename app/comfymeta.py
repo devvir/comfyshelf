@@ -195,6 +195,16 @@ def strip_ext(name: str | None) -> str | None:
     return re.sub(r"\.(safetensors|ckpt|pt|pth|bin|gguf|sft)$", "", base, flags=re.I)
 
 
+def _words(t: dict | None) -> str | None:
+    """A prompt's words as one text: SDXL's G and L when they differ, each named."""
+    if t is None:
+        return None
+    if t.get("text") is not None:
+        return t["text"]
+    gg, ll = t.get("g", ""), t.get("l", "")
+    return gg if (not ll or normalize_text(gg) == normalize_text(ll)) else f"g: {gg}\nl: {ll}"
+
+
 def parse_graph(graph: dict) -> dict:
     """Flatten an API-format graph into the fields we index (any sampler layout, see anatomy)."""
     from .anatomy import Anatomy
@@ -235,4 +245,7 @@ def parse_graph(graph: dict) -> dict:
         "prompt_hash": prompt_hash(pos, neg),
         "warnings": a.warnings,
         "passes": a.pass_info() if len(a.passes) > 1 else [],  # a schedule split in passes: each one's settings
+        "prompts": [{"label": ps["label"], "positive": _words(g.text_for(ps["positive_link"], "positive")),
+                     "negative": _words(g.text_for(ps["negative_link"], "negative"))}
+                    for ps in a.prompts] if len(a.prompts) > 1 else [],  # more than one prompt: each, by name
     }

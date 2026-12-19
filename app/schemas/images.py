@@ -88,6 +88,13 @@ class Inspection(Out):
     at: float | None
 
 
+class NamedPrompt(Out):
+    """One of a workflow's prompts: its name (its node's title, or its sampler's), and its words."""
+    label: str
+    positive: str | None = None
+    negative: str | None = None
+
+
 class SamplingPass(Out):
     """One pass of a split schedule: its model, the steps it runs, how it samples, and whether it adds noise."""
     model: str | None = None
@@ -118,6 +125,7 @@ class ImageDetail(Card):
     guidance: float | None = None
     shift: float | None = None
     passes: list[SamplingPass] = []  # a schedule split in passes (Wan 2.2's high and low noise): each one
+    prompts: list[NamedPrompt] = []  # more than one prompt (two passes, a video's parts, a face fix's own): each one, the main first
     target: str | None = None
     inspections: list[Inspection] = []
     artifacts: int = 0        # how many artifacts its job kept (artifacts.py): /api/images/{id}/artifacts lists them

@@ -20,6 +20,11 @@ SAMPLERS = ("KSampler", "KSamplerAdvanced", "SamplerCustomAdvanced", "SamplerCus
 DETAILERS = ("FaceDetailer",)  # Impact Pack: samples like a KSampler (an enhanced image's only sampler)
 LITERAL_KEYS = ("value", "seed", "noise_seed", "int", "float", "number", "values.a") + STRING_KEYS
 TEXT_KEYS = ("text", "prompt", "user_prompt")  # where an encoder takes the words
+
+
+def text_key(sl: Slot, part: str = "text") -> str:
+    """A prompt's words as a setting a new task may change: text:<node>.<input> (each of SDXL's G and L its own)."""
+    return f"text:{sl.node}.{sl.key}"
 MODEL_KEYS = ("ckpt_name", "unet_name")
 
 
@@ -87,6 +92,13 @@ class Anatomy:
         self.size = self._size()
         self.family = self._family()
         self.text = {"positive": self._text(self.positive_link, "positive"), "negative": self._text(self.negative_link, "negative")}
+        self.prompts = self._prompt_sets()
+        for ps in self.prompts[1:]:  # the other prompts' words: changed by a new task as settings are
+            for role in ("positive", "negative"):
+                for part, sl in (ps[role] or {}).items():
+                    if not any(sl == m for m in (self.text["positive"] or {}).values()) and not any(sl == m for m in (self.text["negative"] or {}).values()):
+                        self.slots[text_key(sl, part)] = sl
+                        self.free.add(text_key(sl, part))
 
     # ---------- finding slots
     def _id(self, link) -> str:
@@ -154,6 +166,40 @@ class Anatomy:
             if not _is_link(inp.get("sigmas")):
                 return
             link = inp["sigmas"]
+
+    def _prompt_sets(self) -> list[dict]:
+        """Every prompt the workflow samples with: a pair of positive and negative for each node that takes both (a
+        sampler, a face fixer, a video's conditioning), the main sampler's first. Pairs that lead to the same words
+        are one. Each: its label, the positive's and negative's places (as self.text) and links."""
+        def key(t):
+            return None if t is None else tuple(sorted((p, s.node, s.key) for p, s in t.items()))
+        out, seen = [], set()
+        main = {"node": self.sampler, "positive_link": self.positive_link, "negative_link": self.negative_link, **self.text}
+        others = []
+        for nid in sorted(self.nodes, key=lambda x: (len(x), x)):
+            inp = self.nodes[nid].get("inputs", {})
+            if nid != self.sampler and _is_link(inp.get("positive")) and _is_link(inp.get("negative")):
+                others.append({"node": nid, "positive_link": inp["positive"], "negative_link": inp["negative"],
+                               "positive": self._text(inp["positive"], "positive"), "negative": self._text(inp["negative"], "negative")})
+        for ps in [main] + others:
+            k = (key(ps["positive"]), key(ps["negative"]))
+            if not ps["positive"] or k in seen:
+                continue  # words that can't be read (made by another node), or the same as a pair before
+            seen.add(k)
+            out.append(ps | {"label": self._prompt_label(ps, len(out) + 1)})
+        return out
+
+    def _prompt_label(self, ps: dict, i: int) -> str:
+        """A prompt's name: its node's title (less a trailing "prompt"), else its sampler's own title, else Main for
+        the first and Prompt 2, 3... for the others. A title that only says the node's kind is no name."""
+        def title(nid):
+            n = self.nodes.get(nid, {})
+            t = ((n.get("_meta") or {}).get("title") or "").strip()
+            plain = lambda x: re.sub(r"[^a-z0-9]", "", x.lower())  # noqa: E731
+            return "" if not t or plain(t) == plain(n.get("class_type", "")) or plain(t).startswith("cliptextencode") else t
+        first = next(iter(ps["positive"].values()), None)
+        t = re.sub(r"\s*prompt$", "", title(first.node) if first else "", flags=re.I).strip()
+        return t or title(ps["node"]) or ("Main" if i == 1 else f"Prompt {i}")
 
     def _passes(self, nid: str) -> list[str]:
         """The KSamplerAdvanced nodes of a schedule split in passes, in order (each one's latent the one before's):

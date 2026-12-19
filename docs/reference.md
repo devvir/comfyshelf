@@ -448,6 +448,10 @@ image, and every field can be changed:
 | Seeds | The same seed, a number of random seeds, or a range such as `1-100, 250` |
 | Collection, tags, other attributes | The source image's values, unless changed here |
 
+**Workflows with more than one prompt.** Some workflows have a prompt for each pass, for each part of a video, or
+for a face fix. New task shows the main prompt first. The arrows above it go to the others, each named after its
+node. A change to one prompt applies to that prompt only. The side panel shows them the same way.
+
 **Workflows with two passes.** Some workflows sample in two passes, each with its own model, such as Wan 2.2's high
 noise and low noise models. For these, Settings shows the total steps and the step where the second pass starts.
 Below them, **Passes** shows the settings of both passes together, or of one pass alone. With **Both**, a field shows

@@ -4,7 +4,7 @@
 // Several images (a batch) work as if each were opened alone and given the same changes: a field shows what they
 // have in common, or "Varies"; only what you change goes to all, the rest stays each one's own. A prompt field that
 // varies takes text before or after each one's own (Prepend, Append). Jobs several images would make count once.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { RewriteWindow } from '../prompting/RewriteWindow';
 import { Group, Stack, Text } from '../../ui';
 import { useQuery } from '@tanstack/react-query';
@@ -24,6 +24,7 @@ import { useGalleryPage } from '../gallery/useGallery';
 import { shortName } from '../../lib/format';
 import { carry, filled, formFrom, lorasOut, promptChanged, sameLoras, type Form } from './form';
 import { OpenWorkflow, PassSettings, PlanLine, SettingField, ThumbOrPreview } from './parts';
+import { PromptPager } from '../detail/prompt';
 import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
 
@@ -57,6 +58,7 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
 
   const [form, setForm] = useState<Form | null>(null);
   const [rewrite, setRewrite] = useState<'positive' | 'g' | null>(null);  // the prompt helper, open on this field
+  const [promptPage, setPromptAt] = useState(0);  // which of the workflow's prompts is shown (0: the main one)
   const [formOf, setFormOf] = useState<GenTemplate | null>(null);  // the template the form was last made to fit
   const base = useRef<Form | null>(null), baseT = useRef<GenTemplate | null>(null), family = useRef('');
   const touched = useRef(new Set<string>()), seedPicked = useRef(false);
@@ -246,6 +248,17 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         </>}
     </>;
   };
+  // a workflow with more than one prompt (two passes, a video's parts): one at a time; the others' words are settings
+  // of type text, by prompt, so a batch shares or varies them as any setting
+  const names = tt.prompt_names ?? [], promptAt = Math.min(promptPage, Math.max(0, names.length - 1));
+  const numbers = tt.settings.filter(x => x.type !== 'text');  // the Settings section's: the prompts' words are shown with the prompt
+  const shownSetting = (k: string) => !batch || touched.current.has('set:' + k) ? form.settings[k] : common?.settings[k] ?? null;
+  const otherPrompt = (name: string) => tt.settings.filter(x => x.type === 'text' && x.prompt === name).map(x => {
+    const v = shownSetting(x.key);
+    return <Fragment key={x.key}><SectionTitle as="h4">{x.label}</SectionTitle>
+      <TextArea minRows={x.role === 'negative' ? 2 : 4} maxRows={x.role === 'negative' ? 6 : 10} value={v ?? ''} placeholder={v == null ? 'Varies' : undefined}
+        aria-label={`${name}: ${x.label}`} onChange={t => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: t } })); }} /></Fragment>;
+  });
   const aside = <Stack gap={6}>
     <Group align="flex-start" gap="sm" wrap="nowrap" display={blank ? 'none' : undefined}>
       <ThumbOrPreview src={tt.thumb} />
@@ -254,7 +267,8 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
         <ScopePicker value={scope} onChange={setScope} options={options} />
       </Stack>
     </Group>
-    {batch ? (p.editable ? <>
+    {names.length > 1 && <PromptPager at={promptAt} names={names} onChange={setPromptAt} />}
+    {promptAt > 0 ? otherPrompt(names[promptAt]) : batch ? (p.editable ? <>
         {p.kind === 'gl' ? <>{batchPrompt('g', 'Prompt G', [3, 8])}{batchPrompt('l', 'Prompt L', [2, 6])}</> : batchPrompt('positive', 'Prompt', [4, 10])}
         {p.negative_used ? batchPrompt('negative', 'Negative', [2, 6]) : <SectionTitle as="h4" aside={`Not used by ${tt.family_label}`}>Negative</SectionTitle>}
       </> : <Text size="sm" c="dimmed" mt="sm">Each {jobs ? 'job' : 'image'} keeps its own prompt. The prompt of this workflow cannot be changed.</Text>) : !p.editable
@@ -323,10 +337,10 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
               <NumberField kind="size" w={110} value={shownSize?.[1] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Height" onChange={v => put(1, v)} /></Group></FormRow>;
           })()}
           {(tt.passes ?? 1) > 1
-            ? <PassSettings settings={tt.settings} passes={tt.passes!}
+            ? <PassSettings settings={numbers} passes={tt.passes!}
                 shown={k => !batch || touched.current.has('set:' + k) ? form.settings[k] : common?.settings[k] ?? null}
                 onChange={(keys, v) => { keys.forEach(k => touch('set:' + k)); setF(f => ({ ...f, settings: { ...f.settings, ...Object.fromEntries(keys.map(k => [k, v])) } })); }} />
-            : tt.settings.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)} all={common?.settings[x.key]}
+            : numbers.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)} all={common?.settings[x.key]}
                 onChange={v => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: v } })); }} />)}
           <FormRow full>{tt.seedable
             ? <SeedsPicker value={form.seeds} each={batch} same={batch ? `This same seed (${common?.seed ?? 'various'})` : blank ? '' : `This same seed (${tt.seed})`}

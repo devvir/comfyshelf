@@ -2199,3 +2199,34 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/full.png' });
   await ctx.close();
 });
+
+test('a workflow with more than one prompt: one at a time, by name, in the side panel and in New task', async ({ page }) => {
+  await page.route(/\/api\/images\/\d+(\?|$)/, async r => {  // the image's workflow has two passes, each with its prompt
+    const res = await r.fetch(), body = await res.json();
+    await r.fulfill({ response: res, json: { ...body, prompts: [{ label: 'First pass', positive: body.positive, negative: body.negative },
+      { label: 'Second pass', positive: 'golden hour, film grain', negative: 'dull' }] } });
+  });
+  await page.route(/\/api\/gen\/template\?/, async r => {
+    const res = await r.fetch(), body = await res.json();
+    await r.fulfill({ response: res, json: { ...body, prompt_names: ['First pass', 'Second pass'], settings: [...body.settings,
+      { key: 'text:12.text', label: 'Prompt', type: 'text', value: 'golden hour, film grain', prompt: 'Second pass', role: 'positive' },
+      { key: 'text:13.text', label: 'Negative', type: 'text', value: 'dull', prompt: 'Second pass', role: 'negative' }] } });
+  });
+  await page.goto('/#tab=gallery');
+  await cards(page).first().click();
+  const panel = page.getByRole('complementary', { name: 'Image details' });
+  await expect(panel.getByText('1 of 2 ·')).toBeVisible();
+  await expect(panel.getByText('First pass')).toBeVisible();
+  await panel.getByRole('button', { name: 'Next prompt' }).click();
+  await expect(panel.getByText('golden hour, film grain')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Next prompt' })).toBeDisabled();  // the last: no wrap
+  await panel.getByRole('button', { name: 'New task...' }).click();
+  const win = page.getByRole('dialog');
+  await expect(win.getByText('1 of 2 ·')).toBeVisible();
+  await expect(win.getByLabel('Second pass: Prompt')).toHaveCount(0);  // the main prompt first; the others one click away
+  await win.getByRole('button', { name: 'Next prompt' }).click();
+  await expect(win.getByLabel('Second pass: Prompt')).toHaveValue('golden hour, film grain');
+  await win.getByLabel('Second pass: Negative').fill('');
+  await expect(win.getByLabel('Second pass: Negative')).toHaveValue('');
+  await expect(win.getByText('golden hour, film grain')).toHaveCount(0);  // its words are not listed again among the settings
+});

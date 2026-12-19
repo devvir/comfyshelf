@@ -1,5 +1,6 @@
 // A prompt in the side panel: its hash (a click focuses it in the gallery), its two texts, and the filters by it.
-import { Group, Text } from '../../ui';
+import { useEffect, useState } from 'react';
+import { Group, Pager, Text } from '../../ui';
 import type { ImageDetail } from '../../api/types';
 import { shortHash } from '../../lib/format';
 import { focusOn, ui } from '../../store/ui';
@@ -13,6 +14,11 @@ export const Prompts = ({ positive, negative }: { positive: string; negative: st
   <Text size="xs" c="dimmed" mt={8} mb={4}>Positive</Text><TextBlock maxHeight="50vh">{positive}</TextBlock>
   <Text size="xs" c="dimmed" mt={8} mb={4}>Negative</Text><TextBlock maxHeight="50vh">{negative}</TextBlock>
 </>;
+
+/** One of a workflow's prompts at a time: "‹ 2 of 3 · Second pass ›" (the side panel, New task). */
+export const PromptPager = ({ at, names, onChange }: { at: number; names: string[]; onChange: (i: number) => void }) =>
+  <Group mt={8} wrap="nowrap"><Pager size={26} what="prompt" canPrev={at > 0} canNext={at < names.length - 1} onPrev={() => onChange(at - 1)} onNext={() => onChange(at + 1)}
+    label={<Text size="sm" truncate><Text span size="xs" c="dimmed">{at + 1} of {names.length} · </Text>{names[at]}</Text>} /></Group>;
 
 /** The prompt's hash (focus it in the gallery), copy, and its alias (unless an alias field follows: alias undefined). */
 export function HashRow({ hash, alias }: { hash: string; alias?: string | null }) {
@@ -28,11 +34,17 @@ export function HashRow({ hash, alias }: { hash: string; alias?: string | null }
   </Group>;
 }
 
-/** An image's prompt: what the Prompt group shows. */
+/** An image's prompt: what the Prompt group shows. A workflow with more than one prompt (two passes, a video's
+ *  parts, a face fix's own) shows one at a time, by name, the main one first. */
 export function PromptOf({ d }: { d: ImageDetail }) {
+  const [at, setAt] = useState(0);
+  const many = d.prompts ?? [], i = Math.min(at, Math.max(0, many.length - 1)), other = i > 0 ? many[i] : null;
+  useEffect(() => setAt(0), [d.id]);  // another image: its main prompt
   return <>
     {d.prompt_hash && <KeyValues rows={[['hash', <HashRow key="h" hash={d.prompt_hash} />]]} />}
-    <Prompts positive={d.positive || d.parse_error || '—'} negative={d.negative || '—'} />
+    {many.length > 1 && <PromptPager at={i} names={many.map(p => p.label)} onChange={setAt} />}
+    {other ? <Prompts positive={other.positive || '—'} negative={other.negative || '—'} />
+      : <Prompts positive={d.positive || d.parse_error || '—'} negative={d.negative || '—'} />}
     {d.prompt_hash && <Group gap={6} mt="sm">
       <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: [d.prompt_hash!] })}>Filter by this prompt</Button>
       {d.prompt_alias && <Button size="compact-sm" onClick={() => setFilters({ ...ui().f, prompt: ['alias:' + d.prompt_alias] })}>Filter by “{d.prompt_alias}”</Button>}

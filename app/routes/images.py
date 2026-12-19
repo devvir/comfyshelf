@@ -218,7 +218,8 @@ def image_detail(iid: int):
     if r["has_meta"]:  # settings some families have and the index doesn't keep
         try:
             m = comfymeta.parse_graph(json.loads(r["graph_json"]))
-            d.update(guidance=m["guidance"], shift=m["shift"], passes=[p | {"model": comfymeta.strip_ext(p["model"]) if p["model"] else None} for p in m["passes"]])
+            d.update(guidance=m["guidance"], shift=m["shift"], passes=[p | {"model": comfymeta.strip_ext(p["model"]) if p["model"] else None} for p in m["passes"]],
+                     prompts=m["prompts"])
         except Exception:
             pass
     from ..inspection import store as inspections

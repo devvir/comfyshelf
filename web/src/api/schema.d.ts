@@ -4796,11 +4796,15 @@ export interface components {
             of_pass?: number | null;
             /** Options */
             options?: string[] | null;
+            /** Prompt */
+            prompt?: string | null;
+            /** Role */
+            role?: ("positive" | "negative") | null;
             /**
              * Type
              * @enum {string}
              */
-            type: "select" | "int" | "float";
+            type: "select" | "int" | "float" | "text";
             /** Value */
             value: unknown;
         };
@@ -4842,6 +4846,11 @@ export interface components {
             /** Problem */
             problem: string | null;
             prompt: components["schemas"]["GenPrompt"];
+            /**
+             * Prompt Names
+             * @default []
+             */
+            prompt_names?: string[];
             /** Resizable */
             resizable: boolean;
             /** Seed */
@@ -4982,6 +4991,11 @@ export interface components {
             prompt_group?: components["schemas"]["PromptGroup"] | null;
             /** Prompt Hash */
             prompt_hash: string | null;
+            /**
+             * Prompts
+             * @default []
+             */
+            prompts?: components["schemas"]["NamedPrompt"][];
             /** Row */
             row?: number | null;
             /** Row Id */
@@ -5687,6 +5701,18 @@ export interface components {
         NameIn: {
             /** Name */
             name: string;
+        };
+        /**
+         * NamedPrompt
+         * @description One of a workflow's prompts: its name (its node's title, or its sampler's), and its words.
+         */
+        NamedPrompt: {
+            /** Label */
+            label: string;
+            /** Negative */
+            negative?: string | null;
+            /** Positive */
+            positive?: string | null;
         };
         /** NavPrompt */
         NavPrompt: {
