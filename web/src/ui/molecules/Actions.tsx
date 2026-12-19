@@ -76,7 +76,7 @@ export function MissingNotice({ items, blocking, action, all, note }: {
     <List size="sm" spacing={6}>{items.map(m => <List.Item key={m.name}>
       <Group gap={8} wrap="nowrap" justify="space-between">
         <span><Link href={m.url}>{m.name}</Link> → {m.where}{m.optional ? ` (${m.optional})` : ''}</span>
-        {action?.(m)}
+        {action && <div style={{ flexShrink: 0 }}>{action(m)}</div>}{/* the name wraps; its button keeps its size */}
       </Group>
     </List.Item>)}</List>
     {all && <Group mt={8}>{all}</Group>}

@@ -259,6 +259,13 @@
       "title": "Menu",
       "type": "string"
      },
+     "missing": {
+      "items": {
+       "$ref": "#/components/schemas/Missing"
+      },
+      "title": "Missing",
+      "type": "array"
+     },
      "settings": {
       "items": {
        "$ref": "#/components/schemas/ApplySetting"
@@ -274,7 +281,8 @@
     "required": [
      "title",
      "menu",
-     "settings"
+     "settings",
+     "missing"
     ],
     "title": "ApplySettings",
     "type": "object"

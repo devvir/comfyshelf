@@ -125,6 +125,30 @@ def _randomized(sub: dict, name: str, defs) -> bool:
                for w, v in zip(layout, node.get("widgets_values") or []))
 
 
+def _missing(wf: dict, defs) -> list[dict]:
+    """The model files the job would use that the engine does not have, with where to get them (the nodes'
+    properties.models, as ComfyUI's templates carry them). An unknown node's files cannot be checked."""
+    links = {m["name"]: m for n in [*wf["nodes"], *(m for s in (wf.get("definitions") or {}).get("subgraphs") or [] for m in s["nodes"])]
+             for m in (n.get("properties") or {}).get("models") or [] if m.get("name")}
+    try:
+        job = canvas.to_api(wf, defs)
+    except canvas.CanvasError:
+        return []
+    out, seen = [], set()
+    for n in job.values():
+        specs = dict(canvas.input_specs(defs(n["class_type"]) or {}))
+        for key, v in n["inputs"].items():
+            spec = specs.get(key)
+            if not isinstance(v, str) or v in seen or v not in links or not spec or canvas._spec_type(spec) != "COMBO":
+                continue
+            have = spec[0] if isinstance(spec[0], list) else canvas._spec_options(spec).get("options") or []
+            if v not in have:
+                seen.add(v)
+                m = links[v]
+                out.append({"name": v, "url": m.get("url") or "", "where": f"models/{m.get('directory') or ''}".rstrip("/")})
+    return out
+
+
 def _latest_prompt(c, iid: int) -> str | None:
     r = c.execute(f"SELECT positive, graph_json FROM images WHERE id = ? AND profile = {users.profile_id()}", (iid,)).fetchone()
     if not r or not r["graph_json"]:
@@ -150,7 +174,7 @@ def settings(iid: int, path: str):
     prompt = next((s for s in out if s["name"] == "Prompt"), None)
     if prompt:
         prompt["value"] = _latest_prompt(db.connect(), iid) or prompt["value"]
-    return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out}
+    return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": _missing(wf, defs)}
 
 
 @router.get("/api/apply/{iid}", response_model=S.Json)

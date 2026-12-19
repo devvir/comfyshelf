@@ -22,6 +22,17 @@ export async function applicable(): Promise<Applicable[]> {
   } catch { return []; }
 }
 
+/** The settings on a template's box for a file, and the files it needs that the engine lacks. */
+export const settingsOf = (path: string, iid: number) =>
+  ok(client.GET('/api/apply/{iid}/settings', { params: { path: { iid }, query: { path } } }));
+
+/** Ctrl or Shift+click: queued at once, unless the engine lacks a file (the window offers it). */
+async function quick(req: ApplyRequest, front: boolean) {
+  const s = await settingsOf(req.path, req.it.id);
+  if (s.missing.length) useApply.setState({ req });
+  else await queue(req.path, req.menu, req.ids, front);
+}
+
 export async function queue(path: string, menu: string, ids: number[], front: boolean, values: Record<string, unknown> = {}) {
   const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, front, values } }));
   toast(`${r.sent} ${menu} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${r.skipped ? ` ${r.skipped} file${r.skipped === 1 ? ' was' : 's were'} skipped.` : ''}`);
@@ -37,8 +48,9 @@ export function applyEntries(list: Applicable[], it: Card, sel: Card[]): MenuEnt
     title: 'Ctrl+click: queue now · Shift+click: at the top',
     run: (ev: MenuEvent) => {
       const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
-      if (ev.shiftKey || ev.ctrlKey || ev.metaKey) queue(t.path, t.menu, ids, ev.shiftKey).catch(toastError);
-      else useApply.setState({ req: { path: t.path, menu: t.menu, it, ids } });
+      const req = { path: t.path, menu: t.menu, it, ids };
+      if (ev.shiftKey || ev.ctrlKey || ev.metaKey) quick(req, ev.shiftKey).catch(toastError);
+      else useApply.setState({ req });
     },
   }));
 }

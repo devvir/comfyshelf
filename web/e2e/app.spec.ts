@@ -2149,6 +2149,10 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
     asked = new URL(r.request().url()).searchParams.get('path') ?? '';
     await r.fulfill({ response: await r.fetch({ url: `/api/canvas/template?path=${encodeURIComponent(asked)}` }) });
   });
+  await page.route(/\/api\/apply\/\d+\/settings\?.*extend/, async r => {  // an engine with Wan 2.2 (this one has none)
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...await res.json(), missing: [] } });
+  });
   await page.route(/\/api\/apply$/, async r => {
     if (r.request().method() !== 'POST') return r.fallback();
     sent = r.request().postDataJSON();
@@ -2175,6 +2179,10 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   // Open in canvas: the whole template, the video in it
   await enhance();
   await menu(page).getByText('Slower...', { exact: true }).click();
+  // a model file the engine lacks: offered for download, and the job waits for it
+  await expect(page.getByRole('dialog').getByText('film_net_fp16.safetensors')).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', { name: /Download/ }).first()).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
   await page.getByRole('dialog').getByRole('button', { name: 'Open in canvas' }).click();
   expect(asked).toBe('local:shelf/Video/slower_video.json');
   await expect(page.locator('.react-flow__node').filter({ hasText: 'Slower video' }).getByText('How much slower')).toBeVisible();

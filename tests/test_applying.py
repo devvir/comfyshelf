@@ -31,3 +31,11 @@ def test_the_window_shows_the_settings_on_the_box_and_a_change_reaches_the_job()
 def test_a_template_without_a_box_has_no_settings_to_show():
     wf = json.loads((ROOT / "Basics" / "simple_image.json").read_text())
     assert applying._settings(wf, DEFS) == []
+
+
+def test_the_window_lists_the_model_files_the_engine_lacks_with_where_to_get_them():
+    wf = json.loads((ROOT / "Video" / "slower_video.json").read_text())
+    got = applying._missing(wf, DEFS)  # this engine has no frame interpolation model
+    assert [(m["name"], m["where"]) for m in got] == [("film_net_fp16.safetensors", "models/frame_interpolation")] and got[0]["url"].startswith("https://")
+    film = {"input": {"required": {"model_name": ["COMBO", {"options": ["film_net_fp16.safetensors"]}]}}}
+    assert applying._missing(wf, lambda t: film if t == "FrameInterpolationModelLoader" else DEFS(t)) == []

@@ -3379,6 +3379,8 @@ export interface components {
         ApplySettings: {
             /** Menu */
             menu: string;
+            /** Missing */
+            missing: components["schemas"]["Missing"][];
             /** Settings */
             settings: components["schemas"]["ApplySetting"][];
             /** Title */

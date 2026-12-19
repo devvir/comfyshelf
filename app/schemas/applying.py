@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from ._base import Out
+from .enhance import Missing
 
 
 class Applicable(Out):
@@ -27,6 +28,7 @@ class ApplySettings(Out):
     title: str
     menu: str
     settings: list[ApplySetting]
+    missing: list[Missing]  # model files the engine lacks, with where to get them
 
 
 class Applied(Out):
