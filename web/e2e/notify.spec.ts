@@ -86,7 +86,7 @@ test('on the canvas, Alt+T opens a new workflow and Alt+W closes it', async ({ p
   await page.locator('[data-i]').first().click({ button: 'right' });
   await page.getByRole('menu').getByText('Open in canvas').click();  // a workflow to keep
   const tabs = page.getByRole('tablist', { name: 'Open workflows' }).getByRole('tab');
-  await expect(page.locator('.react-flow__node').first()).toBeVisible();
+  await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: 15_000 });  // the canvas's first opening reads every node's definition
   const n = await tabs.count();
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Alt+t');

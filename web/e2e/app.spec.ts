@@ -1039,6 +1039,7 @@ test('an attribute of your own: defined in Settings, given from the image menu, 
   await expect(settings.getByLabel('Tags: New task, canvas')).toBeChecked();
   await expect(settings.locator('tr[data-sort-id="auto"]')).toHaveCount(0);  // placed by the app itself
   const names = () => settings.locator('tr[data-sort-id]').evaluateAll(rows => rows.map(r => (r as HTMLElement).dataset.sortId));
+  await expect(settings.locator('tr[data-sort-id="style"]')).toBeVisible();  // the list drawn before it is read
   const before = await names(), at = before.indexOf('style');
   await settings.getByRole('button', { name: 'Move Style' }).focus();
   await page.keyboard.press('ArrowUp');
