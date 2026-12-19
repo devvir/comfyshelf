@@ -1251,6 +1251,10 @@ models. An import only adds. Nothing in this install is replaced, and nothing in
 Both installs must be running, and this machine must reach the other one's page. Open Tools > Import, enter the
 other install's page address and root's password there, then press Check.
 
+An address on your own network or on Tailscale is reached with http. Any other address is reached with https,
+because root's password and the library cross the internet. A plain `http://` address outside your network is
+refused for the same reason.
+
 Check counts what each kind would bring, and what is here already. Each kind has a box:
 
 | Kind | Ticked at first | What comes |

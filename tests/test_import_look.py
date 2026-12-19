@@ -373,3 +373,22 @@ def test_a_write_outside_its_folder_is_refused_even_through_a_link(tmp_path):
     for rel in ("../x", "link/x", "/etc/passwd"):
         with pytest.raises(paths.BadList):
             paths.under(tmp_path / "root", rel)
+
+
+@pytest.mark.parametrize("typed, sent", [
+    ("192.168.0.108:8865", "http://192.168.0.108:8865"), ("ai.local:8865", "http://ai.local:8865"), ("ai", "http://ai"),
+    ("100.101.102.103", "http://100.101.102.103"), ("box.tailab3289.ts.net", "http://box.tailab3289.ts.net"),
+    ("[::1]:8865", "http://[::1]:8865"), ("shelf.example.com", "https://shelf.example.com"), ("8.8.8.8:8865", "https://8.8.8.8:8865"),
+    ("http://shelf.example.com/", "http://shelf.example.com")])
+def test_an_address_without_a_scheme_is_https_outside_this_network(typed, sent):
+    assert Remote(typed).address == sent
+
+
+def test_plain_http_to_an_address_outside_this_network_is_refused(monkeypatch):
+    from app.importing import remote
+    monkeypatch.setattr(remote.socket, "getaddrinfo", lambda host, port: [(0, 0, 0, "", ("93.184.216.34", 0))])
+    with pytest.raises(Unreachable, match="needs https"):
+        Remote("http://shelf.example.com").check_secure()
+    monkeypatch.setattr(remote.socket, "getaddrinfo", lambda host, port: [(0, 0, 0, "", ("192.168.1.5", 0))])
+    Remote("http://box.example.com").check_secure()  # a name of this network's own: plain http is fine
+    Remote("http://127.0.0.1:9").check_secure()

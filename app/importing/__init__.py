@@ -127,6 +127,7 @@ def check(address: str, password: str) -> dict:
         forget()
 
     def work():
+        r.check_secure()
         if password:
             r.sign_in(password)
         summary = r.summary()

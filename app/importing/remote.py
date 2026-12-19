@@ -2,7 +2,9 @@
 the page's own: signed in with root's password, its session kept for the fetch."""
 from __future__ import annotations
 
+import ipaddress
 import json
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,12 +18,49 @@ class Unreachable(Exception):
     """The other install did not answer, refused the password, or is too old: said in a sentence."""
 
 
+LOCAL_NAMES = (".local", ".lan", ".home", ".internal", ".ts.net")  # this network's names, and Tailscale's (encrypted)
+TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
+
+
+def _local_ip(ip: ipaddress._BaseAddress) -> bool:
+    return ip.is_private or ip.is_loopback or ip.is_link_local or (ip.version == 4 and ip in TAILSCALE)
+
+
+def local_name(host: str) -> bool:
+    """An address of this network (or Tailscale's) by its look alone: an IP of those, a name without a dot, or one
+    of their name endings."""
+    try:
+        return _local_ip(ipaddress.ip_address(host.strip("[]")))
+    except ValueError:
+        h = host.lower()
+        return h == "localhost" or "." not in h or h.endswith(LOCAL_NAMES)
+
+
+def reaches_out(address: str) -> bool:
+    """The address leads out of this network: some address its name resolves to is a public one (a name that does
+    not resolve is left to the fetch to report)."""
+    host = urllib.parse.urlsplit(address).hostname or ""
+    if local_name(host):
+        return False
+    try:
+        return any(not _local_ip(ipaddress.ip_address(i[4][0].split("%")[0])) for i in socket.getaddrinfo(host, None))
+    except (OSError, ValueError):
+        return False
+
+
 class Remote:
     def __init__(self, address: str, cookie: str = ""):
         a = address.strip().rstrip("/")
-        if not a.startswith(("http://", "https://")):
-            a = "http://" + a
+        if not a.startswith(("http://", "https://")):  # https outside this network: root's password and the library cross it
+            host = urllib.parse.urlsplit("//" + a).hostname or ""
+            a = ("http://" if local_name(host) else "https://") + a
         self.address, self.cookie = a, cookie
+
+    def check_secure(self) -> None:
+        """Plain http only inside this network: the password, the session and the database would cross it unread."""
+        if self.address.startswith("http://") and reaches_out(self.address):
+            raise Unreachable("This address is outside your network, so the import needs https://. Without it, root's "
+                              "password and the whole library would cross the internet unencrypted.")
 
     def _open(self, path: str, data: bytes | None = None, headers: dict | None = None, timeout: float = TIMEOUT,
               unauthorized: str = "The other ComfyShelf asks to sign in again. Check root's password there."):
