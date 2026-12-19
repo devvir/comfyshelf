@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from .. import canvas, comfy, comfymeta, context, db, engine_files, jobqueue, may, users
+from .. import canvas, comfy, comfymeta, context, db, engine_files, jobqueue, may, users, workflow
 from .. import graph as graph_mod
 from ..attributes import creation
 from .. import schemas as S
@@ -351,8 +351,23 @@ def template_file(path: str):
         f = local.file(path)
         if not f:
             raise HTTPException(404, "That template no longer exists.")
-        return FileResponse(f, headers={"Cache-Control": "no-cache"})
-    code, body, headers = _comfy(lambda: context.comfy_client.get_raw(_template_path(path)))
-    if code != 200:
-        raise HTTPException(404, "That template no longer exists.")
-    return Response(body, media_type=headers.get("Content-Type", "application/octet-stream"), headers={"Cache-Control": "max-age=3600"})
+        if f.suffix != ".json":
+            return FileResponse(f, headers={"Cache-Control": "no-cache"})
+        body, headers, cache = f.read_bytes(), {"Content-Type": "application/json"}, "no-cache"
+    else:
+        code, body, headers = _comfy(lambda: context.comfy_client.get_raw(_template_path(path)))
+        if code != 200:
+            raise HTTPException(404, "That template no longer exists.")
+        cache = "max-age=3600"
+    if path.endswith(".json"):
+        body = _quieted(body)
+    return Response(body, media_type=headers.get("Content-Type", "application/octet-stream"), headers={"Cache-Control": cache})
+
+
+def _quieted(body: bytes) -> bytes:
+    """A template's workflow with the seeds of samplers that add no noise at 0, fixed (workflow.quiet_idle_seeds)."""
+    try:
+        w = json.loads(body)
+    except ValueError:
+        return body
+    return json.dumps(workflow.quiet_idle_seeds(w)).encode() if isinstance(w, dict) else body

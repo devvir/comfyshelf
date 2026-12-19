@@ -45,11 +45,75 @@ def _fingerprints(nodes: dict, known: dict[str, str]):
         if nid not in known:
             known[nid] = "loop"  # a workflow that feeds itself (ComfyUI refuses it): counted once, not forever
             n = nodes[nid]
-            inp = {k: value(x) for k, x in (n.get("inputs") or {}).items() if k not in COSMETIC_ANY}
+            idle = _adds_no_noise(n)  # its seed decides nothing: two jobs that differ there are one job
+            inp = {k: value(x) for k, x in (n.get("inputs") or {}).items() if k not in COSMETIC_ANY and not (idle and k in SEED_KEYS)}
             known[nid] = hashlib.sha256(json.dumps({"c": n["class_type"], "i": inp}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         return known[nid]
 
     return node
+
+
+SEED_KEYS = ("seed", "noise_seed")
+
+
+def _adds_no_noise(n: dict) -> bool:
+    """A sampler told to add no noise (KSamplerAdvanced's add_noise: disable, a second pass going on from the
+    first): its seed is never used."""
+    v = (n.get("inputs") or {}).get("add_noise")
+    return v is False or (isinstance(v, str) and v.lower() in ("disable", "false"))
+
+
+IDLE_SEED_NODES = ("KSamplerAdvanced", "SamplerCustom")  # add_noise, noise_seed, control after generate: the first widgets
+SEED_CONTROLS = ("fixed", "increment", "decrement", "randomize")
+
+
+def quiet_idle_seeds(ui: dict) -> dict:
+    """A workflow as the canvas saves it, with every sampler that adds no noise given seed 0, fixed: the seed is never
+    used, and one that moved along with each run would look as if it were. Its subgraphs too. Changed in place."""
+    def nodes(g):
+        yield from g.get("nodes") or []
+        for sub in (g.get("definitions") or {}).get("subgraphs") or []:
+            yield from nodes(sub)
+    for n in nodes(ui):
+        w = n.get("widgets_values") if isinstance(n, dict) else None
+        if n.get("type") in IDLE_SEED_NODES and isinstance(w, list) and len(w) > 2 and _adds_no_noise({"inputs": {"add_noise": w[0]}}) \
+                and w[2] in SEED_CONTROLS:
+            w[1], w[2] = 0, "fixed"
+    return ui
+
+
+def _seed_of(n: dict) -> tuple[str, int] | None:
+    for k in SEED_KEYS:
+        v = (n.get("inputs") or {}).get(k)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return k, int(v)
+    return None
+
+
+def followers(nodes: dict, slot) -> list[tuple[str, str, int]]:
+    """The other samplers that add noise with a seed of their own (a refiner, a second pass with fresh noise):
+    (node, key, its seed less the workflow's seed). Changing the seed moves them too, each at its own distance, so
+    jobs made with the seed changed (in the canvas, every seed moves along) are told apart by the seed alone."""
+    main = nodes[str(slot.node)]["inputs"].get(slot.key)
+    if not isinstance(main, (int, float)) or isinstance(main, bool):
+        return []
+    out = []
+    for nid, n in nodes.items():
+        if nid == str(slot.node) or _adds_no_noise(n) or not isinstance(n, dict) or "class_type" not in n:
+            continue
+        got = _seed_of(n)
+        if got and ("steps" in (n.get("inputs") or {}) or "noise" in n["class_type"].lower()):  # a sampler's seed, or a noise node's
+            out.append((nid, got[0], got[1] - int(main)))
+    return out
+
+
+def _with_seed(nodes: dict, slot, seed: int, follow: list[tuple[str, str, int]]) -> dict:
+    """The nodes with the seed set and its followers moved along: only those nodes are new."""
+    g = dict(nodes)
+    g[str(slot.node)] = {**nodes[str(slot.node)], "inputs": {**nodes[str(slot.node)]["inputs"], slot.key: int(seed)}}
+    for nid, k, off in follow:
+        g[nid] = {**nodes[nid], "inputs": {**nodes[nid]["inputs"], k: max(0, int(seed) + off)}}
+    return g
 
 
 def _whole(prints) -> str:
@@ -96,16 +160,17 @@ def signatures(built: dict, seeds: list[int], slot: Slot | None = None) -> list[
     if slot is None:
         raise ValueError("This workflow has no seed to change.")
     nodes = _nodes(built)
+    follow = followers(nodes, slot)
     same: dict[str, str] = {}
     node = _fingerprints(nodes, same)
-    changing = _fed_by(nodes, str(slot.node))
+    changing = _fed_by(nodes, str(slot.node)).union(*(_fed_by(nodes, nid) for nid, _, _ in follow))
     for nid in nodes:
         if nid not in changing:
             node(nid)
     same = {k: v for k, v in same.items() if k not in changing}  # (a node the seed's own feed back into: not kept)
     out = []
     for seed in seeds:
-        seeded = {**nodes, str(slot.node): {**nodes[str(slot.node)], "inputs": {**nodes[str(slot.node)]["inputs"], slot.key: int(seed)}}}
+        seeded = _with_seed(nodes, slot, seed, follow)
         node = _fingerprints(seeded, dict(same))
         out.append(_whole(node(n) for n in seeded))
     return out
@@ -215,12 +280,8 @@ def reseeded(built: dict, seeds: list[int], slot: Slot | None = None) -> list[di
     slot = slot or Anatomy(built).slots.get("seed")
     if slot is None:
         raise ValueError("This workflow has no seed to change.")
-    out = []
-    for seed in seeds:
-        g = dict(built)
-        g[slot.node] = {**built[slot.node], "inputs": {**built[slot.node]["inputs"], slot.key: int(seed)}}  # only that node is new
-        out.append(g)
-    return out
+    follow = followers(built, slot)
+    return [_with_seed(built, slot, seed, follow) for seed in seeds]  # only the seeds' nodes are new
 
 
 def build(graph: dict, *, seed: int | None = None, settings: dict | None = None, model: str | None = None,
@@ -245,7 +306,11 @@ def build(graph: dict, *, seed: int | None = None, settings: dict | None = None,
         if val is not None:
             a.set(g, name, val)
     if seed is not None:
+        slot = a.slots.get("seed")
+        follow = followers(g, slot) if slot else []  # before the seed changes: each follower's distance from it
         a.set(g, "seed", int(seed))
+        for nid, k, off in follow:
+            g[nid]["inputs"][k] = max(0, int(seed) + off)
     if loras is not None:  # last: it adds or removes nodes
         set_loras(gr, a, loras)
     return gr.api()
