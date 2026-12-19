@@ -4884,6 +4884,17 @@
       "title": "Label",
       "type": "string"
      },
+     "of_pass": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Of Pass"
+     },
      "options": {
       "anyOf": [
        {
@@ -4993,6 +5004,11 @@
       },
       "title": "Models",
       "type": "array"
+     },
+     "passes": {
+      "default": 1,
+      "title": "Passes",
+      "type": "integer"
      },
      "problem": {
       "anyOf": [
@@ -5430,6 +5446,14 @@
        }
       ],
       "title": "Parse Error"
+     },
+     "passes": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SamplingPass"
+      },
+      "title": "Passes",
+      "type": "array"
      },
      "path": {
       "title": "Path",
@@ -10244,6 +10268,96 @@
      "dirs"
     ],
     "title": "Running",
+    "type": "object"
+   },
+   "SamplingPass": {
+    "additionalProperties": false,
+    "description": "One pass of a split schedule: its model, the steps it runs, how it samples, and whether it adds noise.",
+    "properties": {
+     "cfg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cfg"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "noise": {
+      "default": true,
+      "title": "Noise",
+      "type": "boolean"
+     },
+     "sampler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sampler"
+     },
+     "scheduler": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduler"
+     },
+     "shift": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shift"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     }
+    },
+    "title": "SamplingPass",
     "type": "object"
    },
    "SaveIn": {

@@ -39,6 +39,14 @@
           }
         ]
       }
+    },
+    {
+      "files": [
+        "src/features/**/__tests__/**"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
     }
   ]
 }

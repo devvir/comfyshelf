@@ -48,8 +48,12 @@ class Anatomy:
         decoded = lambda k: any(self.nodes[b]["class_type"].startswith("VAEDecode") for b in self._behind(k) if b in self.nodes)  # noqa: E731
         first = [k for k in ks if not decoded(k)] if len(ks) > 1 else ks
         first = first or ks
-        self.warnings = [f"{len(first)} samplers found, used node {first[0]}"] if len(first) > 1 else []
+        # a schedule split in passes (Wan 2.2's high and low noise, base and refiner): one of them describes the
+        # model and prompt (the first by number: a recipe's chosen model may be a later pass's), each has its own settings
+        self.passes = self._passes(first[0])
         self.sampler = first[0]
+        rest = [k for k in first if k not in self.passes]
+        self.warnings = [f"{len(first)} samplers found, used node {self.sampler}"] if rest and len(first) > 1 else []
         self.slots: dict[str, Slot] = {}
         self.model_link = self.positive_link = self.negative_link = None
         node = self.nodes[self.sampler]
@@ -69,8 +73,17 @@ class Anatomy:
         self.chain = self._model_chain()
         self.loader = self._loader()
         self._shift()
-        # what a new task may change: in one pass of a split schedule, steps, CFG... belong to the whole; only the seed
-        self.free = {"seed"} & set(self.slots) if self._split() else set(self.slots)
+        # what a new task may change. A split schedule: the steps and where each pass starts belong to the whole;
+        # sampler, scheduler, CFG and shift to each pass (name@1, name@2...)
+        self.groups: dict[str, list[Slot]] = {}
+        if len(self.passes) > 1:
+            self._pass_slots()
+            noisy = next((p for p in self.passes if self.nodes[p]["inputs"].get("add_noise") not in ("disable", False)), self.passes[0])
+            self.slots.pop("seed", None)
+            self._put("seed", noisy, ("noise_seed", "seed"))  # the seed: the pass that adds the noise
+            self.free = ({"seed"} & set(self.slots)) | set(self.groups) | {k for k in self.slots if "@" in k}
+        else:
+            self.free = {"seed"} & set(self.slots) if self._split() else set(self.slots)
         self.size = self._size()
         self.family = self._family()
         self.text = {"positive": self._text(self.positive_link, "positive"), "negative": self._text(self.negative_link, "negative")}
@@ -141,6 +154,67 @@ class Anatomy:
             if not _is_link(inp.get("sigmas")):
                 return
             link = inp["sigmas"]
+
+    def _passes(self, nid: str) -> list[str]:
+        """The KSamplerAdvanced nodes of a schedule split in passes, in order (each one's latent the one before's):
+        [] when the sampler runs the whole schedule alone."""
+        adv = lambda k: self.nodes.get(k, {}).get("class_type") == "KSamplerAdvanced"  # noqa: E731
+        if not adv(nid):
+            return []
+        before = lambda k: (lambda v: self._id(v) if _is_link(v) and adv(self._id(v)) else None)(self.nodes[k]["inputs"].get("latent_image"))  # noqa: E731
+        out, seen = [nid], {nid}
+        while (b := before(out[0])) and b not in seen:
+            out.insert(0, b)
+            seen.add(b)
+        while (a := next((k for k, n in self.nodes.items() if adv(k) and k not in seen and before(k) == out[-1]), None)):
+            out.append(a)
+            seen.add(a)
+        return out if len(out) > 1 else []
+
+    def _pass_slots(self) -> None:
+        """Each pass's own settings (name@1...), and the ones written to every pass: steps, and the step where the
+        second pass takes over (switch, when there are two)."""
+        for i, nid in enumerate(self.passes, 1):
+            for name, keys in (("sampler", ("sampler_name",)), ("scheduler", ("scheduler",)), ("cfg", ("cfg",))):
+                self._put(f"{name}@{i}", nid, keys)
+            cur, seen = self.nodes[nid]["inputs"].get("model"), set()
+            while _is_link(cur) and self._id(cur) not in seen:  # its model's way back to its loader: a shift on it
+                m = self._id(cur)
+                seen.add(m)
+                n = self.nodes.get(m, {})
+                if n.get("class_type", "").startswith("ModelSampling"):
+                    self._put(f"shift@{i}", m, ("shift",))
+                    break
+                cur = n.get("inputs", {}).get("model")
+        steps = [self.slot(nid, "steps") for nid in self.passes]
+        if all(steps):
+            self.groups["steps"] = steps
+        if len(self.passes) == 2:
+            ends = [self.slot(self.passes[0], "end_at_step"), self.slot(self.passes[1], "start_at_step")]
+            if all(ends):
+                self.groups["switch"] = ends
+
+    def pass_info(self) -> list[dict]:
+        """Each pass, as the details show it: its model file, steps from and to, sampler, scheduler, CFG, shift."""
+        out = []
+        steps = self.value("steps")
+        for i, nid in enumerate(self.passes, 1):
+            inp = self.nodes[nid]["inputs"]
+            end = inp.get("end_at_step")
+            loader = None
+            cur, seen = inp.get("model"), set()
+            while _is_link(cur) and self._id(cur) not in seen and loader is None:
+                m = self._id(cur)
+                seen.add(m)
+                mi = self.nodes.get(m, {}).get("inputs", {})
+                loader = next((mi[k] for k in MODEL_KEYS if isinstance(mi.get(k), str)), None)
+                cur = mi.get("model")
+            out.append({"model": loader, "start": inp.get("start_at_step"),
+                        "end": min(end, steps) if isinstance(end, int) and isinstance(steps, int) else end,
+                        "sampler": self.value(f"sampler@{i}"), "scheduler": self.value(f"scheduler@{i}"),
+                        "cfg": self.value(f"cfg@{i}"), "shift": self.value(f"shift@{i}"),
+                        "noise": inp.get("add_noise") not in ("disable", False)})
+        return out
 
     def _split(self) -> bool:
         """A KSamplerAdvanced running part of the steps (two passes, two models, base and refiner...)."""
@@ -267,7 +341,7 @@ class Anatomy:
     @property
     def plain(self) -> bool:
         """A plain text-to-image workflow: one sampler, no input images, ControlNets or adapters."""
-        return not self.warnings and not any(EXTRAS.search(n["class_type"]) for n in self.nodes.values())
+        return not self.warnings and len(self.passes) < 2 and not any(EXTRAS.search(n["class_type"]) for n in self.nodes.values())
 
     # ---------- reading and writing
     @property
@@ -278,7 +352,7 @@ class Anatomy:
         return self.nodes[s.node]["inputs"][s.key]
 
     def value(self, name: str):
-        s = self.slots.get(name)
+        s = self.slots.get(name) or (self.groups.get(name) or [None])[0]
         return self.nodes[s.node]["inputs"][s.key] if s else None
 
     def latent_size(self) -> tuple[int, int] | None:
@@ -337,6 +411,14 @@ class Anatomy:
 
     def set(self, graph: dict, name: str, value) -> None:
         """Write a setting into a graph with this anatomy (a copy of the analysed one)."""
+        if name in self.groups:  # every pass: the steps (a last pass running to the end keeps doing so), the switch
+            if name == "steps":
+                last = self.slot(self.passes[-1], "end_at_step")
+                if last and graph[last.node]["inputs"][last.key] == self.value("steps"):
+                    graph[last.node]["inputs"][last.key] = value
+            for s in self.groups[name]:
+                graph[s.node]["inputs"][s.key] = value
+            return
         s = self.slots.get(name) if name != "model" else self.loader
         if s is None:
             raise ValueError(f"This workflow has no {name} to change.")

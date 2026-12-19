@@ -305,6 +305,10 @@ def build(graph: dict, *, seed: int | None = None, settings: dict | None = None,
     for name, val in (settings or {}).items():
         if val is not None:
             a.set(g, name, val)
+    if "switch" in a.groups and settings and {"steps", "switch"} & set(settings):
+        steps, switch = (g[s.node]["inputs"][s.key] for s in (a.groups["steps"][0], a.groups["switch"][0]))
+        if isinstance(steps, int) and isinstance(switch, int) and not 0 < switch < steps:
+            raise ValueError(f"The second pass must start after step 0 and before step {steps}, the last step.")
     if seed is not None:
         slot = a.slots.get("seed")
         follow = followers(g, slot) if slot else []  # before the seed changes: each follower's distance from it

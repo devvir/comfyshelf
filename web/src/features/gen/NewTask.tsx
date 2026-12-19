@@ -23,7 +23,7 @@ import {
 import { useGalleryPage } from '../gallery/useGallery';
 import { shortName } from '../../lib/format';
 import { carry, filled, formFrom, lorasOut, promptChanged, sameLoras, type Form } from './form';
-import { OpenWorkflow, PlanLine, SettingField, ThumbOrPreview } from './parts';
+import { OpenWorkflow, PassSettings, PlanLine, SettingField, ThumbOrPreview } from './parts';
 import { keepsOrChanges } from './promptNow';
 import { usePlan } from './usePlan';
 
@@ -322,8 +322,12 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
               <NumberField kind="size" w={110} value={shownSize?.[0] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Width" onChange={v => put(0, v)} /> ×
               <NumberField kind="size" w={110} value={shownSize?.[1] ?? ''} placeholder={shownSize ? undefined : VARIES} aria-label="Height" onChange={v => put(1, v)} /></Group></FormRow>;
           })()}
-          {tt.settings.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)} all={common?.settings[x.key]}
-            onChange={v => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: v } })); }} />)}
+          {(tt.passes ?? 1) > 1
+            ? <PassSettings settings={tt.settings} passes={tt.passes!}
+                shown={k => !batch || touched.current.has('set:' + k) ? form.settings[k] : common?.settings[k] ?? null}
+                onChange={(keys, v) => { keys.forEach(k => touch('set:' + k)); setF(f => ({ ...f, settings: { ...f.settings, ...Object.fromEntries(keys.map(k => [k, v])) } })); }} />
+            : tt.settings.map(x => <SettingField key={x.key} x={x} batch={batch} value={form.settings[x.key]} set={touched.current.has('set:' + x.key)} all={common?.settings[x.key]}
+                onChange={v => { touch('set:' + x.key); setF(f => ({ ...f, settings: { ...f.settings, [x.key]: v } })); }} />)}
           <FormRow full>{tt.seedable
             ? <SeedsPicker value={form.seeds} each={batch} same={batch ? `This same seed (${common?.seed ?? 'various'})` : blank ? '' : `This same seed (${tt.seed})`}
                 onPick={() => { seedPicked.current = true; }} onChange={v => setF(f => ({ ...f, seeds: v }))} />

@@ -94,6 +94,18 @@ def blank_row(client: comfy.Client) -> dict:
 OWN = "own"  # the workflow name for "this image's workflow"
 SETTINGS = [("sampler", "Sampler", "select"), ("scheduler", "Scheduler", "select"), ("cfg", "CFG", "float"),
             ("guidance", "Guidance", "float"), ("steps", "Steps", "int"), ("shift", "Shift", "float")]
+PASS_SETTINGS = [("steps", "Steps", "int", None), ("switch", "Second pass from step", "int", None)]  # a split schedule's whole
+
+
+def _settings(a: Anatomy) -> list[dict]:
+    """The settings a task may change: each one the workflow has; in a split schedule, the whole's, then each pass's."""
+    if len(a.passes) < 2:
+        return [{"key": k, "label": lbl, "type": t, "value": a.value(k)} for k, lbl, t in SETTINGS if k in a.free]
+    out = [{"key": k, "label": lbl, "type": t, "value": a.value(k)} for k, lbl, t, _ in PASS_SETTINGS if k in a.free]
+    for i in range(1, len(a.passes) + 1):
+        out += [{"key": f"{k}@{i}", "label": lbl, "type": t, "value": a.value(f"{k}@{i}"), "of_pass": i}
+                for k, lbl, t in SETTINGS if f"{k}@{i}" in a.free]
+    return out
 
 
 def _words(a: Anatomy, role: str) -> dict:
@@ -296,7 +308,7 @@ def _fields(s: Source, ch: dict) -> dict:
                    "positive": pos["text"] if "text" in pos else sm["positive"], "g": pos.get("g", pos.get("text", "")), "l": pos.get("l", pos.get("text", "")),
                    "negative": neg_typed.get("text", neg_typed.get("g")) if neg_typed else (sm["negative"] or ""), "hash": sm["prompt_hash"]},
         "size": list(size), "resizable": a.size is not None,
-        "settings": [{"key": k, "label": lbl, "type": t, "value": a.value(k)} for k, lbl, t in SETTINGS if k in a.free],
+        "settings": _settings(a), "passes": max(1, len(a.passes)),
         "loras": _loras(a),
         "seed": sm["seed"], "seedable": "seed" in a.slots,
     }
@@ -321,7 +333,7 @@ def template_info(c, row, client: comfy.Client, shelf: Shelf | None = None, mode
     choices = {"sampler": (opts or {}).get("samplers", []), "scheduler": (opts or {}).get("schedulers", [])}
     for x in f["settings"]:
         if x["type"] == "select":
-            x["options"] = choices[x["key"]]
+            x["options"] = choices[x["key"].split("@")[0]]
     # models: families that have a workflow recipe or files, the image's family first; "" = can't tell
     # each model as you name it: its alias, else its file name without folder or extension (A-Z by that)
     al = db.aliases(c)

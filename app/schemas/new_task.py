@@ -13,6 +13,7 @@ class GenSetting(Out):
     type: Literal["select", "int", "float"]
     value: Any
     options: list[str] | None = None
+    of_pass: int | None = None  # a pass of a split schedule (1, 2...): the setting is that pass's alone
 
 
 class GenLora(Out):
@@ -80,6 +81,7 @@ class GenTemplate(Out):
     size: list[int]  # width, height
     resizable: bool
     settings: list[GenSetting]
+    passes: int = 1  # a schedule split in passes (Wan 2.2's high and low noise): how many
     loras: list[GenLora]
     lora_names: list[str]  # every LoRA the engine has
     lora_suggested: list[GenLoraSuggested]  # the family's own speed and quality LoRAs

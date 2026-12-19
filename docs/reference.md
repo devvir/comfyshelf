@@ -195,7 +195,7 @@ groups, each of which you can fold:
 | --- | --- |
 | Attributes | The prompt's attributes, then the image's own |
 | Model | Family, model and LoRAs |
-| Sampling | Seed, steps, CFG, sampler |
+| Sampling | Seed, steps, CFG, sampler. For a workflow with two passes, each pass's steps, sampler, CFG and model |
 | Prompt | Hash, positive and negative text, filters by this prompt |
 | Artifacts | The pictures kept on the way to the image (see [Artifacts](#artifacts)) |
 | Similar | How many images look like this one |
@@ -435,6 +435,12 @@ image, and every field can be changed:
 | LoRAs | The image's LoRAs. Add any LoRA the engine has, remove one, or change a strength |
 | Seeds | The same seed, a number of random seeds, or a range such as `1-100, 250` |
 | Collection, tags, other attributes | The source image's values, unless changed here |
+
+**Workflows with two passes.** Some workflows sample in two passes, each with its own model, such as Wan 2.2's high
+noise and low noise models. For these, Settings shows the total steps and the step where the second pass starts.
+Below them, **Passes** shows the settings of both passes together, or of one pass alone. With **Both**, a field shows
+the value the passes share, or Varies, and a change applies to both passes. The seed applies to the first pass. A
+second pass that adds no new noise does not use a seed.
 
 **Families.** A model's family comes from its folder, such as `SDXL/`, `Pony/` or `Flux.2/`, then from its file
 name. Set it by hand in Tools > Models when ComfyShelf guesses wrong.

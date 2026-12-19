@@ -495,3 +495,20 @@ def test_a_job_keeps_what_it_carries_for_its_file_beside_the_labels(env):
     assert ours["made"] == whole
     plain = jobqueue.add(c, graph())
     assert "comfyshelf" not in (jobqueue._handed(c, dict(c.execute("SELECT * FROM queue WHERE id = ?", (plain,)).fetchone())).get("extra_pnginfo") or {})
+
+
+def test_a_split_schedule_offers_its_passes_settings(env):
+    """A Wan-style workflow: steps and where the second pass starts for the whole, CFG and the like for each pass."""
+    import json as _json
+    from tests.test_two_pass import two_pass
+    root, fc, client = env
+    g = two_pass()
+    g["1"]["inputs"]["ckpt_name"] = "juggernautXL_ragnarok.safetensors"
+    row = {"id": None, "prompt_id": None, "graph_json": _json.dumps(g)}
+    info = generate.template_info(db.connect(), row, client)
+    keys = [(s["key"], s.get("of_pass")) for s in info["settings"]]
+    assert info["passes"] == 2 and keys[:2] == [("steps", None), ("switch", None)] and ("cfg@2", 2) in keys and ("cfg", None) not in keys
+    assert next(s for s in info["settings"] if s["key"] == "sampler@1")["options"]
+    p = generate.plan(db.connect(), row, {"seed_mode": "list", "seed_spec": "5", "settings": {"cfg@2": 3.5, "switch": 3}}, client)
+    sent = p["send"][0]["graph"]
+    assert (sent["6"]["inputs"]["cfg"], sent["5"]["inputs"]["cfg"], sent["5"]["inputs"]["end_at_step"], sent["6"]["inputs"]["start_at_step"]) == (3.5, 1, 3, 3)

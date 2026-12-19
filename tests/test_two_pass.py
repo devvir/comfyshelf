@@ -82,3 +82,40 @@ def test_a_template_is_served_with_its_idle_seeds_quieted():
     body = canvas._quieted(b'{"nodes": [{"type": "KSamplerAdvanced", "widgets_values": ["disable", 5, "increment", 4]}]}')
     assert b'"widgets_values": ["disable", 0, "fixed", 4]' in body
     assert canvas._quieted(b"[1, 2]") == b"[1, 2]"
+
+
+def test_passes_are_found_in_order_and_the_first_one_has_the_seed():
+    g = two_pass()
+    g["9"] = g.pop("5")  # the first pass with the higher number
+    g["6"]["inputs"]["latent_image"] = ["9", 0]
+    a = Anatomy(g)
+    assert a.passes == ["9", "6"] and a.slots["seed"].node == "9" and not a.warnings and not a.plain
+
+
+def test_each_pass_has_its_own_settings_and_the_whole_its_steps_and_switch():
+    g = two_pass()
+    g["10"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}}
+    g["6"]["inputs"]["model"] = ["10", 0]
+    a = Anatomy(g)
+    assert {"steps", "switch", "sampler@1", "cfg@2", "shift@2", "seed"} <= a.free and "shift@1" not in a.free and "cfg" not in a.free
+    assert (a.value("steps"), a.value("switch"), a.value("shift@2")) == (4, 2, 8.0)
+    out = workflow.build(g, settings={"steps": 8, "switch": 3, "cfg@2": 3.5, "scheduler@1": "beta"}, anatomy=a)
+    assert {k: out["5"]["inputs"][k] for k in ("steps", "end_at_step", "cfg", "scheduler")} == {"steps": 8, "end_at_step": 3, "cfg": 1, "scheduler": "beta"}
+    assert {k: out["6"]["inputs"][k] for k in ("steps", "start_at_step", "end_at_step", "cfg", "scheduler")} == \
+        {"steps": 8, "start_at_step": 3, "end_at_step": 10000, "cfg": 3.5, "scheduler": "simple"}
+    info = Anatomy(out).pass_info()
+    assert [(p["start"], p["end"], p["noise"]) for p in info] == [(0, 3, True), (3, 8, False)]
+
+
+def test_a_last_pass_ending_at_the_last_step_keeps_doing_so():
+    g = two_pass()
+    g["6"]["inputs"]["end_at_step"] = 4
+    out = workflow.build(g, settings={"steps": 6})
+    assert out["6"]["inputs"]["end_at_step"] == 6
+
+
+def test_a_switch_outside_the_steps_is_refused():
+    import pytest
+    for s in ({"switch": 0}, {"switch": 4}, {"steps": 2}):
+        with pytest.raises(ValueError, match="second pass"):
+            workflow.build(two_pass(), settings=s)

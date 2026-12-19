@@ -234,4 +234,5 @@ def parse_graph(graph: dict) -> dict:
         "negative": negative,
         "prompt_hash": prompt_hash(pos, neg),
         "warnings": a.warnings,
+        "passes": a.pass_info() if len(a.passes) > 1 else [],  # a schedule split in passes: each one's settings
     }

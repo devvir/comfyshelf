@@ -88,6 +88,18 @@ class Inspection(Out):
     at: float | None
 
 
+class SamplingPass(Out):
+    """One pass of a split schedule: its model, the steps it runs, how it samples, and whether it adds noise."""
+    model: str | None = None
+    start: int | None = None
+    end: int | None = None
+    sampler: str | None = None
+    scheduler: str | None = None
+    cfg: float | None = None
+    shift: float | None = None
+    noise: bool = True
+
+
 class ImageDetail(Card):
     """One image with everything (the side panel)."""
     positive: str | None
@@ -105,6 +117,7 @@ class ImageDetail(Card):
     graph_nodes: int
     guidance: float | None = None
     shift: float | None = None
+    passes: list[SamplingPass] = []  # a schedule split in passes (Wan 2.2's high and low noise): each one
     target: str | None = None
     inspections: list[Inspection] = []
     artifacts: int = 0        # how many artifacts its job kept (artifacts.py): /api/images/{id}/artifacts lists them

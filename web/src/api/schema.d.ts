@@ -4767,6 +4767,8 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /** Of Pass */
+            of_pass?: number | null;
             /** Options */
             options?: string[] | null;
             /**
@@ -4807,6 +4809,11 @@ export interface components {
             model: string;
             /** Models */
             models: components["schemas"]["ModelGroup"][];
+            /**
+             * Passes
+             * @default 1
+             */
+            passes?: number;
             /** Problem */
             problem: string | null;
             prompt: components["schemas"]["GenPrompt"];
@@ -4932,6 +4939,11 @@ export interface components {
             own_tags?: boolean;
             /** Parse Error */
             parse_error: string | null;
+            /**
+             * Passes
+             * @default []
+             */
+            passes?: components["schemas"]["SamplingPass"][];
             /** Path */
             path: string;
             /** Positive */
@@ -6345,6 +6357,31 @@ export interface components {
             up: boolean;
             /** Version */
             version: string | null;
+        };
+        /**
+         * SamplingPass
+         * @description One pass of a split schedule: its model, the steps it runs, how it samples, and whether it adds noise.
+         */
+        SamplingPass: {
+            /** Cfg */
+            cfg?: number | null;
+            /** End */
+            end?: number | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Noise
+             * @default true
+             */
+            noise?: boolean;
+            /** Sampler */
+            sampler?: string | null;
+            /** Scheduler */
+            scheduler?: string | null;
+            /** Shift */
+            shift?: number | null;
+            /** Start */
+            start?: number | null;
         };
         /** SaveIn */
         SaveIn: {

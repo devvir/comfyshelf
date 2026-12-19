@@ -305,11 +305,14 @@ def test_nitrofusion_two_steps(env):
     t = generate.template_info(c, sdxl, client, sh, model="Z-Image/nitrofusion2_w4a8_gptq.safetensors")
     assert t["workflow"] == "txt2img-nf1"  # its own, one step
     t = generate.template_info(c, sdxl, client, sh, model="Z-Image/nitrofusion2_w4a8_gptq.safetensors", workflow="txt2img-nf2")
-    assert [s["key"] for s in t["settings"]] == [] and t["seedable"] and not t["missing"]  # a split schedule: only the seed
+    keys = [s["key"] for s in t["settings"]]  # a split schedule: the whole's steps and switch, then each pass's own
+    assert keys[:2] == ["steps", "switch"] and "cfg@2" in keys and t["passes"] == 2 and t["seedable"] and not t["missing"]
     req = {"model": "Z-Image/nitrofusion2_w4a8_gptq.safetensors", "workflow": "txt2img-nf2", "seed_mode": "list", "seed_spec": "7", "prompt": {"positive": "x"}}
     g = generate.plan(c, sdxl, req, client, sh)["send"][0]["graph"]
     files = sorted(n["inputs"]["unet_name"] for n in g.values() if n["class_type"] == "UNETLoader")
     assert files == ["Z-Image/nitrofusion2_w4a8_gptq.safetensors", "Z-Image/nitrofusion2_w4a8_gptq_step1.safetensors"]  # its own step-1 file
+    noisy = next(n["inputs"]["noise_seed"] for n in g.values() if n["class_type"] == "KSamplerAdvanced" and n["inputs"]["add_noise"] == "enable")
+    assert (g[noisy[0]]["inputs"].get("seed", g[noisy[0]]["inputs"].get("value")) if isinstance(noisy, list) else noisy) == 7
     assert all(n["inputs"]["noise_seed"] == ["20", 0] for n in g.values() if n["class_type"] == "KSamplerAdvanced") and g["20"]["inputs"]["value"] == 7
 
 
