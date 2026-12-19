@@ -1,0 +1,18 @@
+from .._parts import story_video
+
+SPEC = {
+    "title": "A story in 3 parts, from your words (Wan 2.2, 4 steps)",
+    "purpose": "Tell a 15-second story in your own language. It is split into 3 parts, each with its own prompt.",
+    "description": "Write the whole story in any language. The prompt helper splits it into 3 parts of about five seconds "
+                   "each, with about the same amount of action in each, then writes a Wan 2.2 prompt for every part. The video "
+                   "starts from the first picture and is made one part at a time, each part from the last frame of the part "
+                   "before. The parts are joined into one video of 241 frames, 15 seconds at 16 frames a second. "
+                   "The split and every prompt show on the canvas. Colours and detail can drift a little from part to part"
+                   ".",
+    "tags": ["Video", "Image to Video", "Prompt helper", "Wan 2.2"],
+    "vram": 24,
+}
+
+
+def build(b):
+    story_video(b, 3)

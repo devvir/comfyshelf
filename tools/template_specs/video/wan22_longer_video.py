@@ -1,4 +1,4 @@
-from .._parts import Wan, load_image, save_video, video_size
+from .._parts import Wan, in_parts, load_image, save_video, video_size
 
 SPEC = {
     "title": "Longer video in parts (Wan 2.2, 4 steps)",
@@ -25,16 +25,5 @@ def build(b):
     with b.stage("Picture"):
         start, _ = load_image(b, "First frame")
         start, width, height = video_size(b, start)
-    video = None
-    for i, pos in enumerate(prompts, 1):
-        with b.stage(f"Part {i}"):
-            v = b.add("WanImageToVideo", title=f"Part {i}: size and length", positive=pos, negative=w.neg, vae=w.vae, start_image=start,
-                      width=width, height=height, length=81, batch_size=1)
-            frames = w.sample(b, v[0], v[1], v[2])
-            start = b.add("ImageFromBatch", title=f"Part {i}: last frame", image=frames, batch_index=-1, length=1)[0]
-            if video is None:
-                video = frames
-            else:  # its first frame is the last one of the part before: left out
-                rest = b.add("ImageFromBatch", title=f"Part {i}: without its first frame", image=frames, batch_index=1, length=4096)[0]
-                video = b.add("ImageBatch", title=f"Parts 1 to {i}", image1=video, image2=rest)[0]
+    video = in_parts(b, w, prompts, start, width, height)
     save_video(b, video, 16)

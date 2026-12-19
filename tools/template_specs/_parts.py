@@ -118,6 +118,68 @@ def write(b: Builder, llm: Out, words: Out, style: str, title: str) -> Out:
         return t[0]
 
 
+STORY = """You split a story into {n} parts for a video that is made one part at a time. Each part becomes a clip of
+about five seconds that starts where the part before ends.
+
+Rules:
+- Exactly {n} parts, in the order things happen, each with about the same amount of action.
+- Each part is one continuous action that fits in five seconds: no cuts, no jumps in time or place.
+- A story with fewer moments than parts is slowed down: one action spreads over several parts. A story with more
+  moments than parts joins the small steps.
+- Each part says what moves, how, and what the camera does. Describe how something looks only when it changes.
+- Keep everything the story asks for, in the story's own language. Add nothing new.
+
+Answer with the parts only, one line each, every line starting with its number: "Part 1:", "Part 2:" and so on."""
+
+
+def story_parts(b: Builder, llm: Out, words: Out, n: int) -> list[Out]:
+    """Your story split into n parts of about five seconds each, by the language model; each part's words."""
+    with b.stage("Split the story"):
+        how = b.add("PrimitiveStringMultiline", title="Split the story: instructions", value=STORY.format(n=n))
+        t = b.add("TextGenerateV2", title="The story in parts", clip=llm, prompt=words, max_length=min(4096, 100 + 90 * n), sampling_mode="on",
+                  **{"sampling_mode.temperature": 0.4, "sampling_mode.top_k": 40, "sampling_mode.top_p": 0.9, "sampling_mode.min_p": 0.05,
+                     "sampling_mode.repetition_penalty": 1.05, "sampling_mode.presence_penalty": 0.0, "sampling_mode.seed": 0},
+                  thinking=False, use_default_template=True, mtp="auto", system_prompt=how[0])
+        b.add("PreviewAny", title="The story in parts: result", source=t[0])
+        return [b.add("RegexExtract", title=f"Part {k}", string=t[0], regex_pattern=rf"^\W*Parte?\s*{k}\b\W*(.+)$", mode="First Group",
+                      case_insensitive=True, multiline=True, dotall=False, group_index=1)[0] for k in range(1, n + 1)]
+
+
+def in_parts(b: Builder, w: "Wan", prompts: list[Out], start: Out, width: Out | int, height: Out | int) -> Out:
+    """A video made a part at a time (Wan 2.2 image to video, 81 frames each): each part starts from the last frame
+    of the part before, with its own prompt; the parts joined into one video."""
+    video = None
+    for i, pos in enumerate(prompts, 1):
+        with b.stage(f"Part {i}"):
+            v = b.add("WanImageToVideo", title=f"Part {i}: size and length", positive=pos, negative=w.neg, vae=w.vae, start_image=start,
+                      width=width, height=height, length=81, batch_size=1)
+            frames = w.sample(b, v[0], v[1], v[2])
+            start = b.add("ImageFromBatch", title=f"Part {i}: last frame", image=frames, batch_index=-1, length=1)[0]
+            if video is None:
+                video = frames
+            else:  # its first frame is the last one of the part before: left out
+                rest = b.add("ImageFromBatch", title=f"Part {i}: without its first frame", image=frames, batch_index=1, length=4096)[0]
+                video = b.add("ImageBatch", title=f"Parts 1 to {i}", image1=video, image2=rest)[0]
+    return video
+
+
+def story_video(b: Builder, n: int) -> None:
+    """A story in your words, split into n parts by the prompt helper, each part's prompt written from it, and the
+    video made a part at a time from the first picture (in_parts)."""
+    words = your_words(b, "Una mujer sentada junto a la ventana deja el libro y sonríe. Se levanta, abre la ventana y mira la calle "
+                          "mientras la cortina se mueve con el viento.")
+    llm = helper_model(b)
+    parts = story_parts(b, llm, words, n)
+    prompts = [write(b, llm, p, "video", f"Part {k} prompt") for k, p in enumerate(parts, 1)]
+    w = Wan(b, "i2v", prompts[0])
+    with b.stage("Prompt"):
+        encoded = [w.pos] + [b.text(w.clip, p, f"Part {k} prompt") for k, p in enumerate(prompts[1:], 2)]
+    with b.stage("Picture"):
+        start, _ = load_image(b, "First frame")
+        start, width, height = video_size(b, start)
+    save_video(b, in_parts(b, w, encoded, start, width, height), 16)
+
+
 def soft_edges(b: Builder, mask: Out, grow: int, blur: int) -> tuple[Out, Out]:
     """A mask a little wider (to draw in), and the same with blurred edges (to blend the new part back): no seam."""
     wide = b.add("GrowMask", title="Mask, a little wider", mask=mask, expand=grow, tapered_corners=True)[0]
