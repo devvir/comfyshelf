@@ -407,8 +407,10 @@ The page lays itself out for a narrow screen, and the tabs sit along the bottom.
 | Right click | Long press, anywhere a right click shows a menu |
 | Shift+click on Queue, to queue at the top | The arrow button beside **Queue** |
 | Hold the pointer on a stack | Long press unfolds the stack, a tap pins it |
+| Grid or Matrix, Group by, Stack by | **Arrange** shows them. The button counts the ones set |
+| The card size slider | **−** and **+** set how many images go across |
 
-Images show two across. The side panel and every window fill the screen. In the side panel, swipe left or right
+Images show two across unless changed. The side panel and every window fill the screen. In the side panel, swipe left or right
 across the picture for the next or previous image. Swipe up or down for the image below or above, as the arrow
 keys do. In the Matrix that is the next row of the same column. Drag the bar under the picture to give the picture or its
 details more room. A double tap on the picture, or a pinch in at its natural size, shows the picture alone on the
@@ -1063,6 +1065,9 @@ Add to Home Screen.
 **Notifications.** In the same place, turn on Notifications on this device. The browser asks for permission first.
 Send a test checks that one arrives. On an iPhone or iPad, install the app first: Apple allows notifications only
 in installed apps. While ComfyShelf is open on screen, a notification shows inside the page instead.
+
+Notifications of the same kind add up. A second finished job turns "Job done" into "2 jobs done", with the latest
+jobs listed, instead of a second notification. Once dismissed, the count starts again.
 
 Choose what you are told about. Each user chooses for themselves:
 
