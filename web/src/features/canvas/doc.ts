@@ -315,7 +315,7 @@ export const empty = (): Workflow => ({ last_node_id: 0, last_link_id: 0, nodes:
 const CONTROL = ['fixed', 'increment', 'decrement', 'randomize'];
 const RANDOM_MAX = 2 ** 50;  // the page's ceiling for random seeds
 
-function controlled(value: unknown, how: unknown, spec: Spec | null): unknown {
+export function controlled(value: unknown, how: unknown, spec: Spec | null): unknown {
   if (how === 'fixed' || !CONTROL.includes(String(how))) return value;
   if (spec && specType(spec) === 'COMBO') {
     const opts = comboOptions(spec), i = opts.indexOf(value);

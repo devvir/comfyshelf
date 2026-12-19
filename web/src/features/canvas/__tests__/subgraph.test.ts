@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { add, connect, empty, linkOf, SUB_IN, SUB_OUT, type CanvasWidget, type NodeDef, type Workflow } from '../doc';
-import { addIO, definitions, graphAt, removeIO, swapValue, toSubgraph, unpack } from '../subgraph';
+import { addIO, definitions, graphAt, instancesAfterRun, removeIO, swapValue, toSubgraph, unpack } from '../subgraph';
 
 const DEFS: Record<string, NodeDef> = {
   Src: { name: 'Src', output: ['MODEL'] },
@@ -60,6 +60,24 @@ describe('subgraphs', () => {
     expect(m.type).toBe('Mid');
     expect(m.widgets_values).toEqual([9]);
     expect(wf3.links.map(linkOf).map(l => [l[1], l[3]]).sort()).toEqual([[1, made[0]], [made[0], 3]].sort());
+  });
+});
+
+describe('instancesAfterRun', () => {
+  it("a seed set from outside a subgraph follows its control after a run, as the node's own would", () => {
+    const D = { ...DEFS, Mid: { ...DEFS.Mid, input: { required: { model: ['MODEL'], seed: ['INT', { default: 3, control_after_generate: true }] } } } } as Record<string, NodeDef>;
+    const [wf0, inst] = toSubgraph(chain(), [], [2])!;
+    const id = [...definitions(wf0).keys()][0];
+    const [wf1] = addIO(wf0, id, 'inputs', 'seed', 'INT', { value: 9 });
+    const g = graphAt(wf1, [inst])!, mid = g.nodes[0];
+    const inner = { ...g, links: [...g.links, { id: 99, origin_id: SUB_IN, origin_slot: 1, target_id: mid.id, target_slot: 1, type: 'INT' }],
+      nodes: [{ ...mid, widgets_values: [3, 'increment'], inputs: [...mid.inputs!, { name: 'seed', type: 'INT', widget: { name: 'seed' }, link: 99 }] }] };
+    const wf2 = { ...wf1, definitions: { subgraphs: [inner] } };
+    const LC = { ...L, Mid: [...L.Mid, { name: 'control_after_generate', input: null, prompt: false, control_of: 'seed' }] } as Record<string, CanvasWidget[]>;  // as the server lays it out
+    const after = instancesAfterRun(wf2, D, LC);
+    expect(after.nodes.find(n => n.id === inst)!.widgets_values).toEqual([10]);
+    const fixed = { ...wf2, definitions: { subgraphs: [{ ...inner, nodes: [{ ...inner.nodes[0], widgets_values: [3, 'fixed'] }] }] } };
+    expect(instancesAfterRun(fixed, D, LC)).toBe(fixed);  // nothing to change: the same workflow
   });
 });
 

@@ -2,7 +2,7 @@
 // own with inputs and outputs (links from SUB_IN, to SUB_OUT), placed as instance nodes whose type is the
 // definition's id. Here: finding the graph being edited (a path of instance ids), putting it back, adding and
 // removing a subgraph's inputs and outputs (every instance follows), turning nodes into a subgraph and back.
-import { inputSpecs, isWidget, linkOf, specType, SUB_IN, SUB_OUT, withLinks, xy, type CanvasWidget, type NodeDef, type SubIO, type WfLink, type WfNode, type Workflow } from './doc';
+import { BYPASSED, controlled, inputSpecs, isWidget, layoutOf, linkOf, MUTED, specType, SUB_IN, SUB_OUT, withLinks, xy, type CanvasWidget, type NodeDef, type SubIO, type WfLink, type WfNode, type Workflow } from './doc';
 
 const uuid = () => crypto.randomUUID();
 
@@ -302,4 +302,37 @@ export function ioSpec(def: Workflow, k: number, defs: Record<string, NodeDef> |
 export function swapValue(wf: Workflow, from: string, to: string): Workflow {
   return eachGraph(wf, g => ({ ...g, nodes: g.nodes.map(n => Array.isArray(n.widgets_values) && n.widgets_values.includes(from)
     ? { ...n, widgets_values: n.widgets_values.map(v => v === from ? to : v) } : n) }));
+}
+
+
+/** After a run, an instance's own value for a widget inside (a seed set from outside) follows that widget's control
+ *  after generate (randomize, increment...), as the node's own value would: afterRun leaves a wired widget alone.
+ *  Instances inside subgraphs too. */
+export function instancesAfterRun(wf: Workflow, defs: Record<string, NodeDef>, layouts: Record<string, CanvasWidget[]>): Workflow {
+  const subs = definitions(wf);
+  const step = (g: Workflow): Workflow => {
+    let changed = false;
+    const nodes = g.nodes.map(n => {
+      const def = subs.get(n.type), v = n.widgets_values;
+      if (!def || !Array.isArray(v) || n.mode === MUTED || n.mode === BYPASSED) return n;
+      const out = [...v];
+      for (const p of promoted(n, def)) {
+        const k = p.input != null ? (def.inputs ?? []).findIndex(io => io.name === p.input) : -1;
+        const t = k >= 0 ? innerTarget(def, k) : p.node != null ? { node: def.nodes.find(x => x.id === p.node), input: p.name } : null;
+        const d = t?.node && defs[t.node.type];
+        if (!t?.node || !d || !Array.isArray(t.node.widgets_values)) continue;
+        const layout = layoutOf(d, t.node.widgets_values, layouts[t.node.type] ?? []);
+        const at = layout.findIndex(w => w.name === t.input), ctl = layout.findIndex(w => w.name === 'control_after_generate' && w.control_of === t.input);
+        if (at < 0 || ctl < 0 || p.index >= out.length) continue;
+        out[p.index] = controlled(out[p.index], t.node.widgets_values[ctl], layout[at].spec ?? null);
+      }
+      if (out.every((x, i) => x === v[i])) return n;
+      changed = true;
+      return { ...n, widgets_values: out };
+    });
+    const inner = g.definitions?.subgraphs?.map(step);
+    const innerChanged = !!inner && inner.some((d, i) => d !== g.definitions!.subgraphs![i]);
+    return changed || innerChanged ? { ...g, nodes, ...(inner && { definitions: { ...g.definitions, subgraphs: inner } }) } : g;
+  };
+  return step(wf);
 }

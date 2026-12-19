@@ -8,6 +8,7 @@ import { ui } from '../../store/ui';
 import { afterRun, empty, type NodeDef, type Workflow } from './doc';
 import { needs } from './Missing';
 import { readWorkflowFile } from './png';
+import { instancesAfterRun } from './subgraph';
 import { canvas, closeTab, commit, openInTab, switchTab, useCanvas } from './store';
 
 export const nodeDefs = () => queryClient.fetchQuery({ queryKey: [K.canvasNodes], queryFn: () => ok(client.GET('/api/canvas/nodes')), staleTime: 300_000 });
@@ -215,7 +216,7 @@ export async function run(front = false, outputs?: string[]) {
       if (i === 0 && unused?.length) toast(unused.length === 1 ? `${unused[0]} is not connected to an output. The job runs without this node.`
         : `${unused.length} nodes are not connected to an output. The job runs without these nodes.`);
       last = prompt_id; pids.push(prompt_id);
-      const s = canvas(), next = afterRun(s.wf, nodes as unknown as Record<string, NodeDef>, widgets);
+      const s = canvas(), next = instancesAfterRun(afterRun(s.wf, nodes as unknown as Record<string, NodeDef>, widgets), nodes as unknown as Record<string, NodeDef>, widgets);
       s.set({ wf: next, dirty: s.dirty || next !== s.wf && JSON.stringify(next) !== JSON.stringify(s.wf), ...(i === 0 && { run: { pid: prompt_id, state: null } }) });
       if (i === 0) void follow(pids);
     }
