@@ -7,7 +7,8 @@ into one subgraph, and its box on the canvas shows only the settings people chan
 - the main models,
 - the size: width, height, length, megapixels and outpaint borders,
 - one seed for every pass that adds noise,
-- how much a redraw changes (denoise below 1).
+- how much a redraw changes (denoise below 1),
+- a number the template itself makes a setting (a titled PrimitiveFloat or PrimitiveInt).
 
 Settings with the same name and value on several nodes become one setting (the width of every part of a longer video).
 Each rule below is one entry in EXPOSED; a new kind of setting is a new entry. The packed workflow runs exactly as the
@@ -62,6 +63,7 @@ EXPOSED: list[Setting] = [
     *[Setting(3, ("ImagePadForOutpaint",), w, w) for w in ("left", "top", "right", "bottom")],
     Setting(4, ("KSampler", "FaceDetailer"), "seed", "seed", shared=True),
     Setting(4, ("KSamplerAdvanced",), "noise_seed", "seed", when=lambda n, v: v.get("add_noise") == "enable", shared=True),
+    Setting(3, ("PrimitiveFloat", "PrimitiveInt"), "value", _title),  # a number its template made a setting
     Setting(5, ("KSampler",), "denoise", "denoise", when=lambda n, v: isinstance(v.get("denoise"), (int, float)) and v["denoise"] < 1),
 ]
 

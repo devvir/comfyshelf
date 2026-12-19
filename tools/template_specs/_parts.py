@@ -218,11 +218,11 @@ def decode_video(b: Builder, latent: Out, vae: Out) -> Out:
     return b.add("VAEDecodeTiled", samples=latent, vae=vae, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)[0]
 
 
-def smoother(b: Builder, frames: Out) -> Out:
-    """Twice the frames (FILM frame interpolation): smoother motion at twice the frame rate."""
+def smoother(b: Builder, frames: Out, times: int = 2) -> Out:
+    """Times the frames (FILM frame interpolation): smoother motion at that many times the frame rate."""
     with b.stage("Smoother motion"):
         m = b.add("FrameInterpolationModelLoader", model_name="film_net_fp16.safetensors")
-        return b.add("FrameInterpolate", interp_model=m[0], images=frames, multiplier=2)[0]
+        return b.add("FrameInterpolate", interp_model=m[0], images=frames, multiplier=times)[0]
 
 
 def load_video(b: Builder, title: str = "Video") -> tuple[Out, Out, Out]:
