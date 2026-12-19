@@ -54,7 +54,7 @@ test('import: another ComfyShelf checked, what it would bring counted per kind, 
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Import').click();
   await page.getByLabel('ComfyShelf address').fill(baseURL!);  // itself: everything it has is here already
   await page.getByRole('button', { name: 'Check' }).nth(1).click();
-  await expect(page.getByRole('row').filter({ hasText: 'Images and videos' })).toContainText('all here');
+  await expect(page.getByRole('row').filter({ hasText: 'Images and videos' })).toContainText('all here', { timeout: 30_000 });  // its database and file lists come over first
   await expect(page.getByRole('checkbox', { name: 'Images and videos' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Images in the trash' })).not.toBeChecked();
   await expect(page.getByRole('row').filter({ hasText: 'Users and their spaces' })).toContainText('1, 0 new');

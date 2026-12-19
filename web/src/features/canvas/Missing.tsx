@@ -112,7 +112,7 @@ export function MissingBar() {
     {need.types.length > 0 && <span><b>{need.types.length}</b> node type{need.types.length === 1 ? '' : 's'} missing <Button size="compact-xs" onClick={() => setOpen('nodes')}>Install...</Button></span>}
     {need.files.length > 0 && <span>{downloading === need.files.length
       ? <><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} downloading</>
-      : <><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} missing{downloading > 0 && `, ${downloading} downloading`}</>} <Button size="compact-xs" onClick={() => setOpen('files')}>Get...</Button></span>}
+      : <><b>{need.files.length}</b> model{need.files.length === 1 ? '' : 's'} missing{downloading > 0 && `, ${downloading} downloading`}</>} <Button size="compact-xs" onClick={() => setOpen('files')}>{downloading === need.files.length ? 'Show' : 'Get...'}</Button></span>}
     <Dialog opened={open === 'nodes'} onClose={() => setOpen(null)} title="Missing nodes" subtitle={need.types.join(', ')} size={760}>
       {open === 'nodes' && <PacksFor types={need.types} onClose={() => setOpen(null)} />}
     </Dialog>

@@ -372,6 +372,14 @@ def main(port: int) -> None:
         for f in [p for p in (TMP / "models").rglob("*") if p.is_file() and p not in models_at_start]:
             f.unlink()  # a model a test downloaded: not there for the next one
         manager.downloads.clear()
+        from app import importing
+        importing.stop()  # an import a test left: stopped, then nothing of it kept
+        for _ in range(100):
+            try:
+                importing.forget()
+                break
+            except importing.Busy:
+                time.sleep(0.05)
         explore._base._have = (0.0, {})
         from app import attributes, counts
         attributes.reload()  # the attributes and modules of the start, whatever a failed test left defined

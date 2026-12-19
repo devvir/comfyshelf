@@ -109,7 +109,7 @@ export function ShelfImport() {
     </Group>}
     {stage === 'applying' && <Group gap="sm" mt="md"><ProgressBar w={240} value={100} animated /><Hint>Adding {(STEPS[s?.step ?? ''] ?? s?.step ?? '').toLowerCase()}</Hint></Group>}
     {stage === 'done' && s?.applied && <>
-      <Notice tone="info" title="Import finished">{Object.entries(s.applied).filter(([, n]) => n > 0).map(([k, n]) => `${STEPS[k] ?? k}: ${count(n)}`).join(' · ') || 'Everything was here already.'}</Notice>
+      <Notice tone="info" title="ComfyShelf imported">{Object.entries(s.applied).filter(([, n]) => n > 0).map(([k, n]) => `${STEPS[k] ?? k}: ${count(n)}`).join(' · ') || 'Everything was here already.'}</Notice>
       <Button disabled={!!sending} onClick={forget}>Done</Button>
     </>}
   </>;
