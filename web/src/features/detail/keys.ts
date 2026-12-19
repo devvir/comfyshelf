@@ -22,7 +22,7 @@ export const keys: KeysDef = {
     if (how && zoom && plain(e)) { e.preventDefault(); zoom[how](); return true; }
     // a focused button takes Enter and Space, but not one in the picture's own area (Next, just clicked): the video does
     const t = e.target instanceof Element ? e.target : null;
-    if (t?.closest('button, a, summary, [role=button]') && !t.closest('[data-viewer]')) return false;
+    if ((e.key === ' ' || e.key === 'Enter') && t?.closest('button, a, summary, [role=button]') && !t.closest('[data-viewer]')) return false;
     if (!mediaKey(e, zoom?.video())) return false;
     if (t instanceof HTMLElement && t.closest('[data-viewer] button, [data-viewer] a')) t.blur();
     return true;

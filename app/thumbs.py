@@ -24,8 +24,32 @@ SIZE = 448
 PREVIEW = 1600  # a lighter picture for a small screen: about a twentieth of the file, sharp until zoomed in
 
 
+FRAMES = 5    # a video's frames shown side by side in the side panel, evenly spaced
+FRAME_SIZE = 320
+
+
 def path_of(thumb_dir: Path, sha: str, size: int = SIZE) -> Path:
     return (thumb_dir if size == SIZE else thumb_dir / f"w{size}") / sha[:2] / f"{sha}.webp"
+
+
+def frame_path(thumb_dir: Path, sha: str, i: int, n: int = FRAMES) -> Path:
+    return thumb_dir / "frames" / sha[:2] / f"{sha}-{n}-{i}.webp"
+
+
+def frame(thumb_dir: Path, video: Path, sha: str, i: int, n: int = FRAMES) -> Path:
+    """The i-th of n frames of a video, evenly spaced (the middle of each n-th), made now if it isn't there."""
+    t = frame_path(thumb_dir, sha, i, n)
+    if not t.exists():
+        t.parent.mkdir(parents=True, exist_ok=True)
+        tmp = t.with_name(f".{t.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        try:
+            with media.picture(video, (i + 0.5) / n) as im:
+                im.thumbnail((FRAME_SIZE, FRAME_SIZE))
+                im.convert("RGB").save(tmp, "WEBP", quality=80)
+            os.replace(tmp, t)
+        finally:
+            tmp.unlink(missing_ok=True)
+    return t
 
 
 def make(thumb_dir: Path, image: Path, sha: str, size: int = SIZE) -> Path:
@@ -35,7 +59,7 @@ def make(thumb_dir: Path, image: Path, sha: str, size: int = SIZE) -> Path:
         t.parent.mkdir(parents=True, exist_ok=True)
         tmp = t.with_name(f".{t.name}.{os.getpid()}.{threading.get_ident()}.tmp")  # never a half-written file under the real name: it is cached for a year
         try:
-            with media.picture(image) as im:  # a video: a frame near its start
+            with media.picture(image) as im:  # a video: a frame a third of the way in
                 im.draft("RGB", (size * 2, size * 2))  # JPEGs decode small; PNGs are read whole
                 im.thumbnail((size, size))
                 im.convert("RGB").save(tmp, "WEBP", quality=82 if size == SIZE else 88)

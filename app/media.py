@@ -1,7 +1,8 @@
 """The files the library holds: PNG images and videos. What a file carries (ComfyUI's prompt and workflow, and
 ComfyShelf's own values) is read the same way from both: a PNG's text chunks, a video's metadata tags (ComfyUI's
 SaveVideo writes each as a JSON string, as SaveImage does in a PNG). A video's picture, for its thumbnail, is a
-frame from its start."""
+frame a third of the way in: an image-to-video's first frame is the picture it started from, which says nothing of
+the motion."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -11,7 +12,7 @@ from PIL import Image
 IMAGE_EXT = (".png",)
 VIDEO_EXT = (".mp4", ".webm", ".mov", ".mkv")
 MEDIA_EXT = IMAGE_EXT + VIDEO_EXT
-FRAME_AT = 0.1  # the thumbnail's frame: this far into the video (its very first frame is often black or still forming)
+FRAME_AT = 1 / 3  # the thumbnail's frame: this far into the video (its start is the picture an image-to-video began from)
 
 
 KINDS = {"images": "Images", "videos": "Videos"}  # images.kind: what the gallery shows one at a time
@@ -52,15 +53,21 @@ def info(path: str | Path) -> tuple[dict[str, str], int, int]:
     return tags, w, h
 
 
-def picture(path: str | Path) -> Image.Image:
-    """The file as a picture: an image itself, a video's frame from near its start."""
+def picture(path: str | Path, at: float = FRAME_AT) -> Image.Image:
+    """The file as a picture: an image itself; a video's frame this far into it (0: the start, 1: the end)."""
     if not is_video(path):
         return Image.open(path)
     import av
     with av.open(str(path)) as c:
         s = c.streams.video[0]
-        if s.duration and s.time_base:
-            c.seek(int(s.duration * FRAME_AT), stream=s, any_frame=False)
+        target = s.duration * at if s.duration else None  # in the stream's time base
+        if target:
+            c.seek(int(target), stream=s, any_frame=False, backward=True)  # the key frame before it, then decoded up to it
+        last = None
         for f in c.decode(s):
-            return f.to_image()
+            last = f
+            if target is None or f.pts is None or f.pts >= target:
+                break
+        if last is not None:
+            return last.to_image()
     raise OSError(f"{path} has no frame")

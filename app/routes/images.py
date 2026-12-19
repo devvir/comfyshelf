@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .. import comfymeta, db, facets, may, naming, prefs, rating, thumbs, trash, users, waiting
+from .. import comfymeta, db, facets, may, media, naming, prefs, rating, thumbs, trash, users, waiting
 from ..context import rel, settings
 from ..query import MINE, SCORE, ImageFilter, attribute_cols, auto_sql, card_cols, cards, image_filter
 
@@ -222,6 +222,8 @@ def image_detail(iid: int):
                      prompts=m["prompts"])
         except Exception:
             pass
+    if media.is_video(r["path"]) and not d.get("making"):  # its frames, side by side in the side panel
+        d["frames"] = [db.media_url("thumb", r["id"], r["sha256"]).replace(f"/thumb/{r['id']}", f"/frame/{r['id']}/{i}") for i in range(thumbs.FRAMES)]
     from ..inspection import store as inspections
     d["inspections"] = inspections.of(c, r["sha256"], r["profile"])
     job = r["job"] if "job" in r.keys() else None  # (a waiting job's card has none)
@@ -294,7 +296,7 @@ def destroy_images(body: TrashIn):
 
 def _file(iid: int, v: str = "") -> tuple[Path, str]:
     r = db.connect().execute(f"SELECT path, sha256 FROM images WHERE id=? AND {in_space()}", (iid,)).fetchone()
-    if r and v and not r["sha256"].startswith(v):
+    if r and v and not r["sha256"].startswith(v.split("-")[0]):  # (after the content: how a thumbnail is made)
         raise HTTPException(404, "The image file has changed. Reload the page.")
     if not r or not Path(r["path"]).exists():
         raise HTTPException(404, "The image file was not found. Rescan the library.")
@@ -321,6 +323,18 @@ def _cache(v: str) -> dict:
 def file(iid: int, v: str = "", name: str = ""):
     p, _ = _file(iid, v)
     return FileResponse(p, headers=_cache(v))
+
+
+@router.get("/frame/{iid}/{i}")
+def frame(iid: int, i: int, v: str = ""):
+    """One of a video's frames, evenly spaced (thumbs.FRAMES): the side panel shows them side by side."""
+    p, sha = _file(iid, v)
+    if not 0 <= i < thumbs.FRAMES or not media.is_video(p):
+        raise HTTPException(404, "There is no such frame.")
+    try:
+        return FileResponse(thumbs.frame(settings.thumb_dir, p, sha, i), media_type="image/webp", headers=_cache(v))
+    except Exception:  # noqa: BLE001 - a video no frame can be read from
+        raise HTTPException(404, "This frame could not be read from the video.") from None
 
 
 @router.get("/thumb/{iid}")

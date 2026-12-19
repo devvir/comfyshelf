@@ -134,7 +134,7 @@ def write_mp4(path: Path, g: dict | None, frames: int = 8, size=(64, 48)) -> Pat
     s = out.add_stream("libx264", rate=8)
     s.codec_context.width, s.codec_context.height, s.codec_context.pix_fmt = size[0], size[1], "yuv420p"
     for i in range(frames):
-        for p in s.encode(av.VideoFrame.from_ndarray(np.full((size[1], size[0], 3), 40 + i * 20, np.uint8), format="rgb24")):
+        for p in s.encode(av.VideoFrame.from_ndarray(np.full((size[1], size[0], 3), 10 + i * 235 // max(1, frames - 1), np.uint8), format="rgb24")):
             out.mux(p)
     for p in s.encode():
         out.mux(p)

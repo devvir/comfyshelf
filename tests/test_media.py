@@ -53,3 +53,39 @@ def test_a_video_the_engine_saved_comes_into_the_gallery_filed_with_its_thumbnai
             k.execute("DELETE FROM prompts WHERE hash = ?", (r["prompt_hash"],))
             k.execute("DELETE FROM attribute_values WHERE target IN (?, ?)", (r["sha256"], r["prompt_hash"]))
             k.commit()
+
+
+def test_a_video_s_thumbnail_and_frames_come_from_through_it_not_its_start(tmp_path):
+    """Each frame is brighter than the one before: a third of the way in is a third as bright, and the panel's five
+    frames come one after another, evenly spaced."""
+    from PIL import ImageStat
+    from app import thumbs
+    v = write_mp4(tmp_path / "b.mp4", None, frames=30)
+    light = lambda im: ImageStat.Stat(im.convert("L")).mean[0]  # noqa: E731
+    start, third, end = (light(media.picture(v, at)) for at in (0, media.FRAME_AT, 0.99))
+    assert start < 30 and 70 < third < 115 and end > 220 and media.FRAME_AT == 1 / 3
+    from PIL import Image
+    seen = [light(Image.open(thumbs.frame(tmp_path / "thumbs", v, "f" * 64, i))) for i in range(thumbs.FRAMES)]
+    assert seen == sorted(seen) and seen[-1] - seen[0] > 120
+
+
+def test_the_side_panel_s_frames_are_served_for_a_video_only(c):
+    from app import context, jobs
+    staged = write_mp4(context.settings.staging_dir / ":root:" / "cs-12~8261d57b_00001_.mp4", graph(seed=4343, scene="a red kite over the dunes"), frames=20)
+    jobs.run_now("watch", context.settings)
+    r = db.connect().execute("SELECT * FROM images WHERE seed = 4343").fetchone()
+    try:
+        url = db.media_url("thumb", r["id"], r["sha256"])
+        assert url.endswith("-2") and c.get(url).status_code == 200  # a thumbnail's address names how it is made
+        got = c.get(f"/frame/{r['id']}/4", params={"v": url.split("v=")[1]})
+        assert got.status_code == 200 and got.headers["content-type"] == "image/webp" and "immutable" in got.headers["cache-control"]
+        assert c.get(f"/frame/{r['id']}/5").status_code == 404
+        assert c.get(f"/frame/{r['id']}/-1").status_code == 404
+    finally:
+        Path(r["path"]).unlink(missing_ok=True)
+        k = db.connect()
+        k.execute("DELETE FROM images WHERE id = ?", (r["id"],))
+        k.execute("DELETE FROM prompts WHERE hash = ?", (r["prompt_hash"],))
+        k.execute("DELETE FROM attribute_values WHERE target IN (?, ?)", (r["sha256"], r["prompt_hash"]))
+        k.commit()
+        staged.unlink(missing_ok=True)

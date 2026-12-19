@@ -2151,6 +2151,12 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', width: 640, height: 360 };
     await r.fulfill({ response: res, json: body });
   });
+  await page.route(/\/api\/images\/\d+(\?|$)/, async r => {  // its frames, as the server lists them for a video
+    const res = await r.fetch(), body = await res.json();
+    await r.fulfill({ response: res, json: { ...body, frames: [0, 1, 2, 3, 4].map(i => `/test-frame/${i}.png`) } });
+  });
+  await page.route('**/test-frame/*', r => r.fulfill({ contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }));
   await page.goto('/#tab=gallery');
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
   await cards(page).first().click();
@@ -2163,6 +2169,14 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await panel.getByRole('button', { name: 'Zoom in' }).click();
   await expect(video).toHaveAttribute('style', /scale\(/);
   await page.keyboard.press('0');
+  // five frames side by side: a click on one takes the video there, paused
+  await expect(panel.getByRole('button', { name: /^Go to frame/ })).toHaveCount(5);
+  await panel.getByRole('button', { name: 'Go to frame 5 of 5' }).click();
+  await expect.poll(() => video.evaluate(e => (e as HTMLVideoElement).currentTime)).toBeGreaterThan(1.6);
+  expect(await video.evaluate(e => (e as HTMLVideoElement).paused)).toBe(true);
+  await page.keyboard.press('Home');  // back to the start
+  await expect.poll(() => video.evaluate(e => (e as HTMLVideoElement).currentTime)).toBeLessThan(0.5);
+  await video.evaluate(e => (e as HTMLVideoElement).play());
   // the keys of any player: Space pauses and plays, M turns the sound on, Shift+→ a second on
   const v = (k: 'paused' | 'muted' | 'currentTime') => video.evaluate((e, k) => (e as HTMLVideoElement)[k], k);
   await expect.poll(() => v('paused')).toBe(false);

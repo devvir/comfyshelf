@@ -5350,6 +5350,14 @@
       "title": "File",
       "type": "string"
      },
+     "frames": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Frames",
+      "type": "array"
+     },
      "full_path": {
       "title": "Full Path",
       "type": "string"
@@ -21237,6 +21245,63 @@
      }
     },
     "summary": "File"
+   }
+  },
+  "/frame/{iid}/{i}": {
+   "get": {
+    "description": "One of a video's frames, evenly spaced (thumbs.FRAMES): the side panel shows them side by side.",
+    "operationId": "frame_frame__iid___i__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "i",
+      "required": true,
+      "schema": {
+       "title": "I",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "v",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "V",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Frame"
    }
   },
   "/preview/{iid}": {

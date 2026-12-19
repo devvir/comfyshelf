@@ -3157,6 +3157,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/frame/{iid}/{i}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frame
+         * @description One of a video's frames, evenly spaced (thumbs.FRAMES): the side panel shows them side by side.
+         */
+        get: operations["frame_frame__iid___i__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/preview/{iid}": {
         parameters: {
             query?: never;
@@ -4928,6 +4948,11 @@ export interface components {
             family_label: string | null;
             /** File */
             file: string;
+            /**
+             * Frames
+             * @default []
+             */
+            frames?: string[];
             /** Full Path */
             full_path: string;
             /** Graph Nodes */
@@ -12702,6 +12727,40 @@ export interface operations {
             path: {
                 iid: number;
                 name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frame_frame__iid___i__get: {
+        parameters: {
+            query?: {
+                v?: string;
+            };
+            header?: never;
+            path: {
+                iid: number;
+                i: number;
             };
             cookie?: never;
         };

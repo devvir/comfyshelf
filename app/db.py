@@ -475,9 +475,13 @@ def tune(c: sqlite3.Connection) -> None:
         pass
 
 
+PICTURES = "2"  # how thumbnails are made: changed (a video's frame moved), every browser fetches them again
+
+
 def media_url(kind: str, iid: int, sha: str) -> str:
-    """/thumb or /file URL that names the content too: a browser cache can never show another image."""
-    return f"/{kind}/{iid}?v={sha[:12]}"
+    """/thumb or /file URL that names the content too: a browser cache can never show another image. A thumbnail's
+    also names how it is made."""
+    return f"/{kind}/{iid}?v={sha[:12]}" + (f"-{PICTURES}" if kind != "file" else "")
 
 
 def get_setting(c: sqlite3.Connection, key: str, default: str | None = None) -> str | None:

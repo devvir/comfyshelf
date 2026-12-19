@@ -192,6 +192,10 @@ do the keys, so you can go through many images or videos without leaving it. Esc
 the panel. Full screen fills the monitor. To fill only the browser window, turn off **Full screen fills the
 monitor** in Settings › Gallery › Viewer.
 
+A video's card shows a frame from a third of the way in, so a video made from a picture shows its motion, not the
+picture it started from. Its side panel has a **Frames** group: five frames spread evenly through the video, side
+by side. A click on a frame takes the video there, paused.
+
 A video plays at once, loops, and starts muted. Once you turn the sound on, the next video plays with sound too.
 Settings › Gallery › Viewer can turn off playing at once and looping.
 
