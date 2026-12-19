@@ -898,13 +898,19 @@ test('grouped, the rows follow the sort: each row placed by its edge image, a pa
   });
   const order = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-flip]')].map(e => e.dataset.flip!.slice(0, 8)));
   const before = await order();
+  // one row can hold both the oldest and the newest image (the tests before this one add images): then it is first
+  // either way, and turning the order round moves nothing
+  const moves = await firstRow(true) !== plain;
   await page.getByRole('button', { name: /^Sort direction/ }).click();
   await expect(heads.first()).toContainText(plain);
-  // the rows that changed places slide there, and the one that rose most glows: seen as it happens. On failure, what
-  // the rows were before and after, and whether the browser asks for less motion (CI fails here, nothing else does)
-  const why = async () => JSON.stringify({ before, after: await order(),
-    still: await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches) });
-  await expect.poll(() => page.evaluate(() => (window as unknown as { flips: number }).flips), { message: await why() }).toBeGreaterThan(0);
+  const flips = () => page.evaluate(() => (window as unknown as { flips: number }).flips);
+  if (moves) {  // the rows that changed places slide there, and the one that rose most glows: seen as it happens
+    const why = JSON.stringify({ before, after: await order(), still: await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches) });
+    await expect.poll(flips, { message: why }).toBeGreaterThan(0);
+  } else {  // nothing changed places: nothing slides
+    await page.waitForTimeout(300);
+    expect(await flips()).toBe(0);
+  }
   const ids = (await ask(false)).map(i => i.id);   // every card, row after row, in the server's order
   await expect.poll(() => cards(page).evaluateAll(cs => cs.length)).toBe(ids.length);
   await page.getByRole('button', { name: /^Sort direction/ }).click();   // back as it was, for the tests after this one
