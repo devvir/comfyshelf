@@ -30,14 +30,16 @@ def bad(rel: object, kind: str = "") -> bool:
 
 def check_lists(manifests: dict) -> None:
     """Every entry of every list: a safe path, a sha256 (or None: a big file the other install has not hashed), a
-    size, and a safe space for an image."""
+    size, and a safe space for an image (other kinds send none: null).
+    """
     for kind, files in manifests.items():
         if not isinstance(files, list):
             raise BadList(REFUSED)
         for f in files:
             sha = f.get("sha256") if isinstance(f, dict) else ""
             if (not isinstance(f, dict) or bad(f.get("path"), kind) or (sha is not None and not SHA.fullmatch(str(sha)))  # a big file not hashed yet: None
-                    or not isinstance(f.get("size"), int) or f["size"] < 0 or ("space" in f and bad(f["space"]))):
+                    or not isinstance(f.get("size"), int) or f["size"] < 0
+                    or (bad(f.get("space")) if kind in ("images", "trash") else f.get("space") is not None and bad(f["space"]))):
                 raise BadList(REFUSED)
 
 

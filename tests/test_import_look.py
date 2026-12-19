@@ -393,3 +393,16 @@ def test_plain_http_to_an_address_outside_this_network_is_refused(monkeypatch):
     monkeypatch.setattr(remote.socket, "getaddrinfo", lambda host, port: [(0, 0, 0, "", ("192.168.1.5", 0))])
     Remote("http://box.example.com").check_secure()  # a name of this network's own: plain http is fine
     Remote("http://127.0.0.1:9").check_secure()
+
+
+def test_the_lists_as_the_export_route_sends_them_pass_the_check():
+    """The route sends every field of a file, a kind without spaces with "space": null: that is a good list."""
+    from fastapi.encoders import jsonable_encoder
+    from app.importing import paths
+    from app.schemas.export import ExportFiles
+    sent = lambda kind, files: jsonable_encoder(ExportFiles(kind=kind, files=files))["files"]  # noqa: E731
+    paths.check_lists({"uploads": sent("uploads", [{"path": "a.png", "size": 1, "sha256": "d" * 64}]),
+                       "models": sent("models", [{"path": "checkpoints/x.safetensors", "size": 9, "sha256": None}]),
+                       "images": sent("images", [{"path": "default/a.png", "size": 1, "sha256": "e" * 64, "space": "default"}])})
+    with pytest.raises(paths.BadList):
+        paths.check_lists({"images": sent("images", [{"path": "default/a.png", "size": 1, "sha256": "e" * 64}])})  # an image needs its space
