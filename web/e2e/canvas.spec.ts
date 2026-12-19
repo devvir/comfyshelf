@@ -837,3 +837,26 @@ test('a node is dragged by its title like the rest of its bar; the toolbox is aw
   await title.dblclick();
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();  // a double click still is
 });
+
+test('a missing model downloaded from the canvas is seen there once it is in, even with no events coming through', async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // the page's own requests, seen by the test
+  const page = await ctx.newPage();
+  await page.route('**/api/events', () => { /* held: never answered */ });  // a proxy that holds the page's events back: the list of downloads still tells
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menu').getByText('From file...').click();
+  const lora = { id: 1, type: 'LoraLoaderModelOnly', pos: [0, 0], size: [300, 100], flags: {}, order: 0, mode: 0,
+    inputs: [{ name: 'model', type: 'MODEL', link: null }], outputs: [{ name: 'MODEL', type: 'MODEL', links: [] }],
+    properties: { models: [{ name: 'cafe_style_v2.safetensors', url: 'https://civitai.com/api/download/models/111', directory: 'loras' }] },
+    widgets_values: ['cafe_style_v2.safetensors', 1] };
+  const wf = { last_node_id: 1, last_link_id: 0, links: [], groups: [], version: 0.4, nodes: [lora] };
+  await (await chooser).setFiles({ name: 'lora.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wf)) });
+  await expect(page.getByText('model missing')).toBeVisible();
+  await page.getByRole('button', { name: 'Get...' }).click();
+  await page.getByRole('dialog', { name: 'Missing models' }).getByRole('button', { name: 'Download', exact: true }).click();
+  await expect(page.getByText('model downloading')).toBeVisible();
+  await expect(page.getByText(/model (missing|downloading)/)).toBeHidden({ timeout: 10_000 });  // in: nothing to reload
+  await ctx.close();
+});

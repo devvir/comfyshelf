@@ -18,6 +18,14 @@ ASKED: list = []  # what the stand-in builder was asked to do to one card's engi
 CARDS = [{"n": 1, "used": True, "device": "card0"}, {"n": 2, "used": True, "device": "card1"}]  # the machine's cards, as that builder lists them
 
 
+
+def _loras() -> dict[str, list[str]]:
+    from tests import fake_comfy
+    return {n: list(fake_comfy.OPTIONS[n]["lora_name"]) for n in ("LoraLoader", "LoraLoaderModelOnly")}
+
+
+LORAS_AT_START = _loras()
+
 def manager_world(on_built=lambda packs: None) -> None:
     """The engine's config as ./shelf makes it (built as set), ComfyUI-Manager's lists (a few made-up
     entries, as if fetched today), and a builder that "builds" in a second."""
@@ -212,6 +220,8 @@ def explorer_world() -> None:
                 "lastModified": "2026-10-01", "cardData": {"license": "other"}, "siblings": [{"rfilename": "flux1-dev.safetensors", "size": 23800000000}]}
         return (repo, None) if "/api/models/black" in url else ([repo], None)
 
+    from tests import fake_comfy
+
     def arrive(d: manager.Download, dest: Path, token: str | None) -> None:
         if d.url.endswith("/121") and token != "right-key":  # this one's creator asks downloaders to sign in
             d.state, d.error = "failed", manager._refused(d, 401, "Unauthorized", bool(token))
@@ -226,6 +236,13 @@ def explorer_world() -> None:
         dest.write_bytes(b"x")
         d.state = "done"
         explore._base._have = (0.0, {})
+        if d.folder == "loras":  # the engine lists it now, as ComfyUI does a file put in its folder
+            for node in ("LoraLoader", "LoraLoaderModelOnly"):
+                if d.filename not in fake_comfy.OPTIONS[node]["lora_name"]:
+                    fake_comfy.OPTIONS[node]["lora_name"].append(d.filename)
+        manager._engines_look_again()  # as a real download ends: the lists read again, then the news
+        from app import events
+        events.emit("download.ended", None, name=d.filename, state=d.state, error=d.error, user=d.user)
 
     civitai._get, huggingface._get, manager._download = fake_civitai, fake_hf, arrive
     from app.inspection import jobs as inspect_jobs  # a stand-in download is a byte, not the model's size: there is enough
@@ -372,6 +389,9 @@ def main(port: int) -> None:
         for f in [p for p in (TMP / "models").rglob("*") if p.is_file() and p not in models_at_start]:
             f.unlink()  # a model a test downloaded: not there for the next one
         manager.downloads.clear()
+        from tests import fake_comfy
+        for node in ("LoraLoader", "LoraLoaderModelOnly"):  # the engine's LoRAs as at the start (a download adds one)
+            fake_comfy.OPTIONS[node]["lora_name"][:] = LORAS_AT_START[node]
         from app import importing
         importing.stop()  # an import a test left: stopped, then nothing of it kept
         for _ in range(100):
