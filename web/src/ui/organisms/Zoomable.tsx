@@ -23,7 +23,7 @@ interface Props extends React.HTMLAttributes<HTMLDivElement> {
   onSingleClick?: () => void;  // a click on the image that isn't a pan, nor the first of a double-click (that's onDoubleClick's)
   bare?: boolean;  // the picture alone: no zoom controls
   tools?: React.ReactNode;  // more controls for this picture, in the bar with the zoom's (top right)
-  video?: boolean;  // src is a video: it plays, with its own controls, and is not zoomed
+  video?: boolean;  // src is a video: it plays, with its own controls; it fits, zooms and pans as an image does
 }
 const DBL_MS = 250, STILL = 4;  // ms to wait for a second click; px a click may move
 const SWIPE = 60;  // px across for a swipe, and twice as far across as down (with nothing shown beside)
@@ -238,7 +238,8 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
         clearTimeout(single.current);
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
-      {show && video ? <video key={show} src={show} controls loop autoPlay muted playsInline style={imgStyle} data-main data-nozoom onLoadedData={() => onImgLoad?.()} />
+      {show && video ? <video ref={img as unknown as React.Ref<HTMLVideoElement>} key={show} src={show} controls loop autoPlay muted playsInline style={imgStyle} data-main
+        onLoadedMetadata={() => { apply(); onImgLoad?.(); }} />
         : show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={holder ? light : undefined}
         onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it
@@ -249,13 +250,11 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
       })()}
       {children}
       {src && !bare && <div className={s.tools} data-ztools onDoubleClick={e => e.stopPropagation()}>
-        {!video && <>
-          <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />
-          <span className={s.pct}>{pct}</span>
-          <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" keys="+" onClick={api.in} />
-          <Button tone="quiet" size="compact-xs" title="Reset (0)" onClick={api.reset}>Reset</Button>
-        </>}
-        {tools && <>{!video && <span className={s.sep} />}{tools}</>}
+        <IconButton icon="minus" iconSize={15} size="sm" label="Zoom out" keys="−" onClick={api.out} />
+        <span className={s.pct}>{pct}</span>
+        <IconButton icon="plus" iconSize={15} size="sm" label="Zoom in" keys="+" onClick={api.in} />
+        <Button tone="quiet" size="compact-xs" title="Reset (0)" onClick={api.reset}>Reset</Button>
+        {tools && <><span className={s.sep} />{tools}</>}
       </div>}
     </div>
   );

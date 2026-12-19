@@ -2123,3 +2123,28 @@ test('the gallery shows one kind of file at a time: images unless another is pic
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(cards(page).first()).toBeVisible();
 });
+
+test('a video plays in the side panel, fits it, and zooms as a picture does', async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 },  // the page's requests, seen by the test (not by the app's worker)
+    storageState: { cookies: [], origins: [{ origin: new URL(test.info().project.use.baseURL!).origin, localStorage: [{ name: 'comfyshelf', value: '{"state":{"tab":"gallery"},"version":0}' }] }] } });
+  const page = await ctx.newPage();
+  const clip = await import('fs').then(fs => fs.readFileSync(new URL('./files/clip.webm', import.meta.url)));
+  await page.route('**/clip.webm*', r => r.fulfill({ body: clip, contentType: 'video/webm' }));
+  await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
+    const res = await r.fetch(), body = await res.json();
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', width: 640, height: 360 };
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.goto('/#tab=gallery');
+  await expect(cards(page).first().getByLabel('Video')).toBeVisible();
+  await cards(page).first().click();
+  const panel = page.getByRole('complementary', { name: 'Image details' }), video = panel.locator('video');
+  await expect(video).toBeVisible();
+  await expect.poll(() => video.evaluate(v => (v as HTMLVideoElement).videoWidth)).toBe(640);
+  const box = (await panel.locator('[data-main]').boundingBox())!, area = (await video.evaluate(v => v.parentElement!.getBoundingClientRect().width));
+  expect(box.width).toBeLessThanOrEqual(area + 1);  // it fits the panel
+  await video.hover();
+  await panel.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(video).toHaveAttribute('style', /scale\(/);
+  await ctx.close();
+});
