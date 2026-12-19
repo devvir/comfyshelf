@@ -15,10 +15,10 @@ import { autoOpenPreview, useSession, type GenSource } from '../../store/session
 import { known } from '../attributes/api';
 import { CreateRows, fromFilters, VARIES, VARIES_TIP, type Values } from '../attributes/Create';
 import { ui } from '../../store/ui';
-import { goTool } from '../../app/nav';
+import { GetFile } from '../downloads/GetFile';
 import { scopeIds, scopes, type Scope } from '../../lib/scope';
 import {
-  ask, askText, Button, Clickable, ComfySelect, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, TextArea, TextBlock, toast, toastError,
+  ask, askText, Button, ComfySelect, MissingNotice, EngineNotice, Dialog, DialogBody, DialogHeader, DialogLayout, Dropdown, FormGrid, FormRow, GhostButton, IconButton, LoraList, Segmented, Notice, NumberField, QueueFooter, ScopePicker, SectionTitle, SeedsPicker, TextArea, TextBlock, toast, toastError,
 } from '../../ui';
 import { useGalleryPage } from '../gallery/useGallery';
 import { shortName } from '../../lib/format';
@@ -286,8 +286,9 @@ function Window({ src, closer }: { src: GenSource; closer: React.MutableRefObjec
           {!tt.comfy.ok && <FormRow full><EngineNotice conn={tt.comfy} /></FormRow>}
           {tt.problem && <FormRow full><Notice>{tt.problem}</Notice></FormRow>}
           {tt.warning && <FormRow full><Notice tone="warn">{tt.warning}</Notice></FormRow>}
-          {tt.missing.length > 0 && <FormRow full><Notice>ComfyUI is missing files this workflow needs: {tt.missing.map(m => shortName(m.file)).join(', ')}. <Clickable link
-            onClick={() => { set({ gen: null }); goTool('workflows'); }}>The Workflows tool has the download links.</Clickable></Notice></FormRow>}
+          {tt.missing.length > 0 && <FormRow full><MissingNotice blocking
+            items={tt.missing.map(m => ({ name: m.file.split('/').pop()!, url: m.url ?? '', where: m.folder ? `models/${m.folder}` : 'models' }))}
+            action={n => { const m = tt.missing.find(x => x.file.split('/').pop() === n.name); return m && <GetFile url={m.url} folder={m.folder} file={n.name} />; }} /></FormRow>}
           <CreateRows shown={sourceValues} varies={varies} changed={given} onChange={setGiven} locked={!promptEdited} />
           <FormRow label="Model">
             <ComfySelect value={own ? common?.model ?? '' : tt.model} auto={batch ? OWN : undefined}
