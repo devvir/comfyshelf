@@ -1,633 +1,6 @@
 {
- "last_node_id": 11,
- "last_link_id": 12,
- "nodes": [
-  {
-   "id": 1,
-   "type": "UNETLoader",
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    340,
-    140
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      1
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UNETLoader",
-    "models": [
-     {
-      "name": "wan2.2_ti2v_5B_fp16.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
-      "directory": "diffusion_models"
-     }
-    ]
-   },
-   "widgets_values": [
-    "wan2.2_ti2v_5B_fp16.safetensors",
-    "default"
-   ],
-   "title": "Wan 5B model"
-  },
-  {
-   "id": 2,
-   "type": "CLIPLoader",
-   "pos": [
-    0,
-    190
-   ],
-   "size": [
-    340,
-    172
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "links": [
-      2,
-      3
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPLoader",
-    "models": [
-     {
-      "name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-      "directory": "text_encoders"
-     }
-    ]
-   },
-   "widgets_values": [
-    "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-    "wan",
-    "default"
-   ]
-  },
-  {
-   "id": 3,
-   "type": "VAELoader",
-   "pos": [
-    0,
-    412
-   ],
-   "size": [
-    340,
-    108
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "VAE",
-     "type": "VAE",
-     "links": [
-      4,
-      10
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAELoader",
-    "models": [
-     {
-      "name": "wan2.2_vae.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors",
-      "directory": "vae"
-     }
-    ]
-   },
-   "widgets_values": [
-    "wan2.2_vae.safetensors"
-   ]
-  },
-  {
-   "id": 4,
-   "type": "ModelSamplingSD3",
-   "pos": [
-    400,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 1
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      5
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ModelSamplingSD3"
-   },
-   "widgets_values": [
-    8
-   ]
-  },
-  {
-   "id": 5,
-   "type": "CLIPTextEncode",
-   "pos": [
-    880,
-    0
-   ],
-   "size": [
-    420,
-    228
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 2
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      6
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    "Waves roll onto a black sand beach at dusk; foam spreads and slides back. A slow aerial shot moving along the shore."
-   ],
-   "title": "Prompt"
-  },
-  {
-   "id": 6,
-   "type": "CLIPTextEncode",
-   "pos": [
-    880,
-    278
-   ],
-   "size": [
-    420,
-    228
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 3
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      7
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
-   ],
-   "title": "Negative prompt (Wan's default, in Chinese)"
-  },
-  {
-   "id": 7,
-   "type": "Wan22ImageToVideoLatent",
-   "pos": [
-    1440,
-    0
-   ],
-   "size": [
-    340,
-    230
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 4
-    },
-    {
-     "name": "start_image",
-     "type": "IMAGE",
-     "link": null
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      8
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "Wan22ImageToVideoLatent"
-   },
-   "widgets_values": [
-    1280,
-    704,
-    121,
-    1
-   ],
-   "title": "Size and length"
-  },
-  {
-   "id": 8,
-   "type": "KSampler",
-   "pos": [
-    1840,
-    0
-   ],
-   "size": [
-    340,
-    346
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 5
-    },
-    {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 6
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 7
-    },
-    {
-     "name": "latent_image",
-     "type": "LATENT",
-     "link": 8
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      9
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "KSampler"
-   },
-   "widgets_values": [
-    0,
-    "randomize",
-    20,
-    5.0,
-    "uni_pc",
-    "simple",
-    1.0
-   ]
-  },
-  {
-   "id": 9,
-   "type": "VAEDecodeTiled",
-   "pos": [
-    2240,
-    0
-   ],
-   "size": [
-    340,
-    230
-   ],
-   "flags": {},
-   "order": 3,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "samples",
-     "type": "LATENT",
-     "link": 9
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 10
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      11
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAEDecodeTiled"
-   },
-   "widgets_values": [
-    512,
-    64,
-    64,
-    8
-   ]
-  },
-  {
-   "id": 10,
-   "type": "CreateVideo",
-   "pos": [
-    2720,
-    0
-   ],
-   "size": [
-    340,
-    262
-   ],
-   "flags": {},
-   "order": 4,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "link": 11
-    },
-    {
-     "name": "audio",
-     "type": "AUDIO",
-     "link": null
-    }
-   ],
-   "outputs": [
-    {
-     "name": "VIDEO",
-     "type": "VIDEO",
-     "links": [
-      12
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CreateVideo"
-   },
-   "widgets_values": [
-    24,
-    "auto",
-    "sRGB",
-    "auto",
-    "none"
-   ]
-  },
-  {
-   "id": 11,
-   "type": "SaveVideo",
-   "pos": [
-    3120,
-    0
-   ],
-   "size": [
-    340,
-    204
-   ],
-   "flags": {},
-   "order": 5,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "video",
-     "type": "VIDEO",
-     "link": 12
-    }
-   ],
-   "outputs": [
-    {
-     "name": "video",
-     "type": "VIDEO",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "SaveVideo"
-   },
-   "widgets_values": [
-    "video/ComfyShelf",
-    "auto",
-    "auto",
-    "auto"
-   ]
-  }
- ],
- "links": [
-  [
-   1,
-   1,
-   0,
-   4,
-   0,
-   "MODEL"
-  ],
-  [
-   2,
-   2,
-   0,
-   5,
-   0,
-   "CLIP"
-  ],
-  [
-   3,
-   2,
-   0,
-   6,
-   0,
-   "CLIP"
-  ],
-  [
-   4,
-   3,
-   0,
-   7,
-   0,
-   "VAE"
-  ],
-  [
-   5,
-   4,
-   0,
-   8,
-   0,
-   "MODEL"
-  ],
-  [
-   6,
-   5,
-   0,
-   8,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   7,
-   6,
-   0,
-   8,
-   2,
-   "CONDITIONING"
-  ],
-  [
-   8,
-   7,
-   0,
-   8,
-   3,
-   "LATENT"
-  ],
-  [
-   9,
-   8,
-   0,
-   9,
-   0,
-   "LATENT"
-  ],
-  [
-   10,
-   3,
-   0,
-   9,
-   1,
-   "VAE"
-  ],
-  [
-   11,
-   9,
-   0,
-   10,
-   0,
-   "IMAGE"
-  ],
-  [
-   12,
-   10,
-   0,
-   11,
-   0,
-   "VIDEO"
-  ]
- ],
- "groups": [
-  {
-   "title": "Models",
-   "bounding": [
-    -30,
-    -70,
-    800,
-    630
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Prompt",
-   "bounding": [
-    850,
-    -70,
-    480,
-    616
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Generate",
-   "bounding": [
-    1410,
-    -70,
-    1200,
-    456
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Save",
-   "bounding": [
-    2690,
-    -70,
-    800,
-    372
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  }
- ],
+ "last_node_id": 12,
+ "last_link_id": 21,
  "config": {},
  "extra": {
   "ds": {
@@ -655,5 +28,964 @@
    ]
   }
  },
- "version": 0.4
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 12,
+   "type": "4946bec8-55ab-58da-a174-4badce8d0e6c",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    440,
+    520
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "Text to video, 720p (Wan 2.2 5B)",
+   "inputs": [
+    {
+     "name": "Prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "Prompt"
+     },
+     "link": null
+    },
+    {
+     "name": "Negative prompt (Wan's default, in Chinese)",
+     "type": "STRING",
+     "widget": {
+      "name": "Negative prompt (Wan's default, in Chinese)"
+     },
+     "link": null
+    },
+    {
+     "name": "Wan 5B model",
+     "type": "COMBO",
+     "widget": {
+      "name": "Wan 5B model"
+     },
+     "link": null
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": null
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": null
+    },
+    {
+     "name": "length",
+     "type": "INT",
+     "widget": {
+      "name": "length"
+     },
+     "link": null
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [
+      14
+     ]
+    }
+   ],
+   "properties": {},
+   "widgets_values": [
+    "Waves roll onto a black sand beach at dusk; foam spreads and slides back. A slow aerial shot moving along the shore.",
+    "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走",
+    "wan2.2_ti2v_5B_fp16.safetensors",
+    1280,
+    704,
+    121,
+    0
+   ]
+  },
+  {
+   "id": 11,
+   "type": "SaveVideo",
+   "pos": [
+    520,
+    0
+   ],
+   "size": [
+    340,
+    204
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 14
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "video/ComfyShelf",
+    "auto",
+    "auto",
+    "auto"
+   ]
+  }
+ ],
+ "links": [
+  [
+   14,
+   12,
+   0,
+   11,
+   0,
+   "VIDEO"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "4946bec8-55ab-58da-a174-4badce8d0e6c",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "Text to video, 720p (Wan 2.2 5B)",
+    "state": {
+     "lastGroupId": 4,
+     "lastNodeId": 10,
+     "lastLinkId": 21,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      -260,
+      0,
+      120,
+      180
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      3200,
+      0,
+      120,
+      60
+     ]
+    },
+    "inputs": [
+     {
+      "name": "Prompt",
+      "type": "STRING",
+      "linkIds": [
+       15
+      ],
+      "label": "Prompt",
+      "id": "83270224-4d25-5adf-9d57-c23890f40afc"
+     },
+     {
+      "name": "Negative prompt (Wan's default, in Chinese)",
+      "type": "STRING",
+      "linkIds": [
+       16
+      ],
+      "label": "Negative prompt (Wan's default, in Chinese)",
+      "id": "92bdc8fc-7066-5728-b775-ae1a10d8e6b0"
+     },
+     {
+      "name": "Wan 5B model",
+      "type": "COMBO",
+      "linkIds": [
+       17
+      ],
+      "label": "Wan 5B model",
+      "id": "778d9a45-188e-5c53-acd1-245f2b8ee627"
+     },
+     {
+      "name": "width",
+      "type": "INT",
+      "linkIds": [
+       18
+      ],
+      "label": "width",
+      "id": "b693a7db-d8f5-5362-8600-7737f0f3c8c4"
+     },
+     {
+      "name": "height",
+      "type": "INT",
+      "linkIds": [
+       19
+      ],
+      "label": "height",
+      "id": "dd7251bd-5862-54e4-8414-01ed2207574f"
+     },
+     {
+      "name": "length",
+      "type": "INT",
+      "linkIds": [
+       20
+      ],
+      "label": "length",
+      "id": "7b0d22bd-029e-5122-b156-ae72aa739d4b"
+     },
+     {
+      "name": "seed",
+      "type": "INT",
+      "linkIds": [
+       21
+      ],
+      "label": "seed",
+      "id": "a91b9fea-c787-5078-be95-e4ddef8ddb24"
+     }
+    ],
+    "outputs": [
+     {
+      "name": "video",
+      "type": "VIDEO",
+      "linkIds": [
+       13
+      ],
+      "label": "video",
+      "id": "1316cfe7-947c-58a4-8600-36ed31d92eb3"
+     }
+    ],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "unet_name"
+        },
+        "link": 17
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         1
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UNETLoader",
+       "models": [
+        {
+         "name": "wan2.2_ti2v_5B_fp16.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors",
+         "directory": "diffusion_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan2.2_ti2v_5B_fp16.safetensors",
+       "default"
+      ],
+      "title": "Wan 5B model"
+     },
+     {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+       0,
+       190
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "CLIP",
+        "type": "CLIP",
+        "links": [
+         2,
+         3
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPLoader",
+       "models": [
+        {
+         "name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+         "directory": "text_encoders"
+        }
+       ]
+      },
+      "widgets_values": [
+       "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+       "wan",
+       "default"
+      ]
+     },
+     {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+       0,
+       412
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         4,
+         10
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "wan2.2_vae.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan2.2_vae.safetensors"
+      ]
+     },
+     {
+      "id": 4,
+      "type": "ModelSamplingSD3",
+      "pos": [
+       400,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 1
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         5
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ModelSamplingSD3"
+      },
+      "widgets_values": [
+       8
+      ]
+     },
+     {
+      "id": 5,
+      "type": "CLIPTextEncode",
+      "pos": [
+       880,
+       0
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 2
+       },
+       {
+        "name": "text",
+        "type": "STRING",
+        "widget": {
+         "name": "text"
+        },
+        "link": 15
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         6
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       "Waves roll onto a black sand beach at dusk; foam spreads and slides back. A slow aerial shot moving along the shore."
+      ],
+      "title": "Prompt"
+     },
+     {
+      "id": 6,
+      "type": "CLIPTextEncode",
+      "pos": [
+       880,
+       278
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 3
+       },
+       {
+        "name": "text",
+        "type": "STRING",
+        "widget": {
+         "name": "text"
+        },
+        "link": 16
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         7
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走"
+      ],
+      "title": "Negative prompt (Wan's default, in Chinese)"
+     },
+     {
+      "id": 7,
+      "type": "Wan22ImageToVideoLatent",
+      "pos": [
+       1440,
+       0
+      ],
+      "size": [
+       340,
+       230
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 4
+       },
+       {
+        "name": "start_image",
+        "type": "IMAGE",
+        "link": null
+       },
+       {
+        "name": "width",
+        "type": "INT",
+        "widget": {
+         "name": "width"
+        },
+        "link": 18
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "widget": {
+         "name": "height"
+        },
+        "link": 19
+       },
+       {
+        "name": "length",
+        "type": "INT",
+        "widget": {
+         "name": "length"
+        },
+        "link": 20
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         8
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "Wan22ImageToVideoLatent"
+      },
+      "widgets_values": [
+       1280,
+       704,
+       121,
+       1
+      ],
+      "title": "Size and length"
+     },
+     {
+      "id": 8,
+      "type": "KSampler",
+      "pos": [
+       1840,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 5
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 6
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 7
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 8
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 21
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         9
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       20,
+       5.0,
+       "uni_pc",
+       "simple",
+       1.0
+      ]
+     },
+     {
+      "id": 9,
+      "type": "VAEDecodeTiled",
+      "pos": [
+       2240,
+       0
+      ],
+      "size": [
+       340,
+       230
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 9
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 10
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         11
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEDecodeTiled"
+      },
+      "widgets_values": [
+       512,
+       64,
+       64,
+       8
+      ]
+     },
+     {
+      "id": 10,
+      "type": "CreateVideo",
+      "pos": [
+       2720,
+       0
+      ],
+      "size": [
+       340,
+       262
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "link": 11
+       },
+       {
+        "name": "audio",
+        "type": "AUDIO",
+        "link": null
+       }
+      ],
+      "outputs": [
+       {
+        "name": "VIDEO",
+        "type": "VIDEO",
+        "links": [
+         13
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+       24,
+       "auto",
+       "sRGB",
+       "auto",
+       "none"
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "title": "Models",
+      "bounding": [
+       -30,
+       -70,
+       800,
+       630
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Prompt",
+      "bounding": [
+       850,
+       -70,
+       480,
+       616
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Generate",
+      "bounding": [
+       1410,
+       -70,
+       1200,
+       456
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Save",
+      "bounding": [
+       2690,
+       -70,
+       800,
+       372
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 2,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 5,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 3,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 4,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 7,
+      "target_slot": 0,
+      "type": "VAE"
+     },
+     {
+      "id": 5,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 6,
+      "origin_id": 5,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 7,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 8,
+      "origin_id": 7,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 9,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 10,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 11,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 13,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "VIDEO"
+     },
+     {
+      "id": 15,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 5,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 16,
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 6,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 17,
+      "origin_id": -10,
+      "origin_slot": 2,
+      "target_id": 1,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 18,
+      "origin_id": -10,
+      "origin_slot": 3,
+      "target_id": 7,
+      "target_slot": 2,
+      "type": "INT"
+     },
+     {
+      "id": 19,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 7,
+      "target_slot": 3,
+      "type": "INT"
+     },
+     {
+      "id": 20,
+      "origin_id": -10,
+      "origin_slot": 5,
+      "target_id": 7,
+      "target_slot": 4,
+      "type": "INT"
+     },
+     {
+      "id": 21,
+      "origin_id": -10,
+      "origin_slot": 6,
+      "target_id": 8,
+      "target_slot": 4,
+      "type": "INT"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
 }

@@ -9,7 +9,7 @@ import { ModelSearch } from '../manager/ModelSearch';
 import { PacksFor } from '../manager/PacksFor';
 import { folderOf } from './modelFolders';
 import { comboOptions, inputSpecs, specOpts, specType, VIRTUAL, type NodeDef, type WfNode, type Workflow } from './doc';
-import { definitions, swapValue } from './subgraph';
+import { definitions, promoted, promotedTarget, swapValue } from './subgraph';
 import { edit, useCanvas } from './store';
 import s from './Canvas.module.css';
 
@@ -30,20 +30,29 @@ export function needs(wf: Workflow, defs: Record<string, NodeDef>, layouts: Layo
  * download link and folder, and whether the engine has it (here). One rule for the Missing bar and the template pages. */
 export function modelsOf(wf: Workflow, defs: Record<string, NodeDef>, layouts: Layouts) {
   const subs = definitions(wf), types = new Set<string>(), files: (File & { here: boolean })[] = [];
+  const consider = (n: WfNode, input: string, v: unknown) => {
+    const spec = new Map(inputSpecs(defs[n.type])).get(input);
+    if (!spec || specType(spec) !== 'COMBO' || typeof v !== 'string' || !/\.(safetensors|ckpt|pt|pth|bin|gguf|sft|onnx)$/i.test(v)) return;
+    const o = specOpts(spec), models = (n.properties?.models as { name: string; url: string; directory: string }[] | undefined) ?? [];
+    if (o.image_upload || o.remote) return;
+    const m = models.find(x => x.name === v || v.endsWith('/' + x.name));
+    if (!files.some(f => f.value === v)) files.push({ node: n.type, input, value: v, url: m?.url, folder: m?.directory, here: comboOptions(spec).includes(v) });
+  };
   for (const n of allNodes(wf)) {
-    if (VIRTUAL.has(n.type) || subs.has(n.type)) continue;
-    const d = defs[n.type];
-    if (!d) { types.add(n.type); continue; }
+    if (VIRTUAL.has(n.type)) continue;
+    const def = subs.get(n.type);
+    if (def) {  // a model chosen on the instance, for a loader inside
+      for (const p of promoted(n, def)) {
+        const t = promotedTarget(def, p);
+        if (t && defs[t.node.type] && Array.isArray(n.widgets_values)) consider(t.node, t.input, n.widgets_values[p.index]);
+      }
+      continue;
+    }
+    if (!defs[n.type]) { types.add(n.type); continue; }
     const values = n.widgets_values;
     if (!Array.isArray(values)) continue;
-    const specs = new Map(inputSpecs(d)), models = (n.properties?.models as { name: string; url: string; directory: string }[] | undefined) ?? [];
     (layouts[n.type] ?? []).forEach((w, i) => {
-      const spec = w.input ? specs.get(w.input) : undefined, v = values[i];
-      if (!spec || specType(spec) !== 'COMBO' || typeof v !== 'string' || !/\.(safetensors|ckpt|pt|pth|bin|gguf|sft|onnx)$/i.test(v)) return;
-      const o = specOpts(spec);
-      if (o.image_upload || o.remote || n.inputs?.some(x => x.name === w.input && x.link != null)) return;
-      const m = models.find(x => x.name === v || v.endsWith('/' + x.name));
-      if (!files.some(f => f.value === v)) files.push({ node: n.type, input: w.input!, value: v, url: m?.url, folder: m?.directory, here: comboOptions(spec).includes(v) });
+      if (w.input && !n.inputs?.some(x => x.name === w.input && x.link != null)) consider(n, w.input, values[i]);
     });
   }
   return { types: [...types].sort(), files };

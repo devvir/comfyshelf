@@ -19,7 +19,7 @@ MODEL = (".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".sft")
 def _named_models(wf: dict) -> tuple[set[str], set[str]]:
     """(the model files its nodes name, those given a download link)."""
     named, linked = set(), set()
-    for n in wf["nodes"]:
+    for n in [*wf["nodes"], *(m for sub in (wf.get("definitions") or {}).get("subgraphs") or [] for m in sub["nodes"])]:
         named |= {v.split("/")[-1] for v in n.get("widgets_values") or [] if isinstance(v, str) and v.endswith(MODEL)}
         linked |= {m["name"] for m in (n.get("properties") or {}).get("models") or [] if m.get("url", "").startswith("https://")}
     return named, linked
@@ -48,3 +48,20 @@ def test_a_built_template_is_its_spec_as_it_stands(name):
     assert path.is_file(), f"{path} is not built: python -m tools.templates {name}"
     assert json.loads(path.read_text()) == json.loads(json.dumps(wf)), f"{path} is out of date: python -m tools.templates {name}"
     assert {"purpose", "vram"} <= set(wf["extra"]["shelf"])
+
+
+def _plain_ids(api: dict) -> dict:
+    """A job with its node ids as they are before packing (a node inside a subgraph is "instance:node")."""
+    last = lambda v: v.rsplit(":", 1)[-1]  # noqa: E731
+    return {last(k): {**n, "inputs": {i: [last(v[0]), v[1]] if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) else v
+                                      for i, v in n["inputs"].items()}} for k, n in api.items()}
+
+
+@pytest.mark.parametrize("name", builder.names())
+def test_a_packed_template_makes_the_same_job_as_its_nodes_unpacked(name, monkeypatch):
+    """Packing a template into a subgraph changes what the canvas shows, never what runs."""
+    import random
+    _, packed = builder.build(name, DEFS)
+    monkeypatch.setattr(builder, "PLAIN", {name.split("/")[0].capitalize()})
+    _, plain = builder.build(name, DEFS)
+    assert _plain_ids(canvas.to_api(packed, DEFS, random.Random(0))) == canvas.to_api(plain, DEFS, random.Random(0))

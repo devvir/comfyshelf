@@ -113,6 +113,13 @@ export function innerTarget(def: Workflow, k: number): { node: WfNode; input: st
   return node && input ? { node, input } : null;
 }
 
+/** The inner node and input an instance's promoted value sets. */
+export function promotedTarget(def: Workflow, p: Promoted): { node: WfNode; input: string } | null {
+  const k = p.input != null ? (def.inputs ?? []).findIndex(io => io.name === p.input) : -1;
+  const node = k < 0 && p.node != null ? def.nodes.find(x => x.id === p.node) : undefined;
+  return k >= 0 ? innerTarget(def, k) : node ? { node, input: p.name } : null;
+}
+
 /** A new input or output on a subgraph, added to every instance (an input that sets a widget inside gets a
  * widget on the instances, with value). Returns its index. */
 export function addIO(wf: Workflow, defId: string, kind: 'inputs' | 'outputs', name: string, type: string, widget?: { value: unknown }): [Workflow, number] {
@@ -317,10 +324,9 @@ export function instancesAfterRun(wf: Workflow, defs: Record<string, NodeDef>, l
       if (!def || !Array.isArray(v) || n.mode === MUTED || n.mode === BYPASSED) return n;
       const out = [...v];
       for (const p of promoted(n, def)) {
-        const k = p.input != null ? (def.inputs ?? []).findIndex(io => io.name === p.input) : -1;
-        const t = k >= 0 ? innerTarget(def, k) : p.node != null ? { node: def.nodes.find(x => x.id === p.node), input: p.name } : null;
-        const d = t?.node && defs[t.node.type];
-        if (!t?.node || !d || !Array.isArray(t.node.widgets_values)) continue;
+        const t = promotedTarget(def, p);
+        const d = t && defs[t.node.type];
+        if (!t || !d || !Array.isArray(t.node.widgets_values)) continue;
         const layout = layoutOf(d, t.node.widgets_values, layouts[t.node.type] ?? []);
         const at = layout.findIndex(w => w.name === t.input), ctl = layout.findIndex(w => w.name === 'control_after_generate' && w.control_of === t.input);
         if (at < 0 || ctl < 0 || p.index >= out.length) continue;

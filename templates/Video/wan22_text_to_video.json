@@ -1,909 +1,6 @@
 {
- "last_node_id": 16,
- "last_link_id": 18,
- "nodes": [
-  {
-   "id": 1,
-   "type": "CLIPLoader",
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    340,
-    172
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "links": [
-      5,
-      6
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPLoader",
-    "models": [
-     {
-      "name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-      "directory": "text_encoders"
-     }
-    ]
-   },
-   "widgets_values": [
-    "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-    "wan",
-    "default"
-   ]
-  },
-  {
-   "id": 2,
-   "type": "VAELoader",
-   "pos": [
-    0,
-    222
-   ],
-   "size": [
-    340,
-    108
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "VAE",
-     "type": "VAE",
-     "links": [
-      16
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAELoader",
-    "models": [
-     {
-      "name": "wan_2.1_vae.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
-      "directory": "vae"
-     }
-    ]
-   },
-   "widgets_values": [
-    "wan_2.1_vae.safetensors"
-   ]
-  },
-  {
-   "id": 3,
-   "type": "UNETLoader",
-   "pos": [
-    0,
-    380
-   ],
-   "size": [
-    340,
-    140
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      1
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UNETLoader",
-    "models": [
-     {
-      "name": "wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
-      "directory": "diffusion_models"
-     }
-    ]
-   },
-   "widgets_values": [
-    "wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
-    "default"
-   ],
-   "title": "Wan high-noise model"
-  },
-  {
-   "id": 6,
-   "type": "UNETLoader",
-   "pos": [
-    0,
-    570
-   ],
-   "size": [
-    340,
-    140
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      3
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UNETLoader",
-    "models": [
-     {
-      "name": "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
-      "directory": "diffusion_models"
-     }
-    ]
-   },
-   "widgets_values": [
-    "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
-    "default"
-   ],
-   "title": "Wan low-noise model"
-  },
-  {
-   "id": 11,
-   "type": "EmptyHunyuanLatentVideo",
-   "pos": [
-    1840,
-    0
-   ],
-   "size": [
-    340,
-    204
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      10
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "EmptyHunyuanLatentVideo"
-   },
-   "widgets_values": [
-    832,
-    480,
-    81,
-    1
-   ],
-   "title": "Size and length"
-  },
-  {
-   "id": 4,
-   "type": "LoraLoaderModelOnly",
-   "pos": [
-    400,
-    0
-   ],
-   "size": [
-    340,
-    142
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 1
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      2
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "LoraLoaderModelOnly",
-    "models": [
-     {
-      "name": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
-      "directory": "loras"
-     }
-    ]
-   },
-   "widgets_values": [
-    "wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
-    1.0
-   ],
-   "title": "4-step LoRA (high noise)"
-  },
-  {
-   "id": 7,
-   "type": "LoraLoaderModelOnly",
-   "pos": [
-    400,
-    192
-   ],
-   "size": [
-    340,
-    142
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 3
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      4
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "LoraLoaderModelOnly",
-    "models": [
-     {
-      "name": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
-      "directory": "loras"
-     }
-    ]
-   },
-   "widgets_values": [
-    "wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
-    1.0
-   ],
-   "title": "4-step LoRA (low noise)"
-  },
-  {
-   "id": 9,
-   "type": "CLIPTextEncode",
-   "pos": [
-    1280,
-    0
-   ],
-   "size": [
-    420,
-    228
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 5
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      8,
-      12
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    "A red fox trots through fresh snow in a pine forest, its breath visible in the cold air. Soft morning light through the trees. The camera tracks alongside the fox at its height."
-   ],
-   "title": "Prompt"
-  },
-  {
-   "id": 10,
-   "type": "CLIPTextEncode",
-   "pos": [
-    1280,
-    278
-   ],
-   "size": [
-    420,
-    228
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 6
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      9,
-      13
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
-   ],
-   "title": "Negative prompt (not used at CFG 1)"
-  },
-  {
-   "id": 5,
-   "type": "ModelSamplingSD3",
-   "pos": [
-    800,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 2
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      7
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ModelSamplingSD3"
-   },
-   "widgets_values": [
-    5
-   ]
-  },
-  {
-   "id": 8,
-   "type": "ModelSamplingSD3",
-   "pos": [
-    800,
-    168
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 4
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      11
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ModelSamplingSD3"
-   },
-   "widgets_values": [
-    5
-   ]
-  },
-  {
-   "id": 12,
-   "type": "KSamplerAdvanced",
-   "pos": [
-    2240,
-    0
-   ],
-   "size": [
-    340,
-    442
-   ],
-   "flags": {},
-   "order": 3,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 7
-    },
-    {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 8
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 9
-    },
-    {
-     "name": "latent_image",
-     "type": "LATENT",
-     "link": 10
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      14
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "KSamplerAdvanced"
-   },
-   "widgets_values": [
-    "enable",
-    0,
-    "randomize",
-    4,
-    1.0,
-    "euler",
-    "simple",
-    0,
-    2,
-    "enable"
-   ]
-  },
-  {
-   "id": 13,
-   "type": "KSamplerAdvanced",
-   "pos": [
-    2640,
-    0
-   ],
-   "size": [
-    340,
-    442
-   ],
-   "flags": {},
-   "order": 4,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 11
-    },
-    {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 12
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 13
-    },
-    {
-     "name": "latent_image",
-     "type": "LATENT",
-     "link": 14
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      15
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "KSamplerAdvanced"
-   },
-   "widgets_values": [
-    "disable",
-    0,
-    "fixed",
-    4,
-    1.0,
-    "euler",
-    "simple",
-    2,
-    10000,
-    "disable"
-   ]
-  },
-  {
-   "id": 14,
-   "type": "VAEDecodeTiled",
-   "pos": [
-    3040,
-    0
-   ],
-   "size": [
-    340,
-    230
-   ],
-   "flags": {},
-   "order": 5,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "samples",
-     "type": "LATENT",
-     "link": 15
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 16
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      17
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAEDecodeTiled"
-   },
-   "widgets_values": [
-    512,
-    64,
-    64,
-    8
-   ]
-  },
-  {
-   "id": 15,
-   "type": "CreateVideo",
-   "pos": [
-    3520,
-    0
-   ],
-   "size": [
-    340,
-    262
-   ],
-   "flags": {},
-   "order": 6,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "link": 17
-    },
-    {
-     "name": "audio",
-     "type": "AUDIO",
-     "link": null
-    }
-   ],
-   "outputs": [
-    {
-     "name": "VIDEO",
-     "type": "VIDEO",
-     "links": [
-      18
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CreateVideo"
-   },
-   "widgets_values": [
-    16,
-    "auto",
-    "sRGB",
-    "auto",
-    "none"
-   ]
-  },
-  {
-   "id": 16,
-   "type": "SaveVideo",
-   "pos": [
-    3920,
-    0
-   ],
-   "size": [
-    340,
-    204
-   ],
-   "flags": {},
-   "order": 7,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "video",
-     "type": "VIDEO",
-     "link": 18
-    }
-   ],
-   "outputs": [
-    {
-     "name": "video",
-     "type": "VIDEO",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "SaveVideo"
-   },
-   "widgets_values": [
-    "video/ComfyShelf",
-    "auto",
-    "auto",
-    "auto"
-   ]
-  }
- ],
- "links": [
-  [
-   1,
-   3,
-   0,
-   4,
-   0,
-   "MODEL"
-  ],
-  [
-   2,
-   4,
-   0,
-   5,
-   0,
-   "MODEL"
-  ],
-  [
-   3,
-   6,
-   0,
-   7,
-   0,
-   "MODEL"
-  ],
-  [
-   4,
-   7,
-   0,
-   8,
-   0,
-   "MODEL"
-  ],
-  [
-   5,
-   1,
-   0,
-   9,
-   0,
-   "CLIP"
-  ],
-  [
-   6,
-   1,
-   0,
-   10,
-   0,
-   "CLIP"
-  ],
-  [
-   7,
-   5,
-   0,
-   12,
-   0,
-   "MODEL"
-  ],
-  [
-   8,
-   9,
-   0,
-   12,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   9,
-   10,
-   0,
-   12,
-   2,
-   "CONDITIONING"
-  ],
-  [
-   10,
-   11,
-   0,
-   12,
-   3,
-   "LATENT"
-  ],
-  [
-   11,
-   8,
-   0,
-   13,
-   0,
-   "MODEL"
-  ],
-  [
-   12,
-   9,
-   0,
-   13,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   13,
-   10,
-   0,
-   13,
-   2,
-   "CONDITIONING"
-  ],
-  [
-   14,
-   12,
-   0,
-   13,
-   3,
-   "LATENT"
-  ],
-  [
-   15,
-   13,
-   0,
-   14,
-   0,
-   "LATENT"
-  ],
-  [
-   16,
-   2,
-   0,
-   14,
-   1,
-   "VAE"
-  ],
-  [
-   17,
-   14,
-   0,
-   15,
-   0,
-   "IMAGE"
-  ],
-  [
-   18,
-   15,
-   0,
-   16,
-   0,
-   "VIDEO"
-  ]
- ],
- "groups": [
-  {
-   "title": "Models",
-   "bounding": [
-    -30,
-    -70,
-    1200,
-    820
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Prompt",
-   "bounding": [
-    1250,
-    -70,
-    480,
-    616
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Generate",
-   "bounding": [
-    1810,
-    -70,
-    1600,
-    552
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Save",
-   "bounding": [
-    3490,
-    -70,
-    800,
-    372
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  }
- ],
+ "last_node_id": 17,
+ "last_link_id": 27,
  "config": {},
  "extra": {
   "ds": {
@@ -931,5 +28,1242 @@
    ]
   }
  },
- "version": 0.4
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 17,
+   "type": "88267ccb-657b-528d-b665-a4b506b5707d",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    440,
+    410
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "Text to video (Wan 2.2, 4 steps)",
+   "inputs": [
+    {
+     "name": "Prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "Prompt"
+     },
+     "link": null
+    },
+    {
+     "name": "Wan high-noise model",
+     "type": "COMBO",
+     "widget": {
+      "name": "Wan high-noise model"
+     },
+     "link": null
+    },
+    {
+     "name": "Wan low-noise model",
+     "type": "COMBO",
+     "widget": {
+      "name": "Wan low-noise model"
+     },
+     "link": null
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": null
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": null
+    },
+    {
+     "name": "length",
+     "type": "INT",
+     "widget": {
+      "name": "length"
+     },
+     "link": null
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [
+      20
+     ]
+    }
+   ],
+   "properties": {},
+   "widgets_values": [
+    "A red fox trots through fresh snow in a pine forest, its breath visible in the cold air. Soft morning light through the trees. The camera tracks alongside the fox at its height.",
+    "wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
+    "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+    832,
+    480,
+    81,
+    0
+   ]
+  },
+  {
+   "id": 16,
+   "type": "SaveVideo",
+   "pos": [
+    520,
+    0
+   ],
+   "size": [
+    340,
+    204
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 20
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "video/ComfyShelf",
+    "auto",
+    "auto",
+    "auto"
+   ]
+  }
+ ],
+ "links": [
+  [
+   20,
+   17,
+   0,
+   16,
+   0,
+   "VIDEO"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "88267ccb-657b-528d-b665-a4b506b5707d",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "Text to video (Wan 2.2, 4 steps)",
+    "state": {
+     "lastGroupId": 4,
+     "lastNodeId": 15,
+     "lastLinkId": 27,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      -260,
+      0,
+      120,
+      180
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      4000,
+      0,
+      120,
+      60
+     ]
+    },
+    "inputs": [
+     {
+      "name": "Prompt",
+      "type": "STRING",
+      "linkIds": [
+       21
+      ],
+      "label": "Prompt",
+      "id": "0ccf2e92-a3a6-5b50-9d42-e5e97b47755d"
+     },
+     {
+      "name": "Wan high-noise model",
+      "type": "COMBO",
+      "linkIds": [
+       22
+      ],
+      "label": "Wan high-noise model",
+      "id": "5462de48-528e-5335-9c9f-bcfe9c515bf5"
+     },
+     {
+      "name": "Wan low-noise model",
+      "type": "COMBO",
+      "linkIds": [
+       23
+      ],
+      "label": "Wan low-noise model",
+      "id": "9cf80ca9-fe15-523e-9471-4ce12059b291"
+     },
+     {
+      "name": "width",
+      "type": "INT",
+      "linkIds": [
+       24
+      ],
+      "label": "width",
+      "id": "d3cc4964-de3d-511c-8e57-186b7681d881"
+     },
+     {
+      "name": "height",
+      "type": "INT",
+      "linkIds": [
+       25
+      ],
+      "label": "height",
+      "id": "ec48d42d-f52b-59a7-8fe5-1d65d02a287b"
+     },
+     {
+      "name": "length",
+      "type": "INT",
+      "linkIds": [
+       26
+      ],
+      "label": "length",
+      "id": "159693d2-53cf-51e6-b4ae-cbd76603f96d"
+     },
+     {
+      "name": "seed",
+      "type": "INT",
+      "linkIds": [
+       27
+      ],
+      "label": "seed",
+      "id": "d41a15da-7e7c-5474-ab2d-81ef927a9e1e"
+     }
+    ],
+    "outputs": [
+     {
+      "name": "video",
+      "type": "VIDEO",
+      "linkIds": [
+       19
+      ],
+      "label": "video",
+      "id": "994c2ed8-5b85-54f4-b839-183c47336c43"
+     }
+    ],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 1,
+      "type": "CLIPLoader",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "CLIP",
+        "type": "CLIP",
+        "links": [
+         5,
+         6
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPLoader",
+       "models": [
+        {
+         "name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+         "directory": "text_encoders"
+        }
+       ]
+      },
+      "widgets_values": [
+       "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+       "wan",
+       "default"
+      ]
+     },
+     {
+      "id": 2,
+      "type": "VAELoader",
+      "pos": [
+       0,
+       222
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         16
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "wan_2.1_vae.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan_2.1_vae.safetensors"
+      ]
+     },
+     {
+      "id": 3,
+      "type": "UNETLoader",
+      "pos": [
+       0,
+       380
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "unet_name"
+        },
+        "link": 22
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         1
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UNETLoader",
+       "models": [
+        {
+         "name": "wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
+         "directory": "diffusion_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
+       "default"
+      ],
+      "title": "Wan high-noise model"
+     },
+     {
+      "id": 6,
+      "type": "UNETLoader",
+      "pos": [
+       0,
+       570
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "unet_name"
+        },
+        "link": 23
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         3
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UNETLoader",
+       "models": [
+        {
+         "name": "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+         "directory": "diffusion_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+       "default"
+      ],
+      "title": "Wan low-noise model"
+     },
+     {
+      "id": 11,
+      "type": "EmptyHunyuanLatentVideo",
+      "pos": [
+       1840,
+       0
+      ],
+      "size": [
+       340,
+       204
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "width",
+        "type": "INT",
+        "widget": {
+         "name": "width"
+        },
+        "link": 24
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "widget": {
+         "name": "height"
+        },
+        "link": 25
+       },
+       {
+        "name": "length",
+        "type": "INT",
+        "widget": {
+         "name": "length"
+        },
+        "link": 26
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         10
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "EmptyHunyuanLatentVideo"
+      },
+      "widgets_values": [
+       832,
+       480,
+       81,
+       1
+      ],
+      "title": "Size and length"
+     },
+     {
+      "id": 4,
+      "type": "LoraLoaderModelOnly",
+      "pos": [
+       400,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 1
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         2
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "LoraLoaderModelOnly",
+       "models": [
+        {
+         "name": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
+         "directory": "loras"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors",
+       1.0
+      ],
+      "title": "4-step LoRA (high noise)"
+     },
+     {
+      "id": 7,
+      "type": "LoraLoaderModelOnly",
+      "pos": [
+       400,
+       192
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 3
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         4
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "LoraLoaderModelOnly",
+       "models": [
+        {
+         "name": "wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
+         "directory": "loras"
+        }
+       ]
+      },
+      "widgets_values": [
+       "wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors",
+       1.0
+      ],
+      "title": "4-step LoRA (low noise)"
+     },
+     {
+      "id": 9,
+      "type": "CLIPTextEncode",
+      "pos": [
+       1280,
+       0
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 5
+       },
+       {
+        "name": "text",
+        "type": "STRING",
+        "widget": {
+         "name": "text"
+        },
+        "link": 21
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         8,
+         12
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       "A red fox trots through fresh snow in a pine forest, its breath visible in the cold air. Soft morning light through the trees. The camera tracks alongside the fox at its height."
+      ],
+      "title": "Prompt"
+     },
+     {
+      "id": 10,
+      "type": "CLIPTextEncode",
+      "pos": [
+       1280,
+       278
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 6
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         9,
+         13
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
+      ],
+      "title": "Negative prompt (not used at CFG 1)"
+     },
+     {
+      "id": 5,
+      "type": "ModelSamplingSD3",
+      "pos": [
+       800,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 2
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         7
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ModelSamplingSD3"
+      },
+      "widgets_values": [
+       5
+      ]
+     },
+     {
+      "id": 8,
+      "type": "ModelSamplingSD3",
+      "pos": [
+       800,
+       168
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 4
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         11
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ModelSamplingSD3"
+      },
+      "widgets_values": [
+       5
+      ]
+     },
+     {
+      "id": 12,
+      "type": "KSamplerAdvanced",
+      "pos": [
+       2240,
+       0
+      ],
+      "size": [
+       340,
+       442
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 7
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 8
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 9
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 10
+       },
+       {
+        "name": "noise_seed",
+        "type": "INT",
+        "widget": {
+         "name": "noise_seed"
+        },
+        "link": 27
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         14
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+       "enable",
+       0,
+       "randomize",
+       4,
+       1.0,
+       "euler",
+       "simple",
+       0,
+       2,
+       "enable"
+      ]
+     },
+     {
+      "id": 13,
+      "type": "KSamplerAdvanced",
+      "pos": [
+       2640,
+       0
+      ],
+      "size": [
+       340,
+       442
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 11
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 12
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 13
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 14
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         15
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSamplerAdvanced"
+      },
+      "widgets_values": [
+       "disable",
+       0,
+       "fixed",
+       4,
+       1.0,
+       "euler",
+       "simple",
+       2,
+       10000,
+       "disable"
+      ]
+     },
+     {
+      "id": 14,
+      "type": "VAEDecodeTiled",
+      "pos": [
+       3040,
+       0
+      ],
+      "size": [
+       340,
+       230
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 15
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 16
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         17
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEDecodeTiled"
+      },
+      "widgets_values": [
+       512,
+       64,
+       64,
+       8
+      ]
+     },
+     {
+      "id": 15,
+      "type": "CreateVideo",
+      "pos": [
+       3520,
+       0
+      ],
+      "size": [
+       340,
+       262
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "link": 17
+       },
+       {
+        "name": "audio",
+        "type": "AUDIO",
+        "link": null
+       }
+      ],
+      "outputs": [
+       {
+        "name": "VIDEO",
+        "type": "VIDEO",
+        "links": [
+         19
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+       16,
+       "auto",
+       "sRGB",
+       "auto",
+       "none"
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "title": "Models",
+      "bounding": [
+       -30,
+       -70,
+       1200,
+       820
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Prompt",
+      "bounding": [
+       1250,
+       -70,
+       480,
+       616
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Generate",
+      "bounding": [
+       1810,
+       -70,
+       1600,
+       552
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Save",
+      "bounding": [
+       3490,
+       -70,
+       800,
+       372
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 2,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 5,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 3,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": 7,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 4,
+      "origin_id": 7,
+      "origin_slot": 0,
+      "target_id": 8,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 5,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 6,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 7,
+      "origin_id": 5,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 8,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 9,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 10,
+      "origin_id": 11,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 11,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 12,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 13,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 14,
+      "origin_id": 12,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 15,
+      "origin_id": 13,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 16,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 17,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": 15,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 19,
+      "origin_id": 15,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "VIDEO"
+     },
+     {
+      "id": 21,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 22,
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 3,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 23,
+      "origin_id": -10,
+      "origin_slot": 2,
+      "target_id": 6,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 24,
+      "origin_id": -10,
+      "origin_slot": 3,
+      "target_id": 11,
+      "target_slot": 0,
+      "type": "INT"
+     },
+     {
+      "id": 25,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 11,
+      "target_slot": 1,
+      "type": "INT"
+     },
+     {
+      "id": 26,
+      "origin_id": -10,
+      "origin_slot": 5,
+      "target_id": 11,
+      "target_slot": 2,
+      "type": "INT"
+     },
+     {
+      "id": 27,
+      "origin_id": -10,
+      "origin_slot": 6,
+      "target_id": 12,
+      "target_slot": 4,
+      "type": "INT"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
 }

@@ -44,6 +44,7 @@
 .widget:hover > .socket, .widget[data-linked] > .socket, .linking .widget > .socket { opacity: 1; }
 .widget:has(textarea) { grid-template-columns: 1fr; }
 .widget:has(textarea) > label { display: none; }
+.subgraphNode .widget:has(textarea) > label { display: block; }  /* a box can hold several texts: each says which it is */
 .controlled { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
 .note { padding: 4px 10px; color: #8d96a3; font-style: italic; }
 .noteNode { background: #262619; border-color: #4a4a2a; }

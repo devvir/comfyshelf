@@ -1,424 +1,6 @@
 {
- "last_node_id": 7,
- "last_link_id": 8,
- "nodes": [
-  {
-   "id": 1,
-   "type": "LoadVideo",
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    340,
-    108
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "VIDEO",
-     "type": "VIDEO",
-     "links": [
-      1
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "LoadVideo"
-   },
-   "widgets_values": [
-    "example.mp4",
-    "image"
-   ],
-   "title": "Video"
-  },
-  {
-   "id": 3,
-   "type": "UpscaleModelLoader",
-   "pos": [
-    880,
-    0
-   ],
-   "size": [
-    340,
-    108
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "UPSCALE_MODEL",
-     "type": "UPSCALE_MODEL",
-     "links": [
-      2
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UpscaleModelLoader",
-    "models": [
-     {
-      "name": "4x-UltraSharp.safetensors",
-      "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors",
-      "directory": "upscale_models"
-     }
-    ]
-   },
-   "widgets_values": [
-    "4x-UltraSharp.safetensors"
-   ],
-   "title": "Upscale model"
-  },
-  {
-   "id": 2,
-   "type": "GetVideoComponents",
-   "pos": [
-    400,
-    0
-   ],
-   "size": [
-    340,
-    190
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "video",
-     "type": "VIDEO",
-     "link": 1
-    }
-   ],
-   "outputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "links": [
-      3
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "audio",
-     "type": "AUDIO",
-     "links": [
-      7
-     ],
-     "slot_index": 1
-    },
-    {
-     "name": "fps",
-     "type": "FLOAT",
-     "links": [
-      6
-     ],
-     "slot_index": 2
-    },
-    {
-     "name": "bit_depth",
-     "type": "COMBO",
-     "links": [],
-     "slot_index": 3
-    },
-    {
-     "name": "color_space",
-     "type": "COMBO",
-     "links": [],
-     "slot_index": 4
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "GetVideoComponents"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 4,
-   "type": "ImageUpscaleWithModel",
-   "pos": [
-    1280,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "upscale_model",
-     "type": "UPSCALE_MODEL",
-     "link": 2
-    },
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "link": 3
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      4
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ImageUpscaleWithModel"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 5,
-   "type": "ImageScaleBy",
-   "pos": [
-    1680,
-    0
-   ],
-   "size": [
-    340,
-    142
-   ],
-   "flags": {},
-   "order": 3,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "link": 4
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      5
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ImageScaleBy"
-   },
-   "widgets_values": [
-    "lanczos",
-    0.5
-   ]
-  },
-  {
-   "id": 6,
-   "type": "CreateVideo",
-   "pos": [
-    2160,
-    0
-   ],
-   "size": [
-    340,
-    262
-   ],
-   "flags": {},
-   "order": 4,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "link": 5
-    },
-    {
-     "name": "fps",
-     "type": "FLOAT",
-     "link": 6,
-     "widget": {
-      "name": "fps"
-     }
-    },
-    {
-     "name": "audio",
-     "type": "AUDIO",
-     "link": 7
-    }
-   ],
-   "outputs": [
-    {
-     "name": "VIDEO",
-     "type": "VIDEO",
-     "links": [
-      8
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CreateVideo"
-   },
-   "widgets_values": [
-    30.0,
-    "auto",
-    "sRGB",
-    "auto",
-    "none"
-   ]
-  },
-  {
-   "id": 7,
-   "type": "SaveVideo",
-   "pos": [
-    2560,
-    0
-   ],
-   "size": [
-    340,
-    204
-   ],
-   "flags": {},
-   "order": 5,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "video",
-     "type": "VIDEO",
-     "link": 8
-    }
-   ],
-   "outputs": [
-    {
-     "name": "video",
-     "type": "VIDEO",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "SaveVideo"
-   },
-   "widgets_values": [
-    "video/ComfyShelf",
-    "auto",
-    "auto",
-    "auto"
-   ]
-  }
- ],
- "links": [
-  [
-   1,
-   1,
-   0,
-   2,
-   0,
-   "VIDEO"
-  ],
-  [
-   2,
-   3,
-   0,
-   4,
-   0,
-   "UPSCALE_MODEL"
-  ],
-  [
-   3,
-   2,
-   0,
-   4,
-   1,
-   "IMAGE"
-  ],
-  [
-   4,
-   4,
-   0,
-   5,
-   0,
-   "IMAGE"
-  ],
-  [
-   5,
-   5,
-   0,
-   6,
-   0,
-   "IMAGE"
-  ],
-  [
-   6,
-   2,
-   2,
-   6,
-   1,
-   "FLOAT"
-  ],
-  [
-   7,
-   2,
-   1,
-   6,
-   2,
-   "AUDIO"
-  ],
-  [
-   8,
-   6,
-   0,
-   7,
-   0,
-   "VIDEO"
-  ]
- ],
- "groups": [
-  {
-   "title": "Video",
-   "bounding": [
-    -30,
-    -70,
-    800,
-    300
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Upscale",
-   "bounding": [
-    850,
-    -70,
-    1200,
-    252
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Save",
-   "bounding": [
-    2130,
-    -70,
-    800,
-    372
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  }
- ],
+ "last_node_id": 8,
+ "last_link_id": 11,
  "config": {},
  "extra": {
   "ds": {
@@ -444,5 +26,537 @@
    ]
   }
  },
- "version": 0.4
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "LoadVideo",
+   "pos": [
+    -420,
+    0
+   ],
+   "size": [
+    340,
+    108
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": [
+      9
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadVideo"
+   },
+   "widgets_values": [
+    "example.mp4",
+    "image"
+   ],
+   "title": "Video"
+  },
+  {
+   "id": 8,
+   "type": "ade88d01-385e-5a92-a074-1ccd1664d6d7",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    340,
+    76
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "Upscale a video 2×",
+   "inputs": [
+    {
+     "name": "Video",
+     "type": "VIDEO",
+     "link": 9
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [
+      11
+     ]
+    }
+   ],
+   "properties": {},
+   "widgets_values": []
+  },
+  {
+   "id": 7,
+   "type": "SaveVideo",
+   "pos": [
+    420,
+    0
+   ],
+   "size": [
+    340,
+    204
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 11
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "video/ComfyShelf",
+    "auto",
+    "auto",
+    "auto"
+   ]
+  }
+ ],
+ "links": [
+  [
+   9,
+   1,
+   0,
+   8,
+   0,
+   "VIDEO"
+  ],
+  [
+   11,
+   8,
+   0,
+   7,
+   0,
+   "VIDEO"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "ade88d01-385e-5a92-a074-1ccd1664d6d7",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "Upscale a video 2×",
+    "state": {
+     "lastGroupId": 3,
+     "lastNodeId": 6,
+     "lastLinkId": 10,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      140,
+      0,
+      120,
+      60
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      2640,
+      0,
+      120,
+      60
+     ]
+    },
+    "inputs": [
+     {
+      "name": "Video",
+      "type": "VIDEO",
+      "linkIds": [
+       1
+      ],
+      "label": "Video",
+      "id": "08006928-98e8-50ee-b345-8beba651dbf6"
+     }
+    ],
+    "outputs": [
+     {
+      "name": "video",
+      "type": "VIDEO",
+      "linkIds": [
+       10
+      ],
+      "label": "video",
+      "id": "d45bcf22-d9af-5b26-8164-a3ecb14efb98"
+     }
+    ],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 3,
+      "type": "UpscaleModelLoader",
+      "pos": [
+       880,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "UPSCALE_MODEL",
+        "type": "UPSCALE_MODEL",
+        "links": [
+         2
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UpscaleModelLoader",
+       "models": [
+        {
+         "name": "4x-UltraSharp.safetensors",
+         "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors",
+         "directory": "upscale_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "4x-UltraSharp.safetensors"
+      ],
+      "title": "Upscale model"
+     },
+     {
+      "id": 2,
+      "type": "GetVideoComponents",
+      "pos": [
+       400,
+       0
+      ],
+      "size": [
+       340,
+       190
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "video",
+        "type": "VIDEO",
+        "link": 1
+       }
+      ],
+      "outputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "links": [
+         3
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "audio",
+        "type": "AUDIO",
+        "links": [
+         7
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "fps",
+        "type": "FLOAT",
+        "links": [
+         6
+        ],
+        "slot_index": 2
+       },
+       {
+        "name": "bit_depth",
+        "type": "COMBO",
+        "links": [],
+        "slot_index": 3
+       },
+       {
+        "name": "color_space",
+        "type": "COMBO",
+        "links": [],
+        "slot_index": 4
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "GetVideoComponents"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 4,
+      "type": "ImageUpscaleWithModel",
+      "pos": [
+       1280,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "upscale_model",
+        "type": "UPSCALE_MODEL",
+        "link": 2
+       },
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 3
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         4
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageUpscaleWithModel"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 5,
+      "type": "ImageScaleBy",
+      "pos": [
+       1680,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 4
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         5
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageScaleBy"
+      },
+      "widgets_values": [
+       "lanczos",
+       0.5
+      ]
+     },
+     {
+      "id": 6,
+      "type": "CreateVideo",
+      "pos": [
+       2160,
+       0
+      ],
+      "size": [
+       340,
+       262
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "link": 5
+       },
+       {
+        "name": "fps",
+        "type": "FLOAT",
+        "link": 6,
+        "widget": {
+         "name": "fps"
+        }
+       },
+       {
+        "name": "audio",
+        "type": "AUDIO",
+        "link": 7
+       }
+      ],
+      "outputs": [
+       {
+        "name": "VIDEO",
+        "type": "VIDEO",
+        "links": [
+         10
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+       30.0,
+       "auto",
+       "sRGB",
+       "auto",
+       "none"
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "title": "Video",
+      "bounding": [
+       -30,
+       -70,
+       800,
+       300
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Upscale",
+      "bounding": [
+       850,
+       -70,
+       1200,
+       252
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Save",
+      "bounding": [
+       2130,
+       -70,
+       800,
+       372
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 2,
+      "target_slot": 0,
+      "type": "VIDEO"
+     },
+     {
+      "id": 2,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 0,
+      "type": "UPSCALE_MODEL"
+     },
+     {
+      "id": 3,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 4,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 5,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 5,
+      "origin_id": 5,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 6,
+      "origin_id": 2,
+      "origin_slot": 2,
+      "target_id": 6,
+      "target_slot": 1,
+      "type": "FLOAT"
+     },
+     {
+      "id": 7,
+      "origin_id": 2,
+      "origin_slot": 1,
+      "target_id": 6,
+      "target_slot": 2,
+      "type": "AUDIO"
+     },
+     {
+      "id": 10,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "VIDEO"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
 }

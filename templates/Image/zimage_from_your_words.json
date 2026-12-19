@@ -1,1417 +1,6 @@
 {
- "last_node_id": 25,
- "last_link_id": 30,
- "nodes": [
-  {
-   "id": 1,
-   "type": "PrimitiveStringMultiline",
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    340,
-    228
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "STRING",
-     "type": "STRING",
-     "links": [
-      2
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PrimitiveStringMultiline"
-   },
-   "widgets_values": [
-    "un faro en un acantilado al atardecer, con olas rompiendo y nubes naranjas"
-   ],
-   "title": "Your words"
-  },
-  {
-   "id": 2,
-   "type": "CLIPLoader",
-   "pos": [
-    480,
-    0
-   ],
-   "size": [
-    340,
-    172
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "links": [
-      1
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPLoader",
-    "models": [
-     {
-      "name": "qwen_3_4b.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
-      "directory": "text_encoders"
-     }
-    ]
-   },
-   "widgets_values": [
-    "qwen_3_4b.safetensors",
-    "ltxv",
-    "default"
-   ],
-   "title": "Prompt helper model"
-  },
-  {
-   "id": 3,
-   "type": "PrimitiveStringMultiline",
-   "pos": [
-    1360,
-    0
-   ],
-   "size": [
-    340,
-    228
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "STRING",
-     "type": "STRING",
-     "links": [
-      3
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PrimitiveStringMultiline"
-   },
-   "widgets_values": [
-    "You write prompts for an image model that reads its prompt with a language model and follows long, precise\ndescriptions. Turn the user's words into one prompt for it.\n\nRules:\n- Write in English, whatever language the user wrote in. Translate their meaning, not word by word.\n- Write plain, concrete sentences. Start with the main subject and what it is doing, then the setting, then the\n  light, the colours and the mood, then the kind of picture (photograph, oil painting, 3D render) and the camera.\n- Keep everything the user asked for, with the same meaning. Never drop a person, an object, a colour, a number or a\n  position they gave. Say where things are in the picture when the user said it (\"on the left\", \"in the background\").\n- Add only details that make the picture clearer without changing the idea: materials, textures, lighting, lens.\n  Do not add people, text or objects the user did not ask for.\n- Words the user wants written in the picture go between double quotes, exactly as given.\n- No weights such as (word:1.2), no tag lists, no quality words such as \"masterpiece\" or \"best quality\".\n- Between 60 and 160 words, one paragraph.\n\nAnswer with the prompt only: no title, no quotes around it, no notes.\n\n{learned:natural}"
-   ],
-   "title": "Z-Image prompt: style (Sentences)"
-  },
-  {
-   "id": 6,
-   "type": "UNETLoader",
-   "pos": [
-    480,
-    222
-   ],
-   "size": [
-    340,
-    140
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      5
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UNETLoader",
-    "models": [
-     {
-      "name": "z_image_turbo_bf16.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors",
-      "directory": "diffusion_models"
-     }
-    ]
-   },
-   "widgets_values": [
-    "z_image_turbo_bf16.safetensors",
-    "default"
-   ],
-   "title": "Z-Image model"
-  },
-  {
-   "id": 7,
-   "type": "CLIPLoader",
-   "pos": [
-    480,
-    412
-   ],
-   "size": [
-    340,
-    172
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "links": [
-      7
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPLoader",
-    "models": [
-     {
-      "name": "qwen_3_4b.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
-      "directory": "text_encoders"
-     }
-    ]
-   },
-   "widgets_values": [
-    "qwen_3_4b.safetensors",
-    "lumina2",
-    "default"
-   ]
-  },
-  {
-   "id": 8,
-   "type": "VAELoader",
-   "pos": [
-    480,
-    634
-   ],
-   "size": [
-    340,
-    108
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "VAE",
-     "type": "VAE",
-     "links": [
-      14,
-      20,
-      26
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAELoader",
-    "models": [
-     {
-      "name": "ae.safetensors",
-      "url": "https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors",
-      "directory": "vae"
-     }
-    ]
-   },
-   "widgets_values": [
-    "ae.safetensors"
-   ]
-  },
-  {
-   "id": 12,
-   "type": "EmptySD3LatentImage",
-   "pos": [
-    3600,
-    0
-   ],
-   "size": [
-    340,
-    172
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      12
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "EmptySD3LatentImage"
-   },
-   "widgets_values": [
-    1024,
-    1024,
-    1
-   ],
-   "title": "Size"
-  },
-  {
-   "id": 16,
-   "type": "UpscaleModelLoader",
-   "pos": [
-    5280,
-    0
-   ],
-   "size": [
-    340,
-    108
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "UPSCALE_MODEL",
-     "type": "UPSCALE_MODEL",
-     "links": [
-      16
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UpscaleModelLoader",
-    "models": [
-     {
-      "name": "4x-UltraSharp.safetensors",
-      "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors",
-      "directory": "upscale_models"
-     }
-    ]
-   },
-   "widgets_values": [
-    "4x-UltraSharp.safetensors"
-   ],
-   "title": "Upscale model"
-  },
-  {
-   "id": 22,
-   "type": "UpscaleModelLoader",
-   "pos": [
-    7760,
-    0
-   ],
-   "size": [
-    340,
-    108
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "UPSCALE_MODEL",
-     "type": "UPSCALE_MODEL",
-     "links": [
-      27
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UpscaleModelLoader",
-    "models": [
-     {
-      "name": "4x-UltraSharp.safetensors",
-      "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors",
-      "directory": "upscale_models"
-     }
-    ]
-   },
-   "widgets_values": [
-    "4x-UltraSharp.safetensors"
-   ],
-   "title": "Upscale model"
-  },
-  {
-   "id": 4,
-   "type": "TextGenerateV2",
-   "pos": [
-    1760,
-    0
-   ],
-   "size": [
-    340,
-    716
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 1
-    },
-    {
-     "name": "prompt",
-     "type": "STRING",
-     "link": 2,
-     "widget": {
-      "name": "prompt"
-     }
-    },
-    {
-     "name": "images.image1",
-     "type": "IMAGE",
-     "link": null
-    },
-    {
-     "name": "videos.video1",
-     "type": "IMAGE",
-     "link": null
-    },
-    {
-     "name": "audios.audio1",
-     "type": "AUDIO",
-     "link": null
-    },
-    {
-     "name": "system_prompt",
-     "type": "STRING",
-     "link": 3
-    }
-   ],
-   "outputs": [
-    {
-     "name": "generated_text",
-     "type": "STRING",
-     "links": [
-      4,
-      6
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "thinking",
-     "type": "STRING",
-     "links": [],
-     "slot_index": 1
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "TextGenerateV2"
-   },
-   "widgets_values": [
-    "",
-    400,
-    "on",
-    0.4,
-    40,
-    0.9,
-    0.05,
-    1.05,
-    0.0,
-    0,
-    false,
-    true,
-    "auto"
-   ],
-   "title": "Z-Image prompt"
-  },
-  {
-   "id": 9,
-   "type": "ModelSamplingAuraFlow",
-   "pos": [
-    880,
-    0
-   ],
-   "size": [
-    340,
-    142
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 5
-    }
-   ],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      9,
-      21
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ModelSamplingAuraFlow"
-   },
-   "widgets_values": [
-    3,
-    "flow"
-   ]
-  },
-  {
-   "id": 5,
-   "type": "PreviewAny",
-   "pos": [
-    2160,
-    0
-   ],
-   "size": [
-    340,
-    94
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "source",
-     "type": "*",
-     "link": 4
-    }
-   ],
-   "outputs": [
-    {
-     "name": "STRING",
-     "type": "STRING",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "PreviewAny"
-   },
-   "widgets_values": [],
-   "title": "Z-Image prompt: result"
-  },
-  {
-   "id": 10,
-   "type": "CLIPTextEncode",
-   "pos": [
-    2640,
-    0
-   ],
-   "size": [
-    420,
-    228
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "text",
-     "type": "STRING",
-     "link": 6,
-     "widget": {
-      "name": "text"
-     }
-    },
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 7
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      8,
-      10,
-      22
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    ""
-   ],
-   "title": "Prompt"
-  },
-  {
-   "id": 11,
-   "type": "ConditioningZeroOut",
-   "pos": [
-    3120,
-    0
-   ],
-   "size": [
-    340,
-    94
-   ],
-   "flags": {},
-   "order": 3,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "conditioning",
-     "type": "CONDITIONING",
-     "link": 8
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      11,
-      23
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ConditioningZeroOut"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 13,
-   "type": "KSampler",
-   "pos": [
-    4000,
-    0
-   ],
-   "size": [
-    340,
-    346
-   ],
-   "flags": {},
-   "order": 4,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 9
-    },
-    {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 10
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 11
-    },
-    {
-     "name": "latent_image",
-     "type": "LATENT",
-     "link": 12
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      13
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "KSampler"
-   },
-   "widgets_values": [
-    0,
-    "randomize",
-    8,
-    1.0,
-    "res_multistep",
-    "simple",
-    1.0
-   ]
-  },
-  {
-   "id": 14,
-   "type": "VAEDecode",
-   "pos": [
-    4400,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 5,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "samples",
-     "type": "LATENT",
-     "link": 13
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 14
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      15,
-      17
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAEDecode"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 15,
-   "type": "ShelfArtifact",
-   "pos": [
-    4800,
-    0
-   ],
-   "size": [
-    340,
-    142
-   ],
-   "flags": {},
-   "order": 6,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "link": 15
-    }
-   ],
-   "outputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ShelfArtifact"
-   },
-   "widgets_values": [
-    "Before hires pass",
-    "artifacts/ComfyShelf"
-   ],
-   "title": "Keep: Before hires pass"
-  },
-  {
-   "id": 17,
-   "type": "ImageUpscaleWithModel",
-   "pos": [
-    5680,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 6,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "upscale_model",
-     "type": "UPSCALE_MODEL",
-     "link": 16
-    },
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "link": 17
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      18
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ImageUpscaleWithModel"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 18,
-   "type": "ImageScaleBy",
-   "pos": [
-    6080,
-    0
-   ],
-   "size": [
-    340,
-    142
-   ],
-   "flags": {},
-   "order": 7,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "link": 18
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      19
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ImageScaleBy"
-   },
-   "widgets_values": [
-    "lanczos",
-    0.375
-   ]
-  },
-  {
-   "id": 19,
-   "type": "VAEEncode",
-   "pos": [
-    6480,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 8,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "pixels",
-     "type": "IMAGE",
-     "link": 19
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 20
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      24
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAEEncode"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 20,
-   "type": "KSampler",
-   "pos": [
-    6880,
-    0
-   ],
-   "size": [
-    340,
-    346
-   ],
-   "flags": {},
-   "order": 9,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 21
-    },
-    {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 22
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 23
-    },
-    {
-     "name": "latent_image",
-     "type": "LATENT",
-     "link": 24
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      25
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "KSampler"
-   },
-   "widgets_values": [
-    0,
-    "randomize",
-    8,
-    1.0,
-    "res_multistep",
-    "simple",
-    0.3
-   ]
-  },
-  {
-   "id": 21,
-   "type": "VAEDecode",
-   "pos": [
-    7280,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 10,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "samples",
-     "type": "LATENT",
-     "link": 25
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 26
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      28
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "VAEDecode"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 23,
-   "type": "ImageUpscaleWithModel",
-   "pos": [
-    8160,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 11,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "upscale_model",
-     "type": "UPSCALE_MODEL",
-     "link": 27
-    },
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "link": 28
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      29
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ImageUpscaleWithModel"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 24,
-   "type": "ImageScaleBy",
-   "pos": [
-    8560,
-    0
-   ],
-   "size": [
-    340,
-    142
-   ],
-   "flags": {},
-   "order": 12,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "link": 29
-    }
-   ],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      30
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ImageScaleBy"
-   },
-   "widgets_values": [
-    "lanczos",
-    0.5
-   ]
-  },
-  {
-   "id": 25,
-   "type": "SaveImage",
-   "pos": [
-    9040,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 13,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "link": 30
-    }
-   ],
-   "outputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "SaveImage"
-   },
-   "widgets_values": [
-    "ComfyShelf"
-   ]
-  }
- ],
- "links": [
-  [
-   1,
-   2,
-   0,
-   4,
-   0,
-   "CLIP"
-  ],
-  [
-   2,
-   1,
-   0,
-   4,
-   1,
-   "STRING"
-  ],
-  [
-   3,
-   3,
-   0,
-   4,
-   5,
-   "STRING"
-  ],
-  [
-   4,
-   4,
-   0,
-   5,
-   0,
-   "STRING"
-  ],
-  [
-   5,
-   6,
-   0,
-   9,
-   0,
-   "MODEL"
-  ],
-  [
-   6,
-   4,
-   0,
-   10,
-   0,
-   "STRING"
-  ],
-  [
-   7,
-   7,
-   0,
-   10,
-   1,
-   "CLIP"
-  ],
-  [
-   8,
-   10,
-   0,
-   11,
-   0,
-   "CONDITIONING"
-  ],
-  [
-   9,
-   9,
-   0,
-   13,
-   0,
-   "MODEL"
-  ],
-  [
-   10,
-   10,
-   0,
-   13,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   11,
-   11,
-   0,
-   13,
-   2,
-   "CONDITIONING"
-  ],
-  [
-   12,
-   12,
-   0,
-   13,
-   3,
-   "LATENT"
-  ],
-  [
-   13,
-   13,
-   0,
-   14,
-   0,
-   "LATENT"
-  ],
-  [
-   14,
-   8,
-   0,
-   14,
-   1,
-   "VAE"
-  ],
-  [
-   15,
-   14,
-   0,
-   15,
-   0,
-   "IMAGE"
-  ],
-  [
-   16,
-   16,
-   0,
-   17,
-   0,
-   "UPSCALE_MODEL"
-  ],
-  [
-   17,
-   14,
-   0,
-   17,
-   1,
-   "IMAGE"
-  ],
-  [
-   18,
-   17,
-   0,
-   18,
-   0,
-   "IMAGE"
-  ],
-  [
-   19,
-   18,
-   0,
-   19,
-   0,
-   "IMAGE"
-  ],
-  [
-   20,
-   8,
-   0,
-   19,
-   1,
-   "VAE"
-  ],
-  [
-   21,
-   9,
-   0,
-   20,
-   0,
-   "MODEL"
-  ],
-  [
-   22,
-   10,
-   0,
-   20,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   23,
-   11,
-   0,
-   20,
-   2,
-   "CONDITIONING"
-  ],
-  [
-   24,
-   19,
-   0,
-   20,
-   3,
-   "LATENT"
-  ],
-  [
-   25,
-   20,
-   0,
-   21,
-   0,
-   "LATENT"
-  ],
-  [
-   26,
-   8,
-   0,
-   21,
-   1,
-   "VAE"
-  ],
-  [
-   27,
-   22,
-   0,
-   23,
-   0,
-   "UPSCALE_MODEL"
-  ],
-  [
-   28,
-   21,
-   0,
-   23,
-   1,
-   "IMAGE"
-  ],
-  [
-   29,
-   23,
-   0,
-   24,
-   0,
-   "IMAGE"
-  ],
-  [
-   30,
-   24,
-   0,
-   25,
-   0,
-   "IMAGE"
-  ]
- ],
- "groups": [
-  {
-   "title": "Your words",
-   "bounding": [
-    -30,
-    -70,
-    400,
-    338
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Models",
-   "bounding": [
-    450,
-    -70,
-    800,
-    852
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Write the prompts",
-   "bounding": [
-    1330,
-    -70,
-    1200,
-    826
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Prompt",
-   "bounding": [
-    2610,
-    -70,
-    880,
-    338
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Generate",
-   "bounding": [
-    3570,
-    -70,
-    1600,
-    456
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Hires pass",
-   "bounding": [
-    5250,
-    -70,
-    2400,
-    456
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Upscale",
-   "bounding": [
-    7730,
-    -70,
-    1200,
-    252
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Save",
-   "bounding": [
-    9010,
-    -70,
-    400,
-    228
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  }
- ],
+ "last_node_id": 26,
+ "last_link_id": 43,
  "config": {},
  "extra": {
   "ds": {
@@ -1448,5 +37,1769 @@
    ]
   }
  },
- "version": 0.4
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 26,
+   "type": "5d6badce-e846-5277-a2f4-1c8aac83b6a5",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    440,
+    430
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "From your words, in any language (Z-Image)",
+   "inputs": [
+    {
+     "name": "Your words",
+     "type": "STRING",
+     "widget": {
+      "name": "Your words"
+     },
+     "link": null
+    },
+    {
+     "name": "Z-Image model",
+     "type": "COMBO",
+     "widget": {
+      "name": "Z-Image model"
+     },
+     "link": null
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": null
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": null
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "widget": {
+      "name": "denoise"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Z-Image prompt: result",
+     "type": "STRING",
+     "links": [
+      32
+     ]
+    },
+    {
+     "name": "Before hires pass",
+     "type": "IMAGE",
+     "links": [
+      34
+     ]
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      36
+     ]
+    }
+   ],
+   "properties": {},
+   "widgets_values": [
+    "un faro en un acantilado al atardecer, con olas rompiendo y nubes naranjas",
+    "z_image_turbo_bf16.safetensors",
+    1024,
+    1024,
+    0,
+    0.3
+   ]
+  },
+  {
+   "id": 5,
+   "type": "PreviewAny",
+   "pos": [
+    520,
+    0
+   ],
+   "size": [
+    340,
+    94
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "source",
+     "type": "*",
+     "link": 32
+    }
+   ],
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Z-Image prompt: result"
+  },
+  {
+   "id": 15,
+   "type": "ShelfArtifact",
+   "pos": [
+    520,
+    154
+   ],
+   "size": [
+    340,
+    142
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 34
+    }
+   ],
+   "outputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ShelfArtifact"
+   },
+   "widgets_values": [
+    "Before hires pass",
+    "artifacts/ComfyShelf"
+   ],
+   "title": "Keep: Before hires pass"
+  },
+  {
+   "id": 25,
+   "type": "SaveImage",
+   "pos": [
+    520,
+    356
+   ],
+   "size": [
+    340,
+    118
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 36
+    }
+   ],
+   "outputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "ComfyShelf"
+   ]
+  }
+ ],
+ "links": [
+  [
+   32,
+   26,
+   0,
+   5,
+   0,
+   "STRING"
+  ],
+  [
+   34,
+   26,
+   1,
+   15,
+   0,
+   "IMAGE"
+  ],
+  [
+   36,
+   26,
+   2,
+   25,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "5d6badce-e846-5277-a2f4-1c8aac83b6a5",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "From your words, in any language (Z-Image)",
+    "state": {
+     "lastGroupId": 8,
+     "lastNodeId": 24,
+     "lastLinkId": 43,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      -260,
+      0,
+      120,
+      160
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      9040,
+      0,
+      120,
+      100
+     ]
+    },
+    "inputs": [
+     {
+      "name": "Your words",
+      "type": "STRING",
+      "linkIds": [
+       37
+      ],
+      "label": "Your words",
+      "id": "97d39bbe-aff6-575d-b08b-e6d5ab9f669c"
+     },
+     {
+      "name": "Z-Image model",
+      "type": "COMBO",
+      "linkIds": [
+       38
+      ],
+      "label": "Z-Image model",
+      "id": "a364cad4-002c-50df-807d-8bd81f47db8f"
+     },
+     {
+      "name": "width",
+      "type": "INT",
+      "linkIds": [
+       39
+      ],
+      "label": "width",
+      "id": "03847792-0905-5e0f-8ca2-afef9fc77a84"
+     },
+     {
+      "name": "height",
+      "type": "INT",
+      "linkIds": [
+       40
+      ],
+      "label": "height",
+      "id": "4092e300-2e34-56c6-98d4-a9fd4bd56ae2"
+     },
+     {
+      "name": "seed",
+      "type": "INT",
+      "linkIds": [
+       41,
+       42
+      ],
+      "label": "seed",
+      "id": "dbbe89ee-c55f-5e13-a65f-b952893d44f4"
+     },
+     {
+      "name": "denoise",
+      "type": "FLOAT",
+      "linkIds": [
+       43
+      ],
+      "label": "denoise",
+      "id": "3f89d56f-af76-58a1-9c0f-5225884e8d51"
+     }
+    ],
+    "outputs": [
+     {
+      "name": "Z-Image prompt: result",
+      "type": "STRING",
+      "linkIds": [
+       31
+      ],
+      "label": "Z-Image prompt: result",
+      "id": "15ee6f6e-1314-5170-93e1-d965d8a58975"
+     },
+     {
+      "name": "Before hires pass",
+      "type": "IMAGE",
+      "linkIds": [
+       33
+      ],
+      "label": "Before hires pass",
+      "id": "91405686-085c-5078-b434-c13c18b2613a"
+     },
+     {
+      "name": "image",
+      "type": "IMAGE",
+      "linkIds": [
+       35
+      ],
+      "label": "image",
+      "id": "e568cd58-ca78-542c-be53-afdf51418a02"
+     }
+    ],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 1,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       340,
+       228
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "value",
+        "type": "STRING",
+        "widget": {
+         "name": "value"
+        },
+        "link": 37
+       }
+      ],
+      "outputs": [
+       {
+        "name": "STRING",
+        "type": "STRING",
+        "links": [
+         2
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+       "un faro en un acantilado al atardecer, con olas rompiendo y nubes naranjas"
+      ],
+      "title": "Your words"
+     },
+     {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+       480,
+       0
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "CLIP",
+        "type": "CLIP",
+        "links": [
+         1
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPLoader",
+       "models": [
+        {
+         "name": "qwen_3_4b.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
+         "directory": "text_encoders"
+        }
+       ]
+      },
+      "widgets_values": [
+       "qwen_3_4b.safetensors",
+       "ltxv",
+       "default"
+      ],
+      "title": "Prompt helper model"
+     },
+     {
+      "id": 3,
+      "type": "PrimitiveStringMultiline",
+      "pos": [
+       1360,
+       0
+      ],
+      "size": [
+       340,
+       228
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "STRING",
+        "type": "STRING",
+        "links": [
+         3
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "widgets_values": [
+       "You write prompts for an image model that reads its prompt with a language model and follows long, precise\ndescriptions. Turn the user's words into one prompt for it.\n\nRules:\n- Write in English, whatever language the user wrote in. Translate their meaning, not word by word.\n- Write plain, concrete sentences. Start with the main subject and what it is doing, then the setting, then the\n  light, the colours and the mood, then the kind of picture (photograph, oil painting, 3D render) and the camera.\n- Keep everything the user asked for, with the same meaning. Never drop a person, an object, a colour, a number or a\n  position they gave. Say where things are in the picture when the user said it (\"on the left\", \"in the background\").\n- Add only details that make the picture clearer without changing the idea: materials, textures, lighting, lens.\n  Do not add people, text or objects the user did not ask for.\n- Words the user wants written in the picture go between double quotes, exactly as given.\n- No weights such as (word:1.2), no tag lists, no quality words such as \"masterpiece\" or \"best quality\".\n- Between 60 and 160 words, one paragraph.\n\nAnswer with the prompt only: no title, no quotes around it, no notes.\n\n{learned:natural}"
+      ],
+      "title": "Z-Image prompt: style (Sentences)"
+     },
+     {
+      "id": 6,
+      "type": "UNETLoader",
+      "pos": [
+       480,
+       222
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "unet_name"
+        },
+        "link": 38
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         5
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UNETLoader",
+       "models": [
+        {
+         "name": "z_image_turbo_bf16.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors",
+         "directory": "diffusion_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "z_image_turbo_bf16.safetensors",
+       "default"
+      ],
+      "title": "Z-Image model"
+     },
+     {
+      "id": 7,
+      "type": "CLIPLoader",
+      "pos": [
+       480,
+       412
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "CLIP",
+        "type": "CLIP",
+        "links": [
+         7
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPLoader",
+       "models": [
+        {
+         "name": "qwen_3_4b.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors",
+         "directory": "text_encoders"
+        }
+       ]
+      },
+      "widgets_values": [
+       "qwen_3_4b.safetensors",
+       "lumina2",
+       "default"
+      ]
+     },
+     {
+      "id": 8,
+      "type": "VAELoader",
+      "pos": [
+       480,
+       634
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         14,
+         20,
+         26
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "ae.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/Lumina_Image_2.0_Repackaged/resolve/main/split_files/vae/ae.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "ae.safetensors"
+      ]
+     },
+     {
+      "id": 12,
+      "type": "EmptySD3LatentImage",
+      "pos": [
+       3600,
+       0
+      ],
+      "size": [
+       340,
+       172
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "width",
+        "type": "INT",
+        "widget": {
+         "name": "width"
+        },
+        "link": 39
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "widget": {
+         "name": "height"
+        },
+        "link": 40
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         12
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "EmptySD3LatentImage"
+      },
+      "widgets_values": [
+       1024,
+       1024,
+       1
+      ],
+      "title": "Size"
+     },
+     {
+      "id": 16,
+      "type": "UpscaleModelLoader",
+      "pos": [
+       5280,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "UPSCALE_MODEL",
+        "type": "UPSCALE_MODEL",
+        "links": [
+         16
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UpscaleModelLoader",
+       "models": [
+        {
+         "name": "4x-UltraSharp.safetensors",
+         "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors",
+         "directory": "upscale_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "4x-UltraSharp.safetensors"
+      ],
+      "title": "Upscale model"
+     },
+     {
+      "id": 22,
+      "type": "UpscaleModelLoader",
+      "pos": [
+       7760,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "UPSCALE_MODEL",
+        "type": "UPSCALE_MODEL",
+        "links": [
+         27
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UpscaleModelLoader",
+       "models": [
+        {
+         "name": "4x-UltraSharp.safetensors",
+         "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.safetensors",
+         "directory": "upscale_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "4x-UltraSharp.safetensors"
+      ],
+      "title": "Upscale model"
+     },
+     {
+      "id": 4,
+      "type": "TextGenerateV2",
+      "pos": [
+       1760,
+       0
+      ],
+      "size": [
+       340,
+       716
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 1
+       },
+       {
+        "name": "prompt",
+        "type": "STRING",
+        "link": 2,
+        "widget": {
+         "name": "prompt"
+        }
+       },
+       {
+        "name": "images.image1",
+        "type": "IMAGE",
+        "link": null
+       },
+       {
+        "name": "videos.video1",
+        "type": "IMAGE",
+        "link": null
+       },
+       {
+        "name": "audios.audio1",
+        "type": "AUDIO",
+        "link": null
+       },
+       {
+        "name": "system_prompt",
+        "type": "STRING",
+        "link": 3
+       }
+      ],
+      "outputs": [
+       {
+        "name": "generated_text",
+        "type": "STRING",
+        "links": [
+         31,
+         6
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "thinking",
+        "type": "STRING",
+        "links": [],
+        "slot_index": 1
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "TextGenerateV2"
+      },
+      "widgets_values": [
+       "",
+       400,
+       "on",
+       0.4,
+       40,
+       0.9,
+       0.05,
+       1.05,
+       0.0,
+       0,
+       false,
+       true,
+       "auto"
+      ],
+      "title": "Z-Image prompt"
+     },
+     {
+      "id": 9,
+      "type": "ModelSamplingAuraFlow",
+      "pos": [
+       880,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 5
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         9,
+         21
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ModelSamplingAuraFlow"
+      },
+      "widgets_values": [
+       3,
+       "flow"
+      ]
+     },
+     {
+      "id": 10,
+      "type": "CLIPTextEncode",
+      "pos": [
+       2640,
+       0
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "text",
+        "type": "STRING",
+        "link": 6,
+        "widget": {
+         "name": "text"
+        }
+       },
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 7
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         8,
+         10,
+         22
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       ""
+      ],
+      "title": "Prompt"
+     },
+     {
+      "id": 11,
+      "type": "ConditioningZeroOut",
+      "pos": [
+       3120,
+       0
+      ],
+      "size": [
+       340,
+       94
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "conditioning",
+        "type": "CONDITIONING",
+        "link": 8
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         11,
+         23
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ConditioningZeroOut"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 13,
+      "type": "KSampler",
+      "pos": [
+       4000,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 9
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 10
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 11
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 12
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 41
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         13
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       8,
+       1.0,
+       "res_multistep",
+       "simple",
+       1.0
+      ]
+     },
+     {
+      "id": 14,
+      "type": "VAEDecode",
+      "pos": [
+       4400,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 13
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 14
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         33,
+         17
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 17,
+      "type": "ImageUpscaleWithModel",
+      "pos": [
+       5680,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "upscale_model",
+        "type": "UPSCALE_MODEL",
+        "link": 16
+       },
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 17
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         18
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageUpscaleWithModel"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 18,
+      "type": "ImageScaleBy",
+      "pos": [
+       6080,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 18
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         19
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageScaleBy"
+      },
+      "widgets_values": [
+       "lanczos",
+       0.375
+      ]
+     },
+     {
+      "id": 19,
+      "type": "VAEEncode",
+      "pos": [
+       6480,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "pixels",
+        "type": "IMAGE",
+        "link": 19
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 20
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         24
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEEncode"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 20,
+      "type": "KSampler",
+      "pos": [
+       6880,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 21
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 22
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 23
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 24
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 42
+       },
+       {
+        "name": "denoise",
+        "type": "FLOAT",
+        "widget": {
+         "name": "denoise"
+        },
+        "link": 43
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         25
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       8,
+       1.0,
+       "res_multistep",
+       "simple",
+       0.3
+      ]
+     },
+     {
+      "id": 21,
+      "type": "VAEDecode",
+      "pos": [
+       7280,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 25
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 26
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         28
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 23,
+      "type": "ImageUpscaleWithModel",
+      "pos": [
+       8160,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "upscale_model",
+        "type": "UPSCALE_MODEL",
+        "link": 27
+       },
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 28
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         29
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageUpscaleWithModel"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 24,
+      "type": "ImageScaleBy",
+      "pos": [
+       8560,
+       0
+      ],
+      "size": [
+       340,
+       142
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 29
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         35
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ImageScaleBy"
+      },
+      "widgets_values": [
+       "lanczos",
+       0.5
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "title": "Your words",
+      "bounding": [
+       -30,
+       -70,
+       400,
+       338
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Models",
+      "bounding": [
+       450,
+       -70,
+       800,
+       852
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Write the prompts",
+      "bounding": [
+       1330,
+       -70,
+       1200,
+       826
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Prompt",
+      "bounding": [
+       2610,
+       -70,
+       880,
+       338
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Generate",
+      "bounding": [
+       3570,
+       -70,
+       1600,
+       456
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Hires pass",
+      "bounding": [
+       5250,
+       -70,
+       2400,
+       456
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Upscale",
+      "bounding": [
+       7730,
+       -70,
+       1200,
+       252
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 2,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 3,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 5,
+      "type": "STRING"
+     },
+     {
+      "id": 31,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "STRING"
+     },
+     {
+      "id": 5,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 6,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 0,
+      "type": "STRING"
+     },
+     {
+      "id": 7,
+      "origin_id": 7,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 1,
+      "type": "CLIP"
+     },
+     {
+      "id": 8,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 0,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 9,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 10,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 11,
+      "origin_id": 11,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 12,
+      "origin_id": 12,
+      "origin_slot": 0,
+      "target_id": 13,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 13,
+      "origin_id": 13,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 14,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 14,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 33,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 16,
+      "origin_id": 16,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 0,
+      "type": "UPSCALE_MODEL"
+     },
+     {
+      "id": 17,
+      "origin_id": 14,
+      "origin_slot": 0,
+      "target_id": 17,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 18,
+      "origin_id": 17,
+      "origin_slot": 0,
+      "target_id": 18,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 19,
+      "origin_id": 18,
+      "origin_slot": 0,
+      "target_id": 19,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 20,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 19,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 21,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 22,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 23,
+      "origin_id": 11,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 24,
+      "origin_id": 19,
+      "origin_slot": 0,
+      "target_id": 20,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 25,
+      "origin_id": 20,
+      "origin_slot": 0,
+      "target_id": 21,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 26,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 21,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 27,
+      "origin_id": 22,
+      "origin_slot": 0,
+      "target_id": 23,
+      "target_slot": 0,
+      "type": "UPSCALE_MODEL"
+     },
+     {
+      "id": 28,
+      "origin_id": 21,
+      "origin_slot": 0,
+      "target_id": 23,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 29,
+      "origin_id": 23,
+      "origin_slot": 0,
+      "target_id": 24,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 35,
+      "origin_id": 24,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 2,
+      "type": "IMAGE"
+     },
+     {
+      "id": 37,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 1,
+      "target_slot": 0,
+      "type": "STRING"
+     },
+     {
+      "id": 38,
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 6,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 39,
+      "origin_id": -10,
+      "origin_slot": 2,
+      "target_id": 12,
+      "target_slot": 0,
+      "type": "INT"
+     },
+     {
+      "id": 40,
+      "origin_id": -10,
+      "origin_slot": 3,
+      "target_id": 12,
+      "target_slot": 1,
+      "type": "INT"
+     },
+     {
+      "id": 41,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 13,
+      "target_slot": 4,
+      "type": "INT"
+     },
+     {
+      "id": 42,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 20,
+      "target_slot": 4,
+      "type": "INT"
+     },
+     {
+      "id": 43,
+      "origin_id": -10,
+      "origin_slot": 5,
+      "target_id": 20,
+      "target_slot": 5,
+      "type": "FLOAT"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
 }

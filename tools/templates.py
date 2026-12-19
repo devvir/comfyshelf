@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app import canvas, workflow  # noqa: E402
+from tools import subgraphs  # noqa: E402
 from app.graph import Graph, Node, Out  # noqa: E402
 
 SPECS = Path(__file__).resolve().parent / "template_specs"
@@ -155,8 +156,12 @@ def build(name: str, defs) -> tuple[Path, dict]:
     kept = [n["inputs"]["label"] for n in b.g.nodes.values() if n["class_type"] == "ShelfArtifact"]
     wf["extra"] = {"ds": {"scale": 0.6, "offset": [60, 120]}, "shelf": {**spec, "stages": b.stages, **({"artifacts": kept} if kept else {})}}
     group = name.split("/")[0].capitalize()  # the folder; the Templates window shows "_" as a space
+    if group not in PLAIN:
+        wf = subgraphs.pack(wf, defs, name, spec["title"], b.stage_of)
     return OUT / group / f"{name.split('/')[1]}.json", wf
 
+
+PLAIN = {"Basics"}  # left unpacked: every node in sight, for learning how a workflow is made (and the Start page reads them)
 
 FAMILIES = ("SDXL", "Z-Image", "Wan 2.2", "Qwen-Image", "Flux")  # the tags drawn on a card's picture
 ACCENT, INK, DIM, CARD, PILL = (255, 176, 46), (230, 234, 240), (140, 150, 165), (17, 22, 29), (34, 41, 52)

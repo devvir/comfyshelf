@@ -248,8 +248,12 @@ test("a template's page: what it is for, its stages and models, before it opens;
   await expect(missing.getByText('sd_xl_base_1.0.safetensors')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  const box = nodes(page).filter({ hasText: 'Generate, hires pass, upscale (SDXL)' });  // one box: the settings people change
+  await expect(nodes(page)).toHaveCount(3);  // and what it saves and keeps, outside
+  for (const name of ['Prompt', 'Negative prompt', 'width', 'height', 'seed', 'denoise']) await expect(box.getByText(name, { exact: true })).toBeVisible();
+  await box.getByRole('button', { name: 'Open' }).click();  // every node inside, by stage
   await expect(nodes(page).filter({ hasText: 'Upscale Image By' }).first()).toBeVisible();
-  await expect(page.getByText('Hires pass', { exact: true })).toBeVisible();  // the stage's group on the canvas
+  await expect(page.getByText('Hires pass', { exact: true })).toBeVisible();
 });
 
 test('each workflow opens in its own tab; closing one with changes asks', async ({ page }) => {

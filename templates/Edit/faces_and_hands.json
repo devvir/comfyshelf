@@ -1,870 +1,6 @@
 {
- "last_node_id": 10,
- "last_link_id": 18,
- "nodes": [
-  {
-   "id": 1,
-   "type": "CheckpointLoaderSimple",
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    340,
-    160
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "MODEL",
-     "type": "MODEL",
-     "links": [
-      4,
-      12
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "CLIP",
-     "type": "CLIP",
-     "links": [
-      1,
-      2,
-      5,
-      13
-     ],
-     "slot_index": 1
-    },
-    {
-     "name": "VAE",
-     "type": "VAE",
-     "links": [
-      6,
-      14
-     ],
-     "slot_index": 2
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CheckpointLoaderSimple",
-    "models": [
-     {
-      "name": "sd_xl_base_1.0.safetensors",
-      "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors",
-      "directory": "checkpoints"
-     }
-    ]
-   },
-   "widgets_values": [
-    "sd_xl_base_1.0.safetensors"
-   ],
-   "title": "SDXL model"
-  },
-  {
-   "id": 4,
-   "type": "LoadImage",
-   "pos": [
-    1040,
-    0
-   ],
-   "size": [
-    340,
-    134
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      3
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "MASK",
-     "type": "MASK",
-     "links": [],
-     "slot_index": 1
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "LoadImage"
-   },
-   "widgets_values": [
-    "example.png",
-    "image"
-   ],
-   "title": "Picture to fix"
-  },
-  {
-   "id": 5,
-   "type": "UltralyticsDetectorProvider",
-   "pos": [
-    1520,
-    0
-   ],
-   "size": [
-    340,
-    134
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "BBOX_DETECTOR",
-     "type": "BBOX_DETECTOR",
-     "links": [
-      9
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "SEGM_DETECTOR",
-     "type": "SEGM_DETECTOR",
-     "links": [],
-     "slot_index": 1
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UltralyticsDetectorProvider",
-    "models": [
-     {
-      "name": "face_yolov8m.pt",
-      "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
-      "directory": "ultralytics/bbox"
-     }
-    ]
-   },
-   "widgets_values": [
-    "bbox/face_yolov8m.pt"
-   ],
-   "title": "Face detector"
-  },
-  {
-   "id": 8,
-   "type": "UltralyticsDetectorProvider",
-   "pos": [
-    2800,
-    0
-   ],
-   "size": [
-    340,
-    134
-   ],
-   "flags": {},
-   "order": 0,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "name": "BBOX_DETECTOR",
-     "type": "BBOX_DETECTOR",
-     "links": [
-      17
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "SEGM_DETECTOR",
-     "type": "SEGM_DETECTOR",
-     "links": [],
-     "slot_index": 1
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "UltralyticsDetectorProvider",
-    "models": [
-     {
-      "name": "hand_yolov8s.pt",
-      "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
-      "directory": "ultralytics/bbox"
-     }
-    ]
-   },
-   "widgets_values": [
-    "bbox/hand_yolov8s.pt"
-   ],
-   "title": "Hand detector"
-  },
-  {
-   "id": 2,
-   "type": "CLIPTextEncode",
-   "pos": [
-    480,
-    0
-   ],
-   "size": [
-    420,
-    228
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 1
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      7,
-      15
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    "photo of a person, detailed face, natural skin, well-drawn hands"
-   ],
-   "title": "Prompt"
-  },
-  {
-   "id": 3,
-   "type": "CLIPTextEncode",
-   "pos": [
-    480,
-    278
-   ],
-   "size": [
-    420,
-    228
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 2
-    }
-   ],
-   "outputs": [
-    {
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      8,
-      16
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CLIPTextEncode"
-   },
-   "widgets_values": [
-    "lowres, blurry, bad anatomy, bad hands, extra fingers, missing fingers, deformed, watermark, text, jpeg artifacts"
-   ],
-   "title": "Negative prompt"
-  },
-  {
-   "id": 6,
-   "type": "FaceDetailer",
-   "pos": [
-    1920,
-    0
-   ],
-   "size": [
-    340,
-    1352
-   ],
-   "flags": {},
-   "order": 2,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "link": 3
-    },
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 4
-    },
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 5
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 6
-    },
-    {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 7
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 8
-    },
-    {
-     "name": "bbox_detector",
-     "type": "BBOX_DETECTOR",
-     "link": 9
-    },
-    {
-     "name": "sam_model_opt",
-     "type": "SAM_MODEL",
-     "link": null
-    },
-    {
-     "name": "segm_detector_opt",
-     "type": "SEGM_DETECTOR",
-     "link": null
-    },
-    {
-     "name": "detailer_hook",
-     "type": "DETAILER_HOOK",
-     "link": null
-    },
-    {
-     "name": "scheduler_func_opt",
-     "type": "SCHEDULER_FUNC",
-     "link": null
-    }
-   ],
-   "outputs": [
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "links": [
-      10,
-      11
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "cropped_refined",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 1
-    },
-    {
-     "name": "cropped_enhanced_alpha",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 2
-    },
-    {
-     "name": "mask",
-     "type": "MASK",
-     "links": [],
-     "slot_index": 3
-    },
-    {
-     "name": "detailer_pipe",
-     "type": "DETAILER_PIPE",
-     "links": [],
-     "slot_index": 4
-    },
-    {
-     "name": "cnet_images",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 5
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "FaceDetailer"
-   },
-   "widgets_values": [
-    1024,
-    true,
-    1024,
-    0,
-    "randomize",
-    20,
-    6.0,
-    "dpmpp_2m",
-    "karras",
-    0.4,
-    5,
-    true,
-    true,
-    0.5,
-    10,
-    3.0,
-    "center-1",
-    0,
-    0.93,
-    0,
-    0.7,
-    "False",
-    10,
-    "",
-    1,
-    false,
-    20,
-    false,
-    false
-   ],
-   "title": "Fix faces"
-  },
-  {
-   "id": 7,
-   "type": "ShelfArtifact",
-   "pos": [
-    2320,
-    0
-   ],
-   "size": [
-    340,
-    142
-   ],
-   "flags": {},
-   "order": 3,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "link": 10
-    }
-   ],
-   "outputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ShelfArtifact"
-   },
-   "widgets_values": [
-    "Before hands",
-    "artifacts/ComfyShelf"
-   ],
-   "title": "Keep: Before hands"
-  },
-  {
-   "id": 9,
-   "type": "FaceDetailer",
-   "pos": [
-    3200,
-    0
-   ],
-   "size": [
-    340,
-    1352
-   ],
-   "flags": {},
-   "order": 3,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "link": 11
-    },
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 12
-    },
-    {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 13
-    },
-    {
-     "name": "vae",
-     "type": "VAE",
-     "link": 14
-    },
-    {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 15
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 16
-    },
-    {
-     "name": "bbox_detector",
-     "type": "BBOX_DETECTOR",
-     "link": 17
-    },
-    {
-     "name": "sam_model_opt",
-     "type": "SAM_MODEL",
-     "link": null
-    },
-    {
-     "name": "segm_detector_opt",
-     "type": "SEGM_DETECTOR",
-     "link": null
-    },
-    {
-     "name": "detailer_hook",
-     "type": "DETAILER_HOOK",
-     "link": null
-    },
-    {
-     "name": "scheduler_func_opt",
-     "type": "SCHEDULER_FUNC",
-     "link": null
-    }
-   ],
-   "outputs": [
-    {
-     "name": "image",
-     "type": "IMAGE",
-     "links": [
-      18
-     ],
-     "slot_index": 0
-    },
-    {
-     "name": "cropped_refined",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 1
-    },
-    {
-     "name": "cropped_enhanced_alpha",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 2
-    },
-    {
-     "name": "mask",
-     "type": "MASK",
-     "links": [],
-     "slot_index": 3
-    },
-    {
-     "name": "detailer_pipe",
-     "type": "DETAILER_PIPE",
-     "links": [],
-     "slot_index": 4
-    },
-    {
-     "name": "cnet_images",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 5
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "FaceDetailer"
-   },
-   "widgets_values": [
-    1024,
-    true,
-    1024,
-    0,
-    "randomize",
-    20,
-    6.0,
-    "dpmpp_2m",
-    "karras",
-    0.45,
-    5,
-    true,
-    true,
-    0.5,
-    20,
-    3.0,
-    "center-1",
-    0,
-    0.93,
-    0,
-    0.7,
-    "False",
-    10,
-    "",
-    1,
-    false,
-    20,
-    false,
-    false
-   ],
-   "title": "Fix hands"
-  },
-  {
-   "id": 10,
-   "type": "SaveImage",
-   "pos": [
-    3680,
-    0
-   ],
-   "size": [
-    340,
-    118
-   ],
-   "flags": {},
-   "order": 4,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "link": 18
-    }
-   ],
-   "outputs": [
-    {
-     "name": "images",
-     "type": "IMAGE",
-     "links": [],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "SaveImage"
-   },
-   "widgets_values": [
-    "ComfyShelf"
-   ]
-  }
- ],
- "links": [
-  [
-   1,
-   1,
-   1,
-   2,
-   0,
-   "CLIP"
-  ],
-  [
-   2,
-   1,
-   1,
-   3,
-   0,
-   "CLIP"
-  ],
-  [
-   3,
-   4,
-   0,
-   6,
-   0,
-   "IMAGE"
-  ],
-  [
-   4,
-   1,
-   0,
-   6,
-   1,
-   "MODEL"
-  ],
-  [
-   5,
-   1,
-   1,
-   6,
-   2,
-   "CLIP"
-  ],
-  [
-   6,
-   1,
-   2,
-   6,
-   3,
-   "VAE"
-  ],
-  [
-   7,
-   2,
-   0,
-   6,
-   4,
-   "CONDITIONING"
-  ],
-  [
-   8,
-   3,
-   0,
-   6,
-   5,
-   "CONDITIONING"
-  ],
-  [
-   9,
-   5,
-   0,
-   6,
-   6,
-   "BBOX_DETECTOR"
-  ],
-  [
-   10,
-   6,
-   0,
-   7,
-   0,
-   "IMAGE"
-  ],
-  [
-   11,
-   6,
-   0,
-   9,
-   0,
-   "IMAGE"
-  ],
-  [
-   12,
-   1,
-   0,
-   9,
-   1,
-   "MODEL"
-  ],
-  [
-   13,
-   1,
-   1,
-   9,
-   2,
-   "CLIP"
-  ],
-  [
-   14,
-   1,
-   2,
-   9,
-   3,
-   "VAE"
-  ],
-  [
-   15,
-   2,
-   0,
-   9,
-   4,
-   "CONDITIONING"
-  ],
-  [
-   16,
-   3,
-   0,
-   9,
-   5,
-   "CONDITIONING"
-  ],
-  [
-   17,
-   8,
-   0,
-   9,
-   6,
-   "BBOX_DETECTOR"
-  ],
-  [
-   18,
-   9,
-   0,
-   10,
-   0,
-   "IMAGE"
-  ]
- ],
- "groups": [
-  {
-   "title": "Models",
-   "bounding": [
-    -30,
-    -70,
-    400,
-    270
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Prompt",
-   "bounding": [
-    450,
-    -70,
-    480,
-    616
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Picture",
-   "bounding": [
-    1010,
-    -70,
-    400,
-    244
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Fix faces",
-   "bounding": [
-    1490,
-    -70,
-    1200,
-    1462
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Fix hands",
-   "bounding": [
-    2770,
-    -70,
-    800,
-    1462
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "title": "Save",
-   "bounding": [
-    3650,
-    -70,
-    400,
-    228
-   ],
-   "color": "#3f789e",
-   "font_size": 24,
-   "flags": {}
-  }
- ],
+ "last_node_id": 11,
+ "last_link_id": 28,
  "config": {},
  "extra": {
   "ds": {
@@ -899,5 +35,1138 @@
    ]
   }
  },
- "version": 0.4
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 4,
+   "type": "LoadImage",
+   "pos": [
+    -420,
+    0
+   ],
+   "size": [
+    340,
+    134
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      19
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "example.png",
+    "image"
+   ],
+   "title": "Picture to fix"
+  },
+  {
+   "id": 11,
+   "type": "4bf5b57e-1b12-5a99-a5f0-4d532f12265d",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    440,
+    450
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "Fix faces and hands (SDXL)",
+   "inputs": [
+    {
+     "name": "Picture to fix",
+     "type": "IMAGE",
+     "link": 19
+    },
+    {
+     "name": "Prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "Prompt"
+     },
+     "link": null
+    },
+    {
+     "name": "Negative prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "Negative prompt"
+     },
+     "link": null
+    },
+    {
+     "name": "SDXL model",
+     "type": "COMBO",
+     "widget": {
+      "name": "SDXL model"
+     },
+     "link": null
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Before hands",
+     "type": "IMAGE",
+     "links": [
+      21
+     ]
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      23
+     ]
+    }
+   ],
+   "properties": {},
+   "widgets_values": [
+    "photo of a person, detailed face, natural skin, well-drawn hands",
+    "lowres, blurry, bad anatomy, bad hands, extra fingers, missing fingers, deformed, watermark, text, jpeg artifacts",
+    "sd_xl_base_1.0.safetensors",
+    0
+   ]
+  },
+  {
+   "id": 7,
+   "type": "ShelfArtifact",
+   "pos": [
+    520,
+    0
+   ],
+   "size": [
+    340,
+    142
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 21
+    }
+   ],
+   "outputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ShelfArtifact"
+   },
+   "widgets_values": [
+    "Before hands",
+    "artifacts/ComfyShelf"
+   ],
+   "title": "Keep: Before hands"
+  },
+  {
+   "id": 10,
+   "type": "SaveImage",
+   "pos": [
+    520,
+    202
+   ],
+   "size": [
+    340,
+    118
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 23
+    }
+   ],
+   "outputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "ComfyShelf"
+   ]
+  }
+ ],
+ "links": [
+  [
+   19,
+   4,
+   0,
+   11,
+   0,
+   "IMAGE"
+  ],
+  [
+   21,
+   11,
+   0,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   23,
+   11,
+   1,
+   10,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "4bf5b57e-1b12-5a99-a5f0-4d532f12265d",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "Fix faces and hands (SDXL)",
+    "state": {
+     "lastGroupId": 6,
+     "lastNodeId": 9,
+     "lastLinkId": 28,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      -260,
+      0,
+      120,
+      140
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      3680,
+      0,
+      120,
+      80
+     ]
+    },
+    "inputs": [
+     {
+      "name": "Picture to fix",
+      "type": "IMAGE",
+      "linkIds": [
+       3
+      ],
+      "label": "Picture to fix",
+      "id": "f40bea2a-2d83-55f3-80c7-a9177b0d4dc5"
+     },
+     {
+      "name": "Prompt",
+      "type": "STRING",
+      "linkIds": [
+       24
+      ],
+      "label": "Prompt",
+      "id": "c757a100-cbd9-5bdb-a0f1-ea038f20e715"
+     },
+     {
+      "name": "Negative prompt",
+      "type": "STRING",
+      "linkIds": [
+       25
+      ],
+      "label": "Negative prompt",
+      "id": "9e29d41d-d1a0-547b-baf1-99ef4323efc2"
+     },
+     {
+      "name": "SDXL model",
+      "type": "COMBO",
+      "linkIds": [
+       26
+      ],
+      "label": "SDXL model",
+      "id": "00251d5a-6570-591d-be27-03cccc03f89d"
+     },
+     {
+      "name": "seed",
+      "type": "INT",
+      "linkIds": [
+       27,
+       28
+      ],
+      "label": "seed",
+      "id": "01268baa-5517-50c6-9908-14c68eef60d8"
+     }
+    ],
+    "outputs": [
+     {
+      "name": "Before hands",
+      "type": "IMAGE",
+      "linkIds": [
+       20
+      ],
+      "label": "Before hands",
+      "id": "df0e8739-cab9-5cdb-b74b-83b8e428c1d8"
+     },
+     {
+      "name": "image",
+      "type": "IMAGE",
+      "linkIds": [
+       22
+      ],
+      "label": "image",
+      "id": "a2a2408b-e2cd-5b3c-9565-594be593e28a"
+     }
+    ],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 1,
+      "type": "CheckpointLoaderSimple",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       340,
+       160
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "ckpt_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "ckpt_name"
+        },
+        "link": 26
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         4,
+         12
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "CLIP",
+        "type": "CLIP",
+        "links": [
+         1,
+         2,
+         5,
+         13
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         6,
+         14
+        ],
+        "slot_index": 2
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CheckpointLoaderSimple",
+       "models": [
+        {
+         "name": "sd_xl_base_1.0.safetensors",
+         "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors",
+         "directory": "checkpoints"
+        }
+       ]
+      },
+      "widgets_values": [
+       "sd_xl_base_1.0.safetensors"
+      ],
+      "title": "SDXL model"
+     },
+     {
+      "id": 5,
+      "type": "UltralyticsDetectorProvider",
+      "pos": [
+       1520,
+       0
+      ],
+      "size": [
+       340,
+       134
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "BBOX_DETECTOR",
+        "type": "BBOX_DETECTOR",
+        "links": [
+         9
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "SEGM_DETECTOR",
+        "type": "SEGM_DETECTOR",
+        "links": [],
+        "slot_index": 1
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UltralyticsDetectorProvider",
+       "models": [
+        {
+         "name": "face_yolov8m.pt",
+         "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
+         "directory": "ultralytics/bbox"
+        }
+       ]
+      },
+      "widgets_values": [
+       "bbox/face_yolov8m.pt"
+      ],
+      "title": "Face detector"
+     },
+     {
+      "id": 8,
+      "type": "UltralyticsDetectorProvider",
+      "pos": [
+       2800,
+       0
+      ],
+      "size": [
+       340,
+       134
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "BBOX_DETECTOR",
+        "type": "BBOX_DETECTOR",
+        "links": [
+         17
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "SEGM_DETECTOR",
+        "type": "SEGM_DETECTOR",
+        "links": [],
+        "slot_index": 1
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UltralyticsDetectorProvider",
+       "models": [
+        {
+         "name": "hand_yolov8s.pt",
+         "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
+         "directory": "ultralytics/bbox"
+        }
+       ]
+      },
+      "widgets_values": [
+       "bbox/hand_yolov8s.pt"
+      ],
+      "title": "Hand detector"
+     },
+     {
+      "id": 2,
+      "type": "CLIPTextEncode",
+      "pos": [
+       480,
+       0
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 1
+       },
+       {
+        "name": "text",
+        "type": "STRING",
+        "widget": {
+         "name": "text"
+        },
+        "link": 24
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         7,
+         15
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       "photo of a person, detailed face, natural skin, well-drawn hands"
+      ],
+      "title": "Prompt"
+     },
+     {
+      "id": 3,
+      "type": "CLIPTextEncode",
+      "pos": [
+       480,
+       278
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 2
+       },
+       {
+        "name": "text",
+        "type": "STRING",
+        "widget": {
+         "name": "text"
+        },
+        "link": 25
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         8,
+         16
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       "lowres, blurry, bad anatomy, bad hands, extra fingers, missing fingers, deformed, watermark, text, jpeg artifacts"
+      ],
+      "title": "Negative prompt"
+     },
+     {
+      "id": 6,
+      "type": "FaceDetailer",
+      "pos": [
+       1920,
+       0
+      ],
+      "size": [
+       340,
+       1352
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 3
+       },
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 4
+       },
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 5
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 6
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 7
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 8
+       },
+       {
+        "name": "bbox_detector",
+        "type": "BBOX_DETECTOR",
+        "link": 9
+       },
+       {
+        "name": "sam_model_opt",
+        "type": "SAM_MODEL",
+        "link": null
+       },
+       {
+        "name": "segm_detector_opt",
+        "type": "SEGM_DETECTOR",
+        "link": null
+       },
+       {
+        "name": "detailer_hook",
+        "type": "DETAILER_HOOK",
+        "link": null
+       },
+       {
+        "name": "scheduler_func_opt",
+        "type": "SCHEDULER_FUNC",
+        "link": null
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 27
+       }
+      ],
+      "outputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "links": [
+         20,
+         11
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "cropped_refined",
+        "type": "IMAGE",
+        "links": [],
+        "slot_index": 1
+       },
+       {
+        "name": "cropped_enhanced_alpha",
+        "type": "IMAGE",
+        "links": [],
+        "slot_index": 2
+       },
+       {
+        "name": "mask",
+        "type": "MASK",
+        "links": [],
+        "slot_index": 3
+       },
+       {
+        "name": "detailer_pipe",
+        "type": "DETAILER_PIPE",
+        "links": [],
+        "slot_index": 4
+       },
+       {
+        "name": "cnet_images",
+        "type": "IMAGE",
+        "links": [],
+        "slot_index": 5
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "FaceDetailer"
+      },
+      "widgets_values": [
+       1024,
+       true,
+       1024,
+       0,
+       "randomize",
+       20,
+       6.0,
+       "dpmpp_2m",
+       "karras",
+       0.4,
+       5,
+       true,
+       true,
+       0.5,
+       10,
+       3.0,
+       "center-1",
+       0,
+       0.93,
+       0,
+       0.7,
+       "False",
+       10,
+       "",
+       1,
+       false,
+       20,
+       false,
+       false
+      ],
+      "title": "Fix faces"
+     },
+     {
+      "id": 9,
+      "type": "FaceDetailer",
+      "pos": [
+       3200,
+       0
+      ],
+      "size": [
+       340,
+       1352
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "link": 11
+       },
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 12
+       },
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 13
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 14
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 15
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 16
+       },
+       {
+        "name": "bbox_detector",
+        "type": "BBOX_DETECTOR",
+        "link": 17
+       },
+       {
+        "name": "sam_model_opt",
+        "type": "SAM_MODEL",
+        "link": null
+       },
+       {
+        "name": "segm_detector_opt",
+        "type": "SEGM_DETECTOR",
+        "link": null
+       },
+       {
+        "name": "detailer_hook",
+        "type": "DETAILER_HOOK",
+        "link": null
+       },
+       {
+        "name": "scheduler_func_opt",
+        "type": "SCHEDULER_FUNC",
+        "link": null
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 28
+       }
+      ],
+      "outputs": [
+       {
+        "name": "image",
+        "type": "IMAGE",
+        "links": [
+         22
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "cropped_refined",
+        "type": "IMAGE",
+        "links": [],
+        "slot_index": 1
+       },
+       {
+        "name": "cropped_enhanced_alpha",
+        "type": "IMAGE",
+        "links": [],
+        "slot_index": 2
+       },
+       {
+        "name": "mask",
+        "type": "MASK",
+        "links": [],
+        "slot_index": 3
+       },
+       {
+        "name": "detailer_pipe",
+        "type": "DETAILER_PIPE",
+        "links": [],
+        "slot_index": 4
+       },
+       {
+        "name": "cnet_images",
+        "type": "IMAGE",
+        "links": [],
+        "slot_index": 5
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "FaceDetailer"
+      },
+      "widgets_values": [
+       1024,
+       true,
+       1024,
+       0,
+       "randomize",
+       20,
+       6.0,
+       "dpmpp_2m",
+       "karras",
+       0.45,
+       5,
+       true,
+       true,
+       0.5,
+       20,
+       3.0,
+       "center-1",
+       0,
+       0.93,
+       0,
+       0.7,
+       "False",
+       10,
+       "",
+       1,
+       false,
+       20,
+       false,
+       false
+      ],
+      "title": "Fix hands"
+     }
+    ],
+    "groups": [
+     {
+      "title": "Models",
+      "bounding": [
+       -30,
+       -70,
+       400,
+       270
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Prompt",
+      "bounding": [
+       450,
+       -70,
+       480,
+       616
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Fix faces",
+      "bounding": [
+       1490,
+       -70,
+       1200,
+       1462
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Fix hands",
+      "bounding": [
+       2770,
+       -70,
+       800,
+       1462
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": 1,
+      "origin_slot": 1,
+      "target_id": 2,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 2,
+      "origin_id": 1,
+      "origin_slot": 1,
+      "target_id": 3,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 3,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 4,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 1,
+      "type": "MODEL"
+     },
+     {
+      "id": 5,
+      "origin_id": 1,
+      "origin_slot": 1,
+      "target_id": 6,
+      "target_slot": 2,
+      "type": "CLIP"
+     },
+     {
+      "id": 6,
+      "origin_id": 1,
+      "origin_slot": 2,
+      "target_id": 6,
+      "target_slot": 3,
+      "type": "VAE"
+     },
+     {
+      "id": 7,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 4,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 8,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 5,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 9,
+      "origin_id": 5,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 6,
+      "type": "BBOX_DETECTOR"
+     },
+     {
+      "id": 20,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 11,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 12,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 1,
+      "type": "MODEL"
+     },
+     {
+      "id": 13,
+      "origin_id": 1,
+      "origin_slot": 1,
+      "target_id": 9,
+      "target_slot": 2,
+      "type": "CLIP"
+     },
+     {
+      "id": 14,
+      "origin_id": 1,
+      "origin_slot": 2,
+      "target_id": 9,
+      "target_slot": 3,
+      "type": "VAE"
+     },
+     {
+      "id": 15,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 4,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 16,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 5,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 17,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 6,
+      "type": "BBOX_DETECTOR"
+     },
+     {
+      "id": 22,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 1,
+      "type": "IMAGE"
+     },
+     {
+      "id": 24,
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 2,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 25,
+      "origin_id": -10,
+      "origin_slot": 2,
+      "target_id": 3,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 26,
+      "origin_id": -10,
+      "origin_slot": 3,
+      "target_id": 1,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 27,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 6,
+      "target_slot": 11,
+      "type": "INT"
+     },
+     {
+      "id": 28,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 9,
+      "target_slot": 11,
+      "type": "INT"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
 }

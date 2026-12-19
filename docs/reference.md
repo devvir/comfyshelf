@@ -755,8 +755,13 @@ ComfyShelf's own templates cover the everyday jobs, each ready to run, with the 
 | Video | Wan 2.2: text to video, image to video (fast, or with more variety from seed to seed), first frame to last frame, a longer video in parts, from your words, and the 5B model at 720p. Smoother motion for any video |
 | Two models | Z-Image composition with an SDXL finish, also from your words. A Z-Image picture animated with Wan 2.2 |
 
-Each stage of a template is a named group on the canvas. Most templates keep the picture before each pass as an
-artifact.
+Outside Basics, a template shows as one box, as ComfyUI's own templates do. The box holds the settings people change
+most: the prompts, the models, the size and length, the seed, and how much a redraw changes the picture. One seed
+drives every pass. The pictures a template reads sit to its left, and what it saves or keeps sits to its right.
+**Open** on the box shows every node inside, each stage a named group. The Basics templates show every node, for
+learning how a workflow is made.
+
+Most templates keep the picture before each pass as an artifact.
 
 **Where the images go.** A node that saves images has fields for the attributes chosen in Settings > Attributes, Collection and Tags unless changed. The fields are optional and replace ComfyUI's
 filename prefix. ComfyShelf names and files the images itself. Leave both empty and the images follow their prompt's
