@@ -484,6 +484,8 @@ def start_download(url: str, folder: str, filename: str | None = None, token: st
             raise ManagerError("This file is already being downloaded.")
         downloads[d.id] = d
     threading.Thread(target=_download, args=(d, dest, token), daemon=True).start()
+    from . import events
+    events.emit("download.started", None, name=d.filename, user=d.user)  # every page shows it on its way at once
     return d
 
 
@@ -535,8 +537,18 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         part.unlink(missing_ok=True)
         d.state, d.error = "failed", str(getattr(e, "reason", e))
+    if d.state == "done":
+        _engines_look_again()  # before saying so: a page that reads again on the news finds the file listed
     from . import events
     events.emit("download.ended", None, name=d.filename, state=d.state, error=d.error, user=d.user)
+
+
+def _engines_look_again() -> None:
+    """What the engines said about their model lists is not given again: the next look sees a file that just came."""
+    from . import context, engines
+    for eng in (engines.machine.all if engines.machine else []):
+        eng.client.drop()
+    context.comfy_client.drop()
 
 
 def _refused(d: Download, code: int, reason: str, had_key: bool) -> str:

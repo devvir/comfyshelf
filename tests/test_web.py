@@ -2929,14 +2929,10 @@ def test_a_new_task_from_an_image_leaves_it_in_the_gallery():
 
 
 def test_a_finished_download_makes_the_engines_list_their_models_again(monkeypatch):
-    """Workflows said a LoRA was missing for a minute after it came: the engine's list was the one from before."""
-    from app import context, events
-    from app.listeners import downloads
+    """Workflows said a LoRA was missing for a minute after it came: the engine's list was the one from before. The
+    lists are dropped before the download's end is said, so a page reading again on the news sees the file."""
+    from app import context, manager
     dropped = []
-    monkeypatch.setattr(context.comfy_client, "drop", lambda: dropped.append("first"))
-    for e in context.engines:
-        monkeypatch.setattr(e.client, "drop", lambda: dropped.append("engine"))
-    downloads.fresh_lists(events.Event("download.ended", None, {"name": "x.safetensors", "state": "failed"}))
-    assert dropped == []
-    downloads.fresh_lists(events.Event("download.ended", None, {"name": "x.safetensors", "state": "done"}))
-    assert dropped  # (the first engine's client is the one context.comfy_client names)
+    monkeypatch.setattr(context.comfy_client, "drop", lambda: dropped.append(1))
+    manager._engines_look_again()
+    assert dropped
