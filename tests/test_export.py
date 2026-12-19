@@ -57,3 +57,28 @@ def test_the_database_is_a_consistent_copy(c, tmp_path):
     (tmp_path / "copy.sqlite").write_bytes(got.content)
     k = sqlite3.connect(tmp_path / "copy.sqlite")
     assert k.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 29
+
+
+def test_the_database_copy_carries_no_session_key_and_no_account_token(c, tmp_path):
+    """The copy leaves this install: nothing in it signs a session here or opens a site's account. Passwords stay
+    (as hashes): the import brings them on purpose."""
+    con = db.connect()
+    db.set_setting(con, prefs.KEY + "comfy.tokens.huggingface", '"hf_secret_value"')
+    db.set_setting(con, prefs.KEY + "library.imports.parallel", "3")
+    con.execute("INSERT INTO users (name, role, pw_hash, key, created_at) VALUES ('ExportTest', 'user', 'h', 'k', 0)")
+    con.commit()
+    try:
+        got = c.get("/api/export/database")
+        assert got.status_code == 200, got.text[:300]
+        (tmp_path / "copy.sqlite").write_bytes(got.content)
+        k = sqlite3.connect(tmp_path / "copy.sqlite")
+        assert k.execute("SELECT COUNT(*) FROM users WHERE key != ''").fetchone()[0] == 0
+        assert k.execute("SELECT COUNT(*) FROM users WHERE pw_hash = 'h'").fetchone()[0] == 1
+        keys = {r[0] for r in k.execute("SELECT key FROM settings")}
+        assert prefs.KEY + "comfy.tokens.huggingface" not in keys and prefs.KEY + "library.imports.parallel" in keys
+        assert b"hf_secret_value" not in (tmp_path / "copy.sqlite").read_bytes()
+        assert con.execute("SELECT COUNT(*) FROM users WHERE key != ''").fetchone()[0] > 0  # the live database keeps them
+    finally:
+        con.execute("DELETE FROM settings WHERE key IN (?, ?)", (prefs.KEY + "comfy.tokens.huggingface", prefs.KEY + "library.imports.parallel"))
+        con.execute("DELETE FROM users WHERE name = 'ExportTest'")
+        con.commit()

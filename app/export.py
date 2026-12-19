@@ -122,12 +122,20 @@ def summary() -> dict:
 
 
 def database_copy(dest: Path) -> Path:
-    """A consistent copy of the database, made while the app runs (SQLite's backup)."""
+    """A consistent copy of the database, made while the app runs (SQLite's backup), without what signs this
+    install's sessions or opens the sites' accounts: each user's session key, and the secret settings (an account's
+    token). The passwords stay: the import brings them on purpose, as hashes."""
+    from . import prefs
     src = sqlite3.connect(db._path)
     try:
         out = sqlite3.connect(dest)
         with out:
             src.backup(out)
+            out.execute("UPDATE users SET key = ''")
+            gone = [k for (k,) in out.execute("SELECT key FROM settings WHERE key LIKE ?", (prefs.KEY + "%",))
+                    if prefs.secret(k[len(prefs.KEY):])]
+            out.executemany("DELETE FROM settings WHERE key = ?", [(k,) for k in gone])
+        out.execute("VACUUM")  # the removed values gone from the file's free pages too
         out.close()
     finally:
         src.close()
