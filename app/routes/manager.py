@@ -302,6 +302,17 @@ def download_cancel(did: str):
     return {"ok": True}
 
 
+@router.get("/api/manager/partials", response_model=list[S.PartialDownload], dependencies=[may.root])
+def partials():
+    """Downloads that stopped and were never finished: their .part files (Tools > Clean up)."""
+    return manager.partials()
+
+
+@router.delete("/api/manager/partials", response_model=S.PartialsGone, dependencies=[may.root])
+def delete_partials():
+    return {"n": manager.delete_partials()}
+
+
 @router.post("/api/manager/downloads/{did}/retry", response_model=S.ModelDownload, dependencies=[may.root])
 def download_retry(did: str):
     d = manager.downloads.get(did)

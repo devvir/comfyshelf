@@ -698,7 +698,8 @@ def downloads_of() -> list[Download]:
 
 
 def cancel_download(did: str) -> None:
-    """A download on its way stops; one that ended leaves the list."""
+    """A download on its way stops; one that ended leaves the list. A failed one removed is given up: what it had
+    fetched (its .part, kept for Retry) is deleted too."""
     d = downloads.get(did)
     if d is None:
         raise ManagerError("That download no longer exists.")
@@ -707,6 +708,29 @@ def cancel_download(did: str) -> None:
     else:
         with _dl_lock:
             downloads.pop(did, None)
+        if d.state == "failed":
+            _drop_part(_models_root().joinpath(*d.folder.split("/"), d.filename + ".part"))
+
+
+def partials() -> list[dict]:
+    """Downloads that stopped and were never finished: the .part files in the models folder that no download on its
+    way is writing. Each by its folder, name and size."""
+    root = _models_root()
+    busy = {(x.folder, x.filename) for x in list(downloads.values()) if x.state in ("queued", "downloading")}
+    out = []
+    for p in sorted(root.rglob("*.part")) if root.is_dir() else []:
+        folder, name = p.parent.relative_to(root).as_posix(), p.name[:-len(".part")]
+        if p.is_file() and (folder, name) not in busy:
+            out.append({"folder": folder, "name": name, "size": p.stat().st_size})
+    return out
+
+
+def delete_partials() -> int:
+    """Every unfinished download's file deleted (not one on its way): how many."""
+    gone = partials()
+    for f in gone:
+        _drop_part(_models_root().joinpath(*f["folder"].split("/"), f["name"] + ".part"))
+    return len(gone)
 
 
 def retry_download(did: str, token: str | None) -> Download:

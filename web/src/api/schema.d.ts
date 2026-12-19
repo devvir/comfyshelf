@@ -2209,6 +2209,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/manager/partials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Partials
+         * @description Downloads that stopped and were never finished: their .part files (Tools > Clean up).
+         */
+        get: operations["partials_api_manager_partials_get"];
+        put?: never;
+        post?: never;
+        /** Delete Partials */
+        delete: operations["delete_partials_api_manager_partials_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manager/queue-import": {
         parameters: {
             query?: never;
@@ -5799,6 +5820,23 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /**
+         * PartialDownload
+         * @description A download that stopped and was never finished: its .part file in the models folder.
+         */
+        PartialDownload: {
+            /** Folder */
+            folder: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
+        /** PartialsGone */
+        PartialsGone: {
+            /** N */
+            n: number;
         };
         /** PasswordIn */
         PasswordIn: {
@@ -11016,6 +11054,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    partials_api_manager_partials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartialDownload"][];
+                };
+            };
+        };
+    };
+    delete_partials_api_manager_partials_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartialsGone"];
                 };
             };
         };

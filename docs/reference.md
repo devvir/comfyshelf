@@ -959,6 +959,9 @@ An image keeps what it uses while it is in the space at all: kept, in the trash,
 waiting in the queue. Each kind has its own Delete button, and **Delete all unused** deletes every kind at once.
 ComfyShelf asks before deleting. Clean up works on the space you are in.
 
+Root also sees **Unfinished downloads**: model downloads that stopped and were never finished. Their files stay in
+the models folder for a retry and can be several GB each. One button deletes them all.
+
 ## Access
 
 ### Signing in
@@ -1153,6 +1156,11 @@ from the prompt and settings, with this model in it. A message says when the wor
 
 Each file has a folder, already chosen from the kind of model, and a Download button. A file that is in your models
 folder is marked Installed. The Downloads button in the toolbar lists what is on its way and what arrived.
+
+A download that stops part way, such as a dropped connection or a restart, keeps what it had. Retry, or ComfyShelf
+started again, goes on from there, unless the file changed on the site meanwhile. Then it starts over. A file whose
+site gives its checksum, as Hugging Face does, is checked once it arrives. Removing a failed download from the list
+deletes what it had fetched.
 
 | Who | May download |
 | --- | --- |

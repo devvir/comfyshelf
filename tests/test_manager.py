@@ -369,3 +369,29 @@ def test_the_finished_file_is_checked_against_the_site_s_sha256(cfg, tmp_path):
         assert not list((tmp_path / "models" / "loras").glob("bad.safetensors*"))  # nothing of it kept
     finally:
         srv.shutdown()
+
+
+def test_unfinished_downloads_are_listed_and_deleted_but_not_one_on_its_way(cfg, tmp_path):
+    loras = tmp_path / "models" / "loras"
+    loras.mkdir(parents=True, exist_ok=True)
+    (loras / "left.safetensors.part").write_bytes(b"x" * 10)
+    (loras / "left.safetensors.part.json").write_text("{}")
+    (loras / "going.safetensors.part").write_bytes(b"y" * 5)
+    going = manager.Download("g1", "https://x/going.safetensors", "loras", "going.safetensors", state="downloading")
+    manager.downloads["g1"] = going
+    try:
+        assert manager.partials() == [{"folder": "loras", "name": "left.safetensors", "size": 10}]
+        assert manager.delete_partials() == 1
+        assert not (loras / "left.safetensors.part").exists() and not (loras / "left.safetensors.part.json").exists()
+        assert (loras / "going.safetensors.part").exists()
+    finally:
+        manager.downloads.pop("g1", None)
+
+
+def test_a_failed_download_removed_takes_what_it_fetched_with_it(cfg, tmp_path):
+    loras = tmp_path / "models" / "loras"
+    loras.mkdir(parents=True, exist_ok=True)
+    (loras / "gave.safetensors.part").write_bytes(b"z" * 7)
+    manager.downloads["f1"] = manager.Download("f1", "https://x/gave.safetensors", "loras", "gave.safetensors", state="failed")
+    manager.cancel_download("f1")
+    assert "f1" not in manager.downloads and not (loras / "gave.safetensors.part").exists()

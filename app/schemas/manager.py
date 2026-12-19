@@ -199,3 +199,14 @@ class ModelDownload(Out):
 
 class EngineLog(Out):
     text: str
+
+
+class PartialDownload(Out):
+    """A download that stopped and was never finished: its .part file in the models folder."""
+    folder: str
+    name: str
+    size: int
+
+
+class PartialsGone(Out):
+    n: int

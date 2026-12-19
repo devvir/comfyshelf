@@ -5,6 +5,8 @@ import { client, ok } from '../../api/client';
 import { queryClient, refresh } from '../../api/queries';
 import { count } from '../../lib/format';
 import { ask, Button, SectionTitle, TabView, Text, toast, toastError } from '../../ui';
+import { isRoot } from '../../app/who';
+import { Partials } from './Partials';
 import s from './CleanupView.module.css';
 
 const KEY = ['cleanup'];
@@ -47,5 +49,6 @@ export function CleanupView() {
       {u.names.length > 0 && <div className={s.names}>{u.names.map(n => <span key={n} className={s.name}>{n}</span>)}
         {u.n > u.names.length && <span className={s.more}>{count(u.n - u.names.length)} more</span>}</div>}
     </section>; })}
+    {isRoot() && <Partials />}
   </TabView>;
 }

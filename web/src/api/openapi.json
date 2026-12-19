@@ -8343,6 +8343,45 @@
     "title": "PackRef",
     "type": "object"
    },
+   "PartialDownload": {
+    "additionalProperties": false,
+    "description": "A download that stopped and was never finished: its .part file in the models folder.",
+    "properties": {
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "folder",
+     "name",
+     "size"
+    ],
+    "title": "PartialDownload",
+    "type": "object"
+   },
+   "PartialsGone": {
+    "additionalProperties": false,
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "n"
+    ],
+    "title": "PartialsGone",
+    "type": "object"
+   },
    "PasswordIn": {
     "properties": {
      "current": {
@@ -18745,6 +18784,45 @@
      }
     },
     "summary": "Pack Update"
+   }
+  },
+  "/api/manager/partials": {
+   "delete": {
+    "operationId": "delete_partials_api_manager_partials_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PartialsGone"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Delete Partials"
+   },
+   "get": {
+    "description": "Downloads that stopped and were never finished: their .part files (Tools > Clean up).",
+    "operationId": "partials_api_manager_partials_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PartialDownload"
+         },
+         "title": "Response Partials Api Manager Partials Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Partials"
    }
   },
   "/api/manager/queue-import": {
