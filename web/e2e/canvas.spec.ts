@@ -860,3 +860,29 @@ test('a missing model downloaded from the canvas is seen there once it is in, ev
   await expect(page.getByText(/model (missing|downloading)/)).toBeHidden({ timeout: 10_000 });  // in: nothing to reload
   await ctx.close();
 });
+
+test('the canvas comes back where the view was, after another tab of the app or a reload', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menu').getByText('From file...').click();
+  await (await chooser).setFiles({ name: 'job.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(JOB)) });
+  await expect(nodes(page)).toHaveCount(7);
+  const view = page.locator('.react-flow__viewport');
+  const fitted = await view.getAttribute('style');
+  const pane = (await page.locator('.react-flow__pane').boundingBox())!;
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+  await page.mouse.wheel(0, -300);  // zoomed in
+  await expect.poll(() => view.getAttribute('style')).not.toBe(fitted);
+  await page.waitForTimeout(300);  // the move ended
+  const moved = await view.getAttribute('style');
+
+  await page.getByRole('tab', { name: 'Gallery' }).click();
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  await expect(nodes(page)).toHaveCount(7);
+  await expect.poll(() => view.getAttribute('style')).toBe(moved);
+  await page.waitForTimeout(800);  // the storage writes calmly
+  await page.reload();
+  await expect(nodes(page)).toHaveCount(7);
+  await expect.poll(() => view.getAttribute('style')).toBe(moved);
+});

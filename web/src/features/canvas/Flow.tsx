@@ -14,7 +14,7 @@ import { ComfyNode, GroupNode, IONode, RerouteNode, typeColor, type NodeData } f
 import { LinkEdge } from './Link';
 import { Toolbox } from './Toolbox';
 import { MissingBar } from './Missing';
-import { canvas, commit, commitGraph, edit, graph, prepared, useCanvas, useDragging, useGraph } from './store';
+import { canvas, commit, commitGraph, edit, graph, prepared, useCanvas, useDragging, useGraph, viewKey } from './store';
 import { addIO, graphAt, withGraph } from './subgraph';
 import s from './Canvas.module.css';
 import { addNodeAt, center, live, setView } from './live';
@@ -114,7 +114,8 @@ export function Flow() {
   useEffect(() => {
     if (!fitting || !flowStore.getState().nodesInitialized) return;  // the store's own: the nodes it holds now, all measured
     let live = true;
-    void rf.fitView({ padding: 0.1 }).then(() => { if (live) setFitting(false); });
+    const was = canvas().views?.[viewKey(canvas().path)];  // shown before: back where the view was
+    void (was ? rf.setViewport(was) : rf.fitView({ padding: 0.1 })).then(() => { if (live) setFitting(false); });
     return () => { live = false; };
   }, [fitting, measured, rf, flowStore]);
   useEffect(() => {
@@ -286,6 +287,7 @@ export function Flow() {
     onMouseMove={e => { const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); live.pointer = [p.x, p.y]; }}
     onDoubleClick={e => { if ((e.target as Element).classList.contains('react-flow__pane')) addNodeAt(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} edgesFocusable={false} colorMode="dark" minZoom={0.05} maxZoom={3} zoomOnDoubleClick={false}
+      onMoveEnd={(_, v) => { if (!fitting) { const c = canvas(); c.set({ views: { ...(c.views ?? {}), [viewKey(c.path)]: v } }); } }}
       onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop}
       onNodeClick={(e, node) => {  // a click without Ctrl or Shift: that node alone, as in ComfyUI
         if (e.ctrlKey || e.metaKey || e.shiftKey || node.id.startsWith('g:') || node.type === 'sgio') return;

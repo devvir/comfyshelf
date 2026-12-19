@@ -24,7 +24,12 @@ export interface TabState {
   picked: number[];
   run: { pid: string; state: CanvasRun | null; at?: number; of?: number } | null;  // at, of: this run of a batch (1-based), how many
   past: Workflow[]; future: Workflow[];
+  views: Views;
 }
+
+/** Where the view was, by the graph shown (viewKey of its path): showing that graph again goes back there. */
+export type Views = Record<string, { x: number; y: number; zoom: number }>;
+export const viewKey = (path: number[]) => path.join('/');
 
 export interface CanvasState {
   id: number;               // the active tab's
@@ -42,6 +47,7 @@ export interface CanvasState {
   needs: number;            // counts openings that should offer what's missing at once (a template)
   count: number;            // runs per Run
   past: Workflow[]; future: Workflow[];  // undo, redo
+  views: Views;             // where the view was in each graph shown (not undoable, not a change to the workflow)
   view: { minimap: boolean; links: boolean; hand: boolean };  // as ComfyUI's canvas toolbar: shown or hidden; hand: only panning
   set: (p: Partial<CanvasState>) => void;
 }
@@ -51,13 +57,13 @@ export const useDragging = create(() => ({ on: false }));
 
 export const useCanvas = create<CanvasState>()(persist(set => ({
   id: 1, others: [], order: [1],
-  wf: empty(), name: null, dirty: false, opened: 0, path: [], picked: [], run: null, search: null, templates: false, needs: 0, count: 1, past: [], future: [], view: { minimap: true, links: true, hand: false },
+  wf: empty(), name: null, dirty: false, opened: 0, path: [], picked: [], run: null, search: null, templates: false, needs: 0, count: 1, past: [], future: [], views: {}, view: { minimap: true, links: true, hand: false },
   set: p => set(p),
 }), {
   name: 'comfyshelf-canvas',
   storage: createJSONStorage(() => calmStorage(500)),
   version: 2,
-  partialize: ({ id, others, order, wf, name, dirty, path, count, view }) => ({ id, others: others.map(t => ({ ...t, past: [], future: [], run: null })), order, wf, name, dirty, path, count, view }),
+  partialize: ({ id, others, order, wf, name, dirty, path, count, view, views }) => ({ id, others: others.map(t => ({ ...t, past: [], future: [], run: null })), order, wf, name, dirty, path, count, view, views }),
   migrate: (st: unknown) => ({ id: 1, others: [] as TabState[], order: [1], ...(st as object) }) as Partial<CanvasState>,
 }));
 perUser(useCanvas, 'comfyshelf-canvas');  // each user's own on a shared browser
@@ -108,8 +114,8 @@ export function redo() {
 }
 
 // ---------------------------------------------------------------- tabs
-const fields = (s: CanvasState): TabState => ({ id: s.id, wf: s.wf, name: s.name, dirty: s.dirty, path: s.path, picked: s.picked, run: s.run, past: s.past, future: s.future });
-const blank = (id: number): TabState => ({ id, wf: empty(), name: null, dirty: false, path: [], picked: [], run: null, past: [], future: [] });
+const fields = (s: CanvasState): TabState => ({ id: s.id, wf: s.wf, name: s.name, dirty: s.dirty, path: s.path, picked: s.picked, run: s.run, past: s.past, future: s.future, views: s.views });
+const blank = (id: number): TabState => ({ id, wf: empty(), name: null, dirty: false, path: [], picked: [], run: null, past: [], future: [], views: {} });
 const nextId = (s: CanvasState) => Math.max(0, ...s.order) + 1;
 
 /** Every tab in strip order: the active one and the others. */
@@ -126,7 +132,7 @@ export function switchTab(id: number) {
   if (id === s.id) return;
   const to = s.others.find(t => t.id === id);
   if (!to) return;
-  s.set({ ...to, others: [...s.others.filter(t => t.id !== id), fields(s)], opened: s.opened + 1, search: null });
+  s.set({ ...to, views: to.views ?? {}, others: [...s.others.filter(t => t.id !== id), fields(s)], opened: s.opened + 1, search: null });
 }
 
 /** A new tab with this workflow, shown; the active tab kept. An empty, untouched active tab is reused instead. */
@@ -146,5 +152,5 @@ export function closeTab(id: number) {
   const i = s.order.indexOf(id), nextTo = order[Math.max(0, i - 1)];
   const to = s.others.find(t => t.id === nextTo);
   if (!to) { s.set({ ...blank(id), order: [id], others: [], opened: s.opened + 1 }); return; }
-  s.set({ ...to, others: s.others.filter(t => t.id !== nextTo), order, opened: s.opened + 1, search: null });
+  s.set({ ...to, views: to.views ?? {}, others: s.others.filter(t => t.id !== nextTo), order, opened: s.opened + 1, search: null });
 }
