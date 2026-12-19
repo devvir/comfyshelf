@@ -744,7 +744,7 @@ ComfyShelf's own templates cover the everyday jobs, each ready to run, with the 
 | Image | SDXL or Z-Image: generate, hires pass, upscale. SDXL people with faces and hands repaired. Z-Image from your words, in any language |
 | Edit | Fix faces and hands. Inpaint. Outpaint. Edit a picture with words (Qwen-Image-Edit). Remove the background |
 | Upscale | A picture with an upscale model alone, or with an SDXL pass that adds detail. A video |
-| Video | Wan 2.2: text to video, image to video, first frame to last frame, a longer video in parts, from your words, and the 5B model at 720p. Smoother motion for any video |
+| Video | Wan 2.2: text to video, image to video (fast, or with more variety from seed to seed), first frame to last frame, a longer video in parts, from your words, and the 5B model at 720p. Smoother motion for any video |
 | Two models | Z-Image composition with an SDXL finish, also from your words. A Z-Image picture animated with Wan 2.2 |
 
 Each stage of a template is a named group on the canvas. Most templates keep the picture before each pass as an
