@@ -55,7 +55,7 @@ def normalize_text(t: str | None) -> str:
     return re.sub(r"\s+", " ", (t or "")).strip()
 
 
-HASH_VERSION = 2  # 1: positive only; 2: positive + negative
+HASH_VERSION = 3  # 1: positive only; 2: positive + negative; 3: every prompt of a workflow that has more than one
 
 
 def text_key(d: dict | None) -> str:
@@ -75,13 +75,16 @@ def text_key(d: dict | None) -> str:
     return f"g: {g}\nl: {l}"
 
 
-def prompt_hash(positive: dict, negative: dict | None = None) -> str:
+def prompt_hash(positive: dict, negative: dict | None = None, others: list[tuple[dict | None, dict | None]] = ()) -> str:
     """Full sha256 hex of positive + negative prompt. Whitespace runs count as one space.
-    Without a negative (or an empty one) the hash is the positive prompt's alone."""
-    key = text_key(positive)
-    neg = text_key(negative)
-    if neg:
-        key += "\nnegative: " + neg
+    Without a negative (or an empty one) the hash is the positive prompt's alone. A workflow with more prompts (a
+    second pass, a video's later parts): theirs follow, in order, so two jobs that differ in any of them differ."""
+    def one(pos, neg):
+        k, n = text_key(pos), text_key(neg)
+        return k + ("\nnegative: " + n if n else "")
+    key = one(positive, negative)
+    for i, (pos, neg) in enumerate(others, 2):
+        key += f"\nprompt {i}: " + one(pos, neg)
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
@@ -242,7 +245,8 @@ def parse_graph(graph: dict) -> dict:
         "positive_g": pos.get("g"),
         "positive_l": pos.get("l"),
         "negative": negative,
-        "prompt_hash": prompt_hash(pos, neg),
+        "prompt_hash": prompt_hash(pos, neg, [(g.text_for(ps["positive_link"], "positive"), g.text_for(ps["negative_link"], "negative"))
+                                              for ps in a.prompts[1:]]),
         "warnings": a.warnings,
         "passes": a.pass_info() if len(a.passes) > 1 else [],  # a schedule split in passes: each one's settings
         "prompts": [{"label": ps["label"], "positive": _words(g.text_for(ps["positive_link"], "positive")),

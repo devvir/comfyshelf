@@ -142,3 +142,13 @@ def test_every_prompt_is_found_by_name_and_the_others_are_settings_a_task_may_ch
     out = workflow.build(two_prompts(), settings={"text:12.text": "storm clouds", "text:13.text": ""})
     assert (out["12"]["inputs"]["text"], out["13"]["inputs"]["text"], out["2"]["inputs"]["text"]) == ("storm clouds", "", "waves on a beach")
     assert parse_graph(two_pass())["prompts"] == []  # one prompt: nothing more to show
+
+
+def test_jobs_that_differ_in_any_prompt_have_different_prompt_hashes():
+    """Two passes (or a video in parts) with the same first prompt and a different second one: two prompts, two rows."""
+    from app.comfymeta import parse_graph, prompt_hash
+    a, b = two_prompts(), two_prompts()
+    b["12"]["inputs"]["text"] = "storm clouds"
+    assert parse_graph(a)["prompt_hash"] != parse_graph(b)["prompt_hash"]
+    one = two_pass()  # one prompt: the hash as it always was
+    assert parse_graph(one)["prompt_hash"] == prompt_hash({"text": "waves on a beach"}, {"text": "blurry"})
