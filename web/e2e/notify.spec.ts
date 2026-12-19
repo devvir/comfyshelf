@@ -26,8 +26,10 @@ test('Settings > App and notifications: the events to be told about, kept', asyn
   await expect(settings.getByLabel('Notifications on this device')).toBeVisible();  // this machine counts as secure
   const each = settings.getByLabel('Each job done');
   await expect(each).not.toBeChecked();
+  const saved = page.waitForResponse(r => r.url().includes('/api/notify/events/') && r.request().method() === 'PUT');
   await each.click();
-  await expect(each).toBeChecked();
+  await expect(each).toBeChecked();  // at once, before the server answers
+  await saved;  // kept: only then is a reload sure to find it
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).click();
   await settings.getByRole('tab', { name: 'App and notifications' }).click();
