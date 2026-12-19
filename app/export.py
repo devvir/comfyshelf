@@ -38,7 +38,17 @@ def _hash(p: Path) -> str:
     return h.hexdigest()
 
 
-def _walk(kind: str) -> list[dict]:
+_hashes: dict[tuple[str, int, int], str] = {}  # (path, size, mtime) -> sha256: a file read once, not on each list
+
+
+def _hash_kept(p: Path, st) -> str:
+    k = (str(p), st.st_size, st.st_mtime_ns)
+    if k not in _hashes:
+        _hashes[k] = _hash(p)
+    return _hashes[k]
+
+
+def _walk(kind: str, hashed: bool = True) -> list[dict]:
     root = roots().get(kind)
     if root is None or not root.is_dir():
         return []
@@ -46,8 +56,9 @@ def _walk(kind: str) -> list[dict]:
     for p in sorted(root.rglob("*")):
         if not p.is_file() or any(part.startswith(".") for part in p.relative_to(root).parts):
             continue  # a hidden file or folder: the staging folder, thumbnails, a pack's own
-        size = p.stat().st_size
-        out.append({"path": p.relative_to(root).as_posix(), "size": size, "sha256": _hash(p) if size <= SMALL else None})
+        st = p.stat()
+        out.append({"path": p.relative_to(root).as_posix(), "size": st.st_size,
+                    "sha256": _hash_kept(p, st) if hashed and st.st_size <= SMALL else None})
     return out
 
 
@@ -70,26 +81,48 @@ def _images(trash: bool) -> list[dict]:
     return out
 
 
-def files(kind: str) -> list[dict]:
-    """The files of a kind: path (from its folder), size, content hash (None for a big file not yet hashed)."""
+def _artifacts() -> list[dict]:
+    """What jobs kept along the way, outside the gallery (artifacts.py): by the folder they are in under the output
+    folder's .artifacts/, with the row they belong to (its id) and their job."""
+    root = roots()["images"]
+    if root is None:
+        return []
+    out = []
+    for r in db.connect().execute("SELECT id, job, path, sha256 FROM artifacts ORDER BY id"):
+        p = Path(r["path"])
+        try:
+            rel = p.relative_to(root).as_posix()
+            st = p.stat()
+        except (ValueError, OSError):
+            continue  # gone, or outside this install's output folder
+        out.append({"path": rel, "size": st.st_size, "sha256": r["sha256"] or _hash_kept(p, st), "id": r["id"], "job": r["job"]})
+    return out
+
+
+def files(kind: str, hashed: bool = True) -> list[dict]:
+    """The files of a kind: path (from its folder), size, content hash (None for a big file not yet hashed, and for
+    every file of a folder when not hashed: what a count needs)."""
     if kind == "images":
         return _images(trash=False)
     if kind == "trash":
         return _images(trash=True)
+    if kind == "artifacts":
+        return _artifacts()
     if kind == "models":
         cached = {r["path"]: r["sha256"] for r in db.connect().execute("SELECT path, sha256 FROM model_files")}
-        return [f | {"sha256": f["sha256"] or cached.get(f["path"])} for f in _walk(kind)]
-    return _walk(kind)
+        return [f | {"sha256": f["sha256"] or cached.get(f["path"])} for f in _walk(kind, hashed)]
+    return _walk(kind, hashed)
 
 
-KINDS = ("images", "trash", "models", "uploads", "workflows", "templates")
+KINDS = ("images", "trash", "artifacts", "models", "uploads", "workflows", "templates")
+HIDDEN = {"trash": ".trash", "artifacts": ".artifacts"}  # the one hidden folder each of these kinds reads
 
 
 def path_of(kind: str, rel: str) -> Path | None:
     """A file of a kind, by its path from the kind's folder; None when it is not one (outside the folder, hidden)."""
-    root = roots().get("images" if kind == "trash" else kind)
+    root = roots().get("images" if kind in HIDDEN else kind)
     parts = rel.split("/") if rel else []
-    if kind == "trash" and parts[:1] == [".trash"]:  # the trash is the one hidden folder its kind reads
+    if kind in HIDDEN and parts[:1] == [HIDDEN[kind]]:  # the trash and the artifacts: the one hidden folder each reads
         parts = parts[1:]
     if root is None or not parts or rel.startswith("/") or any(part in ("..", "") or part.startswith(".") for part in parts):
         return None
@@ -110,7 +143,7 @@ def summary() -> dict:
               for r in c.execute("SELECT p.slug, p.name, u.name AS owner FROM profiles p LEFT JOIN users u ON u.id = p.owner ORDER BY p.id")]
     kinds = {}
     for k in KINDS:
-        fs = files(k)
+        fs = files(k, hashed=False)  # counted: nothing read
         kinds[k] = {"n": len(fs), "bytes": sum(f["size"] for f in fs)}
     waiting = c.execute("SELECT COUNT(*) FROM queue WHERE state = ?", (JOB.WAITING,)).fetchone()[0]
     from .manager import read_packs

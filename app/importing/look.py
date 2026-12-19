@@ -9,9 +9,9 @@ from .. import db, export
 from . import match
 
 # what can be imported, in the order the page lists it, and whether it is ticked at first
-KINDS = {"images": True, "details": True, "inspections": True, "users": True, "models": True, "workflows": True,
-         "uploads": True, "packs": True, "times": True, "queue": False, "trash": False}
-FILE_KINDS = ("images", "trash", "models", "uploads", "workflows", "templates")
+KINDS = {"images": True, "artifacts": True, "details": True, "rewrites": True, "inspections": True, "users": True, "models": True,
+         "workflows": True, "uploads": True, "packs": True, "times": True, "queue": False, "trash": False}
+FILE_KINDS = ("images", "trash", "artifacts", "models", "uploads", "workflows", "templates")
 
 
 def open_source(p: Path) -> sqlite3.Connection:
@@ -65,10 +65,11 @@ def plan(summary: dict, src: sqlite3.Connection, manifests: dict[str, list[dict]
                       "fetch": len(fetch["workflows"]) + len(fetch["templates"]), "bytes": size(fetch["workflows"]) + size(fetch["templates"])},
         "packs": {"n": len(summary.get("packs", []))},
         "times": {"n": _count(src, "SELECT COUNT(*) FROM durations")},
+        "rewrites": {"n": _count(src, "SELECT COUNT(*) FROM prompt_rewrites WHERE state = 'done'")},
         "queue": {"n": summary.get("queued", 0)},
         "trash": {"n": len(manifests.get("trash", [])), "fetch": len(fetch["trash"]), "bytes": size(fetch["trash"])},
     }
-    for k in ("models", "uploads"):
+    for k in ("artifacts", "models", "uploads"):
         kinds[k] = {"n": len(manifests.get(k, [])), "fetch": len(fetch[k]), "bytes": size(fetch[k])}
     return {"kinds": {k: kinds[k] for k in KINDS}, "choices": {k: on and kinds[k]["n"] > 0 for k, on in KINDS.items()},
             "questions": questions(src, summary, files, their_users, mapped), "fetch": fetch}

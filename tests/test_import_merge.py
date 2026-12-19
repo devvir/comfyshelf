@@ -231,3 +231,35 @@ def test_a_trashed_image_comes_into_the_trash(here):
     merge(here)
     r = db.connect().execute("SELECT * FROM images WHERE sha256 = ?", (one["sha256"],)).fetchone()
     assert r["missing"] == IMG.TRASHED and r["trashed"] == 123 and "/.trash/import-" in r["path"] and r["origin"]
+
+
+def test_artifacts_and_the_prompt_helper_s_corrections_come_with_their_images(here):
+    """An image's job and its artifacts (a step, and the original Enhance replaced), each file into .artifacts/ as it
+    was there; the prompt helper's finished rewrites in the space they map to. Run again: nothing twice."""
+    src, staged = here["src"], here["staging"]("artifacts")
+    sha, job = src.execute("SELECT sha256 FROM images WHERE missing = 0 ORDER BY id LIMIT 1").fetchone()[0], "6f1c2b9e-0000-4000-8000-000000000001"
+    src.execute("UPDATE images SET job = ? WHERE sha256 = ?", (job, sha))
+    entries = []
+    for i, (kind, label, body) in enumerate((("original", "Original", b"original picture"), ("step", "Before hires pass", b"step picture"))):
+        rel = f".artifacts/{job}/{kind}.png"
+        (staged / rel).parent.mkdir(parents=True, exist_ok=True)
+        (staged / rel).write_bytes(body)
+        h = __import__("hashlib").sha256(body).hexdigest()
+        cur = src.execute("INSERT INTO artifacts (job, kind, label, ord, path, sha256, profile) VALUES (?, ?, ?, ?, ?, ?, 1)",
+                          (job, kind, label, i, f"/their/output/{rel}", h))
+        entries.append({"path": rel, "size": len(body), "sha256": h, "id": cur.lastrowid, "job": job})
+    src.execute("INSERT INTO prompt_rewrites (profile, style, source, state, result, final, at) VALUES (1, 'natural', 'un gato', 'done', 'a cat', 'a black cat', 1)")
+    src.execute("INSERT INTO prompt_rewrites (profile, style, source, state) VALUES (1, 'natural', 'waiting one', 'waiting')")
+    src.commit()
+    here["manifests"]["artifacts"] = entries
+    done = merge(here)
+    assert done["artifacts"] == 2 and done["rewrites"] == 1
+    assert count("SELECT COUNT(*) FROM images WHERE job = ?", job) == 1  # the image keeps its job: what links it to them
+    rows = db.connect().execute("SELECT kind, path FROM artifacts WHERE job = ? ORDER BY ord", (job,)).fetchall()
+    assert [r["kind"] for r in rows] == ["original", "step"]
+    for r in rows:
+        p = __import__("pathlib").Path(r["path"])
+        assert p.is_file() and p.is_relative_to(here["roots"]["images"] / ".artifacts" / job)
+    assert db.connect().execute("SELECT final FROM prompt_rewrites").fetchall()[0][0] == "a black cat"
+    again = merge(here)
+    assert again["artifacts"] == 0 and again["rewrites"] == 0 and count("SELECT COUNT(*) FROM artifacts") == 2

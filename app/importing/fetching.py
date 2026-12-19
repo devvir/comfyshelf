@@ -17,7 +17,8 @@ from .remote import Remote, Unreachable
 
 PROGRESS_EVERY_S = 1.0  # the page is told how far the fetch is at most this often
 # the kinds ticked on the page, and the file lists each one fetches
-LISTS = {"images": ("images",), "trash": ("trash",), "models": ("models",), "uploads": ("uploads",), "workflows": ("workflows", "templates")}
+LISTS = {"images": ("images",), "trash": ("trash",), "artifacts": ("artifacts",), "models": ("models",), "uploads": ("uploads",),
+         "workflows": ("workflows", "templates")}
 SKIPPABLE = {"models": "models", "workflows": "workflows", "templates": "templates", "uploads": "uploads"}  # list -> its question
 
 

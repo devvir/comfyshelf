@@ -1260,7 +1260,9 @@ Check counts what each kind would bring, and what is here already. Each kind has
 | Kind | Ticked at first | What comes |
 | --- | --- | --- |
 | Images and videos | Yes | Each into the space it was in there. A picture already in that space is not added again |
+| Artifacts | Yes | The pictures kept on the way to each image, and the originals that Enhance replaced |
 | Their details | Yes | Collections, tags, stars, your attributes, prompt names and notes |
+| Prompt helper corrections | Yes | Your corrections to the prompt helper's prompts, which later prompts learn from |
 | Inspect results and scores | Yes | So the checks do not run again |
 | Users and their spaces | Yes | With their passwords. Without them, every image goes into one space you choose |
 | Models | Yes | Into the same folders |

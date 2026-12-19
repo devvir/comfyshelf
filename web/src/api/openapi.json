@@ -3582,6 +3582,28 @@
    "ExportFile": {
     "additionalProperties": false,
     "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "job": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job"
+     },
      "path": {
       "title": "Path",
       "type": "string"

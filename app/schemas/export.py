@@ -30,7 +30,7 @@ class ExportSummary(Out):
     version: int  # the database's (its migrations): an import from a newer install is refused
     users: list[ExportUser]
     spaces: list[ExportSpace]
-    kinds: dict[str, ExportKind]  # images, trash, models, uploads, workflows, templates
+    kinds: dict[str, ExportKind]  # images, trash, artifacts, models, uploads, workflows, templates
     queued: int
     packs: list[ExportPack]  # the engine's node packs (its packs.txt)
 
@@ -40,6 +40,8 @@ class ExportFile(Out):
     size: int
     sha256: str | None = None  # None: a big file not hashed yet
     space: str | None = None  # images: the space's slug
+    id: int | None = None  # artifacts: the row it belongs to
+    job: str | None = None  # artifacts: the job whose image it belongs to
 
 
 class ExportFiles(Out):

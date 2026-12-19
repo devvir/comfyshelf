@@ -1,5 +1,6 @@
 """Another ComfyShelf reads this one through /api/export (docs/design/import.md): a summary, the files of each kind,
 one file at a time, and a copy of the database. Nothing outside a kind's folder can be read."""
+import shutil
 import sqlite3
 import time
 
@@ -7,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import TMP
-from app import db, prefs
+from app import db, export, prefs
 from tests.samples import make_demo
 
 
@@ -82,3 +83,28 @@ def test_the_database_copy_carries_no_session_key_and_no_account_token(c, tmp_pa
         con.execute("DELETE FROM settings WHERE key IN (?, ?)", (prefs.KEY + "comfy.tokens.huggingface", prefs.KEY + "library.imports.parallel"))
         con.execute("DELETE FROM users WHERE name = 'ExportTest'")
         con.commit()
+
+
+def test_artifacts_are_listed_with_their_row_and_read_from_their_hidden_folder(c, monkeypatch):
+    root = export.roots()["images"]
+    p = root / ".artifacts" / "job-1" / "step.png"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(b"a step")
+    con = db.connect()
+    rid = con.execute("INSERT INTO artifacts (job, kind, label, path) VALUES ('job-1', 'step', 'Before', ?)", (str(p),)).lastrowid
+    con.commit()
+    try:
+        [f] = [f for f in export.files("artifacts") if f["id"] == rid]
+        assert f["path"] == ".artifacts/job-1/step.png" and f["job"] == "job-1" and len(f["sha256"]) == 64
+        got = c.get("/api/export/file", params={"kind": "artifacts", "path": f["path"]})
+        assert got.status_code == 200 and got.content == b"a step"
+        assert export.path_of("artifacts", ".artifacts/../images.sqlite") is None and export.path_of("uploads", ".artifacts/job-1/step.png") is None
+    finally:
+        con.execute("DELETE FROM artifacts WHERE id = ?", (rid,))
+        con.commit()
+        shutil.rmtree(root / ".artifacts", ignore_errors=True)
+
+
+def test_the_summary_counts_without_reading_any_file(c, monkeypatch):
+    monkeypatch.setattr(export, "_hash", lambda p: (_ for _ in ()).throw(AssertionError(f"read {p}")))
+    assert c.get("/api/export/summary").status_code == 200

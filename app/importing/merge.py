@@ -129,7 +129,7 @@ class Merge:
         state = IMG.TRASHED if trash else IMG.PRESENT
         theirs = {(r["sha256"], r["slug"]): dict(r) for r in self.src.execute(
             "SELECT i.*, p.slug AS slug FROM images i JOIN profiles p ON p.id = i.profile WHERE i.missing = ?", (state,))}
-        cols = [c for c in self.columns("images") if c not in ("id", "job")]
+        cols = [c for c in self.columns("images") if c != "id"]  # its job too: what links it to its artifacts (a UUID)
         told, batch, n = events.Batch(), root / ".trash" / time.strftime("import-%Y%m%d-%H%M%S"), 0
         for f in self.manifests.get(kind, []):
             r = theirs.get((f["sha256"], f["space"]))
@@ -245,6 +245,53 @@ class Merge:
             n += self.copy_rows(table, self.src.execute(f"SELECT {','.join(cols)} FROM {table}"))  # noqa: S608
         self.done["inspections"] = n
 
+    def artifacts(self) -> None:
+        """What their jobs kept along the way (artifacts.py), for the images that came: each file into this output
+        folder's .artifacts/, where it was there, and its row with the path here and the space it maps to. An
+        artifact already here (the same job and content) is not added again."""
+        root = export.roots()["images"]
+        if root is None:
+            return
+        rows = {r["id"]: dict(r) for r in self.src.execute("SELECT * FROM artifacts")}
+        cols = [c for c in self.columns("artifacts") if c != "id"]
+        n = 0
+        for f in self.manifests.get("artifacts", []):
+            r = rows.get(f.get("id"))
+            space = self.spaces.get(r["profile"]) if r else None
+            if r is None or space is None:
+                continue
+            if self.c.execute("SELECT 1 FROM artifacts WHERE job = ? AND sha256 = ?", (r["job"], f["sha256"])).fetchone():
+                continue
+            dest, staged = under(root, f["path"]), under(self.staging("artifacts"), f["path"])
+            if dest.exists() and not (staged.is_file() or export._hash(dest) == f["sha256"]):
+                dest = _free_path(dest)  # another file by that name: both kept
+            if staged.is_file():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                _move(staged, dest)
+            elif not dest.is_file():
+                continue  # neither fetched nor here
+            row = {k: r[k] for k in cols} | {"path": str(dest), "profile": space, "sha256": f["sha256"]}
+            self.c.execute(f"INSERT INTO artifacts ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))  # noqa: S608
+            n += 1
+        self.c.commit()
+        self.done["artifacts"] = n
+
+    def rewrites(self) -> None:
+        """The prompt helper's finished rewrites, with the corrections made to them: later rewrites in the space they
+        map to learn from them. One already here (the same request and prompt) is not added again."""
+        cols = [c for c in self.columns("prompt_rewrites") if c not in ("id", "job")]
+        n = 0
+        for r in self.src.execute("SELECT * FROM prompt_rewrites WHERE state = 'done'"):
+            space = self.spaces.get(r["profile"])
+            if space is None or self.c.execute("SELECT 1 FROM prompt_rewrites WHERE profile = ? AND style = ? AND source = ? AND final IS ?",
+                                               (space, r["style"], r["source"], r["final"])).fetchone():
+                continue
+            row = {k: r[k] for k in cols} | {"profile": space}
+            self.c.execute(f"INSERT INTO prompt_rewrites ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))  # noqa: S608
+            n += 1
+        self.c.commit()
+        self.done["rewrites"] = n
+
     def times(self) -> None:
         cols = self.columns("durations")
         self.done["times"] = self.copy_rows("durations", self.src.execute(f"SELECT {','.join(cols)} FROM durations"))  # noqa: S608
@@ -321,8 +368,12 @@ class Merge:
             steps.append(("images", self.images))
         if on("trash"):
             steps.append(("trash", lambda: self.images(trash=True)))
+        if on("artifacts"):
+            steps.append(("artifacts", self.artifacts))
         if on("details"):
             steps.append(("details", self.details))
+        if on("rewrites"):
+            steps.append(("rewrites", self.rewrites))
         if on("inspections"):
             steps.append(("inspections", self.inspections))
         if on("models"):

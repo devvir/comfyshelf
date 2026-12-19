@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from ..export import HIDDEN
 from .remote import Unreachable
 
 REFUSED = ("The other ComfyShelf sent a file list with a path outside its folders. "
@@ -19,11 +20,11 @@ class BadList(Unreachable):
 
 def bad(rel: object, kind: str = "") -> bool:
     """A path that is not a plain path inside its folder: empty, absolute, with .., an empty or hidden part, a
-    backslash or a NUL. The trash list's paths start with its own hidden folder, .trash."""
+    backslash or a NUL. The trash's and the artifacts' paths start with their own hidden folder (.trash, .artifacts)."""
     if not isinstance(rel, str) or not rel or rel.startswith("/") or "\\" in rel or "\0" in rel:
         return True
     parts = rel.split("/")
-    if kind == "trash" and parts[:1] == [".trash"]:
+    if kind in HIDDEN and parts[:1] == [HIDDEN[kind]]:  # the trash and the artifacts: the hidden folder each reads
         parts = parts[1:]
     return not parts or any(p in ("", ".", "..") or p.startswith(".") for p in parts)
 

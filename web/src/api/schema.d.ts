@@ -4373,6 +4373,10 @@ export interface components {
         };
         /** ExportFile */
         ExportFile: {
+            /** Id */
+            id?: number | null;
+            /** Job */
+            job?: string | null;
             /** Path */
             path: string;
             /** Sha256 */

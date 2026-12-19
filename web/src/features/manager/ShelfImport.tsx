@@ -14,13 +14,15 @@ type State = components['schemas']['ShelfImportState'];
 type Question = components['schemas']['ShelfImportQuestion'];
 
 const KINDS: Record<string, string> = {
-  images: 'Images and videos', details: 'Their details', inspections: 'Inspect results and scores', users: 'Users and their spaces',
+  images: 'Images and videos', artifacts: 'Artifacts', details: 'Their details', rewrites: 'Prompt helper corrections',
+  inspections: 'Inspect results and scores', users: 'Users and their spaces',
   models: 'Models', workflows: 'Workflows and templates', uploads: 'Uploads', packs: 'Node packs', times: 'Generation times',
   queue: 'Queued jobs', trash: 'Images in the trash',
 };
 const STEPS: Record<string, string> = { ...KINDS, templates: 'Templates', workflows: 'Workflows' };  // what the merge reports as it goes
 const HINTS: Record<string, string> = {
-  details: 'Collections, tags, stars, attributes, prompt names, notes', users: 'With their passwords',
+  artifacts: 'What jobs kept along the way, and originals', details: 'Collections, tags, stars, attributes, prompt names, notes',
+  rewrites: 'What the prompt helper learned', users: 'With their passwords',
   packs: 'Built in at the next Apply', times: 'For the queue\'s estimates', queue: 'At the end of this queue',
 };
 const RUNNING = ['checking', 'fetching', 'applying'];
