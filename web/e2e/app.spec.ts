@@ -2113,3 +2113,13 @@ test('the prompt helper: your words rewritten for the model family, your correct
     await request.post('/api/test/engine?paused=true');
   }
 });
+
+test('the gallery shows one kind of file at a time: images unless another is picked', async ({ page }) => {
+  await page.goto('/#tab=gallery');
+  await expect(cards(page).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Images', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Videos', exact: true }).click();
+  await expect(cards(page)).toHaveCount(0);  // this library has none
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(cards(page).first()).toBeVisible();
+});

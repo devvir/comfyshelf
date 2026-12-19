@@ -64,12 +64,29 @@ def _meta_where(attr, f):
     return " AND ".join(w), a
 
 
+KINDS = {"images": "Images", "videos": "Videos", "all": "All"}  # images.kind (media.py), or every kind
+
+
+def _kind_where(attr, f):
+    """One kind of file at a time (images, unless asked): images and videos are seldom looked at together."""
+    k = f.extra.get("kind") or "images"
+    return None if k == "all" else ("kind = ?", [k])
+
+
+def _check_kind(v: str) -> None:
+    from fastapi import HTTPException
+    if v and v not in KINDS:
+        raise HTTPException(400, f"There is no kind of file named {v}. The kinds are {', '.join(KINDS)}.")
+
+
 def _auto_counts():
     from ...counts import SHOWN, Count
     return (Count("auto", "(SELECT state FROM auto WHERE auto.image_id = I.id)", SHOWN, ("auto",)),)
 
 
 MODULE = Module("core_status", "Status", builtin=True, required=True, attributes=(
+    Attribute("kind", "Type", "choice", S, required=True, options={"choices": KINDS, "default": "images"}, show=Show(sidebar=1),
+              hooks=Hooks(where=_kind_where, picks=False, params=(Param("kind", check=_check_kind),))),
     Attribute("auto", "Auto enhance", "choice", S, fixed=True, options={"choices": AUTO}, show=Show(sidebar=40),
               hooks=Hooks(where=_auto_where, facet=listed(), values=searched(_auto_values), axis=lambda a: AUTO_STATE,
                           counts=_auto_counts(), tables={"auto": ("I.id = {r}.image_id", ("image_id", "state"))})),

@@ -15196,6 +15196,16 @@
      },
      {
       "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Kind",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "made",
       "required": false,
       "schema": {
@@ -16013,6 +16023,16 @@
      },
      {
       "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Kind",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "made",
       "required": false,
       "schema": {
@@ -16532,6 +16552,16 @@
      },
      {
       "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Kind",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "made",
       "required": false,
       "schema": {
@@ -17010,6 +17040,16 @@
       "schema": {
        "default": "",
        "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Kind",
        "type": "string"
       }
      },
@@ -19478,6 +19518,16 @@
       "schema": {
        "default": "",
        "title": "Starsby",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Kind",
        "type": "string"
       }
      },

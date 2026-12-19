@@ -14,8 +14,23 @@ MEDIA_EXT = IMAGE_EXT + VIDEO_EXT
 FRAME_AT = 0.1  # the thumbnail's frame: this far into the video (its very first frame is often black or still forming)
 
 
+KINDS = {"images": "Images", "videos": "Videos"}  # images.kind: what the gallery shows one at a time
+VIDEO_NODES = ("SaveVideo", "SaveWEBM", "VHS_VideoCombine")  # what saves a job's result as a video
+
+
 def is_video(path: str | Path) -> bool:
     return Path(path).suffix.lower() in VIDEO_EXT
+
+
+def kind(path: str | Path) -> str:
+    """A file's kind (images.kind), by its name."""
+    return "videos" if is_video(path) else "images"
+
+
+def kind_of_graph(graph: dict | None) -> str:
+    """What a job will make (its card while it waits or runs), by the node that saves its result."""
+    nodes = graph.values() if isinstance(graph, dict) else ()
+    return "videos" if any(isinstance(n, dict) and n.get("class_type") in VIDEO_NODES for n in nodes) else "images"
 
 
 def info(path: str | Path) -> tuple[dict[str, str], int, int]:

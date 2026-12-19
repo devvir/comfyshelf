@@ -41,6 +41,10 @@ def test_a_video_the_engine_saved_comes_into_the_gallery_filed_with_its_thumbnai
         assert c.get(f"/thumb/{r['id']}").headers["content-type"] == "image/webp"
         got = c.get(f"/file/{r['id']}")
         assert got.status_code == 200 and got.headers["content-type"] == "video/mp4"
+        # the gallery shows one kind at a time: images unless asked
+        ids = lambda **p: {x["id"] for x in c.get("/api/images", params={"limit": 500, **p}).json()["items"]}  # noqa: E731
+        assert r["id"] not in ids() and ids(kind="videos") == {r["id"]} and r["id"] in ids(kind="all")
+        assert c.get("/api/images", params={"kind": "sounds"}).status_code == 400
     finally:  # the library is shared by the modules: the video leaves it
         if r is not None:
             Path(r["path"]).unlink(missing_ok=True)

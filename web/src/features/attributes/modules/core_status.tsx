@@ -1,6 +1,6 @@
 // Which images the gallery shows. Three switches, each adding its own: Kept (images in the library, not in the
 // trash), Queued (the jobs waiting for theirs) and Trashed (the trash). The trash alone is Trashed alone. Then with
-// metadata, without, or all.
+// metadata, without, or all. Above them, the kind of file: images, videos, or all.
 import { setParam, useParam } from '../../../store/ui';
 import { count, exact } from '../../../lib/format';
 import { destroyImages } from '../../../app/destroy';
@@ -28,4 +28,16 @@ function Images({ a, F }: FilterProps) {
   </>;
 }
 
-export const ui: ModuleUI = { module: 'core_status', filters: { meta: Images } };
+/** One kind of file at a time: images, videos, or all of them. */
+function Kind({ a }: FilterProps) {
+  const kind = useParam('kind', String(a.options.default ?? 'images'));
+  const choices = Object.entries((a.options.choices ?? {}) as Record<string, string>);
+  return <>
+    <h3 className={s.h}>{a.label}</h3>
+    <div className={s.chips}>
+      {choices.map(([v, l]) => <button key={v} className={s.metaChip} data-on={kind === v || undefined} aria-pressed={kind === v} onClick={() => setParam('kind', v)}>{l}</button>)}
+    </div>
+  </>;
+}
+
+export const ui: ModuleUI = { module: 'core_status', filters: { meta: Images, kind: Kind } };

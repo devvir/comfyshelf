@@ -9230,6 +9230,7 @@ export interface operations {
                 likeby?: string;
                 likecut?: string;
                 starsby?: string;
+                kind?: string;
                 made?: string;
                 meta?: string;
                 kept?: string;
@@ -9475,6 +9476,7 @@ export interface operations {
                 likeby?: string;
                 likecut?: string;
                 starsby?: string;
+                kind?: string;
                 made?: string;
                 meta?: string;
                 kept?: string;
@@ -9608,6 +9610,7 @@ export interface operations {
                 likeby?: string;
                 likecut?: string;
                 starsby?: string;
+                kind?: string;
                 made?: string;
                 meta?: string;
                 kept?: string;
@@ -9738,6 +9741,7 @@ export interface operations {
                 likeby?: string;
                 likecut?: string;
                 starsby?: string;
+                kind?: string;
                 made?: string;
                 meta?: string;
                 kept?: string;
@@ -11501,6 +11505,7 @@ export interface operations {
                 likeby?: string;
                 likecut?: string;
                 starsby?: string;
+                kind?: string;
                 made?: string;
                 meta?: string;
                 kept?: string;

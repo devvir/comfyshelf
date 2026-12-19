@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import arrival, db, events
+from . import arrival, db, events, media
 from .media import MEDIA_EXT
 from .states import IMG
 
@@ -166,7 +166,7 @@ def adopt_trash(c, trash: Path) -> int:
                 when = st.st_mtime
             meta, graph_json, w, h, err, sig = arrival.parse_file(p)
             vals = db.meta_values(meta)
-            vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(p), missing=IMG.TRASHED, trashed=when, width=w, height=h,
+            vals.update(sha256=sha, size=st.st_size, mtime_ns=st.st_mtime_ns, path=str(p), missing=IMG.TRASHED, trashed=when, width=w, height=h, kind=media.kind(p),
                         made_at=st.st_mtime, first_seen=now, last_seen=now, parse_error=err, graph_json=graph_json, gen_sig=sig)
             cols = ",".join(vals)
             c.execute(f"INSERT INTO images({cols}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))

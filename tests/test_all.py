@@ -226,7 +226,7 @@ def _legacy(path):
     import re
     import sqlite3
     sql = db.SCHEMA.replace(" AUTOINCREMENT", "")
-    sql = re.sub(r"(graph_json  TEXT),(.*\n)  gen_sig .*\n  family .*\n  profile .*\n  gen_w .*\n  gen_h .*\n  job .*\n", r"\1\2", sql)
+    sql = re.sub(r"(graph_json  TEXT),(.*\n)  gen_sig .*\n  family .*\n  profile .*\n  gen_w .*\n  gen_h .*\n  job .*\n  kind        TEXT NOT NULL DEFAULT 'images'.*\n", r"\1\2", sql)
     sql = re.sub(r"(error       TEXT),\n  profile .*\n  user .*\n  engine .*\n  pin .*\n  skips .*\n  why .*\n  retried .*\n", r"\1\n", sql)  # the queue before spaces and engines
     sql = sql[:sql.index("CREATE TABLE IF NOT EXISTS users (")]  # no users or spaces yet
     sql = re.sub(r"(error      TEXT),\n  kind .*\n  batch .*\n  labels .*\n  profile .*\n", r"\1\n", sql)
@@ -234,7 +234,7 @@ def _legacy(path):
     sql = sql[:a] + ("CREATE TABLE IF NOT EXISTS prompts (\n  hash TEXT PRIMARY KEY,\n  text TEXT,\n  negative TEXT,\n  alias TEXT,\n  first_seen REAL\n);\n"
                      "CREATE INDEX IF NOT EXISTS ix_prompts_alias ON prompts(alias);\n\n") + sql[b:]
     sql = re.sub(r"  trashed .*\n  origin .*\n", "", sql)
-    sql = "\n".join(l for l in sql.split("\n") if "ix_images_sig" not in l and "(batch)" not in l and "ix_images_profile" not in l and "ix_images_model_family" not in l and "ix_images_job" not in l)
+    sql = "\n".join(l for l in sql.split("\n") if "ix_images_sig" not in l and "(batch)" not in l and "ix_images_profile" not in l and "ix_images_model_family" not in l and "ix_images_job" not in l and "ix_images_kind" not in l)
     sql = sql.replace("kind  TEXT NOT NULL,                 -- model | lora", "kind  TEXT NOT NULL CHECK (kind IN ('model','lora')), -- model | lora")
     old = sqlite3.connect(path)
     old.executescript(sql + "CREATE INDEX ix_images_model ON images(model);")

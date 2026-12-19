@@ -33,7 +33,7 @@ def job_of(sha: str | None) -> str | None:
 def values(row) -> tuple[dict, dict | None]:
     """What a job's image will have, as columns of the images table, and its settings as read from its workflow.
     row: the job (queue), with sig where its signature is known."""
-    from . import comfymeta, db, live, made, workflow
+    from . import comfymeta, db, live, made, media, workflow
     ran = json.loads(row["graph"])
     said = made.read_extra(row["extra"] if "extra" in row.keys() else None)  # an enhance job: described as its image will be (made.py)
     graph = said[0] if said else ran
@@ -46,7 +46,8 @@ def values(row) -> tuple[dict, dict | None]:
     vals = db.meta_values(meta)
     vals.update(sha256=sha_of(row["id"]), size=0, mtime_ns=0, path=f"job:{row['id']}", missing=QUEUED, width=int(w) if w.isdigit() else None,
                 height=int(hgt) if hgt.isdigit() else None, made_at=at, first_seen=at, last_seen=at, parse_error=None,
-                graph_json=json.dumps(graph), gen_sig=(row["sig"] if "sig" in row.keys() else None) or workflow.signature(graph), profile=row["profile"])
+                graph_json=json.dumps(graph), gen_sig=(row["sig"] if "sig" in row.keys() else None) or workflow.signature(graph), profile=row["profile"],
+                kind=media.kind_of_graph(ran))
     return vals, meta
 
 

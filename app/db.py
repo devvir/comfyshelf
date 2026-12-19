@@ -39,9 +39,11 @@ CREATE TABLE IF NOT EXISTS images (
   profile     INTEGER NOT NULL DEFAULT 0, -- whose space it is in (profiles.id; 0: root's own)
   gen_w       INTEGER,            -- the size it was generated at, where a later pass enlarged it (made.py); NULL: the file's
   gen_h       INTEGER,
-  job         TEXT                -- the job that made it (queue.id), when one of ComfyShelf's did: its artifacts are that job's
+  job         TEXT,               -- the job that made it (queue.id), when one of ComfyShelf's did: its artifacts are that job's
+  kind        TEXT NOT NULL DEFAULT 'images'  -- images | videos (media.py): from the file's name, or a job's workflow
 );
 CREATE INDEX IF NOT EXISTS ix_images_job ON images(job);
+CREATE INDEX IF NOT EXISTS ix_images_kind ON images(profile, kind);
 CREATE TABLE IF NOT EXISTS artifacts (   -- what a job kept along the way, outside the gallery (artifacts.py)
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   job       TEXT NOT NULL,        -- the job whose image they belong to (images.job)
