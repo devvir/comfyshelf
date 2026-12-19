@@ -363,6 +363,7 @@ def test_a_space_or_a_node_pack_that_ComfyShelf_would_not_write_refuses_the_impo
         paths.check_packs([{"url": "https://github.com/a/b", "commit": "main; rm -rf /"}])
     paths.check_packs([{"url": "https://github.com/ltdrdata/ComfyUI-Impact-Pack", "commit": "a" * 40}])
     paths.check_lists({"trash": [{"path": ".trash/default/a.png", "size": 1, "sha256": "c" * 64, "space": "default"}]})
+    paths.check_lists({"models": [{"path": "checkpoints/big.safetensors", "size": 7 * 2**30, "sha256": None}]})  # not hashed there yet
 
 
 def test_a_write_outside_its_folder_is_refused_even_through_a_link(tmp_path):
