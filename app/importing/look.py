@@ -15,10 +15,13 @@ FILE_KINDS = ("images", "trash", "artifacts", "models", "uploads", "workflows", 
 
 
 def open_source(p: Path) -> sqlite3.Connection:
-    """The other install's database, brought up to this version's tables (its migrations run on the copy)."""
+    """The other install's database, brought up to this version's tables (its migrations run on the copy). A newer
+    one is read as it is: the import reads the columns both have (migrations, CHANGES_IMPORT)."""
     c = sqlite3.connect(p, check_same_thread=False)
     c.row_factory = sqlite3.Row
-    db.migrate(c, backup=False)
+    from .. import migrations
+    if c.execute("PRAGMA user_version").fetchone()[0] <= len(migrations.steps()):
+        db.migrate(c, backup=False)
     return c
 
 

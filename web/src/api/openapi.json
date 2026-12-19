@@ -3736,6 +3736,11 @@
    "ExportSummary": {
     "additionalProperties": false,
     "properties": {
+     "import_version": {
+      "default": 0,
+      "title": "Import Version",
+      "type": "integer"
+     },
      "kinds": {
       "additionalProperties": {
        "$ref": "#/components/schemas/ExportKind"

@@ -27,7 +27,8 @@ class ExportPack(Out):
 
 
 class ExportSummary(Out):
-    version: int  # the database's (its migrations): an import from a newer install is refused
+    version: int  # the database's (its migrations)
+    import_version: int = 0  # the last migration that changed what an import reads: an install that lacks it refuses
     users: list[ExportUser]
     spaces: list[ExportSpace]
     kinds: dict[str, ExportKind]  # images, trash, artifacts, models, uploads, workflows, templates

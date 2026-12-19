@@ -25,6 +25,7 @@ shared folder.
 | Its address, such as `http://192.168.0.105:8865` | The import asks the other install for its data, as the page does |
 | Its root password | Root is the only account that sees every space |
 | A version with the export routes (this design) | Older installs are told to update first |
+| No newer change to what an import reads | The two installs need not run the same version. An older database is brought up to date on the copy; a newer one is read by the columns both have. Only a migration marked `CHANGES_IMPORT` stops an install without it from importing |
 
 The other install answers from new routes for root only:
 

@@ -131,10 +131,11 @@ def check(address: str, password: str) -> dict:
         if password:
             r.sign_in(password)
         summary = r.summary()
-        if summary["version"] > export.version():
-            raise Unreachable("The other ComfyShelf is newer than this one. Update this one first.")
+        if summary.get("import_version", summary["version"]) > export.version():  # it changed how imports read it
+            raise Unreachable("The other ComfyShelf changed how its library is imported. Update this one first.")
         dbp = r.database(folder() / "theirs.sqlite")
-        manifests = {k: r.files(k) for k in FILE_KINDS}
+        # a kind of file the other install does not have yet (it is older) has none to bring
+        manifests = {k: r.files(k) if k in summary.get("kinds", {}) else [] for k in FILE_KINDS}
         check_lists(manifests)  # before anything is kept: a path outside its folder refuses the import
         check_packs(summary.get("packs", []))
         (folder() / "manifests.json").write_text(json.dumps(manifests))

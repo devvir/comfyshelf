@@ -1,6 +1,7 @@
 """Importing another ComfyShelf, the look stage (docs/design/import.md): what an import would bring is counted against
 this install, with the questions that apply. Nothing here changes."""
 import json
+import sqlite3
 import shutil
 import threading
 import time
@@ -248,6 +249,45 @@ def test_checking_another_install_counts_what_would_come_and_keeps_the_choices(o
     got = client.put("/api/import/choices", json={"choices": {"images": False, "queue": True}}).json()
     assert got["choices"]["images"] is False and got["choices"]["queue"] is False  # nothing queued there
     assert client.get("/api/import").json()["choices"]["images"] is False
+
+
+def _summary_with(client, **changes) -> bytes:
+    return json.dumps({**client.get("/api/export/summary").json(), **changes}).encode()
+
+
+def test_a_newer_install_is_imported_unless_its_newer_migrations_change_what_an_import_reads(other, monkeypatch, tmp_path):
+    from app import export
+    address, client = other
+    monkeypatch.setattr(_Stub, "do_GET", lambda self: _files_answer(self) if self.path.startswith("/api/export/files") else self._answer())
+    folder = _Stub.answers["/api/export/database"][1]
+    newer = tmp_path / "newer.sqlite"
+    newer.write_bytes(folder)
+    c = sqlite3.connect(newer)
+    c.execute(f"PRAGMA user_version = {export.version() + 3}")  # three migrations this install has not had
+    c.execute("CREATE TABLE later (x)")
+    c.commit()
+    c.close()
+    _Stub.answers["/api/export/database"] = (200, newer.read_bytes(), {})
+    _Stub.answers["/api/export/summary"] = (200, _summary_with(client, version=export.version() + 3), {})
+    client.post("/api/import/check", json={"address": address, "password": "pw"})
+    s = _settle(client)
+    assert s["stage"] == "ready", s
+    _Stub.answers["/api/export/summary"] = (200, _summary_with(client, version=export.version() + 3, import_version=export.version() + 2), {})
+    client.post("/api/import/check", json={"address": address, "password": "pw"})
+    s = _settle(client)
+    assert s["stage"] == "failed" and "changed how its library is imported" in s["error"]
+
+
+def test_an_older_install_without_a_kind_of_file_has_none_of_it(other, monkeypatch):
+    address, client = other
+    asked = []
+    monkeypatch.setattr(_Stub, "do_GET", lambda self: (asked.append(self.path), _files_answer(self)) if self.path.startswith("/api/export/files") else self._answer())
+    summary = client.get("/api/export/summary").json()
+    del summary["kinds"]["artifacts"]
+    _Stub.answers["/api/export/summary"] = (200, json.dumps(summary).encode(), {})
+    client.post("/api/import/check", json={"address": address, "password": "pw"})
+    assert _settle(client)["stage"] == "ready"
+    assert not any("kind=artifacts" in p for p in asked)
 
 
 def test_a_wrong_password_is_said_on_the_page(other):

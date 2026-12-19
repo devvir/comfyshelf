@@ -26,8 +26,15 @@ def roots() -> dict[str, Path | None]:
 
 
 def version() -> int:
-    """The database's version: how many migrations it has had. An import from a newer install is refused."""
+    """The database's version: how many migrations it has had."""
     return len(steps())
+
+
+def import_version() -> int:
+    """The last migration that changed what an import reads. An install refuses to import from one whose import
+    version it has not reached: every other difference in version leaves imports working."""
+    from .migrations import import_version as last
+    return last()
 
 
 def _hash(p: Path) -> str:
@@ -151,7 +158,7 @@ def summary() -> dict:
         packs = [{"url": p.url, "commit": p.commit} for p in read_packs()[1]]
     except OSError:
         packs = []
-    return {"version": version(), "users": users, "spaces": spaces, "kinds": kinds, "queued": waiting, "packs": packs}
+    return {"version": version(), "import_version": import_version(), "users": users, "spaces": spaces, "kinds": kinds, "queued": waiting, "packs": packs}
 
 
 def database_copy(dest: Path) -> Path:

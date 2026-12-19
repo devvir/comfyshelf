@@ -4459,6 +4459,11 @@ export interface components {
         };
         /** ExportSummary */
         ExportSummary: {
+            /**
+             * Import Version
+             * @default 0
+             */
+            import_version?: number;
             /** Kinds */
             kinds: {
                 [key: string]: components["schemas"]["ExportKind"];
