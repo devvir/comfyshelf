@@ -365,6 +365,24 @@ def test_an_image_being_generated_is_the_newest_by_date(env):
     assert [(r["sha256"], r["made_at"], r["seed"]) for r in there] == [(placeholders.sha_of(b), row(b)["created_at"], 42)] and there[0]["id"] < 0
 
 
+def test_an_image_being_generated_stays_newer_than_images_that_finish_while_it_runs(env):
+    """With two engines, one job may finish while another runs: the one running still comes first by date, both when
+    it starts after that image and when that image arrives while it runs."""
+    from app import placeholders
+    from app.states import IMG
+    c, fc, client = env
+    fc.run_seconds = 30
+    a = jobqueue.add(c, graph(41))
+    jobqueue.set_paused(c, False, client)
+    jobqueue.tick(c, client)
+    made = lambda pid: c.execute("SELECT made_at FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()[0]  # noqa: E731
+    later = made(a) + 120
+    c.execute("INSERT INTO images(sha256, path, size, mtime_ns, missing, made_at, profile) VALUES ('done', '/x.png', 1, 0, ?, ?, 0)", (IMG.PRESENT, later))
+    assert made(a) > later  # moved up with it, just ahead
+    first = c.execute(f"SELECT sha256 FROM images WHERE missing IN ({IMG.PRESENT}, {IMG.QUEUED}) ORDER BY made_at DESC, id DESC").fetchone()[0]
+    assert first == placeholders.sha_of(a)
+
+
 def test_a_job_s_own_values_are_its_queued_row_s(env):
     """What a job gives its image of its own (stars, how it was enhanced) is kept as the own values of its queued row,
     and nowhere else. What is a prompt's (a collection, plain tags) is not a job's to keep. None: taken off."""

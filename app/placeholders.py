@@ -59,9 +59,10 @@ def _insert(c: sqlite3.Connection, row) -> int:
     from .attributes import creation
     vals, meta = values(row)
     now = time.time()
-    # an image being generated dates from when its job started: by date it is the newest, ahead of what finished
-    # while the job waited
-    vals.update(made_at=row["started_at"] or now, first_seen=now, last_seen=now)
+    # an image being generated dates from when its job started, or from the newest image made if that is later (one
+    # that finished since): by date it is the newest. Images that arrive later move it up too (db.SCHEMA's trigger)
+    newest = c.execute(f"SELECT MAX(made_at) FROM images WHERE profile = ? AND missing = {IMG.PRESENT}", (row["profile"],)).fetchone()[0]
+    vals.update(made_at=max(row["started_at"] or now, (newest or 0) + db.AHEAD), first_seen=now, last_seen=now)
     cur = c.execute(f"INSERT INTO images({','.join(vals)}) VALUES ({','.join('?' * len(vals))})", tuple(vals.values()))
     db.remember_prompt(c, meta, row["profile"])
     creation.computed(c, vals["sha256"], vals.get("prompt_hash"), row["profile"], {**vals, "meta": meta})

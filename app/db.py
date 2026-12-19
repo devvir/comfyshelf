@@ -10,6 +10,8 @@ import threading
 import time
 from pathlib import Path
 
+from .states import IMG
+
 from .attributes import defined, storage
 
 SCHEMA = """
@@ -263,7 +265,17 @@ CREATE INDEX IF NOT EXISTS ix_moves_src ON moves(src);                     -- an
 CREATE INDEX IF NOT EXISTS ix_queue_user ON queue(user, state, position);  -- a user's jobs (their space's limits: jobqueue.add)
 CREATE INDEX IF NOT EXISTS ix_queue_waiting ON queue(state, position, created_at);  -- which jobs wait, from the index alone (waiting.py)
 """
+AHEAD = 0.001  # seconds a running card is dated after the newest image: ahead of it, not tied with it
+RUNNING_NEWEST = f"""
+-- an image being generated is newer than any image made: one that arrives while it runs moves it up with it, so in
+-- date order it stays first (the gallery's index keeps the order; placeholders.py sets its time when it starts)
+CREATE TRIGGER IF NOT EXISTS tr_images_running_newest AFTER INSERT ON images WHEN NEW.missing != {IMG.QUEUED} AND NEW.made_at IS NOT NULL
+BEGIN
+  UPDATE images SET made_at = NEW.made_at + {AHEAD} WHERE missing = {IMG.QUEUED} AND profile = NEW.profile AND made_at <= NEW.made_at;
+END;
+"""
 SCHEMA += MORE_INDEXES
+SCHEMA += RUNNING_NEWEST
 SCHEMA += storage.TABLE + defined.TABLE  # attributes people give, and those root defines (app/attributes)
 from . import notify as _notify  # noqa: E402 - its tables (it reads the database only when it runs)
 SCHEMA += _notify.TABLE  # devices with notifications on, and each user's events
