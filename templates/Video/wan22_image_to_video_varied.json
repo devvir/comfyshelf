@@ -1,6 +1,6 @@
 {
- "last_node_id": 19,
- "last_link_id": 27,
+ "last_node_id": 21,
+ "last_link_id": 31,
  "nodes": [
   {
    "id": 1,
@@ -64,8 +64,8 @@
      "name": "VAE",
      "type": "VAE",
      "links": [
-      10,
-      25
+      12,
+      29
      ],
      "slot_index": 0
     }
@@ -187,7 +187,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      11
+      8
      ],
      "slot_index": 0
     },
@@ -233,7 +233,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      12
+      16
      ],
      "slot_index": 0
     }
@@ -366,7 +366,7 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
-      8
+      10
      ],
      "slot_index": 0
     }
@@ -405,7 +405,7 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
-      9
+      11
      ],
      "slot_index": 0
     }
@@ -417,6 +417,48 @@
     "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
    ],
    "title": "Negative prompt (used by the full steps)"
+  },
+  {
+   "id": 13,
+   "type": "ImageScaleToTotalPixels",
+   "pos": [
+    2240,
+    0
+   ],
+   "size": [
+    340,
+    172
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 8
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      9,
+      15
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageScaleToTotalPixels"
+   },
+   "widgets_values": [
+    "lanczos",
+    0.38,
+    16
+   ],
+   "title": "Video size: the picture's shape"
   },
   {
    "id": 6,
@@ -444,7 +486,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      16
+      20
      ],
      "slot_index": 0
     }
@@ -482,7 +524,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      20
+      24
      ],
      "slot_index": 0
     }
@@ -495,10 +537,61 @@
    ]
   },
   {
-   "id": 13,
+   "id": 14,
+   "type": "GetImageSize",
+   "pos": [
+    2640,
+    0
+   ],
+   "size": [
+    340,
+    142
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 9
+    }
+   ],
+   "outputs": [
+    {
+     "name": "width",
+     "type": "INT",
+     "links": [
+      13
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": [
+      14
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "batch_size",
+     "type": "INT",
+     "links": [],
+     "slot_index": 2
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "GetImageSize"
+   },
+   "widgets_values": [],
+   "title": "Video size"
+  },
+  {
+   "id": 15,
    "type": "WanImageToVideo",
    "pos": [
-    2320,
+    3120,
     0
    ],
    "size": [
@@ -506,23 +599,39 @@
     358
    ],
    "flags": {},
-   "order": 2,
+   "order": 3,
    "mode": 0,
    "inputs": [
     {
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 8
+     "link": 10
     },
     {
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 9
+     "link": 11
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 10
+     "link": 12
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "link": 13,
+     "widget": {
+      "name": "width"
+     }
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "link": 14,
+     "widget": {
+      "name": "height"
+     }
     },
     {
      "name": "clip_vision_output",
@@ -532,7 +641,7 @@
     {
      "name": "start_image",
      "type": "IMAGE",
-     "link": 11
+     "link": 15
     },
     {
      "name": "ref_pad_image",
@@ -545,9 +654,9 @@
      "name": "positive",
      "type": "CONDITIONING",
      "links": [
-      13,
       17,
-      21
+      21,
+      25
      ],
      "slot_index": 0
     },
@@ -555,9 +664,9 @@
      "name": "negative",
      "type": "CONDITIONING",
      "links": [
-      14,
       18,
-      22
+      22,
+      26
      ],
      "slot_index": 1
     },
@@ -565,7 +674,7 @@
      "name": "latent",
      "type": "LATENT",
      "links": [
-      15
+      19
      ],
      "slot_index": 2
     }
@@ -582,73 +691,10 @@
    "title": "Size and length"
   },
   {
-   "id": 14,
+   "id": 16,
    "type": "KSamplerAdvanced",
    "pos": [
-    2720,
-    0
-   ],
-   "size": [
-    340,
-    442
-   ],
-   "flags": {},
-   "order": 3,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 12
-    },
-    {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 13
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 14
-    },
-    {
-     "name": "latent_image",
-     "type": "LATENT",
-     "link": 15
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      19
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "KSamplerAdvanced"
-   },
-   "widgets_values": [
-    "enable",
-    0,
-    "randomize",
-    8,
-    3.5,
-    "euler",
-    "simple",
-    0,
-    2,
-    "enable"
-   ],
-   "title": "1. Motion, full steps"
-  },
-  {
-   "id": 15,
-   "type": "KSamplerAdvanced",
-   "pos": [
-    3120,
+    3520,
     0
    ],
    "size": [
@@ -694,24 +740,24 @@
     "Node name for S&R": "KSamplerAdvanced"
    },
    "widgets_values": [
-    "disable",
+    "enable",
     0,
-    "fixed",
+    "randomize",
     8,
-    1.0,
+    3.5,
     "euler",
     "simple",
+    0,
     2,
-    4,
     "enable"
    ],
-   "title": "2. Motion, sped up"
+   "title": "1. Motion, full steps"
   },
   {
-   "id": 16,
+   "id": 17,
    "type": "KSamplerAdvanced",
    "pos": [
-    3520,
+    3920,
     0
    ],
    "size": [
@@ -748,7 +794,70 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      24
+      27
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSamplerAdvanced"
+   },
+   "widgets_values": [
+    "disable",
+    0,
+    "fixed",
+    8,
+    1.0,
+    "euler",
+    "simple",
+    2,
+    4,
+    "enable"
+   ],
+   "title": "2. Motion, sped up"
+  },
+  {
+   "id": 18,
+   "type": "KSamplerAdvanced",
+   "pos": [
+    4320,
+    0
+   ],
+   "size": [
+    340,
+    442
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 24
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 25
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 26
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 27
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      28
      ],
      "slot_index": 0
     }
@@ -771,10 +880,10 @@
    "title": "3. Detail, sped up"
   },
   {
-   "id": 17,
+   "id": 19,
    "type": "VAEDecodeTiled",
    "pos": [
-    3920,
+    4720,
     0
    ],
    "size": [
@@ -782,18 +891,18 @@
     230
    ],
    "flags": {},
-   "order": 6,
+   "order": 7,
    "mode": 0,
    "inputs": [
     {
      "name": "samples",
      "type": "LATENT",
-     "link": 24
+     "link": 28
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 25
+     "link": 29
     }
    ],
    "outputs": [
@@ -801,7 +910,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      26
+      30
      ],
      "slot_index": 0
     }
@@ -817,10 +926,10 @@
    ]
   },
   {
-   "id": 18,
+   "id": 20,
    "type": "CreateVideo",
    "pos": [
-    4400,
+    5200,
     0
    ],
    "size": [
@@ -828,13 +937,13 @@
     262
    ],
    "flags": {},
-   "order": 7,
+   "order": 8,
    "mode": 0,
    "inputs": [
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 26
+     "link": 30
     },
     {
      "name": "audio",
@@ -847,7 +956,7 @@
      "name": "VIDEO",
      "type": "VIDEO",
      "links": [
-      27
+      31
      ],
      "slot_index": 0
     }
@@ -864,10 +973,10 @@
    ]
   },
   {
-   "id": 19,
+   "id": 21,
    "type": "SaveVideo",
    "pos": [
-    4800,
+    5600,
     0
    ],
    "size": [
@@ -875,13 +984,13 @@
     204
    ],
    "flags": {},
-   "order": 8,
+   "order": 9,
    "mode": 0,
    "inputs": [
     {
      "name": "video",
      "type": "VIDEO",
-     "link": 27
+     "link": 31
     }
    ],
    "outputs": [
@@ -962,161 +1071,193 @@
   ],
   [
    8,
-   10,
+   12,
    0,
    13,
+   0,
+   "IMAGE"
+  ],
+  [
+   9,
+   13,
+   0,
+   14,
+   0,
+   "IMAGE"
+  ],
+  [
+   10,
+   10,
+   0,
+   15,
    0,
    "CONDITIONING"
   ],
   [
-   9,
+   11,
    11,
    0,
-   13,
+   15,
    1,
    "CONDITIONING"
   ],
   [
-   10,
+   12,
    2,
    0,
-   13,
+   15,
    2,
    "VAE"
   ],
   [
-   11,
-   12,
-   0,
    13,
+   14,
+   0,
+   15,
+   3,
+   "INT"
+  ],
+  [
+   14,
+   14,
+   1,
+   15,
    4,
+   "INT"
+  ],
+  [
+   15,
+   13,
+   0,
+   15,
+   6,
    "IMAGE"
   ],
   [
-   12,
+   16,
    4,
    0,
-   14,
-   0,
-   "MODEL"
-  ],
-  [
-   13,
-   13,
-   0,
-   14,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   14,
-   13,
-   1,
-   14,
-   2,
-   "CONDITIONING"
-  ],
-  [
-   15,
-   13,
-   2,
-   14,
-   3,
-   "LATENT"
-  ],
-  [
    16,
-   6,
-   0,
-   15,
    0,
    "MODEL"
   ],
   [
    17,
-   13,
-   0,
    15,
+   0,
+   16,
    1,
    "CONDITIONING"
   ],
   [
    18,
-   13,
-   1,
    15,
+   1,
+   16,
    2,
    "CONDITIONING"
   ],
   [
    19,
-   14,
-   0,
    15,
+   2,
+   16,
    3,
    "LATENT"
   ],
   [
    20,
-   9,
+   6,
    0,
-   16,
+   17,
    0,
    "MODEL"
   ],
   [
    21,
-   13,
+   15,
    0,
-   16,
+   17,
    1,
    "CONDITIONING"
   ],
   [
    22,
-   13,
+   15,
    1,
-   16,
+   17,
    2,
    "CONDITIONING"
   ],
   [
    23,
-   15,
-   0,
    16,
+   0,
+   17,
    3,
    "LATENT"
   ],
   [
    24,
-   16,
+   9,
    0,
+   18,
+   0,
+   "MODEL"
+  ],
+  [
+   25,
+   15,
+   0,
+   18,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   26,
+   15,
+   1,
+   18,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   27,
    17,
+   0,
+   18,
+   3,
+   "LATENT"
+  ],
+  [
+   28,
+   18,
+   0,
+   19,
    0,
    "LATENT"
   ],
   [
-   25,
+   29,
    2,
    0,
-   17,
+   19,
    1,
    "VAE"
   ],
   [
-   26,
-   17,
+   30,
+   19,
    0,
-   18,
+   20,
    0,
    "IMAGE"
   ],
   [
-   27,
-   18,
+   31,
+   20,
    0,
-   19,
+   21,
    0,
    "VIDEO"
   ]
@@ -1151,8 +1292,8 @@
    "bounding": [
     1810,
     -70,
-    400,
-    244
+    1200,
+    282
    ],
    "color": "#3f789e",
    "font_size": 24,
@@ -1161,7 +1302,7 @@
   {
    "title": "Generate",
    "bounding": [
-    2290,
+    3090,
     -70,
     2000,
     552
@@ -1173,7 +1314,7 @@
   {
    "title": "Save",
    "bounding": [
-    4370,
+    5170,
     -70,
     800,
     372
@@ -1195,7 +1336,7 @@
   "shelf": {
    "title": "Image to video, more variety (Wan 2.2)",
    "purpose": "Bring a still picture to life, with videos that differ from seed to seed and follow the prompt closer.",
-   "description": "The 4-step speed-up makes the same video for almost every seed and leaves out parts of the prompt, because the motion is decided in the first steps and the speed-up rushes them. Here the first 2 of 8 steps run without it and with real guidance, so the seed and the prompt shape the motion again, and the negative prompt counts. The rest runs sped up, so a video takes about twice as long as the 4-step template, not ten times. The picture is the first frame of 81, at 832×480 and 16 frames a second. Describe one action and the camera, not what the picture already shows. For more variety still, give the first sampler 3 steps or a higher shift (8 on the three model nodes).",
+   "description": "The 4-step speed-up makes the same video for almost every seed and leaves out parts of the prompt, because the motion is decided in the first steps and the speed-up rushes them. Here the first 2 of 8 steps run without it and with real guidance, so the seed and the prompt shape the motion again, and the negative prompt counts. The rest runs sped up, so a video takes about twice as long as the 4-step template, not ten times. The picture is the first frame of 81, at 16 frames a second, and the video takes its shape. Describe one action and the camera, not what the picture already shows. For more variety still, give the first sampler 3 steps or a higher shift (8 on the three model nodes).",
    "tags": [
     "Video",
     "Image to Video",

@@ -1,6 +1,6 @@
 {
- "last_node_id": 18,
- "last_link_id": 23,
+ "last_node_id": 20,
+ "last_link_id": 27,
  "nodes": [
   {
    "id": 1,
@@ -64,8 +64,8 @@
      "name": "VAE",
      "type": "VAE",
      "links": [
-      9,
-      21
+      11,
+      25
      ],
      "slot_index": 0
     }
@@ -186,7 +186,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      10
+      7
      ],
      "slot_index": 0
     },
@@ -207,7 +207,7 @@
    "title": "First frame"
   },
   {
-   "id": 12,
+   "id": 14,
    "type": "LoadImage",
    "pos": [
     1840,
@@ -226,7 +226,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      11
+      15
      ],
      "slot_index": 0
     },
@@ -366,7 +366,7 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
-      7
+      9
      ],
      "slot_index": 0
     }
@@ -405,7 +405,7 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
-      8
+      10
      ],
      "slot_index": 0
     }
@@ -417,6 +417,48 @@
     "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
    ],
    "title": "Negative prompt (not used at CFG 1)"
+  },
+  {
+   "id": 12,
+   "type": "ImageScaleToTotalPixels",
+   "pos": [
+    2240,
+    0
+   ],
+   "size": [
+    340,
+    172
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 7
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      8,
+      14
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageScaleToTotalPixels"
+   },
+   "widgets_values": [
+    "lanczos",
+    0.38,
+    16
+   ],
+   "title": "Video size: the picture's shape"
   },
   {
    "id": 5,
@@ -444,7 +486,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      12
+      16
      ],
      "slot_index": 0
     }
@@ -482,7 +524,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      16
+      20
      ],
      "slot_index": 0
     }
@@ -496,9 +538,60 @@
   },
   {
    "id": 13,
+   "type": "GetImageSize",
+   "pos": [
+    2640,
+    0
+   ],
+   "size": [
+    340,
+    142
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 8
+    }
+   ],
+   "outputs": [
+    {
+     "name": "width",
+     "type": "INT",
+     "links": [
+      12
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": [
+      13
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "batch_size",
+     "type": "INT",
+     "links": [],
+     "slot_index": 2
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "GetImageSize"
+   },
+   "widgets_values": [],
+   "title": "Video size"
+  },
+  {
+   "id": 15,
    "type": "WanFirstLastFrameToVideo",
    "pos": [
-    2320,
+    3120,
     0
    ],
    "size": [
@@ -506,23 +599,39 @@
     382
    ],
    "flags": {},
-   "order": 2,
+   "order": 3,
    "mode": 0,
    "inputs": [
     {
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 7
+     "link": 9
     },
     {
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 8
+     "link": 10
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 9
+     "link": 11
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "link": 12,
+     "widget": {
+      "name": "width"
+     }
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "link": 13,
+     "widget": {
+      "name": "height"
+     }
     },
     {
      "name": "clip_vision_start_image",
@@ -537,12 +646,12 @@
     {
      "name": "start_image",
      "type": "IMAGE",
-     "link": 10
+     "link": 14
     },
     {
      "name": "end_image",
      "type": "IMAGE",
-     "link": 11
+     "link": 15
     }
    ],
    "outputs": [
@@ -550,8 +659,8 @@
      "name": "positive",
      "type": "CONDITIONING",
      "links": [
-      13,
-      17
+      17,
+      21
      ],
      "slot_index": 0
     },
@@ -559,8 +668,8 @@
      "name": "negative",
      "type": "CONDITIONING",
      "links": [
-      14,
-      18
+      18,
+      22
      ],
      "slot_index": 1
     },
@@ -568,7 +677,7 @@
      "name": "latent",
      "type": "LATENT",
      "links": [
-      15
+      19
      ],
      "slot_index": 2
     }
@@ -585,72 +694,10 @@
    "title": "Size and length"
   },
   {
-   "id": 14,
+   "id": 16,
    "type": "KSamplerAdvanced",
    "pos": [
-    2720,
-    0
-   ],
-   "size": [
-    340,
-    442
-   ],
-   "flags": {},
-   "order": 3,
-   "mode": 0,
-   "inputs": [
-    {
-     "name": "model",
-     "type": "MODEL",
-     "link": 12
-    },
-    {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 13
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 14
-    },
-    {
-     "name": "latent_image",
-     "type": "LATENT",
-     "link": 15
-    }
-   ],
-   "outputs": [
-    {
-     "name": "LATENT",
-     "type": "LATENT",
-     "links": [
-      19
-     ],
-     "slot_index": 0
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "KSamplerAdvanced"
-   },
-   "widgets_values": [
-    "enable",
-    0,
-    "randomize",
-    4,
-    1.0,
-    "euler",
-    "simple",
-    0,
-    2,
-    "enable"
-   ]
-  },
-  {
-   "id": 15,
-   "type": "KSamplerAdvanced",
-   "pos": [
-    3120,
+    3520,
     0
    ],
    "size": [
@@ -687,7 +734,69 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      20
+      23
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSamplerAdvanced"
+   },
+   "widgets_values": [
+    "enable",
+    0,
+    "randomize",
+    4,
+    1.0,
+    "euler",
+    "simple",
+    0,
+    2,
+    "enable"
+   ]
+  },
+  {
+   "id": 17,
+   "type": "KSamplerAdvanced",
+   "pos": [
+    3920,
+    0
+   ],
+   "size": [
+    340,
+    442
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 20
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 21
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 22
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 23
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      24
      ],
      "slot_index": 0
     }
@@ -709,10 +818,10 @@
    ]
   },
   {
-   "id": 16,
+   "id": 18,
    "type": "VAEDecodeTiled",
    "pos": [
-    3520,
+    4320,
     0
    ],
    "size": [
@@ -720,18 +829,18 @@
     230
    ],
    "flags": {},
-   "order": 5,
+   "order": 6,
    "mode": 0,
    "inputs": [
     {
      "name": "samples",
      "type": "LATENT",
-     "link": 20
+     "link": 24
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 21
+     "link": 25
     }
    ],
    "outputs": [
@@ -739,7 +848,7 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      22
+      26
      ],
      "slot_index": 0
     }
@@ -755,10 +864,10 @@
    ]
   },
   {
-   "id": 17,
+   "id": 19,
    "type": "CreateVideo",
    "pos": [
-    4000,
+    4800,
     0
    ],
    "size": [
@@ -766,13 +875,13 @@
     262
    ],
    "flags": {},
-   "order": 6,
+   "order": 7,
    "mode": 0,
    "inputs": [
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 22
+     "link": 26
     },
     {
      "name": "audio",
@@ -785,7 +894,7 @@
      "name": "VIDEO",
      "type": "VIDEO",
      "links": [
-      23
+      27
      ],
      "slot_index": 0
     }
@@ -802,10 +911,10 @@
    ]
   },
   {
-   "id": 18,
+   "id": 20,
    "type": "SaveVideo",
    "pos": [
-    4400,
+    5200,
     0
    ],
    "size": [
@@ -813,13 +922,13 @@
     204
    ],
    "flags": {},
-   "order": 7,
+   "order": 8,
    "mode": 0,
    "inputs": [
     {
      "name": "video",
      "type": "VIDEO",
-     "link": 23
+     "link": 27
     }
    ],
    "outputs": [
@@ -892,137 +1001,169 @@
   ],
   [
    7,
-   9,
+   11,
+   0,
+   12,
+   0,
+   "IMAGE"
+  ],
+  [
+   8,
+   12,
    0,
    13,
+   0,
+   "IMAGE"
+  ],
+  [
+   9,
+   9,
+   0,
+   15,
    0,
    "CONDITIONING"
   ],
   [
-   8,
+   10,
    10,
    0,
-   13,
+   15,
    1,
    "CONDITIONING"
   ],
   [
-   9,
+   11,
    2,
    0,
-   13,
+   15,
    2,
    "VAE"
   ],
   [
-   10,
-   11,
-   0,
-   13,
-   5,
-   "IMAGE"
-  ],
-  [
-   11,
    12,
-   0,
    13,
-   6,
-   "IMAGE"
-  ],
-  [
-   12,
-   5,
    0,
-   14,
-   0,
-   "MODEL"
+   15,
+   3,
+   "INT"
   ],
   [
    13,
-   13,
-   0,
-   14,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   14,
    13,
    1,
+   15,
+   4,
+   "INT"
+  ],
+  [
    14,
-   2,
-   "CONDITIONING"
+   12,
+   0,
+   15,
+   7,
+   "IMAGE"
   ],
   [
    15,
-   13,
-   2,
    14,
-   3,
-   "LATENT"
+   0,
+   15,
+   8,
+   "IMAGE"
   ],
   [
    16,
-   8,
+   5,
    0,
-   15,
+   16,
    0,
    "MODEL"
   ],
   [
    17,
-   13,
-   0,
    15,
+   0,
+   16,
    1,
    "CONDITIONING"
   ],
   [
    18,
-   13,
-   1,
    15,
+   1,
+   16,
    2,
    "CONDITIONING"
   ],
   [
    19,
-   14,
-   0,
    15,
+   2,
+   16,
    3,
    "LATENT"
   ],
   [
    20,
+   8,
+   0,
+   17,
+   0,
+   "MODEL"
+  ],
+  [
+   21,
    15,
    0,
+   17,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   22,
+   15,
+   1,
+   17,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   23,
    16,
+   0,
+   17,
+   3,
+   "LATENT"
+  ],
+  [
+   24,
+   17,
+   0,
+   18,
    0,
    "LATENT"
   ],
   [
-   21,
+   25,
    2,
    0,
-   16,
+   18,
    1,
    "VAE"
   ],
   [
-   22,
-   16,
+   26,
+   18,
    0,
-   17,
+   19,
    0,
    "IMAGE"
   ],
   [
-   23,
-   17,
+   27,
+   19,
    0,
-   18,
+   20,
    0,
    "VIDEO"
   ]
@@ -1057,7 +1198,7 @@
    "bounding": [
     1810,
     -70,
-    400,
+    1200,
     428
    ],
    "color": "#3f789e",
@@ -1067,7 +1208,7 @@
   {
    "title": "Generate",
    "bounding": [
-    2290,
+    3090,
     -70,
     1600,
     552
@@ -1079,7 +1220,7 @@
   {
    "title": "Save",
    "bounding": [
-    3970,
+    4770,
     -70,
     800,
     372
@@ -1101,7 +1242,7 @@
   "shelf": {
    "title": "First frame to last frame (Wan 2.2, 4 steps)",
    "purpose": "A video that goes from one picture to another.",
-   "description": "Give the first and the last frame, and Wan 2.2's 14B model makes the motion between them. The video has 81 frames at 832×480, played at 16 frames a second. It suits transformations, a pose turning into another pose, or a camera move between two views of one scene. The two pictures should show the same scene.",
+   "description": "Give the first and the last frame, and Wan 2.2's 14B model makes the motion between them. The video has 81 frames, played at 16 frames a second, in the shape of the first picture. Both pictures should have the same shape. It suits transformations, a pose turning into another pose, or a camera move between two views of one scene. The two pictures should show the same scene.",
    "tags": [
     "Video",
     "Image to Video",

@@ -153,6 +153,16 @@ def load_image(b: Builder, title: str = "Image", name: str = "example.png") -> t
     return n[0], n[1]
 
 
+def video_size(b: Builder, image: Out, megapixels: float = 0.38) -> tuple[Out, Out, Out]:
+    """The picture resized to about the pixels a video model was trained on (0.38 MP is Wan's 832×480), keeping its
+    shape, both sides a multiple of 16; and that width and height, so the video takes the picture's shape instead of
+    cropping it to a fixed one. Returns (picture, width, height)."""
+    img = b.add("ImageScaleToTotalPixels", title="Video size: the picture's shape", image=image, upscale_method="lanczos",
+                megapixels=megapixels, resolution_steps=16)[0]
+    size = b.add("GetImageSize", title="Video size", image=img)
+    return img, size[0], size[1]
+
+
 # ---------------------------------------------------------------- Wan 2.2
 class Wan:
     """Wan 2.2 14B: two experts, one for the first (high-noise) steps and one for the rest (low-noise), each with
