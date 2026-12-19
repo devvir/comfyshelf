@@ -527,7 +527,7 @@
    "widgets_values": [
     "oversaturated colors, overexposed, static, blurry details, subtitles, style, artwork, painting, still image, dull gray overall, worst quality, low quality, JPEG artifacts, ugly, mutilated, extra fingers, poorly drawn hands, poorly drawn face, deformed, disfigured, malformed limbs, fused fingers, motionless scene, cluttered background, three legs, crowded background, walking backwards"
    ],
-   "title": "Negative prompt"
+   "title": "Negative prompt (not used at CFG 1)"
   },
   {
    "id": 5,

@@ -1,4 +1,4 @@
-from .._parts import WAN_NEGATIVE, decode_video, save_video
+from .._parts import WAN_NEGATIVE_ZH, decode_video, save_video
 
 SPEC = {
     "title": "Text to video, 720p (Wan 2.2 5B)",
@@ -19,7 +19,7 @@ def build(b):
     model = b.add("ModelSamplingSD3", model=unet[0], shift=8)
     with b.stage("Prompt"):
         pos = b.text(clip[0], "Waves roll onto a black sand beach at dusk; foam spreads and slides back. A slow aerial shot moving along the shore.", "Prompt")
-        neg = b.text(clip[0], WAN_NEGATIVE, "Negative prompt")
+        neg = b.text(clip[0], WAN_NEGATIVE_ZH, "Negative prompt (Wan's default, in Chinese)")
     with b.stage("Generate"):
         lat = b.add("Wan22ImageToVideoLatent", title="Size and length", vae=vae[0], width=1280, height=704, length=121, batch_size=1)
         s = b.add("KSampler", model=model[0], positive=pos, negative=neg, latent_image=lat[0], seed=0, steps=20, cfg=5.0,
