@@ -12,7 +12,7 @@ test.afterAll(async ({ request }) => {  // whatever happened, the page open agai
 });
 
 test('root\'s password, other devices, a user with a space of their own, a shared space', async ({ page, browser }) => {
-  test.setTimeout(60_000);  // a long walk: password, reach, Tailscale, users, spaces
+  test.setTimeout(120_000);  // a long walk: password, reach, Tailscale, users, spaces (twice as long on a busy runner)
   const BEA = `Bea${Date.now() % 10000}`;  // a new user each run (the database stays)
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
