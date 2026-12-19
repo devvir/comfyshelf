@@ -7,6 +7,7 @@ from is in built/ (written after each successful build): the difference is what 
 Catalogues: ComfyUI-Manager's lists (custom nodes, which pack has which node, models), cached for a day."""
 from __future__ import annotations
 
+import hashlib
 import http.client
 import json
 import os
@@ -535,56 +536,73 @@ class _KeyStaysHome(urllib.request.HTTPRedirectHandler):
         if new is not None and urllib.parse.urlsplit(newurl).hostname != urllib.parse.urlsplit(req.full_url).hostname:
             new.headers.pop("Authorization", None)
             new.unredirected_hdrs.pop("Authorization", None)
+        seen = getattr(req, "seen", None)  # what the first request wants to know of the redirects on the way
+        if new is not None and seen is not None:
+            new.seen = seen
+            linked = headers.get("X-Linked-Etag")  # Hugging Face: the file's sha256, said before sending it elsewhere
+            if linked and "sha256" not in seen and re.fullmatch(r'"?[0-9a-f]{64}"?', linked):
+                seen["sha256"] = linked.strip('"')
         return new
 
 
 _OPENER = urllib.request.build_opener(_KeyStaysHome)
 
 
+class _Changed(Exception):
+    """What the .part holds is not the start of the file the site has now: it is fetched again from the start."""
+
+
+def _part_meta(part: Path) -> Path:
+    return part.with_name(part.name + ".json")  # beside the .part: what the site said of the file it came from
+
+
+def _drop_part(part: Path) -> None:
+    part.unlink(missing_ok=True)
+    _part_meta(part).unlink(missing_ok=True)
+
+
+def _validator(headers) -> str | None:
+    """What says the file is the same one later (If-Range): a strong ETag, else the date it was last changed."""
+    etag = headers.get("ETag")
+    return etag if etag and not etag.startswith("W/") else headers.get("Last-Modified")
+
+
 def _download(d: Download, dest: Path, token: str | None) -> None:
     """The file, into <name>.part, then its name once whole. What a stopped download (a restart, a dropped
-    connection) left in the .part is kept, and the site is asked for the rest only (a Range request): a site that
-    sends the whole file again has it written from the start."""
+    connection) left in the .part is kept, and the site is asked for the rest only (a Range request, with If-Range:
+    a file changed on the site since comes whole, from the start). A site that says the file's sha256 (Hugging Face)
+    has the finished file checked against it; one that does not match is not kept."""
     part = dest.with_name(dest.name + ".part")
     from . import sources
-    headers = dict(UA)
-    if token and sources.token_for(d.url) == token:  # the key goes to the site it is for, and nowhere else
-        headers["Authorization"] = f"Bearer {token}"
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         d.state = "downloading"
-        have = part.stat().st_size if part.exists() else 0
-        if have:
-            headers["Range"] = f"bytes={have}-"
-        with _OPENER.open(urllib.request.Request(d.url, headers=headers), timeout=60) as r:
-            going_on = bool(have) and r.status == 206
-            d.done = have if going_on else 0
-            size = r.headers.get("content-length")
-            d.total = int(size) + d.done if size else 0
-            with open(part, "ab" if going_on else "wb") as f:
-                while True:
-                    if d.state == "cancelled":
-                        raise InterruptedError
-                    chunk = r.read(1 << 20)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    d.done += len(chunk)
-        if d.total and d.done != d.total:
-            raise http.client.IncompleteRead(b"", d.total - d.done)
-        part.replace(dest)
-        d.state = "done"
+        for _ in range(2):  # a second time from the start, when what was kept belongs to another version of the file
+            try:
+                _fetch_into(d, part, token if token and sources.token_for(d.url) == token else None)
+                break
+            except _Changed:
+                _drop_part(part)
+        else:
+            raise _Changed
+        meta = json.loads(_part_meta(part).read_text()) if _part_meta(part).exists() else {}
+        if meta.get("sha256") and _sha256(part) != meta["sha256"]:
+            _drop_part(part)
+            d.state, d.error = "failed", "The downloaded file does not match the site's checksum. Retry downloads it again."
+        else:
+            part.replace(dest)
+            _part_meta(part).unlink(missing_ok=True)
+            d.state = "done"
     except InterruptedError:  # cancelled: nothing of it kept
-        part.unlink(missing_ok=True)
+        _drop_part(part)
+    except _Changed:
+        _drop_part(part)
+        d.state, d.error = "failed", "The file changed on the site while it was downloading. Retry downloads it again."
     except http.client.HTTPException:  # the connection ended before the file did: what came is kept, Retry goes on
         d.state, d.error = "failed", "The download stopped before the file was complete. Retry goes on from where it stopped."
     except urllib.error.HTTPError as e:
-        if e.code == 416:  # asked for more of a file that has no more: what is there is the whole file
-            part.replace(dest)
-            d.state = "done"
-        else:
-            part.unlink(missing_ok=True)
-            d.state, d.error = "failed", _refused(d, e.code, e.reason, bool(token))
+        _drop_part(part)
+        d.state, d.error = "failed", _refused(d, e.code, e.reason, bool(token))
     except (urllib.error.URLError, TimeoutError, OSError) as e:  # the site out of reach: what came is kept, Retry goes on
         d.state, d.error = "failed", str(getattr(e, "reason", e))
     _keep()
@@ -592,6 +610,60 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
         _engines_look_again()  # before saying so: a page that reads again on the news finds the file listed
     from . import events
     events.emit("download.ended", None, name=d.filename, state=d.state, error=d.error, user=d.user)
+
+
+def _fetch_into(d: Download, part: Path, token: str | None) -> None:
+    """The file's bytes into part: the rest of them when part holds its start (and the site says it is the same
+    file), else all of them."""
+    headers = dict(UA) | ({"Authorization": f"Bearer {token}"} if token else {})
+    meta_p = _part_meta(part)
+    meta = json.loads(meta_p.read_text()) if meta_p.exists() and part.exists() else {}
+    have = part.stat().st_size if part.exists() else 0
+    if have:
+        headers["Range"] = f"bytes={have}-"
+        if meta.get("validator"):
+            headers["If-Range"] = meta["validator"]
+    req = urllib.request.Request(d.url, headers=headers)
+    req.seen = {}
+    try:
+        r = _OPENER.open(req, timeout=60)
+    except urllib.error.HTTPError as e:
+        if e.code != 416 or not have:
+            raise
+        # nothing past what is kept: whole only when the site's file is exactly that size (a leftover of another
+        # version of the file can be bigger); otherwise fetched again from the start
+        total = re.fullmatch(r"bytes \*/(\d+)", e.headers.get("Content-Range", "") or "")
+        if total and int(total.group(1)) == have:
+            d.done = d.total = have
+            return
+        raise _Changed from None
+    with r:
+        going_on = bool(have) and r.status == 206  # a 200: the whole file (Range ignored, or the file changed: If-Range)
+        d.done = have if going_on else 0
+        size = r.headers.get("content-length")
+        d.total = int(size) + d.done if size else 0
+        if not going_on:  # a new start: what this file is, for a resume and for the check at the end
+            meta = {"validator": _validator(r.headers), "sha256": req.seen.get("sha256")}
+            meta_p.write_text(json.dumps(meta))
+        with open(part, "ab" if going_on else "wb") as f:
+            while True:
+                if d.state == "cancelled":
+                    raise InterruptedError
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+                d.done += len(chunk)
+    if d.total and d.done != d.total:
+        raise http.client.IncompleteRead(b"", d.total - d.done)
+
+
+def _sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def _engines_look_again() -> None:

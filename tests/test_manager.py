@@ -1,6 +1,7 @@
 """The Manager (app/manager.py): the engine's config files, applying changes, catalogues (made up here, in the
 shape of ComfyUI-Manager's lists), git's ref advertisement, model downloads (from a server on this machine)."""
 import json
+from pathlib import Path
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -268,5 +269,103 @@ def test_a_cancelled_download_keeps_nothing(cfg, tmp_path):
                 break
             time.sleep(0.02)
         assert d.state == "cancelled" and not list((tmp_path / "models" / "loras").glob("no.*"))
+    finally:
+        srv.shutdown()
+
+
+def _site(state: dict, seen: list):
+    """A file site as Hugging Face is: /x redirects to /file, saying the file's sha256 (X-Linked-Etag); /file
+    answers ranges, with an ETag, If-Range (a changed file comes whole), and 416 past its end."""
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            data, etag = state["data"], state["etag"]
+            if self.path.startswith("/x"):
+                self.send_response(302)
+                self.send_header("Location", "/file")
+                if state.get("linked"):
+                    self.send_header("X-Linked-Etag", f'"{state["linked"]}"')
+                self.end_headers()
+                return
+            r, ir = self.headers.get("Range"), self.headers.get("If-Range")
+            seen.append((r, ir))
+            start = int(r[6:].split("-")[0]) if r and (ir is None or ir == etag) else 0
+            if start >= len(data) and r:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{len(data)}")
+                self.end_headers()
+                return
+            self.send_response(206 if start else 200)
+            self.send_header("ETag", etag)
+            self.send_header("content-length", str(len(data) - start))
+            self.end_headers()
+            self.wfile.write(data[start:])
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def _kept(tmp_path, name: str, body: bytes, validator: str | None = None) -> Path:
+    part = tmp_path / "models" / "loras" / f"{name}.part"
+    part.parent.mkdir(parents=True, exist_ok=True)
+    part.write_bytes(body)
+    if validator:
+        part.with_name(part.name + ".json").write_text(json.dumps({"validator": validator}))
+    return part
+
+
+def test_a_kept_part_longer_than_the_file_there_now_is_not_installed(cfg, tmp_path):
+    """A leftover of an older, bigger version: the site's 416 says the file is shorter, so it comes again whole."""
+    state, seen = {"data": b"new" * 1000, "etag": '"v2"'}, []
+    srv = _site(state, seen)
+    try:
+        _kept(tmp_path, "a.safetensors", b"old" * 2000)
+        d = _ended(manager.start_download(f"http://127.0.0.1:{srv.server_address[1]}/file?a.safetensors", "loras", filename="a.safetensors"))
+        assert d.state == "done" and (tmp_path / "models" / "loras" / "a.safetensors").read_bytes() == state["data"]
+        assert seen == [("bytes=6000-", None), (None, None)]
+    finally:
+        srv.shutdown()
+
+
+def test_a_kept_part_that_is_the_whole_file_is_installed(cfg, tmp_path):
+    state, seen = {"data": b"z" * 3000, "etag": '"v1"'}, []
+    srv = _site(state, seen)
+    try:
+        _kept(tmp_path, "b.safetensors", state["data"])
+        d = _ended(manager.start_download(f"http://127.0.0.1:{srv.server_address[1]}/file?b", "loras", filename="b.safetensors"))
+        assert d.state == "done" and (tmp_path / "models" / "loras" / "b.safetensors").read_bytes() == state["data"] and len(seen) == 1
+    finally:
+        srv.shutdown()
+
+
+def test_a_file_changed_on_the_site_since_the_part_began_comes_again_whole(cfg, tmp_path):
+    """If-Range: the kept start belongs to v1, the site has v2 now, and answers with the whole of v2."""
+    state, seen = {"data": b"v2-data-" * 500, "etag": '"v2"'}, []
+    srv = _site(state, seen)
+    try:
+        _kept(tmp_path, "c.safetensors", b"v1-data-" * 100, validator='"v1"')
+        d = _ended(manager.start_download(f"http://127.0.0.1:{srv.server_address[1]}/file?c", "loras", filename="c.safetensors"))
+        assert d.state == "done" and (tmp_path / "models" / "loras" / "c.safetensors").read_bytes() == state["data"]
+        assert seen == [("bytes=800-", '"v1"')]
+    finally:
+        srv.shutdown()
+
+
+def test_the_finished_file_is_checked_against_the_site_s_sha256(cfg, tmp_path):
+    import hashlib
+    state, seen = {"data": b"model bytes" * 300, "etag": '"v1"'}, []
+    srv = _site(state, seen)
+    url = f"http://127.0.0.1:{srv.server_address[1]}/x/"
+    try:
+        state["linked"] = hashlib.sha256(state["data"]).hexdigest()
+        d = _ended(manager.start_download(url + "good.safetensors", "loras"))
+        assert d.state == "done" and (tmp_path / "models" / "loras" / "good.safetensors").exists()
+        state["linked"] = hashlib.sha256(b"something else").hexdigest()
+        d = _ended(manager.start_download(url + "bad.safetensors", "loras"))
+        assert d.state == "failed" and "checksum" in d.error
+        assert not list((tmp_path / "models" / "loras").glob("bad.safetensors*"))  # nothing of it kept
     finally:
         srv.shutdown()
