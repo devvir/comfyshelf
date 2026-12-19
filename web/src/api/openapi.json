@@ -105,6 +105,75 @@
     "title": "AliasRow",
     "type": "object"
    },
+   "Applicable": {
+    "additionalProperties": false,
+    "properties": {
+     "applies_to": {
+      "title": "Applies To",
+      "type": "string"
+     },
+     "menu": {
+      "title": "Menu",
+      "type": "string"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "menu",
+     "applies_to"
+    ],
+    "title": "Applicable",
+    "type": "object"
+   },
+   "Applied": {
+    "additionalProperties": false,
+    "properties": {
+     "sent": {
+      "title": "Sent",
+      "type": "integer"
+     },
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sent",
+     "skipped"
+    ],
+    "title": "Applied",
+    "type": "object"
+   },
+   "ApplyIn": {
+    "properties": {
+     "front": {
+      "default": false,
+      "title": "Front",
+      "type": "boolean"
+     },
+     "image_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Image Ids",
+      "type": "array"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "image_ids"
+    ],
+    "title": "ApplyIn",
+    "type": "object"
+   },
    "Artifact": {
     "additionalProperties": false,
     "properties": {
@@ -12698,6 +12767,117 @@
      }
     },
     "summary": "Set Alias"
+   }
+  },
+  "/api/apply": {
+   "get": {
+    "description": "The templates that work on a picture or a video, for the Enhance menu.",
+    "operationId": "applicable_api_apply_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Applicable"
+         },
+         "title": "Response Applicable Api Apply Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Applicable"
+   },
+   "post": {
+    "description": "The template queued as it is, once for each picture or video chosen (those of another kind are skipped).",
+    "operationId": "queue_api_apply_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ApplyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Applied"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Queue"
+   }
+  },
+  "/api/apply/{iid}": {
+   "get": {
+    "description": "The template, for the canvas, with this picture or video in its loader.",
+    "operationId": "on_canvas_api_apply__iid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response On Canvas Api Apply  Iid  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "On Canvas"
    }
   },
   "/api/artifacts/{aid}/file": {

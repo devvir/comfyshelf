@@ -19,6 +19,8 @@
     "Frame interpolation",
     "Slow motion"
    ],
+   "applies_to": "videos",
+   "menu": "Slower",
    "vram": 6,
    "stages": [
     "Video",

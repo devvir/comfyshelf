@@ -35,6 +35,7 @@ export type GenIn = S['GenIn'];
 export type Missing = S['Missing'];
 export type EnhanceStep = S['EnhanceStep'];
 export type EnhanceInfo = S['EnhanceInfo'];
+export type Applicable = S['Applicable'];
 export type PrefLora = S['PrefLora'];
 export type EnhanceSampling = S['EnhanceSampling'];
 export type ComfyOptions = S['ComfyOptions'];

@@ -2136,6 +2136,33 @@ test('the gallery shows one kind of file at a time: images unless another is pic
   await expect(cards(page).first()).toBeVisible();
 });
 
+test("a video's Enhance menu: the templates that work on a video, one opening on the canvas with the video in it", async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // the page's requests, seen by the test
+  const page = await ctx.newPage();
+  await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
+    const res = await r.fetch(), body = await res.json();
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
+    await r.fulfill({ response: res, json: body });
+  });
+  let asked = '';
+  await page.route(/\/api\/apply\/\d+\?/, async r => {  // the server's answer for a real video: the template, the video in its loader
+    asked = new URL(r.request().url()).searchParams.get('path') ?? '';
+    const res = await r.fetch({ url: `/api/canvas/template?path=${encodeURIComponent(asked)}` });
+    await r.fulfill({ response: res });
+  });
+  await page.goto('/#tab=gallery');
+  await expect(cards(page).first().getByLabel('Video')).toBeVisible();
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Enhance', { exact: true }).hover();
+  for (const name of ['Smoother motion...', 'Slower...', 'Upscale 2×...']) await expect(menu(page).getByText(name, { exact: true })).toBeVisible();
+  await expect(menu(page).getByText('Face...', { exact: true })).toHaveCount(0);  // a picture's steps: not for a video
+  await menu(page).getByText('Slower...', { exact: true }).click();
+  expect(asked).toBe('local:shelf/Video/slower_video.json');
+  await expect(page.locator('.react-flow__node').filter({ hasText: 'Slower video' })).toBeVisible();
+  await expect(page.locator('.react-flow__node').filter({ hasText: 'Slower video' }).getByText('How much slower')).toBeVisible();
+  await ctx.close();
+});
+
 test('a video plays in the side panel, fits it, and zooms as a picture does', async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 },  // the page's requests, seen by the test (not by the app's worker)
     storageState: { cookies: [], origins: [{ origin: new URL(test.info().project.use.baseURL!).origin, localStorage: [{ name: 'comfyshelf', value: '{"state":{"tab":"gallery"},"version":0}' }] }] } });

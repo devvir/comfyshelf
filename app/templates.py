@@ -7,7 +7,8 @@ Each .json file is a template (a workflow, as ComfyUI saves it). A subfolder is 
 name (.webp, .png, .jpg) is its thumbnail. A workflow's extra.shelf may say {title, description, tags}; otherwise
 the title is the file's name. It may also say what the template is for (purpose, one line), its stages in order,
 the video memory it needs (vram, in GB), and the steps it keeps as artifacts (their labels): the Templates window
-shows them on the template's page."""
+shows them on the template's page. A template that works on one picture or video says so, applies_to ("images" or
+"videos") with its name in the menu: the Enhance menu of a picture or video of that kind lists it (routes/applying.py)."""
 from __future__ import annotations
 
 import json
@@ -46,6 +47,7 @@ def index() -> list[dict]:
                 "tags": meta.get("tags") or [], "path": f"local:{rid}/{rel.as_posix()}", "openSource": True,
                 "purpose": meta.get("purpose") or "", "stages": meta.get("stages") or [], "vram": meta.get("vram"),
                 "artifacts": meta.get("artifacts") or [],
+                **({"applies_to": meta["applies_to"], "menu": meta.get("menu") or meta.get("title") or _title(f.stem)} if meta.get("applies_to") else {}),
                 "thumb": f"local:{rid}/{pic.relative_to(root).as_posix()}" if pic else None})
         groups += [{"title": g, "local": rid, "templates": ts} for g, ts in by_group.items()]
     return groups

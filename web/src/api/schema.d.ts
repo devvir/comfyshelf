@@ -203,6 +203,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Applicable
+         * @description The templates that work on a picture or a video, for the Enhance menu.
+         */
+        get: operations["applicable_api_apply_get"];
+        put?: never;
+        /**
+         * Queue
+         * @description The template queued as it is, once for each picture or video chosen (those of another kind are skipped).
+         */
+        post: operations["queue_api_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apply/{iid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * On Canvas
+         * @description The template, for the canvas, with this picture or video in its loader.
+         */
+        get: operations["on_canvas_api_apply__iid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artifacts/{aid}/file": {
         parameters: {
             query?: never;
@@ -3253,6 +3297,34 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+        };
+        /** Applicable */
+        Applicable: {
+            /** Applies To */
+            applies_to: string;
+            /** Menu */
+            menu: string;
+            /** Path */
+            path: string;
+        };
+        /** Applied */
+        Applied: {
+            /** Sent */
+            sent: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /** ApplyIn */
+        ApplyIn: {
+            /**
+             * Front
+             * @default false
+             */
+            front?: boolean;
+            /** Image Ids */
+            image_ids: number[];
+            /** Path */
+            path: string;
         };
         /** Artifact */
         Artifact: {
@@ -7433,6 +7505,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    applicable_api_apply_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Applicable"][];
+                };
+            };
+        };
+    };
+    queue_api_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Applied"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    on_canvas_api_apply__iid__get: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

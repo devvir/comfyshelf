@@ -944,6 +944,25 @@ def test_canvas_opens_saves_and_runs_a_workflow():
             load = next(n for n in wf["nodes"] if n.get("title") == "Image to inpaint")
             assert load["widgets_values"][0] in fc.uploads
             assert c.get("/api/canvas/inpaint/999999").status_code == 404
+            # a template applied to a video (its Enhance menu): on the canvas with the video in its loader, or queued
+            from tests.samples import write_mp4
+            video = write_mp4(TMP / "images" / "apply-test.mp4", None, frames=6)
+            jobs_mod.run_now("scan", context.settings)
+            vid = next(i for i in c.get("/api/images", params={"limit": 500, "kind": "videos"}).json()["items"] if i["path"].endswith("apply-test.mp4"))
+            try:
+                slower = "local:shelf/Video/slower_video.json"
+                wf = c.get(f"/api/apply/{vid['id']}", params={"path": slower}).json()
+                load = next(n for n in wf["nodes"] if n["type"] == "LoadVideo")
+                assert load["widgets_values"][0] in fc.uploads and wf["definitions"]["subgraphs"]
+                assert c.get(f"/api/apply/{img['id']}", params={"path": slower}).status_code == 422  # a picture: not for it
+                assert c.get(f"/api/apply/{vid['id']}", params={"path": "local:shelf/Basics/simple_image.json"}).status_code == 422
+                r = c.post("/api/apply", json={"path": slower, "image_ids": [vid["id"]]})  # the engine lacks its model
+                assert r.status_code == 422 and "film_net_fp16" in r.json()["detail"]
+                r = c.post("/api/apply", json={"path": "local:shelf/Upscale/upscale_video.json", "image_ids": [vid["id"], img["id"]]})
+                assert r.status_code == 200 and r.json() == {"sent": 1, "skipped": 1}, r.json()
+            finally:
+                video.unlink(missing_ok=True)
+                jobs_mod.run_now("scan", context.settings)
             from tests import samples
             r = c.post("/api/canvas/open", json={"data": samples.graph(ckpt="juggernautXL_ragnarok.safetensors", loras=())})
             wf = r.json()  # a job (the API format) laid out, as a workflow file

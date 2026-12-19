@@ -7,6 +7,7 @@ SPEC = {
                    "is drawn again, so the video stays as it is, with its sound and frame rate. A 832×480 video from Wan "
                    "becomes 1664×960. The Upscale Image By node sets the final size.",
     "tags": ["Video", "Upscale"],
+    "applies_to": "videos", "menu": "Upscale 2×",  # the Enhance menu of a video
     "vram": 8,
 }
 

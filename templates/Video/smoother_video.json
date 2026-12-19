@@ -18,6 +18,8 @@
     "Video",
     "Frame interpolation"
    ],
+   "applies_to": "videos",
+   "menu": "Smoother motion",
    "vram": 6,
    "stages": [
     "Video",

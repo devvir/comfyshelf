@@ -18,6 +18,8 @@
     "Video",
     "Upscale"
    ],
+   "applies_to": "videos",
+   "menu": "Upscale 2×",
    "vram": 8,
    "stages": [
     "Video",

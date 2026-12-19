@@ -7,6 +7,7 @@ SPEC = {
                    "keeps its length and its sound and plays at twice the frame rate, so a 16 frames a second video from "
                    "Wan becomes a smooth 32. Set the multiplier to 3 or 4 for even more frames.",
     "tags": ["Video", "Frame interpolation"],
+    "applies_to": "videos", "menu": "Smoother motion",  # the Enhance menu of a video
     "vram": 6,
 }
 

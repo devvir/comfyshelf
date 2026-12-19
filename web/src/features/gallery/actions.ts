@@ -9,7 +9,8 @@ import { client, ok } from '../../api/client';
 import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
-import { num, shortHash, stars } from '../../lib/format';
+import { isVideo, num, shortHash, stars } from '../../lib/format';
+import { applicable, applyEntries } from '../enhance/applying';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
 import { session } from '../../store/session';
@@ -246,10 +247,12 @@ export function addToFilters(key: string, label: string, values: string[]) {
 /** An image's menu (a card's, or the side panel image's): it, and sel for what acts on several. The groups
  * (Enhance, Show only, Prompt) open beside it, so the menu itself stays short. */
 /** more: Shift or Ctrl was held when the menu was asked for. Delete is offered too, under Move to trash. */
-export function imageMenu(it: Card, picked: Card[], x: number, y: number, more = false) {
+export async function imageMenu(it: Card, picked: Card[], x: number, y: number, more = false) {
   const all = picked, sel = picked.filter(c => !c.making);  // New task takes an image being made too (its job); the rest act on files
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
+  const video = isVideo(it.path), applied = it.making || look ? [] : applyEntries(await applicable(), it, sel);  // templates that work on it
+  if (video && applied.length) E.push({ label: many ? `Enhance ${n} videos` : 'Enhance', sub: applied }, '-');  // a picture's steps don't apply
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;
     const enhance = (kind: 'all' | 'face' | 'hands' | 'people' | 'textures' | 'upscale', label: string, title?: string) => ({
@@ -258,10 +261,11 @@ export function imageMenu(it: Card, picked: Card[], x: number, y: number, more =
     });
     const forAll = all.length > 1 && all.includes(it);
     if (!look) E.push({ label: forAll ? `New task for ${all.length} images...` : 'New task...', run: () => newTask(it, forAll ? all : [it]) },
-      { label: many ? `Enhance ${n} images` : 'Enhance', sub: [
+      ...(video ? [] : [{ label: many ? `Enhance ${n} images` : 'Enhance', sub: [
         enhance('face', 'Face...'), enhance('hands', 'Hands...'), enhance('people', 'People...'), enhance('textures', 'Textures...'), enhance('upscale', 'Upscale...'), '-',
         enhance('all', 'Everything...'),
-        ...(many ? [] : ['-' as const, { label: 'Inpaint...', title: 'Opens in the canvas', run: () => openInpaint(it.id) }])] },
+        ...(many ? [] : ['-' as const, { label: 'Inpaint...', title: 'Opens in the canvas', run: () => openInpaint(it.id) }]),
+        ...(applied.length ? ['-' as const, ...applied] : [])] } as MenuEntry]),
       '-');
     E.push(
       { label: 'Show only', sub: [

@@ -8,6 +8,7 @@ SPEC = {
                    "seconds, still smooth. Up to about 2 looks natural; fast or tangled motion, like hands, turns soft "
                    "beyond that. The new video has no sound, since slowed sound is no use.",
     "tags": ["Video", "Frame interpolation", "Slow motion"],
+    "applies_to": "videos", "menu": "Slower",  # the Enhance menu of a video
     "vram": 6,
 }
 
