@@ -99,7 +99,7 @@ function useSlow(on: boolean, ms = 120) {
 export function GalleryView() {
   const g = useGallery();
   useFind('gallery', () => session().set({ filters: true }));  // Ctrl+F on a phone: the filters, where the search is
-  const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), trash = useUi(u => trashOnly(u.p)), none = useUi(u => u.p.kept === '0' && u.p.trashed !== '1' && u.p.queued !== '1');
+  const mode = useUi(u => u.mode), group = useUi(u => u.group), x = useUi(u => u.x), y = useUi(u => u.y), thumb = useUi(u => u.thumb), across = useUi(u => u.across), trash = useUi(u => trashOnly(u.p)), none = useUi(u => u.p.kept === '0' && u.p.trashed !== '1' && u.p.queued !== '1');
   const filtered = useUi(u => narrowing(u) > 0);
   const shift = useUi(u => u.shift), setUi = useUi(u => u.set);
   const picked = useSession(s => s.picked), pinned = useSession(s => !!s.stack);
@@ -133,7 +133,7 @@ export function GalleryView() {
   const sel = g.items.filter(x => picked.has(x.id));
   const made = sel.filter(x => !x.making);  // an image being made has no file yet: what acts on files leaves it out
   return (
-    <section ref={view} className={s.view} data-scroll data-loading={g.loading || undefined} style={{ '--thumb': thumb + 'px' } as React.CSSProperties}>
+    <section ref={view} className={s.view} data-scroll data-loading={g.loading || undefined} style={{ '--thumb': thumb + 'px', '--across': across } as React.CSSProperties}>
       <div className={s.bar} />
       <div ref={tools} className={s.tools}><Toolbar nav={g.navList} focus={g.focus} total={g.total} size={g.size} rows={g.rows} /></div>
       <div className={s.gal} role={g.items.length ? 'listbox' : undefined} aria-multiselectable={g.items.length ? true : undefined} aria-label="Images" data-gallery data-slow={slow || undefined} inert={pinned} {...cardEvents}>

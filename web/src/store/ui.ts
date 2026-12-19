@@ -26,6 +26,7 @@ export interface UiState {
   group: string;                                  // gallery: group by this field ('' none)
   focus: { gallery: string; compare: string | null }; // one exact prompt per mode ('' all; null: not picked yet)
   sort: string; desc: boolean; thumb: number;   // sort: an attribute's key (made: when generated), or custom; desc: falling
+  across: number; arranging: boolean;            // a phone: cards across (its card size); the arranging tools shown
   // the Custom sort, as last arranged here, per arrangement (the rows' fields, the columns' fields): the rows' ids
   // (as the server names them), the columns' values; what is not in a list comes after it
   rowOrder: Record<string, string[]>; colOrder: Record<string, string[]>;
@@ -60,7 +61,7 @@ export const useUi = create<UiState>()(persist(set => ({
   tab: 'start',
   f: {}, p: { meta: 'with' }, q: '',
   mode: 'gallery', x: ['model'], y: ['seed'], z: [], layer: null, axes: {}, group: '', focus: { gallery: '', compare: null },
-  sort: 'made', desc: true, thumb: 200, like: null, preview: '', rowOrder: {}, colOrder: {},
+  sort: 'made', desc: true, thumb: 200, across: 2, arranging: false, like: null, preview: '', rowOrder: {}, colOrder: {},
   side: 300, dw: 980, mw: 340, pvw: 300, dh: 50,
   openCats: [], openGroups: [], openPromptGroups: [], shutDetail: ['file'],
   modelsTab: 'denoisers', tool: '',

@@ -53,6 +53,14 @@ test('a push arriving while ComfyShelf is on screen: the page shows it', async (
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(page.url()).origin, registrationId: regId,
     data: JSON.stringify({ title: 'Job done', body: 'a red fox', url: '/?tab=queue', tag: 'job-1', event: 'job_done' }) });
   await expect(page.getByText('Job done: a red fox')).toBeVisible();
+  // jobs that count: one toast, counting them, the latest first
+  const push = (body: string) => cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(page.url()).origin, registrationId: regId,
+    data: JSON.stringify({ title: 'Job done', body, url: '/?tab=gallery', tag: 'jobs-done', many: '{n} jobs done', event: 'job_done' }) });
+  await push('a cat');
+  await expect(page.getByText('Job done: a cat')).toBeVisible();
+  await push('a dog');
+  await expect(page.getByText('2 jobs done: a dog · a cat')).toBeVisible();
+  await expect(page.getByText('Job done: a cat')).toHaveCount(0);
 });
 
 test('keys and the mouse stay in the app: Back goes to the tab before, never out; Alt+number opens a tab; a setting', async ({ page }) => {

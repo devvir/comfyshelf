@@ -187,15 +187,18 @@ _sender: threading.Thread | None = None
 sent: list[dict] = []  # the last ones handed to a push service (tests read it)
 
 
-def notify(c: sqlite3.Connection, users: list[int], event: str, title: str, body: str, url: str = "/", tag: str | None = None) -> int:
-    """Tell these users (those who want this event) on each of their devices; returns how many devices."""
+def notify(c: sqlite3.Connection, users: list[int], event: str, title: str, body: str, url: str = "/", tag: str | None = None,
+           many: str | None = None) -> int:
+    """Tell these users (those who want this event) on each of their devices; returns how many devices. A
+    notification replaces the one of the same tag still shown. With many (a title with {n}), it is added to it
+    instead: one notification counts them, its latest lines listed (web/public/sw.js, and the page's toast)."""
     if not allowed() or not users:
         return 0
     targets = _wanting(c, users, event)
     if not targets:
         return 0
     rows = c.execute(f"SELECT id, endpoint, p256dh, auth, site FROM push_devices WHERE user IN ({','.join('?' * len(targets))})", targets).fetchall()
-    msg = {"title": title, "body": body, "url": url, "tag": tag or event, "event": event}
+    msg = {"title": title, "body": body, "url": url, "tag": tag or event, "event": event, **({"many": many} if many else {})}
     for r in rows:
         try:
             _out.put_nowait((dict(r), msg))
@@ -278,10 +281,10 @@ def job_ended(c: sqlite3.Connection, pid: str, state: str, error: str | None) ->
         row = dict(row)
         who = in_space(c, row.get("profile"))
         if state == JOB.DONE:
-            notify(c, who, "job_done", "Job done", _what(row), "/?tab=gallery", tag=f"job-{pid}")
+            notify(c, who, "job_done", "Job done", _what(row), "/?tab=gallery", tag="jobs-done", many="{n} jobs done")
         else:
             first = (error or "The engine reported an error.").splitlines()[0][:160]
-            notify(c, who, "job_failed", "Job failed", f"{_what(row)}: {first}", "/?tab=queue", tag=f"job-{pid}")
+            notify(c, who, "job_failed", "Job failed", f"{_what(row)}: {first}", "/?tab=queue", tag="jobs-failed", many="{n} jobs failed")
     except Exception:  # noqa: BLE001 - telling people must never fail loudly
         log.exception("job notification")
 
@@ -300,9 +303,10 @@ def download_ended(user: int | None, name: str, state: str, error: str | None) -
     try:
         c = db.connect()
         if state == "done":
-            notify(c, [user], "download_done", "Download finished", name, "/?tool=downloads", tag=f"dl-{name}")
+            notify(c, [user], "download_done", "Download finished", name, "/?tool=downloads", tag="downloads-done", many="{n} downloads finished")
         else:
-            notify(c, [user], "download_done", "Download failed", f"{name}: {error or 'failed'}", "/?tool=downloads", tag=f"dl-{name}")
+            notify(c, [user], "download_done", "Download failed", f"{name}: {error or 'failed'}", "/?tool=downloads", tag="downloads-failed",
+                   many="{n} downloads failed")
     except Exception:  # noqa: BLE001
         log.exception("download notification")
 

@@ -7,6 +7,16 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 // site is on screen.
 const strict = /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 
+// One that counts (many: its title for n, "{n} jobs done"): added to the one of its tag still shown, its latest
+// lines listed. Dismissed, the count starts again. The page's toasts group the same way (ui/notify.ts).
+const LINES = 4;
+function grouped(m, prev) {
+  const d = prev && prev.data && prev.data.n ? prev.data : { n: 0, lines: [] };
+  const n = d.n + 1, lines = [m.body, ...d.lines].filter(Boolean).slice(0, LINES);
+  const more = n - lines.length;
+  return { title: n > 1 ? m.many.replace('{n}', n) : m.title, body: lines.join('\n') + (more > 0 ? `\n${more} more` : ''), n, lines };
+}
+
 self.addEventListener('push', e => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data && e.data.text() }; }
@@ -14,8 +24,10 @@ self.addEventListener('push', e => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = wins.find(w => w.visibilityState === 'visible' && w.focused);
     if (open && m.event !== 'test' && !strict) { open.postMessage({ notify: m }); return; }  // on screen: the page tells it
-    await self.registration.showNotification(m.title || 'ComfyShelf', {
-      body: m.body || '', tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/badge.png', data: { url: m.url || '/' },
+    const [prev] = m.many ? await self.registration.getNotifications({ tag: m.tag }) : [];
+    const g = m.many ? grouped(m, prev) : { title: m.title, body: m.body || '' };
+    await self.registration.showNotification(g.title || 'ComfyShelf', {
+      body: g.body, tag: m.tag, icon: '/icons/icon-192.png', badge: '/icons/badge.png', data: { url: m.url || '/', n: g.n, lines: g.lines },
     });
   })());
 });

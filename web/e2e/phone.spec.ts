@@ -211,10 +211,21 @@ test('the gallery on a phone: full screen (one image per screen), filters picked
   await sheet.getByText(b, { exact: true }).tap();
   await sheet.getByRole('button', { name: 'Close' }).click();
   // the compare table: each row's name on a line above it, no column of names
+  await page.getByRole('button', { name: 'Arrange' }).tap();  // the tools changed seldom, folded away
   await page.locator('label', { hasText: /^Matrix$/ }).tap();
+  await expect(page.getByRole('button', { name: 'Arrange (1)' })).toBeVisible();
   await expect(page.locator('table tr[class*="named"]').first()).toBeVisible();
   await expect(page.locator('table th[class*="_r_"], table th.r')).toHaveCount(0);
   await page.locator('label', { hasText: /^Grid$/ }).tap();
+  await page.getByRole('button', { name: 'Arrange' }).tap();
+  await expect(page.locator('label', { hasText: /^Grid$/ })).toHaveCount(0);
+  // the card size: cards across
+  const across = () => page.locator('section[data-scroll]:has([data-gallery])').evaluate(el => getComputedStyle(el).getPropertyValue('--across').trim());
+  await expect.poll(across).toBe('2');
+  await page.getByRole('button', { name: 'Smaller cards' }).tap();
+  await expect.poll(across).toBe('3');
+  await page.getByRole('button', { name: 'Larger cards' }).tap();
+  await expect.poll(across).toBe('2');
 });
 
 test('Back undoes what was opened, in order: a window, the side panel, then the tab before', async ({ page }) => {
@@ -308,6 +319,7 @@ test('a phone: the tools and their lists fit the screen; the side panel has its 
 test('the Matrix on a phone: the side panel swiped across walks the row, up and down the column, as the arrows', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('tablist', { name: 'Tabs' }).getByRole('tab', { name: 'Gallery' }).click();
+  await page.getByRole('button', { name: 'Arrange' }).click();
   await page.getByText('Matrix', { exact: true }).click();
   const table = page.locator('[data-gallery] table');
   await expect(table.locator('[data-i]').first()).toBeVisible();

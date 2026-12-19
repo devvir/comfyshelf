@@ -2063,6 +2063,7 @@ def test_notifications(monkeypatch):
         job(U.ROOT_PROFILE)  # root's space: root hears, alice does not
         arrived(1)
         assert [(d, m["event"], m["title"]) for d, m in got] == [("root", "job_done", "Job done")]
+        assert got[0][1]["tag"] == "jobs-done" and got[0][1]["many"] == "{n} jobs done"  # one notification counts them all
         got.clear()
         job(U.own_profile(con, alice)["id"], "failed")  # alice's: alice's two devices; the gone one is dropped
         arrived(2)

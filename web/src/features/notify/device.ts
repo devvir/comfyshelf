@@ -2,7 +2,7 @@
 // service worker (public/sw.js) shows them, and a click on one opens the place it names (/?tab=..., /?tool=...).
 import { client, ok } from '../../api/client';
 import { goTab, goTool } from '../../app/nav';
-import { toast } from '../../ui';
+import { toast, toastCounted } from '../../ui';
 
 /** Install and notifications need HTTPS (or this machine itself) and a browser that has them. */
 export const secure = () => window.isSecureContext;
@@ -42,7 +42,9 @@ if (secure() && 'serviceWorker' in navigator) {
   reg = navigator.serviceWorker.register('/sw.js').catch(() => null);
   navigator.serviceWorker.addEventListener('message', e => {
     const d = e.data ?? {};
-    if (d.notify) toast(d.notify.body ? `${d.notify.title}: ${d.notify.body}` : d.notify.title);
+    const m = d.notify;
+    if (m?.many) toastCounted(m.tag, m.title, m.many, m.body ?? '');
+    else if (m) toast(m.body ? `${m.title}: ${m.body}` : m.title);
     if (d.open) open(d.open);
   });
 }

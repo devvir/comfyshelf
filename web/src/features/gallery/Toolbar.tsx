@@ -107,19 +107,33 @@ export function Pager({ size, rows }: { size: number; rows?: boolean }) {
   return <PagerUi label={<>page {page + 1} of {pages}{rows ? null : <> <small>({a}–{b})</small></>}</>} canPrev={!!page} canNext={page + 1 < pages} onPrev={() => turnPage(-1)} onNext={() => turnPage(1)} keys="Ctrl+← / →" />;
 }
 
-/** A phone: the filters (a sheet) and Select mode (a tap picks), in place of the sidebar and Ctrl+click. */
+/** A phone: the filters (a sheet) and Select mode (a tap picks), in place of the sidebar and Ctrl+click; the tools
+ * that arrange the gallery, changed seldom, behind Arrange (how many are set, on the button). */
 function PhoneTools() {
-  const n = useUi(u => narrowing(u));
+  const n = useUi(u => narrowing(u)), open = useUi(u => u.arranging), set = useUi(u => u.set);
+  const arranged = useUi(u => (u.mode === 'compare' ? 1 : 0) + (u.group && u.mode !== 'compare' ? 1 : 0) + (u.z.length ? 1 : 0));
   return <>
     <Button size="compact-sm" leftSection={<Icon name="filter" size={14} />} onClick={() => useSession.getState().set({ filters: true })}>Filters{n ? ` (${n})` : ''}</Button>
+    <Button size="compact-sm" aria-expanded={open} rightSection={open ? '▴' : '▾'} onClick={() => set({ arranging: !open })}>Arrange{arranged ? ` (${arranged})` : ''}</Button>
     <SelectMode hint="A tap picks a card" onLeave={() => useSession.getState().set({ picked: new Set() })} />
+    <span className={s.sp} />
     <IconButton icon="fullscreen" label="Full screen" tip={false} onClick={() => useSession.getState().set({ clean: true })} />
   </>;
 }
 
+/** A phone's card size: how many cards across (two by default). */
+const ACROSS = [1, 6];
+function Across() {
+  const n = useUi(u => u.across), set = useUi(u => u.set);
+  return <Group gap={2} wrap="nowrap">
+    <IconButton icon="minus" label="Smaller cards" tip={false} disabled={n >= ACROSS[1]} onClick={() => set({ across: n + 1 })} />
+    <IconButton icon="plus" label="Larger cards" tip={false} disabled={n <= ACROSS[0]} onClick={() => set({ across: n - 1 })} />
+  </Group>;
+}
+
 export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; focus: string | null; total: number; size: number; rows?: boolean }) {
   const mode = useUi(u => u.mode), group = useUi(u => u.group), sort = useUi(u => u.sort), desc = useUi(u => u.desc), thumb = useUi(u => u.thumb), set = useUi(u => u.set);
-  const phone = usePhone();
+  const phone = usePhone(), arranging = useUi(u => u.arranging);
   const groupBy = <Dropdown size="xs" w={phone ? 104 : 120} aria-label="Group by" value={group} onChange={v => set({ group: v })}
     data={[{ value: '', label: phone ? 'Group by' : 'none' }, ...fields().map(([value, label]) => ({ value, label }))]} />;
   // the Sort list, as the attributes say: each one's place, and the heading some stand under (a submenu, A-Z)
@@ -146,10 +160,11 @@ export function Toolbar({ nav, focus, total, size, rows }: { nav: NavPrompt[]; f
     ? <Group gap={6}><Text size="sm">Rows</Text><AxisPicker isX /><Text size="sm">Columns</Text><AxisPicker isX={false} /></Group>
     : phone ? groupBy : <ToolbarField label="Group by">{groupBy}</ToolbarField>;
   const count = <Text size="sm" c="dimmed"><b className={s.total} title={exact(total)}>{short(total)}</b> {total === 1 ? 'image' : 'images'}</Text>;
-  if (phone) return (  // three rows: what to show, how to arrange it, where in it
+  if (phone) return (  // what to show; how it is arranged (when opened); its order and size; where in it
     <div className={s.phone}>
-      <Group gap={6} wrap="nowrap"><PhoneTools />{modeSeg}</Group>
-      <Group gap={6} wrap="wrap">{axes}<ZPicker /><LayerBar />{sortBy}</Group>
+      <Group gap={6} wrap="nowrap"><PhoneTools /></Group>
+      {arranging && <Group gap={6} wrap="wrap" className={s.arrange}>{modeSeg}{axes}<ZPicker /></Group>}
+      <Group gap={6} wrap="wrap">{sortBy}<LayerBar /><span className={s.sp} /><Across /></Group>
       <Group gap={6} wrap="wrap">{!like && <><PromptNav nav={nav} focus={focus} /><ActiveLabels /></>}<SimilarChip /><span className={s.sp} />{count}<Pager size={size} rows={rows} /></Group>
     </div>
   );
