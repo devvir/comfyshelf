@@ -21,6 +21,7 @@ from pathlib import Path
 from .. import context, db, events, export
 from . import fetching as _fetch
 from .look import FILE_KINDS, KINDS, open_source, plan
+from .paths import check_lists, check_packs
 from .remote import Remote, Unreachable
 
 log = logging.getLogger("comfyshelf.import")
@@ -133,6 +134,8 @@ def check(address: str, password: str) -> dict:
             raise Unreachable("The other ComfyShelf is newer than this one. Update this one first.")
         dbp = r.database(folder() / "theirs.sqlite")
         manifests = {k: r.files(k) for k in FILE_KINDS}
+        check_lists(manifests)  # before anything is kept: a path outside its folder refuses the import
+        check_packs(summary.get("packs", []))
         (folder() / "manifests.json").write_text(json.dumps(manifests))
         src = open_source(dbp)
         try:

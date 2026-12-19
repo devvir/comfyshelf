@@ -338,3 +338,38 @@ def test_the_command_refuses_a_kind_it_does_not_know():
     from app.importing import cli
     with pytest.raises(SystemExit, match="Unknown kinds: pictures"):
         cli.kinds_of("images,pictures")
+
+
+@pytest.mark.parametrize("path", ["../outside.txt", "/tmp/abs.txt", "a/../../b.txt", "a//b.txt", ".hidden/x.txt", "a\\..\\b.txt", "a\0b"])
+def test_a_list_with_a_path_outside_its_folder_refuses_the_import(other, monkeypatch, path):
+    """A list comes over the network: one path outside its folder and nothing is kept, with a sentence on the page."""
+    address, client = other
+    _Stub.files = {**_Stub.files, "/api/export/files?kind=uploads": [{"path": path, "size": 3, "sha256": "a" * 64}]}
+    monkeypatch.setattr(_Stub, "do_GET", lambda self: _files_answer(self) if self.path.startswith("/api/export/files") else self._answer())
+    client.post("/api/import/check", json={"address": address, "password": "pw"})
+    s = _settle(client)
+    assert s["stage"] == "failed" and "outside its folders" in s["error"]
+    from app import importing
+    assert not (importing.folder() / "manifests.json").exists()
+
+
+def test_a_space_or_a_node_pack_that_ComfyShelf_would_not_write_refuses_the_import(other, monkeypatch):
+    from app.importing import paths
+    with pytest.raises(paths.BadList):
+        paths.check_lists({"images": [{"path": "default/a.png", "size": 1, "sha256": "b" * 64, "space": ".."}]})
+    with pytest.raises(paths.BadList):
+        paths.check_packs([{"url": "file:///etc", "commit": "abc1234"}])
+    with pytest.raises(paths.BadList):
+        paths.check_packs([{"url": "https://github.com/a/b", "commit": "main; rm -rf /"}])
+    paths.check_packs([{"url": "https://github.com/ltdrdata/ComfyUI-Impact-Pack", "commit": "a" * 40}])
+    paths.check_lists({"trash": [{"path": ".trash/default/a.png", "size": 1, "sha256": "c" * 64, "space": "default"}]})
+
+
+def test_a_write_outside_its_folder_is_refused_even_through_a_link(tmp_path):
+    from app.importing import paths
+    (tmp_path / "root").mkdir()
+    (tmp_path / "root" / "link").symlink_to(tmp_path)
+    assert paths.under(tmp_path / "root", "a/b.png") == tmp_path / "root" / "a" / "b.png"
+    for rel in ("../x", "link/x", "/etc/passwd"):
+        with pytest.raises(paths.BadList):
+            paths.under(tmp_path / "root", rel)

@@ -18,6 +18,7 @@ from pathlib import Path
 from .. import db, events, export, users
 from ..states import IMG, JOB
 from . import match
+from .paths import under
 
 
 class Merge:
@@ -141,9 +142,9 @@ class Merge:
             if parts[0] == ".trash":
                 parts = parts[1:]
             rest = Path(*parts[1:]) if parts[0] == f["space"] and len(parts) > 1 else Path(*parts)
-            place = self.folder_of(space) / rest
+            place = under(self.folder_of(space), rest.as_posix())
             dest = _free_path(batch / place.name if trash else place)
-            if not self._bring(self.staging(kind) / f["path"], f["sha256"], dest):
+            if not self._bring(under(self.staging(kind), f["path"]), f["sha256"], dest):
                 continue
             st = dest.stat()
             row = {k: r[k] for k in cols} | {"path": str(dest), "size": st.st_size, "mtime_ns": st.st_mtime_ns, "missing": state,
@@ -258,10 +259,10 @@ class Merge:
             return
         n = 0
         for f in self.manifests.get(kind, []):
-            src = staged / f["path"]
+            src = under(staged, f["path"])
             if not src.is_file():
                 continue
-            dest = to / f["path"]
+            dest = under(to, f["path"])
             if dest.exists():
                 if self.answer(question, "both") == "skip":
                     continue

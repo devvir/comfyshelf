@@ -12,6 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from .paths import under
 from .remote import Remote, Unreachable
 
 PROGRESS_EVERY_S = 1.0  # the page is told how far the fetch is at most this often
@@ -107,7 +108,7 @@ def run(remote: Remote, todo: dict[str, list[dict]], staging, stop: threading.Ev
         tell()
 
     def one(name: str, f: dict) -> None:
-        dest = staging(name) / f["path"]
+        dest = under(staging(name), f["path"])
         if _whole(dest, f):
             with lock:
                 p["done_files"] += 1
