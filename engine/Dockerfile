@@ -1,3 +1,4 @@
+# check=skip=InvalidDefaultArgInFrom
 # The engine: ComfyUI's backend at a release, with custom node packs, all built into the image. Which release
 # and which packs: the config build context (DATA_DIR/engine: comfyui.txt, packs.txt; first made from this
 # folder's comfyui.txt and custom_nodes.txt, then changed by the Manager, which has the image rebuilt).
@@ -5,6 +6,8 @@
 # For the machine's GPU (./shelf finds it and sets these): BASE, an image with the GPU's runtime (Intel's,
 # AMD's) or the API's own Python, and TORCH, PyTorch's build: cpu, xpu (Intel), cu132 or cu128 (NVIDIA), or "preinstalled" (the base has it).
 ARG BASE
+# BASE has no default on purpose: ./shelf always gives it (compose stops without it), and the API's Python is named in
+# one place only. The check directive on the first line keeps Docker from warning about the empty default.
 FROM ${BASE}
 
 ARG TORCH=cpu
