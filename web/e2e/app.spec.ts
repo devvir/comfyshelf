@@ -617,11 +617,11 @@ test('an override: only from an image, marked as one, and removed with "Use the 
   await expect(panel.getByRole('button', { name: 'New task...' })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'Open in a new tab' })).toHaveAttribute('target', '_blank');
   await panel.getByRole('button', { name: 'Full screen' }).click();
-  const whole = page.getByRole('dialog').filter({ has: page.locator('img[data-main]') });
-  await expect(whole.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+  await expect(panel).toHaveAttribute('data-full', 'true');  // the picture over the whole screen, with its own buttons
+  await expect(panel.getByRole('button', { name: 'Zoom in' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(whole).toHaveCount(0);
-  await expect(panel).toBeVisible();  // the panel under it stays
+  await expect(panel).not.toHaveAttribute('data-full');
+  await expect(panel).toBeVisible();  // the panel stays
   await page.keyboard.press('Escape');
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Attributes...').click();
@@ -2129,7 +2129,11 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
     storageState: { cookies: [], origins: [{ origin: new URL(test.info().project.use.baseURL!).origin, localStorage: [{ name: 'comfyshelf', value: '{"state":{"tab":"gallery"},"version":0}' }] }] } });
   const page = await ctx.newPage();
   const clip = await import('fs').then(fs => fs.readFileSync(new URL('./files/clip.webm', import.meta.url)));
-  await page.route('**/clip.webm*', r => r.fulfill({ body: clip, contentType: 'video/webm' }));
+  await page.route('**/clip.webm*', r => {  // in parts, as the server sends files: a video that can't be fetched in parts can't be seeked
+    const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] ?? ''), from = m ? +m[1] : 0, to = m?.[2] ? +m[2] : clip.length - 1;
+    return r.fulfill({ status: m ? 206 : 200, body: clip.subarray(from, to + 1), contentType: 'video/webm',
+      headers: { 'Accept-Ranges': 'bytes', ...(m ? { 'Content-Range': `bytes ${from}-${to}/${clip.length}` } : {}) } });
+  });
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
     const res = await r.fetch(), body = await res.json();
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm', width: 640, height: 360 };
@@ -2146,5 +2150,40 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await video.hover();
   await panel.getByRole('button', { name: 'Zoom in' }).click();
   await expect(video).toHaveAttribute('style', /scale\(/);
+  await page.keyboard.press('0');
+  // the keys of any player: Space pauses and plays, M turns the sound on, Shift+→ a second on
+  const v = (k: 'paused' | 'muted' | 'currentTime') => video.evaluate((e, k) => (e as HTMLVideoElement)[k], k);
+  await expect.poll(() => v('paused')).toBe(false);
+  await page.keyboard.press(' ');
+  await expect.poll(() => v('paused')).toBe(true);
+  await expect(page.getByRole('dialog')).toHaveCount(0);  // not New task: Space was the video's
+  await page.keyboard.press('m');
+  expect(await v('muted')).toBe(false);
+  const at = await v('currentTime') as number;
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(() => v('currentTime')).toBeGreaterThan(at + 0.5);
+  await panel.getByRole('button', { name: 'Next' }).click();  // a button just clicked keeps the focus: Space is still the video's
+  await panel.getByRole('button', { name: 'Previous' }).click();
+  await expect.poll(() => v('paused')).toBe(false);
+  await page.keyboard.press(' ');
+  await expect.poll(() => v('paused')).toBe(true);
+  // F: the same player over the whole screen, the arrows still go from one to the next; Esc back to the panel
+  await page.keyboard.press('f');
+  await expect(panel).toHaveAttribute('data-full', 'true');
+  expect((await video.boundingBox())!.width).toBeGreaterThan(box.width + 100);
+  await page.keyboard.press('ArrowRight');
+  await expect(video).toHaveCount(0);  // the next card, a picture
+  await expect(panel.locator('img[data-main]')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(video).toBeVisible();
+  expect(await v('muted')).toBe(false);  // the sound as it was left
+  await expect(panel).toHaveAttribute('data-full', 'true');
+  await page.keyboard.press('Escape');
+  await expect(panel).not.toHaveAttribute('data-full');
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('f');  // at once again: the last one's way out, still under way, doesn't close this one
+  await page.waitForTimeout(500);
+  await expect(panel).toHaveAttribute('data-full', 'true');
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/full.png' });
   await ctx.close();
 });

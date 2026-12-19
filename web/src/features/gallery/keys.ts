@@ -1,12 +1,13 @@
 // The gallery's keys: arrows move between cards (Shift: select), Ctrl+A selects every card shown, Enter opens the
-// side panel, Space a new task, Delete deletes (a queued card: its job cancelled), 1-5 give stars; Esc folds an unfolded stack, then clears the
-// selection; PageUp and PageDown step through a stack's layers; Ctrl+arrows turn the page.
+// side panel, F opens it full screen, Space a new task (a video in the panel takes Space: detail/keys.ts), Delete
+// deletes (a queued card: its job cancelled), 1-5 give stars; Esc folds an unfolded stack, then clears the selection;
+// PageUp and PageDown step through a stack's layers; Ctrl+arrows turn the page.
 import type { KeysDef } from '../../app/keys';
 import { known } from '../attributes/api';
 import { layersOf } from '../../lib/stack';
 import { session } from '../../store/session';
 import { ui } from '../../store/ui';
-import { deleteImages, newTask, openDetail, rate, selectAll, targets, walk } from './actions';
+import { deleteImages, newTask, openDetail, rate, selectAll, targets, toggleFull, walk } from './actions';
 import { turnPage } from './Toolbar';
 import { galleryItems } from './useGallery';
 
@@ -49,6 +50,7 @@ export const keys: KeysDef = {
     if (e.target instanceof Element && e.target.closest('button, a, summary, [role=button]')) return false;  // Enter and Space press a focused control
     const items = galleryItems(), i = items.findIndex(x => x.id === s.current), it = items[i];
     if (e.key === 'Enter' && it && !s.detail) { e.preventDefault(); openDetail(i); return true; }
+    if (e.key.toLowerCase() === 'f' && !e.shiftKey && it && !s.detail) { e.preventDefault(); toggleFull(); return true; }  // the panel, full screen
     if (e.key === ' ' && it) {  // New task: for the selection when this image is in it
       e.preventDefault();
       newTask(it, s.picked.has(it.id) && s.picked.size > 1 ? items.filter(x => s.picked.has(x.id)) : [it]);

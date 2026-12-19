@@ -185,8 +185,15 @@ that differ only in those fields become one stack, with the first image on top.
 A click on an image, or Enter, opens the side panel, over the right side of the page. It shows the image and what is known about it.
 
 The image zooms with the wheel or a pinch and pans with a drag. Its top right corner has the −, + and Reset
-buttons, **Full screen** (the image over the whole screen, with the same zoom and pan) and **Open in a new tab**
-(the image file itself).
+buttons, **Full screen** and **Open in a new tab** (the image file itself).
+
+**Full screen** shows the image or video over the whole screen. Previous, Next and the other buttons stay, and so
+do the keys, so you can go through many images or videos without leaving it. Esc or **Exit full screen** returns to
+the panel. Full screen fills the monitor. To fill only the browser window, turn off **Full screen fills the
+monitor** in Settings › Gallery › Viewer.
+
+A video plays at once, loops, and starts muted. Once you turn the sound on, the next video plays with sound too.
+Settings › Gallery › Viewer can turn off playing at once and looping.
 
 The details start with the stars and the **+** button, which opens New task for this image. Below them are these
 groups, each of which you can fold:
@@ -281,7 +288,12 @@ Every key has a control on screen as well.
 | Arrows | Move the current card |
 | Shift+arrows | Select |
 | Enter | Open the side panel |
-| Space | Open New task |
+| F | Full screen, or back to the panel |
+| Space | Open New task. With a video in the side panel: play or pause |
+| K | Play or pause a video |
+| M | Turn a video's sound on or off |
+| Shift+← and Shift+→ | With a video in the side panel: a second back or forward |
+| Home | Back to the start of a video |
 | Delete | Delete |
 | 1 to 5 | Give stars |
 | PageUp, PageDown | Next or previous layer of the stacks |

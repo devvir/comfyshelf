@@ -3,16 +3,16 @@ import { shownIn } from '../attributes/api';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Text } from '../../ui';
 import { client, ok } from '../../api/client';
-import { refresh, useImage, useIsRunning, useTask } from '../../api/queries';
+import { refresh, useImage, useIsRunning, usePref, useTask } from '../../api/queries';
 import type { Card, ImageDetail } from '../../api/types';
 import { dateTime, isVideo, light } from '../../lib/format';
 import { session, usePanelSubject, useSession } from '../../store/session';
 import { ui, useUi } from '../../store/ui';
 import {
-  Button, Collapsible, FullView, GhostButton, Icon, IconButton, KeyValues, Resizer, StarRating, Zoomable, clamp, isPhone, toast, usePhone,
+  Button, Collapsible, GhostButton, Icon, IconButton, KeyValues, Resizer, StarRating, Zoomable, clamp, isPhone, toast, usePhone,
   toastError,
 } from '../../ui';
-import { closeDetail, imageMenu, peek, rateItems, walk } from '../gallery/actions';
+import { closeDetail, imageMenu, peek, rateItems, toggleFull, walk } from '../gallery/actions';
 import { galleryItems, useGalleryPage } from '../gallery/useGallery';
 import { cancelTask, taskMenu } from '../preview/comfy';
 import { useFrame } from '../preview/frames';
@@ -154,8 +154,19 @@ export function DetailPanel() {
   // a phone: the picture alone (no buttons, no details) after a double tap on it or a pinch in at its natural size;
   // a double tap brings them back. For looking through the images, swiping, with nothing over them
   const [bare, setBare] = useState(false);
-  const [full, setFull] = useState(false);  // the picture over the whole screen
-  useEffect(() => { if (!target) { setBare(false); setFull(false); } }, [target]);
+  const full = useSession(x => x.full) && !!target;  // the picture over the whole screen: the same player, buttons and keys
+  const viewer = { fill: usePref<boolean>('gallery.viewer.fill_screen') ?? true, autoplay: usePref<boolean>('gallery.viewer.autoplay') ?? true,
+    loop: usePref<boolean>('gallery.viewer.loop') ?? true };
+  useEffect(() => { if (!target) setBare(false); }, [target]);
+  useBackCloses(full, () => session().set({ full: false }));  // Back leaves the full screen first, then closes the panel
+  useEffect(() => {  // the monitor too (a setting): leaving it (Esc, the browser's own way out) leaves the full screen
+    if (!full || !viewer.fill) return;
+    let entered = false;  // a way out counts once this one is in (the last one's, still under way, doesn't)
+    const changed = () => { if (document.fullscreenElement) entered = true; else if (entered) session().set({ full: false }); };
+    document.addEventListener('fullscreenchange', changed);
+    void document.documentElement.requestFullscreen?.().catch(() => {});
+    return () => { document.removeEventListener('fullscreenchange', changed); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
+  }, [full, viewer.fill]);
   useEffect(() => {
     const el = panel.current; if (!el || !phone) return;
     return onPinch(el, { in: () => { if ((zoom.current?.scale() ?? 1) <= 1) setBare(true); } });
@@ -200,15 +211,15 @@ export function DetailPanel() {
     </aside>
   );
   return (
-    <aside ref={panel} className={s.panel} aria-label="Image details" data-bare={phone && bare ? true : undefined}
+    <aside ref={panel} className={s.panel} aria-label="Image details" data-bare={phone && bare ? true : undefined} data-full={full || undefined}
       style={phone ? { gridTemplateRows: bare ? '100dvh 0 0' : `${dh}dvh auto minmax(0, 1fr)` } : { width, gridTemplateColumns: `minmax(0,1fr) 6px ${metaW}px` }}>
       <Resizer className={s.edge} label="Resize panel" get={() => panel.current?.offsetWidth || dw} set={w => setUi({ dw: clamp(w, 560, innerWidth) })} reset={980} sign={-1} />
-      <Zoomable ref={zoom} src={src} video={video} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
+      <Zoomable ref={zoom} data-viewer src={src} video={video} play={viewer} full={phone && !video ? file : undefined} className={s.img} data-trashed={trashed || undefined} imgStyle={{ maxHeight: phone ? `${dh}dvh` : '100vh' }}
         onSwipe={target.kind === 'image' ? to => walk(to === 'left' ? 'right' : 'left', false) : undefined}  // swept away to the left: the next one
         onSwipeUpDown={target.kind === 'image' ? to => walk(to === 'up' ? 'down' : 'up', false) : undefined}  // swept up: the one below, as the arrows
         beside={beside} placeholder={phone && here ? here.thumb : undefined} bare={phone && bare}
         tools={file && <>
-          <IconButton icon="fullscreen" iconSize={15} size="sm" label="Full screen" onClick={() => setFull(true)} />
+          <IconButton icon="fullscreen" iconSize={15} size="sm" label={full ? 'Exit full screen' : 'Full screen'} keys="F" onClick={toggleFull} />
           <IconButton icon="external" iconSize={15} size="sm" label="Open in a new tab" href={file} />
         </>}
         onDoubleClick={e => {
@@ -223,13 +234,13 @@ export function DetailPanel() {
             <IconButton icon="next" tone="default" size={34} label="Next" keys="→" onClick={() => walk('right', false)} />
           </>}
           <IconButton icon="more" tone="default" size={34} label="More actions" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom + 4); }} />
-          <Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button>
+          {full ? <Button size="sm" onClick={toggleFull} title="Exit full screen (Esc)">Exit full screen</Button>
+            : <Button size="sm" onClick={closeDetail} title="Close (Esc)">Close</Button>}
         </Group>}
       </Zoomable>
       {phone ? <Resizer axis="y" label="Resize details" get={() => innerHeight * dh / 100} set={h => setUi({ dh: clamp(h / innerHeight * 100, 20, 80) })} reset={innerHeight / 2} sign={1} />
         : <Resizer label="Resize details" get={() => metaW} set={w => setUi({ mw: clamp(w, 240, width - 240) })} reset={340} sign={-1} />}
       <div className={s.meta}>{meta}</div>
-      {full && file && <FullView src={file} video={video} title={d?.path?.split('/').pop() ?? 'Image'} onClose={() => setFull(false)} />}
     </aside>
   );
 }

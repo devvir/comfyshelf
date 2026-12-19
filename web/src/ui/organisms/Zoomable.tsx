@@ -6,12 +6,13 @@
 // finger pans the image first; pulled on past its edge, the same happens, and the image that comes in is whole.
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Button, IconButton } from '../atoms';
+import { keepSound, soundOn } from './media';
 import s from './Zoomable.module.css';
 
 const MAX = 8, STEP = 1.5;
 
 /** Zoom from outside (keys + − 0). */
-export interface ZoomApi { in: () => void; out: () => void; reset: () => void; scale: () => number }
+export interface ZoomApi { in: () => void; out: () => void; reset: () => void; scale: () => number; video: () => HTMLVideoElement | null }
 
 interface Props extends React.HTMLAttributes<HTMLDivElement> {
   src: string | null; alt?: string; imgStyle?: React.CSSProperties; onImgLoad?: () => void; children?: React.ReactNode;
@@ -24,6 +25,7 @@ interface Props extends React.HTMLAttributes<HTMLDivElement> {
   bare?: boolean;  // the picture alone: no zoom controls
   tools?: React.ReactNode;  // more controls for this picture, in the bar with the zoom's (top right)
   video?: boolean;  // src is a video: it plays, with its own controls; it fits, zooms and pans as an image does
+  play?: { autoplay: boolean; loop: boolean };  // a video: whether it starts at once, and loops
 }
 const DBL_MS = 250, STILL = 4;  // ms to wait for a second click; px a click may move
 const SWIPE = 60;  // px across for a swipe, and twice as far across as down (with nothing shown beside)
@@ -33,7 +35,7 @@ const FADE_MS = 160;  // the neighbour's layer fading off the image that has bec
 interface Slide { dx: number; settle?: boolean; taken?: 'left' | 'right'; from?: string | null; fade?: boolean;
   nb?: Beside }  // taken: the neighbour that came in, kept as it was then (beside moves on to the new image's neighbours)
 
-export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, video, children, className, ...rest }, ref) {
+export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full, alt = '', imgStyle, onImgLoad, onSingleClick, onSwipe, onSwipeUpDown, beside, placeholder, bare, tools, video, play = { autoplay: true, loop: true }, children, className, ...rest }, ref) {
   const down = useRef<{ x: number; y: number } | null>(null), sweep = useRef<{ x: number; y: number; t: number } | null>(null), single = useRef<ReturnType<typeof setTimeout>>(undefined);
   const edge = useRef({ dx: 0, t: 0 });  // zoomed in: how far a finger has pulled past the image's edge, and since when
   const box = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null);
@@ -107,7 +109,8 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
     apply();
   };
   const center = (k: number) => { const c = box.current!.getBoundingClientRect(); zoomAt(k, c.left + c.width / 2, c.top + c.height / 2); };
-  const api: ZoomApi = { in: () => center(STEP), out: () => center(1 / STEP), reset: () => { z.current.s = 1; apply(); }, scale: () => z.current.s };
+  const api: ZoomApi = { in: () => center(STEP), out: () => center(1 / STEP), reset: () => { z.current.s = 1; apply(); }, scale: () => z.current.s,
+    video: () => img.current instanceof HTMLVideoElement ? img.current : null };
   useImperativeHandle(ref, () => api);
 
   useEffect(() => {
@@ -238,8 +241,10 @@ export const Zoomable = forwardRef<ZoomApi, Props>(function Zoomable({ src, full
         clearTimeout(single.current);
         if (e.detail === 1) single.current = setTimeout(onSingleClick, DBL_MS);
       }}>
-      {show && video ? <video ref={img as unknown as React.Ref<HTMLVideoElement>} key={show} src={show} controls loop autoPlay muted playsInline style={imgStyle} data-main
-        onLoadedMetadata={() => { apply(); onImgLoad?.(); }} />
+      {show && video ? <video ref={img as unknown as React.Ref<HTMLVideoElement>} key={show} src={show} controls loop={play.loop} autoPlay={play.autoplay}
+        muted={!soundOn()} playsInline style={imgStyle} data-main
+        controlsList="nofullscreen"  // the page's full screen keeps its own buttons and keys (the next picture...); the browser's would not
+        onVolumeChange={e => keepSound(e.currentTarget)} onLoadedMetadata={() => { apply(); onImgLoad?.(); }} />
         : show && <img ref={img} src={show} referrerPolicy="no-referrer" alt={alt} draggable={false} style={imgStyle} data-main key={holder ? light : undefined}
         onLoad={() => { apply(); onImgLoad?.(); if (slide?.taken && !slide.fade && slide.from !== show) landed(); }} />}
       {slide && slide.dx !== 0 && (() => {  // the neighbour, beside the image: the small picture at once, the full one over it

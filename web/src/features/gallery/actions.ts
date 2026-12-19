@@ -48,7 +48,13 @@ export function openDetail(i: number) {
 export const detailOpen = () => session().detail !== null;
 /** The side panel closed. A stack the arrows or a swipe opened on the way (not pinned by hand) closes with it: it was
  * only open for the walk, and left behind it would be one more thing for Back to close. */
-export const closeDetail = () => { const s = session(); s.set({ detail: null, ...(s.stack?.passing ? { stack: null } : {}) }); };
+export const closeDetail = () => { const s = session(); s.set({ detail: null, full: false, ...(s.stack?.passing ? { stack: null } : {}) }); };
+/** The side panel's picture over the whole screen, or back in the panel; the panel opens on the current card first. */
+export function toggleFull() {
+  const s = session();
+  if (!s.detail) { const i = galleryItems().findIndex(x => x.id === s.current); if (i < 0) return; openDetail(i); }
+  s.set({ full: !s.full });
+}
 
 /** What Shift takes between two cards: the rectangle of cells, or everything in reading order (the selection bar's switch). */
 const span = (a: number, b: number) => ui().shift === 'line' ? line(a, b) : rect(a, b);

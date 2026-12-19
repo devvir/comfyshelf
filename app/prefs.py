@@ -217,8 +217,16 @@ class Similar(Section):
     same: int = S(80, "Same picture", "int", "how close counts; 0-100", ge=0, le=100)
 
 
+class Viewer(Section):
+    # the side panel's picture and its full screen view
+    fill_screen: Bool = S(True, "Full screen fills the monitor", "bool", "off: the browser window only")
+    autoplay: Bool = S(True, "Play videos at once", "bool")
+    loop: Bool = S(True, "Loop videos", "bool")
+
+
 class Gallery(Page):
     model_config = page("Gallery", "gallery")
+    viewer: Viewer = section(Viewer, "Viewer")
     scores: Scores = section(Scores, "Scores")
     pages: Pages = section(Pages, "Pages")
     prompts: Prompts = section(Prompts, "Prompts")

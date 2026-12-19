@@ -25,6 +25,7 @@ interface Session {
   anchor: number | null;     // where a Shift+click or Shift+arrow range starts (card index)
   current: number | null;    // the outlined card (id): arrows move it, the side panel shows it
   detail: DetailTarget;
+  full: boolean;             // the side panel's picture over the whole screen (its buttons and keys still work)
   stack: Pin | null;         // the stack pinned over the gallery (lib/stack.ts): its cards are the gallery's for now; Esc unpins
   stackZoom: number | null;  // the pinned stack's card width, once changed (else the gallery's, scaled up)
   gen: GenSource | null;
@@ -47,7 +48,7 @@ interface Session {
 }
 
 export const useSession = create<Session>()(set => ({
-  picked: new Set(), stale: new Set(), anchor: null, current: null, detail: null, stack: null, stackZoom: null,
+  picked: new Set(), stale: new Set(), anchor: null, current: null, detail: null, full: false, stack: null, stackZoom: null,
   gen: null, enhance: null, inspect: null, compare: null, edit: null, settings: false, settingsPage: null, filters: false, selecting: false, clean: false, alias: null, log: false,
   preview: { active: false }, previewJob: null,
   set: p => set(p),

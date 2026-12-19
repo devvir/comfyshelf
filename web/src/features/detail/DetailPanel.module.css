@@ -25,3 +25,6 @@
 }
 
 /* a job with no frame yet (waiting in line): its image's place, as on its card */
+
+/* full screen: the picture over everything, with its own buttons; the details stay where they were, under it */
+.panel[data-full] .img { position: fixed; inset: 0; z-index: 400; background: #000; }
