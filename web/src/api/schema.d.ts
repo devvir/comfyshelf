@@ -247,6 +247,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apply/{iid}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings
+         * @description The settings on the template's box, to change before it is queued for this file.
+         */
+        get: operations["settings_api_apply__iid__settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artifacts/{aid}/file": {
         parameters: {
             query?: never;
@@ -3325,6 +3345,44 @@ export interface components {
             image_ids: number[];
             /** Path */
             path: string;
+            /**
+             * Values
+             * @default {}
+             */
+            values?: {
+                [key: string]: unknown;
+            };
+        };
+        /** ApplySetting */
+        ApplySetting: {
+            /** Kind */
+            kind: string;
+            /** Max */
+            max?: number | null;
+            /** Min */
+            min?: number | null;
+            /**
+             * Multiline
+             * @default false
+             */
+            multiline?: boolean;
+            /** Name */
+            name: string;
+            /** Options */
+            options?: unknown[] | null;
+            /** Step */
+            step?: number | null;
+            /** Value */
+            value?: unknown;
+        };
+        /** ApplySettings */
+        ApplySettings: {
+            /** Menu */
+            menu: string;
+            /** Settings */
+            settings: components["schemas"]["ApplySetting"][];
+            /** Title */
+            title: string;
         };
         /** Artifact */
         Artifact: {
@@ -7593,6 +7651,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settings_api_apply__iid__settings_get: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplySettings"];
                 };
             };
             /** @description Validation Error */

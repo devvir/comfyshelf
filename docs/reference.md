@@ -564,6 +564,33 @@ with a workflow that loads the image and keeps the image's model, LoRAs, prompt 
 With Tools > Enhance > **Original as artifact** on (the default), the original leaves the gallery once the enhanced
 image arrives. It is kept as an artifact of the enhanced image: see [Artifacts](#artifacts).
 
+### Enhancing a video
+
+A video's **Enhance** menu lists the templates that work on a video. The picture enhancements above are not there,
+since they do not work on a video.
+
+| Entry | What it does |
+|---|---|
+| Extend | Five more seconds after the end of the video, from a prompt |
+| Smoother motion | Twice the frames, at twice the frame rate |
+| Slower | Slow motion without stutter, up to four times slower |
+| Upscale 2× | The video twice as large, nothing drawn again |
+
+Each entry opens a window with the settings on the template's box. Change any of them, then **Queue**. The result is
+a new video, and the video it came from stays as it is. **Open in canvas** shows the whole template with the video
+in it. Ctrl+click in the menu queues at once with the template's settings; Shift+click queues at the top. With
+several videos selected, the same settings go to each one.
+
+The seed is new each time the window opens, so queueing again is a new try. Type a seed to make a part again exactly.
+
+**Extend** starts its prompt from the latest prompt the video was made with. Extend a video, look at the new part,
+and extend the result again: a long shot grows part by part, and a part that goes wrong is made again before the
+next one. Each part starts from the last frame of the part before, so faces and colours can drift over many parts.
+Extend before smoothing or slowing a video, because the new part is made at 16 frames a second.
+
+A template you make can be in these menus too. See "Templates that work on a picture or video" in
+[development](development.md).
+
 ### Automatic enhancement
 
 Tools > **Auto enhance** enhances the best new images without being asked. Each new image is judged once it has

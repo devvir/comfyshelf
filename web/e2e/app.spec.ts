@@ -2136,7 +2136,7 @@ test('the gallery shows one kind of file at a time: images unless another is pic
   await expect(cards(page).first()).toBeVisible();
 });
 
-test("a video's Enhance menu: the templates that work on a video, one opening on the canvas with the video in it", async ({ browser }) => {
+test("a video's Enhance menu: the templates that work on a video, each with a window for its settings", async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // the page's requests, seen by the test
   const page = await ctx.newPage();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
@@ -2144,21 +2144,39 @@ test("a video's Enhance menu: the templates that work on a video, one opening on
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
     await r.fulfill({ response: res, json: body });
   });
-  let asked = '';
+  let asked = '', sent: Record<string, unknown> | null = null;
   await page.route(/\/api\/apply\/\d+\?/, async r => {  // the server's answer for a real video: the template, the video in its loader
     asked = new URL(r.request().url()).searchParams.get('path') ?? '';
-    const res = await r.fetch({ url: `/api/canvas/template?path=${encodeURIComponent(asked)}` });
-    await r.fulfill({ response: res });
+    await r.fulfill({ response: await r.fetch({ url: `/api/canvas/template?path=${encodeURIComponent(asked)}` }) });
+  });
+  await page.route(/\/api\/apply$/, async r => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    sent = r.request().postDataJSON();
+    await r.fulfill({ json: { sent: 1, skipped: 0 } });
   });
   await page.goto('/#tab=gallery');
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
-  await cards(page).first().click({ button: 'right' });
-  await menu(page).getByText('Enhance', { exact: true }).hover();
-  for (const name of ['Smoother motion...', 'Slower...', 'Upscale 2×...']) await expect(menu(page).getByText(name, { exact: true })).toBeVisible();
+  const enhance = async () => {
+    await cards(page).first().click({ button: 'right' });
+    await menu(page).getByText('Enhance', { exact: true }).hover();
+  };
+  await enhance();
+  for (const name of ['Extend...', 'Smoother motion...', 'Slower...', 'Upscale 2×...']) await expect(menu(page).getByText(name, { exact: true })).toBeVisible();
   await expect(menu(page).getByText('Face...', { exact: true })).toHaveCount(0);  // a picture's steps: not for a video
+  // Extend: the settings on the template's box, the prompt first; a change goes with the job
+  await menu(page).getByText('Extend...', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /Extend a video/ });
+  await expect(dialog.getByLabel('Prompt')).toBeVisible();
+  await expect(dialog.getByLabel('seed')).toBeVisible();
+  await dialog.getByLabel('Prompt').fill('She waves at the camera.');
+  await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toMatchObject({ path: 'local:shelf/Video/wan22_extend_video.json', values: { Prompt: 'She waves at the camera.' } });
+  // Open in canvas: the whole template, the video in it
+  await enhance();
   await menu(page).getByText('Slower...', { exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Open in canvas' }).click();
   expect(asked).toBe('local:shelf/Video/slower_video.json');
-  await expect(page.locator('.react-flow__node').filter({ hasText: 'Slower video' })).toBeVisible();
   await expect(page.locator('.react-flow__node').filter({ hasText: 'Slower video' }).getByText('How much slower')).toBeVisible();
   await ctx.close();
 });

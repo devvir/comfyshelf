@@ -1,15 +1,20 @@
 """A template applied to a picture or video of the library (the Enhance menu): the template on the canvas with the
-file in its loader, or queued as it is for each file chosen. Which templates apply, and to what: their extra.shelf
-(applies_to, menu: app/templates.py)."""
+file in its loader, or queued for each file chosen, with the settings on its box as they are or changed (the Enhance
+menu's window). Which templates apply, and to what: their extra.shelf (applies_to, menu: app/templates.py).
+
+A setting named Prompt starts as the file's latest prompt, when it has one: Extend a video continues from the part
+before."""
 from __future__ import annotations
 
 import json
+import random
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from .. import canvas, comfy, context, db, engine_files, inpaint, jobqueue, may, templates, users
+from .. import canvas, comfy, comfymeta, context, db, engine_files, inpaint, jobqueue, may, templates, users
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -63,6 +68,91 @@ def applicable():
             for g in templates.index() for t in g["templates"] if t.get("applies_to") in LOADERS]
 
 
+def _box(wf: dict) -> tuple[dict, dict] | None:
+    """The subgraph's box at the top level, and its definition (a packed template: tools/subgraphs.py)."""
+    subs = {s["id"]: s for s in (wf.get("definitions") or {}).get("subgraphs") or []}
+    box = next((n for n in wf["nodes"] if n["type"] in subs), None)
+    return (box, subs[box["type"]]) if box else None
+
+
+def _settings(wf: dict, defs) -> list[dict]:
+    """The settings on the box: each one's name, kind and value, with what its widget inside allows."""
+    found = _box(wf)
+    if not found:
+        return []
+    box, sub = found
+    out, shown = [], [i for i in box["inputs"] if i.get("widget")]
+    for i, value in zip(shown, box.get("widgets_values") or []):
+        k = next(n for n, io in enumerate(sub["inputs"]) if io["name"] == i["name"])
+        link = next((l for l in sub["links"] if l["origin_id"] == -10 and l["origin_slot"] == k), None)
+        node = link and next((n for n in sub["nodes"] if n["id"] == link["target_id"]), None)
+        spec = dict(canvas.input_specs(defs(node["type"]) or {})).get(node["inputs"][link["target_slot"]]["name"]) if node else None
+        o = canvas._spec_options(spec) if spec else {}
+        kind = canvas._spec_type(spec) if spec else i["type"]
+        options = (spec[0] if isinstance(spec[0], list) else o.get("options") or []) if kind == "COMBO" else None
+        out.append({"name": i["name"], "kind": kind, "value": value, "options": options, "multiline": bool(o.get("multiline")),
+                    "min": o.get("min"), "max": o.get("max"), "step": o.get("step")})
+    return out
+
+
+def _set(wf: dict, values: dict, defs) -> None:
+    """The box's settings changed to these (by name). A setting not given whose widget inside is randomized after
+    each run (a seed) gets a new random value, as each run on the canvas would: a job queued again is a new try."""
+    found = _box(wf)
+    if not found:
+        return
+    box, sub = found
+    for j, i in enumerate([i for i in box["inputs"] if i.get("widget")]):
+        if i["name"] in values:
+            box["widgets_values"][j] = values[i["name"]]
+        elif _randomized(sub, i["name"], defs):
+            box["widgets_values"][j] = random.randint(0, SEEDS)
+
+
+SEEDS = 2**50  # the seeds a new try picks from (as ComfyUI's page randomizes, within what every engine accepts)
+
+
+def _randomized(sub: dict, name: str, defs) -> bool:
+    """Whether the widget a box's setting sets inside is randomized after each run."""
+    k = next((n for n, io in enumerate(sub["inputs"]) if io["name"] == name), None)
+    link = next((l for l in sub["links"] if l["origin_id"] == -10 and l["origin_slot"] == k), None)
+    node = link and next((n for n in sub["nodes"] if n["id"] == link["target_id"]), None)
+    if not node:
+        return False
+    widget = node["inputs"][link["target_slot"]]["name"]
+    layout = canvas.widgets(defs(node["type"]) or {}, node.get("widgets_values"))
+    return any(w["name"] == "control_after_generate" and w.get("control_of") == widget and v == "randomize"
+               for w, v in zip(layout, node.get("widgets_values") or []))
+
+
+def _latest_prompt(c, iid: int) -> str | None:
+    r = c.execute(f"SELECT positive, graph_json FROM images WHERE id = ? AND profile = {users.profile_id()}", (iid,)).fetchone()
+    if not r or not r["graph_json"]:
+        return r["positive"] if r else None
+    try:
+        m = comfymeta.parse_graph(json.loads(r["graph_json"]))
+    except Exception:  # noqa: BLE001 - a workflow it cannot read: no prompt to start from
+        return r["positive"]
+    return m["prompts"][-1]["positive"] if m.get("prompts") else m.get("positive")
+
+
+@router.get("/api/apply/{iid}/settings", response_model=S.ApplySettings)
+def settings(iid: int, path: str):
+    """The settings on the template's box, to change before it is queued for this file."""
+    wf, _kind = _template(path)
+    meta = (wf.get("extra") or {}).get("shelf") or {}
+    defs = _defs().get
+    out = _settings(wf, defs)
+    found = _box(wf)
+    for s in out:  # a seed: a new try's, shown (and kept if queued as it is)
+        if found and _randomized(found[1], s["name"], defs):
+            s["value"] = random.randint(0, SEEDS)
+    prompt = next((s for s in out if s["name"] == "Prompt"), None)
+    if prompt:
+        prompt["value"] = _latest_prompt(db.connect(), iid) or prompt["value"]
+    return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out}
+
+
 @router.get("/api/apply/{iid}", response_model=S.Json)
 def on_canvas(iid: int, path: str):
     """The template, for the canvas, with this picture or video in its loader."""
@@ -77,6 +167,7 @@ class ApplyIn(BaseModel):
     path: str
     image_ids: list[int]
     front: bool = False
+    values: dict[str, Any] = {}  # settings on the box changed, by name
 
 
 @router.post("/api/apply", response_model=S.Applied)
@@ -88,6 +179,7 @@ def queue(body: ApplyIn):
         wf, kind = _template(body.path)
         try:
             wf = _with_file(c, wf, kind, iid)
+            _set(wf, body.values, defs.get)
             job = graph_mod.used(canvas.to_api(wf, defs.get), defs.get, None)
         except HTTPException as e:
             if e.status_code == 503:

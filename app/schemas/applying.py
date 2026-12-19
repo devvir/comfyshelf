@@ -1,6 +1,8 @@
 """A template applied to pictures or videos of the library (routes/applying.py)."""
 from __future__ import annotations
 
+from typing import Any
+
 from ._base import Out
 
 
@@ -8,6 +10,23 @@ class Applicable(Out):
     path: str
     menu: str        # its name in the Enhance menu
     applies_to: str  # images or videos
+
+
+class ApplySetting(Out):
+    name: str
+    kind: str                        # INT, FLOAT, STRING, BOOLEAN or COMBO
+    value: Any = None
+    options: list[Any] | None = None  # a COMBO's choices
+    multiline: bool = False
+    min: float | None = None
+    max: float | None = None
+    step: float | None = None
+
+
+class ApplySettings(Out):
+    title: str
+    menu: str
+    settings: list[ApplySetting]
 
 
 class Applied(Out):

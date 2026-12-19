@@ -165,6 +165,12 @@
      "path": {
       "title": "Path",
       "type": "string"
+     },
+     "values": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Values",
+      "type": "object"
      }
     },
     "required": [
@@ -172,6 +178,105 @@
      "image_ids"
     ],
     "title": "ApplyIn",
+    "type": "object"
+   },
+   "ApplySetting": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "max": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max"
+     },
+     "min": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min"
+     },
+     "multiline": {
+      "default": false,
+      "title": "Multiline",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "options": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Options"
+     },
+     "step": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Step"
+     },
+     "value": {
+      "title": "Value"
+     }
+    },
+    "required": [
+     "name",
+     "kind"
+    ],
+    "title": "ApplySetting",
+    "type": "object"
+   },
+   "ApplySettings": {
+    "additionalProperties": false,
+    "properties": {
+     "menu": {
+      "title": "Menu",
+      "type": "string"
+     },
+     "settings": {
+      "items": {
+       "$ref": "#/components/schemas/ApplySetting"
+      },
+      "title": "Settings",
+      "type": "array"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "menu",
+     "settings"
+    ],
+    "title": "ApplySettings",
     "type": "object"
    },
    "Artifact": {
@@ -12878,6 +12983,55 @@
      }
     },
     "summary": "On Canvas"
+   }
+  },
+  "/api/apply/{iid}/settings": {
+   "get": {
+    "description": "The settings on the template's box, to change before it is queued for this file.",
+    "operationId": "settings_api_apply__iid__settings_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "title": "Path",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApplySettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Settings"
    }
   },
   "/api/artifacts/{aid}/file": {

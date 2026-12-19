@@ -10,7 +10,7 @@ import { lookOnly, refresh } from '../../api/queries';
 import type { Card } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { isVideo, num, shortHash, stars } from '../../lib/format';
-import { applicable, applyEntries } from '../enhance/applying';
+import { applicable, applyEntries } from '../apply/applying';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
 import { session } from '../../store/session';

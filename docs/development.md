@@ -228,3 +228,11 @@ uses its own temporary folders, and each test can run alone. The browser tests p
 each test (`web/e2e/fixtures.ts`): import `test` and `expect` from there. `ruff check .` lints the Python code;
 `PW_BUNDLE=1 npx playwright test` runs the browser tests on the built page. The stand-in ComfyUI (`tests/fake_comfy.py`) serves node definitions from
 `tests/fixtures/object_info.json`; after adding a recipe or a node the app builds, `python -m tests.make_object_info`.
+
+## Templates that work on a picture or video
+
+A template whose `extra.shelf` has `"applies_to": "videos"` (or `"images"`) and a `"menu"` name appears in the
+Enhance menu of every file of that kind. The template needs a `LoadVideo` (or `LoadImage`) node at its top level:
+the file goes there. The window shows the settings on the template's subgraph box. A setting named `Prompt` starts
+as the file's latest prompt. A setting whose widget inside randomizes after each run, such as a seed, starts with a
+new random value. The routes are in `app/routes/applying.py`.
