@@ -20,11 +20,13 @@ FILES = {"a/one.png": b"1" * 3000, "two.png": b"2" * 5000}
 class Fake:
     """The other install's files, as Remote.file gives them: going on from what dest has."""
 
-    def __init__(self, files, broken=()):
-        self.files, self.broken, self.asked = files, set(broken), []
+    def __init__(self, files, broken=(), down=()):
+        self.files, self.broken, self.down, self.asked = files, set(broken), set(down), []
 
     def file(self, kind, path, dest, progress):
         self.asked.append(path)
+        if path in self.down:
+            raise Unreachable("The other ComfyShelf did not answer.")
         data = self.files[path]
         if path in self.broken:
             data = b"x" * len(data)
@@ -56,10 +58,20 @@ def test_a_fetch_started_again_keeps_whole_files_and_goes_on_from_a_part(tmp_pat
     assert f.asked == ["two.png"] and (tmp_path / "images/two.png").read_bytes() == FILES["two.png"] and p["done_bytes"] == 8000
 
 
-def test_a_damaged_file_is_not_kept(tmp_path):
-    with pytest.raises(Unreachable, match="two.png came over damaged"):
-        fetch.run(Fake(FILES, broken=["two.png"]), todo(), lambda k: tmp_path / k, threading.Event(), lambda p: None)
+def test_a_file_that_changed_there_since_the_check_is_left_out_and_counted(tmp_path):
+    """Not what the check listed, even fetched again from the start: it changed on the other install. The rest come."""
+    f = Fake(FILES, broken=["two.png"])
+    p = fetch.run(f, todo(), lambda k: tmp_path / k, threading.Event(), lambda p: None)
     assert not (tmp_path / "images/two.png").exists() and not (tmp_path / "images/two.png.part").exists()
+    assert (tmp_path / "images/a/one.png").exists() and p["changed"] == 1 and f.asked.count("two.png") == 2
+    assert p["done_files"] == p["files"] and p["done_bytes"] == p["bytes"]
+
+
+def test_a_stale_part_from_an_earlier_fetch_is_fetched_again_from_the_start(tmp_path):
+    (tmp_path / "images").mkdir(parents=True)
+    (tmp_path / "images/two.png.part").write_bytes(b"old!" * 500)
+    p = fetch.run(Fake(FILES), todo(), lambda k: tmp_path / k, threading.Event(), lambda p: None)
+    assert (tmp_path / "images/two.png").read_bytes() == FILES["two.png"] and p["changed"] == 0
 
 
 def test_stop_ends_the_fetch_and_keeps_what_came(tmp_path):
@@ -140,5 +152,5 @@ def test_several_files_come_at_once(tmp_path):
 
 def test_a_failure_while_others_come_stops_the_fetch_and_says_why(tmp_path):
     files = {f"{i}.png": bytes([i]) * 100 for i in range(6)}
-    with pytest.raises(Unreachable, match="3.png came over damaged"):
-        fetch.run(Fake(files, broken=["3.png"]), {"images": [entry(k, v) for k, v in files.items()]}, lambda k: tmp_path / k, threading.Event(), lambda p: None, parallel=3)
+    with pytest.raises(Unreachable, match="did not answer"):
+        fetch.run(Fake(files, down=["3.png"]), {"images": [entry(k, v) for k, v in files.items()]}, lambda k: tmp_path / k, threading.Event(), lambda p: None, parallel=3)

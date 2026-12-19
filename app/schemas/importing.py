@@ -29,6 +29,7 @@ class ShelfImportProgress(Out):
     done_files: int
     done_bytes: int
     file: str | None = None  # the one coming over now
+    changed: int = 0  # files that changed on the other install after the check: left out (Check again brings them)
 
 
 class ShelfImportState(Out):

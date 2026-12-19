@@ -10707,6 +10707,11 @@
       "title": "Bytes",
       "type": "integer"
      },
+     "changed": {
+      "default": 0,
+      "title": "Changed",
+      "type": "integer"
+     },
      "done_bytes": {
       "title": "Done Bytes",
       "type": "integer"

@@ -27,6 +27,8 @@ const HINTS: Record<string, string> = {
 };
 const RUNNING = ['checking', 'fetching', 'applying'];
 
+const changedSaid = (n: number) => `${count(n)} ${n === 1 ? 'file' : 'files'} changed on the other ComfyShelf after the check and ${n === 1 ? 'was' : 'were'} not imported. Check again to bring ${n === 1 ? 'it' : 'them'}.`;
+
 /** What a kind would bring, in short. */
 function brings(kind: string, k: NonNullable<State['kinds']>[string]) {
   if (!k.n) return 'None';
@@ -111,7 +113,8 @@ export function ShelfImport() {
     </Group>}
     {stage === 'applying' && <Group gap="sm" mt="md"><ProgressBar w={240} value={100} animated /><Hint>Adding {(STEPS[s?.step ?? ''] ?? s?.step ?? '').toLowerCase()}</Hint></Group>}
     {stage === 'done' && s?.applied && <>
-      <Notice tone="info" title="ComfyShelf imported">{Object.entries(s.applied).filter(([, n]) => n > 0).map(([k, n]) => `${STEPS[k] ?? k}: ${count(n)}`).join(' · ') || 'Everything was here already.'}</Notice>
+      <Notice tone="info" title="ComfyShelf imported">{Object.entries(s.applied).filter(([, n]) => n > 0).map(([k, n]) => `${STEPS[k] ?? k}: ${count(n)}`).join(' · ') || 'Everything was here already.'}
+        {!!s.progress?.changed && <><br />{changedSaid(s.progress.changed)}</>}</Notice>
       <Button disabled={!!sending} onClick={forget}>Done</Button>
     </>}
   </>;

@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .paths import under
-from .remote import Remote, Unreachable
+from .remote import Remote
 
 PROGRESS_EVERY_S = 1.0  # the page is told how far the fetch is at most this often
 # the kinds ticked on the page, and the file lists each one fetches
@@ -90,7 +90,7 @@ def run(remote: Remote, todo: dict[str, list[dict]], staging, stop: threading.Ev
     """Downloads every file not staged whole yet, parallel at a time (many small files are not one wait each).
     report(progress) is called at most every PROGRESS_EVERY_S."""
     p = {"files": sum(len(fs) for fs in todo.values()), "bytes": sum(f["size"] for fs in todo.values() for f in fs),
-         "done_files": 0, "done_bytes": 0, "file": None}
+         "done_files": 0, "done_bytes": 0, "file": None, "changed": 0}
     lock, last = threading.Lock(), [0.0]
 
     def tell(force: bool = False) -> None:
@@ -122,12 +122,19 @@ def run(remote: Remote, todo: dict[str, list[dict]], staging, stop: threading.Ev
         with lock:
             p["file"] = f["path"]
             p["done_bytes"] += part.stat().st_size if part.exists() else 0
-        remote.file(name, f["path"], part, add)
-        if not _whole(part, f):
+        for _ in range(2):  # a second time from the start: a .part kept from an earlier fetch may be stale
+            remote.file(name, f["path"], part, add)
+            if _whole(part, f):
+                break
             with lock:
-                p["done_bytes"] -= part.stat().st_size
+                p["done_bytes"] -= part.stat().st_size if part.exists() else 0
             part.unlink(missing_ok=True)
-            raise Unreachable(f"The file {f['path']} came over damaged. Start the import again to fetch it once more.")
+        else:  # still not the file the check listed: it changed there since. Left out, and said when the import ends
+            with lock:
+                p["changed"] = p.get("changed", 0) + 1
+                p["done_bytes"] += f["size"]
+                p["done_files"] += 1
+            return
         part.replace(dest)
         with lock:
             p["done_files"] += 1

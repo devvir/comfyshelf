@@ -6536,6 +6536,11 @@ export interface components {
         ShelfImportProgress: {
             /** Bytes */
             bytes: number;
+            /**
+             * Changed
+             * @default 0
+             */
+            changed?: number;
             /** Done Bytes */
             done_bytes: number;
             /** Done Files */
