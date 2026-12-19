@@ -20146,6 +20146,25 @@
     "summary": "Clear"
    }
   },
+  "/api/queue/finished/clear": {
+   "post": {
+    "description": "The Finished list emptied: root's, for every space; a user's, for their space. The jobs themselves stay.",
+    "operationId": "clear_finished_api_queue_finished_clear_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Clear Finished"
+   }
+  },
   "/api/queue/images": {
    "post": {
     "description": "These jobs' images, as the gallery's cards (a waiting job's is read from the job: waiting.py), so what is done\nto an image (its attributes, its stars) is done to a job's the same way.",

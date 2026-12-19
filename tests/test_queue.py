@@ -1398,3 +1398,21 @@ def test_a_job_s_file_takes_its_own_queued_row_whatever_its_signature(env):
     placeholders.sync(c)
     row = c.execute("SELECT id FROM images WHERE sha256 = ?", (placeholders.sha_of(pid),)).fetchone()
     assert placeholders.arrived(c, "a-signature-it-was-not-sent-with", 0, {"sha256": "sha-7", "missing": 0, "path": "/x/a.png", "job": pid}) == row["id"]
+
+
+def test_the_finished_list_is_cleared_and_the_jobs_stay(env):
+    """Clear empties the Finished list from now on; the jobs keep what they were (their images name them)."""
+    from app import queue
+    c, fc, client = env
+    jobqueue.set_paused(c, True, client)
+    old, mine = jobqueue.add(c, graph(1)), jobqueue.add(c, graph(2))
+    c.execute("UPDATE queue SET state = 'done', started_at = 1, finished_at = ? WHERE id = ?", (time.time() - 10, old))
+    c.commit()
+    assert [f["id"] for f in queue.finished(c)] == [old]
+    queue.clear_finished(c)
+    assert queue.finished(c) == [] and c.execute("SELECT 1 FROM queue WHERE id = ?", (old,)).fetchone()
+    c.execute("UPDATE queue SET state = 'done', started_at = 1, finished_at = ? WHERE id = ?", (time.time() + 1, mine))
+    c.commit()
+    assert [f["id"] for f in queue.finished(c)] == [mine]  # what ends after is listed
+    queue.clear_finished(c, mine=5)  # a user's own space: the whole list is not theirs to clear
+    assert [f["id"] for f in queue.finished(c)] == [mine]

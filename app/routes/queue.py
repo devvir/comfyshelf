@@ -93,6 +93,14 @@ def clear():
     return {"cleared": jobqueue.cancel(c, context.comfy_client, mine, wait=False)["cancelled"] if mine else 0}
 
 
+@router.post("/api/queue/finished/clear", response_model=S.Ok, dependencies=[may.member])
+def clear_finished():
+    """The Finished list emptied: root's, for every space; a user's, for their space. The jobs themselves stay."""
+    w = users.current()
+    queue.clear_finished(db.connect(), None if w is None or w.root else w.profile["id"])
+    return {"ok": True}
+
+
 @router.post("/api/queue/cancel", response_model=S.Cancelled)
 def cancel(body: IdsIn):
     return _run(lambda: jobqueue.cancel(db.connect(), context.comfy_client, _own(body.ids), wait=False))

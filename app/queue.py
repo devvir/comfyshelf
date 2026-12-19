@@ -51,10 +51,25 @@ def _what(c, pid: str, graph: dict | None = None) -> dict:
 
 
 # ---------------------------------------------------------------- durations and estimates
+def _cleared_key(mine: int | None) -> str:
+    return "queue.finished_cleared" if mine is None else f"queue.finished_cleared.{int(mine)}"
+
+
+def clear_finished(c, mine: int | None = None) -> None:
+    """The Finished list starts again empty (root's for every space, a user's for theirs). The jobs stay what they
+    were: their images keep their job, and its workflow."""
+    db.set_setting(c, _cleared_key(mine), time.time())
+    c.commit()
+
+
 def finished(c, limit: int = 100, mine: int | None = None) -> list[dict]:
-    """The latest finished jobs (newest first), with how long each took; mine: one space's only."""
+    """The latest finished jobs (newest first), with how long each took; mine: one space's only. Those that ended
+    before the list was last cleared are not in it."""
     out = []
+    since = max(float(db.get_setting(c, _cleared_key(None)) or 0), float(db.get_setting(c, _cleared_key(mine)) or 0) if mine is not None else 0)
     for r in jobqueue.listed(c, ENDED, mine, limit):
+        if (r["finished_at"] or 0) <= since:
+            break  # newest first: the rest ended before too
         s = _what(c, r["id"])
         secs = r["finished_at"] - r["started_at"] if r["started_at"] and r["finished_at"] and r["state"] == JOB.DONE else None
         out.append({"id": r["id"], "status": "done" if r["state"] == JOB.DONE else "error", "error": r["error"], "seconds": secs,

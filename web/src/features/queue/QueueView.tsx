@@ -31,6 +31,17 @@ const GROUPS = [['', 'none'], ['prompt', 'prompt'], ['hash', 'hash'], ['model', 
 const promptOf = (j: QueueJob) => j.prompt_alias || j.positive || '';
 const lorasOf = (j: QueueJob) => (j.loras || []).map(l => l.name + (l.strength != null && l.strength !== 1 ? ` ${l.strength}` : '')).join(', ');
 const settingsOf = (j: QueueJob) => [j.steps != null && `${j.steps} steps`, j.cfg != null && `cfg ${j.cfg}`, j.sampler, j.scheduler].filter(Boolean).join(' · ');
+/** Empties the Finished list from now on; the jobs themselves stay (their images still name them). */
+function ClearFinished() {
+  const [busy, setBusy] = useState(false);
+  const clear = async () => {
+    setBusy(true);
+    try { await ok(client.POST('/api/queue/finished/clear')); await refresh.queue(); } catch (e) { toastError(e); }
+    setBusy(false);
+  };
+  return <Button size="compact-xs" loading={busy} onClick={clear}>Clear</Button>;
+}
+
 const nameOf = (d: QueueData, id: string) => [...d.running, ...d.pending, ...d.finished].find(x => x?.id === id)?.prompt_alias || id.slice(0, 8);
 
 function Cells({ j, tags }: { j: QueueJob; tags?: React.ReactNode }) {
@@ -301,7 +312,7 @@ export function QueueView() {
         {d.shown < d.total && d.pending.length > 0 && <p className="muted">{d.total - d.shown} hidden by the filter</p>}
 
         {d.finished.length > 0 && <>
-          <SectionTitle apart>Finished</SectionTitle>
+          <SectionTitle apart extra={<ClearFinished />}>Finished</SectionTitle>
           <Table className={`${s.list} ${s.done}`}>
             <thead><tr><th /><th>Prompt</th><th>Hash</th><th>Model</th><th>LoRAs</th><th>Size</th><th>Steps</th><th>CFG</th><th>Sampler</th><th>Scheduler</th><th>Seed</th><th>Took</th><th>At</th><th /></tr></thead>
             <tbody>{d.finished.slice(0, 40).map(j => <Fragment key={j.id}>
