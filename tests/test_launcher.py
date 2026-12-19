@@ -902,3 +902,35 @@ def test_importing_needs_comfyshelf_running_here(project):
 def test_a_comfyshelf_folder_is_asked_for_by_its_page_address(project, tmp_path):
     out, log = importing(project, str(a_comfyshelf(tmp_path)))
     assert out.returncode != 0 and "with its page address" in out.stdout + out.stderr and "python -m app" not in log
+
+
+def test_a_move_cut_short_is_finished_by_running_it_again(project, tmp_path):
+    """A full disk or a drive pulled out stopped the move half way: part of output/ is there, the rest here. The same
+    command again moves the rest, into the folders already there."""
+    p = project[0]
+    for f in ("output/images/a.png", "output/images/b.png", "input/face.png", ".shelf/app/comfyshelf.sqlite"):
+        (p / f).parent.mkdir(parents=True, exist_ok=True)
+        (p / f).write_bytes(f.encode())
+    to = tmp_path / "data"
+    (to / "output" / "images").mkdir(parents=True)
+    (to / "output" / "images" / "a.png").write_bytes(b"output/images/a.png")  # moved before it stopped
+    (to / "output" / "images" / "b.png").write_bytes(b"half")                  # cut off half way
+    (to / ".comfyshelf-moving").write_text(str(p.resolve()) + "\n")
+    out = shelf_cmd(project, "data", str(to))
+    assert out.returncode == 0, out.stdout + out.stderr
+    for f in ("output/images/a.png", "output/images/b.png", "input/face.png", ".shelf/app/comfyshelf.sqlite"):
+        assert (to / f).read_bytes() == f.encode() and not (p / f).exists(), f
+    assert not (to / ".comfyshelf-moving").exists() and (to / ".comfyshelf-data").exists()
+
+
+def test_a_move_to_a_disk_without_room_moves_nothing(project, tmp_path):
+    p, sys, path = project
+    (p / "output" / "a.png").parent.mkdir(parents=True, exist_ok=True)
+    (p / "output" / "a.png").write_bytes(b"x" * 4096)
+    bin_ = Path(path.split(":")[0])
+    (bin_ / "df").write_text('#!/bin/sh\nfor a; do last=$a; done\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\n'
+                             'case $last in *small*) echo "/dev/small 10 9 1 90% /small" ;; *) echo "/dev/main 999999 1 999998 1% /" ;; esac\n')
+    (bin_ / "df").chmod(0o755)
+    out = shelf_cmd(project, "data", str(tmp_path / "small"))
+    assert out.returncode != 0 and "Nothing was moved" in out.stdout + out.stderr
+    assert (p / "output" / "a.png").exists() and not (tmp_path / "small" / "output" / "a.png").exists()

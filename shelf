@@ -74,6 +74,7 @@ MODEL_FOLDERS="checkpoints loras vae embeddings text_encoders diffusion_models c
 FOLDERS="models custom_nodes .shelf/engine .shelf/app/models"
 DATA="output input user user/templates .shelf/app"
 MARK=.comfyshelf-data   # in a data folder elsewhere: there is no data without it (a locked or missing folder)
+MOVING=.comfyshelf-moving  # in the folder data is being moved to, until the move ends: the folder it comes from
 
 data() { d=$(port DATA_FOLDER 2>/dev/null || true); echo "${d:-.}"; }   # where DATA is: here (.) or DATA_FOLDER
 
@@ -180,21 +181,45 @@ data_target() {  # FOLDER: where the data is to go (to), checked; cur: where it 
   [ "$to" != "$here" ] || to=.
   [ "$to" = "$cur" ] && return 0
   case $to/ in "$here"/*) die "Choose a folder outside ComfyShelf's own folder, or . to keep your data here." ;; esac
+  if [ -f "$to/$MOVING" ] && [ "$(cat "$to/$MOVING")" = "$(abspath "$cur")" ]; then return 0; fi  # a move cut short: finished now
   if [ "$to" != . ] && [ -f "$to/$MARK" ]; then   # a data folder from before (a new install pointed at it)
     for f in $DATA; do ! has_files "$cur/$f" || die "Both $(where "$cur") and $to hold ComfyShelf's data. Move or delete one of them first."; done
   elif [ "$to" != . ] && has_files "$to"; then die "$to has files already. Choose an empty folder."; fi
 }
 
+device() { df -P "$1" | awk 'NR == 2 { print $1 }'; }  # the disk a folder is on
+
+data_room() {  # moving to another disk copies the data: refused before anything moves when it would not fit
+  [ "$(device "$cur")" != "$(device "$to")" ] || return 0
+  need=0
+  for f in output input user .shelf/app; do
+    [ -d "$cur/$f" ] || continue
+    n=$(find "$cur/$f" -mindepth 1 -maxdepth 1 ! -path "$cur/.shelf/app/models" -exec du -sk {} + 2>/dev/null | awk '{ s += $1 } END { print s + 0 }')
+    need=$((need + n))
+  done
+  free=$(df -Pk "$to" | awk 'NR == 2 { print $4 }')
+  [ "$need" -lt "$free" ] || die "Your data needs $((need / 1048576 + 1)) GB and $to has $((free / 1048576)) GB free. Nothing was moved."
+}
+
 data_put() {  # the data moved from cur to to (data_target), or a data folder from before used as it is
   if [ "$to" != . ] && [ -f "$to/$MARK" ]; then setenv DATA_FOLDER "$to"; say "ComfyShelf now uses the data in $to."; return; fi
+  data_room
   say "Moving your data to $(where "$to")..."
+  abspath "$cur" > "$to/$MOVING"  # a move cut short (a full disk, a drive pulled out) is finished by running it again
   for f in output input user .shelf/app; do
     mkdir -p "$to/$f"
     [ -d "$cur/$f" ] || continue
-    # the checkers' weights are downloads, not yours: they stay with the install (.shelf/app/models)
-    find "$cur/$f" -mindepth 1 -maxdepth 1 ! -path "$cur/.shelf/app/models" -exec mv -f {} "$to/$f/" \; ||
+    # the checkers' weights are downloads, not yours: they stay with the install (.shelf/app/models). A folder that is
+    # there already, from a move cut short, gets the rest: its files are copied over it, then the source goes
+    find "$cur/$f" -mindepth 1 -maxdepth 1 ! -path "$cur/.shelf/app/models" -exec sh -c '
+      for e; do d="$0/$(basename "$e")"
+        if [ -d "$e" ] && [ -d "$d" ]; then
+          if command -v rsync >/dev/null 2>&1; then rsync -a "$e/" "$d/"; else cp -a "$e/." "$d/"; fi && rm -rf "$e" || exit 1
+        else mv -f "$e" "$0/" || exit 1; fi
+      done' "$to/$f" {} + ||
       die "Moving $cur/$f to $to/$f failed. Run ./shelf data $dest again to move the rest."
   done
+  rm -f "$to/$MOVING"
   mkdir -p "$to/.shelf/app/models"
   if [ "$to" = . ]; then sedi .env -e '/^DATA_FOLDER=/d'
   else
