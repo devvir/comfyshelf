@@ -6,6 +6,7 @@ import { queryClient } from '../../api/queries';
 import { ask, askText, choose, toast, toastError, working } from '../../ui';
 import { ui } from '../../store/ui';
 import { afterRun, empty, type NodeDef, type Workflow } from './doc';
+import { needs } from './Missing';
 import { readWorkflowFile } from './png';
 import { canvas, closeTab, commit, openInTab, switchTab, useCanvas } from './store';
 
@@ -202,6 +203,11 @@ export async function run(front = false, outputs?: string[]) {
   const pids: string[] = [];
   try {
     const { nodes, widgets } = await nodeDefs();
+    const lack = needs(canvas().wf, nodes as unknown as Record<string, NodeDef>, widgets);
+    if (lack.types.length || lack.files.length) {  // it cannot run yet: what it lacks is offered, with Download and Install
+      canvas().set({ needs: canvas().needs + 1 });
+      return;
+    }
     for (let i = 0; i < Math.max(1, canvas().count); i++) {
       const sent = canvas().wf;
       const started: { prompt_id: string; unused?: string[] } = await ok(client.POST('/api/canvas/run', { body: { workflow: sent as unknown as Record<string, unknown>, front, after: last, outputs } }));

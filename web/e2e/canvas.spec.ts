@@ -188,8 +188,10 @@ test('a missing model: one you have used instead, or one found and downloaded', 
   const wf = { last_node_id: 2, last_link_id: 0, links: [], groups: [], version: 0.4, nodes: [loader(1, 'gone.safetensors'), loader(2, 'other.safetensors')] };
   await (await chooser).setFiles({ name: 'models.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wf)) });
   await expect(page.getByText('models missing')).toBeVisible();
-  await page.getByRole('button', { name: 'Get...' }).click();
+  await page.getByRole('button', { name: 'Run' }).click();  // it cannot run yet: what it lacks is offered, nothing is queued
   const dialog = page.getByRole('dialog', { name: 'Missing models' });
+  await expect(dialog).toBeVisible();
+  await expect(page.getByText(/isn't in ComfyUI/)).toHaveCount(0);
   const gone = dialog.getByRole('row').filter({ hasText: 'gone.safetensors' });
   await expect(gone.getByRole('button', { name: 'Download' })).toBeVisible();  // the workflow's own link
   const middle = async (l: import('@playwright/test').Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2; };

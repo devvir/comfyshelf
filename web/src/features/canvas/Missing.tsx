@@ -3,7 +3,7 @@
 // sources, or a link you give; nothing is downloaded without a click).
 import { useEffect, useMemo, useState } from 'react';
 import { useCanvasNodes, useDownloads } from '../../api/queries';
-import { askText, Button, Code, Dialog, ComfySelect, Hint, ProgressBar, Table } from '../../ui';
+import { askText, Button, Code, Dialog, ComfySelect, Group, Hint, ProgressBar, Table } from '../../ui';
 import { download } from '../manager/actions';
 import { ModelSearch } from '../manager/ModelSearch';
 import { PacksFor } from '../manager/PacksFor';
@@ -21,7 +21,7 @@ const allNodes = (wf: Workflow): WfNode[] => [...wf.nodes, ...[...definitions(wf
 type Layouts = Record<string, { name: string; input: string | null }[]>;
 
 /** What a workflow needs that the engine lacks: node types, and model files (those it has are left out). */
-function needs(wf: Workflow, defs: Record<string, NodeDef>, layouts: Layouts) {
+export function needs(wf: Workflow, defs: Record<string, NodeDef>, layouts: Layouts) {
   const all = modelsOf(wf, defs, layouts);
   return { types: all.types, files: all.files.filter(f => !f.here) };
 }
@@ -81,8 +81,18 @@ function FileRow({ f, have }: { f: File; have: string[] }) {
 }
 
 function Files({ files, defs }: { files: File[]; defs: Record<string, NodeDef> }) {
+  const { data: dl } = useDownloads();
+  const going = (f: File) => dl?.some(d => (d.state === 'downloading' || d.state === 'queued') && f.value.split('/').pop() === d.filename);
+  const ready = files.filter(f => f.url && !going(f));  // the workflow says where to get these: all at once
+  const all = () => { for (const f of ready) void download(f.url!, f.folder || folderOf(f.node, f.input) || 'checkpoints', f.value.split('/').pop()!); };
   const have = (f: File) => { const spec = new Map(inputSpecs(defs[f.node])).get(f.input); return spec ? comboOptions(spec).map(String) : []; };
-  return <Table><tbody>{files.map(f => <FileRow key={f.value} f={f} have={have(f)} />)}</tbody></Table>;
+  return <>
+    <Group gap="sm" justify="space-between" mb="xs">
+      <Hint>The workflow runs once these files are in. Download them, or use files you have.</Hint>
+      {ready.length > 1 && <Button size="xs" tone="primary" onClick={all}>Download all ({ready.length})</Button>}
+    </Group>
+    <Table><tbody>{files.map(f => <FileRow key={f.value} f={f} have={have(f)} />)}</tbody></Table>
+  </>;
 }
 
 /** A line over the canvas when the workflow needs what the engine lacks, opening what to do about it. */
