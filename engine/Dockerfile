@@ -43,6 +43,8 @@ RUN release=$(grep -v '^\s*#' /opt/comfyui.txt | grep . | head -1); lock=/opt/lo
     else echo "ComfyUI $release is not the release these versions were worked out for: only PyTorch is held."; \
       grep -E '^(torch|torchvision|torchaudio)==' "$lock" >> /opt/engine.lock || true; fi
 ENV PIP_CONSTRAINT=/opt/engine.lock
+# a slow or dropping network: pip waits longer and tries again more before a build fails
+ENV PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=10
 # PyTorch comes from its own index for this hardware, beside PyPI (every pip install in this image)
 RUN [ "$TORCH" = preinstalled ] || pip config --global set global.extra-index-url "https://download.pytorch.org/whl/$TORCH"
 # downloads are kept between builds (cache mounts: outside the image), so a rebuild fetches only what's new
