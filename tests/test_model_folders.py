@@ -47,7 +47,7 @@ def test_explore_downloads_into_the_family_s_folder_its_base_model_names():
     f = {"name": "x.safetensors", "downloadUrl": "https://civitai.com/api/download/models/1", "type": "Model"}
     assert civitai._file(f, "LORA", "Pony")["folder"] == "loras/Pony"
     assert civitai._file(f, "Checkpoint", "SDXL 1.0")["folder"] == "checkpoints/SDXL"
-    assert civitai._file(f, "Checkpoint", "Wan Video 2.2 I2V-A14B")["folder"] == "checkpoints/Wan"  # a diffusion model alone: moved once it arrives
+    assert civitai._file(f, "Checkpoint", "Wan Video 2.2 I2V-A14B")["folder"] == "diffusion_models/Wan"  # Wan only comes as a diffusion model alone
     assert civitai._file(f, "Checkpoint", "Some new thing")["folder"] == "checkpoints"
     assert civitai._file({**f, "type": "VAE"}, "Checkpoint", "SDXL 1.0")["folder"] == "vae"
 

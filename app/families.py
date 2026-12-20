@@ -149,6 +149,9 @@ OTHER_LABELS = {"wan": "Wan", "other": "Other"}
 OTHER_CLIP = {"wan": "wan"}
 # the families with no picture recipes, told by a file's or folder's name too (smoothMixWan2214B, Wan2.1_14B_FusionX, wan/)
 OTHER_NAMES = {"wan": r"wan[-_ .]?2|wan[-_ ]?video|^wan$"}
+# families whose models come as a diffusion model alone, never a whole checkpoint: what a site calls a checkpoint of
+# them goes to diffusion_models (Explore's suggested folder; a download is also told by its contents: manager.diffusion_only)
+DIFFUSION_ONLY = {"wan"}
 
 
 def other_match(text: str) -> str | None:

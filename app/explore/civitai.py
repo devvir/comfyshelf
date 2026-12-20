@@ -123,11 +123,24 @@ def _family_folder(folder: str, base: str) -> str:
     return f"{folder}/{model_folders.folder_for(fam, base)}" if fam else folder
 
 
+def _kind_folder(f: dict, kind: str, base: str) -> str:
+    """The folder a file of this kind goes in, before its family's: a GGUF file, or a checkpoint of a family that only
+    comes as a diffusion model (Wan), in diffusion_models."""
+    name = f.get("name") or ""
+    if name.lower().endswith(".gguf"):
+        return "diffusion_models"
+    if f.get("type") == "VAE":
+        return "vae"
+    folder = KINDS.get(kind.lower()) or guess_folder(name, kind)
+    fam = families.match(base) or families.other_match(base)
+    return "diffusion_models" if folder == "checkpoints" and fam in families.DIFFUSION_ONLY else folder
+
+
 def _file(f: dict, kind: str, base: str = "") -> dict:
     name = f.get("name") or ""
     return {"name": name, "size": int((f.get("sizeKB") or 0) * 1024), "url": f.get("downloadUrl") or "", "kind": f.get("type") or "Model",
             "primary": bool(f.get("primary")), "format": ((f.get("metadata") or {}).get("format")) or "", "sha256": ((f.get("hashes") or {}).get("SHA256") or "").lower(),
-            "folder": _family_folder("diffusion_models" if name.lower().endswith(".gguf") else ("vae" if f.get("type") == "VAE" else KINDS.get(kind.lower()) or guess_folder(name, kind)), base)}
+            "folder": _family_folder(_kind_folder(f, kind, base), base)}
 
 
 def _version(v: dict, kind: str, adult: bool) -> dict:
