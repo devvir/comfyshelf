@@ -1,0 +1,1157 @@
+{
+ "last_node_id": 14,
+ "last_link_id": 25,
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.6,
+   "offset": [
+    60,
+    120
+   ]
+  },
+  "shelf": {
+   "title": "Text to video (Kandinsky 5)",
+   "purpose": "A video from words, with a small model.",
+   "description": "Kandinsky 5 Lite is a small 2B model that reads prompts in English or Russian. It makes 121 frames, 5 seconds at 24 frames a second, at 768×512, in 50 steps. Describe the light, the shot and the scene, then what moves.",
+   "tags": [
+    "Video",
+    "Text to Video",
+    "Kandinsky 5"
+   ],
+   "vram": 16,
+   "stages": [
+    "Models",
+    "Prompt",
+    "Size and length",
+    "Generate",
+    "Save"
+   ]
+  }
+ },
+ "version": 0.4,
+ "nodes": [
+  {
+   "id": 14,
+   "type": "f35590a1-03db-5565-ba83-559e9d755419",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    440,
+    520
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "title": "Text to video (Kandinsky 5)",
+   "inputs": [
+    {
+     "name": "Prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "Prompt"
+     },
+     "link": null
+    },
+    {
+     "name": "Negative prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "Negative prompt"
+     },
+     "link": null
+    },
+    {
+     "name": "Kandinsky 5 model",
+     "type": "COMBO",
+     "widget": {
+      "name": "Kandinsky 5 model"
+     },
+     "link": null
+    },
+    {
+     "name": "length",
+     "type": "INT",
+     "widget": {
+      "name": "length"
+     },
+     "link": null
+    },
+    {
+     "name": "Width",
+     "type": "INT",
+     "widget": {
+      "name": "Width"
+     },
+     "link": null
+    },
+    {
+     "name": "Height",
+     "type": "INT",
+     "widget": {
+      "name": "Height"
+     },
+     "link": null
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [
+      18
+     ]
+    }
+   ],
+   "properties": {},
+   "widgets_values": [
+    "Soft light, medium close-up, dusk, warm tones. A woman with curly brown hair stands by a window and turns to look outside as the curtains move in the breeze. The camera slowly pushes in.",
+    "",
+    "kandinsky5lite_t2v_sft_5s.safetensors",
+    121,
+    768,
+    512,
+    0
+   ]
+  },
+  {
+   "id": 13,
+   "type": "SaveVideo",
+   "pos": [
+    520,
+    0
+   ],
+   "size": [
+    340,
+    204
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 18
+    }
+   ],
+   "outputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "video/ComfyShelf",
+    "auto",
+    "auto",
+    "auto"
+   ]
+  }
+ ],
+ "links": [
+  [
+   18,
+   14,
+   0,
+   13,
+   0,
+   "VIDEO"
+  ]
+ ],
+ "groups": [],
+ "definitions": {
+  "subgraphs": [
+   {
+    "id": "f35590a1-03db-5565-ba83-559e9d755419",
+    "version": 1,
+    "revision": 0,
+    "config": {},
+    "name": "Text to video (Kandinsky 5)",
+    "state": {
+     "lastGroupId": 5,
+     "lastNodeId": 12,
+     "lastLinkId": 25,
+     "lastRerouteId": 0
+    },
+    "inputNode": {
+     "id": -10,
+     "bounding": [
+      -260,
+      0,
+      120,
+      180
+     ]
+    },
+    "outputNode": {
+     "id": -20,
+     "bounding": [
+      3680,
+      0,
+      120,
+      60
+     ]
+    },
+    "inputs": [
+     {
+      "name": "Prompt",
+      "type": "STRING",
+      "linkIds": [
+       19
+      ],
+      "label": "Prompt",
+      "id": "240e2d3c-8762-5ba0-979a-32f3b29d5da4"
+     },
+     {
+      "name": "Negative prompt",
+      "type": "STRING",
+      "linkIds": [
+       20
+      ],
+      "label": "Negative prompt",
+      "id": "e70e182f-635c-5499-a3bb-320b0bf176a7"
+     },
+     {
+      "name": "Kandinsky 5 model",
+      "type": "COMBO",
+      "linkIds": [
+       21
+      ],
+      "label": "Kandinsky 5 model",
+      "id": "07665d6d-8459-535b-80db-b28e71137c50"
+     },
+     {
+      "name": "length",
+      "type": "INT",
+      "linkIds": [
+       22
+      ],
+      "label": "length",
+      "id": "3400c642-7b66-5f52-904c-1e0195814e08"
+     },
+     {
+      "name": "Width",
+      "type": "INT",
+      "linkIds": [
+       23
+      ],
+      "label": "Width",
+      "id": "cec1b140-0656-546f-bd71-9e5c1580cc93"
+     },
+     {
+      "name": "Height",
+      "type": "INT",
+      "linkIds": [
+       24
+      ],
+      "label": "Height",
+      "id": "8965770f-0710-5c6e-b966-1e16a7a7f6cd"
+     },
+     {
+      "name": "seed",
+      "type": "INT",
+      "linkIds": [
+       25
+      ],
+      "label": "seed",
+      "id": "a8499656-ae45-5499-b24c-c708dca583ff"
+     }
+    ],
+    "outputs": [
+     {
+      "name": "video",
+      "type": "VIDEO",
+      "linkIds": [
+       17
+      ],
+      "label": "video",
+      "id": "b9ac41ff-a9ba-56c6-b274-7f06b45ec646"
+     }
+    ],
+    "widgets": [],
+    "nodes": [
+     {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       340,
+       140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": {
+         "name": "unet_name"
+        },
+        "link": 21
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         1
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "UNETLoader",
+       "models": [
+        {
+         "name": "kandinsky5lite_t2v_sft_5s.safetensors",
+         "url": "https://huggingface.co/kandinskylab/Kandinsky-5.0-T2V-Lite-sft-5s/resolve/main/model/kandinsky5lite_t2v_sft_5s.safetensors",
+         "directory": "diffusion_models"
+        }
+       ]
+      },
+      "widgets_values": [
+       "kandinsky5lite_t2v_sft_5s.safetensors",
+       "default"
+      ],
+      "title": "Kandinsky 5 model"
+     },
+     {
+      "id": 2,
+      "type": "DualCLIPLoader",
+      "pos": [
+       0,
+       190
+      ],
+      "size": [
+       340,
+       204
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "CLIP",
+        "type": "CLIP",
+        "links": [
+         2,
+         3
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "DualCLIPLoader",
+       "models": [
+        {
+         "name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+         "url": "https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+         "directory": "text_encoders"
+        },
+        {
+         "name": "clip_l.safetensors",
+         "url": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors",
+         "directory": "text_encoders"
+        }
+       ]
+      },
+      "widgets_values": [
+       "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+       "clip_l.safetensors",
+       "kandinsky5",
+       "default"
+      ],
+      "title": "Kandinsky 5 text encoders"
+     },
+     {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+       0,
+       444
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+       {
+        "name": "VAE",
+        "type": "VAE",
+        "links": [
+         6,
+         14
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAELoader",
+       "models": [
+        {
+         "name": "hunyuan_video_vae_bf16.safetensors",
+         "url": "https://huggingface.co/Kijai/HunyuanVideo_comfy/resolve/main/hunyuan_video_vae_bf16.safetensors",
+         "directory": "vae"
+        }
+       ]
+      },
+      "widgets_values": [
+       "hunyuan_video_vae_bf16.safetensors"
+      ],
+      "title": "Kandinsky 5 VAE"
+     },
+     {
+      "id": 7,
+      "type": "PrimitiveInt",
+      "pos": [
+       1440,
+       0
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "value",
+        "type": "INT",
+        "widget": {
+         "name": "value"
+        },
+        "link": 23
+       }
+      ],
+      "outputs": [
+       {
+        "name": "INT",
+        "type": "INT",
+        "links": [
+         7
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "PrimitiveInt"
+      },
+      "widgets_values": [
+       768,
+       "randomize"
+      ],
+      "title": "Width"
+     },
+     {
+      "id": 8,
+      "type": "PrimitiveInt",
+      "pos": [
+       1440,
+       158
+      ],
+      "size": [
+       340,
+       108
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "value",
+        "type": "INT",
+        "widget": {
+         "name": "value"
+        },
+        "link": 24
+       }
+      ],
+      "outputs": [
+       {
+        "name": "INT",
+        "type": "INT",
+        "links": [
+         8
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "PrimitiveInt"
+      },
+      "widgets_values": [
+       512,
+       "randomize"
+      ],
+      "title": "Height"
+     },
+     {
+      "id": 4,
+      "type": "ModelSamplingSD3",
+      "pos": [
+       400,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 1
+       }
+      ],
+      "outputs": [
+       {
+        "name": "MODEL",
+        "type": "MODEL",
+        "links": [
+         9
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "ModelSamplingSD3"
+      },
+      "widgets_values": [
+       5
+      ]
+     },
+     {
+      "id": 5,
+      "type": "CLIPTextEncode",
+      "pos": [
+       880,
+       0
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 2
+       },
+       {
+        "name": "text",
+        "type": "STRING",
+        "widget": {
+         "name": "text"
+        },
+        "link": 19
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         4
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       "Soft light, medium close-up, dusk, warm tones. A woman with curly brown hair stands by a window and turns to look outside as the curtains move in the breeze. The camera slowly pushes in."
+      ],
+      "title": "Prompt"
+     },
+     {
+      "id": 6,
+      "type": "CLIPTextEncode",
+      "pos": [
+       880,
+       278
+      ],
+      "size": [
+       420,
+       228
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "clip",
+        "type": "CLIP",
+        "link": 3
+       },
+       {
+        "name": "text",
+        "type": "STRING",
+        "widget": {
+         "name": "text"
+        },
+        "link": 20
+       }
+      ],
+      "outputs": [
+       {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING",
+        "links": [
+         5
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+       ""
+      ],
+      "title": "Negative prompt"
+     },
+     {
+      "id": 9,
+      "type": "Kandinsky5ImageToVideo",
+      "pos": [
+       1840,
+       0
+      ],
+      "size": [
+       340,
+       334
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 4
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 5
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 6
+       },
+       {
+        "name": "width",
+        "type": "INT",
+        "link": 7,
+        "widget": {
+         "name": "width"
+        }
+       },
+       {
+        "name": "height",
+        "type": "INT",
+        "link": 8,
+        "widget": {
+         "name": "height"
+        }
+       },
+       {
+        "name": "start_image",
+        "type": "IMAGE",
+        "link": null
+       },
+       {
+        "name": "length",
+        "type": "INT",
+        "widget": {
+         "name": "length"
+        },
+        "link": 22
+       }
+      ],
+      "outputs": [
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "links": [
+         10
+        ],
+        "slot_index": 0
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "links": [
+         11
+        ],
+        "slot_index": 1
+       },
+       {
+        "name": "latent",
+        "type": "LATENT",
+        "links": [
+         12
+        ],
+        "slot_index": 2
+       },
+       {
+        "name": "cond_latent",
+        "type": "LATENT",
+        "links": [],
+        "slot_index": 3
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "Kandinsky5ImageToVideo"
+      },
+      "widgets_values": [
+       768,
+       512,
+       121,
+       1
+      ],
+      "title": "Size and length"
+     },
+     {
+      "id": 10,
+      "type": "KSampler",
+      "pos": [
+       2320,
+       0
+      ],
+      "size": [
+       340,
+       346
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "model",
+        "type": "MODEL",
+        "link": 9
+       },
+       {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "link": 10
+       },
+       {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "link": 11
+       },
+       {
+        "name": "latent_image",
+        "type": "LATENT",
+        "link": 12
+       },
+       {
+        "name": "seed",
+        "type": "INT",
+        "widget": {
+         "name": "seed"
+        },
+        "link": 25
+       }
+      ],
+      "outputs": [
+       {
+        "name": "LATENT",
+        "type": "LATENT",
+        "links": [
+         13
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+       0,
+       "randomize",
+       50,
+       5,
+       "euler_ancestral",
+       "beta",
+       1
+      ]
+     },
+     {
+      "id": 11,
+      "type": "VAEDecode",
+      "pos": [
+       2720,
+       0
+      ],
+      "size": [
+       340,
+       118
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "samples",
+        "type": "LATENT",
+        "link": 13
+       },
+       {
+        "name": "vae",
+        "type": "VAE",
+        "link": 14
+       }
+      ],
+      "outputs": [
+       {
+        "name": "IMAGE",
+        "type": "IMAGE",
+        "links": [
+         15
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+     },
+     {
+      "id": 12,
+      "type": "CreateVideo",
+      "pos": [
+       3200,
+       0
+      ],
+      "size": [
+       340,
+       262
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+       {
+        "name": "images",
+        "type": "IMAGE",
+        "link": 15
+       },
+       {
+        "name": "audio",
+        "type": "AUDIO",
+        "link": null
+       }
+      ],
+      "outputs": [
+       {
+        "name": "VIDEO",
+        "type": "VIDEO",
+        "links": [
+         17
+        ],
+        "slot_index": 0
+       }
+      ],
+      "properties": {
+       "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+       24,
+       "auto",
+       "sRGB",
+       "auto",
+       "none"
+      ]
+     }
+    ],
+    "groups": [
+     {
+      "title": "Models",
+      "bounding": [
+       -30,
+       -70,
+       800,
+       662
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Prompt",
+      "bounding": [
+       850,
+       -70,
+       480,
+       616
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Size and length",
+      "bounding": [
+       1410,
+       -70,
+       800,
+       444
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Generate",
+      "bounding": [
+       2290,
+       -70,
+       800,
+       456
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     },
+     {
+      "title": "Save",
+      "bounding": [
+       3170,
+       -70,
+       800,
+       372
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+     }
+    ],
+    "links": [
+     {
+      "id": 1,
+      "origin_id": 1,
+      "origin_slot": 0,
+      "target_id": 4,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 2,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 5,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 3,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 6,
+      "target_slot": 0,
+      "type": "CLIP"
+     },
+     {
+      "id": 4,
+      "origin_id": 5,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 0,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 5,
+      "origin_id": 6,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 6,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 2,
+      "type": "VAE"
+     },
+     {
+      "id": 7,
+      "origin_id": 7,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 3,
+      "type": "INT"
+     },
+     {
+      "id": 8,
+      "origin_id": 8,
+      "origin_slot": 0,
+      "target_id": 9,
+      "target_slot": 4,
+      "type": "INT"
+     },
+     {
+      "id": 9,
+      "origin_id": 4,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 0,
+      "type": "MODEL"
+     },
+     {
+      "id": 10,
+      "origin_id": 9,
+      "origin_slot": 0,
+      "target_id": 10,
+      "target_slot": 1,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 11,
+      "origin_id": 9,
+      "origin_slot": 1,
+      "target_id": 10,
+      "target_slot": 2,
+      "type": "CONDITIONING"
+     },
+     {
+      "id": 12,
+      "origin_id": 9,
+      "origin_slot": 2,
+      "target_id": 10,
+      "target_slot": 3,
+      "type": "LATENT"
+     },
+     {
+      "id": 13,
+      "origin_id": 10,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 0,
+      "type": "LATENT"
+     },
+     {
+      "id": 14,
+      "origin_id": 3,
+      "origin_slot": 0,
+      "target_id": 11,
+      "target_slot": 1,
+      "type": "VAE"
+     },
+     {
+      "id": 15,
+      "origin_id": 11,
+      "origin_slot": 0,
+      "target_id": 12,
+      "target_slot": 0,
+      "type": "IMAGE"
+     },
+     {
+      "id": 17,
+      "origin_id": 12,
+      "origin_slot": 0,
+      "target_id": -20,
+      "target_slot": 0,
+      "type": "VIDEO"
+     },
+     {
+      "id": 19,
+      "origin_id": -10,
+      "origin_slot": 0,
+      "target_id": 5,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 20,
+      "origin_id": -10,
+      "origin_slot": 1,
+      "target_id": 6,
+      "target_slot": 1,
+      "type": "STRING"
+     },
+     {
+      "id": 21,
+      "origin_id": -10,
+      "origin_slot": 2,
+      "target_id": 1,
+      "target_slot": 0,
+      "type": "COMBO"
+     },
+     {
+      "id": 22,
+      "origin_id": -10,
+      "origin_slot": 3,
+      "target_id": 9,
+      "target_slot": 6,
+      "type": "INT"
+     },
+     {
+      "id": 23,
+      "origin_id": -10,
+      "origin_slot": 4,
+      "target_id": 7,
+      "target_slot": 0,
+      "type": "INT"
+     },
+     {
+      "id": 24,
+      "origin_id": -10,
+      "origin_slot": 5,
+      "target_id": 8,
+      "target_slot": 0,
+      "type": "INT"
+     },
+     {
+      "id": 25,
+      "origin_id": -10,
+      "origin_slot": 6,
+      "target_id": 10,
+      "target_slot": 4,
+      "type": "INT"
+     }
+    ],
+    "extra": {}
+   }
+  ]
+ }
+}
