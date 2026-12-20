@@ -1009,6 +1009,8 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     space = cc.execute("SELECT profile FROM queue WHERE id = ?", (j[0],)).fetchone()[0]
                     assert creation.of_job(cc, j[0], space) == {"collection": "inherit/video", "tags": ["blue"]}, (j[0], creation.of_job(cc, j[0], space))
             finally:
+                q = c.get("/api/queue").json()  # what these checks queued: cancelled, so the runs below do not wait behind it
+                c.post("/api/queue/cancel", json={"ids": [j["id"] for j in q["running"] + q["pending"] if j.get("id") != "other"]})
                 video.unlink(missing_ok=True)
                 jobs_mod.run_now("scan", context.settings)
             from tests import samples
@@ -1068,7 +1070,8 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     break
                 time.sleep(0.05)
             soon_id = c.get(f"/api/comfy/task/{pid2}").json()["image_id"]  # its image, a row of the gallery before it is generated
-            assert c.post("/api/images/rate", json={"ids": [soon_id], "stars": 4}).json()["rated"] == 1  # rated like any image
+            rated = c.post("/api/images/rate", json={"ids": [soon_id], "stars": 4})
+            assert rated.json().get("rated") == 1, (soon_id, rated.status_code, rated.json(), c.get(f"/api/comfy/task/{pid2}").json())  # rated like any image
             # its image, before it arrives: in the gallery where it will be (the newest first), with what it will have
             for _ in range(100):  # the queue's worker settles the job: done
                 if db.connect().execute("SELECT state FROM queue WHERE id = ?", (pid2,)).fetchone()[0] == "done":
