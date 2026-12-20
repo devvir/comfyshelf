@@ -193,8 +193,8 @@ the panel. Full screen fills the monitor. To fill only the browser window, turn 
 monitor** in Settings › Gallery › Viewer.
 
 A video's card shows a frame from a third of the way in, so a video made from a picture shows its motion, not the
-picture it started from. Its side panel has a **Frames** group: five frames spread evenly through the video, side
-by side. A click on a frame takes the video there, paused.
+picture it started from. Its side panel has a **Frames** strip right under the player: frames spread evenly through the
+video. A press on the strip takes the video there, paused.
 
 A video plays at once, loops, and starts muted. Once you turn the sound on, the next video plays with sound too.
 Settings › Gallery › Viewer can turn off playing at once and looping.
@@ -566,14 +566,14 @@ image arrives. It is kept as an artifact of the enhanced image: see [Artifacts](
 
 ### Trimming a video
 
-A video's side panel has **Trim**, to cut it to the frames between a start and an end. It is the way to make a
-video end on its best frame before extending it.
+The Frames strip has a handle at each end, as a phone's video editor has. Use it to cut a video to the part you
+want. It is the way to make a video end on its best frame before extending it.
 
-1. Go to the first frame to keep: **‹** and **›** step one frame back and forward, as do the `,` and `.` keys.
-   The Frames strip and the player take you near it.
-2. Click **Start here**. Go to the last frame to keep and click **End here**. The numbers say which frames are
-   kept; a click on one goes back to that frame.
-3. Click **Trim**.
+1. Drag the handles. The player shows the frame each handle is on, and the part outside is dimmed.
+2. For the exact frame, **‹** and **›** move the last handle you touched by one frame.
+3. Click **Trim**. **Reset** puts the handles back at the ends.
+
+The line beside the buttons says how long the kept part is.
 
 The trimmed video takes the original's place in the gallery, with its stars, tags and prompt. The original is kept
 as its artifact, **Before trimming**, so **Restore** brings it back.

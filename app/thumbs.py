@@ -24,8 +24,8 @@ SIZE = 448
 PREVIEW = 1600  # a lighter picture for a small screen: about a twentieth of the file, sharp until zoomed in
 
 
-FRAMES = 5    # a video's frames shown side by side in the side panel, evenly spaced
-FRAME_SIZE = 320
+FRAMES = 8    # a video's frames along the side panel's strip (Trim), evenly spaced
+FRAME_SIZE = 240
 
 
 def path_of(thumb_dir: Path, sha: str, size: int = SIZE) -> Path:

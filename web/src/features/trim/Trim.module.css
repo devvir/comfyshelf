@@ -1,6 +1,4 @@
-/* the side panel's Trim: frame by frame buttons, Start here and End here, then the frames kept and Trim */
-.trim { display: flex; flex-direction: column; gap: 6px; }
-.range { font-variant-numeric: tabular-nums; font-size: 13px; }
-.at { background: none; border: 0; padding: 0; color: var(--cs-acc); cursor: pointer; font: inherit; text-decoration: underline dotted; }
+/* the side panel's frames: the strip, then the step buttons, the kept part's times and Trim on one line */
+.trim { display: flex; flex-direction: column; gap: 8px; }
+.range { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .of { color: var(--cs-muted); }
-.now { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--cs-muted); white-space: nowrap; }

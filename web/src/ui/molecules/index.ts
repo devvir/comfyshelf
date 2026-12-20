@@ -10,6 +10,7 @@ export { ComfySelect, LoraList, SeedsPicker, ScopePicker, StarRating, OrderedPic
 export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, DownloadLink, MissingNotice, KeyValues,
   type Needed, type KeyValue } from './Actions';
 export { SettingField, ValueField, VARIES, VARIES_TIP, type Setting, type Input } from './Fields';
+export { RangeStrip, type RangeEnd } from './RangeStrip';
 export { PopoverButton } from './PopoverButton';
 export { SortControl, type SortControlProps } from './SortControl';
 export { CopyWords } from './CopyWords';

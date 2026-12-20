@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db, media, prefs
+from app import db, media, prefs, thumbs
 from tests.samples import graph, write_mp4
 
 
@@ -79,7 +79,7 @@ def test_the_side_panel_s_frames_are_served_for_a_video_only(c):
         assert url.endswith("-2") and c.get(url).status_code == 200  # a thumbnail's address names how it is made
         got = c.get(f"/frame/{r['id']}/4", params={"v": url.split("v=")[1]})
         assert got.status_code == 200 and got.headers["content-type"] == "image/webp" and "immutable" in got.headers["cache-control"]
-        assert c.get(f"/frame/{r['id']}/5").status_code == 404
+        assert c.get(f"/frame/{r['id']}/{thumbs.FRAMES}").status_code == 404
         assert c.get(f"/frame/{r['id']}/-1").status_code == 404
     finally:
         Path(r["path"]).unlink(missing_ok=True)

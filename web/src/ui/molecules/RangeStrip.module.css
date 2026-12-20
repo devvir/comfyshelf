@@ -1,0 +1,16 @@
+/* the strip: frames behind, the part outside the handles dimmed, the kept part framed in the accent colour, the
+   handles as brackets just outside it (room for them on both sides: the padding) */
+.strip { position: relative; padding: 0 12px; touch-action: none; user-select: none; }
+.track { position: relative; height: 48px; border-radius: 4px; overflow: hidden; background: #08090c; cursor: pointer; }
+.back { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.back > * { flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; display: block; }
+.dim { position: absolute; top: 0; bottom: 0; background: rgb(0 0 0 / 0.62); pointer-events: none; }
+.kept { position: absolute; top: 0; bottom: 0; border-top: 3px solid var(--cs-acc); border-bottom: 3px solid var(--cs-acc); pointer-events: none; box-sizing: border-box; min-width: 2px; }
+.head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 3px rgb(0 0 0 / 0.8); pointer-events: none; }
+.rail { position: absolute; top: 0; bottom: 0; left: 12px; right: 12px; pointer-events: none; }
+.handle { position: absolute; top: 0; bottom: 0; width: 12px; background: var(--cs-acc); cursor: ew-resize; pointer-events: auto; touch-action: none; }
+.handle[data-end='start'] { transform: translateX(-100%); border-radius: 4px 0 0 4px; }
+.handle[data-end='end'] { border-radius: 0 4px 4px 0; }
+.handle::after { content: ''; position: absolute; left: 50%; top: 50%; width: 2px; height: 16px; margin: -8px 0 0 -1px; border-radius: 1px; background: rgb(0 0 0 / 0.55); }
+.handle:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.handle[data-on] { filter: brightness(1.15); }

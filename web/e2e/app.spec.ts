@@ -2247,7 +2247,7 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   });
   await page.route(/\/api\/images\/\d+(\?|$)/, async r => {  // its frames, as the server lists them for a video
     const res = await r.fetch(), body = await res.json();
-    await r.fulfill({ response: res, json: { ...body, frames: [0, 1, 2, 3, 4].map(i => `/test-frame/${i}.png`) } });
+    await r.fulfill({ response: res, json: { ...body, fps: 8, frame_count: 16, frames: [0, 1, 2, 3, 4, 5, 6, 7].map(i => `/test-frame/${i}.png`) } });
   });
   await page.route('**/test-frame/*', r => r.fulfill({ contentType: 'image/png',
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }));
@@ -2263,9 +2263,10 @@ test('a video plays in the side panel, fits it, and zooms as a picture does', as
   await panel.getByRole('button', { name: 'Zoom in' }).click();
   await expect(video).toHaveAttribute('style', /scale\(/);
   await page.keyboard.press('0');
-  // five frames side by side: a click on one takes the video there, paused
-  await expect(panel.getByRole('button', { name: /^Go to frame/ })).toHaveCount(5);
-  await panel.getByRole('button', { name: 'Go to frame 5 of 5' }).click();
+  // its frames along a strip: a press near the end takes the video there, paused
+  await expect(panel.locator('img[src^="/test-frame/"]')).toHaveCount(8);
+  const endBox = (await panel.getByRole('slider', { name: 'Keep end' }).boundingBox())!;
+  await page.mouse.click(endBox.x - 6, endBox.y + endBox.height / 2);
   await expect.poll(() => video.evaluate(e => (e as HTMLVideoElement).currentTime)).toBeGreaterThan(1.6);
   expect(await video.evaluate(e => (e as HTMLVideoElement).paused)).toBe(true);
   await page.keyboard.press('Home');  // back to the start
@@ -2336,38 +2337,38 @@ test('Trim: a video cut to the frames between a start and an end, chosen frame b
     await r.fulfill({ response: res, json: body });
   });
   await page.route(/\/api\/images\/\d+(\?|$)/, async r => {
-    const res = await r.fetch(), body = await res.json();
-    await r.fulfill({ response: res, json: { ...body, fps: 8, frame_count: 16 } });
+    const res = await r.fetch().catch(() => null), body = await res?.json().catch(() => null);  // asked as the test ends: nothing to answer
+    if (!res || !body) return;
+    const frames = [0, 1, 2, 3, 4, 5, 6, 7].map(i => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="16" height="9" fill="hsl(${i * 40} 50% 45%)"/></svg>`)}`);
+    await r.fulfill({ response: res, json: { ...body, fps: 8, frame_count: 16, frames } });
   });
   let cut: { start: number; end: number } | null = null;
   await page.route(/\/api\/images\/\d+\/trim$/, r => { cut = r.request().postDataJSON(); return r.fulfill({ json: { id: 1 } }); });
   await page.goto('/#tab=gallery');
   await cards(page).first().click();
   const panel = page.getByRole('complementary', { name: 'Image details' }), video = panel.locator('video');
-  await expect(panel.getByText('Pick a start or an end')).toBeVisible();  // the whole video, until changed
-  await expect(panel.getByRole('button', { name: 'Trim', exact: true })).toBeDisabled();
-  await video.evaluate(e => { const v = e as HTMLVideoElement; v.pause(); v.currentTime = 15.5 / 8; });  // the last frame as the end: still all of it
-  await expect(panel.getByText('Frame 16 of 16')).toBeVisible();
-  await panel.getByRole('button', { name: 'End here' }).click();
-  await expect(panel.getByText('· the whole video')).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Trim', exact: true })).toBeDisabled();
+  const trim = panel.getByRole('button', { name: 'Trim', exact: true }), start = panel.getByRole('slider', { name: 'Keep start' }), end = panel.getByRole('slider', { name: 'Keep end' });
+  await expect(start).toHaveAttribute('aria-valuenow', '0');
+  await expect(end).toHaveAttribute('aria-valuenow', '15');  // the whole video, until a handle moves
+  await expect(trim).toBeDisabled();
   const frame = () => video.evaluate(e => Math.max(0, Math.round((e as HTMLVideoElement).currentTime * 8 - 0.5)));
-  await video.evaluate(e => { const v = e as HTMLVideoElement; v.pause(); v.currentTime = 0; });  // from the first frame (it may have started playing)
-  await expect.poll(frame).toBe(0);
-  for (let i = 0; i < 3; i++) await panel.getByRole('button', { name: 'Next frame' }).click();
+  // a handle dragged: the video shows the frame it is on
+  const s0 = (await start.boundingBox())!, e0 = (await end.boundingBox())!, left = s0.x + s0.width, width = e0.x - left;
+  await page.mouse.move(s0.x + s0.width / 2, s0.y + s0.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(left + width * 3 / 15, s0.y + s0.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(start).toHaveAttribute('aria-valuenow', '3');
   await expect.poll(frame).toBe(3);
-  await expect(panel.getByText('Frame 4 of 16')).toBeVisible();  // the frame shown, as it moves
-  await panel.getByRole('button', { name: 'Start here' }).click();
-  await expect(panel.getByRole('button', { name: 'Trim', exact: true })).toBeEnabled();
-  await page.keyboard.press('.');  // the keys too: , and . a frame back and forward
-  await page.keyboard.press('.');
-  await page.keyboard.press(',');
-  await expect.poll(frame).toBe(4);
-  await panel.getByRole('button', { name: 'Next frame' }).click();
-  await panel.getByRole('button', { name: 'Next frame' }).click();
-  await panel.getByRole('button', { name: 'End here' }).click();
-  await expect(panel.getByText('Keep 4–7')).toBeVisible();
-  await expect(panel.getByText('· 4 frames · 0:00.50')).toBeVisible();
+  await expect(trim).toBeEnabled();
+  // the end, by keys (Shift: ten frames), then a frame at a time with the buttons
+  await end.focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(end).toHaveAttribute('aria-valuenow', '5');
+  await panel.getByRole('button', { name: 'Move the end forward one frame' }).click();
+  await expect(end).toHaveAttribute('aria-valuenow', '6');
+  await expect.poll(frame).toBe(6);
+  await expect(panel.getByText('0.50 s of 2.00 s')).toBeVisible();  // what is kept, of the whole
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/trim.png' });
   await panel.getByRole('button', { name: 'Trim', exact: true }).click();
   await expect(page.getByText("The trimmed video took the original's place. The original is kept as its artifact.")).toBeVisible();
