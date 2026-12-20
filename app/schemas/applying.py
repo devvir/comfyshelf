@@ -11,6 +11,7 @@ class Applicable(Out):
     path: str
     menu: str        # its name in the Enhance menu
     applies_to: str  # images or videos
+    keeps_source: bool = False  # its source becomes an artifact of the result (Extend): it can be undone and tried again
 
 
 class ApplySetting(Out):

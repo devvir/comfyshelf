@@ -8,11 +8,13 @@ import { isVideo } from '../../lib/format';
 import { autoOpenPreview } from '../../store/session';
 import { create } from 'zustand';
 import { toast, toastError, type MenuEntry, type MenuEvent } from '../../ui';
+import { undoExtension } from '../artifacts/artifacts';
 
 const KEY = ['applying'];
 
-/** The window's request: the template, and the files it is for (the first one is the card asked on). */
-export interface ApplyRequest { path: string; menu: string; it: Card; ids: number[]; opened?: number }
+/** The window's request: the template, and the files it is for (the first one is the card asked on). artifact: one of
+ * the card's artifacts instead (an earlier version of a video); retry: the card is a try, made again from it. */
+export interface ApplyRequest { path: string; menu: string; it: Card; ids: number[]; artifact?: number; retry?: boolean; opened?: number }
 export const useApply = create<{ req: ApplyRequest | null }>()(() => ({ req: null }));
 
 /** The templates, asked once and kept: the menu reads them as it opens. */
@@ -23,34 +25,42 @@ export async function applicable(): Promise<Applicable[]> {
 }
 
 /** The settings on a template's box for a file, and the files it needs that the engine lacks. */
-export const settingsOf = (path: string, iid: number) =>
-  ok(client.GET('/api/apply/{iid}/settings', { params: { path: { iid }, query: { path } } }));
+export const settingsOf = (req: ApplyRequest) => ok(client.GET('/api/apply/{iid}/settings', {
+  params: { path: { iid: req.it.id }, query: { path: req.path, artifact: req.artifact, retry: req.retry } } }));
+
+/** The window opens for this request. */
+export const openApply = (req: ApplyRequest) => useApply.setState({ req: { ...req, opened: Date.now() } });
 
 /** Ctrl or Shift+click: queued at once, unless the engine lacks a file (the window offers it). */
 async function quick(req: ApplyRequest, front: boolean) {
-  const s = await settingsOf(req.path, req.it.id);
-  if (s.missing.length) useApply.setState({ req: { ...req, opened: Date.now() } });
-  else await queue(req.path, req.menu, req.ids, front);
+  const s = await settingsOf(req);
+  if (s.missing.length) openApply(req);
+  else await queue(req, front);
 }
 
-export async function queue(path: string, menu: string, ids: number[], front: boolean, values: Record<string, unknown> = {}) {
-  const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, front, values } }));
+export async function queue(req: ApplyRequest, front: boolean, values: Record<string, unknown> = {}) {
+  const { path, menu, ids, artifact } = req;
+  const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, front, values } }));
   toast(`${r.sent} ${menu} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${r.skipped ? ` ${r.skipped} file${r.skipped === 1 ? ' was' : 's were'} skipped.` : ''}`);
   if (r.sent) { autoOpenPreview(); refresh.queue(); }
 }
 
-/** The menu's entries for this card (and the others chosen with it, of the same kind). */
-export function applyEntries(list: Applicable[], it: Card, sel: Card[]): MenuEntry[] {
+const go = (req: ApplyRequest) => (ev: MenuEvent) => {
+  if (ev.shiftKey || ev.ctrlKey || ev.metaKey) quick(req, ev.shiftKey).catch(toastError);
+  else openApply(req);
+};
+const QUICK = 'Ctrl+click: queue now · Shift+click: at the top';
+
+/** The menu's entries for this card (and the others chosen with it, of the same kind). before: the card's version
+ * before its last extension, when it has one: Retry extension and Undo extension go with Extend. */
+export function applyEntries(list: Applicable[], it: Card, sel: Card[], before?: number): MenuEntry[] {
   const kind = isVideo(it.path) ? 'videos' : 'images';
   const same = sel.filter(c => isVideo(c.path) === (kind === 'videos')).map(c => c.id), many = same.length > 1 && same.includes(it.id);
-  return list.filter(t => t.applies_to === kind).map(t => ({
-    label: `${t.menu}...`,
-    title: 'Ctrl+click: queue now · Shift+click: at the top',
-    run: (ev: MenuEvent) => {
-      const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
-      const req = { path: t.path, menu: t.menu, it, ids };
-      if (ev.shiftKey || ev.ctrlKey || ev.metaKey) quick(req, ev.shiftKey).catch(toastError);
-      else useApply.setState({ req: { ...req, opened: Date.now() } });
-    },
-  }));
+  const ids = many ? [it.id, ...same.filter(x => x !== it.id)] : [it.id];
+  return list.filter(t => t.applies_to === kind).flatMap((t): MenuEntry[] => [
+    { label: `${t.menu}...`, title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids }) },
+    ...(t.keeps_source && before != null && !many ? [
+      { label: 'Retry extension...', title: QUICK, run: go({ path: t.path, menu: t.menu, it, ids: [it.id], artifact: before, retry: true }) },
+      { label: 'Undo extension', title: 'To the trash', run: () => void undoExtension(it.id).catch(toastError) }] : []),
+  ]);
 }

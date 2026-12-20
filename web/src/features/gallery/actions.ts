@@ -11,6 +11,7 @@ import type { Card } from '../../api/types';
 import { ask, copy, type MenuEntry, type MenuEvent, showMenu, toast, toastError } from '../../ui';
 import { isVideo, num, shortHash, stars } from '../../lib/format';
 import { applicable, applyEntries } from '../apply/applying';
+import { artifactsOf, lastBefore } from '../artifacts/artifacts';
 import { known } from '../attributes/api';
 import { imageEntries, jobEntries } from '../attributes/Edit';
 import { session } from '../../store/session';
@@ -251,7 +252,8 @@ export async function imageMenu(it: Card, picked: Card[], x: number, y: number, 
   const all = picked, sel = picked.filter(c => !c.making);  // New task takes an image being made too (its job); the rest act on files
   const ids = sel.map(s => s.id), n = ids.length, many = n > 1 && ids.includes(it.id), E: MenuEntry[] = [];
   const look = lookOnly();  // root in another user's own space: nothing here that changes it, except deleting
-  const video = isVideo(it.path), applied = it.making || look ? [] : applyEntries(await applicable(), it, sel);  // templates that work on it
+  const video = isVideo(it.path), before = video && !it.making && !look ? lastBefore(await artifactsOf(it.id))?.id : undefined;
+  const applied = it.making || look ? [] : applyEntries(await applicable(), it, sel, before);  // templates that work on it
   if (video && applied.length) E.push({ label: many ? `Enhance ${n} videos` : 'Enhance', sub: applied }, '-');  // a picture's steps don't apply
   if (it.has_meta && it.prompt_hash) {
     const cat = it.prompt_alias?.includes('/') ? it.prompt_alias.split('/')[0] : null;

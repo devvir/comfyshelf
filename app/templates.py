@@ -48,7 +48,8 @@ def index() -> list[dict]:
                 "tags": meta.get("tags") or [], "path": f"local:{rid}/{rel.as_posix()}", "openSource": True,
                 "purpose": meta.get("purpose") or "", "stages": meta.get("stages") or [], "vram": meta.get("vram"),
                 "artifacts": meta.get("artifacts") or [],
-                **({"applies_to": meta["applies_to"], "menu": meta.get("menu") or meta.get("title") or _title(f.stem)} if meta.get("applies_to") else {}),
+                **({"applies_to": meta["applies_to"], "menu": meta.get("menu") or meta.get("title") or _title(f.stem),
+                    "keeps_source": bool(meta.get("keeps_source"))} if meta.get("applies_to") else {}),
                 "thumb": f"local:{rid}/{pic.relative_to(root).as_posix()}" if pic else None})
         groups += [{"title": g, "local": rid, "templates": ts} for g, ts in by_group.items()]
     return groups

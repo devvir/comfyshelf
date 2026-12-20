@@ -112,6 +112,11 @@
       "title": "Applies To",
       "type": "string"
      },
+     "keeps_source": {
+      "default": false,
+      "title": "Keeps Source",
+      "type": "boolean"
+     },
      "menu": {
       "title": "Menu",
       "type": "string"

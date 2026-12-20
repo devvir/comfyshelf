@@ -3366,6 +3366,11 @@ export interface components {
         Applicable: {
             /** Applies To */
             applies_to: string;
+            /**
+             * Keeps Source
+             * @default false
+             */
+            keeps_source?: boolean;
             /** Menu */
             menu: string;
             /** Path */

@@ -66,8 +66,8 @@ export const openJob = async (pid: string) => {
 };
 /** A template that works on a picture or video, on the canvas with that file in it; what it needs that's missing
  *  offered at once, as for any template. */
-export const openApplied = async (iid: number, path: string) => {
-  await tryOpen(() => ok(client.GET('/api/apply/{iid}', { params: { path: { iid }, query: { path } } })), null);
+export const openApplied = async (iid: number, path: string, artifact?: number) => {
+  await tryOpen(() => ok(client.GET('/api/apply/{iid}', { params: { path: { iid }, query: { path, artifact } } })), null);
   canvas().set({ needs: canvas().needs + 1 });
 };
 /** A template on the canvas; what it needs that's missing (models, nodes) offered at once. */

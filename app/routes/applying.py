@@ -77,7 +77,7 @@ def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None) ->
 @router.get("/api/apply", response_model=list[S.Applicable])
 def applicable():
     """The templates that work on a picture or a video, for the Enhance menu."""
-    return [{"path": t["path"], "menu": t["menu"], "applies_to": t["applies_to"]}
+    return [{"path": t["path"], "menu": t["menu"], "applies_to": t["applies_to"], "keeps_source": bool(t.get("keeps_source"))}
             for g in templates.index() for t in g["templates"] if t.get("applies_to") in LOADERS]
 
 

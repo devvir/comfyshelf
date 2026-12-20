@@ -1902,7 +1902,7 @@ test('an enhanced image is described as its original, and stacks with it by Enha
   await expect.poll(() => panel.locator('[data-i]').count()).toBeGreaterThanOrEqual(2);
 });
 
-test("an enhanced image's original leaves the gallery and is its first artifact", async ({ request }) => {
+test("an enhanced image's original leaves the gallery and is its first artifact, and Restore puts it back", async ({ page, request }) => {
   test.setTimeout(60_000);
   const all = async () => { const q = await (await request.get('/api/queue')).json(); return [...q.running.map((j: { id: string }) => j.id), ...q.ids]; };
   await request.post('/api/queue/cancel', { data: { ids: await all() } });
@@ -1924,6 +1924,11 @@ test("an enhanced image's original leaves the gallery and is its first artifact"
     const kept = await (await request.get(`/api/images/${made.id}/artifacts`)).json();
     expect(kept.map((a: { label: string; kind: string }) => [a.label, a.kind])).toEqual([['Original', 'original']]);
     expect((await request.get(kept[0].file)).ok()).toBe(true);
+    await page.goto('/#tab=gallery');
+    await details(cards(page).first());
+    await page.getByRole('complementary', { name: 'Image details' }).getByRole('button', { name: 'Restore' }).click();
+    await expect(page.getByText('The earlier version is back in the gallery.')).toBeVisible();
+    await expect.poll(total, { timeout: 15_000 }).toBe(before + 2);  // the original back, beside the enhanced one
   } finally {
     await request.post('/api/test/engine?paused=true');
     await request.post('/api/queue/cancel', { data: { ids: await all() } });
@@ -2158,6 +2163,8 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
     sent = r.request().postDataJSON();
     await r.fulfill({ json: { sent: 1, skipped: 0 } });
   });
+  await page.route(/\/api\/images\/\d+\/artifacts$/, r => r.fulfill({ json: [  // made by extending another video
+    { id: 77, kind: 'extended', label: 'Before extending', ord: 1, file: '/clip.webm', thumb: '/clip.webm', width: 64, height: 64 }] }));
   await page.goto('/#tab=gallery');
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
   const enhance = async () => {
@@ -2185,6 +2192,22 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(sent).toMatchObject({ values: { seed: 42 } });
+  // a video made by extending another: Retry extension starts from the video before, Undo extension puts it back
+  let settingsAsked = '', undone = false;
+  page.on('request', q => { if (/\/api\/apply\/\d+\/settings/.test(q.url())) settingsAsked = q.url(); });
+  await page.route(/\/api\/images\/\d+\/undo-extension$/, r => { undone = true; return r.fulfill({ json: { id: 5 } }); });
+  await enhance();
+  await menu(page).getByText('Retry extension...', { exact: true }).click();
+  await expect(dialog.getByText('From the video before this extension')).toBeVisible();
+  expect(settingsAsked).toContain('artifact=77');
+  expect(settingsAsked).toContain('retry=true');
+  await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toMatchObject({ artifact: 77 });
+  await enhance();
+  await menu(page).getByText('Undo extension', { exact: true }).click();
+  await expect(page.getByText('The extension is in the trash. The video before it is back in the gallery.')).toBeVisible();
+  expect(undone).toBe(true);
   // Open in canvas: the whole template, the video in it
   await enhance();
   await menu(page).getByText('Slower...', { exact: true }).click();

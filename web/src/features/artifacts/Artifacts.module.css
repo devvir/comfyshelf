@@ -1,6 +1,8 @@
 /* the side panel: the pictures kept on the way to the image, in order, each with what it shows */
 .strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
-.item { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; width: 96px; text-align: left; }
-.item img { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--cs-line); background: #0f1318; display: block; }
-.item:hover img, .item:focus-visible img { border-color: var(--cs-acc); }
-.item span { font-size: 11px; color: var(--cs-muted); line-height: 1.25; overflow-wrap: anywhere; }
+.item { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; width: 96px; }
+.pick { display: flex; flex-direction: column; gap: 3px; text-align: left; }
+.pick img { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--cs-line); background: #0f1318; display: block; }
+.pick:hover img, .pick:focus-visible img { border-color: var(--cs-acc); }
+.pick span { font-size: 11px; color: var(--cs-muted); line-height: 1.25; overflow-wrap: anywhere; }
+.actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }

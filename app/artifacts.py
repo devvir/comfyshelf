@@ -247,8 +247,8 @@ def thumb(path: Path) -> Path:
     """An artifact's thumbnail, made the first time it is asked for, beside its file."""
     t = _thumb(path)
     if not t.is_file():
-        from PIL import Image
-        with Image.open(path) as im:
+        from . import media
+        with media.picture(path) as im:  # a video: one of its frames
             im.thumbnail((THUMB, THUMB))
             im.convert("RGB").save(t, quality=82)
     return t

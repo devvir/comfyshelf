@@ -584,9 +584,21 @@ several videos selected, the same settings go to each one.
 The seed shows **Random**: each job gets a new one, so queueing again is a new try. Type a seed to make a part again exactly.
 
 **Extend** starts its prompt from the latest prompt the video was made with. Extend a video, look at the new part,
-and extend the result again: a long shot grows part by part, and a part that goes wrong is made again before the
-next one. Each part starts from the last frame of the part before, so faces and colours can drift over many parts.
-Extend before smoothing or slowing a video, because the new part is made at 16 frames a second.
+and extend the result again: a long shot grows part by part. Each part starts from the last frame of the part
+before, so faces and colours can drift over many parts. Extend before smoothing or slowing a video, because the new
+part is made at 16 frames a second.
+
+When the longer video arrives, the video before it leaves the gallery and becomes its artifact (see
+[Artifacts](#artifacts)). Settings > Enhance > **Video before an extension as artifact** turns this off. A video
+made by extending another has two more entries in its Enhance menu:
+
+| Entry | What it does |
+|---|---|
+| Retry extension | Opens Extend for the video before, with this extension's prompt and settings and a new seed. This extension stays |
+| Undo extension | Puts the video before back in the gallery and moves this extension to the trash |
+
+Tries of the same video sit side by side in the gallery, each with the earlier versions as its artifacts. Keep the
+one that works and delete the others. Extending from the canvas does not keep the video before.
 
 A template you make can be in these menus too. See "Templates that work on a picture or video" in
 [development](development.md).
@@ -889,7 +901,13 @@ A workflow keeps a picture with a **Keep as artifact** node: wire an image into 
 order the job made them. A click on one compares it with the image.
 
 An enhanced image takes over the artifacts of its original, so the list runs from the first step to the last.
-Deleting an image for good deletes its artifacts. A picture kept outside ComfyShelf, on ComfyUI's own page, is
+An extended video does the same with the video before it, labelled **Before extending**. Every earlier version is
+kept.
+
+An earlier version has **Restore** under it, which puts it back in the gallery where it was. A video before an
+extension also has **Extend from here**, which extends that version again with a new prompt.
+
+Deleting an image for good deletes its artifacts. A file that another image's artifacts still use is kept. A picture kept outside ComfyShelf, on ComfyUI's own page, is
 saved like any image.
 
 ## Comparing two images

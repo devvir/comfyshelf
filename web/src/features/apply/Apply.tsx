@@ -7,7 +7,7 @@ import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
 import {
-  ComfySelect, Dialog, DialogBody, DialogLayout, FormGrid, FormRow, GhostButton, NumberField, QueueFooter, TextArea, TextField, Thumb, Toggle,
+  ComfySelect, Dialog, DialogBody, DialogLayout, FormGrid, FormRow, GhostButton, Group, NumberField, QueueFooter, TextArea, TextField, Thumb, Toggle,
 } from '../../ui';
 import { openApplied } from '../canvas/actions';
 import { NeededFiles } from '../manager/NeededFiles';
@@ -28,7 +28,7 @@ export function Apply() {
   const req = useApply(a => a.req), close = () => useApply.setState({ req: null });
   // read each time the window opens (req.opened): a window opened again starts from the template, not from before
   const { data, error } = useQuery({ queryKey: ['apply-settings', req?.path, req?.it.id, req?.opened], enabled: !!req, gcTime: 0,
-    queryFn: () => settingsOf(req!.path, req!.it.id) });
+    queryFn: () => settingsOf(req!) });
   const blocked = !!data?.missing.length;
   // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
   const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function Apply() {
     if (!req || busy) return;
     setBusy(true); setFailed(null);
     const changed = Object.fromEntries(Object.entries(edits).filter(([, v]) => v !== undefined));  // a seed left empty: random
-    try { await queue(req.path, req.menu, req.ids, front, changed); close(); }
+    try { await queue(req, front, changed); close(); }
     catch (e) { setFailed(errorText(e)); }
     finally { setBusy(false); }
   };
@@ -57,7 +57,10 @@ export function Apply() {
       <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data || blocked} busy={busy} onQueue={send} onClose={close}
         status={failed ? <span className="bad">{failed}</span>
           : n > 1 ? <small>The same settings for each video</small>
-          : <GhostButton size="compact-sm" onClick={() => { close(); void openApplied(req.it.id, req.path); }}>Open in canvas</GhostButton>} />
+          : <Group gap={8}>
+            <GhostButton size="compact-sm" onClick={() => { close(); void openApplied(req.it.id, req.path, req.artifact); }}>Open in canvas</GhostButton>
+            {req.artifact != null && <small>{req.retry ? 'From the video before this extension' : 'From this earlier version'}</small>}
+          </Group>} />
     </>}
   </Dialog>;
 }
