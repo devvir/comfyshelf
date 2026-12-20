@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import canvas, comfy, comfymeta, context, db, engine_files, inpaint, jobqueue, jobvalues, may, templates, users, workflow
 from .. import graph as graph_mod
@@ -24,6 +24,7 @@ from .canvas import _as_workflow, _defs
 router = APIRouter(dependencies=[may.anyone, may.adds])
 
 LOADERS = {"images": "LoadImage", "videos": "LoadVideo"}  # where a template reads the file it applies to
+MAX_TRIES = 8
 
 
 def _template(path: str) -> tuple[dict, str]:
@@ -227,6 +228,7 @@ class ApplyIn(BaseModel):
     image_ids: list[int]
     artifact: int | None = None  # one of the (single) image's artifacts instead: an earlier version of a video
     front: bool = False
+    tries: int = Field(1, ge=1, le=MAX_TRIES)  # jobs for each file, each with its own random seed: takes to pick from
     values: dict[str, Any] = {}  # settings on the box changed, by name
 
 
@@ -239,7 +241,7 @@ def queue(body: ApplyIn):
     defs, c, sent, skipped = _defs(), db.connect(), 0, 0
     after, profile = None, users.profile_id()
     keeps = (_template(body.path)[0].get("extra") or {}).get("shelf", {}).get("keeps_source")
-    for iid in body.image_ids:
+    for iid in [i for i in body.image_ids for _ in range(body.tries)]:
         wf, kind = _template(body.path)
         try:
             wf = _with_file(c, wf, kind, iid, body.artifact)

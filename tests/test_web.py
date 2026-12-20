@@ -969,6 +969,10 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 q = c.get("/api/queue").json()
                 tries = [j for j in q["pending"] if j.get("positive") in ("nil", "a fox")]
                 assert len(tries) == 3 and not any(j["dup_of"] for j in tries), [(j["positive"], j["dup_of"]) for j in tries]
+                with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):  # three takes at once
+                    r = c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": "a cat"}, "tries": 3}).json()
+                takes = [j for j in c.get("/api/queue").json()["pending"] if j.get("positive") == "a cat"]
+                assert r["sent"] == 3 and len(takes) == 3 and not any(j["dup_of"] for j in takes)  # each its own seed
                 subs = {(k, s_) for k, s_ in db.connect().execute("SELECT kind, source_id FROM submissions WHERE source_id = ?", (vid["id"],))}
                 assert subs == {("apply", vid["id"]), ("extend", vid["id"])}  # each job knows the video it started from
             finally:

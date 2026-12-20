@@ -182,6 +182,13 @@
       "title": "Path",
       "type": "string"
      },
+     "tries": {
+      "default": 1,
+      "maximum": 8.0,
+      "minimum": 1.0,
+      "title": "Tries",
+      "type": "integer"
+     },
      "values": {
       "additionalProperties": true,
       "default": {},

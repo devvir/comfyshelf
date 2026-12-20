@@ -3397,6 +3397,11 @@ export interface components {
             /** Path */
             path: string;
             /**
+             * Tries
+             * @default 1
+             */
+            tries?: number;
+            /**
              * Values
              * @default {}
              */

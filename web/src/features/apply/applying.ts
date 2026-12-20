@@ -38,9 +38,9 @@ async function quick(req: ApplyRequest, front: boolean) {
   else await queue(req, front);
 }
 
-export async function queue(req: ApplyRequest, front: boolean, values: Record<string, unknown> = {}) {
+export async function queue(req: ApplyRequest, front: boolean, values: Record<string, unknown> = {}, tries = 1) {
   const { path, menu, ids, artifact } = req;
-  const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, front, values } }));
+  const r = await ok(client.POST('/api/apply', { body: { path, image_ids: ids, artifact, front, values, tries } }));
   toast(`${r.sent} ${menu} job${r.sent === 1 ? '' : 's'} queued${front ? ' at the top' : ''}.${r.skipped ? ` ${r.skipped} file${r.skipped === 1 ? ' was' : 's were'} skipped.` : ''}`);
   if (r.sent) { autoOpenPreview(); refresh.queue(); }
 }

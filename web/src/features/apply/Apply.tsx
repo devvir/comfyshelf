@@ -32,14 +32,16 @@ export function Apply() {
   const blocked = !!data?.missing.length;
   // what was changed here; the rest as the template has it (a refresh, after a download, keeps the changes)
   const [edits, setEdits] = useState<Record<string, unknown>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<string | null>(null);
-  useEffect(() => { setEdits({}); setFailed(null); }, [req]);
+  const [tries, setTries] = useState(1);
+  useEffect(() => { setEdits({}); setFailed(null); setTries(1); }, [req]);
+  const random = !!data?.settings.some(s => s.random);  // a seed: several tries make different takes
   const valueOf = (s: ApplySetting) => s.name in edits ? edits[s.name] : s.value;
   const n = req?.ids.length ?? 0;
   const send = async (front: boolean) => {
     if (!req || busy) return;
     setBusy(true); setFailed(null);
     const changed = Object.fromEntries(Object.entries(edits).filter(([, v]) => v !== undefined));  // a seed left empty: random
-    try { await queue(req, front, changed); close(); }
+    try { await queue(req, front, changed, tries); close(); }
     catch (e) { setFailed(errorText(e)); }
     finally { setBusy(false); }
   };
@@ -52,9 +54,11 @@ export function Apply() {
           {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
           {data?.settings.map(s => <FormRow key={s.name} label={s.name}>
             <Field s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
+          {random && <FormRow label="Tries" hint="Each with its own seed">
+            <NumberField kind="count" min={1} max={8} value={tries} onChange={v => setTries(typeof v === 'number' ? v : 1)} aria-label="Tries" /></FormRow>}
         </FormGrid>
       </DialogLayout></DialogBody>
-      <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data || blocked} busy={busy} onQueue={send} onClose={close}
+      <QueueFooter label={n * tries > 1 ? `Queue ${n * tries}` : 'Queue'} disabled={!data || blocked} busy={busy} onQueue={send} onClose={close}
         status={failed ? <span className="bad">{failed}</span>
           : n > 1 ? <small>The same settings for each video</small>
           : <Group gap={8}>

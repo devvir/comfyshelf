@@ -2183,7 +2183,8 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await dialog.getByLabel('Prompt').fill('She waves at the camera.');
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  expect(sent).toEqual({ path: 'local:shelf/Video/wan22_extend_video.json', image_ids: [expect.any(Number)], front: false, values: { Prompt: 'She waves at the camera.' } });
+  expect(sent).toEqual({ path: 'local:shelf/Video/wan22_extend_video.json', image_ids: [expect.any(Number)], front: false, tries: 1,
+    values: { Prompt: 'She waves at the camera.' } });
   // opened again: the template's settings, not the last window's; a typed seed goes with the job
   await enhance();
   await menu(page).getByText('Extend...', { exact: true }).click();
@@ -2192,6 +2193,13 @@ test("a video's Enhance menu: the templates that work on a video, each with a wi
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(sent).toMatchObject({ values: { seed: 42 } });
+  // several takes of the same part at once, each with its own seed
+  await enhance();
+  await menu(page).getByText('Extend...', { exact: true }).click();
+  await dialog.getByLabel('Tries').fill('3');
+  await dialog.getByRole('button', { name: 'Queue 3', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toMatchObject({ tries: 3 });
   // a video made by extending another: Retry extension starts from the video before, Undo extension puts it back
   let settingsAsked = '', undone = false;
   page.on('request', q => { if (/\/api\/apply\/\d+\/settings/.test(q.url())) settingsAsked = q.url(); });
