@@ -483,6 +483,8 @@ family's folder, if its family is known. Files you keep in folders of your own a
 - A file whose family is unknown stays where it is. Set its family in Tools > Models and it moves at the next start.
 - When the family's folder already holds the same file, the extra copy is removed.
 - When it holds a different file with the same name, neither moves. Tools > Models lists these files.
+- A file in `checkpoints/` that holds only a diffusion model, with no VAE and no text encoder, goes to
+  `diffusion_models/` instead. Sites often label these files as checkpoints.
 
 Workflows and images made before a move keep working. ComfyShelf finds the file under the same name in its new folder.
 

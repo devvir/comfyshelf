@@ -27,12 +27,15 @@ def test_a_model_in_a_kinds_folder_goes_into_its_familys_folder(tmp_path):
     _put(root / "checkpoints" / "SDXL" / "realvisXL.safetensors", b"one" * 1024)
     _put(root / "checkpoints" / "realvisXL.safetensors", b"two" * 1024)       # another file of that name: neither moves
     _put(root / "checkpoints" / "odd_one.safetensors")
+    head = b'{"blocks.0.self_attn.q.weight": {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]}}'
+    _put(root / "checkpoints" / "wan22Enhanced_nsfwV2Q8High.safetensors", len(head).to_bytes(8, "little") + head + b"\0\0")  # a diffusion model alone, called a checkpoint
     shelf.set_family(c, "odd_one.safetensors", "flux")                   # its family, said by hand: kept with it
-    assert model_folders.tidy(root) == 5
+    assert model_folders.tidy(root) == 6
     has = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
     assert has == ["checkpoints/Flux/odd_one.safetensors", "checkpoints/SDXL/dreamshaperXL.safetensors", "checkpoints/SDXL/juggernautXL_v9.preview.png",
                    "checkpoints/SDXL/juggernautXL_v9.safetensors", "checkpoints/SDXL/realvisXL.safetensors", "checkpoints/mine/fluxDev.safetensors",
                    "checkpoints/mystery.safetensors", "checkpoints/realvisXL.safetensors", "diffusion_models/Wan/smoothMixWan2214B_i2vV20High.safetensors",
+                   "diffusion_models/Wan/wan22Enhanced_nsfwV2Q8High.safetensors",
                    "loras/Pony/pony_style_v2.safetensors"]
     assert model_folders.unmoved == ["checkpoints/realvisXL.safetensors"]
     assert shelf.family_overrides(c) == {"Flux/odd_one.safetensors": "flux"}

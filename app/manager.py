@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import logging
 import os
 import re
 import threading
@@ -21,6 +22,8 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from . import shelf_token
+
+log = logging.getLogger("comfyshelf.downloads")
 
 MANAGER_RAW = "https://raw.githubusercontent.com/Comfy-Org/ComfyUI-Manager/main/"
 LISTS = {"nodes": "custom-node-list.json", "node_map": "extension-node-map.json", "models": "model-list.json", "stats": "github-stats.json"}
@@ -615,10 +618,11 @@ def _into_family(d: Download, at: Path) -> None:
         return
     try:
         rel = model_folders.place(db.connect(), _models_root(), kind[0], at.name)
-    except OSError:
-        return  # it stays where it arrived
+    except Exception:  # noqa: BLE001 - a folder it can't write, the library busy: it stays where it arrived, the download is done
+        log.exception("putting %s into its family's folder", at.name)
+        return
     if rel:
-        d.folder = f"{kind[0]}/{rel.rsplit('/', 1)[0]}"
+        d.folder = rel.rsplit("/", 1)[0]
 
 
 def _download(d: Download, dest: Path, token: str | None) -> None:

@@ -7,6 +7,7 @@ yet, and a file only when its place is free."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import secrets
 import shutil
@@ -19,6 +20,8 @@ from .. import db, events, export, model_folders, users
 from ..states import IMG, JOB
 from . import match
 from .paths import under
+
+log = logging.getLogger("comfyshelf.import")
 
 
 class Merge:
@@ -326,9 +329,12 @@ class Merge:
             _move(src, dest)
             n += 1
         if kind == "models":
-            if model_folders.tidy(to, self.c):  # what came into a kind's folder, into its family's folder
-                from .. import manager
-                manager._engines_look_again()
+            try:
+                if model_folders.tidy(to, self.c):  # what came into a kind's folder, into its family's folder
+                    from .. import manager
+                    manager._engines_look_again()
+            except Exception:  # noqa: BLE001 - the models stay where they came; the next start puts them in place
+                log.exception("putting imported models into their family's folder")
             cols = self.columns("model_info")
             self.copy_rows("model_info", self.src.execute(f"SELECT {','.join(cols)} FROM model_info"))  # noqa: S608
         self.done[kind] = n

@@ -56,15 +56,20 @@ def _companions(src: Path) -> list[Path]:
 
 
 def place(c, root: Path, kind: str, name: str, over: dict | None = None, known: dict | None = None) -> str | None:
-    """One file directly in a kind's folder, into its family's folder when its family is known: its new path
-    within the kind's folder, or None when it stays."""
+    """One file directly in a kind's folder, into its family's folder when its family is known: its new path in the
+    models folder (diffusion_models/Wan/x.safetensors), or None when it stays."""
     over = shelf.family_overrides(c) if over is None else over
     known = shelf.known_families(c) if known is None else known
     family, _how = shelf.family_source(name, over, known)
     if not family or family == shelf.NOT_A_MODEL:
         return None
     rel = f"{folder_for(family, name)}/{name}"
-    src, dest = root / kind / name, root / kind / rel
+    src = root / kind / name
+    to = kind
+    if kind == "checkpoints":  # a diffusion model alone (no VAE, no text encoder): ComfyUI loads it from diffusion_models
+        from .manager import diffusion_only
+        to = "diffusion_models" if diffusion_only(src) else kind
+    dest = root / to / rel
     if dest.exists():
         if not same_file(src, dest):
             unmoved.append(f"{kind}/{name}")
@@ -83,10 +88,10 @@ def place(c, root: Path, kind: str, name: str, over: dict | None = None, known: 
                 os.replace(p, dest.parent / p.name)
         os.replace(src, dest)
         log.info("moved %s/%s into %s", kind, name, rel)
-    if name in over:  # the family you said goes with the file
+    if name in over:  # the family you said goes with the file (each kind's files are named from their kind's folder)
         shelf.set_family(c, rel, over[name])
         shelf.set_family(c, name, None)
-    return rel
+    return f"{to}/{rel}"
 
 
 def tidy(root: Path | None, c=None) -> int:
