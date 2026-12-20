@@ -44,16 +44,15 @@ export function dispatch(e: ServerEvent): void {
   }
 }
 
-/** A function called once after the last call within a wait (many events, one reaction), and during a long run of
- * calls at least every `most` ms, so a steady stream of events still shows. */
-export function gathered(fn: () => void, ms = 300, most = ms * 10): () => void {
-  let t: ReturnType<typeof setTimeout> | undefined, first = 0;
-  const run = () => { t = undefined; first = 0; fn(); };
+/** A function called `ms` after the first of a few calls (many events, one reaction), and, while calls keep coming,
+ * at most once every `gap` ms: a queue finishing a job a second (an Inspect run over thousands of images) refreshes
+ * what it shows every few seconds, not on every event. The last call is never lost. */
+export function gathered(fn: () => void, ms = 300, gap = 2000): () => void {
+  let t: ReturnType<typeof setTimeout> | undefined, last = -Infinity;
+  const run = () => { t = undefined; last = Date.now(); fn(); };
   return () => {
-    const now = Date.now();
-    first ||= now;
-    clearTimeout(t);
-    t = setTimeout(run, Math.max(0, Math.min(ms, first + most - now)));
+    if (t) return;  // one is coming, and reads what this call says too
+    t = setTimeout(run, Math.max(ms, last + gap - Date.now()));
   };
 }
 

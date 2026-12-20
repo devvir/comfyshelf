@@ -29,11 +29,20 @@ describe('the page\'s events', () => {
     vi.useRealTimers();
   });
 
-  it('a steady stream of events still shows, and a costly reaction is spaced out without losing the last', () => {
+  it('a steady stream of events refreshes every few seconds, not on every event, and the last is never lost', () => {
     vi.useFakeTimers();
-    const fn = vi.fn(), once = gathered(fn, 100, 300);
-    for (let i = 0; i < 10; i++) { once(); vi.advanceTimersByTime(50); }  // never 100 ms of quiet
-    expect(fn).toHaveBeenCalledTimes(1);
+    const fn = vi.fn(), once = gathered(fn, 100, 1000);
+    for (let i = 0; i < 20; i++) { once(); vi.advanceTimersByTime(250); }  // four events a second for five seconds
+    expect(fn.mock.calls.length).toBeGreaterThanOrEqual(4);
+    expect(fn.mock.calls.length).toBeLessThanOrEqual(6);
+    const n = fn.mock.calls.length;
+    vi.advanceTimersByTime(1000);
+    expect(fn).toHaveBeenCalledTimes(n + 1);  // the last one's reaction
+    vi.advanceTimersByTime(5000);
+    expect(fn).toHaveBeenCalledTimes(n + 1);
+    once();
+    vi.advanceTimersByTime(100);
+    expect(fn).toHaveBeenCalledTimes(n + 2);  // after a quiet spell, a lone event shows at once
     const slow = vi.fn(), calm = spaced(slow, 1000);
     calm(); calm(); calm();
     expect(slow).toHaveBeenCalledTimes(1);  // at once
