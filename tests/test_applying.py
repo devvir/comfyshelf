@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent / "templates"
 def test_the_window_shows_the_settings_on_the_box_and_a_change_reaches_the_job():
     wf = json.loads((ROOT / "Video" / "wan22_extend_video.json").read_text())
     shown = {s["name"]: s for s in applying._settings(wf, DEFS)}
-    assert list(shown) == ["Prompt", "Wan high-noise model", "Wan low-noise model", "length", "seed"]
+    assert list(shown) == ["Prompt", "Wan high-noise model", "Wan low-noise model", "length", "colour method", "colour strength", "seed"]  # the colours: kept from the first picture (ColorTransfer)
     assert shown["Prompt"]["kind"] == "STRING" and shown["Prompt"]["multiline"]
     assert shown["length"]["kind"] == "INT" and shown["length"]["value"] == 81 and shown["length"]["step"]
     assert shown["Wan high-noise model"]["kind"] == "COMBO" and shown["Wan high-noise model"]["options"] is not None
