@@ -18,6 +18,7 @@ it is running when Inspect jobs arrive finishes first."""
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 
@@ -76,6 +77,8 @@ def on(all_: engines.Engines) -> list[engines.Engine]:
 GIB = 1 << 30
 MARGIN = 2 * GIB        # left free on the card
 RAM_MARGIN = 6 * GIB    # left free in the machine's memory
+CPU_KEEP = 2            # processor threads left to everything else: each side engine uses one (./shelf sets it), since
+                        # Counts' detectors run on the processor
 VRAM_GUESS = 2 * GIB    # what one side engine takes of its card, until it is measured
 RAM_GUESS = 3 * GIB     # and of the machine's memory
 SETTLE = 20.0           # seconds after a change before the next: the engines started, their figures read
@@ -97,7 +100,7 @@ def _mem_available() -> int | None:
     return None
 
 
-def plan(c, all_: engines.Engines, now: float | None = None, mem: int | None = None) -> dict[int, int]:
+def plan(c, all_: engines.Engines, now: float | None = None, mem: int | None = None, cpus: int | None = None) -> dict[int, int]:
     """Auto's numbers for each card, worked out again (at most every few seconds; from the queue's worker)."""
     global _looked, _busy_at
     now = time.time() if now is None else now
@@ -111,6 +114,7 @@ def plan(c, all_: engines.Engines, now: float | None = None, mem: int | None = N
     room = {(engines.side_of(e.id) or (0, 0))[0] for e in all_.side}
     most = {k: sum(1 for e in all_.side if (engines.side_of(e.id) or (0, 0))[0] == k) for k in room}
     kept = reserved()
+    threads = max(1, (cpus or os.cpu_count() or 1) - CPU_KEEP)  # side engines on every card together, one thread each
     for k in sorted(room):
         a = auto.setdefault(k, {"n": 0, "at": 0.0, "was": 0, "free": None, "mem": None, "vram": VRAM_GUESS, "ram": RAM_GUESS})
         card = all_.all[k - 1] if 0 < k <= len(all_.all) else None
@@ -132,7 +136,9 @@ def plan(c, all_: engines.Engines, now: float | None = None, mem: int | None = N
         fit = (card.free - keep) // a["vram"]
         if mem is not None:
             fit = min(fit, (mem - RAM_MARGIN) // a["ram"])
-        _change(a, max(0, min(most[k], a["n"] + max(-a["n"], min(int(fit), STEP)))), now, card, mem)
+        others = sum(b["n"] for j, b in auto.items() if j != k)
+        top = min(most[k], threads - others)
+        _change(a, max(0, min(top, a["n"] + max(-a["n"], min(int(fit), STEP)))), now, card, mem)
     return {k: a["n"] for k, a in auto.items()}
 
 

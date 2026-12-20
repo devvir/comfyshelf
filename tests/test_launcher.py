@@ -120,7 +120,7 @@ def test_two_intel_arc_cards_get_an_engine_each_that_sees_only_its_card(project)
     assert list(made) == ["engine", "engine-2", "engine-all", "api", *sides]
     # up to sixteen small engines beside each card's, for Counts: on that card only, started by the app as its setting says
     assert made["side-1-1"][:4] == ["extends: { file: docker-compose.yml, service: engine }", "container_name: comfyshelf-side-1-1", "profiles: [side]",
-                                    'environment: { PORT: "8292" }']
+                                    'environment: { PORT: "8292", OMP_NUM_THREADS: "1", MKL_NUM_THREADS: "1", OPENBLAS_NUM_THREADS: "1" }']  # one processor thread each
     assert all("devices: [/dev/dri/renderD128:/dev/dri/renderD128, /dev/dri/card0:/dev/dri/card0]" in made[f"side-1-{j}"] for j in range(1, 17))
     assert all("devices: [/dev/dri/renderD129:/dev/dri/renderD129, /dev/dri/card1:/dev/dri/card1]" in made[f"side-2-{j}"] for j in range(1, 9))
     assert env["SIDE_URLS"].split(",")[:3] == ["side-1-1=http://127.0.0.1:8292", "side-2-1=http://127.0.0.1:8293", "side-1-2=http://127.0.0.1:8294"]

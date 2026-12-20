@@ -29,6 +29,7 @@ class QueueJob(Task):
     seconds: float | None = None
     finished: float | None = None
     card: str | None = None      # the card that runs it, or that root said will (root, on a machine with several)
+    side: str | None = None      # a running job on one of its card's side engines: which (Side 3)
     pin: str | None = None       # a waiting job: the engine root said runs it (Run on)
     why: str | None = None       # a running job taken ahead of others: why, as a label (dispatch.py)
 

@@ -10517,6 +10517,17 @@
       ],
       "title": "Shift"
      },
+     "side": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Side"
+     },
      "size": {
       "anyOf": [
        {

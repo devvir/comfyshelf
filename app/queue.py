@@ -217,7 +217,11 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
     machine = engines.machine.all if engines.machine else []
     n_engines, cards = max(1, len(machine)), {e.id: e.label or f"Card {i + 1}" for i, e in enumerate(machine)}
     cards[engines.SHARED] = engines.EVERY  # a job given every card (speed.py)
-    cards.update({e.id: e.label for e in (engines.machine.side if engines.machine else [])})  # a side engine's job (side.py)
+    # a side engine's job (side.py): on its card, by the side engine's own number
+    sides = {e.id: e for e in (engines.machine.side if engines.machine else [])}
+    for sid in sides:
+        k = (engines.side_of(sid) or (0, 0))[0]
+        cards[sid] = cards.get(machine[k - 1].id) if 0 < k <= len(machine) else sides[sid].label
     # the space the request is in (users.py): its own jobs in full; another space's job only takes its place in line
     w = users.current()
     P, root = users.profile_id(), (w.root if w else True)
@@ -263,8 +267,10 @@ def snapshot(c, monitor=None, q: str = "", group: str = "", offset: int = 0, lim
         # what it is doing now (Sampling, VAE decode...), and whether it has run far longer than jobs like it do
         run["stage"] = live.stage_of(c, run_row["id"], t["node"]) if t and mine(run_row) else None
         run["overdue"] = bool(run["estimate"]) and run["elapsed"] > max(OVERDUE * run["estimate"], run["estimate"] + OVERDUE_MIN_S)
-        if root and n_engines > 1:
+        if root and (n_engines > 1 or run_row["engine"] in sides):
             run["card"] = cards.get(run_row["engine"])  # which card runs it: root's to know
+            if run_row["engine"] in sides:
+                run["side"] = f"Side {engines.side_of(run_row['engine'])[1]}"  # which of the card's side engines
         if mine(run_row):
             run["why"] = run_row["why"]  # taken ahead of others: why (its own space's to know; nothing of another's job is in it)
         free_at.append(now + run["left"] if run["left"] is not None else None)

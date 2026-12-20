@@ -6784,6 +6784,8 @@ export interface components {
             seed?: number | null;
             /** Shift */
             shift?: number | null;
+            /** Side */
+            side?: string | null;
             /** Size */
             size?: string | null;
             /** Source */

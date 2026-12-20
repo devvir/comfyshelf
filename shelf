@@ -616,6 +616,9 @@ side_engines() {  # HW N CARDS: small engines beside each card's, for quick jobs
                   # SIDE_MAX of them per card (16 unless set in .env), side-CARD-NUMBER, under the profile "side": the
                   # app has the builder start as many per card as its setting says. CARDS: each card's line (card render
                   # index); empty: they see what the engine sees. Their names and addresses go in .env (SIDE_URLS)
+  # one processor thread each: Counts' detectors run on the processor, and many engines each using every thread
+  # spend their time waiting on each other (the app runs at most as many as the machine has threads: side.py)
+  SIDE_THREADS='OMP_NUM_THREADS: "1", MKL_NUM_THREADS: "1", OPENBLAS_NUM_THREADS: "1"'
   sn=${2:-1} smax=$(port SIDE_MAX); smax=${smax:-16}
   case $sn in ''|*[!0-9]*) sn=1 ;; esac
   case $smax in ''|*[!0-9]*) smax=16 ;; esac
@@ -634,10 +637,10 @@ side_engines() {  # HW N CARDS: small engines beside each card's, for quick jobs
       if [ -n "$3" ]; then
         sline=$(printf '%s\n' "$3" | sed -n "${si}p")
         scard=$(echo "$sline" | cut -d' ' -f1) srender=$(echo "$sline" | cut -d' ' -f2) sidx=$(echo "$sline" | cut -d' ' -f3)
-        echo "    environment: { PORT: \"$sp\"$(card_env "$1" "$scard") }"
+        echo "    environment: { PORT: \"$sp\", $SIDE_THREADS$(card_env "$1" "$scard") }"
         card_devices "$1" "$scard" "$srender" "$sidx"
       else
-        echo "    environment: { PORT: \"$sp\" }"
+        echo "    environment: { PORT: \"$sp\", $SIDE_THREADS }"
         [ "$1" = cpu ] || card_devices "$1" all
       fi
       si=$((si + 1)) sk=$((sk + 1))

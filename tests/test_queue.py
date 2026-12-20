@@ -1601,32 +1601,39 @@ def test_auto_runs_as_many_side_engines_as_the_card_and_the_machine_have_room_fo
     card1, card2 = all_.all
     card1.free, card2.free, card1.peak = 20 * GIB, 28 * GIB, 8 * GIB
     t = 1000.0
-    assert side.plan(c, machine, now=t, mem=40 * GIB) == {1: 0, 2: 0}  # the lane has no jobs: none
+    assert side.plan(c, machine, now=t, mem=40 * GIB, cpus=32) == {1: 0, 2: 0}  # the lane has no jobs: none
     jobqueue.add(c, graph(1), lane=side.LANE)
     t += side.EVERY
-    assert side.plan(c, machine, now=t, mem=40 * GIB) == {1: 0, 2: 4}  # a few, on the card kept for Inspect
+    assert side.plan(c, machine, now=t, mem=40 * GIB, cpus=32) == {1: 0, 2: 4}  # a few, on the card kept for Inspect
     t += 1
-    assert side.plan(c, machine, now=t, mem=40 * GIB) == {1: 0, 2: 4}  # within a few seconds: as it was
+    assert side.plan(c, machine, now=t, mem=40 * GIB, cpus=32) == {1: 0, 2: 4}  # within a few seconds: as it was
     card2.free = 22 * GIB  # the four took 6 GB of the card, and 4 GB of the machine
     t += side.SETTLE
-    assert side.plan(c, machine, now=t, mem=36 * GIB)[2] == 8
+    assert side.plan(c, machine, now=t, mem=36 * GIB, cpus=32)[2] == 8
     assert (side.auto[2]["vram"], side.auto[2]["ram"]) == (int(1.5 * GIB), 1 * GIB)  # what one takes, measured
     card2.free = 16 * GIB  # four more, as measured
     t += side.SETTLE
-    assert side.plan(c, machine, now=t, mem=32 * GIB)[2] == 12
+    assert side.plan(c, machine, now=t, mem=32 * GIB, cpus=32)[2] == 12
     card2.free = 10 * GIB
     t += side.SETTLE
-    assert side.plan(c, machine, now=t, mem=28 * GIB)[2] == 16  # (10 - 2) / 1.5: room for five more, sixteen at most
+    assert side.plan(c, machine, now=t, mem=28 * GIB, cpus=32)[2] == 16  # (10 - 2) / 1.5: room for five more, sixteen at most
     card2.free = 1 * GIB  # under the margin (another program took some of the card meanwhile): one fewer
     t += side.SETTLE
-    assert side.plan(c, machine, now=t, mem=24 * GIB)[2] == 15
+    assert side.plan(c, machine, now=t, mem=24 * GIB, cpus=32)[2] == 15
     assert side.on(machine) and all(engines.side_of(e.id)[0] == 2 for e in side.on(machine))
     c.execute("UPDATE queue SET state = 'done'")
     c.commit()
     t += side.IDLE + 1
-    assert side.plan(c, machine, now=t, mem=24 * GIB) == {1: 0, 2: 0}  # no jobs for a while: all stopped
+    assert side.plan(c, machine, now=t, mem=24 * GIB, cpus=32) == {1: 0, 2: 0}  # no jobs for a while: all stopped
     monkeypatch.setattr(side, "per_card", lambda: None)
     assert side.wanted(machine) == {1: 0, 2: 0}
+    # at most one per processor thread, less two: Counts runs on the processor, one thread in each
+    jobqueue.add(c, graph(9), lane=side.LANE)
+    card2.free = 28 * GIB
+    for _ in range(4):
+        t += side.SETTLE
+        side.plan(c, machine, now=t, mem=60 * GIB, cpus=8)
+    assert side.auto[2]["n"] == 6
 
 
 def test_a_round_left_with_a_write_open_does_not_lock_out_the_hand_overs(two):
