@@ -71,7 +71,7 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
                   src={`/api/apply/${req.it.id}/first-frame${req.artifact != null ? `?artifact=${req.artifact}` : ''}`}
                   shown={s === pick ? found.src : null} busy={s === pick && found.busy}
                   hint={s !== pick || !pointsOf(s).length ? `Click the ${s.name.toLowerCase()}` : found.busy ? `Finding the ${s.name.toLowerCase()}...`
-                    : found.error ?? (found.src ? `The ${s.name.toLowerCase()} is the bright part` : `Click the ${s.name.toLowerCase()}`)}
+                    : found.error ?? (found.src ? 'The bright part is who was found.' : `Click the ${s.name.toLowerCase()}`)}
                   onChange={v => setEdits(x => ({ ...x, [s.name]: JSON.stringify(v) }))} /></FormRow>
             : <FormRow key={s.name} label={s.name}>
                 <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}

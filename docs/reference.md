@@ -634,7 +634,8 @@ since they do not work on a video.
 |---|---|
 | Extend | Five more seconds after the end of the video, from a prompt |
 | Fix colours | Colours that faded or drifted brought back to those of the first frame |
-| Fix identity | One person drawn again in every frame as they look in the first frame |
+| Fix face | One face drawn again in every frame as it looks in the first frame; nothing else changes |
+| Replace person | One person drawn again in every frame as they look in the first frame |
 | Redraw | Sharper detail: the video redrawn at a low denoise, at up to 720p, like a hires pass for a picture |
 | Smoother motion | Twice the frames, at twice the frame rate |
 | Slower | Slow motion without stutter, up to four times slower |
@@ -673,23 +674,36 @@ made by extending another has two more entries in its Enhance menu:
 Takes of the same video sit side by side in the gallery, each with the earlier versions as its artifacts. Keep the
 one that works and delete the others. Extending from the canvas does not keep the video before.
 
-### Fixing a person's identity
+### Fixing a face
 
-Over several extensions a face slowly changes. **Fix identity** draws one person again in every frame, as they look
-in the video's first frame, and keeps their motion and everything around them.
+Over several extensions a face slowly changes. A video's Enhance menu has two ways to fix that.
 
-1. Click the person on the first frame shown in the window, anywhere on their face or body. A ring marks the
+**Fix face** draws one face again in every frame, as it looks in the video's first frame, and keeps every other
+pixel of the video: clothes, hands, what the person does and the background. Use it to keep a face the same.
+
+**Replace person** draws the whole person again, face, body and clothes, from their pose in each frame. It follows
+the motion, but not what happens to clothes: a jacket taken off is not kept. Use it to put someone else in a video.
+
+1. Click the face (or, for Replace person, the person) on the first frame shown in the window. A ring marks the
    click, and a second click moves it. ComfyShelf then shows who was found: the person stays bright and the rest
-   of the frame dims. If the wrong person or only part of them is bright, click again somewhere else on them.
-2. Check the prompt. It starts as the video's latest prompt and describes the whole video.
+   of the frame dims. If the wrong person is bright, click again somewhere else on them.
+2. Check the prompt. It starts as the video's latest prompt.
 3. Click **Queue**.
 
 The result is a new video at the same size, frame rate and sound. A video of any length is done in one job, in parts
-of 81 frames, each part continuing the one before. **Longest side** sets the size it is made at, 896 pixels by
-default; the result is scaled back to the video's own size.
+of 81 frames, each part continuing the one before. **Longest side** sets the size the face or person is drawn at;
+the result is scaled back to the video's own size. With Fix face, only the face comes from that size: the rest of
+each frame is the video's own.
 
-It uses SCAIL-2, which follows the person with SAM3. Both come with ComfyUI. The window offers the model files the
-engine lacks: the SCAIL-2 model (about 16 GB), its quality LoRA, a speed LoRA, the SAM3 model and CLIP vision.
+| | Fix face | Replace person |
+|---|---|---|
+| What is drawn | The face only | Face, body and clothes |
+| Kept as it was | Everything but the face | The background and the motion |
+| Models | Wan 2.1 VACE (over 30 GB to download, held in half that), a speed LoRA, SAM3 | SCAIL-2 (about 16 GB), its quality LoRA, a speed LoRA, SAM3, CLIP vision |
+| Longest side, by default | 832 pixels | 896 pixels |
+
+A face turned away from the camera has nothing to draw, and Fix face leaves it as it is. Both follow the person with
+SAM3, which comes with ComfyUI. The window offers the model files the engine lacks.
 
 A template you make can be in these menus too. See "Templates that work on a picture or video" in
 [development](development.md).

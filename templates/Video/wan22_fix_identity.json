@@ -11,9 +11,9 @@
    ]
   },
   "shelf": {
-   "title": "Fix a person's identity (SCAIL-2)",
-   "purpose": "One person kept the same all through a video, as they are in its first frame.",
-   "description": "In a long video a face slowly changes, part after part. SCAIL-2 draws the person you pick again in every frame, as they look in the first frame, keeping their motion and everything around them. Click the person on the first frame: SAM3 finds them and follows them through the video. The video is made in parts of 81 frames, each joined to the part before. The new video has the same size, frame rate and sound.",
+   "title": "Replace a person (SCAIL-2)",
+   "purpose": "One person drawn again all through a video, as they are in its first frame: face, body and clothes.",
+   "description": "In a long video a face slowly changes, part after part. SCAIL-2 draws the person you pick again in every frame, as they look in the first frame, keeping their motion and everything around them. Click the person on the first frame: SAM3 finds them and follows them through the video. The video is made in parts of 81 frames, each joined to the part before. The new video has the same size, frame rate and sound. The person is drawn from their pose, so what their clothes do (a jacket taken off) is not kept: to keep everything but the face, use Fix face.",
    "tags": [
     "Video",
     "Video to Video",
@@ -21,7 +21,7 @@
     "Wan 2.1"
    ],
    "applies_to": "videos",
-   "menu": "Fix identity",
+   "menu": "Replace person",
    "points": [
     "Person"
    ],
@@ -92,7 +92,7 @@
    "flags": {},
    "order": 1,
    "mode": 0,
-   "title": "Fix a person's identity (SCAIL-2)",
+   "title": "Replace a person (SCAIL-2)",
    "inputs": [
     {
      "name": "Video",
@@ -251,7 +251,7 @@
     "version": 1,
     "revision": 0,
     "config": {},
-    "name": "Fix a person's identity (SCAIL-2)",
+    "name": "Replace a person (SCAIL-2)",
     "state": {
      "lastGroupId": 7,
      "lastNodeId": 52,

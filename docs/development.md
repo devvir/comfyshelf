@@ -268,7 +268,7 @@ with no video in, is listed by its nodes. New task opens it as the workflow `tem
 (`generate.choose`). Each picture is put in the template's picture input and handed to the engine as its jobs are
 queued. Each user's menu entries are the setting `convert.menu.entries`.
 
-Two more keys, used by Fix identity (`tools/template_specs/video/wan22_fix_identity.py`):
+Two more keys, used by Fix face and Replace person (`tools/template_specs/video/wan21_fix_face.py`, `wan22_fix_identity.py`):
 
 | Key | Meaning |
 |---|---|

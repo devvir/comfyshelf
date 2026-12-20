@@ -5,15 +5,16 @@ OVERLAP = FRAMES - STEP  # the frames of the part before that each part continue
 LONGEST = 896            # the longer side it is made at (SCAIL-2's size); the result is the video's own size again
 
 SPEC = {
-    "title": "Fix a person's identity (SCAIL-2)",
-    "purpose": "One person kept the same all through a video, as they are in its first frame.",
+    "title": "Replace a person (SCAIL-2)",
+    "purpose": "One person drawn again all through a video, as they are in its first frame: face, body and clothes.",
     "description": "In a long video a face slowly changes, part after part. SCAIL-2 draws the person you pick again in "
                    "every frame, as they look in the first frame, keeping their motion and everything around them. "
                    "Click the person on the first frame: SAM3 finds them and follows them through the video. The video "
                    "is made in parts of 81 frames, each joined to the part before. The new video has the same size, "
-                   "frame rate and sound.",
+                   "frame rate and sound. The person is drawn from their pose, so what their clothes do (a jacket taken "
+                   "off) is not kept: to keep everything but the face, use Fix face.",
     "tags": ["Video", "Video to Video", "SCAIL-2", "Wan 2.1"],
-    "applies_to": "videos", "menu": "Fix identity",  # the Enhance menu of a video
+    "applies_to": "videos", "menu": "Replace person",  # the Enhance menu of a video
     "points": ["Person"],  # a setting picked as points on the video's first frame (the window shows the frame)
     "parts": {"frames": FRAMES, "step": STEP},  # built for each video with as many parts as it needs (app/routes/applying.py)
     "vram": 24,

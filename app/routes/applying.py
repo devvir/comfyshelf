@@ -98,7 +98,7 @@ def picked(iid: int, body: PickIn):
     frame with everything else dimmed (a preview, nothing kept: no card). Its picture: /api/canvas/run/{prompt_id}."""
     import io
     if not _points(body.points):
-        raise HTTPException(422, "Click where the person is on the first frame.")
+        raise HTTPException(422, "Click a point on the first frame.")
     c = db.connect()
     path = _path_of(c, iid, body.artifact)
     if path is None or not path.exists():

@@ -2261,7 +2261,7 @@ test('Convert to video: a picture\'s menu offers your templates; New task opens 
   await page.request.put('/api/prefs', { data: { key: 'convert.menu.entries', value: null } });  // back to the entries everyone starts with
 });
 
-test('Fix identity: the person is clicked on the first frame before it can be queued', async ({ browser }) => {
+test('Fix face: the face is clicked on the first frame before it can be queued; Replace person is the other way', async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
@@ -2269,7 +2269,7 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
     if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
     await r.fulfill({ response: res, json: body });
   });
-  await page.route(/\/api\/apply\/\d+\/settings\?.*fix_identity/, async r => {  // an engine with SCAIL-2 and SAM3 (this one has none)
+  await page.route(/\/api\/apply\/\d+\/settings\?.*fix_face/, async r => {  // an engine with VACE and SAM3 (this one has none)
     const res = await r.fetch();
     await r.fulfill({ response: res, json: { ...await res.json(), missing: [] } });
   });
@@ -2291,12 +2291,13 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
   await expect(cards(page).first().getByLabel('Video')).toBeVisible();
   await cards(page).first().click({ button: 'right' });
   await menu(page).getByText('Enhance', { exact: true }).hover();
-  await menu(page).getByText('Fix identity...', { exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /Fix a person's identity/ });
-  const frame = dialog.getByRole('img', { name: 'First frame: click the person' });
+  await expect(menu(page).getByText('Replace person...', { exact: true })).toBeVisible();  // the whole person drawn again: the other way
+  await menu(page).getByText('Fix face...', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /Fix a face/ });
+  const frame = dialog.getByRole('img', { name: 'First frame: click the face' });
   await expect(frame).toBeVisible();
-  await expect(dialog.getByText('Click the person on the first frame.')).toBeVisible();
-  await expect(dialog.getByText('Click the person', { exact: true })).toBeVisible();  // under the frame
+  await expect(dialog.getByText('Click the face on the first frame.')).toBeVisible();
+  await expect(dialog.getByText('Click the face', { exact: true })).toBeVisible();  // under the frame
   await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
   const box = (await frame.boundingBox())!;
   await frame.click({ position: { x: box.width / 4, y: box.height / 2 } });  // a quarter across, halfway down: (100, 400) on the frame
@@ -2311,8 +2312,8 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
   await frame.click({ position: { x: box.width / 4, y: box.height / 2 } });
   await expect(dialog.getByRole('button', { name: /^Remove point/ })).toHaveCount(1);
   // who it picks: shown on the frame, asked once the clicks settle
-  await expect(dialog.getByText('The person is the bright part')).toBeVisible();
-  await expect(dialog.getByRole('img', { name: 'First frame: click the person' })).toHaveAttribute('src', /picked\.png/);
+  await expect(dialog.getByText('The bright part is who was found.')).toBeVisible();
+  await expect(dialog.getByRole('img', { name: 'First frame: click the face' })).toHaveAttribute('src', /picked\.png/);
   expect(asked.length).toBeGreaterThanOrEqual(1);
   expect(JSON.parse(asked.at(-1)!)).toHaveLength(1);
   // the person picked: a click outside the window (a touchpad's stray tap) asks before losing it
@@ -2323,7 +2324,7 @@ test('Fix identity: the person is clicked on the first frame before it can be qu
   await expect(dialog.getByRole('button', { name: /^Remove point/ })).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const person = JSON.parse((sent as unknown as { values: { Person: string } }).values.Person) as { x: number; y: number }[];
+  const person = JSON.parse((sent as unknown as { values: { Face: string } }).values.Face) as { x: number; y: number }[];
   expect(person).toHaveLength(1);
   expect(Math.abs(person[0].x - 100)).toBeLessThan(4);  // in the frame's own pixels, whatever size it is shown at
   expect(Math.abs(person[0].y - 400)).toBeLessThan(4);

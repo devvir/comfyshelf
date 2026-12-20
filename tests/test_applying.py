@@ -82,3 +82,33 @@ def test_fix_identity_picks_the_person_on_the_first_frame_and_makes_any_length_i
         assert len(where) == 1 and job[where[0][0]]["inputs"]["value"] == '[{"x": 300, "y": 200}]'  # the points clicked
         seeds = {n["inputs"]["noise_seed"] for n in job.values() if n["class_type"] == "SamplerCustom"}
         assert len(seeds) == 1  # one seed for every part
+
+
+def test_fix_face_draws_only_the_face_and_keeps_every_other_pixel(monkeypatch):
+    """Fix face: the face is a point on the first frame; SAM3 follows that person and every face, and where they meet
+    is drawn again by VACE, part after part; the result is pasted on the video's own frames through that mask, so
+    nothing else changes. Each part after the first keeps its first frames as the part before made them."""
+    from types import SimpleNamespace
+    monkeypatch.setattr(applying, "_defs", lambda: SimpleNamespace(get=DEFS))
+    monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: "She walks along the beach.")
+    monkeypatch.setattr(applying.db, "connect", lambda: None)
+    path = "local:shelf/Video/wan21_fix_face.json"
+    got = {s["name"]: s for s in applying.settings(1, path)["settings"]}
+    assert got["Face"]["points"] and got["Face"]["value"] == ""
+    wf, _ = applying._template(path)
+    for frames, parts in ((49, 1), (161, 3)):
+        monkeypatch.setattr(applying, "_path_of", lambda c, iid, artifact=None: ROOT / "Video" / "wan21_fix_face.json")
+        monkeypatch.setattr(applying.media, "timing", lambda p, n=frames: (16.0, n))
+        built = applying._for_file(None, wf, 1)
+        applying._set(built, {"Face": '[{"x": 300, "y": 200}]'}, DEFS)
+        job = canvas.to_api(built, DEFS, random.Random(0))
+        drawn = [n for n in job.values() if n["class_type"] == "WanVaceToVideo"]
+        assert len(drawn) == parts and all("control_masks" in d["inputs"] and "reference_image" in d["inputs"] for d in drawn)
+        kept = [n for n in job.values() if n["class_type"] == "BatchMasksNode"]
+        assert len(kept) == parts - 1  # each part after the first: nothing drawn in the frames it continues
+        tracked = [n for n in job.values() if n["class_type"] == "SAM3_VideoTrack"]
+        assert {"initial_mask" in t["inputs"] for t in tracked} == {True, False}  # the person clicked, and every face
+        assert any(n["class_type"] == "MaskComposite" and n["inputs"]["operation"] == "and" for n in job.values())  # their face only
+        last = next(n for n in job.values() if n["class_type"] == "CreateVideo")
+        pasted = job[last["inputs"]["images"][0]]
+        assert pasted["class_type"] == "ImageCompositeMasked" and job[pasted["inputs"]["destination"][0]]["class_type"] == "GetVideoComponents"
