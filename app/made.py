@@ -59,6 +59,25 @@ def in_extra(made: dict | None, size: tuple[int, int] | None = None) -> dict:
     return {"extra_pnginfo": {"comfyshelf": {KEY: made, **({SIZE: list(size)} if size and all(size) else {})}}} if made else {}
 
 
+LIKE = "like"  # a job with no prompt of its own (a video recoloured, smoothed): its file is described as its source
+
+
+def like_extra(source_graph: dict | None) -> dict:
+    """A job's extra data saying its file is described by its source's workflow (the prompt, model and settings of
+    what it was made from), while it keeps its own job and signature: a video recoloured stays among its prompt's."""
+    return {"extra_pnginfo": {"comfyshelf": {LIKE: source_graph}}} if source_graph else {}
+
+
+def read_like(comfyshelf_text: str | None) -> dict | None:
+    """The workflow a file says describes it, when made by a job with no prompt of its own (like_extra)."""
+    try:
+        got = json.loads(comfyshelf_text or "null")
+    except ValueError:
+        return None
+    like = got.get(LIKE) if isinstance(got, dict) else None
+    return like if isinstance(like, dict) and like else None
+
+
 def _read(ours) -> tuple[dict, tuple[int, int] | None] | None:
     if not isinstance(ours, dict) or not isinstance(ours.get(KEY), dict) or not ours[KEY]:
         return None

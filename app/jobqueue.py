@@ -165,8 +165,8 @@ def add(c, graph: dict, workflow: dict | None = None, extra: dict | None = None,
                 front, at = False, (r - 1.0 if prev is None else (prev + r) / 2)
     pid = str(uuid.uuid4())
     ex = dict(extra or {})
-    if workflow is not None:
-        ex["extra_pnginfo"] = {"workflow": workflow}
+    if workflow is not None:  # beside what the extra carries already (made.py's description)
+        ex["extra_pnginfo"] = {**(ex.get("extra_pnginfo") or {}), "workflow": workflow}
     profile, user = (w.profile["id"], w.user["id"]) if w else (users.ROOT_PROFILE, None)
     graph = in_space(graph, w.profile["slug"] if w else users.own_slug(users.ROOT), pid)
     from . import prompting

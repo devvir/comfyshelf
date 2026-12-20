@@ -16,7 +16,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import canvas, comfy, comfymeta, context, db, engine_files, families, inpaint, jobqueue, jobvalues, may, media, templates, users, workflow
+from .. import canvas, comfy, comfymeta, context, db, engine_files, families, inpaint, jobqueue, jobvalues, made, may, media, templates, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -359,6 +359,15 @@ class ApplyIn(BaseModel):
     seeds: Seeds = Seeds()  # the seeds each file gets a job for (New task's choice)
 
 
+def _source_graph(c, iid: int) -> dict | None:
+    """The workflow a library file is described by (its generation), when it has one."""
+    r = c.execute("SELECT graph_json FROM images WHERE id = ? AND has_meta = 1", (iid,)).fetchone()
+    try:
+        return json.loads(r["graph_json"]) if r and r["graph_json"] else None
+    except ValueError:
+        return None
+
+
 @router.post("/api/apply", response_model=S.Applied)
 def queue(body: ApplyIn):
     """The template queued, once for each picture or video chosen (those of another kind are skipped). Each job
@@ -402,7 +411,9 @@ def queue(body: ApplyIn):
             if problems:
                 raise HTTPException(422, "; ".join(problems[:5]))
             sub = (workflow.signature(job), None if body.artifact else iid, body.artifact, time.time(), "extend" if keeps else "apply", profile)
-            after = jobqueue.add(c, job, workflow=wf, front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
+            # a template with no prompt of its own (Fix colours, Smoother motion): its result is described as its source
+            like = made.like_extra(_source_graph(c, iid)) if not body.artifact and not creation.has_prompt(job) else {}
+            after = jobqueue.add(c, job, workflow=wf, extra=like, front=body.front, after=after if body.front else None, also=lambda pid, sub=sub: c.execute(
                 "INSERT INTO submissions(prompt_id, gen_sig, source_id, source_artifact, created, kind, profile) VALUES (?,?,?,?,?,?,?)", (pid, *sub)))
             jobvalues.give(c, after, profile, creation.to_prompt(c, job, creation.of_image(c, iid, profile), profile, fill=True),
                            prompt_less=not creation.has_prompt(job))

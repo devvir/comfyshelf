@@ -37,6 +37,12 @@ def parse_file(path: Path) -> tuple[dict | None, str | None, int | None, int | N
             return meta, json.dumps(whole), w, h, None, workflow.signature(whole)
         except Exception:  # noqa: BLE001 - not a workflow we can read: the file's own job describes it, as before
             pass
+    like = _like(path)
+    if like:  # made by a job with no prompt of its own (made.like_extra): described as its source, its own job kept
+        try:
+            return comfymeta.parse_graph(like), json.dumps(like), w, h, None, sig
+        except Exception:  # noqa: BLE001 - its source's workflow unreadable: its own job describes it
+            pass
     try:
         return comfymeta.parse_graph(graph), json.dumps(graph), w, h, None, sig
     except comfymeta.ParseError as e:
@@ -49,6 +55,13 @@ def _made(path):
     """(the workflow a file says makes it in one go, the size it began at) (made.py), when it carries one."""
     try:
         return made.read_text(media.info(path)[0].get("comfyshelf"))
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def _like(path) -> dict | None:
+    try:
+        return made.read_like(media.info(path)[0].get("comfyshelf"))
     except (OSError, ValueError, TypeError):
         return None
 

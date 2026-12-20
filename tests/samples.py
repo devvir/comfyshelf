@@ -124,8 +124,9 @@ def label(c, **kw):
     return r
 
 
-def write_mp4(path: Path, g: dict | None, frames: int = 8, size=(64, 48)) -> Path:
-    """A short video as ComfyUI's SaveVideo writes one: its prompt and workflow in the container's metadata tags."""
+def write_mp4(path: Path, g: dict | None, frames: int = 8, size=(64, 48), extra: dict | None = None) -> Path:
+    """A short video as ComfyUI's SaveVideo writes one: its prompt and workflow in the container's metadata tags, and
+    each key of the job's extra_pnginfo (extra) as a tag of its own."""
     import av
     import numpy as np
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -133,6 +134,8 @@ def write_mp4(path: Path, g: dict | None, frames: int = 8, size=(64, 48)) -> Pat
     if g is not None:
         out.metadata["prompt"] = json.dumps(g)
         out.metadata["workflow"] = json.dumps({"nodes": []})
+    for k, v in (extra or {}).items():
+        out.metadata[k] = json.dumps(v)
     s = out.add_stream("libx264", rate=8)
     s.codec_context.width, s.codec_context.height, s.codec_context.pix_fmt = size[0], size[1], "yuv420p"
     for i in range(frames):

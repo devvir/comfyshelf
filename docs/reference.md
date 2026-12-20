@@ -644,7 +644,8 @@ Upscale 2× makes the video larger but adds no detail. Redraw adds detail, and c
 time. For a video whose colours faded, use Fix colours before Redraw.
 
 Each entry opens a window with the settings on the template's box. Change any of them, then **Queue**. The result is
-a new video, and the video it came from stays as it is. **Open in canvas** shows the whole template with the video
+a new video, and the video it came from stays as it is. A result of an entry with no prompt of its own, such as Fix
+colours or Upscale 2×, shows the original's prompt, model and settings. **Open in canvas** shows the whole template with the video
 in it. Ctrl+click in the menu queues at once with the template's settings; Shift+click queues at the top. With
 several videos selected, the same settings go to each one.
 
