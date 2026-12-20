@@ -47,7 +47,7 @@ def test_the_window_lists_the_model_files_the_engine_lacks_with_where_to_get_the
 
 def test_a_seed_in_the_window_is_random_for_each_job_unless_one_is_typed(monkeypatch):
     from types import SimpleNamespace
-    monkeypatch.setattr(applying, "_defs", lambda: SimpleNamespace(get=DEFS))
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=DEFS))
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: None)
     monkeypatch.setattr(applying.db, "connect", lambda: None)
     got = {s["name"]: s for s in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["settings"]}
@@ -58,7 +58,7 @@ def test_fix_identity_picks_the_person_on_the_first_frame_and_makes_any_length_i
     """Fix identity: the person is points on the video's first frame (none until clicked); the video is made in parts
     of 81 frames, as many as its length needs, each continuing the part before."""
     from types import SimpleNamespace
-    monkeypatch.setattr(applying, "_defs", lambda: SimpleNamespace(get=DEFS))
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=DEFS))
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: "She walks along the beach.")
     monkeypatch.setattr(applying.db, "connect", lambda: None)
     path = "local:shelf/Video/wan22_fix_identity.json"
@@ -89,7 +89,7 @@ def test_fix_face_draws_only_the_face_and_keeps_every_other_pixel(monkeypatch):
     is drawn again by VACE, part after part; the result is pasted on the video's own frames through that mask, so
     nothing else changes. Each part after the first keeps its first frames as the part before made them."""
     from types import SimpleNamespace
-    monkeypatch.setattr(applying, "_defs", lambda: SimpleNamespace(get=DEFS))
+    monkeypatch.setattr(applying, "_defs", lambda fresh=False: SimpleNamespace(get=DEFS))
     monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: "She walks along the beach.")
     monkeypatch.setattr(applying.db, "connect", lambda: None)
     path = "local:shelf/Video/wan21_fix_face.json"

@@ -332,7 +332,10 @@ def settings(iid: int, path: str, artifact: int | None = None, retry: bool = Fal
     meta = (wf.get("extra") or {}).get("shelf") or {}
     defs, c = _defs().get, db.connect()
     out, same = _starting(c, wf, defs, iid, artifact, retry)
-    return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": _missing(wf, defs), "seed": same}
+    missing = _missing(wf, defs)
+    if missing:  # the engine's lists may be older than a file moved or downloaded since: asked again before saying so
+        missing = _missing(wf, _defs(fresh=True).get)
+    return {"title": meta.get("title") or "", "menu": meta.get("menu") or "", "settings": out, "missing": missing, "seed": same}
 
 
 @router.get("/api/apply/{iid}", response_model=S.Json)

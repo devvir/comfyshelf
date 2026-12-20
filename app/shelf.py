@@ -284,6 +284,11 @@ def resolve(client: comfy.Client, graph: dict) -> bool:
             if not have or v in have:
                 continue
             found = families.find(v, have, pattern="")  # the same name only: a look-alike is yours to pick
+            if not found:  # the list may be older than a file moved since (into a folder of your own): asked again
+                have = client.fresh_combo(n["class_type"], key)
+                if v in have:
+                    continue
+                found = families.find(v, have, pattern="")
             if found:
                 n["inputs"][key] = found
                 changed = True
@@ -312,6 +317,8 @@ def missing(client: comfy.Client, graph: dict) -> list[dict]:
             if not isinstance(v, str) or (loader and (nid, key) == (loader.node, loader.key)):
                 continue
             have = client.combo(n["class_type"], key)
+            if have and not families.present(v, have):  # the list may be older than a file moved or downloaded since
+                have = client.fresh_combo(n["class_type"], key)
             if not have or families.present(v, have):  # an unknown node (no list) can't be checked
                 continue
             dl = families.download(v) or {}

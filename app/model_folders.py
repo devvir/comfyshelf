@@ -114,4 +114,40 @@ def tidy(root: Path | None, c=None) -> int:
                         n += 1
                 except OSError as e:  # a file in use elsewhere, a read-only folder: it stays where it is
                     log.warning("could not move %s/%s: %s", kind, p.name, e)
+    return n + _diffusion_out_of_checkpoints(root)
+
+
+def _diffusion_out_of_checkpoints(root: Path) -> int:
+    """A diffusion model alone in a subfolder of checkpoints (checkpoints/Wan/x.safetensors, put there before such
+    files were told apart, or by hand) goes to the same subfolder of diffusion_models, where ComfyUI loads it. How
+    many moved (or were duplicates)."""
+    from .manager import diffusion_only
+    top, n = root / "checkpoints", 0
+    if not top.is_dir():
+        return 0
+    for src in sorted(p for p in top.rglob("*") if p.parent != top and p.is_file() and not p.is_symlink() and p.suffix.lower() in MODEL):
+        if not diffusion_only(src):
+            continue
+        rel = src.relative_to(top)
+        dest = root / "diffusion_models" / rel
+        try:
+            if dest.exists():
+                if not same_file(src, dest):
+                    unmoved.append(f"checkpoints/{rel.as_posix()}")
+                    continue
+                for p in _companions(src):
+                    if not (dest.parent / p.name).exists():
+                        os.replace(p, dest.parent / p.name)
+                src.unlink()
+                log.info("removed checkpoints/%s: the same file is in diffusion_models", rel.as_posix())
+            else:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                for p in _companions(src):
+                    if not (dest.parent / p.name).exists():
+                        os.replace(p, dest.parent / p.name)
+                os.replace(src, dest)
+                log.info("moved checkpoints/%s into diffusion_models", rel.as_posix())
+            n += 1
+        except OSError as e:
+            log.warning("could not move checkpoints/%s: %s", rel.as_posix(), e)
     return n

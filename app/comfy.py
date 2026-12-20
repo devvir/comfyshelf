@@ -300,6 +300,13 @@ class Client:
             return self._seen[key]
         return self._combo(node, field, cache_s)
 
+    def fresh_combo(self, node: str, field: str) -> list[str]:
+        """A node's list of files as the engine has it now (a file moved or downloaded a moment ago is in it)."""
+        out = self._combo(node, field, 0)
+        if self._seen is not None:
+            self._seen[("combo", node, field)] = out
+        return out
+
     def _combo(self, node: str, field: str, cache_s: float) -> list[str]:
         spec = ((self.node(node, cache_s) or {}).get("input", {}).get("required", {}) or {}).get(field)
         if not spec:

@@ -29,12 +29,13 @@ def test_a_model_in_a_kinds_folder_goes_into_its_familys_folder(tmp_path):
     _put(root / "checkpoints" / "odd_one.safetensors")
     head = b'{"blocks.0.self_attn.q.weight": {"dtype": "F16", "shape": [1], "data_offsets": [0, 2]}}'
     _put(root / "checkpoints" / "wan22Enhanced_nsfwV2Q8High.safetensors", len(head).to_bytes(8, "little") + head + b"\0\0")  # a diffusion model alone, called a checkpoint
+    _put(root / "checkpoints" / "Wan" / "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", len(head).to_bytes(8, "little") + head + b"\0\0")  # one in a family folder already
     shelf.set_family(c, "odd_one.safetensors", "flux")                   # its family, said by hand: kept with it
-    assert model_folders.tidy(root) == 6
+    assert model_folders.tidy(root) == 7
     has = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
     assert has == ["checkpoints/Flux/odd_one.safetensors", "checkpoints/SDXL/dreamshaperXL.safetensors", "checkpoints/SDXL/juggernautXL_v9.preview.png",
                    "checkpoints/SDXL/juggernautXL_v9.safetensors", "checkpoints/SDXL/realvisXL.safetensors", "checkpoints/mine/fluxDev.safetensors",
-                   "checkpoints/mystery.safetensors", "checkpoints/realvisXL.safetensors", "diffusion_models/Wan/smoothMixWan2214B_i2vV20High.safetensors",
+                   "checkpoints/mystery.safetensors", "checkpoints/realvisXL.safetensors", "diffusion_models/Wan/smoothMixWan2214B_i2vV20High.safetensors", "diffusion_models/Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
                    "diffusion_models/Wan/wan22Enhanced_nsfwV2Q8High.safetensors",
                    "loras/Pony/pony_style_v2.safetensors"]
     assert model_folders.unmoved == ["checkpoints/realvisXL.safetensors"]
@@ -79,3 +80,22 @@ def test_a_moved_file_is_not_missing_and_does_not_stop_a_job():
     assert graph_mod.check(graph, defs.get) == []
     graph["2"]["inputs"]["lora_name"] = "another.safetensors"
     assert len(graph_mod.check(graph, defs.get)) == 1  # a file the engine has under no name: still refused
+
+
+def test_a_file_moved_a_moment_ago_into_a_folder_of_your_own_is_not_missing():
+    """The engine's list of files is kept for a minute: a file a job names and not in it is asked about again, and
+    the job finds it where it is now."""
+    from app import shelf as shelf_mod
+
+    class Client:
+        _seen = None
+        def __init__(self):
+            self.lists = {60: ["wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"], 0: ["my own/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"]}
+        def combo(self, node, field, cache_s=60):
+            return self.lists[60]
+        def fresh_combo(self, node, field):
+            return self.lists[0]
+    cl = Client()
+    graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "Wan/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"}}}
+    cl.lists[60] = ["other.safetensors"]  # the kept list, from before the move
+    assert shelf_mod.resolve(cl, graph) and graph["1"]["inputs"]["unet_name"] == "my own/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors"
