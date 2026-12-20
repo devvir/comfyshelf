@@ -8,6 +8,9 @@ COPY requirements.lock .
 RUN pip install --no-cache-dir --no-deps --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.lock && pip check
 COPY app ./app
 COPY templates ./templates
+# the shipped templates' specs: a template made in parts of a video is built again for each video's length
+COPY tools/__init__.py tools/templates.py tools/subgraphs.py ./tools/
+COPY tools/template_specs ./tools/template_specs
 EXPOSE 8764
 ENTRYPOINT ["python", "-m", "app"]
 CMD ["serve"]

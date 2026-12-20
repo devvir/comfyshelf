@@ -48,3 +48,33 @@ def test_a_seed_in_the_window_is_random_for_each_job_unless_one_is_typed(monkeyp
     monkeypatch.setattr(applying.db, "connect", lambda: None)
     got = {s["name"]: s for s in applying.settings(1, "local:shelf/Video/wan22_extend_video.json")["settings"]}
     assert got["seed"]["random"] and got["seed"]["value"] is None and not got["length"].get("random")
+
+
+def test_fix_identity_picks_the_person_on_the_first_frame_and_makes_any_length_in_parts(monkeypatch):
+    """Fix identity: the person is points on the video's first frame (none until clicked); the video is made in parts
+    of 81 frames, as many as its length needs, each continuing the part before."""
+    from types import SimpleNamespace
+    monkeypatch.setattr(applying, "_defs", lambda: SimpleNamespace(get=DEFS))
+    monkeypatch.setattr(applying, "_latest_prompt", lambda c, iid, artifact=None: "She walks along the beach.")
+    monkeypatch.setattr(applying.db, "connect", lambda: None)
+    path = "local:shelf/Video/wan22_fix_identity.json"
+    got = {s["name"]: s for s in applying.settings(1, path)["settings"]}
+    assert got["Person"]["points"] and got["Person"]["value"] == "" and got["Prompt"]["value"] == "She walks along the beach."
+    assert got["seed"]["random"]
+    assert applying._points('[{"x": 10, "y": 20}]') == [{"x": 10, "y": 20}] and applying._points("") == [] and applying._points("nope") == []
+    part = {"frames": 81, "step": 76}
+    assert [applying.parts_for(n, part) for n in (None, 40, 81, 82, 157, 158, 241)] == [1, 1, 1, 2, 2, 3, 4]
+    wf, _ = applying._template(path)
+    for frames, parts in ((49, 1), (161, 3)):
+        monkeypatch.setattr(applying, "_path_of", lambda c, iid, artifact=None: ROOT / "Video" / "wan22_fix_identity.json")
+        monkeypatch.setattr(applying.media, "timing", lambda p, n=frames: (16.0, n))
+        built = applying._for_file(None, wf, 1)
+        applying._set(built, {"Person": '[{"x": 300, "y": 200}]'}, DEFS)
+        job = canvas.to_api(built, DEFS, random.Random(0))
+        made = [n for n in job.values() if n["class_type"] == "WanSCAILToVideo"]
+        assert len(made) == parts, (frames, len(made))
+        assert sum(1 for m in made if "previous_frames" in m["inputs"]) == parts - 1  # each part after the first continues the one before
+        where = [n["inputs"]["positive_coords"] for n in job.values() if n["class_type"] == "SAM3_Detect"]
+        assert len(where) == 1 and job[where[0][0]]["inputs"]["value"] == '[{"x": 300, "y": 200}]'  # the points clicked
+        seeds = {n["inputs"]["noise_seed"] for n in job.values() if n["class_type"] == "SamplerCustom"}
+        assert len(seeds) == 1  # one seed for every part

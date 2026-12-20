@@ -16,7 +16,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import canvas, comfy, comfymeta, context, db, engine_files, inpaint, jobqueue, jobvalues, may, templates, users, workflow
+from .. import canvas, comfy, comfymeta, context, db, engine_files, inpaint, jobqueue, jobvalues, may, media, templates, users, workflow
 from .. import graph as graph_mod
 from .. import schemas as S
 from ..states import IMG
@@ -47,6 +47,62 @@ def _artifact(c, iid: int, aid: int):
     if not a:
         raise HTTPException(404, "That earlier version no longer exists.")
     return a
+
+
+def _path_of(c, iid: int, artifact: int | None = None) -> Path | None:
+    """Where the file (or the artifact of it) is."""
+    r = _artifact(c, iid, artifact) if artifact is not None else c.execute(
+        f"SELECT path FROM images WHERE id = ? AND missing != {IMG.QUEUED} AND profile = {users.profile_id()}", (iid,)).fetchone()
+    return Path(r["path"]) if r else None
+
+
+def _points(v) -> list:
+    """Points picked on a first frame: [{"x", "y"}], from their JSON."""
+    try:
+        got = json.loads(v) if isinstance(v, str) else v
+    except ValueError:
+        return []
+    return [p for p in got if isinstance(p, dict) and "x" in p and "y" in p] if isinstance(got, list) else []
+
+
+@router.get("/api/apply/{iid}/first-frame", responses={200: {"content": {"image/webp": {}}}})
+def first_frame(iid: int, artifact: int | None = None):
+    """The video's first frame at its own size, for picking points on (where a person is)."""
+    import io
+
+    from fastapi.responses import Response
+    c = db.connect()
+    path = _path_of(c, iid, artifact)
+    if path is None or not path.exists():
+        raise HTTPException(404, "That file no longer exists.")
+    try:
+        with media.picture(path, 0) as im:
+            buf = io.BytesIO()
+            im.convert("RGB").save(buf, "WEBP", quality=90)
+    except OSError:
+        raise HTTPException(422, "The first frame could not be read.") from None
+    return Response(buf.getvalue(), media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
+
+
+def parts_for(frames: int | None, part: dict) -> int:
+    """How many parts a video of this many frames is made in: each part has part["frames"], and starts part["step"]
+    frames after the one before (the rest is the part before's end, continued from)."""
+    if not frames or frames <= part["frames"]:
+        return 1
+    return 1 + -(-(frames - part["frames"]) // part["step"])
+
+
+def _for_file(c, wf: dict, iid: int, artifact: int | None = None) -> dict:
+    """The template as this file needs it: one made in parts of a video (its shelf says how long a part is, and the
+    spec it is built from) is built again with as many parts as the video needs, so any length is done whole."""
+    meta = (wf.get("extra") or {}).get("shelf") or {}
+    part, spec = meta.get("parts"), meta.get("spec")
+    if not part or not spec:
+        return wf
+    path = _path_of(c, iid, artifact)
+    k = parts_for(media.timing(path)[1] if path and path.exists() else None, part)
+    from tools import templates as builder  # the shipped template's own spec (the image carries it): a few milliseconds
+    return builder.build(spec, _defs().get, parts=k)[1]
 
 
 def _with_file(c, wf: dict, kind: str, iid: int, artifact: int | None = None) -> dict:
@@ -199,6 +255,10 @@ def _starting(c, wf: dict, defs, iid: int, artifact: int | None, retry: bool) ->
     out = _settings(wf, defs)
     found = _box(wf)
     was = _box_values(c, iid, found[0]["type"]) if retry and found else {}
+    picked = ((wf.get("extra") or {}).get("shelf") or {}).get("points") or []
+    for s in out:
+        if s["name"] in picked:  # picked on this file's own first frame: none yet (the template's are its sample's)
+            s["points"], s["value"] = True, was.get(s["name"], "")
     same = None
     for s in out:
         if s["name"] in was:
@@ -229,7 +289,7 @@ def on_canvas(iid: int, path: str, artifact: int | None = None):
     """The template, for the canvas, with this picture or video (or one of its artifacts) in its loader."""
     wf, kind = _template(path)
     c = db.connect()
-    out = _as_workflow(_with_file(c, wf, kind, iid, artifact))
+    out = _as_workflow(_with_file(c, _for_file(c, wf, iid, artifact), kind, iid, artifact))
     c.commit()
     return out
 
@@ -272,13 +332,17 @@ def queue(body: ApplyIn):
         raise HTTPException(422, f"At most {MAX_JOBS} jobs can be queued at once.")
     for iid in body.image_ids:
         try:
-            base = _with_file(c, copy.deepcopy(template), kind, iid, body.artifact)  # uploaded once, for all its seeds
+            base = _with_file(c, copy.deepcopy(_for_file(c, template, iid, body.artifact)), kind, iid, body.artifact)  # uploaded once, for all its seeds
         except HTTPException as e:
             if e.status_code == 503:
                 raise
             skipped += 1
             continue
-        start = {s["name"]: s["value"] for s in _starting(c, template, defs.get, iid, body.artifact, body.retry)[0] if not s.get("random")}
+        starting = _starting(c, template, defs.get, iid, body.artifact, body.retry)[0]
+        start = {s["name"]: s["value"] for s in starting if not s.get("random")}
+        unpicked = [s["name"] for s in starting if s.get("points") and not _points({**start, **body.values}.get(s["name"]))]
+        if unpicked:
+            raise HTTPException(422, f"Click where the {unpicked[0].lower()} is on the first frame.")
         for seed in seeds if seeded else [None]:
             wf = copy.deepcopy(base)
             _set(wf, {**start, **body.values, **({n: seed for n in seeded} if seed is not None else {})}, defs.get)

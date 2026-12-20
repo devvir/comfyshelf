@@ -67,9 +67,9 @@ def _combo_keys(spec: list) -> list[str]:
     return [str(x.get("key")) for x in _spec_options(spec).get("options") or []]
 
 
-def _add(out: list, name: str, spec: list, values: list | None, prefix: str) -> None:
+def _add(out: list, name: str, spec: list, values: list | None, prefix: str, picks: dict | None = None) -> None:
     """A widget (and the page's own ones it brings: control after generate, upload) and, for a dynamic combo,
-    the inputs of its current choice."""
+    the inputs of its current choice (picks: a job's choices, by input name, when there are no values)."""
     t, o = _spec_type(spec), _spec_options(spec)
     full = prefix + name
     out.append({"name": full, "input": full, "prompt": True, "spec": spec})
@@ -86,12 +86,13 @@ def _add(out: list, name: str, spec: list, values: list | None, prefix: str) -> 
     if t == DYNAMIC_COMBO:
         at = len(out) - 1
         keys = _combo_keys(spec)
-        chosen = values[at] if values is not None and at < len(values) else o.get("default", keys[0] if keys else None)
+        chosen = (values[at] if values is not None and at < len(values) else (picks or {}).get(full)
+                  or o.get("default", keys[0] if keys else None))
         choice = next((x for x in o.get("options") or [] if str(x.get("key")) == str(chosen)), None)
         for part in ("required", "optional"):
             for k, sub in ((choice or {}).get("inputs") or {}).get(part, {}).items():
                 if _is_widget(sub):
-                    _add(out, k, sub, values, full + ".")
+                    _add(out, k, sub, values, full + ".", picks)
 
 
 # node types whose widgets the page's own code makes (3D viewers, a webcam, editors...): as the page made them
@@ -100,10 +101,11 @@ PAGE_WIDGETS: dict[str, list[dict]] = json.loads((Path(__file__).parent / "page_
     if (Path(__file__).parent / "page_widgets.json").exists() else {}
 
 
-def widgets(d: dict, values: list | None = None) -> list[dict]:
+def widgets(d: dict, values: list | None = None, picks: dict | None = None) -> list[dict]:
     """The widgets ComfyUI's page makes for a node, in order: {name, input (the input it sets, if any), prompt
     (sent in a job), spec}. widgets_values in a workflow file follow this order. A dynamic combo's widgets
-    depend on its choice: read from values (a node's widgets_values) when given, else its default."""
+    depend on its choice: read from values (a node's widgets_values) when given, else from picks (a job's inputs,
+    by name), else its default."""
     page = PAGE_WIDGETS.get(d.get("name", ""))
     if page is not None:
         specs = dict(input_specs(d))
@@ -112,7 +114,7 @@ def widgets(d: dict, values: list | None = None) -> list[dict]:
     out: list[dict] = []
     for name, spec in input_specs(d):
         if _is_widget(spec):
-            _add(out, name, spec, values, "")
+            _add(out, name, spec, values, "", picks)
     return out
 
 
@@ -591,16 +593,18 @@ def to_workflow(graph: dict, defs: Defs) -> dict:
         given = n.get("inputs", {})
         unwrap = lambda v: v["__value__"] if isinstance(v, dict) and "__value__" in v else v  # noqa: E731
         values = []
-        for w in widgets(d):
+        picks = {k: unwrap(v) for k, v in given.items() if isinstance(v, str)}  # a dynamic combo's choice: its own fields
+        layout = widgets(d, None, picks)
+        for w in layout:
             if w["prompt"]:
                 v = given.get(w["input"])
                 values.append(unwrap(v) if v is not None and not (isinstance(v, list) and len(v) == 2 and str(v[0]) in graph)
                               else _default(w["spec"]))  # (a dynamic list's own fields are in no definition's list)
             else:
                 values.append("fixed" if w["name"] == "control_after_generate" else "image" if w["name"] == "upload" else "")
-        wnames = {w["input"] for w in widgets(d) if w["prompt"]}
+        wnames = {w["input"] for w in layout if w["prompt"]}
         ins = []
-        for name, spec in input_specs(d):
+        for name, spec in [*input_specs(d), *((w["input"], w["spec"]) for w in layout if w["prompt"] and "." in w["input"])]:
             if _spec_type(spec) == "COMFY_AUTOGROW_V3":  # a growing list: a socket each (values.a, values.b...), as the page
                 ins += _grown(name, spec, given)
                 continue

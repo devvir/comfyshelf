@@ -1,0 +1,6 @@
+/* the picture at the width it has, points as rings over it (a ring: what is under it stays visible) */
+.picker { position: relative; display: inline-block; max-width: 100%; line-height: 0; border-radius: 6px; overflow: hidden; background: #08090c; }
+.picker img { display: block; max-width: 100%; max-height: 360px; cursor: crosshair; user-select: none; }
+.point { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border-radius: 50%; border: 3px solid var(--cs-acc);
+  background: rgb(0 0 0 / 0.35); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.7); cursor: pointer; }
+.point:hover, .point:focus-visible { border-color: #fff; }

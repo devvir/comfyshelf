@@ -39,10 +39,10 @@ export const settingsOf = (req: ApplyRequest) => ok(client.GET('/api/apply/{iid}
 /** The window opens for this request. */
 export const openApply = (req: ApplyRequest) => useApply.setState({ req: { ...req, opened: Date.now() } });
 
-/** Ctrl or Shift+click: queued at once, unless the engine lacks a file (the window offers it). */
+/** Ctrl or Shift+click: queued at once, unless the engine lacks a file (the window offers it) or a point must be clicked. */
 async function quick(req: ApplyRequest, front: boolean) {
   const s = await settingsOf(req);
-  if (s.missing.length) openApply(req);
+  if (s.missing.length || s.settings.some(x => x.points)) openApply(req);  // a file it lacks, or a point to click first
   else await queue(req, front);
 }
 

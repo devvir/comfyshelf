@@ -960,6 +960,11 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                 assert r.status_code == 422 and "film_net_fp16" in r.json()["detail"]
                 r = c.post("/api/apply", json={"path": "local:shelf/Upscale/upscale_video.json", "image_ids": [vid["id"], img["id"]]})
                 assert r.status_code == 200 and r.json() == {"sent": 1, "skipped": 1}, r.json()
+                # Fix identity: the first frame to click the person on; queued only once they are clicked
+                ff = c.get(f"/api/apply/{vid['id']}/first-frame")
+                assert ff.status_code == 200 and ff.headers["content-type"] == "image/webp"
+                r = c.post("/api/apply", json={"path": "local:shelf/Video/wan22_fix_identity.json", "image_ids": [vid["id"]]})
+                assert r.status_code == 422 and r.json()["detail"] == "Click where the person is on the first frame."
                 # Extend twice from the same video: two tries, neither a repeat of the other (a new seed each)
                 from unittest import mock
                 with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):  # an engine with Wan 2.2
@@ -967,7 +972,7 @@ def test_canvas_opens_saves_and_runs_a_workflow():
                     for prompt in ("nil", "nil", "a fox"):
                         assert c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": prompt}}).status_code == 200
                 q = c.get("/api/queue").json()
-                tries = [j for j in q["pending"] if j.get("positive") in ("nil", "a fox")]
+                tries = [j for j in q["running"] + q["pending"] if j.get("positive") in ("nil", "a fox")]  # one may have started
                 assert len(tries) == 3 and not any(j["dup_of"] for j in tries), [(j["positive"], j["dup_of"]) for j in tries]
                 with mock.patch("app.routes.applying.graph_mod.check", lambda job, defs: []):  # three takes at once
                     r = c.post("/api/apply", json={"path": extend, "image_ids": [vid["id"]], "values": {"Prompt": "a cat"}, "seeds": {"mode": "random", "count": 3}}).json()

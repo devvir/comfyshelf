@@ -586,6 +586,7 @@ since they do not work on a video.
 | Entry | What it does |
 |---|---|
 | Extend | Five more seconds after the end of the video, from a prompt |
+| Fix identity | One person drawn again in every frame as they look in the first frame |
 | Smoother motion | Twice the frames, at twice the frame rate |
 | Slower | Slow motion without stutter, up to four times slower |
 | Upscale 2× | The video twice as large, nothing drawn again |
@@ -615,6 +616,23 @@ made by extending another has two more entries in its Enhance menu:
 
 Takes of the same video sit side by side in the gallery, each with the earlier versions as its artifacts. Keep the
 one that works and delete the others. Extending from the canvas does not keep the video before.
+
+### Fixing a person's identity
+
+Over several extensions a face slowly changes. **Fix identity** draws one person again in every frame, as they look
+in the video's first frame, and keeps their motion and everything around them.
+
+1. Click the person on the first frame shown in the window. A ring marks each click; click a ring to remove it. One
+   click on the face or body is usually enough.
+2. Check the prompt. It starts as the video's latest prompt and describes the whole video.
+3. Click **Queue**.
+
+The result is a new video at the same size, frame rate and sound. A video of any length is done in one job, in parts
+of 81 frames, each part continuing the one before. **Longest side** sets the size it is made at, 896 pixels by
+default; the result is scaled back to the video's own size.
+
+It uses SCAIL-2, which follows the person with SAM3. Both come with ComfyUI. The window offers the model files the
+engine lacks: the SCAIL-2 model (about 16 GB), its quality LoRA, a speed LoRA, the SAM3 model and CLIP vision.
 
 A template you make can be in these menus too. See "Templates that work on a picture or video" in
 [development](development.md).

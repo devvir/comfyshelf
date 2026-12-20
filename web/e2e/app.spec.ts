@@ -2141,6 +2141,48 @@ test('the gallery shows one kind of file at a time: images unless another is pic
   await expect(cards(page).first()).toBeVisible();
 });
 
+test('Fix identity: the person is clicked on the first frame before it can be queued', async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.route(/\/api\/images\?/, async r => {  // the first card is a video (this library has none)
+    const res = await r.fetch(), body = await res.json();
+    if (body.items?.[0]) body.items[0] = { ...body.items[0], path: 'videos/default/clip.webm', file: '/clip.webm' };
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.route(/\/api\/apply\/\d+\/settings\?.*fix_identity/, async r => {  // an engine with SCAIL-2 and SAM3 (this one has none)
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...await res.json(), missing: [] } });
+  });
+  await page.route(/\/api\/apply\/\d+\/first-frame/, r => r.fulfill({ contentType: 'image/svg+xml',  // 800 x 400, as a video's first frame
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="800" height="400" fill="#345"/></svg>' }));
+  let sent: Record<string, unknown> | null = null;
+  await page.route(/\/api\/apply$/, async r => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    sent = r.request().postDataJSON();
+    await r.fulfill({ json: { sent: 1, skipped: 0 } });
+  });
+  await page.goto('/#tab=gallery');
+  await expect(cards(page).first().getByLabel('Video')).toBeVisible();
+  await cards(page).first().click({ button: 'right' });
+  await menu(page).getByText('Enhance', { exact: true }).hover();
+  await menu(page).getByText('Fix identity...', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /Fix a person's identity/ });
+  const frame = dialog.getByRole('img', { name: 'First frame: click the person' });
+  await expect(frame).toBeVisible();
+  await expect(dialog.getByText('Click the person on the first frame.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Queue', exact: true })).toBeDisabled();
+  const box = (await frame.boundingBox())!;
+  await frame.click({ position: { x: box.width / 4, y: box.height / 2 } });  // a quarter across, halfway down: (200, 200) on the frame
+  await expect(dialog.getByRole('button', { name: 'Remove point 1' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Queue', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const person = JSON.parse((sent as unknown as { values: { Person: string } }).values.Person) as { x: number; y: number }[];
+  expect(person).toHaveLength(1);
+  expect(Math.abs(person[0].x - 200)).toBeLessThan(4);  // in the frame's own pixels, whatever size it is shown at
+  expect(Math.abs(person[0].y - 200)).toBeLessThan(4);
+  await ctx.close();
+});
+
 test("a video's Enhance menu: the templates that work on a video, each with a window for its settings", async ({ browser }) => {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });  // the page's requests, seen by the test
   const page = await ctx.newPage();

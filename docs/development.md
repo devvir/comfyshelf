@@ -248,5 +248,16 @@ each test (`web/e2e/fixtures.ts`): import `test` and `expect` from there. `ruff 
 A template whose `extra.shelf` has `"applies_to": "videos"` (or `"images"`) and a `"menu"` name appears in the
 Enhance menu of every file of that kind. The template needs a `LoadVideo` (or `LoadImage`) node at its top level:
 the file goes there. The window shows the settings on the template's subgraph box. A setting named `Prompt` starts
-as the file's latest prompt. A setting whose widget inside randomizes after each run, such as a seed, shows Random:
-each job gets a new value unless one is typed. The routes are in `app/routes/applying.py`.
+as the file's latest prompt. A seed (a setting whose widget inside randomizes after each run) is chosen as in New task: the same seed, N random
+ones, or a list. Settings the window does not change are queued as the window showed them. The routes are in
+`app/routes/applying.py`.
+
+Two more keys, used by Fix identity (`tools/template_specs/video/wan22_fix_identity.py`):
+
+| Key | Meaning |
+|---|---|
+| `points` | Names of text settings picked as points on the file's first frame, `[{"x", "y"}]` in its pixels. The window shows the frame; Queue waits for a click |
+| `parts` | `{"frames", "step"}`: the template is built again from its spec for each video, with as many parts as its length needs. Its `build(b, parts)` makes them. The file on disk has two |
+
+A template with `parts` must be one of ComfyShelf's own, since it is rebuilt from its spec. The API image carries
+`tools/templates.py`, `tools/subgraphs.py` and `tools/template_specs/` for this.

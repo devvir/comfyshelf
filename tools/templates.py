@@ -53,6 +53,12 @@ MODELS: dict[str, tuple[str, str]] = {
     "wan_2.1_vae.safetensors": ("vae", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors"),
     "wan2.2_vae.safetensors": ("vae", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors"),
     "wan2.2_ti2v_5B_fp16.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors"),
+    "wan2.1_14B_SCAIL_2_int8_convrot.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/SCAIL-2/resolve/main/diffusion_models/wan2.1_14B_SCAIL_2_int8_convrot.safetensors"),
+    "wan2.1_14B_SCAIL_2_fp16.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/SCAIL-2/resolve/main/diffusion_models/wan2.1_14B_SCAIL_2_fp16.safetensors"),
+    "wan2.1_SCAIL_2_DPO_lora_bf16.safetensors": ("loras", f"{HF}/Comfy-Org/SCAIL-2/resolve/main/loras/wan2.1_SCAIL_2_DPO_lora_bf16.safetensors"),
+    "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors": ("loras", f"{HF}/Kijai/WanVideo_comfy/resolve/main/Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors"),
+    "clip_vision_h.safetensors": ("clip_vision", f"{HF}/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/clip_vision/clip_vision_h.safetensors"),
+    "sam3.1_multiplex_fp16.safetensors": ("checkpoints", f"{HF}/Comfy-Org/sam3.1/resolve/main/checkpoints/sam3.1_multiplex_fp16.safetensors"),
     **{f"wan2.2_{k}_{n}_noise_14B_fp8_scaled.safetensors": ("diffusion_models", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_{k}_{n}_noise_14B_fp8_scaled.safetensors")
        for k in ("t2v", "i2v") for n in ("high", "low")},
     **{f"wan2.2_{k}_lightx2v_4steps_lora_{v}_{n}_noise.safetensors": ("loras", f"{HF}/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_{k}_lightx2v_4steps_lora_{v}_{n}_noise.safetensors")
@@ -145,16 +151,18 @@ def _finish(wf: dict, defs) -> None:
     workflow.quiet_idle_seeds(wf)
 
 
-def build(name: str, defs) -> tuple[Path, dict]:
+def build(name: str, defs, **options) -> tuple[Path, dict]:
+    """options: what the spec's build takes besides the builder (parts: how many parts a video is made in)."""
     mod = importlib.import_module(f"tools.template_specs.{name.replace('/', '.')}")
     b = Builder()
-    mod.build(b)
+    mod.build(b, **options)
     wf = canvas.to_workflow(b.g.api(), defs)
     _finish(wf, defs)
     _layout(wf, b, defs)
     spec = dict(mod.SPEC)
     kept = [n["inputs"]["label"] for n in b.g.nodes.values() if n["class_type"] == "ShelfArtifact"]
-    wf["extra"] = {"ds": {"scale": 0.6, "offset": [60, 120]}, "shelf": {**spec, "stages": b.stages, **({"artifacts": kept} if kept else {})}}
+    wf["extra"] = {"ds": {"scale": 0.6, "offset": [60, 120]}, "shelf": {**spec, "stages": b.stages, **({"artifacts": kept} if kept else {}),
+                                                                   **({"spec": name} if spec.get("parts") else {})}}  # built again for each file
     group = name.split("/")[0].capitalize()  # the folder; the Templates window shows "_" as a space
     if group not in PLAIN:
         wf = subgraphs.pack(wf, defs, name, spec["title"], b.stage_of)

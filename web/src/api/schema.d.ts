@@ -249,6 +249,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apply/{iid}/first-frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * First Frame
+         * @description The video's first frame at its own size, for picking points on (where a person is).
+         */
+        get: operations["first_frame_api_apply__iid__first_frame_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apply/{iid}/settings": {
         parameters: {
             query?: never;
@@ -3454,6 +3474,11 @@ export interface components {
             name: string;
             /** Options */
             options?: unknown[] | null;
+            /**
+             * Points
+             * @default false
+             */
+            points?: boolean;
             /**
              * Random
              * @default false
@@ -7796,6 +7821,40 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    first_frame_api_apply__iid__first_frame_get: {
+        parameters: {
+            query?: {
+                artifact?: number | null;
+            };
+            header?: never;
+            path: {
+                iid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "image/webp": unknown;
                 };
             };
             /** @description Validation Error */

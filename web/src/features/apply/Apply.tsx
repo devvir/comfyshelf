@@ -8,7 +8,7 @@ import { queryClient } from '../../api/queries';
 import { errorText } from '../../api/client';
 import type { ApplySetting } from '../../api/types';
 import {
-  Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, Group, QueueFooter, SeedsPicker, Thumb, ValueField, type Seeds,
+  Dialog, DialogBody, DialogHeader, DialogLayout, FormGrid, FormRow, GhostButton, Group, PointPicker, QueueFooter, SeedsPicker, Thumb, ValueField, type Point, type Seeds,
 } from '../../ui';
 import { openApplied } from '../canvas/actions';
 import { TaskNotices } from '../task/TaskNotices';
@@ -52,20 +52,28 @@ function Window({ req, close }: { req: ApplyRequest; close: () => void }) {
     finally { setBusy(false); }
   };
   const fields = data?.settings.filter(s => !s.random) ?? [];
+  const pointsOf = (s: ApplySetting): Point[] => { try { const v = JSON.parse(String(valueOf(s) || '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const unpicked = fields.find(s => s.points && !pointsOf(s).length);  // where a person is, not clicked yet
   return <>
       <DialogHeader title={data?.title || req.menu} onClose={close} />
       <DialogBody><DialogLayout aside={<Thumb src={req.it.thumb} />}>
         <FormGrid>
           <TaskNotices error={error} missing={data?.missing} onFilesChanged={() => void queryClient.invalidateQueries({ queryKey: ['apply-settings'] })} />
           {data && !data.settings.length && <FormRow full>This template has no settings to change.</FormRow>}
-          {fields.map(s => <FormRow key={s.name} label={s.name}>
-            <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
+          {fields.map(s => s.points
+            ? <FormRow key={s.name} label={s.name}>
+                <PointPicker label={`First frame: click the ${s.name.toLowerCase()}`} value={pointsOf(s)}
+                  src={`/api/apply/${req.it.id}/first-frame${req.artifact != null ? `?artifact=${req.artifact}` : ''}`}
+                  onChange={v => setEdits(x => ({ ...x, [s.name]: JSON.stringify(v) }))} /></FormRow>
+            : <FormRow key={s.name} label={s.name}>
+                <ValueField s={s} value={valueOf(s)} onChange={v => setEdits(x => ({ ...x, [s.name]: v }))} /></FormRow>)}
           {seeded && <FormRow full><SeedsPicker value={seeds} onChange={setSeeds} each={req.ids.length > 1} note=""
             same={data?.seed != null ? `This same seed (${data.seed})` : ''} /></FormRow>}
         </FormGrid>
       </DialogLayout></DialogBody>
-      <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data || blocked} busy={busy} onQueue={send} onClose={close}
+      <QueueFooter label={n > 1 ? `Queue ${n}` : 'Queue'} disabled={!data || blocked || !!unpicked} busy={busy} onQueue={send} onClose={close}
         status={failed ? <span className="bad">{failed}</span>
+          : unpicked ? <small>Click the {unpicked.name.toLowerCase()} on the first frame.</small>
           : req.ids.length > 1 ? <small>The same settings for each video</small>
           : <Group gap={8}>
             <GhostButton size="compact-sm" onClick={() => { close(); void openApplied(req.it.id, req.path, req.artifact); }}>Open in canvas</GhostButton>

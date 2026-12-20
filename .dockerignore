@@ -7,6 +7,10 @@ __pycache__
 .pytest_cache
 web
 .github
-tools
+tools/*
+!tools/__init__.py
+!tools/templates.py
+!tools/subgraphs.py
+!tools/template_specs
 engine/
 builder

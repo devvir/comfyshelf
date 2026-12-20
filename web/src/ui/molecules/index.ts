@@ -11,6 +11,7 @@ export { QueueButton, AutoButton, Pager, ToolbarField, InlineEdit, DownloadLink,
   type Needed, type KeyValue } from './Actions';
 export { SettingField, ValueField, VARIES, VARIES_TIP, type Setting, type Input } from './Fields';
 export { RangeStrip, type RangeEnd } from './RangeStrip';
+export { PointPicker, type Point } from './PointPicker';
 export { PopoverButton } from './PopoverButton';
 export { SortControl, type SortControlProps } from './SortControl';
 export { CopyWords } from './CopyWords';

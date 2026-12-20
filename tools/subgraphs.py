@@ -63,6 +63,8 @@ EXPOSED: list[Setting] = [
     *[Setting(3, ("ImagePadForOutpaint",), w, w) for w in ("left", "top", "right", "bottom")],
     Setting(4, ("KSampler", "FaceDetailer"), "seed", "seed", shared=True),
     Setting(4, ("KSamplerAdvanced",), "noise_seed", "seed", when=lambda n, v: v.get("add_noise") == "enable", shared=True),
+    Setting(4, ("SamplerCustom",), "noise_seed", "seed", when=lambda n, v: v.get("add_noise") is True, shared=True),
+    Setting(0, ("PrimitiveString",), "value", _title),  # a text its template made a setting (where the person is)
     Setting(3, ("PrimitiveFloat", "PrimitiveInt"), "value", _title),  # a number its template made a setting
     Setting(5, ("KSampler",), "denoise", "denoise", when=lambda n, v: isinstance(v.get("denoise"), (int, float)) and v["denoise"] < 1),
 ]

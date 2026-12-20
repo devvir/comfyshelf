@@ -24,6 +24,7 @@ class ApplySetting(Out):
     max: float | None = None
     step: float | None = None
     random: bool = False             # a seed: chosen as New task's seeds (this same, random, a list), not as a field
+    points: bool = False             # points on the file's first frame (where a person is): JSON [{"x", "y"}] in its pixels
 
 
 class ApplySettings(Out):

@@ -259,6 +259,11 @@
       ],
       "title": "Options"
      },
+     "points": {
+      "default": false,
+      "title": "Points",
+      "type": "boolean"
+     },
      "random": {
       "default": false,
       "title": "Random",
@@ -13184,6 +13189,61 @@
      }
     },
     "summary": "On Canvas"
+   }
+  },
+  "/api/apply/{iid}/first-frame": {
+   "get": {
+    "description": "The video's first frame at its own size, for picking points on (where a person is).",
+    "operationId": "first_frame_api_apply__iid__first_frame_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "iid",
+      "required": true,
+      "schema": {
+       "title": "Iid",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "artifact",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Artifact"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       },
+       "image/webp": {}
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "First Frame"
    }
   },
   "/api/apply/{iid}/settings": {
