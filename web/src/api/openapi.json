@@ -2464,6 +2464,20 @@
     "title": "DeviceIn",
     "type": "object"
    },
+   "DownloadsChanged": {
+    "additionalProperties": false,
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "n"
+    ],
+    "title": "DownloadsChanged",
+    "type": "object"
+   },
    "EngineLog": {
     "additionalProperties": false,
     "properties": {
@@ -15398,6 +15412,44 @@
     "summary": "Download"
    }
   },
+  "/api/explore/downloads/pause": {
+   "post": {
+    "description": "Every download of yours on its way paused (root: every one).",
+    "operationId": "pause_all_api_explore_downloads_pause_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DownloadsChanged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Pause All"
+   }
+  },
+  "/api/explore/downloads/resume": {
+   "post": {
+    "description": "Every paused download of yours resumed (root: every one).",
+    "operationId": "resume_all_api_explore_downloads_resume_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DownloadsChanged"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Resume All"
+   }
+  },
   "/api/explore/downloads/{did}": {
    "delete": {
     "description": "A download on its way stops; one that ended leaves the list.",
@@ -15436,6 +15488,86 @@
      }
     },
     "summary": "Cancel"
+   }
+  },
+  "/api/explore/downloads/{did}/pause": {
+   "post": {
+    "description": "A download on its way stops where it is; what it fetched is kept for Resume, through a restart too.",
+    "operationId": "pause_api_explore_downloads__did__pause_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "did",
+      "required": true,
+      "schema": {
+       "title": "Did",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pause"
+   }
+  },
+  "/api/explore/downloads/{did}/resume": {
+   "post": {
+    "description": "A paused download goes on from where it stopped.",
+    "operationId": "resume_api_explore_downloads__did__resume_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "did",
+      "required": true,
+      "schema": {
+       "title": "Did",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelDownload"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Resume"
    }
   },
   "/api/explore/downloads/{did}/retry": {

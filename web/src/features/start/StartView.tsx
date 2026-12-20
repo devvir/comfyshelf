@@ -14,6 +14,7 @@ import { groupsOf, TemplateCard, useTemplates } from '../canvas/Templates';
 import { download } from '../manager/actions';
 import { runState, simpleWorkflow, startSimple, type Size } from './simple';
 import s from './StartView.module.css';
+import { active } from '../downloads/pausing';
 
 // a model to start with when there is none: SDXL base, the one ComfyShelf's Simple image template names
 const FIRST = { name: 'sd_xl_base_1.0.safetensors', label: 'SDXL', size: '6.9 GB',
@@ -32,7 +33,7 @@ const view = (i: { filename: string; subfolder?: string; type?: string }) =>
 
 function NoModel() {
   const { data: dl } = useDownloads();
-  const going = dl?.find(d => d.filename === FIRST.name && (d.state === 'downloading' || d.state === 'queued'));
+  const going = dl?.find(d => d.filename === FIRST.name && active(d));
   return <Notice tone="info" title="No model yet">
     {going ? <Group gap="sm">Downloading {FIRST.label}<ProgressBar w={160} value={going.total ? 100 * going.done / going.total : 0} /></Group>
       : <Group gap="sm" mt={4}>

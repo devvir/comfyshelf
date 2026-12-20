@@ -228,9 +228,14 @@ def explorer_world() -> None:
             d.state, d.error = "failed", manager._refused(d, 401, "Unauthorized", bool(token))
             return
         d.state, d.total = "downloading", 100
-        for done in (30, 60, 100):
+        steps = range(5, 101, 5) if d.url.endswith("/slow.safetensors") else (30, 60, 100)  # this one comes slowly: time to pause it
+        for done in steps:
             time.sleep(0.4)
             if d.state == "cancelled":
+                return
+            if d.state == "paused":  # stopped where it was, as a real download is
+                from app import events
+                events.emit("download.paused", None, id=d.id, done=d.done, total=d.total)
                 return
             d.done = done
         dest.parent.mkdir(parents=True, exist_ok=True)

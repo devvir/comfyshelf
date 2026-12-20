@@ -44,6 +44,7 @@ EVENTS: dict[str, str] = {
     "job.progress": "A running job moved on: a node, a step, a preview frame. id, progress (node, node_title, stage, value, max, elapsed, sec_per_step, left, frame). At most a few a second.",
     "queue.changed": "The queue's order, its pins or its pause changed (not a job added or ended: job.queued, job.ended).",
     "download.progress": "A model download moved on. id, done, total. About once a second.",
+    "download.paused": "A model download was paused: it stopped, and what it fetched is kept. id, done, total.",
     "build.changed": "The engine's build moved on or ended (the builder, app/manager.py): GET /api/manager/build says where it stands.",
     "engine.log": "An engine said something new in its log (its console). engine: its id (gpu0...). Twice a second at most.",
     "identify.changed": "Identifying the installed models at Civitai moved on or ended (app/explore/mine.py): GET /api/explore/identify says where it stands.",

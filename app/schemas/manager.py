@@ -208,5 +208,9 @@ class PartialDownload(Out):
     size: int
 
 
+class DownloadsChanged(Out):
+    n: int  # how many downloads were paused or resumed
+
+
 class PartialsGone(Out):
     n: int

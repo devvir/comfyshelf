@@ -12,6 +12,7 @@ import { comboOptions, inputSpecs, specOpts, specType, VIRTUAL, type NodeDef, ty
 import { definitions, promoted, promotedTarget, swapValue } from './subgraph';
 import { edit, useCanvas } from './store';
 import s from './Canvas.module.css';
+import { active } from '../downloads/pausing';
 
 interface File { node: string; input: string; value: string; url?: string; folder?: string }
 
@@ -74,7 +75,7 @@ function FileRow({ f, have }: { f: File; have: string[] }) {
     const url = await askText({ title: 'Download from a link', action: 'Download', input: { label: 'URL', value: 'https://' } });
     if (url?.startsWith('https://')) get(url, folder || 'checkpoints', decodeURIComponent(url.split('?')[0].split('/').pop() || f.value));
   };
-  const going = dl?.find(d => (d.state === 'downloading' || d.state === 'queued') && f.value.endsWith(d.filename));
+  const going = dl?.find(d => active(d) && f.value.endsWith(d.filename));
   return <>
     <tr>
       <td><Code>{f.value}</Code><Hint>{f.node} · {f.input}</Hint></td>
@@ -93,7 +94,7 @@ function FileRow({ f, have }: { f: File; have: string[] }) {
 
 function Files({ files, defs }: { files: File[]; defs: Record<string, NodeDef> }) {
   const { data: dl } = useDownloads();
-  const going = (f: File) => dl?.some(d => (d.state === 'downloading' || d.state === 'queued') && f.value.split('/').pop() === d.filename);
+  const going = (f: File) => dl?.some(d => active(d) && f.value.split('/').pop() === d.filename);
   const ready = files.filter(f => f.url && !going(f));  // the workflow says where to get these: all at once
   const all = () => { for (const f of ready) void download(f.url!, f.folder || folderOf(f.node, f.input) || 'checkpoints', f.value.split('/').pop()!); };
   const have = (f: File) => { const spec = new Map(inputSpecs(defs[f.node])).get(f.input); return spec ? comboOptions(spec).map(String) : []; };
@@ -114,7 +115,7 @@ export function MissingBar() {
   const need = useMemo(() => data ? needs(wf, data.nodes as unknown as Record<string, NodeDef>, data.widgets) : { types: [], files: [] }, [wf, data]);
   const offer = useCanvas(c => c.needs);
   const { data: dl } = useDownloads();  // what is on its way already: the top bar's Downloads shows how far
-  const downloading = need.files.filter(f => dl?.some(d => (d.state === 'downloading' || d.state === 'queued') && f.value.split('/').pop() === d.filename)).length;
+  const downloading = need.files.filter(f => dl?.some(d => active(d) && f.value.split('/').pop() === d.filename)).length;
   useEffect(() => {  // a template just opened: what it lacks, offered at once (nodes first: models wait on them)
     if (offer && data) setOpen(need.types.length ? 'nodes' : need.files.length ? 'files' : null);
   }, [offer, data]);  // eslint-disable-line react-hooks/exhaustive-deps

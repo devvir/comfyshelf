@@ -270,6 +270,66 @@ def retry(did: str):
         raise HTTPException(400, str(e)) from None
 
 
+def _mine(did: str) -> manager.Download:
+    d = next((d for d in manager.downloads_of() if d.id == did), None)
+    if d is None:
+        raise HTTPException(404, "There is no such download.")
+    return d
+
+
+@router.post("/api/explore/downloads/{did}/pause", response_model=S.Ok)
+def pause(did: str):
+    """A download on its way stops where it is; what it fetched is kept for Resume, through a restart too."""
+    _may()
+    _mine(did)
+    try:
+        manager.pause_download(did)
+    except manager.ManagerError as e:
+        raise HTTPException(400, str(e)) from None
+    return {"ok": True}
+
+
+@router.post("/api/explore/downloads/{did}/resume", response_model=S.ModelDownload)
+def resume(did: str):
+    """A paused download goes on from where it stopped."""
+    _may()
+    d = _mine(did)
+    try:
+        return manager.shown(manager.resume_download(did, sources.token_for(d.url) or None))
+    except manager.ManagerError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@router.post("/api/explore/downloads/pause", response_model=S.DownloadsChanged)
+def pause_all():
+    """Every download of yours on its way paused (root: every one)."""
+    _may()
+    n = 0
+    for d in manager.downloads_of():
+        if d.state in manager.GOING:
+            try:
+                manager.pause_download(d.id)
+                n += 1
+            except manager.ManagerError:  # ended meanwhile
+                pass
+    return {"n": n}
+
+
+@router.post("/api/explore/downloads/resume", response_model=S.DownloadsChanged)
+def resume_all():
+    """Every paused download of yours resumed (root: every one)."""
+    _may()
+    n = 0
+    for d in manager.downloads_of():
+        if d.state == "paused":
+            try:
+                manager.resume_download(d.id, sources.token_for(d.url) or None)
+                n += 1
+            except manager.ManagerError:
+                pass
+    return {"n": n}
+
+
 @router.delete("/api/explore/downloads/{did}", response_model=S.Ok)
 def cancel(did: str):
     """A download on its way stops; one that ended leaves the list."""

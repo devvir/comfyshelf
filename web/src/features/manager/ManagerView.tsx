@@ -3,6 +3,7 @@
 // Import brings in a ComfyUI install (models, images, workflows, inputs, node packs): the builder runs ./shelf import.
 import { matches, useToolSearch } from '../../app/tools';
 import { DownloadEnd, removeDownload } from '../downloads/DownloadEnd';
+import { active, DownloadProgress, held, pauseAll, resumeAll } from '../downloads/pausing';
 import { K } from '../../api/keys';
 import { useEffect, useState } from 'react';
 import { Group } from '../../ui';
@@ -96,14 +97,16 @@ function Models() {
   const { data: every } = useDownloads();
   const tq = useToolSearch(), dl = every?.filter(d => matches(tq, d.filename, d.folder));  // the Tools search narrows the downloads
   return <>
-    <SectionTitle apart extra={<Button size="xs" onClick={() => setByUrl(true)}>Download from URL...</Button>}>Downloads</SectionTitle>
+    <SectionTitle apart extra={<Group gap={6}>{dl?.some(active) ? <Button size="xs" onClick={() => void pauseAll()}>Pause all</Button>
+      : dl?.some(d => d.state === 'paused') ? <Button size="xs" onClick={() => void resumeAll()}>Resume all</Button> : null}
+      <Button size="xs" onClick={() => setByUrl(true)}>Download from URL...</Button></Group>}>Downloads</SectionTitle>
     <Table stacked>
       <tbody>
         {dl?.map(d => <tr key={d.id}>
           <td><Code>{d.folder}/{d.filename}</Code></td>
-          <td className={s.progress} data-row>{d.state === 'downloading' ? <><ProgressBar value={d.total ? 100 * d.done / d.total : 0} />
-            <Hint>{size(d.done)}{d.total ? ` of ${size(d.total)}` : ''}</Hint></> : d.state === 'done' ? <span className="ok">done</span> : <DownloadEnd d={d} />}</td>
-          <td className={s.actions} data-end>{(d.state === 'downloading' || d.state === 'queued') && <Button size="xs" onClick={() => removeDownload(d)}>Cancel</Button>}</td>
+          <td className={s.progress} data-row>{held(d) ? <><DownloadProgress d={d} />
+            <Hint>{d.state === 'paused' ? 'Paused at ' : ''}{size(d.done)}{d.total ? ` of ${size(d.total)}` : ''}</Hint></> : d.state === 'done' ? <span className="ok">done</span> : <DownloadEnd d={d} />}</td>
+          <td className={s.actions} data-end>{held(d) && <Button size="xs" onClick={() => removeDownload(d)}>{active(d) ? 'Cancel' : 'Remove'}</Button>}</td>
         </tr>)}
         {!dl?.length && <tr><td className="muted">{tq && every?.length ? 'No download matches the search.' : 'None yet'}</td></tr>}
       </tbody>

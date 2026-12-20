@@ -43,6 +43,27 @@ test('workflows: a missing LoRA is downloaded in the app, from the file itself',
     url: 'https://huggingface.co/silveroxides/Chroma-LoRA-Experiments/resolve/main/chroma-unlocked-rescaled_cfg_LoRA-rank_16-fp32.safetensors' });  // the file, not its page
 });
 
+test('downloads: one paused stops where it is, in every list, and goes on when resumed', async ({ page }) => {
+  await page.getByRole('navigation', { name: 'Sections' }).getByText('Model downloads').click();
+  await page.getByRole('button', { name: 'Download from URL...' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Download a model' });
+  await dialog.getByLabel('URL').fill('https://huggingface.co/someone/x/resolve/main/slow.safetensors');
+  await dialog.getByRole('button', { name: 'Download', exact: true }).click();
+  const bar = page.getByRole('banner').getByRole('button', { name: /Downloads/ });
+  await expect(bar).toHaveText('Downloads (1)');
+  await bar.click();
+  const panel = page.getByRole('dialog').filter({ hasText: 'slow.safetensors' }).last();
+  await panel.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(panel.getByText(/^Paused at/)).toBeVisible();
+  await expect(bar).toHaveText('Downloads (1 paused)');
+  await expect(page.getByRole('row').filter({ hasText: 'slow.safetensors' }).getByText(/^Paused at/)).toBeVisible();  // Tools' list too
+  const at = await panel.getByText(/^Paused at/).textContent();
+  await page.waitForTimeout(1200);
+  await expect(panel.getByText(/^Paused at/)).toHaveText(at!);  // nothing more comes while paused
+  await panel.getByRole('button', { name: 'Resume all' }).click();
+  await expect(panel.getByText('Done, in checkpoints')).toBeVisible({ timeout: 15_000 });
+});
+
 test('models: the list', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Sections' }).getByText('Model downloads').click();
   await expect(page.getByText('4x UltraSharp')).toBeVisible();

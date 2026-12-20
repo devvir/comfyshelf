@@ -1324,6 +1324,11 @@ started again, goes on from there, unless the file changed on the site meanwhile
 site gives its checksum, as Hugging Face does, is checked once it arrives. Removing a failed download from the list
 deletes what it had fetched.
 
+**Pause** stops a download where it is and keeps what it fetched, so the network is free for something else, such
+as an update. A paused download stays paused when ComfyShelf restarts. **Resume** goes on from where it stopped.
+**Pause all** and **Resume all** do the same for every download in the list. Removing a paused download deletes
+what it had fetched.
+
 | Who | May download |
 | --- | --- |
 | Root | Always |

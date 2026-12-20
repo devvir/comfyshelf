@@ -491,7 +491,7 @@ class Download:
     filename: str
     total: int = 0
     done: int = 0
-    state: str = "queued"  # queued, downloading, done, failed, cancelled
+    state: str = "queued"  # queued, downloading, paused, done, failed, cancelled
     error: str | None = None
     started: float = field(default_factory=time.time)
     user: int | None = None  # who started it: told when it ends (notify.py)
@@ -508,10 +508,15 @@ def _kept_at() -> Path:
     return context.settings.data_dir / "downloads.json"
 
 
+GOING = ("queued", "downloading")
+HELD = (*GOING, "paused")  # a file one of these is writing to: not downloaded twice, not a leftover
+
+
 def _keep() -> None:
-    """The downloads on their way, written down: ComfyShelf started again (an update, a restart) takes them up."""
-    going = [{"url": d.url, "folder": d.folder, "filename": d.filename, "user": d.user, "started": d.started}
-             for d in list(downloads.values()) if d.state in ("queued", "downloading")]
+    """The downloads on their way or paused, written down: ComfyShelf started again (an update, a restart) takes
+    them up, a paused one still paused."""
+    going = [{"url": d.url, "folder": d.folder, "filename": d.filename, "user": d.user, "started": d.started, "paused": d.state == "paused"}
+             for d in list(downloads.values()) if d.state in HELD]
     try:
         p = _kept_at()
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -523,7 +528,8 @@ def _keep() -> None:
 
 
 def resume_downloads() -> int:
-    """The downloads that were on their way when ComfyShelf stopped, started again: each goes on from its .part."""
+    """The downloads that were on their way when ComfyShelf stopped, started again: each goes on from its .part.
+    One that was paused is listed paused, to be resumed."""
     try:
         kept = json.loads(_kept_at().read_text())
     except (OSError, ValueError):
@@ -532,7 +538,8 @@ def resume_downloads() -> int:
     n = 0
     for k in kept:
         try:
-            d = start_download(k["url"], k["folder"], k["filename"], sources.token_for(k["url"]) or None, user=k.get("user"))
+            d = start_download(k["url"], k["folder"], k["filename"], sources.token_for(k["url"]) or None, user=k.get("user"),
+                               paused=bool(k.get("paused")))
         except (ManagerError, KeyError):
             continue
         d.started = k.get("started") or d.started
@@ -553,7 +560,9 @@ def _models_root() -> Path:
     return root
 
 
-def start_download(url: str, folder: str, filename: str | None = None, token: str | None = None, user: int | None = None) -> Download:
+def start_download(url: str, folder: str, filename: str | None = None, token: str | None = None, user: int | None = None,
+                   paused: bool = False) -> Download:
+    """paused: listed, not started (one that was paused when ComfyShelf stopped): what its .part holds is counted."""
     if not _web(url):
         raise ManagerError("The address must start with https://.")
     name = filename or urllib.parse.unquote(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1])
@@ -567,9 +576,14 @@ def start_download(url: str, folder: str, filename: str | None = None, token: st
     w = users.current()
     d = Download(uuid.uuid4().hex[:12], url, "/".join(parts), name, user=w.user["id"] if w else user)
     with _dl_lock:
-        if any(x.state in ("queued", "downloading") and x.folder == d.folder and x.filename == name for x in downloads.values()):
-            raise ManagerError("This file is already being downloaded.")
+        if any(x.state in HELD and x.folder == d.folder and x.filename == name for x in downloads.values()):
+            raise ManagerError("This file is already being downloaded. A paused download is resumed in Downloads.")
         downloads[d.id] = d
+    if paused:
+        part = dest.with_name(dest.name + ".part")
+        d.state, d.done = "paused", part.stat().st_size if part.exists() else 0
+        _keep()
+        return d
     _keep()
     threading.Thread(target=_download, args=(d, dest, token), daemon=True).start()
     from . import events
@@ -595,6 +609,10 @@ class _KeyStaysHome(urllib.request.HTTPRedirectHandler):
 
 
 _OPENER = urllib.request.build_opener(_KeyStaysHome)
+
+
+class _Paused(Exception):
+    """Paused: the download stops, and its .part stays for Resume."""
 
 
 class _Changed(Exception):
@@ -680,7 +698,10 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
     from . import sources
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        d.state = "downloading"
+        with _dl_lock:
+            if d.state == "paused":  # paused before it started
+                raise _Paused
+            d.state = "downloading"
         for _ in range(2):  # a second time from the start, when what was kept belongs to another version of the file
             try:
                 _fetch_into(d, part, token if token and sources.token_for(d.url) == token else None)
@@ -699,6 +720,11 @@ def _download(d: Download, dest: Path, token: str | None) -> None:
             _part_meta(part).unlink(missing_ok=True)
             _into_family(d, at)
             d.state = "done"
+    except _Paused:  # what came is kept: Resume asks the site for the rest
+        _keep()
+        from . import events
+        events.emit("download.paused", None, id=d.id, done=d.done, total=d.total)
+        return
     except InterruptedError:  # cancelled: nothing of it kept
         _drop_part(part)
     except _Changed:
@@ -756,6 +782,8 @@ def _fetch_into(d: Download, part: Path, token: str | None) -> None:
             while True:
                 if d.state == "cancelled":
                     raise InterruptedError
+                if d.state == "paused":
+                    raise _Paused
                 chunk = r.read(1 << 20)
                 if not chunk:
                     break
@@ -814,8 +842,13 @@ def cancel_download(did: str) -> None:
     d = downloads.get(did)
     if d is None:
         raise ManagerError("That download no longer exists.")
-    if d.state in ("queued", "downloading"):
+    if d.state in GOING:
         d.state = "cancelled"
+    elif d.state == "paused":  # nothing is writing to it: given up at once, with what it had fetched
+        with _dl_lock:
+            downloads.pop(did, None)
+        _drop_part(_models_root().joinpath(*d.folder.split("/"), d.filename + ".part"))
+        _keep()
     else:
         with _dl_lock:
             downloads.pop(did, None)
@@ -827,7 +860,7 @@ def partials() -> list[dict]:
     """Downloads that stopped and were never finished: the .part files in the models folder that no download on its
     way is writing. Each by its folder, name and size."""
     root = _models_root()
-    busy = {(x.folder, x.filename) for x in list(downloads.values()) if x.state in ("queued", "downloading")}
+    busy = {(x.folder, x.filename) for x in list(downloads.values()) if x.state in HELD}
     out = []
     for p in sorted(root.rglob("*.part")) if root.is_dir() else []:
         folder, name = p.parent.relative_to(root).as_posix(), p.name[:-len(".part")]
@@ -842,6 +875,37 @@ def delete_partials() -> int:
     for f in gone:
         _drop_part(_models_root().joinpath(*f["folder"].split("/"), f["name"] + ".part"))
     return len(gone)
+
+
+def pause_download(did: str) -> None:
+    """A download on its way stops where it is: what it fetched is kept, and stays kept through a restart."""
+    d = downloads.get(did)
+    if d is None:
+        raise ManagerError("That download no longer exists.")
+    with _dl_lock:
+        if d.state not in GOING:
+            raise ManagerError("Only a download on its way can be paused.")
+        d.state = "paused"  # the download's own thread stops at its next part of the file, and says so
+    _keep()
+
+
+def resume_download(did: str, token: str | None) -> Download:
+    """A paused download goes on from what it fetched, in its place."""
+    d = downloads.get(did)
+    if d is None:
+        raise ManagerError("That download no longer exists.")
+    if d.state != "paused":
+        raise ManagerError("Only a paused download can be resumed.")
+    with _dl_lock:
+        downloads.pop(did, None)
+    try:
+        new = start_download(d.url, d.folder, d.filename, token, user=d.user)
+    except ManagerError:
+        with _dl_lock:
+            downloads[did] = d  # not started: it stays paused
+        raise
+    new.started, new.user = d.started, d.user  # the same download, where it was in the list, still its starter's
+    return new
 
 
 def retry_download(did: str, token: str | None) -> Download:

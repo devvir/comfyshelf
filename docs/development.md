@@ -189,7 +189,7 @@ builder's tasks, is followed on the server, once for every page, and said as an 
 | `job.progress` | A running job moved on: a node, a step or a preview frame (a few a second at most) |
 | `queue.empty` | The queue ran out of jobs (with how many were done and failed) |
 | `queue.changed` | The queue's order, its pins or its pause changed |
-| `download.started`, `download.progress`, `download.ended` | A model download began, moved on (about once a second), or ended |
+| `download.started`, `download.progress`, `download.paused`, `download.ended` | A model download began, moved on (about once a second), was paused, or ended |
 | `scan.changed`, `identify.changed`, `queue_import.changed`, `import.changed` | A long task moved on or ended; its state route says where it stands |
 | `build.changed` | A task of the builder (a build, a container, Tailscale) moved on or ended |
 | `engine.stopped`, `engine.back` | An engine stopped answering, or answers again |

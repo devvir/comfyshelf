@@ -2,3 +2,4 @@
 .dl { display: flex; flex-direction: column; gap: 3px; }
 .dlHead { display: flex; align-items: center; gap: 6px; }
 .dlName { flex: 1; min-width: 0; font: 12.5px var(--cs-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlAll { display: flex; justify-content: flex-end; }

@@ -7,9 +7,9 @@ import { DownloadEnd } from '../downloads/DownloadEnd';
 import { useEffect, useState } from 'react';
 import { Group, Loader, Text } from '../../ui';
 import { errorText } from '../../api/client';
-import { Button, CopyWords, Dialog, Dropdown, Lightbox, Link, Notice, ProgressBar, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
+import { Button, CopyWords, Dialog, Dropdown, Lightbox, Link, Notice, SectionTitle, Tag, TextBlock, copy, toast } from '../../ui';
 import { count, download, fillFrom, openInCanvas, size, useExamples, useModel, usePicture, type Card, type Download, type ModelFile, type Picture, type Version } from './api';
-import { active } from '../downloads/DownloadsButton';
+import { DownloadProgress, held } from '../downloads/pausing';
 import { session } from '../../store/session';
 import s from './Explore.module.css';
 
@@ -22,7 +22,7 @@ function FileRow({ f, canDownload, downloads }: { f: ModelFile; canDownload: boo
     <Text size="xs" c="dimmed">{[size(f.size), f.format].filter(Boolean).join(' · ')}</Text>
     <span className={s.gap} />
     {here ? <Tag tone="info" title={`In ${here}`}>Installed</Tag>
-      : d && active(d) ? <span className={s.fileBar}><ProgressBar value={d.total ? d.done / d.total * 100 : 0} animated={!d.total} /></span>
+      : d && held(d) ? <span className={s.fileBar}><DownloadProgress d={d} /></span>
         : canDownload ? <>
           <Dropdown size="xs" w={150} aria-label={`Folder for ${f.name}`} value={folder} onChange={v => v && setFolder(v)}
             data={[...new Set([f.folder, 'checkpoints', 'diffusion_models', 'loras', 'vae', 'text_encoders', 'controlnet', 'embeddings', 'upscale_models'])]} />

@@ -273,6 +273,55 @@ def test_a_cancelled_download_keeps_nothing(cfg, tmp_path):
         srv.shutdown()
 
 
+def test_a_paused_download_stays_paused_through_a_restart_and_resumes_where_it_stopped(cfg, tmp_path):
+    """Pause keeps what came (the .part) and stops asking the site; a restart lists it paused, without starting
+    it; Resume asks the site for the rest only."""
+    data, seen = bytes(range(256)) * 200_000, []  # 51 MB: still coming when it is paused
+    srv = _ranged_server(data, seen)
+    try:
+        d = manager.start_download(f"http://127.0.0.1:{srv.server_address[1]}/p.safetensors", "loras", user=1)
+        for _ in range(500):
+            if d.done:
+                break
+            time.sleep(0.01)
+        manager.pause_download(d.id)
+        part = tmp_path / "models" / "loras" / "p.safetensors.part"
+        for _ in range(300):  # its thread stops at its next block
+            if part.exists() and part.stat().st_size == d.done:
+                break
+            time.sleep(0.02)
+        time.sleep(0.2)
+        had = part.stat().st_size
+        assert d.state == "paused" and 0 < had < len(data) and had == d.done
+        assert json.loads(manager._kept_at().read_text())[0]["paused"] is True
+        manager.downloads.clear()  # a restart
+        assert manager.resume_downloads() == 1
+        again = next(iter(manager.downloads.values()))
+        assert again.state == "paused" and again.done == had and again.user == 1 and len(seen) == 1  # listed, not asked for
+        resumed = _ended(manager.resume_download(again.id, None))
+        for _ in range(500):
+            if resumed.state not in ("queued", "downloading"):
+                break
+            time.sleep(0.02)
+        assert resumed.state == "done" and seen[-1] == f"bytes={had}-" and resumed.user == 1
+        assert (tmp_path / "models" / "loras" / "p.safetensors").read_bytes() == data
+    finally:
+        srv.shutdown()
+
+
+def test_a_paused_download_removed_takes_what_it_fetched_away(cfg, tmp_path):
+    part = _kept(tmp_path, "q.safetensors", b"x" * 1000)
+    d = manager.start_download("https://example.com/q.safetensors", "loras", paused=True)
+    assert d.state == "paused" and d.done == 1000
+    try:
+        manager.start_download("https://example.com/q.safetensors", "loras")
+        raise AssertionError("downloaded twice")
+    except manager.ManagerError as e:
+        assert "paused" in str(e)
+    manager.cancel_download(d.id)
+    assert d.id not in manager.downloads and not part.exists()
+
+
 def _site(state: dict, seen: list):
     """A file site as Hugging Face is: /x redirects to /file, saying the file's sha256 (X-Linked-Etag); /file
     answers ranges, with an ETag, If-Range (a changed file comes whole), and 416 past its end."""

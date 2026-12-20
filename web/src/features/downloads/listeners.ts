@@ -7,11 +7,13 @@ import { queryClient } from '../../api/queries';
 import { onEvent } from '../../lib/events';
 
 onEvent('download.started', () => void queryClient.invalidateQueries({ queryKey: [K.downloads] }));  // on its way: shown at once, wherever it was asked for
+onEvent('download.paused', () => void queryClient.invalidateQueries({ queryKey: [K.downloads] }));  // stopped where it was: every list says so
 
 type Going = { id: string; done: number; total: number; state: string };
 onEvent('download.progress', e => {
   const { id, done, total } = e.data as { id: string; done: number; total: number };
-  queryClient.setQueryData<Going[]>([K.downloads], list => list?.map(d => d.id === id ? { ...d, done, total, state: 'downloading' } : d));
+  // a word that was on its way as it was paused does not make it look on its way again
+  queryClient.setQueryData<Going[]>([K.downloads], list => list?.map(d => d.id === id ? { ...d, done, total, state: d.state === 'paused' ? d.state : 'downloading' } : d));
 });
 
 let last = 0;
